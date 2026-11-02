@@ -1,0 +1,204 @@
+views:
+- name: Program & Hierarchy
+  stage: V1
+  layout: table
+  filter: ''
+  group_by: Parent issue
+  sort_by:
+  - - Key
+    - asc
+  visible_fields:
+  - Title
+  - Key
+  - Level
+  - Priority
+  - Readiness
+  - Status
+  - Milestone
+  - Assignees
+  purpose: Opens on the Program issue with every epic, feature and task beneath it.
+- name: Milestone Plan
+  stage: V1
+  layout: table
+  filter: is:open
+  group_by: Milestone
+  sort_by:
+  - - Priority
+    - asc
+  visible_fields:
+  - Title
+  - Key
+  - Level
+  - Priority
+  - Readiness
+  - Status
+  - Size
+  - Assignees
+  purpose: What each milestone needs, in priority order.
+- name: Status Board
+  stage: V1
+  layout: board
+  filter: ''
+  vertical_group_by: Status
+  sort_by:
+  - - Priority
+    - asc
+  visible_fields:
+  - Title
+  - Priority
+  - Readiness
+  - Milestone
+  - Assignees
+  purpose: Flow of work by Status; the Ready column, by priority, is the Ready queue.
+- name: Triage Inbox
+  stage: V1
+  layout: table
+  filter: label:"status:needs-triage"
+  visible_fields:
+  - Title
+  - Labels
+  - Assignees
+  - Status
+  purpose: New or unclassified items. Taxonomy Audit and Ownerless Work (Stage V2) catch missing labels and owners.
+- name: Priority & Readiness
+  stage: V1
+  layout: table
+  filter: is:open
+  group_by: Readiness
+  sort_by:
+  - - Priority
+    - asc
+  visible_fields:
+  - Title
+  - Key
+  - Priority
+  - Status
+  - Milestone
+  - Readiness Note
+  - Assignees
+  purpose: The Ready queue first, by priority.
+- name: Blocked & Needs Input
+  stage: V1
+  layout: table
+  filter: readiness:Blocked,"Needs input" is:open
+  sort_by:
+  - - Priority
+    - asc
+  visible_fields:
+  - Title
+  - Key
+  - Readiness
+  - Readiness Note
+  - Priority
+  - Milestone
+  purpose: Everything waiting on a blocker or an input, with the reason.
+- name: Review & Acceptance
+  stage: V1
+  layout: table
+  filter: status:"In review"
+  sort_by:
+  - - Priority
+    - asc
+  visible_fields:
+  - Title
+  - Key
+  - Priority
+  - Milestone
+  - Assignees
+  - Linked pull requests
+  purpose: Items awaiting review or acceptance.
+- name: Decomposition QA
+  stage: V2
+  layout: table
+  filter: level:Epic,Feature is:open
+  group_by: Level
+  visible_fields:
+  - Title
+  - Key
+  - Sub-issues progress
+  - Readiness
+  - Milestone
+  purpose: Parents, children and acceptance gaps.
+- name: Taxonomy Audit
+  stage: V2
+  layout: table
+  filter: no:priority is:open
+  visible_fields:
+  - Title
+  - Labels
+  - Priority
+  - Readiness
+  - Level
+  purpose: Missing or conflicting labels and fields.
+- name: Agent Groups
+  stage: V2
+  layout: table
+  filter: label:"area:agents"
+  group_by: Agent Group
+  sort_by:
+  - - Key
+    - asc
+  visible_fields:
+  - Title
+  - Key
+  - Agent Group
+  - Priority
+  - Readiness
+  - Milestone
+  purpose: The 30 specialists as six sub-epics.
+- name: Risk & Compliance
+  stage: V2
+  layout: table
+  filter: label:"risk:security","risk:compliance","risk:high" is:open
+  group_by: Milestone
+  visible_fields:
+  - Title
+  - Key
+  - Labels
+  - Priority
+  - Readiness
+  purpose: Security, compliance and fail-closed work.
+- name: Cross-Area Handoffs
+  stage: V2
+  layout: table
+  filter: label:"handoff:security-review","handoff:design-review","handoff:legal-review","handoff:ops" is:open
+  visible_fields:
+  - Title
+  - Key
+  - Labels
+  - Assignees
+  - Milestone
+  purpose: Work that needs another discipline's review.
+- name: Ownerless Work
+  stage: V2
+  layout: table
+  filter: no:assignee is:open
+  sort_by:
+  - - Priority
+    - asc
+  visible_fields:
+  - Title
+  - Key
+  - Priority
+  - Readiness
+  - Milestone
+  purpose: Items without an accountable owner.
+- name: Evaluation Gate
+  stage: V2
+  layout: table
+  filter: label:"area:eval"
+  group_by: Milestone
+  visible_fields:
+  - Title
+  - Key
+  - Priority
+  - Readiness
+  - Status
+  purpose: Review-quality work by milestone.
+- name: Roadmap
+  stage: V2
+  layout: roadmap
+  filter: is:open
+  visible_fields: []
+  requires_dates: true
+  purpose: Needs Start date and Target date values; created only after the owner decides dates (--with-roadmap).
