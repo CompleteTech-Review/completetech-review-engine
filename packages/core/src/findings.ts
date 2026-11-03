@@ -18,8 +18,9 @@ export type EvidenceLevel = z.infer<typeof EvidenceLevelSchema>;
 export const EvidenceSourceSchema = z.enum(['model', 'static_tool', 'test', 'runtime']);
 export type EvidenceSource = z.infer<typeof EvidenceSourceSchema>;
 
-export function assignEvidenceLevel(source: EvidenceSource): EvidenceLevel {
-  switch (source) {
+export function assignEvidenceLevel(source: unknown): EvidenceLevel {
+  const parsed = EvidenceSourceSchema.parse(source);
+  switch (parsed) {
     case 'model':
       return 'model_inferred';
     case 'static_tool':
