@@ -178,6 +178,17 @@ describe('published text sanitizer', () => {
     expect(result).toContain('x');
   });
 
+  it('preserves text after a real string boundary in malformed no-comma JSON', () => {
+    const secret = sanitizePublishedText('{"note": "the password: {broken s3cr3t" "keep": "x"}');
+    expect(secret).not.toContain('s3cr3t');
+    expect(secret).toContain('keep');
+    expect(secret).toContain('x');
+
+    const plain = sanitizePublishedText('{"note": "the password: {broken" "keep": "x"}');
+    expect(plain).toContain('keep');
+    expect(plain).toContain('x');
+  });
+
   it('redacts composite credentials inside quoted strings without losing the body', () => {
     const json = '{"note": "the password: {\\"a\\": \\"s3cr3t\\"}", "keep": "x"}';
     const result = sanitizePublishedText(json);
