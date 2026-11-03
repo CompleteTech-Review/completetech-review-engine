@@ -37,6 +37,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0006',
       '0007',
       '0008',
+      '0009',
     ]);
   });
 
@@ -238,6 +239,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'usage_reservations',
         'usage_events',
         'usage_settlements',
+        'model_invocations',
       ]),
     );
 
@@ -954,6 +956,114 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [tenantId, reservationId],
       ),
     ).rejects.toThrow('not open for settlement');
+  });
+
+  it('records tokens, cache and cost and feeds the ledger per invocation', async () => {
+    const tenantId = await tenant('token-accounting-tenant');
+    const account = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".usage_ledger_accounts
+         (tenant_id, review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros)
+       VALUES ($1, 100, 10000, 0, 0) RETURNING id`,
+      [tenantId],
+    );
+    const accountId = account.rows[0]?.id ?? '';
+    const reservation = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".usage_reservations
+         (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
+       VALUES ($1, $2, 'invocation-reserve', 20, 2000) RETURNING id`,
+      [tenantId, accountId],
+    );
+    const reservationId = reservation.rows[0]?.id ?? '';
+
+    const invocation = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".model_invocations
+         (tenant_id, reservation_id, provider, model, request_id,
+          input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+          cost_micros, billable_units, status, idempotency_key)
+       VALUES ($1, $2, 'anthropic', 'claude-sonnet', 'req-1',
+               1000, 500, 100, 50, 1200, 12, 'completed', 'inv-1')
+       RETURNING id`,
+      [tenantId, reservationId],
+    );
+    const invocationId = invocation.rows[0]?.id ?? '';
+
+    const stored = await pool.query<{
+      input_tokens: number;
+      output_tokens: number;
+      cache_read_tokens: number;
+      cache_write_tokens: number;
+      cost_micros: string;
+      billable_units: string;
+    }>(
+      `SELECT input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+              cost_micros, billable_units
+       FROM "${schema}".model_invocations WHERE id = $1`,
+      [invocationId],
+    );
+    expect(stored.rows[0]).toEqual({
+      input_tokens: 1000,
+      output_tokens: 500,
+      cache_read_tokens: 100,
+      cache_write_tokens: 50,
+      cost_micros: '1200',
+      billable_units: '12.0000',
+    });
+
+    const usage = await pool.query<{
+      units: string;
+      cost_micros: string;
+      kind: string;
+      details: { input_tokens: number; invocation_id: string };
+    }>(
+      `SELECT units, cost_micros, kind, details
+       FROM "${schema}".usage_events WHERE reservation_id = $1`,
+      [reservationId],
+    );
+    expect(usage.rows[0]).toMatchObject({
+      units: '12.0000',
+      cost_micros: '1200',
+      kind: 'model',
+    });
+    expect(usage.rows[0]?.details).toMatchObject({
+      input_tokens: 1000,
+      invocation_id: invocationId,
+    });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".model_invocations
+           (tenant_id, reservation_id, provider, model,
+            input_tokens, output_tokens, cost_micros, billable_units, status, idempotency_key)
+         VALUES ($1, $2, 'anthropic', 'claude-sonnet', 1, 0, 1, 0.1, 'completed', 'inv-1')`,
+        [tenantId, reservationId],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".model_invocations
+           (tenant_id, reservation_id, provider, model,
+            input_tokens, output_tokens, cost_micros, billable_units, status, idempotency_key)
+         VALUES ($1, $2, 'anthropic', 'claude-sonnet', 1, 0, 900, 9, 'completed', 'inv-overage')`,
+        [tenantId, reservationId],
+      ),
+    ).rejects.toThrow('exceeds reservation');
+
+    const count = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM "${schema}".usage_events WHERE reservation_id = $1`,
+      [reservationId],
+    );
+    expect(count.rows[0]?.count).toBe('1');
+
+    const settlement = await pool.query<{ settled_units: string; settled_cost_micros: string }>(
+      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id)
+       VALUES ($1, $2) RETURNING settled_units, settled_cost_micros`,
+      [tenantId, reservationId],
+    );
+    expect(settlement.rows[0]).toEqual({
+      settled_units: '12.0000',
+      settled_cost_micros: '1200',
+    });
   });
 
   it('applies nothing on a second run', async () => {
