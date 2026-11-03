@@ -110,9 +110,26 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts quoted-prefix values with trailing suffix text', () => {
+    const result = sanitizePublishedText(
+      'password="decoy"hunter2 password=\'don\'t\' password="ab"cd ' +
+        'password="decoy";hunter2 password="decoy"/hunter2 password="decoy",hunter2',
+    );
+    for (const value of ['hunter2', "don't", 'cd', "t'"]) {
+      expect(result).not.toContain(value);
+    }
+    expect(result).toContain('REDACTED');
+  });
+
   it('handles keyword plus long whitespace without backtracking', () => {
     const start = performance.now();
     sanitizePublishedText('password' + ' '.repeat(199_992), { maxLength: 65535 });
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it('handles newline-heavy input without line-start backtracking', () => {
+    const start = performance.now();
+    sanitizePublishedText('\n'.repeat(200_000), { maxLength: 65535 });
     expect(performance.now() - start).toBeLessThan(1000);
   });
 
@@ -133,6 +150,7 @@ describe('published text sanitizer', () => {
     ]) {
       expect(result).not.toContain(character);
     }
+    expect(sanitizePublishedText('pass\u2060word=hunter2')).not.toContain('hunter2');
   });
 
   it('handles long keyword-free input without regex amplification', () => {

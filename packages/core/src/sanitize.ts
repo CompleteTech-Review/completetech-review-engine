@@ -23,7 +23,7 @@ const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
   [
-    /\b([A-Za-z0-9_.-]{0,200}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,200})\s*(?:["']\s*)?[:=]\s*(?:"(?:[^"\\]|\\.)+"|'(?:[^'\\]|\\.)+'|\S+)/gi,
+    /\b([A-Za-z0-9_.-]{0,200}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,200})\s*(?:["']\s*)?[:=]\s*(?:"(?:[^"\\]|\\.)+"(?=\s|$|[}\]]|,(?=\s|$|["{[]))|'(?:[^'\\]|\\.)+'(?=\s|$|[}\]]|,(?=\s|$|["{[]))|\S+)/gi,
     `$1=${REDACTED}`,
   ],
 ];
@@ -45,8 +45,13 @@ function stripControlCharacters(text: string): string {
       code === 0xfeff ||
       code === 0x00ad;
     const control = code <= 0x1f || (code >= 0x7f && code <= 0x9f);
-    const allowed = character === '\n' || character === '\t' || (!control && !bidi);
-    result += allowed ? character : ' ';
+    if (character === '\n' || character === '\t') {
+      result += character;
+    } else if (control) {
+      result += ' ';
+    } else if (!bidi) {
+      result += character;
+    }
   }
   return result;
 }
@@ -119,8 +124,8 @@ export function sanitizePublishedText(
   text = escapeHtml(text);
 
   text = text.replace(/([\\`*_{}[\]()#!|~])/g, '\\$1');
-  text = text.replace(/^(\s*)([-+])/gm, '$1\\$2');
-  text = text.replace(/^(\s*\d+)\./gm, '$1\\.');
+  text = text.replace(/^([ \t]*)([-+])/gm, '$1\\$2');
+  text = text.replace(/^([ \t]*\d+)\./gm, '$1\\.');
 
   if (options.singleLine === true) {
     text = text.replace(/\n+/g, ' ');
