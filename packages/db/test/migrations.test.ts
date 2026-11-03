@@ -2107,6 +2107,13 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
 
     await expect(
       pool.query(
+        `UPDATE "${schema}".suppressions SET idempotency_key = 'rewritten-key' WHERE id = $1`,
+        [suppressionId],
+      ),
+    ).rejects.toThrow('immutable');
+
+    await expect(
+      pool.query(
         `INSERT INTO "${schema}".suppressions
            (tenant_id, fingerprint, scope, reason, created_by, audit_event_id, expires_at)
          VALUES ($1, 'expired', 'fingerprint', 'Expired', 'moderator', $2,

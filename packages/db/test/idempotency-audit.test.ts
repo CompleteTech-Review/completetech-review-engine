@@ -74,15 +74,19 @@ describe.skipIf(!hasDatabase)('idempotency audit', () => {
   });
 
   it('backs every claimed key and append-only path with the final schema', async () => {
-    const columns = await pool!.query<{ table_name: string; column_name: string }>(
-      `SELECT table_name, column_name FROM information_schema.columns
+    const columns = await pool!.query<{
+      table_name: string;
+      column_name: string;
+      is_nullable: 'YES' | 'NO';
+    }>(
+      `SELECT table_name, column_name, is_nullable FROM information_schema.columns
         WHERE table_schema = $1`,
       [schema],
     );
-    const columnsByTable = new Map<string, Set<string>>();
+    const columnsByTable = new Map<string, Map<string, boolean>>();
     for (const row of columns.rows) {
-      const tableColumns = columnsByTable.get(row.table_name) ?? new Set<string>();
-      tableColumns.add(row.column_name);
+      const tableColumns = columnsByTable.get(row.table_name) ?? new Map<string, boolean>();
+      tableColumns.set(row.column_name, row.is_nullable === 'NO');
       columnsByTable.set(row.table_name, tableColumns);
     }
 
@@ -92,7 +96,9 @@ describe.skipIf(!hasDatabase)('idempotency audit', () => {
          FROM pg_index AS index_row
          JOIN pg_class AS relation ON relation.oid = index_row.indrelid
          JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
-        WHERE namespace.nspname = $1 AND index_row.indisunique`,
+        WHERE namespace.nspname = $1
+          AND index_row.indisunique
+          AND index_row.indpred IS NULL`,
       [schema],
     );
     const uniqueByTable = new Map<string, string[]>();
@@ -142,6 +148,15 @@ describe.skipIf(!hasDatabase)('idempotency audit', () => {
       expect(tableColumns, `${entry.table} must exist in the final schema`).toBeDefined();
       for (const column of entry.keyColumns) {
         expect(tableColumns?.has(column), `${entry.table} must expose ${column}`).toBe(true);
+      }
+
+      if (entry.mechanism === 'idempotency_key') {
+        for (const column of entry.keyColumns) {
+          expect(
+            tableColumns?.get(column),
+            `${entry.table}.${column} must be NOT NULL so a retry cannot skip the key`,
+          ).toBe(true);
+        }
       }
 
       if (
