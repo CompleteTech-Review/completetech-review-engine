@@ -6,6 +6,13 @@
  * needs a database, network or model provider belongs in another package.
  */
 export {
+  IDEMPOTENCY_KEY_VERSION,
+  IdempotencyKeyInputSchema,
+  IdempotencyKeySchema,
+  deriveIdempotencyKey,
+  type IdempotencyKeyInput,
+} from './idempotency.js';
+export {
   EvidenceLevelSchema,
   EvidenceSourceSchema,
   assignEvidenceLevel,
