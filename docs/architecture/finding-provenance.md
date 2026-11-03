@@ -1,0 +1,26 @@
+# Finding vote provenance
+
+A finding vote has one authoritative identity: its tenant, review run, review-run agent
+and agent manifest. Those columns bind the vote to the run and to the agent execution
+that produced it.
+
+`finding_votes.model_invocation_id` is optional. When present, the composite foreign key
+requires the invocation to belong to the same tenant and review run. The invocation's own
+`agent_manifest_id` is **advisory within the run**: one run may share a model call across
+several agents (for example, a verifier citing the same completion as the primary agent).
+The vote's `review_run_agent_id` and `agent_manifest_id` remain the authoritative
+exact-call identity, so the invocation link does not widen the run boundary.
+
+The database tests pin this decision:
+
+- a vote linked to an invocation from another review run is rejected;
+- a vote linked to an invocation whose `review_run_id` is null is rejected;
+- a vote linked to a same-run invocation produced under a different agent manifest is
+  accepted.
+
+## Retention
+
+Findings, evidence, votes, resolution events and consensus decisions use
+`ON DELETE RESTRICT` so history survives. A tenant with retained history cannot be hard
+deleted until a retention/purge path exists; the tenant-deletion test asserts the finding
+to tenant RESTRICT edge directly, separately from the ledger append-only guard.
