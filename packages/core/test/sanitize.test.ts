@@ -156,6 +156,28 @@ describe('published text sanitizer', () => {
     expect(nonString).toContain('REDACTED');
   });
 
+  it('redacts quoted keys with delimiter punctuation or the other quote in the name', () => {
+    const cases: readonly (readonly [string, string])[] = [
+      ['{"password:db": "hunter2"}', 'password:db'],
+      ['{"password=db": "hunter2"}', 'password=db'],
+      [`{"user's password": "hunter2"}`, "user's password"],
+      ["{'db\"password': 'hunter2'}", 'db"password'],
+    ];
+    for (const [input, key] of cases) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).toContain('REDACTED');
+      expect(result).toContain(key);
+    }
+
+    const nonString = sanitizePublishedText('{"password:db": 12345,"secret": "sk-live-ABC123"}');
+    expect(nonString).not.toContain('12345');
+    expect(nonString).not.toContain('sk-live-ABC123');
+    expect(nonString).toContain('password:db');
+    expect(nonString).toContain('secret');
+    expect(nonString).toContain('REDACTED');
+  });
+
   it('redacts quoted-key assignments using =', () => {
     for (const input of [
       '"password" = "hunter2"',
