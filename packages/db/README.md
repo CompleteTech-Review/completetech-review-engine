@@ -33,3 +33,79 @@ then drops the schema. It never touches another schema.
    approved rollout plan.
 3. Add or update the integration test for the invariant you introduced.
 4. Run the migration and tests against a real Postgres before opening the PR.
+
+## Migrations on populated databases
+
+`runMigrations` (`packages/db/src/migrations.ts`) applies every migration file inside
+its own `BEGIN` … `COMMIT`. That keeps each file atomic, but it also means the runner
+can never execute `CREATE INDEX CONCURRENTLY` or `VALIDATE CONSTRAINT`: PostgreSQL
+refuses both inside a transaction block. There is no runner mode that opts a single
+file out of the wrapper, so a migration that needs `CONCURRENTLY` on an already
+populated table cannot go through the normal path at all.
+
+The plain forms are not an acceptable substitute on a populated table:
+
+- `ALTER TABLE … ADD CONSTRAINT … UNIQUE (…)` builds its backing index while holding
+  an `ACCESS EXCLUSIVE` lock, blocking all reads and writes for the whole index
+  build. That is fine on the small tables the early migrations created — see the
+  comment on the `repositories` business key in `0002_review_schema.sql` — and not
+  fine once the table is large and busy.
+- For foreign keys, the non-blocking path is
+  `ADD CONSTRAINT … FOREIGN KEY (…) REFERENCES … NOT VALID` (a fast, catalog-only
+  change that does not scan the table) followed by
+  `ALTER TABLE … VALIDATE CONSTRAINT …`, which scans the table under
+  `SHARE UPDATE EXCLUSIVE` and keeps reads and writes flowing.
+
+### Pattern for a unique constraint added later
+
+Apply the concurrent statements manually against the populated database, then
+register the migration's checksum so the runner records the file as applied without
+executing it there. The runner and the file stay consistent, and fresh databases
+(CI, local dev) still get the identical schema through the normal path.
+
+1. Author `packages/db/migrations/NNNN_name.sql` with the plain transactional form —
+   what a fresh, empty database should run:
+
+   ```sql
+   ALTER TABLE webhook_deliveries
+     ADD CONSTRAINT webhook_deliveries_tenant_id_delivery_id_key UNIQUE (tenant_id, delivery_id);
+   ```
+
+2. In the same maintenance window, before the release that ships the file reaches
+   the populated environment, apply the concurrent equivalents directly with `psql`
+   (autocommit — no explicit transaction, which is the whole point):
+
+   ```sql
+   CREATE UNIQUE INDEX CONCURRENTLY webhook_deliveries_tenant_id_delivery_id_key
+     ON webhook_deliveries (tenant_id, delivery_id);
+   ALTER TABLE webhook_deliveries
+     ADD CONSTRAINT webhook_deliveries_tenant_id_delivery_id_key
+     UNIQUE USING INDEX webhook_deliveries_tenant_id_delivery_id_key;
+   ```
+
+   `CREATE INDEX CONCURRENTLY` builds the index without blocking writes; the
+   `USING INDEX` swap converts it into a constraint in a fast catalog-only step
+   that still takes a brief `ACCESS EXCLUSIVE` lock — give it a small
+   `lock_timeout` and retry if it queues behind longer lock holders. Name the
+   index after the constraint: with `USING INDEX` the constraint inherits the
+   index's name. If the concurrent build fails it leaves an `INVALID` index
+   behind; `DROP INDEX CONCURRENTLY` it and retry.
+
+3. Compute the file's checksum and register it in `schema_migrations` — the exact
+   row the runner would have written:
+
+   ```bash
+   sha256sum packages/db/migrations/NNNN_name.sql
+   ```
+
+   ```sql
+   INSERT INTO schema_migrations (version, name, checksum)
+   VALUES ('NNNN', 'NNNN_name.sql', '<sha256 hex digest from the step above>');
+   ```
+
+Once registered, the runner sees a matching checksum and skips the file on that
+database instead of re-running the locking form against the populated table. The
+checksum guard still protects the manual row: if the file is edited after it was
+applied this way, the next run fails with "changed after it was applied", exactly
+as for any other migration. A later foreign key follows the same flow, with the
+`NOT VALID` + `VALIDATE CONSTRAINT` pair as the manual step 2.
