@@ -103,6 +103,66 @@ describe('agent decision policy function', () => {
     ]);
   });
 
+  it('merges duplicate fingerprints and keeps every vote', () => {
+    const duplicate = {
+      ...baseFinding,
+      id: 'f2',
+      fingerprint: baseFinding.fingerprint,
+      severity: 'info' as const,
+      evidenceLevel: 'model_inferred' as const,
+      confidence: 0.2,
+    };
+    const forward = computeAgentDecision({
+      findings: [baseFinding, duplicate],
+      votes: [
+        { agentId: 'a', findingId: 'f1', vote: 'agree' },
+        { agentId: 'b', findingId: 'f2', vote: 'disagree' },
+      ],
+    });
+    expect(forward.findingEvaluations).toHaveLength(1);
+    expect(forward.findingEvaluations[0]).toMatchObject({ findingId: 'f1', blocking: true });
+    expect(forward.voteSummary).toEqual({ agree: 1, disagree: 1, abstain: 0, total: 2 });
+    expect(forward.voteSummaries).toEqual([
+      { findingId: 'f1', agree: 1, disagree: 1, abstain: 0, total: 2 },
+    ]);
+
+    const reversed = computeAgentDecision({
+      findings: [duplicate, baseFinding],
+      votes: [
+        { agentId: 'b', findingId: 'f2', vote: 'disagree' },
+        { agentId: 'a', findingId: 'f1', vote: 'agree' },
+      ],
+    });
+    expect(reversed).toEqual(forward);
+  });
+
+  it('keeps a blocking duplicate when another duplicate has weaker evidence', () => {
+    const modelOnly = {
+      ...baseFinding,
+      id: 'a',
+      severity: 'blocker' as const,
+      evidenceLevel: 'model_inferred' as const,
+      confidence: 0.9,
+    };
+    const toolVerified = {
+      ...baseFinding,
+      id: 'b',
+      severity: 'high' as const,
+      evidenceLevel: 'static_tool' as const,
+      confidence: 0.95,
+    };
+    const decision = computeAgentDecision({
+      findings: [modelOnly, toolVerified],
+      votes: [{ agentId: 'verifier', findingId: 'a', vote: 'disagree' }],
+    });
+    expect(decision.findingEvaluations).toHaveLength(1);
+    expect(decision.findingEvaluations[0]).toMatchObject({ findingId: 'b', blocking: true });
+    expect(decision.outcome).toBe('blocking');
+    expect(decision.voteSummaries).toEqual([
+      { findingId: 'b', agree: 0, disagree: 1, abstain: 0, total: 1 },
+    ]);
+  });
+
   it('keeps dangerous finding IDs as data instead of object keys', () => {
     const dangerous = ['__proto__', 'constructor'] as const;
     const findings = dangerous.map((id) => ({ ...baseFinding, id, fingerprint: id }));

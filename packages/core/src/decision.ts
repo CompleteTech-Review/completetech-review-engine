@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { FindingSchema, SeveritySchema, type Finding } from './findings.js';
+import { EVIDENCE_RANK } from './evidence.js';
+import { FindingSchema, SeveritySchema, type Finding, type Severity } from './findings.js';
 import { compareCodepoints } from './ordering.js';
 import {
   BlockingPolicySchema,
@@ -96,6 +97,79 @@ export const AgentDecisionSchema = z.object({
 });
 export type AgentDecision = z.infer<typeof AgentDecisionSchema>;
 
+const SEVERITY_RANK: Readonly<Record<Severity, number>> = {
+  info: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  blocker: 4,
+};
+
+function compareFindingStrength(left: Finding, right: Finding, policy: BlockingPolicy): number {
+  const leftBlocks = evaluateBlocking(left, policy).blocking;
+  const rightBlocks = evaluateBlocking(right, policy).blocking;
+  if (leftBlocks !== rightBlocks) {
+    return leftBlocks ? -1 : 1;
+  }
+  const severity = SEVERITY_RANK[right.severity] - SEVERITY_RANK[left.severity];
+  if (severity !== 0) {
+    return severity;
+  }
+  const evidence = EVIDENCE_RANK[right.evidenceLevel] - EVIDENCE_RANK[left.evidenceLevel];
+  if (evidence !== 0) {
+    return evidence;
+  }
+  const confidence = right.confidence - left.confidence;
+  if (confidence !== 0) {
+    return confidence;
+  }
+  return compareCodepoints(left.id, right.id);
+}
+
+/**
+ * Merge findings that share a fingerprint before evaluation. The strongest finding
+ * under the active blocking policy becomes canonical; every vote is retained and
+ * remapped to that canonical ID so agreements, disagreements and abstentions remain
+ * visible in the decision summary.
+ */
+function deduplicateFindings(
+  findings: readonly Finding[],
+  votes: readonly ModelVote[],
+  policy: BlockingPolicy,
+): { findings: Finding[]; votes: ModelVote[] } {
+  const groups = new Map<string, Finding[]>();
+  for (const finding of findings) {
+    const group = groups.get(finding.fingerprint);
+    if (group === undefined) {
+      groups.set(finding.fingerprint, [finding]);
+    } else {
+      group.push(finding);
+    }
+  }
+
+  const canonicalByFindingId = new Map<string, string>();
+  const canonicalFindings: Finding[] = [];
+  for (const group of groups.values()) {
+    const sorted = [...group].sort((left, right) => compareFindingStrength(left, right, policy));
+    const canonical = sorted[0];
+    if (canonical === undefined) {
+      continue;
+    }
+    canonicalFindings.push(canonical);
+    for (const finding of group) {
+      canonicalByFindingId.set(finding.id, canonical.id);
+    }
+  }
+
+  const remappedVotes = votes.map((vote) => {
+    const canonicalId = canonicalByFindingId.get(vote.findingId);
+    return canonicalId === undefined || canonicalId === vote.findingId
+      ? vote
+      : { ...vote, findingId: canonicalId };
+  });
+  return { findings: canonicalFindings, votes: remappedVotes };
+}
+
 /**
  * Deterministic policy function for an agent decision.
  *
@@ -109,11 +183,14 @@ export type AgentDecision = z.infer<typeof AgentDecisionSchema>;
 export function computeAgentDecision(input: unknown): AgentDecision {
   const parsed = AgentDecisionInputSchema.parse(input);
   const policy: BlockingPolicy = parsed.policy ?? DEFAULT_BLOCKING_POLICY;
-  const findings = [...parsed.findings].sort((left, right) => compareCodepoints(left.id, right.id));
+  const deduplicated = deduplicateFindings(parsed.findings, parsed.votes, policy);
+  const findings = [...deduplicated.findings].sort((left, right) =>
+    compareCodepoints(left.id, right.id),
+  );
   const tools = [...parsed.mandatoryTools].sort((left, right) =>
     compareCodepoints(left.tool, right.tool),
   );
-  const votes = [...parsed.votes].sort((left, right) =>
+  const votes = [...deduplicated.votes].sort((left, right) =>
     compareCodepoints(`${left.agentId}:${left.findingId}`, `${right.agentId}:${right.findingId}`),
   );
 
