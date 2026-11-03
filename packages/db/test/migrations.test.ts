@@ -47,6 +47,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0015',
       '0016',
       '0017',
+      '0018',
     ]);
   });
 
@@ -291,6 +292,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'feedback_signals',
         'suppressions',
         'overrides',
+        'workflow_templates',
+        'workflow_versions',
+        'workflow_stages',
       ]),
     );
 
@@ -362,6 +366,106 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       await pool.query(`DROP SCHEMA IF EXISTS "${targetSchema}" CASCADE`);
       await pool.query(`DROP SCHEMA IF EXISTS "${backupSchema}" CASCADE`);
     }
+  });
+
+  it('stores immutable workflow versions and node-typed stages', async () => {
+    const tenantId = await tenant('workflow-tenant');
+    const otherTenantId = await tenant('workflow-other-tenant');
+
+    const template = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".workflow_templates (tenant_id, slug, name, description)
+       VALUES ($1, 'balanced-v1', 'Balanced', 'A balanced workflow') RETURNING id`,
+      [tenantId],
+    );
+    const templateId = template.rows[0]?.id ?? '';
+
+    const version = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".workflow_versions
+         (tenant_id, template_id, version, document, content_hash)
+       VALUES ($1, $2, 1, '{"nodes":[]}'::jsonb, repeat('a', 64))
+       RETURNING id`,
+      [tenantId, templateId],
+    );
+    const versionId = version.rows[0]?.id ?? '';
+
+    const nodeTypes = [
+      'trigger',
+      'routing',
+      'shared_scanner',
+      'specialist_agent',
+      'model_turn',
+      'context_transform',
+      'parallel_branch',
+      'consensus',
+      'arbitrator',
+      'budget',
+      'human',
+      'publisher',
+      're_review',
+      'finish',
+    ] as const;
+    for (const [index, nodeType] of nodeTypes.entries()) {
+      await pool.query(
+        `INSERT INTO "${schema}".workflow_stages
+           (tenant_id, workflow_version_id, stage_key, node_type, ordinal, config)
+         VALUES ($1, $2, $3, $4, $5, '{}'::jsonb)`,
+        [tenantId, versionId, `${nodeType}-${index + 1}`, nodeType, index + 1],
+      );
+    }
+    const stageCount = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM "${schema}".workflow_stages
+        WHERE tenant_id = $1 AND workflow_version_id = $2`,
+      [tenantId, versionId],
+    );
+    expect(stageCount.rows[0]?.count).toBe(String(nodeTypes.length));
+
+    await expect(
+      pool.query(`UPDATE "${schema}".workflow_versions SET document = '{}' WHERE id = $1`, [
+        versionId,
+      ]),
+    ).rejects.toThrow('immutable');
+    await expect(
+      pool.query(`DELETE FROM "${schema}".workflow_versions WHERE id = $1`, [versionId]),
+    ).rejects.toThrow('immutable');
+    await expect(
+      pool.query(`UPDATE "${schema}".workflow_stages SET node_type = 'finish'`),
+    ).rejects.toThrow('immutable');
+    await expect(pool.query(`TRUNCATE TABLE "${schema}".workflow_stages`)).rejects.toThrow(
+      'immutable',
+    );
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".workflow_versions
+           (tenant_id, template_id, version, document, content_hash)
+         VALUES ($1, $2, 2, '{}'::jsonb, 'not-a-hash')`,
+        [tenantId, templateId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".workflow_versions
+           (tenant_id, template_id, version, document, content_hash)
+         VALUES ($1, $2, 1, '{}'::jsonb, repeat('b', 64))`,
+        [tenantId, templateId],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".workflow_versions
+           (tenant_id, template_id, version, document, content_hash)
+         VALUES ($1, $2, 2, '{}'::jsonb, repeat('b', 64))`,
+        [otherTenantId, templateId],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".workflow_stages
+           (tenant_id, workflow_version_id, stage_key, node_type, ordinal, config)
+         VALUES ($1, $2, 'unknown', 'not_a_node', 99, '{}'::jsonb)`,
+        [tenantId, versionId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
   });
 
   it('enforces unique constraints inside a tenant', async () => {
