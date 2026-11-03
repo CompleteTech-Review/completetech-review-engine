@@ -96,6 +96,13 @@ export const FindingLifecycleSchema = z
           message: 'event findingId must match the lifecycle',
         });
       }
+      if (event.eventType !== EVENT_FOR_STATE[event.toState]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['events', index, 'eventType'],
+          message: `eventType must be ${EVENT_FOR_STATE[event.toState]} for ${event.toState}`,
+        });
+      }
       if (index === 0) {
         return;
       }
@@ -108,6 +115,13 @@ export const FindingLifecycleSchema = z
           code: 'custom',
           path: ['events', index, 'fromState'],
           message: 'event must continue from the previous state',
+        });
+      }
+      if (Date.parse(event.occurredAt) < Date.parse(previous.occurredAt)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['events', index, 'occurredAt'],
+          message: 'event timestamps must be non-decreasing',
         });
       }
       const from = event.fromState;

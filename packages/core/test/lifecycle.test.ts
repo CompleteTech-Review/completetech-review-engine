@@ -229,16 +229,54 @@ describe('finding lifecycle', () => {
     ).toThrow();
 
     const lifecycle = detected();
+    const first = lifecycle.events[0]!;
     expect(() => FindingLifecycleSchema.parse({ ...lifecycle, state: 'confirmed' })).toThrow();
-
+    expect(() =>
+      FindingLifecycleSchema.parse({
+        ...lifecycle,
+        events: [{ ...first, eventType: 'resolved' }],
+      }),
+    ).toThrow();
+    expect(() =>
+      FindingLifecycleSchema.parse({
+        ...lifecycle,
+        events: [{ ...first, findingId: 'other' }],
+      }),
+    ).toThrow();
+    expect(() =>
+      FindingLifecycleSchema.parse({
+        ...lifecycle,
+        events: [{ ...first, toState: 'verification' }],
+      }),
+    ).toThrow();
     expect(() =>
       transitionFindingLifecycle(
         {
           ...lifecycle,
-          events: [...lifecycle.events, { ...lifecycle.events[0]!, toState: 'confirmed' }],
+          events: [...lifecycle.events, { ...first, toState: 'confirmed' }],
         },
         { to: 'verification', actorType: 'agent', actorId: 'dataguard' },
       ),
+    ).toThrow();
+
+    const verification = transitionFindingLifecycle(lifecycle, {
+      to: 'verification',
+      actorType: 'agent',
+      actorId: 'dataguard',
+      occurredAt: at(1),
+    });
+    const second = verification.events[1]!;
+    expect(() =>
+      FindingLifecycleSchema.parse({
+        ...verification,
+        events: [verification.events[0]!, { ...second, eventType: 'rejected' }],
+      }),
+    ).toThrow();
+    expect(() =>
+      FindingLifecycleSchema.parse({
+        ...verification,
+        events: [verification.events[0]!, { ...second, occurredAt: '2026-11-02T12:00:00.000Z' }],
+      }),
     ).toThrow();
   });
 });
