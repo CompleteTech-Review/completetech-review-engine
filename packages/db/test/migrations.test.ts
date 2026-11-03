@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +46,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0014',
       '0015',
       '0016',
+      '0017',
     ]);
   });
 
@@ -305,6 +306,61 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         columns.rows.map((row) => row.column_name),
         `${table} must be tenant scoped`,
       ).toContain('tenant_id');
+    }
+  });
+
+  it('drops the tenancy indexes already covered by unique constraints', async () => {
+    const indexes = await pool.query<{ indexname: string }>(
+      `SELECT indexname FROM pg_indexes
+        WHERE schemaname = $1
+          AND indexname = ANY($2::text[])
+        ORDER BY indexname`,
+      [
+        schema,
+        ['organizations_tenant_id_idx', 'roles_tenant_id_idx', 'repositories_tenant_full_name_idx'],
+      ],
+    );
+    expect(indexes.rows).toEqual([]);
+  });
+
+  it('restricts the 0017 index drops to the target schema', async () => {
+    const targetSchema = `test_${Math.random().toString(36).slice(2, 10)}`;
+    const backupSchema = `test_${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      await pool.query(`CREATE SCHEMA "${targetSchema}"`);
+      await pool.query(`CREATE SCHEMA "${backupSchema}"`);
+      await pool.query(`CREATE TABLE "${backupSchema}".index_probe (tenant_id uuid)`);
+      await pool.query(
+        `CREATE INDEX organizations_tenant_id_idx ON "${backupSchema}".index_probe (tenant_id)`,
+      );
+
+      const source = readFileSync(
+        join(migrationsDirectory, '0017_drop_redundant_tenancy_indexes.sql'),
+        'utf8',
+      );
+      const client = await pool.connect();
+      try {
+        await client.query(`SET search_path TO "${targetSchema}", "${backupSchema}"`);
+        await client.query(source);
+      } finally {
+        await client.query('RESET search_path').catch(() => {
+          // The pooled session may already be gone; dropping it is also safe.
+        });
+        client.release();
+      }
+
+      const backupIndex = await pool.query(
+        `SELECT 1
+           FROM pg_class AS relation
+           JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+          WHERE namespace.nspname = $1
+            AND relation.relname = 'organizations_tenant_id_idx'`,
+        [backupSchema],
+      );
+      expect(backupIndex.rowCount).toBe(1);
+    } finally {
+      await pool.query(`DROP SCHEMA IF EXISTS "${targetSchema}" CASCADE`);
+      await pool.query(`DROP SCHEMA IF EXISTS "${backupSchema}" CASCADE`);
     }
   });
 
@@ -2967,6 +3023,20 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       rmSync(directory, { recursive: true, force: true });
     }
   }, 20000);
+
+  it('rejects a missing target schema without falling back to public', async () => {
+    const before = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM pg_tables WHERE schemaname = 'public'`,
+    );
+    const missing = `missing_${Math.random().toString(36).slice(2, 10)}`;
+    await expect(
+      runMigrations(pool, { directory: migrationsDirectory, schema: missing }),
+    ).rejects.toThrow('does not exist');
+    const after = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM pg_tables WHERE schemaname = 'public'`,
+    );
+    expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
+  });
 
   it('applies nothing on a second run', async () => {
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });

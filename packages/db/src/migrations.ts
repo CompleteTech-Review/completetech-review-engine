@@ -79,6 +79,13 @@ export async function runMigrations(
   const client = await pool.connect();
   let locked = false;
   try {
+    const schemaRow = await client.query<{ exists: boolean }>(
+      'SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS exists',
+      [schema],
+    );
+    if (schemaRow.rows[0]?.exists !== true) {
+      throw new MigrationError(`schema ${schema} does not exist`);
+    }
     await client.query(`SET search_path TO "${schema}", public`);
     await client.query('SELECT pg_advisory_lock($1::bigint)', [MIGRATION_LOCK]);
     locked = true;
