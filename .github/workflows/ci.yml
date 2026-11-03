@@ -54,6 +54,9 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      - name: Idempotency audit
+        run: pnpm idempotency:audit
+
       - name: Build
         run: pnpm build
 
