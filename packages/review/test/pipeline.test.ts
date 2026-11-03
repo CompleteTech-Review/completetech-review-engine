@@ -49,6 +49,29 @@ class StaticToolGateway extends MockModelGateway {
   }
 }
 
+class TwoStaticToolGateway extends MockModelGateway {
+  override async complete(): Promise<MockGatewayResponse> {
+    const make = (id: string, title: string) => ({
+      id,
+      fingerprint: id,
+      agentId: MOCK_AGENT.key,
+      title,
+      body: `${title} body.`,
+      severity: 'low' as const,
+      evidenceLevel: 'static_tool' as const,
+      confidence: 0.5,
+      file: 'src/low.ts',
+      line: 1,
+      status: 'open' as const,
+      headSha,
+    });
+    return {
+      findings: [make('static-a', 'Static A'), make('static-b', 'Static B')],
+      usage: { inputTokens: 1, outputTokens: 1 },
+    };
+  }
+}
+
 describe('mock review pipeline', () => {
   it('produces deterministic findings and a stable run id', async () => {
     const first = await runMockReview(input());
@@ -330,18 +353,66 @@ describe('mock review pipeline', () => {
       new StaticToolGateway(),
     );
     expect(dismissed.lifecycles[0]?.state).toBe('rejected');
+  });
 
-    const reopened = await runMockReview(
+  it('applies consensus accepted and rejected outcomes per finding', async () => {
+    const accepted = await runMockReview(
       input({
-        feedbackSignals: [
-          { findingId: 'static-low', signal: 'resolve', actorType: 'user', actorId: 'developer' },
-          { findingId: 'static-low', signal: 'reopen', actorType: 'user', actorId: 'developer' },
+        votes: [{ agentId: 'verifier', findingId: 'static-low', vote: 'disagree' }],
+        consensusSignals: [
+          { findingId: 'static-low', outcome: 'accepted', actorType: 'agent', actorId: 'arbiter' },
         ],
       }),
       new StaticToolGateway(),
     );
-    expect(reopened.lifecycles[0]?.state).toBe('detected');
-    expect(reopened.lifecycles[0]?.events).toHaveLength(1);
+    expect(accepted.lifecycles[0]?.state).toBe('confirmed');
+    expect(renderDryRunPayload(accepted).lifecycleEvents).toHaveLength(1);
+
+    const rejectedConsensus = await runMockReview(
+      input({
+        consensusSignals: [
+          { findingId: 'static-low', outcome: 'rejected', actorType: 'agent', actorId: 'arbiter' },
+        ],
+      }),
+      new StaticToolGateway(),
+    );
+    expect(rejectedConsensus.lifecycles[0]?.state).toBe('rejected');
+    expect(renderDryRunPayload(rejectedConsensus).lifecycleEvents).toEqual([]);
+  });
+
+  it('applies dissenting votes only to the affected finding', async () => {
+    const result = await runMockReview(
+      input({
+        votes: [{ agentId: 'verifier', findingId: 'static-a', vote: 'disagree' }],
+      }),
+      new TwoStaticToolGateway(),
+    );
+
+    expect(result.workflowState.state).toBe('disputed');
+    expect(result.lifecycles).toHaveLength(2);
+    expect(result.lifecycles.find((lifecycle) => lifecycle.findingId === 'static-a')?.state).toBe(
+      'disputed',
+    );
+    expect(result.lifecycles.find((lifecycle) => lifecycle.findingId === 'static-b')?.state).toBe(
+      'confirmed',
+    );
+
+    const payload = renderDryRunPayload(result);
+    expect(payload.lifecycleEvents).toHaveLength(1);
+    expect(payload.lifecycleEvents[0]?.findingId).toBe('static-b');
+  });
+
+  it('fails closed for reopen feedback until lifecycle epochs exist', async () => {
+    await expect(
+      runMockReview(
+        input({
+          feedbackSignals: [
+            { findingId: 'static-low', signal: 'reopen', actorType: 'user', actorId: 'developer' },
+          ],
+        }),
+        new StaticToolGateway(),
+      ),
+    ).rejects.toThrow('reopen requires lifecycle epochs');
   });
 
   it('rejects feedback for an unknown finding', async () => {
@@ -456,6 +527,10 @@ describe('publisher dry run', () => {
       ...payload.noiseBudget.summaryFindingIds,
     ].sort();
     expect(ids).toEqual(result.findings.map((finding) => finding.id).sort());
+
+    const uniqueIds = new Set(result.findings.map((finding) => finding.id));
+    expect(result.lifecycles).toHaveLength(uniqueIds.size);
+    expect(payload.lifecycleEvents).toHaveLength(1);
   });
 
   it('plans publication lifecycle events for confirmed findings only', async () => {

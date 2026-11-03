@@ -19,6 +19,7 @@ export {
 export type {
   FindingEvaluation,
   MockReviewResult,
+  ReviewConsensusSignal,
   ReviewFeedbackSignal,
   ReviewFile,
   ReviewInput,

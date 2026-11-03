@@ -26,6 +26,19 @@ export const PersistedLifecycleEventSchema = z.object({
 });
 export type PersistedLifecycleEvent = z.infer<typeof PersistedLifecycleEventSchema>;
 
+/** The snake_case shape returned by a pg query over resolution_events. */
+export const PersistedLifecycleRowSchema = z.object({
+  finding_id: z.string().min(1),
+  event_type: ResolutionEventTypeSchema,
+  from_lifecycle_state: FindingLifecycleStateSchema.nullable(),
+  to_lifecycle_state: FindingLifecycleStateSchema,
+  actor_type: ResolutionActorTypeSchema,
+  actor_id: z.string().min(1),
+  reason: z.string().nullable().optional(),
+  occurred_at: z.union([z.string().datetime(), z.date()]),
+});
+export type PersistedLifecycleRow = z.infer<typeof PersistedLifecycleRowSchema>;
+
 export function toResolutionEvent(input: unknown): ResolutionEvent {
   const parsed = PersistedLifecycleEventSchema.parse(input);
   return ResolutionEventSchema.parse({
@@ -48,6 +61,41 @@ export function fromResolutionEvent(event: ResolutionEvent): PersistedLifecycleE
   });
 }
 
+export function fromPersistedLifecycleRow(input: unknown): ResolutionEvent {
+  const row = PersistedLifecycleRowSchema.parse(input);
+  return ResolutionEventSchema.parse({
+    findingId: row.finding_id,
+    eventType: row.event_type,
+    fromState: row.from_lifecycle_state,
+    toState: row.to_lifecycle_state,
+    actorType: row.actor_type,
+    actorId: row.actor_id,
+    reason:
+      row.reason === undefined || row.reason === null || row.reason === '' ? undefined : row.reason,
+    occurredAt: row.occurred_at instanceof Date ? row.occurred_at.toISOString() : row.occurred_at,
+  });
+}
+
+export function toPersistedLifecycleRow(event: ResolutionEvent): PersistedLifecycleRow {
+  return PersistedLifecycleRowSchema.parse({
+    finding_id: event.findingId,
+    event_type: event.eventType,
+    from_lifecycle_state: event.fromState,
+    to_lifecycle_state: event.toState,
+    actor_type: event.actorType,
+    actor_id: event.actorId,
+    reason: event.reason ?? null,
+    occurred_at: event.occurredAt,
+  });
+}
+
+function normalizePersistedEvent(row: unknown): ResolutionEvent {
+  if (typeof row === 'object' && row !== null && 'finding_id' in row) {
+    return fromPersistedLifecycleRow(row);
+  }
+  return toResolutionEvent(row);
+}
+
 /**
  * Rebuild and validate the core lifecycle from persisted rows. The rows are ordered by
  * their event timestamp; the lifecycle schema then proves the chain starts at detected,
@@ -58,8 +106,8 @@ export function reconstructFindingLifecycle(
   rows: readonly unknown[],
 ): FindingLifecycle {
   const events = rows
-    .map(toResolutionEvent)
-    .sort((left, right) => left.occurredAt.localeCompare(right.occurredAt));
+    .map(normalizePersistedEvent)
+    .sort((left, right) => Date.parse(left.occurredAt) - Date.parse(right.occurredAt));
 
   if (events.length === 0) {
     throw new Error(`finding ${findingId} has no lifecycle events`);

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fromPersistedLifecycleRow,
   fromResolutionEvent,
   reconstructFindingLifecycle,
+  toPersistedLifecycleRow,
   toResolutionEvent,
   type ResolutionEvent,
 } from '../src/index.js';
@@ -41,6 +43,39 @@ const persisted = [
   },
 ] as const;
 
+const rows = [
+  {
+    finding_id: 'f1',
+    event_type: 'detected',
+    from_lifecycle_state: null,
+    to_lifecycle_state: 'detected',
+    actor_type: 'agent',
+    actor_id: 'dataguard',
+    reason: null,
+    occurred_at: new Date(at(0)),
+  },
+  {
+    finding_id: 'f1',
+    event_type: 'verification_started',
+    from_lifecycle_state: 'detected',
+    to_lifecycle_state: 'verification',
+    actor_type: 'agent',
+    actor_id: 'dataguard',
+    reason: 'Verify the evidence.',
+    occurred_at: new Date(at(1)),
+  },
+  {
+    finding_id: 'f1',
+    event_type: 'confirmed',
+    from_lifecycle_state: 'verification',
+    to_lifecycle_state: 'confirmed',
+    actor_type: 'agent',
+    actor_id: 'policy',
+    reason: 'Blocking finding.',
+    occurred_at: at(2),
+  },
+] as const;
+
 describe('persisted lifecycle mapping', () => {
   it('maps a persisted row with a Date occurrence to a core ResolutionEvent', () => {
     const event = toResolutionEvent(persisted[0]);
@@ -62,20 +97,62 @@ describe('persisted lifecycle mapping', () => {
     expect(toResolutionEvent(fromResolutionEvent(event))).toEqual(event);
   });
 
-  it('reconstructs and validates a lifecycle', () => {
-    const lifecycle = reconstructFindingLifecycle('f1', persisted);
+  it('reconstructs and validates a lifecycle from snake_case rows', () => {
+    const lifecycle = reconstructFindingLifecycle('f1', rows);
     expect(lifecycle.state).toBe('confirmed');
     expect(lifecycle.events).toHaveLength(3);
     expect(lifecycle.events[2]?.eventType).toBe('confirmed');
   });
 
+  it('maps a snake_case pg row and round-trips it', () => {
+    const event = fromPersistedLifecycleRow(rows[0]);
+    expect(event).toMatchObject({
+      findingId: 'f1',
+      eventType: 'detected',
+      fromState: null,
+      toState: 'detected',
+      occurredAt: at(0),
+    });
+    expect(toPersistedLifecycleRow(event)).toMatchObject({
+      finding_id: 'f1',
+      event_type: 'detected',
+      from_lifecycle_state: null,
+      to_lifecycle_state: 'detected',
+      reason: null,
+      occurred_at: at(0),
+    });
+  });
+
+  it('treats an empty database reason as absent', () => {
+    expect(fromPersistedLifecycleRow({ ...rows[0], reason: '' }).reason).toBeUndefined();
+  });
+
+  it('orders mixed-precision timestamps numerically', () => {
+    const mixed = [
+      { ...rows[1], occurred_at: '2026-11-03T12:00:00.500Z' },
+      { ...rows[0], occurred_at: '2026-11-03T12:00:00Z' },
+    ];
+    const lifecycle = reconstructFindingLifecycle('f1', mixed);
+    expect(lifecycle.state).toBe('verification');
+    expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+  });
+
+  it('preserves input order for equal timestamps', () => {
+    const equal = [
+      { ...rows[0], occurred_at: at(0) },
+      { ...rows[1], occurred_at: at(0) },
+    ];
+    const lifecycle = reconstructFindingLifecycle('f1', equal);
+    expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+  });
+
   it('rejects empty, broken and wrong-finding histories', () => {
     expect(() => reconstructFindingLifecycle('f1', [])).toThrow('no lifecycle events');
-    expect(() => reconstructFindingLifecycle('f1', [persisted[1]])).toThrow();
+    expect(() => reconstructFindingLifecycle('f1', [rows[1]])).toThrow();
     expect(() =>
-      reconstructFindingLifecycle('f1', [{ ...persisted[0], findingId: 'other' }]),
+      reconstructFindingLifecycle('f1', [{ ...rows[0], finding_id: 'other' }]),
     ).toThrow();
-    expect(() => reconstructFindingLifecycle('f1', [persisted[0], persisted[2]])).toThrow();
+    expect(() => reconstructFindingLifecycle('f1', [rows[0], rows[2]])).toThrow();
   });
 
   it('rejects a persisted row with an unknown actor', () => {

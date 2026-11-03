@@ -99,10 +99,14 @@ export {
 } from './lifecycle.js';
 export {
   PersistedLifecycleEventSchema,
+  PersistedLifecycleRowSchema,
   toResolutionEvent,
   fromResolutionEvent,
+  fromPersistedLifecycleRow,
+  toPersistedLifecycleRow,
   reconstructFindingLifecycle,
   type PersistedLifecycleEvent,
+  type PersistedLifecycleRow,
 } from './lifecycle-mapping.js';
 export {
   PublicationSignalSchema,

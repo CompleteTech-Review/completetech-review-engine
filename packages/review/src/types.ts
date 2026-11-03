@@ -26,6 +26,15 @@ export interface ReviewFeedbackSignal {
   readonly occurredAt?: string;
 }
 
+export interface ReviewConsensusSignal {
+  readonly findingId: string;
+  readonly outcome: 'accepted' | 'rejected' | 'inconclusive';
+  readonly actorType: 'agent' | 'user' | 'system' | 'github_app';
+  readonly actorId: string;
+  readonly reason?: string;
+  readonly occurredAt?: string;
+}
+
 export interface ReviewInput {
   readonly tenantId: string;
   readonly repository: string;
@@ -39,6 +48,7 @@ export interface ReviewInput {
   readonly humanReviewRequested?: boolean;
   readonly failureMode?: ReviewFailureMode;
   readonly reviewEventPolicy?: ReviewEventPolicy;
+  readonly consensusSignals?: readonly ReviewConsensusSignal[];
   readonly feedbackSignals?: readonly ReviewFeedbackSignal[];
 }
 

@@ -3,7 +3,6 @@ import {
   FindingLifecycleSchema,
   InvalidFindingLifecycleTransitionError,
   ResolutionActorTypeSchema,
-  startFindingLifecycle,
   transitionFindingLifecycle,
   type FindingLifecycle,
   type FindingLifecycleState,
@@ -175,15 +174,11 @@ export function applyFeedbackSignal(
       }
       throw new InvalidFindingLifecycleTransitionError(lifecycle.state, 'rejected');
     case 'reopen':
-      if (lifecycle.state === 'resolved' || lifecycle.state === 'rejected') {
-        return startFindingLifecycle({
-          findingId: lifecycle.findingId,
-          actorType: signal.actorType,
-          actorId: signal.actorId,
-          occurredAt: signal.occurredAt,
-        });
-      }
-      throw new InvalidFindingLifecycleTransitionError(lifecycle.state, 'detected');
+      // A second detected event is not persistable under 0013's one-detected-event
+      // invariant. Reopen needs lifecycle epochs (tracked separately).
+      throw new Error(
+        'reopen requires lifecycle epochs; deferred until persistence supports multiple detected events',
+      );
   }
 
   throw new Error('unreachable feedback signal');
