@@ -1,0 +1,48 @@
+name: Spike
+description: A time-boxed investigation that ends in a recommendation
+title: '[Spike] '
+labels: ['type:spike', 'status:needs-triage']
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: The single question this spike must answer.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why the answer is needed now and what decision it unblocks.
+    validations:
+      required: true
+  - type: input
+    id: timebox
+    attributes:
+      label: Timebox
+      description: Maximum effort before the spike stops and reports.
+      placeholder: 3 working days
+    validations:
+      required: true
+  - type: textarea
+    id: exit
+    attributes:
+      label: Exit criteria
+      description: What evidence or recommendation closes the spike.
+    validations:
+      required: true
+  - type: textarea
+    id: deliverable
+    attributes:
+      label: Deliverable
+      description: ADR, prototype, benchmark or written recommendation, and where it lands.
+    validations:
+      required: true
+  - type: textarea
+    id: traces
+    attributes:
+      label: Traces
+      description: Requirement, risk or decision this investigation informs.
+    validations:
+      required: false

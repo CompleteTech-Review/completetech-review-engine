@@ -52,5 +52,13 @@ commit a populated `.env` file.
 
 ## Contributing
 
-Work is tracked in GitHub issues and lands through pull requests. See
-`docs/governance/definition-of-done.md` and `docs/adr/0000-template.md`.
+Work is tracked in GitHub issues and lands through pull requests. New work starts in
+the Triage Inbox and must meet the
+[Definition of Ready](docs/governance/definition-of-ready.md) before it is labelled
+`status:ready`. Every change follows the
+[Definition of Done](docs/governance/definition-of-done.md). The
+[charter](docs/governance/01-charter.md),
+[glossary](docs/governance/02-glossary.md) and
+[register](docs/governance/03-register.md) are the program's sources of truth.
+Decisions that change product behaviour, cost or a security boundary need an
+[ADR](docs/adr/README.md).
