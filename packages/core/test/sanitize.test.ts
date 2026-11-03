@@ -315,6 +315,10 @@ describe('published text sanitizer', () => {
       '\u034F',
       '\u3164',
       '\uFE0F',
+      '\u{F0000}',
+      '\u{FFFFD}',
+      '\u{100000}',
+      '\u{10FFFD}',
     ]) {
       expect(result).not.toContain(character);
     }
@@ -324,6 +328,8 @@ describe('published text sanitizer', () => {
     expect(sanitizePublishedText('pass\u200Dword=hunter2')).not.toContain('hunter2');
     expect(sanitizePublishedText('pass\u2061word=hunter2')).not.toContain('hunter2');
     expect(sanitizePublishedText('pass\u034Fword=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u{F0000}word=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u{100000}word=hunter2')).not.toContain('hunter2');
   });
 
   it('handles long keyword-free input without regex amplification', () => {

@@ -73,6 +73,8 @@ function stripControlCharacters(text: string): string {
       (code >= 0x180b && code <= 0x180e) ||
       (code >= 0xfe00 && code <= 0xfe0f) ||
       (code >= 0xe000 && code <= 0xf8ff) ||
+      (code >= 0xf0000 && code <= 0xffffd) ||
+      (code >= 0x100000 && code <= 0x10fffd) ||
       code === 0x034f ||
       code === 0x061c ||
       code === 0x200b ||
