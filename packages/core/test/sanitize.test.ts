@@ -209,6 +209,20 @@ describe('published text sanitizer', () => {
     }
   });
 
+  it('detects next keys with whitespace before the delimiter', () => {
+    for (const separator of [' ', '\t', '\n', '  ']) {
+      for (const input of [
+        `password=hunter2,secret${separator}= "s3cr3t"`,
+        `password=hunter2,db/password${separator}= "s3cr3t"`,
+        `password="hunter2",secret${separator}= "s3cr3t"`,
+      ]) {
+        const result = sanitizePublishedText(input);
+        expect(result).not.toContain('hunter2');
+        expect(result).not.toContain('s3cr3t');
+      }
+    }
+  });
+
   it('bounds next-key checks on long comma-heavy input', () => {
     for (const payload of ['a,tokenx', 'a,secretx']) {
       const start = performance.now();
