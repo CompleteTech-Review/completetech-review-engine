@@ -27,7 +27,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         censor: '[redacted]',
       },
     },
-    trustProxy: true,
+    trustProxy: options.config.TRUST_PROXY,
   });
 
   app.get('/healthz', async () => ({

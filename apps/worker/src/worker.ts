@@ -20,5 +20,17 @@ const worker = await Worker.create({
   activities,
 });
 
+const shutdown = (signal: string): void => {
+  console.info({ signal }, 'shutting down worker');
+  worker.shutdown();
+};
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
 console.info(`worker listening on task queue ${TASK_QUEUE}`);
-await worker.run();
+try {
+  await worker.run();
+} finally {
+  await connection.close();
+}

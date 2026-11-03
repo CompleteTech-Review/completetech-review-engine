@@ -8,12 +8,14 @@ describe('parseConfig', () => {
     expect(config.PORT).toBe(3000);
     expect(config.BILLING_MODE).toBe('disabled');
     expect(config.PLANNER_WRITES).toBe(false);
+    expect(config.TRUST_PROXY).toBe(false);
   });
 
   it('coerces port and boolean values', () => {
-    const config = parseConfig({ PORT: '8080', PLANNER_WRITES: 'true' });
+    const config = parseConfig({ PORT: '8080', PLANNER_WRITES: 'true', TRUST_PROXY: '1' });
     expect(config.PORT).toBe(8080);
     expect(config.PLANNER_WRITES).toBe(true);
+    expect(config.TRUST_PROXY).toBe(true);
   });
 
   it('rejects an out-of-range port with a readable error', () => {
