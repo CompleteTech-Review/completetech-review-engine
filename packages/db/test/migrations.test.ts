@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reconstructFindingLifecycle } from '@ctr/core';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { discoverMigrations, MigrationError, runMigrations } from '../src/index.js';
@@ -2473,6 +2474,35 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       expect(findingCreatedAt).not.toBeNull();
       expect(new Date(detected.rows[0]!.occurred_at).getTime()).toBe(findingCreatedAt!.getTime());
 
+      const tenantRow = await pool.query<{ tenant_id: string }>(
+        `SELECT tenant_id FROM "${schemaCopy}".findings WHERE id = $1`,
+        [findingId],
+      );
+      const tenantId = tenantRow.rows[0]?.tenant_id ?? '';
+
+      await pool.query(
+        `INSERT INTO "${schemaCopy}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at)
+         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
+                 now())`,
+        [tenantId, findingId],
+      );
+      await pool.query(
+        `INSERT INTO "${schemaCopy}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at)
+         VALUES ($1, $2, 'confirmed', 'confirmed', 'agent', 'policy', now())`,
+        [tenantId, findingId],
+      );
+      await pool.query(
+        `INSERT INTO "${schemaCopy}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            reason, occurred_at)
+         VALUES ($1, $2, 'resolved', 'resolved', 'user', 'developer', 'Fixed.', now())`,
+        [tenantId, findingId],
+      );
+
       const epochs = migrations.find((migration) => migration.name.startsWith('0014'));
       if (epochs === undefined) {
         throw new Error('expected migration 0014');
@@ -2486,37 +2516,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
          WHERE finding_id = $1 AND to_lifecycle_state = 'detected'`,
         [findingId],
       );
+      expect(upgraded.rows).toHaveLength(1);
       expect(upgraded.rows[0]?.epoch).toBe(1);
-
-      const tenantRow = await pool.query<{ tenant_id: string }>(
-        `SELECT tenant_id FROM "${schemaCopy}".findings WHERE id = $1`,
-        [findingId],
-      );
-      const tenantId = tenantRow.rows[0]?.tenant_id ?? '';
-
-      await pool.query(
-        `INSERT INTO "${schemaCopy}".resolution_events
-           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
-            occurred_at, epoch)
-         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
-                 now(), 1)`,
-        [tenantId, findingId],
-      );
-      await pool.query(
-        `INSERT INTO "${schemaCopy}".resolution_events
-           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
-            occurred_at, epoch)
-         VALUES ($1, $2, 'confirmed', 'confirmed', 'agent', 'policy',
-                 now(), 1)`,
-        [tenantId, findingId],
-      );
-      await pool.query(
-        `INSERT INTO "${schemaCopy}".resolution_events
-           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
-            reason, occurred_at, epoch)
-         VALUES ($1, $2, 'resolved', 'resolved', 'user', 'developer', 'Fixed.', now(), 1)`,
-        [tenantId, findingId],
-      );
 
       const reopened = await pool.query<{
         from_lifecycle_state: string | null;
@@ -2556,6 +2557,36 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
           [tenantId, findingId],
         ),
       ).rejects.toThrow('does not match current epoch 2');
+
+      const lifecycleRows = await pool.query<{
+        finding_id: string;
+        event_type: string;
+        from_lifecycle_state: string | null;
+        to_lifecycle_state: string;
+        actor_type: string;
+        actor_id: string;
+        reason: string | null;
+        occurred_at: Date;
+        epoch: number;
+      }>(
+        `SELECT finding_id, event_type, from_lifecycle_state, to_lifecycle_state,
+                actor_type, actor_id, reason, occurred_at, epoch
+           FROM "${schemaCopy}".resolution_events
+          WHERE tenant_id = $1 AND finding_id = $2 AND to_lifecycle_state IS NOT NULL
+          ORDER BY epoch, occurred_at`,
+        [tenantId, findingId],
+      );
+      const reconstructed = reconstructFindingLifecycle(findingId, lifecycleRows.rows);
+      expect(reconstructed.state).toBe('detected');
+      expect(reconstructed.epoch).toBe(2);
+      expect(reconstructed.events.map((event) => event.epoch)).toEqual([1, 1, 1, 1, 2]);
+      expect(reconstructed.events.map((event) => event.toState)).toEqual([
+        'detected',
+        'verification',
+        'confirmed',
+        'resolved',
+        'detected',
+      ]);
 
       const lifecycleState = await pool.query<{ lifecycle_state: string }>(
         `SELECT lifecycle_state FROM "${schemaCopy}".findings WHERE id = $1`,
