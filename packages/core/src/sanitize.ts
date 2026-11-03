@@ -25,7 +25,7 @@ const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
 ];
 
 const ASSIGNMENT_PATTERN: readonly [RegExp, string] = [
-  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"\S*|'(?:[^'\\]|\\.)*'\S*|\S+)/gi,
+  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}[^,\s}]*|\[[^\]]*\][^,\s}]*|"(?:[^"\\]|\\.)*"(?:(?!\s*[;,]\s*[A-Za-z0-9_.-]{1,500}\s*[:=])[^\s])*|'(?:[^'\\]|\\.)*'(?:(?!\s*[;,]\s*[A-Za-z0-9_.-]{1,500}\s*[:=])[^\s])*|\S+?(?=\s|$|["'](?=\s|$|[,;}])))/gi,
   `$1=${REDACTED}`,
 ];
 
@@ -36,21 +36,19 @@ interface QuotedKeyRedaction {
 
 function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
   const saved: string[] = [];
-  const replacer =
-    (quote: '"' | "'") =>
-    (_match: string, key: string, delimiter: string): string => {
-      const index = saved.length;
-      saved.push(`${quote}${key}${quote}${delimiter} [REDACTED]`);
-      return `\uE000CTRQK${index}\uE001`;
-    };
+  const replacer = (_match: string, prefix: string, _key: string, delimiter: string): string => {
+    const index = saved.length;
+    saved.push(`${prefix}${delimiter} [REDACTED]`);
+    return `\uE000CTRQK${index}\uE001`;
+  };
 
   let result = text.replace(
-    /"([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
-    replacer('"'),
+    /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}[^,\s}]*|\[[^\]]*\][^,\s}]*|"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
+    replacer,
   );
   result = result.replace(
-    /'([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
-    replacer("'"),
+    /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}[^,\s}]*|\[[^\]]*\][^,\s}]*|"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
+    replacer,
   );
 
   return {
@@ -155,7 +153,7 @@ export function sanitizePublishedText(
   }
 
   const rawLimit = Math.min(Math.max(maxLength * 4, 1000), 200_000);
-  let text = sliceCodeUnits(input, rawLimit * 2).replace(/\uE000CTRQK\d+\uE001/g, '');
+  let text = sliceCodeUnits(input, rawLimit * 2).replace(/\uE000CTRQK\d*\uE001/g, '');
   text = stripControlCharacters(text.replace(/\r\n?/g, '\n'));
   text = truncate(text, rawLimit);
 

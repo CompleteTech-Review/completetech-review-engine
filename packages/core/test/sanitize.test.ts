@@ -122,6 +122,76 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts a following assignment after a quoted value', () => {
+    const result = sanitizePublishedText(
+      'password="hunter2",secret= "s3cr3t" password="ab";token= "abc123"',
+    );
+    for (const value of ['hunter2', 's3cr3t', 'abc123']) {
+      expect(result).not.toContain(value);
+    }
+    expect(result).toContain('REDACTED');
+  });
+
+  it('redacts nested composite values after quoted and bare keys', () => {
+    for (const input of [
+      '{"password": {"secret": "s3cr3t"}}',
+      '{"password": [ "s3cr3t" ]}',
+      'password={"secret": "s3cr3t"}',
+      'password=[ "s3cr3t" ]',
+      '{"password": {"outer": {"inner": "s3cr3t"}}}',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('s3cr3t');
+      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('consumes invalid suffix text around quoted credential keys', () => {
+    for (const input of [
+      '{"password"junk: "hunter2"}',
+      '{"password"junk= "hunter2"}',
+      '{"password"}junk: "hunter2"',
+      '"password"junk = "hunter2"',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('preserves the closing quote around redacted assignment strings', () => {
+    expect(sanitizePublishedText('"password=hunter2"')).toBe('"password=\\[REDACTED\\]"');
+    expect(sanitizePublishedText("'api_key=abc123'")).toBe("'api\\_key=\\[REDACTED\\]'");
+  });
+
+  it('removes marker-shaped input without a numeric index', () => {
+    const result = sanitizePublishedText('pass\uE000CTRQK\uE001word=hunter2');
+    expect(result).not.toContain('hunter2');
+    expect(result).not.toContain('CTRQK');
+    expect(result).toContain('REDACTED');
+
+    const literal = sanitizePublishedText('safe \uE000CTRQK\uE001 text');
+    expect(literal).not.toContain('CTRQK');
+  });
+
+  it('covers the 500-character name boundary and PUA endpoints', () => {
+    for (const input of [
+      `password${'A'.repeat(500)}=hunter2`,
+      `${'A'.repeat(500)}password=hunter2`,
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).toContain('REDACTED');
+    }
+
+    const start = performance.now();
+    sanitizePublishedText(`${'A'.repeat(501)}password=hunter2`);
+    sanitizePublishedText(`password${'A'.repeat(501)}=hunter2`);
+    expect(performance.now() - start).toBeLessThan(1000);
+
+    expect(sanitizePublishedText('safe\uF8FF\uDB80\uDC00\uDBFF\uDFFD text')).toBe('safe text');
+  });
+
   it('redacts names beyond 200 characters within the 500-character bound', () => {
     const result = sanitizePublishedText(`${'A'.repeat(201)}_PASSWORD=hunter2`);
     expect(result).not.toContain('hunter2');
