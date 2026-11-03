@@ -181,6 +181,26 @@ function completionFor(state: WorkflowState): ReviewCompletion {
   }
 }
 
+function decisionLabel(result: MockReviewResult): string {
+  const blockingFinding = result.decision.evaluations.some((evaluation) => evaluation.blocking);
+  const blockerSuffix = blockingFinding ? '; blocking findings present' : '';
+  if (result.workflowState.state === 'incomplete') {
+    return `incomplete — required work is missing, skipped, or inconsistent${blockerSuffix}`;
+  }
+  if (result.workflowState.state === 'failed') {
+    return `failed — required work did not complete${blockerSuffix}`;
+  }
+  if (result.workflowState.state === 'human_review') {
+    return `human review required${blockerSuffix}`;
+  }
+  if (result.workflowState.state === 'disputed') {
+    return `disputed — human decision required${blockerSuffix}`;
+  }
+  return result.decision.blocking
+    ? 'blocking — merge-blocking findings or failed required work'
+    : 'non-blocking';
+}
+
 function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings): string {
   const lines = [
     `## CompleteTech Review — mock run`,
@@ -190,6 +210,7 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
     `Policy: ${result.policy.layers.map((layer) => `${layer.scope}@${layer.version}`).join(' → ') || 'default'}`,
     '',
     `**Workflow state: ${result.workflowState.state}.**`,
+    `**Decision: ${decisionLabel(result)}.**`,
     `Findings: ${budgeted.inline.length + budgeted.summary.length} · inline ${budgeted.inline.length} · summary-only ${budgeted.summary.length} · completion ${completionFor(result.workflowState.state)}`,
     '',
   ];
@@ -238,19 +259,36 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     result.workflowState.specialistResults.some(
       (specialist) => specialist.required && specialist.status !== 'completed',
     ) || result.decision.mandatoryTools.some((tool) => tool.required && tool.status !== 'passed');
+  const blockingFindingPresent = result.decision.evaluations.some(
+    (evaluation) => evaluation.blocking,
+  );
   const mapping = mapWorkflowStateToCheck({
     state: result.workflowState.state,
     failureMode: result.failureMode,
     mandatoryAgentAffected,
-    blockingFindingPresent: result.decision.evaluations.some((evaluation) => evaluation.blocking),
+    blockingFindingPresent,
   });
   const reviewEvent = result.reviewEventPolicy === 'state_driven' ? mapping.reviewEvent : 'COMMENT';
   const completion = completionFor(result.workflowState.state);
-  const decisionSummary = result.decision.blocking
-    ? `${result.findings.length} finding(s); blocking decision`
-    : 'No blocking findings';
+  const blockerSuffix = blockingFindingPresent ? '; blocking findings present' : '';
+  const decisionSummary =
+    completion === 'incomplete'
+      ? `Incomplete run; required work is missing, skipped, or inconsistent${blockerSuffix}`
+      : completion === 'failed'
+        ? `Failed run; required work did not complete${blockerSuffix}`
+        : result.workflowState.state === 'human_review'
+          ? `Human review required${blockerSuffix}`
+          : result.workflowState.state === 'disputed'
+            ? `Disputed; human decision required${blockerSuffix}`
+            : result.decision.blocking
+              ? `${result.findings.length} finding(s); blocking decision`
+              : 'No blocking findings';
   const failOpenOverride =
-    result.decision.blocking && !mapping.blocking ? '; check passed under fail-open' : '';
+    mapping.effectiveFailureMode === 'fail_open' &&
+    !mapping.blocking &&
+    (completion === 'incomplete' || completion === 'failed')
+      ? '; check passed under fail-open'
+      : '';
   const summaryBody = `${decisionSummary}${failOpenOverride}; workflow state ${result.workflowState.state}; completion ${completion}; ${result.headSha}`;
   const summary: ConsolidatedReviewSummary = {
     reviewKey: `run:${result.runId}`,

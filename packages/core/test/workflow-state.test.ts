@@ -183,6 +183,7 @@ describe('workflow states', () => {
       findingEvaluations: [],
       mandatoryTools: [],
       voteSummary: { agree: 0, disagree: 0, abstain: 0, total: 0 },
+      voteSummaries: [],
     };
     const result = deriveWorkflowState({ decision: inconsistent });
     expect(result.state).toBe('incomplete');

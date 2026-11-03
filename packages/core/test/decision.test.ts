@@ -82,6 +82,57 @@ describe('agent decision policy function', () => {
     expect(disagree.outcome).toBe('non_blocking');
     expect(agree.voteSummary).toEqual({ agree: 1, disagree: 0, abstain: 0, total: 1 });
     expect(disagree.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+    expect(disagree.voteSummaries).toEqual([
+      { findingId: 'f1', agree: 0, disagree: 1, abstain: 0, total: 1 },
+    ]);
+  });
+
+  it('summarizes votes per finding', () => {
+    const second = { ...baseFinding, id: 'f2', fingerprint: 'fp2' };
+    const decision = computeAgentDecision({
+      findings: [baseFinding, second],
+      votes: [
+        { agentId: 'a', findingId: 'f1', vote: 'agree' },
+        { agentId: 'b', findingId: 'f2', vote: 'disagree' },
+        { agentId: 'c', findingId: 'f1', vote: 'disagree' },
+      ],
+    });
+    expect(decision.voteSummaries).toEqual([
+      { findingId: 'f1', agree: 1, disagree: 1, abstain: 0, total: 2 },
+      { findingId: 'f2', agree: 0, disagree: 1, abstain: 0, total: 1 },
+    ]);
+  });
+
+  it('keeps dangerous finding IDs as data instead of object keys', () => {
+    const dangerous = ['__proto__', 'constructor'] as const;
+    const findings = dangerous.map((id) => ({ ...baseFinding, id, fingerprint: id }));
+    const decision = computeAgentDecision({
+      findings,
+      votes: dangerous.map((findingId) => ({
+        agentId: 'verifier',
+        findingId,
+        vote: 'agree' as const,
+      })),
+    });
+
+    expect(decision.voteSummaries).toHaveLength(2);
+    expect(decision.voteSummaries).toEqual(
+      expect.arrayContaining([
+        { findingId: '__proto__', agree: 1, disagree: 0, abstain: 0, total: 1 },
+        { findingId: 'constructor', agree: 1, disagree: 0, abstain: 0, total: 1 },
+      ]),
+    );
+    expect(({} as Record<string, unknown>).agree).toBeUndefined();
+    expect(({} as Record<string, unknown>).total).toBeUndefined();
+  });
+
+  it('excludes votes for unknown findings from per-finding summaries', () => {
+    const decision = computeAgentDecision({
+      findings: [baseFinding],
+      votes: [{ agentId: 'verifier', findingId: 'missing', vote: 'disagree' }],
+    });
+    expect(decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+    expect(decision.voteSummaries).toEqual([]);
   });
 
   it('is deterministic across input order', () => {
@@ -158,5 +209,20 @@ describe('agent decision policy function', () => {
       policy: { ...DEFAULT_BLOCKING_POLICY, minimumEvidenceLevel: 'model_inferred' },
     });
     expect(decision.outcome).toBe('blocking');
+  });
+
+  it('rejects an unknown top-level decision input key', () => {
+    expect(() => computeAgentDecision({ findings: [], mandatoryTool: [] } as never)).toThrow();
+  });
+
+  it('lets a blocking finding take precedence over a missing required tool', () => {
+    const decision = computeAgentDecision({
+      findings: [baseFinding],
+      mandatoryTools: [{ tool: 'tests', status: 'missing' }],
+    });
+    expect(decision.outcome).toBe('blocking');
+    expect(decision.blocking).toBe(true);
+    expect(decision.reasons.join(' ')).toContain('tests');
+    expect(decision.reasons.join(' ')).toContain('blocking policy');
   });
 });

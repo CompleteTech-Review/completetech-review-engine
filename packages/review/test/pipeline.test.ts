@@ -191,6 +191,10 @@ describe('mock review pipeline', () => {
 
     expect(baseline.decision.outcome).toBe('blocking');
     expect(voted.decision.outcome).toBe('blocking');
+    expect(voted.decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+    expect(voted.decision.voteSummaries).toEqual([
+      { findingId: blockingFinding?.id ?? '', agree: 0, disagree: 1, abstain: 0, total: 1 },
+    ]);
   });
 
   it('rejects a null mandatory-tools payload', async () => {
@@ -549,7 +553,10 @@ describe('publisher dry run', () => {
     const incomplete = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'missing' }] }),
     );
-    expect(renderDryRunPayload(incomplete).summary.completion).toBe('incomplete');
+    const incompletePayload = renderDryRunPayload(incomplete);
+    expect(incompletePayload.summary.completion).toBe('incomplete');
+    expect(incompletePayload.check.output.summary).toContain('Incomplete run');
+    expect(incompletePayload.review.body).toContain('Decision: incomplete');
 
     const failed = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'failed' }] }),
@@ -598,6 +605,52 @@ describe('publisher dry run', () => {
       input({ files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }] }),
     );
     expect(renderDryRunPayload(clean).summary.completion).toBe('complete');
+  });
+
+  it('labels human-review, disputed and incomplete outcomes truthfully', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+
+    const human = await runMockReview(input({ files, humanReviewRequested: true }));
+    const humanPayload = renderDryRunPayload(human);
+    expect(humanPayload.review.body).toContain('Decision: human review required');
+    expect(humanPayload.check.output.summary).toContain('Human review required');
+
+    const baseline = await runMockReview(input({ files }));
+    const disputed = await runMockReview(
+      input({
+        files,
+        votes: [
+          { agentId: 'verifier', findingId: baseline.findings[0]?.id ?? '', vote: 'disagree' },
+        ],
+      }),
+    );
+    const disputedPayload = renderDryRunPayload(disputed);
+    expect(disputedPayload.review.body).toContain('Decision: disputed');
+    expect(disputedPayload.check.output.summary).toContain('Disputed');
+
+    const incomplete = await runMockReview(
+      input({ files, specialists: [{ agentId: 'security', status: 'missing' }] }),
+    );
+    const incompletePayload = renderDryRunPayload(incomplete);
+    expect(incompletePayload.review.body).toContain('Decision: incomplete');
+    expect(incompletePayload.review.body).toContain('missing, skipped, or inconsistent');
+    expect(incompletePayload.check.output.summary).toContain('missing, skipped, or inconsistent');
+  });
+
+  it('states when a specialist-driven failed run passes under fail-open', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const result = await runMockReview(
+      input({
+        files,
+        specialists: [{ agentId: 'security', status: 'failed' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(result.workflowState.state).toBe('failed');
+    const payload = renderDryRunPayload(result);
+    expect(payload.check.conclusion).toBe('success');
+    expect(payload.check.output.summary).toContain('Failed run');
+    expect(payload.check.output.summary).toContain('check passed under fail-open');
   });
 
   it('counts duplicate finding IDs exactly once across inline and summary', async () => {
@@ -662,8 +715,10 @@ describe('publisher dry run', () => {
     const payload = renderDryRunPayload(result);
     expect(payload.check.conclusion).toBe('failure');
     expect(payload.summary.blocking).toBe(true);
-    expect(payload.check.output.summary).toContain('blocking decision');
+    expect(payload.check.output.summary).toContain('Failed run');
+    expect(payload.check.output.summary).toContain('blocking findings present');
     expect(payload.check.output.summary).not.toContain('No blocking findings');
+    expect(payload.review.body).toContain('blocking findings present');
   });
 
   it('plans publication lifecycle events for confirmed findings only', async () => {
@@ -908,6 +963,8 @@ describe('publisher dry run', () => {
       expect(summary.findings).toBeGreaterThan(0);
       expect(summary.workflowState).toBe('changes_requested');
       expect(summary.completion).toBe('complete');
+      expect(summary.outcome).toBe('blocking');
+      expect(summary.mergeBlocking).toBe(true);
       expect(summary.artifact).toBe(join(artifacts, `run-${summary.runId}.json`));
       expect(existsSync(summary.artifact)).toBe(true);
 
@@ -915,6 +972,61 @@ describe('publisher dry run', () => {
         summary: { reviewKey: string };
       };
       expect(stored.summary.reviewKey).toBe(`run:${summary.runId}`);
+
+      const incompleteFixture = join(directory, 'incomplete.json');
+      writeFileSync(
+        incompleteFixture,
+        JSON.stringify(
+          input({
+            files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+            mandatoryTools: [{ tool: 'tests', status: 'missing' }],
+          }),
+        ),
+        'utf8',
+      );
+      const incompleteSummary = await runCli(incompleteFixture, artifacts);
+      expect(incompleteSummary.outcome).toBe('incomplete');
+      expect(incompleteSummary.completion).toBe('incomplete');
+
+      const storedIncomplete = JSON.parse(readFileSync(incompleteSummary.artifact, 'utf8')) as {
+        check: { output: { summary: string } };
+        review: { body: string };
+      };
+      expect(storedIncomplete.check.output.summary).toContain('Incomplete run');
+      expect(storedIncomplete.review.body).toContain('Decision: incomplete');
+
+      const failedFixture = join(directory, 'failed-specialist.json');
+      writeFileSync(
+        failedFixture,
+        JSON.stringify(
+          input({
+            files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+            specialists: [{ agentId: 'security', status: 'failed' }],
+          }),
+        ),
+        'utf8',
+      );
+      const failedSummary = await runCli(failedFixture, artifacts);
+      expect(failedSummary.workflowState).toBe('failed');
+      expect(failedSummary.completion).toBe('failed');
+      expect(failedSummary.mergeBlocking).toBe(true);
+
+      const failOpenFixture = join(directory, 'fail-open.json');
+      writeFileSync(
+        failOpenFixture,
+        JSON.stringify(
+          input({
+            files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+            mandatoryTools: [{ tool: 'tests', status: 'missing' }],
+            failureMode: 'fail_open',
+          }),
+        ),
+        'utf8',
+      );
+      const failOpenSummary = await runCli(failOpenFixture, artifacts);
+      expect(failOpenSummary.workflowState).toBe('incomplete');
+      expect(failOpenSummary.outcome).toBe('incomplete');
+      expect(failOpenSummary.mergeBlocking).toBe(false);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

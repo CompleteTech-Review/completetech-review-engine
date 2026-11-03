@@ -37,6 +37,7 @@ export {
   FindingDecisionSchema,
   MandatoryToolDecisionSchema,
   VoteSummarySchema,
+  FindingVoteSummarySchema,
   AgentDecisionSchema,
   computeAgentDecision,
   type MandatoryToolStatus,
@@ -47,6 +48,7 @@ export {
   type FindingDecision,
   type MandatoryToolDecision,
   type VoteSummary,
+  type FindingVoteSummary,
   type AgentDecision,
 } from './decision.js';
 export {
