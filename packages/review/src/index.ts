@@ -30,6 +30,12 @@ export {
   type ReviewTelemetrySpan,
 } from './telemetry.js';
 export { recordSpendTelemetry, type SpendTelemetryContext } from './spend-telemetry.js';
+export {
+  OpaRestPolicyEvaluator,
+  recordEnterprisePolicyDecision,
+  type EnterprisePolicyTelemetryContext,
+  type OpaRestPolicyEvaluatorOptions,
+} from './enterprise-policy.js';
 export type {
   FindingEvaluation,
   MockReviewResult,
