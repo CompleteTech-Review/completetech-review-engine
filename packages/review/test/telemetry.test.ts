@@ -34,7 +34,7 @@ interface RecordedSpan {
   readonly name: string;
   readonly attributes: Record<string, unknown>;
   status?: { status: 'ok' | 'error'; message?: string };
-  readonly exceptions: unknown[];
+  readonly exceptions: string[];
   ended: boolean;
 }
 
@@ -65,8 +65,8 @@ class RecordingTelemetry implements ReviewTelemetry {
       setStatus: (status, message) => {
         span.status = { status, ...(message === undefined ? {} : { message }) };
       },
-      recordException: (error) => {
-        span.exceptions.push(error);
+      recordException: (errorName) => {
+        span.exceptions.push(errorName);
       },
       end: () => {
         span.ended = true;
@@ -90,6 +90,12 @@ class RecordingTelemetry implements ReviewTelemetry {
 class FailingGateway extends MockModelGateway {
   override async complete(): Promise<MockGatewayResponse> {
     throw new Error('gateway down');
+  }
+}
+
+class LeakyGateway extends MockModelGateway {
+  override async complete(): Promise<MockGatewayResponse> {
+    throw new Error('prompt-secret-content from provider');
   }
 }
 
@@ -174,6 +180,17 @@ describe('review telemetry', () => {
     expect(serialized).not.toContain('Avoid eval');
   });
 
+  it('records only the error name, not provider messages that may contain prompt text', async () => {
+    const telemetry = new RecordingTelemetry();
+    await expect(runMockReview(input(), new LeakyGateway(), telemetry)).rejects.toThrow(
+      'prompt-secret-content',
+    );
+    const serialized = JSON.stringify({ spans: telemetry.spans, logs: telemetry.logs });
+
+    expect(serialized).not.toContain('prompt-secret-content');
+    expect(telemetry.spans.flatMap((span) => span.exceptions)).toEqual(['Error', 'Error']);
+  });
+
   it('records the failure path and closes both spans', async () => {
     const telemetry = new RecordingTelemetry();
     await expect(runMockReview(input(), new FailingGateway(), telemetry)).rejects.toThrow(
@@ -184,8 +201,8 @@ describe('review telemetry', () => {
     const modelSpan = telemetry.spans.find((span) => span.name === 'gen_ai.chat');
     expect(runSpan?.status?.status).toBe('error');
     expect(modelSpan?.status?.status).toBe('error');
-    expect(runSpan?.exceptions).toHaveLength(1);
-    expect(modelSpan?.exceptions).toHaveLength(1);
+    expect(runSpan?.exceptions).toEqual(['Error']);
+    expect(modelSpan?.exceptions).toEqual(['Error']);
     expect(runSpan?.ended).toBe(true);
     expect(modelSpan?.ended).toBe(true);
     expect(telemetry.logs.map((log) => log.event)).toContain('review.run.failed');
@@ -230,7 +247,7 @@ describe('review telemetry', () => {
     });
     wrapped.setAttribute('gen_ai.usage.input_tokens', 12);
     wrapped.setStatus('error', 'boom');
-    wrapped.recordException(new Error('boom'));
+    wrapped.recordException('Error');
     wrapped.end();
     telemetry.recordCounter('ctr.model.calls', 1, { outcome: 'completed' });
     telemetry.recordCounter('ctr.model.calls', 1, { outcome: 'failed' });
@@ -252,6 +269,7 @@ describe('review telemetry', () => {
       message: 'boom',
     });
     expect(span.recordException).toHaveBeenCalledWith(expect.any(Error));
+    expect((span.recordException.mock.calls[0]?.[0] as Error).message).toBe('Error');
     expect(span.end).toHaveBeenCalledOnce();
     expect(meter.createCounter).toHaveBeenCalledOnce();
     expect(counter.add).toHaveBeenCalledTimes(2);

@@ -36,9 +36,11 @@ contracts remain stable. Enable it with `CTR_TELEMETRY_LOG=stderr`, or inject a
 ## Privacy
 
 Logs and span attributes contain identifiers, model names, token counts and outcomes.
-They never contain prompts, file contents, finding bodies or response bodies. The
-telemetry tests assert that a file containing a prompt-like secret and a finding body do
-not appear in the serialized log records.
+They never contain prompts, file contents, finding bodies or response bodies. On failure
+the pipeline records only the error name, never the provider error message, which may
+embed request text. The telemetry tests assert that a file containing a prompt-like secret,
+a finding body and a leaky provider error message do not appear in serialized log or span
+data.
 
 ## Scope
 

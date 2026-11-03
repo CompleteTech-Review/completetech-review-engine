@@ -27,7 +27,8 @@ export type ReviewLogSink = (record: ReviewLogRecord) => void;
 export interface ReviewTelemetrySpan {
   setAttribute(key: string, value: string | number | boolean): void;
   setStatus(status: 'ok' | 'error', message?: string): void;
-  recordException(error: unknown): void;
+  /** Record only the error name; messages may contain prompt or response text. */
+  recordException(errorName: string): void;
   end(): void;
 }
 
@@ -64,8 +65,8 @@ class OpenTelemetrySpan implements ReviewTelemetrySpan {
     });
   }
 
-  recordException(error: unknown): void {
-    this.span.recordException(error instanceof Error ? error : new Error(String(error)));
+  recordException(errorName: string): void {
+    this.span.recordException(new Error(errorName));
   }
 
   end(): void {

@@ -147,8 +147,8 @@ export async function runMockReview(
     span.setStatus('ok');
     return result;
   } catch (error) {
-    span.recordException(error);
-    span.setStatus('error', error instanceof Error ? error.message : 'review failed');
+    span.recordException(error instanceof Error ? error.name : 'Error');
+    span.setStatus('error', error instanceof Error ? error.name : 'Error');
     telemetry.recordCounter('ctr.review.runs', 1, { outcome: 'failed', blocking: true });
     telemetry.log({
       level: 'error',
@@ -213,8 +213,8 @@ async function executeMockReview(
       },
     });
   } catch (error) {
-    modelSpan.recordException(error);
-    modelSpan.setStatus('error', error instanceof Error ? error.message : 'model call failed');
+    modelSpan.recordException(error instanceof Error ? error.name : 'Error');
+    modelSpan.setStatus('error', error instanceof Error ? error.name : 'Error');
     telemetry.recordCounter('ctr.model.calls', 1, {
       'gen_ai.system': 'ctr-mock',
       'gen_ai.request.model': MOCK_AGENT.key,
