@@ -1,6 +1,6 @@
 ---
-'@ctr/core': patch
-'@ctr/db': patch
+'@ctr/core': minor
+'@ctr/db': minor
 ---
 
 Add lifecycle epochs so a resolved or rejected finding can be reopened. Events carry an
