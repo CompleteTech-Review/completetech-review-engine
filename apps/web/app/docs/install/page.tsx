@@ -33,13 +33,14 @@ export default function InstallPage() {
           <li>Clone the repository and install the workspace.</li>
           <li>Copy the example environment file.</li>
           <li>Start and verify the local services.</li>
-          <li>Run the API, worker and web app.</li>
+          <li>Build the workspace dependencies once, then run the API, worker and web app.</li>
         </ol>
         <pre className="docs-code">
           <code>{`pnpm install
 cp .env.example .env
 pnpm seed
 pnpm seed:check
+pnpm build
 pnpm dev`}</code>
         </pre>
         <p>
