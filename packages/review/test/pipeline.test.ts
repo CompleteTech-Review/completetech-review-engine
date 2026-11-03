@@ -173,6 +173,28 @@ describe('mock review pipeline', () => {
     expect(result.workflowState.blocking).toBe(true);
   });
 
+  it('reports incomplete when a policy-mandatory specialist is absent', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        policyLayers: [
+          {
+            scope: 'repository',
+            version: 'repo-mandatory-1',
+            values: { mandatoryAgents: ['security'] },
+          },
+        ],
+      }),
+    );
+    expect(result.workflowState.state).toBe('incomplete');
+    expect(result.workflowState.blocking).toBe(true);
+    expect(result.workflowState.specialistResults[0]).toMatchObject({
+      agentId: 'security',
+      required: true,
+      status: 'missing',
+    });
+  });
+
   it('reports failed when a required specialist failed', async () => {
     const result = await runMockReview(
       input({
@@ -253,6 +275,28 @@ describe('publisher dry run', () => {
 
     expect('decision' in payload).toBe(false);
     expect(payload.check.conclusion).toBe('success');
+  });
+
+  it('fails the check for a human-review or incomplete workflow state', async () => {
+    const human = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        humanReviewRequested: true,
+      }),
+    );
+    expect(human.decision.blocking).toBe(false);
+    expect(human.workflowState.state).toBe('human_review');
+    expect(renderDryRunPayload(human).check.conclusion).toBe('failure');
+
+    const incomplete = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        specialists: [{ agentId: 'security', status: 'missing' }],
+      }),
+    );
+    expect(incomplete.decision.blocking).toBe(false);
+    expect(incomplete.workflowState.state).toBe('incomplete');
+    expect(renderDryRunPayload(incomplete).check.conclusion).toBe('failure');
   });
 
   it('stores the payload under the head SHA without writing to GitHub', async () => {

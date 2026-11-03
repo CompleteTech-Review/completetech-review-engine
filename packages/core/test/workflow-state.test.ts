@@ -106,6 +106,89 @@ describe('workflow states', () => {
     ).toBe('approved');
   });
 
+  it('treats an absent roster specialist as missing', () => {
+    const result = deriveWorkflowState({ decision: clean, requiredSpecialists: ['security'] });
+    expect(result.state).toBe('incomplete');
+    expect(result.blocking).toBe(true);
+    expect(result.specialistResults).toEqual([
+      {
+        agentId: 'security',
+        required: true,
+        status: 'missing',
+        satisfied: false,
+        blocking: true,
+        reason: 'required specialist security is missing',
+      },
+    ]);
+  });
+
+  it('forces a policy-required specialist to required even when supplied as optional', () => {
+    const result = deriveWorkflowState({
+      decision: clean,
+      requiredSpecialists: ['security'],
+      specialists: [{ agentId: 'security', required: false, status: 'completed' }],
+    });
+    expect(result.state).toBe('approved');
+    expect(result.specialistResults[0]).toMatchObject({
+      agentId: 'security',
+      required: true,
+      satisfied: true,
+      blocking: false,
+    });
+  });
+
+  it('rejects duplicate specialist results', () => {
+    expect(() =>
+      deriveWorkflowState({
+        decision: clean,
+        specialists: [
+          { agentId: 'security', status: 'completed' },
+          { agentId: 'security', status: 'missing' },
+        ],
+      }),
+    ).toThrow();
+  });
+
+  it('applies fail-closed precedence on collisions', () => {
+    expect(
+      deriveWorkflowState({
+        decision: clean,
+        specialists: [
+          { agentId: 'security', status: 'failed' },
+          { agentId: 'performance', status: 'missing' },
+        ],
+      }).state,
+    ).toBe('failed');
+    expect(
+      deriveWorkflowState({
+        decision: failed,
+        specialists: [{ agentId: 'security', status: 'missing' }],
+      }).state,
+    ).toBe('incomplete');
+    expect(deriveWorkflowState({ decision: blocking, humanReviewRequested: true }).state).toBe(
+      'changes_requested',
+    );
+    const disputedWithNotes = computeAgentDecision({
+      findings: [{ ...baseFinding, evidenceLevel: 'model_inferred' }],
+      votes: [{ agentId: 'verifier', findingId: 'f1', vote: 'disagree' }],
+    });
+    expect(deriveWorkflowState({ decision: disputedWithNotes }).state).toBe('disputed');
+  });
+
+  it('fails closed when the aggregate decision is inconsistent', () => {
+    const inconsistent = {
+      outcome: 'blocking' as const,
+      blocking: true,
+      reasons: [],
+      findingEvaluations: [],
+      mandatoryTools: [],
+      voteSummary: { agree: 0, disagree: 0, abstain: 0, total: 0 },
+    };
+    const result = deriveWorkflowState({ decision: inconsistent });
+    expect(result.state).toBe('incomplete');
+    expect(result.blocking).toBe(true);
+  });
+
   it('is deterministic across specialist input order', () => {
     const forward = deriveWorkflowState({
       decision: clean,

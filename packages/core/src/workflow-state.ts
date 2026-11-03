@@ -38,10 +38,24 @@ export const WorkflowStateInputSchema = z
   .object({
     decision: AgentDecisionSchema,
     specialists: z.array(SpecialistResultSchema).default([]),
+    requiredSpecialists: z.array(z.string().min(1)).default([]),
     humanReviewRequested: z.boolean().default(false),
     hasNotes: z.boolean().default(false),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    const seen = new Set<string>();
+    for (const [index, specialist] of value.specialists.entries()) {
+      if (seen.has(specialist.agentId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['specialists', index, 'agentId'],
+          message: `duplicate specialist ${specialist.agentId}`,
+        });
+      }
+      seen.add(specialist.agentId);
+    }
+  });
 export type WorkflowStateInput = z.infer<typeof WorkflowStateInputSchema>;
 
 export const SpecialistResultDecisionSchema = z.object({
@@ -71,9 +85,28 @@ export type WorkflowStateDecision = z.infer<typeof WorkflowStateDecisionSchema>;
  */
 export function deriveWorkflowState(input: unknown): WorkflowStateDecision {
   const parsed = WorkflowStateInputSchema.parse(input);
-  const specialists = [...parsed.specialists].sort((left, right) =>
-    left.agentId.localeCompare(right.agentId),
+  const supplied = new Map(
+    parsed.specialists.map((specialist) => [specialist.agentId, specialist]),
   );
+  const required = new Set(parsed.requiredSpecialists);
+  for (const specialist of parsed.specialists) {
+    if (specialist.required) {
+      required.add(specialist.agentId);
+    }
+  }
+
+  const specialists: SpecialistResult[] = [];
+  for (const agentId of required) {
+    const existing = supplied.get(agentId);
+    specialists.push(
+      existing === undefined
+        ? { agentId, required: true, status: 'missing' }
+        : { ...existing, required: true },
+    );
+    supplied.delete(agentId);
+  }
+  specialists.push(...supplied.values());
+  specialists.sort((left, right) => left.agentId.localeCompare(right.agentId));
 
   const specialistResults: SpecialistResultDecision[] = specialists.map((specialist) => {
     const satisfied = specialist.status === 'completed';
@@ -143,6 +176,16 @@ export function deriveWorkflowState(input: unknown): WorkflowStateDecision {
     reasons.push('advisory findings or abstentions recorded');
   } else {
     state = 'approved';
+  }
+
+  // Fail closed if the aggregate decision claims a non-approved outcome but no
+  // specific signal explains it, rather than silently treating it as approved.
+  if (
+    (state === 'approved' || state === 'approved_with_notes') &&
+    (parsed.decision.blocking || parsed.decision.outcome !== 'non_blocking')
+  ) {
+    state = 'incomplete';
+    reasons.push('agent decision reported a non-approved outcome without a specific signal');
   }
 
   return WorkflowStateDecisionSchema.parse({

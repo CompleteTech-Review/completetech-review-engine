@@ -77,6 +77,7 @@ export async function runMockReview(
   const workflowState = deriveWorkflowState({
     decision,
     specialists: parsed.specialists,
+    requiredSpecialists: policy.values.mandatoryAgents,
     humanReviewRequested: parsed.humanReviewRequested ?? false,
   });
 
