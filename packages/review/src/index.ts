@@ -29,6 +29,7 @@ export {
   type ReviewTelemetry,
   type ReviewTelemetrySpan,
 } from './telemetry.js';
+export { recordSpendTelemetry, type SpendTelemetryContext } from './spend-telemetry.js';
 export type {
   FindingEvaluation,
   MockReviewResult,
