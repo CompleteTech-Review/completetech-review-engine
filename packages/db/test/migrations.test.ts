@@ -28,7 +28,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     pool = new Pool({ connectionString });
     await pool.query(`CREATE SCHEMA "${schema}"`);
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });
-    expect(result.applied).toEqual(['0001', '0002', '0003', '0004', '0005']);
+    expect(result.applied).toEqual(['0001', '0002', '0003', '0004', '0005', '0006']);
   });
 
   afterAll(async () => {
@@ -222,6 +222,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'fusion_groups',
         'fusion_group_members',
         'review_run_agents',
+        'payment_provider_events',
+        'reconciliation_records',
       ]),
     );
 
@@ -705,6 +707,46 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [tenantId, groupId, third],
       ),
     ).rejects.toMatchObject({ code: '23505' });
+  });
+
+  it('stores provider events idempotently by provider and event ID', async () => {
+    const tenantId = await tenant('payment-tenant');
+    const accountId = await billingAccount(tenantId);
+
+    const insertEvent = (provider: string, eventId: string) =>
+      pool.query(
+        `INSERT INTO "${schema}".payment_provider_events
+           (tenant_id, billing_account_id, provider, provider_event_id, event_type, payload)
+         VALUES ($1, $2, $3, $4, 'checkout.session.completed', '{}'::jsonb)`,
+        [tenantId, accountId, provider, eventId],
+      );
+
+    const first = await insertEvent('stripe', 'evt_1');
+    expect(first.rowCount).toBe(1);
+    await expect(insertEvent('stripe', 'evt_1')).rejects.toMatchObject({ code: '23505' });
+    await insertEvent('github_marketplace', 'evt_1');
+  });
+
+  it('records reconciliation outcomes idempotently', async () => {
+    const tenantId = await tenant('reconciliation-tenant');
+    const accountId = await billingAccount(tenantId);
+
+    const insertOutcome = (key: string, outcome: string) =>
+      pool.query<{ outcome: string }>(
+        `INSERT INTO "${schema}".reconciliation_records
+           (tenant_id, billing_account_id, provider, reconciliation_key, object_type, object_id, outcome, details)
+         VALUES ($1, $2, 'stripe', $3, 'subscription', 'sub_123', $4, '{"source":"stripe"}'::jsonb)
+         RETURNING outcome`,
+        [tenantId, accountId, key, outcome],
+      );
+
+    const matched = await insertOutcome('sub_123:2026-01', 'matched');
+    expect(matched.rows[0]?.outcome).toBe('matched');
+    await expect(insertOutcome('sub_123:2026-01', 'matched')).rejects.toMatchObject({
+      code: '23505',
+    });
+    const mismatched = await insertOutcome('sub_123:2026-02', 'mismatched');
+    expect(mismatched.rows[0]?.outcome).toBe('mismatched');
   });
 
   it('applies nothing on a second run', async () => {
