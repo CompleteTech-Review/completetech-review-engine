@@ -1,8 +1,10 @@
 -- 0019: persisted idempotency keys for the remaining state-changing write paths.
 -- Existing rows receive a one-off legacy key from a volatile default, which is then
--- dropped; new writers may supply a key, and an omitted key is derived by a BEFORE
--- INSERT trigger from the row's natural identity so a retry collides. The unique
--- index is full, not partial.
+-- dropped. New writers may supply a key; an omitted key is derived by a BEFORE INSERT
+-- trigger from the row's natural identity so a retry collides. billing_channels is the
+-- exception: it requires either an explicit key or a provider external_ref, because its
+-- effective_from default would make a derived key non-deterministic. The unique index is
+-- full, not partial.
 
 CREATE OR REPLACE FUNCTION assign_idempotency_key()
 RETURNS trigger
