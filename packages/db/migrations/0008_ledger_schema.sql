@@ -133,13 +133,32 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
   status text;
+  reserved_units numeric;
+  reserved_cost bigint;
+  used_units numeric;
+  used_cost bigint;
 BEGIN
   EXECUTE format(
-    'SELECT status FROM %I.usage_reservations WHERE id = $1 AND tenant_id = $2',
+    'SELECT status, reserved_units, reserved_cost_micros
+       FROM %I.usage_reservations
+      WHERE id = $1 AND tenant_id = $2
+      FOR UPDATE',
     TG_TABLE_SCHEMA
-  ) INTO status USING NEW.reservation_id, NEW.tenant_id;
+  ) INTO status, reserved_units, reserved_cost
+    USING NEW.reservation_id, NEW.tenant_id;
   IF status IS DISTINCT FROM 'reserved' THEN
     RAISE EXCEPTION 'usage event reservation % is not open', NEW.reservation_id;
+  END IF;
+
+  EXECUTE format(
+    'SELECT COALESCE(SUM(units), 0), COALESCE(SUM(cost_micros), 0)
+       FROM %I.usage_events
+      WHERE reservation_id = $1 AND tenant_id = $2',
+    TG_TABLE_SCHEMA
+  ) INTO used_units, used_cost USING NEW.reservation_id, NEW.tenant_id;
+
+  IF used_units + NEW.units > reserved_units OR used_cost + NEW.cost_micros > reserved_cost THEN
+    RAISE EXCEPTION 'usage event exceeds reservation %', NEW.reservation_id;
   END IF;
   RETURN NEW;
 END;
@@ -214,6 +233,44 @@ CREATE TRIGGER usage_settlements_settle
   FOR EACH ROW
   EXECUTE FUNCTION settle_ledger_usage();
 
+-- Idempotent admission: a repeated key returns the original reservation, even under
+-- concurrent callers. The advisory lock serializes the same tenant/key pair.
+CREATE OR REPLACE FUNCTION reserve_usage(
+  p_tenant_id uuid,
+  p_account_id uuid,
+  p_review_run_id uuid,
+  p_idempotency_key text,
+  p_units numeric,
+  p_cost_micros bigint
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SET search_path FROM CURRENT
+AS $$
+DECLARE
+  existing uuid;
+BEGIN
+  PERFORM pg_advisory_xact_lock(
+    hashtext(p_tenant_id::text || ':' || p_idempotency_key)::bigint
+  );
+  SELECT id INTO existing
+    FROM usage_reservations
+   WHERE tenant_id = p_tenant_id AND idempotency_key = p_idempotency_key;
+  IF existing IS NOT NULL THEN
+    RETURN existing;
+  END IF;
+
+  INSERT INTO usage_reservations
+    (tenant_id, account_id, review_run_id, idempotency_key, requested_units, requested_cost_micros)
+  VALUES
+    (p_tenant_id, p_account_id, p_review_run_id, p_idempotency_key, p_units, p_cost_micros)
+  RETURNING id INTO existing;
+  RETURN existing;
+END;
+$$;
+
+CREATE INDEX usage_reservations_account_status_idx
+  ON usage_reservations (account_id, status);
 CREATE INDEX usage_reservations_tenant_status_idx
   ON usage_reservations (tenant_id, status, created_at);
 CREATE INDEX usage_events_tenant_reservation_idx

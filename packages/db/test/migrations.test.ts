@@ -830,26 +830,22 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     );
 
     const idempotentTenant = await tenant('ledger-idempotent-tenant');
-    await pool.query(
+    const idempotentAccount = await pool.query<{ id: string }>(
       `INSERT INTO "${schema}".usage_ledger_accounts
          (tenant_id, review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros)
-       VALUES ($1, 1000, 10000, 5, 500)`,
+       VALUES ($1, 1000, 10000, 5, 500) RETURNING id`,
       [idempotentTenant],
     );
-    await pool.query(
-      `INSERT INTO "${schema}".usage_reservations
-         (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
-       SELECT $1, id, 'same-key', 10, 0 FROM "${schema}".usage_ledger_accounts WHERE tenant_id = $1`,
-      [idempotentTenant],
+    const idempotentAccountId = idempotentAccount.rows[0]?.id ?? '';
+    const firstReservation = await pool.query<{ id: string }>(
+      `SELECT "${schema}".reserve_usage($1, $2, NULL::uuid, 'same-key', 10, 0) AS id`,
+      [idempotentTenant, idempotentAccountId],
     );
-    await expect(
-      pool.query(
-        `INSERT INTO "${schema}".usage_reservations
-           (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
-         SELECT $1, id, 'same-key', 10, 0 FROM "${schema}".usage_ledger_accounts WHERE tenant_id = $1`,
-        [idempotentTenant],
-      ),
-    ).rejects.toMatchObject({ code: '23505' });
+    const secondReservation = await pool.query<{ id: string }>(
+      `SELECT "${schema}".reserve_usage($1, $2, NULL::uuid, 'same-key', 10, 0) AS id`,
+      [idempotentTenant, idempotentAccountId],
+    );
+    expect(secondReservation.rows[0]?.id).toBe(firstReservation.rows[0]?.id);
 
     const count = await pool.query<{ count: string }>(
       `SELECT count(*) FROM "${schema}".usage_reservations WHERE tenant_id = $1`,
@@ -890,6 +886,15 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       [tenantId, accountId],
     );
     const reservationId = reservation.rows[0]?.id ?? '';
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_events
+           (tenant_id, reservation_id, kind, units, cost_micros, idempotency_key)
+         VALUES ($1, $2, 'model', 21, 2100, 'overage')`,
+        [tenantId, reservationId],
+      ),
+    ).rejects.toThrow('exceeds reservation');
 
     await pool.query(
       `INSERT INTO "${schema}".usage_events
