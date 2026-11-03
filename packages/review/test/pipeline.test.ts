@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import {
   type MockGatewayResponse,
   type ReviewInput,
 } from '../src/index.js';
+import { runCli } from '../src/cli.js';
 
 const headSha = 'a'.repeat(40);
 
@@ -67,6 +68,32 @@ class TwoStaticToolGateway extends MockModelGateway {
     });
     return {
       findings: [make('static-a', 'Static A'), make('static-b', 'Static B')],
+      usage: { inputTokens: 1, outputTokens: 1 },
+    };
+  }
+}
+
+class DivergentDuplicateGateway extends MockModelGateway {
+  override async complete(): Promise<MockGatewayResponse> {
+    const make = (severity: 'low' | 'blocker', file: string, title: string) => ({
+      id: 'duplicate-id',
+      fingerprint: 'duplicate-id',
+      agentId: MOCK_AGENT.key,
+      title,
+      body: `${title} body.`,
+      severity,
+      evidenceLevel: 'static_tool' as const,
+      confidence: 0.9,
+      file,
+      line: 1,
+      status: 'open' as const,
+      headSha,
+    });
+    return {
+      findings: [
+        make('low', 'src/low.ts', 'Ineligible duplicate'),
+        make('blocker', 'src/eval.ts', 'Eligible duplicate'),
+      ],
       usage: { inputTokens: 1, outputTokens: 1 },
     };
   }
@@ -467,6 +494,8 @@ describe('publisher dry run', () => {
     expect(payload.summary.checkConclusion).toBe(payload.check.conclusion);
     expect(payload.review.body).toContain('completion complete');
     expect(payload.review.body).toContain(`Findings: ${result.findings.length}`);
+    expect(payload.review.body.match(/^Findings:/gm)).toHaveLength(1);
+    expect(payload.review.body).not.toMatch(/^Inline comments:/m);
   });
 
   it('states completion truthfully for human-review, incomplete and failed runs', async () => {
@@ -485,6 +514,29 @@ describe('publisher dry run', () => {
     const failedPayload = renderDryRunPayload(failed);
     expect(failedPayload.summary.completion).toBe('failed');
     expect(failedPayload.check.output.summary).toContain('completion failed');
+
+    const failOpenIncomplete = await runMockReview(
+      input({
+        files,
+        specialists: [{ agentId: 'security', status: 'missing' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    const failOpenIncompletePayload = renderDryRunPayload(failOpenIncomplete);
+    expect(failOpenIncompletePayload.summary.completion).toBe('incomplete');
+    expect(failOpenIncompletePayload.check.conclusion).toBe('success');
+    expect(failOpenIncompletePayload.check.output.summary).toContain('completion incomplete');
+
+    const failOpenFailed = await runMockReview(
+      input({
+        files,
+        specialists: [{ agentId: 'security', status: 'failed' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    const failOpenFailedPayload = renderDryRunPayload(failOpenFailed);
+    expect(failOpenFailedPayload.summary.completion).toBe('failed');
+    expect(failOpenFailedPayload.check.output.summary).toContain('completion failed');
 
     const notes = await runMockReview(input({ files }));
     expect(renderDryRunPayload(notes).summary.completion).toBe('complete');
@@ -531,6 +583,44 @@ describe('publisher dry run', () => {
     const uniqueIds = new Set(result.findings.map((finding) => finding.id));
     expect(result.lifecycles).toHaveLength(uniqueIds.size);
     expect(payload.lifecycleEvents).toHaveLength(1);
+  });
+
+  it('attributes duplicate IDs to the selected occurrence when eligibility differs', async () => {
+    const result = await runMockReview(
+      input({
+        policyLayers: [
+          {
+            scope: 'request',
+            version: 'dup-2',
+            values: { maxInlineComments: 1, minimumSeverity: 'high' },
+          },
+        ],
+      }),
+      new DivergentDuplicateGateway(),
+    );
+    const payload = renderDryRunPayload(result);
+
+    expect(payload.summary.findings).toEqual({ total: 2, inline: 1, summaryOnly: 1 });
+    expect(payload.review.comments).toHaveLength(1);
+    expect(payload.review.comments[0]?.path).toBe('src/eval.ts');
+    const summarySection = payload.review.body.split('### Summary-only findings')[1] ?? '';
+    expect(summarySection).toContain('src/low.ts');
+    expect(summarySection).not.toContain('src/eval.ts');
+  });
+
+  it('keeps a real blocker red when a failed run requests fail_open', async () => {
+    const result = await runMockReview(
+      input({
+        specialists: [{ agentId: 'security', status: 'failed' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(result.workflowState.state).toBe('failed');
+    const payload = renderDryRunPayload(result);
+    expect(payload.check.conclusion).toBe('failure');
+    expect(payload.summary.blocking).toBe(true);
+    expect(payload.check.output.summary).toContain('blocking decision');
+    expect(payload.check.output.summary).not.toContain('No blocking findings');
   });
 
   it('plans publication lifecycle events for confirmed findings only', async () => {
@@ -717,7 +807,7 @@ describe('publisher dry run', () => {
     expect(payload.effectiveFailureMode).toBe('fail_closed');
   });
 
-  it('stores the payload under the head SHA without writing to GitHub', async () => {
+  it('stores the payload under the review key without writing to GitHub', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'ctr-dry-run-'));
     try {
       const result = await runMockReview(input());
@@ -760,5 +850,30 @@ describe('publisher dry run', () => {
     expect(payload.review.comments).toEqual([]);
     expect(payload.noiseBudget.inlineFindingIds).toEqual([]);
     expect(payload.noiseBudget.summaryFindingIds).toHaveLength(result.findings.length);
+  });
+
+  it('drives the CLI composer end to end and writes the review-key artifact', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-cli-'));
+    try {
+      const fixture = join(directory, 'mock-pr.json');
+      writeFileSync(fixture, JSON.stringify(input()), 'utf8');
+      const artifacts = join(directory, 'artifacts');
+      const summary = await runCli(fixture, artifacts);
+
+      expect(summary.dryRun).toBe(true);
+      expect(summary.writes).toBe(0);
+      expect(summary.findings).toBeGreaterThan(0);
+      expect(summary.workflowState).toBe('changes_requested');
+      expect(summary.completion).toBe('complete');
+      expect(summary.artifact).toBe(join(artifacts, `run-${summary.runId}.json`));
+      expect(existsSync(summary.artifact)).toBe(true);
+
+      const stored = JSON.parse(readFileSync(summary.artifact, 'utf8')) as {
+        summary: { reviewKey: string };
+      };
+      expect(stored.summary.reviewKey).toBe(`run:${summary.runId}`);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

@@ -5,7 +5,9 @@ import { WorkflowStateSchema, type WorkflowState } from './workflow-state.js';
  * How incomplete or failed work is treated when it is not a substantive finding.
  * `fail_closed` blocks; `fail_open` allows the check to pass; and
  * `fail_closed_for_mandatory` blocks only when a mandatory agent/tool is affected.
- * A real blocking finding or human review is never fail-opened.
+ * A substantive blocking finding, a dispute or an explicit human review is never
+ * fail-opened: the failure mode only relaxes incomplete/failed work when no blocking
+ * finding is present.
  */
 export const ReviewFailureModeSchema = z.enum([
   'fail_closed',
@@ -38,6 +40,9 @@ export const WorkflowStateMappingInputSchema = z
     failureMode: ReviewFailureModeSchema.default('fail_closed'),
     // Default to true so an omitted flag makes fail_closed_for_mandatory fail closed.
     mandatoryAgentAffected: z.boolean().default(true),
+    // A substantive blocking finding keeps the check red even when the run is
+    // incomplete or failed. Default false preserves the state-only mapping contract.
+    blockingFindingPresent: z.boolean().default(false),
   })
   .strict();
 export type WorkflowStateMappingInput = z.infer<typeof WorkflowStateMappingInputSchema>;
@@ -101,7 +106,8 @@ export function mapWorkflowStateToCheck(input: unknown): WorkflowStateMapping {
   const resolvedMode = effectiveMode(parsed.failureMode, parsed.mandatoryAgentAffected);
   const base = baseMapping(parsed.state);
 
-  const failOpenable = parsed.state === 'incomplete' || parsed.state === 'failed';
+  const failOpenable =
+    (parsed.state === 'incomplete' || parsed.state === 'failed') && !parsed.blockingFindingPresent;
   const checkConclusion =
     failOpenable && resolvedMode === 'fail_open' ? 'success' : base.checkConclusion;
   const reviewEvent = failOpenable && resolvedMode === 'fail_open' ? 'COMMENT' : base.reviewEvent;
