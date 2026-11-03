@@ -8,6 +8,7 @@ import {
   type FindingLifecycle,
   type ResolutionEvent,
 } from './lifecycle.js';
+import { compareCodepoints } from './ordering.js';
 
 /**
  * The shape a resolution_events lifecycle row takes when read back from PostgreSQL.
@@ -24,7 +25,6 @@ export const PersistedLifecycleEventSchema = z.object({
   reason: z.string().min(1).nullable().optional(),
   occurredAt: z.union([z.string().datetime({ offset: true }), z.date()]),
   epoch: z.number().int().positive().default(1),
-  eventSeq: z.number().int().positive().optional(),
 });
 export type PersistedLifecycleEvent = z.infer<typeof PersistedLifecycleEventSchema>;
 
@@ -39,7 +39,6 @@ export const PersistedLifecycleRowSchema = z.object({
   reason: z.string().nullable().optional(),
   occurred_at: z.union([z.string().datetime({ offset: true }), z.date()]),
   epoch: z.number().int().positive().default(1),
-  event_seq: z.number().int().positive().optional(),
 });
 export type PersistedLifecycleRow = z.infer<typeof PersistedLifecycleRowSchema>;
 
@@ -109,56 +108,94 @@ function hasLifecycleTarget(row: unknown): boolean {
   return true;
 }
 
-function normalizePersistedEvent(row: unknown): {
-  event: ResolutionEvent;
-  sequence: number | undefined;
-} {
+function normalizePersistedEvent(row: unknown): ResolutionEvent {
   if (typeof row === 'object' && row !== null && 'finding_id' in row) {
-    const parsed = PersistedLifecycleRowSchema.parse(row);
-    return { event: fromPersistedLifecycleRow(parsed), sequence: parsed.event_seq };
+    return fromPersistedLifecycleRow(row);
   }
-  const parsed = PersistedLifecycleEventSchema.parse(row);
-  return { event: toResolutionEvent(parsed), sequence: parsed.eventSeq };
+  return toResolutionEvent(row);
+}
+
+function orderTiedEvents(
+  group: readonly ResolutionEvent[],
+  previousToState: ResolutionEvent['fromState'],
+): ResolutionEvent[] {
+  const remaining = [...group].sort((left, right) => {
+    const type = compareCodepoints(left.eventType, right.eventType);
+    return type !== 0 ? type : compareCodepoints(left.actorId, right.actorId);
+  });
+  const ordered: ResolutionEvent[] = [];
+  let cursor = previousToState;
+  while (remaining.length > 0) {
+    const index = remaining.findIndex((event) => event.fromState === cursor);
+    if (index < 0) {
+      return [...ordered, ...remaining];
+    }
+    const [next] = remaining.splice(index, 1);
+    if (next === undefined) {
+      break;
+    }
+    ordered.push(next);
+    cursor = next.toState;
+  }
+  return ordered;
 }
 
 /**
  * Rebuild and validate the core lifecycle from persisted rows. Status-only rows are
- * ignored. Lifecycle events are ordered by timestamp, then the persisted event sequence
- * when both rows have one, then epoch, then input order. The lifecycle schema proves the
- * chain starts at epoch 1, every epoch starts at detected, transitions are continuous and
- * the current state/epoch match the final event. Previous epochs are preserved.
+ * ignored. Events are first ordered by timestamp and epoch; events that still tie are
+ * chain-ordered by following `fromState` to `toState`, with event type and actor as a
+ * deterministic tie-break. The lifecycle schema proves the chain starts at epoch 1, every
+ * epoch starts at detected, transitions are continuous and the current state/epoch match
+ * the final event. Previous epochs are preserved.
  */
 export function reconstructFindingLifecycle(
   findingId: string,
   rows: readonly unknown[],
 ): FindingLifecycle {
-  const ordered = rows
+  const events = rows
     .filter(hasLifecycleTarget)
-    .map((row, index) => ({ ...normalizePersistedEvent(row), index }))
+    .map(normalizePersistedEvent)
+    .map((event, index) => ({ event, index }))
     .sort((left, right) => {
       const time = Date.parse(left.event.occurredAt) - Date.parse(right.event.occurredAt);
       if (time !== 0) {
         return time;
       }
-      if (left.sequence !== undefined && right.sequence !== undefined) {
-        return left.sequence - right.sequence;
-      }
       if (left.event.epoch !== right.event.epoch) {
         return left.event.epoch - right.event.epoch;
       }
       return left.index - right.index;
-    });
-  const events = ordered.map(({ event }) => event);
+    })
+    .map(({ event }) => event);
 
   if (events.length === 0) {
     throw new Error(`finding ${findingId} has no lifecycle events`);
   }
 
-  const last = events[events.length - 1]!;
+  const ordered: ResolutionEvent[] = [];
+  let index = 0;
+  while (index < events.length) {
+    const first = events[index]!;
+    let end = index + 1;
+    while (
+      end < events.length &&
+      events[end]!.occurredAt === first.occurredAt &&
+      events[end]!.epoch === first.epoch
+    ) {
+      end += 1;
+    }
+    const previous = ordered[ordered.length - 1];
+    const previousToState =
+      previous === undefined || previous.epoch !== first.epoch ? null : previous.toState;
+    ordered.push(...orderTiedEvents(events.slice(index, end), previousToState));
+    index = end;
+  }
+
+  const last = ordered[ordered.length - 1]!;
   return FindingLifecycleSchema.parse({
     findingId,
     state: last.toState,
     epoch: last.epoch,
-    events,
+    events: ordered,
   });
 }

@@ -4,7 +4,7 @@
 '@ctr/review': patch
 ---
 
-Add a persisted event sequence so lifecycle reconstruction is deterministic when
-timestamps tie, accept offset-aware ISO datetimes, ignore status-only resolution rows
-before reconstruction, and cover the blocker+dissent and accepted-consensus publication
-semantics.
+Make lifecycle reconstruction deterministic when timestamps tie by chain-ordering the
+events (fromState/toState) with event-type and actor fallbacks, accept offset-aware ISO
+datetimes, ignore status-only resolution rows, and cover the blocker+dissent and
+accepted-consensus publication semantics.

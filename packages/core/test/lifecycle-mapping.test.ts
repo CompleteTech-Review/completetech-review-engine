@@ -178,22 +178,16 @@ describe('persisted lifecycle mapping', () => {
     expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
   });
 
-  it('preserves input order for equal timestamps', () => {
+  it('orders equal timestamps by the lifecycle chain', () => {
     const equal = [
       { ...rows[0], occurred_at: at(0) },
       { ...rows[1], occurred_at: at(0) },
     ];
-    const lifecycle = reconstructFindingLifecycle('f1', equal);
-    expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
-  });
+    const forward = reconstructFindingLifecycle('f1', equal);
+    expect(forward.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
 
-  it('orders tied timestamps by persisted event sequence', () => {
-    const tied = [
-      { ...rows[1], occurred_at: at(0), event_seq: 2 },
-      { ...rows[0], occurred_at: at(0), event_seq: 1 },
-    ];
-    const lifecycle = reconstructFindingLifecycle('f1', tied);
-    expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+    const reversed = reconstructFindingLifecycle('f1', [equal[1]!, equal[0]!]);
+    expect(reversed.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
   });
 
   it('accepts offset-aware ISO datetimes', () => {
