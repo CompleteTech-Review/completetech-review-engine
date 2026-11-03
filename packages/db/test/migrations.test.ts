@@ -46,6 +46,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0014',
       '0015',
       '0016',
+      '0017',
     ]);
   });
 
@@ -306,6 +307,20 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         `${table} must be tenant scoped`,
       ).toContain('tenant_id');
     }
+  });
+
+  it('drops the tenancy indexes already covered by unique constraints', async () => {
+    const indexes = await pool.query<{ indexname: string }>(
+      `SELECT indexname FROM pg_indexes
+        WHERE schemaname = $1
+          AND indexname = ANY($2::text[])
+        ORDER BY indexname`,
+      [
+        schema,
+        ['organizations_tenant_id_idx', 'roles_tenant_id_idx', 'repositories_tenant_full_name_idx'],
+      ],
+    );
+    expect(indexes.rows).toEqual([]);
   });
 
   it('enforces unique constraints inside a tenant', async () => {
