@@ -1,4 +1,4 @@
-import type { Finding } from '@ctr/core';
+import type { Finding, PolicyLayer, ResolvedPolicy } from '@ctr/core';
 
 export interface ReviewFile {
   readonly path: string;
@@ -11,6 +11,7 @@ export interface ReviewInput {
   readonly pullRequestNumber: number;
   readonly headSha: string;
   readonly files: readonly ReviewFile[];
+  readonly policyLayers?: readonly PolicyLayer[];
 }
 
 export interface FindingEvaluation {
@@ -37,6 +38,7 @@ export interface MockReviewResult {
     };
   };
   readonly findings: readonly Finding[];
+  readonly policy: ResolvedPolicy;
   readonly decision: {
     readonly blocking: boolean;
     readonly reasons: readonly string[];

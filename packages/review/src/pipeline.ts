@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { evaluateBlocking, FindingSchema } from '@ctr/core';
+import { DEFAULT_POLICY, evaluateBlocking, FindingSchema, resolvePolicy } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
 import { MockModelGateway } from './mock-gateway.js';
 import type { MockReviewResult, ReviewInput } from './types.js';
@@ -33,10 +33,13 @@ export async function runMockReview(
     headSha: input.headSha,
     files: input.files,
   });
+  const policy = resolvePolicy(
+    input.policyLayers ?? [{ scope: 'platform', version: 'builtin-1', values: DEFAULT_POLICY }],
+  );
   const findings = response.findings.map((finding) => FindingSchema.parse(finding));
   const evaluations = findings.map((finding) => ({
     findingId: finding.id,
-    ...evaluateBlocking(finding),
+    ...evaluateBlocking(finding, policy.values),
   }));
 
   return {
@@ -51,6 +54,7 @@ export async function runMockReview(
       usage: response.usage,
     },
     findings,
+    policy,
     decision: {
       blocking: evaluations.some((evaluation) => evaluation.blocking),
       reasons: evaluations
