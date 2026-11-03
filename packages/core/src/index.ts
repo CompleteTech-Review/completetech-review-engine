@@ -81,6 +81,22 @@ export {
   type WorkflowStateMappingInput,
   type WorkflowStateMapping,
 } from './state-mapping.js';
+export {
+  FindingLifecycleStateSchema,
+  ResolutionEventTypeSchema,
+  ResolutionActorTypeSchema,
+  ResolutionEventSchema,
+  FindingLifecycleSchema,
+  InvalidFindingLifecycleTransitionError,
+  canTransitionFindingLifecycle,
+  startFindingLifecycle,
+  transitionFindingLifecycle,
+  type FindingLifecycleState,
+  type ResolutionEventType,
+  type ResolutionActorType,
+  type ResolutionEvent,
+  type FindingLifecycle,
+} from './lifecycle.js';
 export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
 export {
   DEFAULT_BLOCKING_POLICY,
