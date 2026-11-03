@@ -135,6 +135,30 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts adjacent JSON pairs and arrays without leaking the next value', () => {
+    const tight = sanitizePublishedText('{"password": "hunter2","secret": "sk-live-ABC123"}');
+    expect(tight).not.toContain('hunter2');
+    expect(tight).not.toContain('sk-live-ABC123');
+    expect(tight).toContain('REDACTED');
+
+    const array = sanitizePublishedText('[{"password": "x"},{"token": "abc"}]');
+    expect(array).not.toContain('"x"');
+    expect(array).not.toContain('"abc"');
+    expect(array).toContain('REDACTED');
+  });
+
+  it('preserves JSON structure while redacting a single value', () => {
+    expect(sanitizePublishedText('{"password": "hunter2"}')).toBe(
+      '\\{"password": \\[REDACTED\\]\\}',
+    );
+  });
+
+  it('redacts names at the 500-character name bound', () => {
+    const result = sanitizePublishedText(`${'A'.repeat(499)}_PASSWORD=hunter2`);
+    expect(result).not.toContain('hunter2');
+    expect(result).toContain('REDACTED');
+  });
+
   it('handles keyword plus long whitespace without backtracking', () => {
     const start = performance.now();
     sanitizePublishedText('password' + ' '.repeat(199_992), { maxLength: 65535 });
@@ -161,6 +185,10 @@ describe('published text sanitizer', () => {
       '\u00AD',
       '\u2060',
       '\u180E',
+      '\u2061',
+      '\u034F',
+      '\u3164',
+      '\uFE0F',
     ]) {
       expect(result).not.toContain(character);
     }
@@ -168,6 +196,8 @@ describe('published text sanitizer', () => {
     expect(sanitizePublishedText('pass\u200Bword=hunter2')).not.toContain('hunter2');
     expect(sanitizePublishedText('pass\u200Cword=hunter2')).not.toContain('hunter2');
     expect(sanitizePublishedText('pass\u200Dword=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u2061word=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u034Fword=hunter2')).not.toContain('hunter2');
   });
 
   it('handles long keyword-free input without regex amplification', () => {

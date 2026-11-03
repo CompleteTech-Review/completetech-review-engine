@@ -23,7 +23,11 @@ const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
   [
-    /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*(?:["']\s*)?[:=]\s*(?:"(?:[^"\\]|\\.)*"\S*|'(?:[^'\\]|\\.)*'\S*|\S+)/gi,
+    /(["'])([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\1\s*:\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\S+)/gi,
+    `$1$2$1: [REDACTED]`,
+  ],
+  [
+    /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"\S*|'(?:[^'\\]|\\.)*'\S*|\S+)/gi,
     `$1=${REDACTED}`,
   ],
 ];
@@ -34,7 +38,10 @@ function stripControlCharacters(text: string): string {
     const code = character.codePointAt(0) ?? 0;
     const bidi =
       (code >= 0x202a && code <= 0x202e) ||
-      (code >= 0x2066 && code <= 0x2069) ||
+      (code >= 0x2060 && code <= 0x206f) ||
+      (code >= 0x180b && code <= 0x180e) ||
+      (code >= 0xfe00 && code <= 0xfe0f) ||
+      code === 0x034f ||
       code === 0x061c ||
       code === 0x200b ||
       code === 0x200c ||
@@ -43,8 +50,7 @@ function stripControlCharacters(text: string): string {
       code === 0x200f ||
       code === 0x2028 ||
       code === 0x2029 ||
-      code === 0x2060 ||
-      code === 0x180e ||
+      code === 0x3164 ||
       code === 0xfeff ||
       code === 0x00ad;
     const control = code <= 0x1f || (code >= 0x7f && code <= 0x9f);
