@@ -19,7 +19,10 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   value readable. Malformed suffix text between a quoted key and its delimiter is
   consumed with the key rather than left behind. An unbalanced top-level object/array
   value is redacted to the end of the text (fail closed); inside a quoted string it is
-  bounded by that string so the rest of the body survives.
+  bounded by that string so the rest of the body survives. Whitespace-separated key-like
+  text is not treated as a reliable string boundary in malformed JSON: an unclosed
+  credential composite is redacted to the end rather than risk an unlabeled secret in
+  its tail.
 - Keeps a following assignment separate: `password="x",secret="y"` redacts both values
   instead of swallowing the second key, and a quoted assignment string preserves its
   enclosing quotes.

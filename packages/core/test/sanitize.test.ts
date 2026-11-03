@@ -178,6 +178,20 @@ describe('published text sanitizer', () => {
     expect(result).toContain('x');
   });
 
+  it('fails closed for malformed no-comma continuations inside an unclosed credential composite', () => {
+    const plain = sanitizePublishedText('{"note": "the password: {broken" "keep": "x"}');
+    expect(plain).toContain('REDACTED');
+    expect(plain).not.toContain('keep');
+    expect(plain).not.toContain('x');
+
+    const tailSecret = sanitizePublishedText(
+      '{"note": "the password: {"user": "admin" "pass": "s3cr3t"}',
+    );
+    expect(tailSecret).not.toContain('s3cr3t');
+    expect(tailSecret).not.toContain('"pass"');
+    expect(tailSecret).toContain('REDACTED');
+  });
+
   it('redacts composite credentials inside quoted strings without losing the body', () => {
     const json = '{"note": "the password: {\\"a\\": \\"s3cr3t\\"}", "keep": "x"}';
     const result = sanitizePublishedText(json);

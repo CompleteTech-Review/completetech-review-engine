@@ -121,8 +121,10 @@ function quotedStringMask(text: string): Uint8Array {
 /**
  * Return the index of the enclosing quoted-string boundary that starts at `start`
  * (normally its closing quote). A boundary followed by a key-like continuation is an
- * inner quote inside a composite, not the real boundary, so skip it. If the string never
- * closes, return the end of the text so an unclosed composite fails closed.
+ * inner quote inside a composite, not the real boundary, so skip it. Whitespace is not
+ * proof of a real boundary: in malformed JSON an unlabeled secret can follow a
+ * whitespace-separated key inside an unclosed credential composite. If the string never
+ * closes, return the end of the text so the tail is redacted.
  */
 function quotedRegionEnd(text: string, mask: Uint8Array, start: number): number {
   for (let index = start; index < mask.length; index += 1) {
