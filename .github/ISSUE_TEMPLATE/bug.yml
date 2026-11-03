@@ -1,0 +1,59 @@
+name: Bug
+description: Unexpected behaviour in the product or its tooling
+title: '[Bug] '
+labels: ['type:bug', 'status:needs-triage']
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: The observed behaviour and who it affects.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction
+      description: Exact steps or a failing command. A minimal reproduction is best.
+      placeholder: |
+        1. ...
+        2. ...
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Logs, stack traces, screenshots or the failing test. Redact secrets.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Commit SHA, browser, provider or deployment where it reproduces.
+      placeholder: main@abc1234, Chrome 130, staging
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: Data loss, security, blocked users or a workaround.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria for the fix
+      description: What proves the bug is fixed, including the regression test.
+    validations:
+      required: true

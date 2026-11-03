@@ -1,0 +1,73 @@
+name: Feature
+description: A deliverable capability that closes a user or operator outcome
+title: '[Feature] '
+labels: ['type:feature', 'status:needs-triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New work starts in the Triage Inbox. Before it can become Ready, it needs an
+        owner, scope, acceptance criteria and a trace to a requirement.
+  - type: input
+    id: ctr-key
+    attributes:
+      label: ctr-key
+      description: Existing planning key, if this feature came from the manifest.
+      placeholder: CTR-E02-F01
+    validations:
+      required: false
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: The observable result for the user or operator, not the activity.
+      placeholder: A customer can install the app and see the first review within ten minutes.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Testable statements, including error paths and implicit requirements.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: traces
+    attributes:
+      label: Traces
+      description: Requirement id, spec section, figure or parent feature/epic.
+      placeholder: CTR-REQ-001; Spec §37; parent CTR-E03
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and non-goals
+      description: What is in, what is explicitly out, and which surfaces are affected.
+    validations:
+      required: true
+  - type: input
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Blocking issues, decisions or external inputs.
+      placeholder: '#123, ADR-0002'
+    validations:
+      required: false
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks
+      description: Security, data-loss, compliance or cost risks and their mitigation.
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Links, screenshots or prior attempts.
+    validations:
+      required: false

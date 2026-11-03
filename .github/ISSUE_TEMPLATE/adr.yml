@@ -1,0 +1,56 @@
+name: ADR
+description: Record a decision that changes product behaviour, cost or a security boundary
+title: '[ADR] '
+labels: ['type:adr', 'status:needs-triage']
+body:
+  - type: input
+    id: decision
+    attributes:
+      label: Decision
+      description: One sentence naming the choice.
+      placeholder: Use two managed model vendors plus one open-weights path.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: The constraint or conflict that forces a decision, with spec sections.
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options considered
+      description: At least two real options with benefits, costs and risks.
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation
+      description: The proposed option and the rules that make it actionable.
+    validations:
+      required: true
+  - type: textarea
+    id: consequences
+    attributes:
+      label: Consequences
+      description: Positive, negative, follow-ups and reversibility.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Measurements, terms, security reviews or prototypes. Say when evidence is missing.
+    validations:
+      required: false
+  - type: input
+    id: tracking
+    attributes:
+      label: Tracking issue
+      description: The issue that waits on this decision.
+      placeholder: '#248'
+    validations:
+      required: true

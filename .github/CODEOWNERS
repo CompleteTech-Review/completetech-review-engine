@@ -1,0 +1,10 @@
+# Every path has an owner. The owner is the accountable reviewer for changes here.
+# A second GitHub identity is required before required approvals can be enabled;
+# see issue #252 and the branch-ruleset work in #751.
+
+*                       @CompleteDotTech
+
+/.github/               @CompleteDotTech
+/docs/governance/       @CompleteDotTech
+/docs/adr/              @CompleteDotTech
+/planning/              @CompleteDotTech
