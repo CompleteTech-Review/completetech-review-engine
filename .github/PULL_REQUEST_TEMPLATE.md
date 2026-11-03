@@ -53,8 +53,11 @@ pnpm verify
 - [ ] Independent review completed at a recorded SHA
 - [ ] No blocking findings or unresolved threads
 - [ ] No secrets, credentials, customer data or unintended files
+- [ ] Migrations are backward compatible or have an approved rollout plan
+- [ ] No prompt or response bodies added to third-party observability by default
 - [ ] Docs, changelog and configuration references updated
 - [ ] Follow-up issues filed for non-blocking findings
+- [ ] Merge verified on `main` and the issue closed with the merge SHA and evidence
 
 ## Screenshots
 

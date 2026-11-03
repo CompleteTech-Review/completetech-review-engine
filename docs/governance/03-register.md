@@ -36,7 +36,6 @@ practical source for day-to-day work. This gap is recorded, not hidden.
 | Definition of Done    | Engineering      | `docs/governance/definition-of-done.md`         | 1.0                | Applies to every PR             |
 | ADRs                  | CompleteTech LLC | `docs/adr/`                                     | 0001–0006 proposed | Accepted ADRs bind decisions    |
 | Runbooks and SLOs     | Operations       | `docs/operations/` (to be created by #711–#714) | —                  | Not yet present                 |
-| Brand Standard v2     | Design           | design source; dashboard tasks cite it          | v2                 | Not in repository               |
 
 ## 3. Authority order
 
