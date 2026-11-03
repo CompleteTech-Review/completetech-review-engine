@@ -3,6 +3,7 @@ import {
   DEFAULT_BLOCKING_POLICY,
   EVIDENCE_ASSIGNMENT_RULES,
   EvidenceRecordSchema,
+  EvidenceSourceSchema,
   evaluateBlocking,
   evidenceLevelMayBlockByDefault,
   evidenceSourceRule,
@@ -120,10 +121,21 @@ describe('evidence levels', () => {
 describe('evidence assignment rules', () => {
   it('maps every source through the rule table', () => {
     expect(EVIDENCE_ASSIGNMENT_RULES).toHaveLength(4);
+    expect(EVIDENCE_ASSIGNMENT_RULES.map((rule) => rule.source).sort()).toEqual(
+      [...EvidenceSourceSchema.options].sort(),
+    );
     for (const rule of EVIDENCE_ASSIGNMENT_RULES) {
+      expect(Object.isFrozen(rule)).toBe(true);
       expect(assignEvidenceLevel(rule.source)).toBe(rule.evidenceLevel);
       expect(evidenceSourceRule(rule.source)).toEqual(rule);
     }
+    expect(Object.isFrozen(EVIDENCE_ASSIGNMENT_RULES)).toBe(true);
+  });
+
+  it('cannot be mutated through the exported rule table', () => {
+    const rule = EVIDENCE_ASSIGNMENT_RULES[0] as unknown as Record<string, unknown>;
+    expect(Reflect.set(rule, 'evidenceLevel', 'runtime_verified')).toBe(false);
+    expect(rule.evidenceLevel).toBe('model_inferred');
   });
 
   it('rejects an unknown source at runtime', () => {
@@ -145,11 +157,17 @@ describe('evidence assignment rules', () => {
     ).toThrow();
     expect(() => EvidenceRecordSchema.parse({ ...record, tier: 3 })).toThrow();
     expect(() => EvidenceRecordSchema.parse({ ...record, summary: '' })).toThrow();
+    expect(() => EvidenceRecordSchema.parse({ ...record, summary: '   ' })).toThrow();
+    expect(EvidenceRecordSchema.parse({ ...record, summary: '  spaced  ' }).summary).toBe('spaced');
   });
 
   it('keeps the default blocking floor aligned with the rule table', () => {
     for (const rule of EVIDENCE_ASSIGNMENT_RULES) {
-      expect(evidenceLevelMayBlockByDefault(rule.evidenceLevel)).toBe(rule.mayBlockByDefault);
+      const decision = evaluateBlocking(
+        { ...baseFinding, evidenceLevel: rule.evidenceLevel },
+        DEFAULT_BLOCKING_POLICY,
+      );
+      expect(decision.blocking).toBe(rule.mayBlockByDefault);
     }
   });
 });

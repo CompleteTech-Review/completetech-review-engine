@@ -18,18 +18,20 @@ export type EvidenceLevel = z.infer<typeof EvidenceLevelSchema>;
 export const EvidenceSourceSchema = z.enum(['model', 'static_tool', 'test', 'runtime']);
 export type EvidenceSource = z.infer<typeof EvidenceSourceSchema>;
 
+/**
+ * The single authoritative source-to-level mapping. `assignEvidenceLevel` and the
+ * exported rule table both derive from it, so they cannot drift.
+ */
+export const EVIDENCE_LEVEL_BY_SOURCE: Readonly<Record<EvidenceSource, EvidenceLevel>> =
+  Object.freeze({
+    model: 'model_inferred',
+    static_tool: 'static_tool',
+    test: 'test_reproduced',
+    runtime: 'runtime_verified',
+  });
+
 export function assignEvidenceLevel(source: unknown): EvidenceLevel {
-  const parsed = EvidenceSourceSchema.parse(source);
-  switch (parsed) {
-    case 'model':
-      return 'model_inferred';
-    case 'static_tool':
-      return 'static_tool';
-    case 'test':
-      return 'test_reproduced';
-    case 'runtime':
-      return 'runtime_verified';
-  }
+  return EVIDENCE_LEVEL_BY_SOURCE[EvidenceSourceSchema.parse(source)];
 }
 
 export const SeveritySchema = z.enum(['blocker', 'high', 'medium', 'low', 'info']);

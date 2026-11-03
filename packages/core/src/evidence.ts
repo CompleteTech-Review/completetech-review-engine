@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  EVIDENCE_LEVEL_BY_SOURCE,
   EvidenceLevelSchema,
   EvidenceSourceSchema,
   assignEvidenceLevel,
@@ -37,12 +38,16 @@ export interface EvidenceAssignmentRule {
  * The single source-to-level table. Every evidence source maps to exactly one level;
  * only model judgement is advisory under the default policy.
  */
-export const EVIDENCE_ASSIGNMENT_RULES: readonly EvidenceAssignmentRule[] = Object.freeze([
-  { source: 'model', evidenceLevel: 'model_inferred', mayBlockByDefault: false },
-  { source: 'static_tool', evidenceLevel: 'static_tool', mayBlockByDefault: true },
-  { source: 'test', evidenceLevel: 'test_reproduced', mayBlockByDefault: true },
-  { source: 'runtime', evidenceLevel: 'runtime_verified', mayBlockByDefault: true },
-]);
+export const EVIDENCE_ASSIGNMENT_RULES: readonly EvidenceAssignmentRule[] = Object.freeze(
+  (Object.entries(EVIDENCE_LEVEL_BY_SOURCE) as ReadonlyArray<[EvidenceSource, EvidenceLevel]>).map(
+    ([source, evidenceLevel]) =>
+      Object.freeze({
+        source,
+        evidenceLevel,
+        mayBlockByDefault: evidenceLevel !== 'model_inferred',
+      }),
+  ),
+);
 
 /**
  * A persisted evidence record. The level must match the source rule so a model
@@ -53,7 +58,7 @@ export const EvidenceRecordSchema = z
     source: EvidenceSourceSchema,
     evidenceLevel: EvidenceLevelSchema,
     tier: EvidenceTierSchema,
-    summary: z.string().min(1).max(2000),
+    summary: z.string().trim().min(1).max(2000),
     details: z.record(z.string(), z.unknown()).default({}),
   })
   .superRefine((value, ctx) => {
