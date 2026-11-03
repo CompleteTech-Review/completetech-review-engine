@@ -42,6 +42,9 @@
           },
           {
             "context": "Workflow lint"
+          },
+          {
+            "context": "Database migrations"
           }
         ]
       }

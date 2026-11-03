@@ -34,6 +34,7 @@
     "version-packages": "changeset version",
     "release": "changeset publish",
     "review:mock": "pnpm --filter @ctr/core build && pnpm --filter @ctr/review mock",
+    "db:migrate": "pnpm --filter @ctr/db migrate",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm boundaries"
