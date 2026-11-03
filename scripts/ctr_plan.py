@@ -138,47 +138,64 @@ def _compare_stats(data: dict[str, Any], errors: list[str]) -> None:
     stats = data["stats"]
     taxonomy = data["taxonomy"]
 
-    by_level = Counter(item["level"] for item in items)
+    def field_value(item: dict[str, Any], name: str) -> Any:
+        fields = item.get("fields")
+        return fields.get(name) if isinstance(fields, dict) else None
+
+    def label_list(item: dict[str, Any]) -> list[str]:
+        labels = item.get("labels")
+        return labels if isinstance(labels, list) else []
+
+    def blocker_list(item: dict[str, Any]) -> list[str]:
+        blockers = item.get("blocked_by")
+        return blockers if isinstance(blockers, list) else []
+
+    by_level = Counter(
+        item.get("level") for item in items if item.get("level") in LEVELS
+    )
     by_status = Counter(
-        item["fields"]["Status"] for item in items if item.get("fields", {}).get("Status")
+        value for item in items if (value := field_value(item, "Status")) is not None
     )
     by_readiness = Counter(
-        item["fields"]["Readiness"]
-        for item in items
-        if item.get("fields", {}).get("Readiness")
+        value for item in items if (value := field_value(item, "Readiness")) is not None
     )
     by_priority = Counter(
-        item["fields"]["Priority"]
-        for item in items
-        if item.get("fields", {}).get("Priority")
+        value for item in items if (value := field_value(item, "Priority")) is not None
     )
     tasks = [item for item in items if item.get("level") == "Task"]
-    tasks_by_milestone = Counter(item.get("milestone") for item in tasks if item.get("milestone"))
+    tasks_by_milestone = Counter(
+        item.get("milestone") for item in tasks if item.get("milestone") is not None
+    )
     tasks_by_size = Counter(
-        item["fields"]["Size"] for item in tasks if item.get("fields", {}).get("Size")
+        value for item in tasks if (value := field_value(item, "Size")) is not None
     )
     tasks_by_area = Counter(
         label.split(":", 1)[1]
         for item in tasks
-        for label in item.get("labels", [])
-        if label.startswith("area:")
+        for label in label_list(item)
+        if isinstance(label, str) and label.startswith("area:")
     )
     needs = Counter(
-        label for item in items for label in item.get("labels", []) if label.startswith("needs:")
+        label
+        for item in items
+        for label in label_list(item)
+        if isinstance(label, str) and label.startswith("needs:")
     )
 
     blocks = Counter()
     for item in items:
-        for blocker in item.get("blocked_by", []):
+        for blocker in blocker_list(item):
             blocks[blocker] += 1
-    children = Counter(item["parent"] for item in items if item.get("parent"))
+    children = Counter(item.get("parent") for item in items if item.get("parent"))
 
     computed: dict[str, Any] = {
         "items": len(items),
         "parent_links": sum(1 for item in items if item.get("parent")),
-        "blocked_by_edges": sum(len(item.get("blocked_by", [])) for item in items),
+        "blocked_by_edges": sum(len(blocker_list(item)) for item in items),
         "labels": len(taxonomy["labels"]),
-        "field_values": sum(len(item.get("fields", {})) for item in items),
+        "field_values": sum(
+            len(item["fields"]) for item in items if isinstance(item.get("fields"), dict)
+        ),
         "by_level": dict(by_level),
         "by_status": dict(by_status),
         "by_readiness": dict(by_readiness),
@@ -188,7 +205,7 @@ def _compare_stats(data: dict[str, Any], errors: list[str]) -> None:
         "tasks_by_area": dict(tasks_by_area),
         "needs": dict(needs),
         "max_blocking": max(blocks.values()) if blocks else 0,
-        "max_blocked_by": max((len(item.get("blocked_by", [])) for item in items), default=0),
+        "max_blocked_by": max((len(blocker_list(item)) for item in items), default=0),
         "max_children": max(children.values()) if children else 0,
     }
 
@@ -343,12 +360,20 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
                 if trace not in requirement_ids:
                     errors.append(f"{key}: trace {trace!r} is not a requirement id")
 
-    parent_graph = {key: [item["parent"]] for key, item in by_key.items() if item.get("parent")}
+    parent_graph = {
+        key: [item["parent"]]
+        for key, item in by_key.items()
+        if isinstance(item.get("parent"), str)
+    }
     parent_cycle = _find_cycle(parent_graph)
     if parent_cycle:
         errors.append(f"parent hierarchy contains a cycle: {' -> '.join(parent_cycle)}")
 
-    blocked_graph = {key: list(item.get("blocked_by", [])) for key, item in by_key.items()}
+    blocked_graph = {
+        key: [blocker for blocker in item["blocked_by"] if isinstance(blocker, str)]
+        for key, item in by_key.items()
+        if isinstance(item.get("blocked_by"), list)
+    }
     blocked_cycle = _find_cycle(blocked_graph)
     if blocked_cycle:
         errors.append(f"blocked_by graph contains a cycle: {' -> '.join(blocked_cycle)}")

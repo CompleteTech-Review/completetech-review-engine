@@ -103,6 +103,17 @@ class ReferenceTests(unittest.TestCase):
         data["stats"]["items"] += 1
         self.assertIn("stats.items", joined(validate_manifest(data)))
 
+    def test_malformed_item_is_reported_without_a_traceback(self) -> None:
+        data = fresh()
+        del data["items"][1]["level"]
+        data["items"][2]["blocked_by"] = 5
+        data["items"][3]["fields"] = "not-a-mapping"
+        errors = validate_manifest(data)
+        text = joined(errors)
+        self.assertIn("unknown level", text)
+        self.assertIn("blocked_by must be a list", text)
+        self.assertIn("fields must be a mapping", text)
+
 
 class CycleTests(unittest.TestCase):
     def test_parent_cycle_fails(self) -> None:
