@@ -237,14 +237,29 @@ describe('published text sanitizer', () => {
     }
   });
 
-  it('bounds next-key checks on long comma-heavy input', () => {
+  it('bounds next-key scaling on long comma-heavy input', () => {
+    const cpuMicros = (input: string): number => {
+      const before = process.cpuUsage();
+      sanitizePublishedText(input, { maxLength: 65535 });
+      const delta = process.cpuUsage(before);
+      return delta.user + delta.system;
+    };
+    const measure = (payload: string, repeats: number): number => {
+      const input = 'password=' + payload.repeat(repeats);
+      cpuMicros(input);
+      const samples = Array.from({ length: 5 }, () => cpuMicros(input));
+      return Math.min(...samples);
+    };
+
+    // A 4x input increase should stay well below the earlier super-linear regression.
+    // CPU time is insensitive to CI runner load; the fastest sample reduces scheduler
+    // and garbage-collection noise.
     for (const payload of ['a,tokenx', 'a,secretx']) {
-      const start = performance.now();
-      sanitizePublishedText('password=' + payload.repeat(25_000), { maxLength: 65535 });
-      // CI runners vary; 2 s still catches the previous ~2.5 s super-linear regression.
-      expect(performance.now() - start).toBeLessThan(2000);
+      const smallMicros = measure(payload, 6_250);
+      const largeMicros = measure(payload, 25_000);
+      expect(largeMicros / Math.max(smallMicros, 1)).toBeLessThan(8);
     }
-  });
+  }, 20_000);
 
   it('fails closed for an unbalanced composite value', () => {
     const result = sanitizePublishedText('password={"a": "s3cr3t"');
