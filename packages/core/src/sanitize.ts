@@ -24,10 +24,82 @@ const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
 ];
 
+const CREDENTIAL_KEY_SOURCE =
+  'password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url';
+
+/**
+ * Match a credential key and its delimiter without consuming the value. Used to find
+ * composite object/array values that the bounded scalar patterns cannot match safely.
+ */
+const COMPOSITE_ASSIGNMENT_PATTERN = new RegExp(
+  String.raw`(?:\b[A-Za-z0-9_.-]{0,500}(?:${CREDENTIAL_KEY_SOURCE})[A-Za-z0-9_.-]{0,500}\s*[:=]\s*|"[^"\r\n]{0,500}(?:${CREDENTIAL_KEY_SOURCE})[^"\r\n]{0,500}"[^"\r\n:=]{0,500}\s*[:=]\s*|'[^'\r\n]{0,500}(?:${CREDENTIAL_KEY_SOURCE})[^'\r\n]{0,500}'[^'\r\n:=]{0,500}\s*[:=]\s*)`,
+  'gi',
+);
+
 const ASSIGNMENT_PATTERN: readonly [RegExp, string] = [
-  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}[^,\s}]*|\[[^\]]*\][^,\s}]*|"(?:[^"\\]|\\.)*"(?:(?!\s*[;,]\s*[A-Za-z0-9_.-]{1,500}\s*[:=])[^\s])*|'(?:[^'\\]|\\.)*'(?:(?!\s*[;,]\s*[A-Za-z0-9_.-]{1,500}\s*[:=])[^\s])*|\S+?(?=\s|$|["'](?=\s|$|[,;}])))/gi,
+  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"(?:(?!\s*[;,]\s*[A-Za-z0-9_.-]{1,500}\s*[:=])[^\s])*|'(?:[^'\\]|\\.)*'(?:(?!\s*[;,]\s*[A-Za-z0-9_.-]{1,500}\s*[:=])[^\s])*|\S+?(?=\s|$|[,;]\s*[A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500}\s*[:=]|["'](?=\s|$|[,;}])))/gi,
   `$1=${REDACTED}`,
 ];
+
+/** Return the index just past a balanced `{…}` or `[…]`, respecting quotes and escapes. */
+function balancedValueEnd(text: string, start: number): number | undefined {
+  const stack: string[] = [];
+  let quote: '"' | "'" | undefined;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const character = text.charAt(index);
+    if (quote !== undefined) {
+      if (escaped) {
+        escaped = false;
+      } else if (character === '\\') {
+        escaped = true;
+      } else if (character === quote) {
+        quote = undefined;
+      }
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === '{') {
+      stack.push('}');
+    } else if (character === '[') {
+      stack.push(']');
+    } else if (character === '}' || character === ']') {
+      if (stack.pop() !== character) {
+        return undefined;
+      }
+      if (stack.length === 0) {
+        return index + 1;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Redact object/array values after credential keys before the scalar passes run.
+ * A quote-aware bracket stack handles arbitrary nesting and braces inside strings,
+ * which a bounded regular expression cannot express. An unbalanced composite is
+ * redacted to the end of the text so truncation cannot leave its contents readable.
+ */
+function redactCompositeValues(text: string): string {
+  const pattern = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
+  let result = '';
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    const valueStart = match.index + match[0].length;
+    const first = text.charAt(valueStart);
+    if (first !== '{' && first !== '[') {
+      continue;
+    }
+    const valueEnd = balancedValueEnd(text, valueStart) ?? text.length;
+    result += text.slice(cursor, valueStart) + REDACTED;
+    cursor = valueEnd;
+    pattern.lastIndex = valueEnd;
+  }
+  return result + text.slice(cursor);
+}
 
 interface QuotedKeyRedaction {
   readonly text: string;
@@ -43,11 +115,11 @@ function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
   };
 
   let result = text.replace(
-    /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}[^,\s}]*|\[[^\]]*\][^,\s}]*|"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
+    /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
     replacer,
   );
   result = result.replace(
-    /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}[^,\s}]*|\[[^\]]*\][^,\s}]*|"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
+    /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
     replacer,
   );
 
@@ -161,6 +233,7 @@ export function sanitizePublishedText(
     text = text.replace(pattern, replacement);
   }
 
+  text = redactCompositeValues(text);
   const quoted = redactQuotedKeyAssignments(text);
   text = quoted.text;
   text = text.replace(ASSIGNMENT_PATTERN[0], ASSIGNMENT_PATTERN[1]);

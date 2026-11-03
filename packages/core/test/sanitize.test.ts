@@ -130,18 +130,28 @@ describe('published text sanitizer', () => {
       expect(result).not.toContain(value);
     }
     expect(result).toContain('REDACTED');
+
+    const unquoted = sanitizePublishedText('password=hunter2,secret= "s3cr3t"');
+    expect(unquoted).not.toContain('hunter2');
+    expect(unquoted).not.toContain('s3cr3t');
+    expect(unquoted).toContain('REDACTED');
   });
 
   it('redacts nested composite values after quoted and bare keys', () => {
-    for (const input of [
-      '{"password": {"secret": "s3cr3t"}}',
-      '{"password": [ "s3cr3t" ]}',
-      'password={"secret": "s3cr3t"}',
-      'password=[ "s3cr3t" ]',
-      '{"password": {"outer": {"inner": "s3cr3t"}}}',
-    ]) {
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['{"password": {"secret": "s3cr3t"}}', 's3cr3t'],
+      ['{"password": [ "s3cr3t" ]}', 's3cr3t'],
+      ['password={"secret": "s3cr3t"}', 's3cr3t'],
+      ['password=[ "s3cr3t" ]', 's3cr3t'],
+      ['{"password": {"outer": {"inner": "s3cr3t"}}}', 's3cr3t'],
+      ['{"password": {"a": {"b": {"c": "s3cr3t"}}}}', 's3cr3t'],
+      ['password={"note":"x}y","value":"hunter2"}', 'hunter2'],
+      ['password=["decoy]","s3cr3t"]', 's3cr3t'],
+      ['{"password": ["decoy]", "s3cr3t"]}', 's3cr3t'],
+    ];
+    for (const [input, secret] of cases) {
       const result = sanitizePublishedText(input);
-      expect(result).not.toContain('s3cr3t');
+      expect(result).not.toContain(secret);
       expect(result).toContain('REDACTED');
     }
   });
