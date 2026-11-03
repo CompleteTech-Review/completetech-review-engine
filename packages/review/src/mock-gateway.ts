@@ -34,7 +34,7 @@ export class MockModelGateway {
             title: 'Avoid eval() on untrusted input',
             body: '`eval()` executes arbitrary code. Parse or validate the input instead.',
             severity: 'blocker',
-            evidenceLevel: 'tool_verified',
+            evidenceLevel: 'static_tool',
             confidence: 0.99,
             line: 1,
           }),

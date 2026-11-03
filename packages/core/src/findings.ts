@@ -1,13 +1,35 @@
 import { z } from 'zod';
 
 /**
- * How strongly a finding is supported.
+ * How strongly a finding is supported. The four levels are assigned by source:
+ * a model turn, a static tool, a reproduced test, or a runtime check.
  *
- * `tool_verified` and `runtime_verified` are backed by an executable check.
- * `model_inferred` is a model judgement and, by default, may not block a merge.
+ * Only `static_tool`, `test_reproduced` and `runtime_verified` may block under the
+ * default policy; `model_inferred` is advisory.
  */
-export const EvidenceLevelSchema = z.enum(['tool_verified', 'runtime_verified', 'model_inferred']);
+export const EvidenceLevelSchema = z.enum([
+  'model_inferred',
+  'static_tool',
+  'test_reproduced',
+  'runtime_verified',
+]);
 export type EvidenceLevel = z.infer<typeof EvidenceLevelSchema>;
+
+export const EvidenceSourceSchema = z.enum(['model', 'static_tool', 'test', 'runtime']);
+export type EvidenceSource = z.infer<typeof EvidenceSourceSchema>;
+
+export function assignEvidenceLevel(source: EvidenceSource): EvidenceLevel {
+  switch (source) {
+    case 'model':
+      return 'model_inferred';
+    case 'static_tool':
+      return 'static_tool';
+    case 'test':
+      return 'test_reproduced';
+    case 'runtime':
+      return 'runtime_verified';
+  }
+}
 
 export const SeveritySchema = z.enum(['blocker', 'high', 'medium', 'low', 'info']);
 export type Severity = z.infer<typeof SeveritySchema>;

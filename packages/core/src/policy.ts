@@ -10,15 +10,15 @@ import type { Finding } from './findings.js';
  */
 export const BlockingPolicySchema = z.object({
   minimumEvidenceLevel: z
-    .enum(['tool_verified', 'runtime_verified', 'model_inferred'])
-    .default('tool_verified'),
+    .enum(['model_inferred', 'static_tool', 'test_reproduced', 'runtime_verified'])
+    .default('static_tool'),
   minimumSeverity: z.enum(['blocker', 'high', 'medium', 'low', 'info']).default('high'),
   minimumConfidence: z.number().min(0).max(1).default(0.7),
 });
 export type BlockingPolicy = z.infer<typeof BlockingPolicySchema>;
 
 export const DEFAULT_BLOCKING_POLICY: BlockingPolicy = {
-  minimumEvidenceLevel: 'tool_verified',
+  minimumEvidenceLevel: 'static_tool',
   minimumSeverity: 'high',
   minimumConfidence: 0.7,
 };
@@ -33,8 +33,9 @@ const SEVERITY_RANK = {
 
 const EVIDENCE_RANK = {
   model_inferred: 0,
-  runtime_verified: 1,
-  tool_verified: 2,
+  static_tool: 1,
+  test_reproduced: 2,
+  runtime_verified: 3,
 } as const;
 
 export interface BlockingDecision {

@@ -44,7 +44,7 @@ describe('mock review pipeline', () => {
     expect(result.execution.agent).toEqual({ key: 'mock-reviewer', version: '1.0.0' });
     expect(result.decision.blocking).toBe(true);
     expect(result.decision.reasons.length).toBeGreaterThan(0);
-    expect(result.findings.some((finding) => finding.evidenceLevel === 'tool_verified')).toBe(true);
+    expect(result.findings.some((finding) => finding.evidenceLevel === 'static_tool')).toBe(true);
   });
 
   it('never blocks on a model-inferred finding under the default policy', async () => {
@@ -145,7 +145,7 @@ describe('publisher dry run', () => {
     expect(payload.noiseBudget.maxInlineComments).toBe(1);
     expect(payload.review.comments).toHaveLength(1);
     expect(payload.review.comments[0]?.path).toBe('src/eval.ts');
-    expect(payload.review.comments[0]?.body).toContain('tool_verified');
+    expect(payload.review.comments[0]?.body).toContain('static_tool');
     expect(payload.noiseBudget.summaryFindingIds).toHaveLength(result.findings.length - 1);
     expect(payload.check.output.text).toContain('Summary-only findings');
   });

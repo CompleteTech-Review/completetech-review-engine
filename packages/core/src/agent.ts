@@ -9,7 +9,9 @@ export const AgentManifestSchema = z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   disciplines: z.array(z.string().min(1)).min(1),
   appliesTo: z.array(z.string().min(1)).min(1),
-  evidenceLevels: z.array(z.enum(['tool_verified', 'runtime_verified', 'model_inferred'])).min(1),
+  evidenceLevels: z
+    .array(z.enum(['model_inferred', 'static_tool', 'test_reproduced', 'runtime_verified']))
+    .min(1),
   severityMap: z.record(z.string(), z.enum(['blocker', 'high', 'medium', 'low', 'info'])),
   budgetWeight: z.number().positive(),
 });
