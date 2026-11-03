@@ -10,6 +10,16 @@ const connectionString = process.env['DATABASE_URL'];
 const migrationsDirectory = fileURLToPath(new URL('../migrations', import.meta.url));
 const schema = `test_${Math.random().toString(36).slice(2, 10)}`;
 const hasDatabase = typeof connectionString === 'string' && connectionString.length > 0;
+// The dedicated database CI job sets DB_TESTS_REQUIRED so a missing DATABASE_URL
+// fails loudly there instead of silently skipping the tests behind the required
+// 'Database migrations' check. Every other environment keeps the graceful skip.
+const databaseTestsRequired = Boolean(process.env['DB_TESTS_REQUIRED']);
+
+if (databaseTestsRequired && !hasDatabase) {
+  throw new Error(
+    'DB_TESTS_REQUIRED is set but DATABASE_URL is missing: migration tests must not be skipped',
+  );
+}
 
 describe.skipIf(!hasDatabase)('tenancy migrations', () => {
   let pool: Pool;
