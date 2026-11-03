@@ -999,6 +999,91 @@ class SyncRunTests(unittest.TestCase):
         self.assertEqual(report["counts"]["uncertain"], 0)
         self.assertEqual(report["milestone_states_unknown"], ["M1"])
 
+    def test_three_claimants_on_one_marker(self) -> None:
+        # #100 is the first-seen claimant, #102 trips the ambiguity guard and
+        # #103 would be re-inserted by the else branch of the old code. The
+        # downstream item's live board says Ready, so the old open-blocker
+        # derivation would have produced Readiness/note write ops.
+        client = standard_client(
+            issues=[
+                sync_issue(100, "CTR-T00", ["type:task", "status:backlog"], state="closed"),
+                sync_issue(102, "CTR-T00", ["type:task", "status:backlog"]),
+                sync_issue(103, "CTR-T00", ["type:task", "status:backlog"]),
+                sync_issue(101, "CTR-T01", ["type:task", "status:backlog"]),
+            ],
+            project_items=[
+                dict(number=101, fields=dict(LIVE_FIELDS, Readiness="Ready", **{"Readiness Note": ""}))
+            ],
+        )
+        report = sync_manifest(sync_manifest_fixture(sync_world_items()), client, apply=True)
+
+        self.assertEqual(report["counts"]["written"], 0)
+        self.assertEqual(report["counts"]["changes_needed"], 0)
+        reasons = {entry["key"]: entry["reason"] for entry in report["uncertain_items"]}
+        # Every claimant — including the first-seen closed one — is listed.
+        self.assertIn("claimed by multiple issues", reasons["CTR-T00"])
+        for number in ("#100", "#102", "#103"):
+            self.assertIn(number, reasons["CTR-T00"])
+        # The downstream blocked item is uncertain, with no derived write plan.
+        self.assertIn("blocker state unknown", reasons["CTR-T01"])
+        self.assertFalse(
+            any(c.get("field") in ("Status", "Readiness") for c in report["changes"])
+        )
+
+    def test_multi_marker_body_overlapping_single_marker_claimant(self) -> None:
+        # #100 claims CTR-T00 alone; #104's body claims CTR-T01 and CTR-T00.
+        # The single-marker claimant must not be used for CTR-T00.
+        client = standard_client(
+            issues=[
+                sync_issue(100, "CTR-T00", ["type:task", "status:backlog"], state="closed"),
+                sync_issue(101, "CTR-T01", ["type:task", "status:backlog"]),
+                sync_issue(105, "CTR-T02", ["type:task", "status:backlog"]),
+            ]
+        )
+        client.issues[101]["body"] = "<!-- ctr-key: CTR-T01 -->\n<!-- ctr-key: CTR-T00 -->\n"
+        data = sync_manifest_fixture(
+            [
+                sync_item(key="CTR-T00"),
+                sync_item(key="CTR-T01", blocked_by=["CTR-T00"]),
+                sync_item(key="CTR-T02", blocked_by=["CTR-T00"]),
+            ]
+        )
+        report = sync_manifest(data, client, apply=True)
+
+        self.assertEqual(report["counts"]["written"], 0)
+        self.assertEqual(report["counts"]["changes_needed"], 0)
+        reasons = {entry["key"]: entry["reason"] for entry in report["uncertain_items"]}
+        self.assertEqual(set(reasons), {"CTR-T00", "CTR-T01", "CTR-T02"})
+        self.assertIn("multiple ctr-key markers", reasons["CTR-T00"])
+        # CTR-T02 is blocked only by CTR-T00: the closed claimant must not
+        # yield a "blocker closed" state, let alone a Ready write plan.
+        self.assertIn("blocker state unknown", reasons["CTR-T02"])
+        self.assertFalse(
+            any(c.get("field") in ("Status", "Readiness") for c in report["changes"])
+        )
+
+    def test_earlier_unknown_milestone_makes_later_items_uncertain(self) -> None:
+        # M0's live title is missing (unknown) while M1 is closed and M2 open:
+        # the unknown M0 could be open, which would put M2 outside the window.
+        # The old code derived a window and could write Ready; fail closed.
+        milestones = [
+            {"title": "M1 Vertical slice", "number": 2, "state": "closed"},
+            {"title": "M2 Workflows and models", "number": 3, "state": "open"},
+        ]
+        client = FakeGitHubClient(
+            issues=[sync_issue(100, "CTR-T00", ["type:task", "status:backlog"])],
+            milestones=milestones,
+            project=[dict(number=100, fields=dict(LIVE_FIELDS))],
+        )
+        data = sync_manifest_fixture([sync_item(key="CTR-T00", milestone="M2")])
+        report = sync_manifest(data, client, apply=True)
+
+        self.assertEqual(report["counts"]["uncertain"], 1)
+        self.assertIn("M0", report["uncertain_items"][0]["reason"])
+        self.assertEqual(report["counts"]["written"], 0)
+        self.assertEqual(report["counts"]["changes_needed"], 0)
+        self.assertEqual(report["milestone_states_unknown"], ["M0"])
+
 
 class MarkerKeyTests(unittest.TestCase):
     def test_marker_keys_returns_every_distinct_marker_in_order(self) -> None:
@@ -1036,6 +1121,15 @@ class WindowUncertaintyTests(unittest.TestCase):
         self.assertIsNone(
             window_uncertainty("M2", {"M0": "open", "M1": "unknown", "M2": "open"}, self.ORDERED)
         )
+
+    def test_an_unknown_earlier_milestone_fails_closed_for_later_items(self) -> None:
+        # M0 unknown: it could be open, which would pin current below M2's
+        # window, so an M2 item must be uncertain, not Ready.
+        reason = window_uncertainty(
+            "M2", {"M0": "unknown", "M1": "closed", "M2": "open"}, self.ORDERED
+        )
+        self.assertIn("M0", reason)
+        self.assertIn("current milestone", reason)
 
     def test_fully_known_states_never_add_uncertainty(self) -> None:
         self.assertIsNone(

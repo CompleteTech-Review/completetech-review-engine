@@ -752,15 +752,21 @@ def window_uncertainty(
     if not isinstance(milestone, str) or milestone not in ordered:
         return None
     position = ordered.index(milestone)
-    # An open milestone earlier than the two candidates pins the current
+    # An open milestone before the item's own position pins the current
     # milestone below the window, so the item is deterministically outside it.
-    for earlier in ordered[: max(0, position - 1)]:
+    # Any unknown state at or before the predecessor could be that open
+    # milestone (or could shift the current-milestone derivation), so an
+    # unknown there fails closed instead of allowing a guess.
+    candidates = ordered[:position]
+    for earlier in candidates:
         if state_by_key.get(earlier) == "open":
             return None
-    if position > 0 and state_by_key.get(ordered[position - 1]) == "unknown":
+    unknown = [key for key in candidates if state_by_key.get(key) == "unknown"]
+    if unknown:
         return (
             "milestone state unknown: "
-            f"{ordered[position - 1]} (cannot derive the current milestone)"
+            + ", ".join(unknown)
+            + " (cannot derive the current milestone)"
         )
     if state_by_key.get(milestone) == "unknown":
         return f"milestone state unknown: {milestone}"
@@ -1263,9 +1269,11 @@ def sync_manifest(
         key for key, state in state_by_key.items() if state == "unknown"
     )
 
-    key_to_issue: dict[str, dict[str, Any]] = {}
-    # Keys sync refuses to guess about: a marker claimed by more than one issue,
-    # or an issue body carrying several markers, has no trustworthy mapping.
+    # Resolve ctr-key markers to issues. A key claimed by more than one issue,
+    # or claimed by an issue whose body carries several markers, has no
+    # trustworthy mapping: every such key is ambiguous and none of its
+    # claimants — not even the first-seen one — is ever used.
+    claims: dict[str, list[dict[str, Any]]] = {}
     ambiguous_keys: dict[str, str] = {}
     for issue in client.list_issues():
         keys = marker_keys(issue.get("body"))
@@ -1277,18 +1285,18 @@ def sync_manifest(
             for key in keys:
                 ambiguous_keys.setdefault(key, reason)
             continue
-        if not keys:
+        if keys:
+            claims.setdefault(keys[0], []).append(issue)
+    key_to_issue: dict[str, dict[str, Any]] = {}
+    for key, rows in claims.items():
+        if len(rows) == 1 and key not in ambiguous_keys:
+            key_to_issue[key] = rows[0]
             continue
-        key = keys[0]
-        if key in key_to_issue:
-            ambiguous_keys.setdefault(
-                key,
-                f"ctr-key {key} is claimed by multiple issues: "
-                f"#{key_to_issue[key].get('number')}, #{issue.get('number')}",
-            )
-            del key_to_issue[key]
-        else:
-            key_to_issue[key] = issue
+        ambiguous_keys.setdefault(
+            key,
+            f"ctr-key {key} is claimed by multiple issues: "
+            + ", ".join(f"#{row.get('number')}" for row in rows),
+        )
     open_blocker_keys = {
         key for key, issue in key_to_issue.items() if issue.get("state") == "open"
     }
