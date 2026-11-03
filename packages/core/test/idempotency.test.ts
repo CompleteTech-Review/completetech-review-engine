@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   IdempotencyKeySchema,
+  PersistedIdempotencyKeySchema,
   deriveIdempotencyKey,
+  parseIdempotencyKey,
   type IdempotencyKeyInput,
 } from '../src/index.js';
 
@@ -46,5 +48,26 @@ describe('idempotency keys', () => {
     expect(() => deriveIdempotencyKey(input({ runId: 'x'.repeat(201) }))).toThrow();
     expect(() => deriveIdempotencyKey(input({ sourceSha: 'main' }))).toThrow();
     expect(() => deriveIdempotencyKey({ ...input(), extra: true } as never)).toThrow();
+  });
+
+  it('matches the fixed golden vector', () => {
+    expect(
+      deriveIdempotencyKey({
+        tenantId: 't',
+        runId: 'r',
+        deliveryId: 'd',
+        sourceSha: 'a'.repeat(40),
+      }),
+    ).toBe('ctr:1:7fe98eed53d320348d155cf7f6658a8219a792ae5384466b3f8469d758c79883');
+  });
+
+  it('reads persisted keys from any derivation version', () => {
+    const v1 = `ctr:1:${'a'.repeat(64)}`;
+    const v2 = `ctr:2:${'b'.repeat(64)}`;
+    expect(parseIdempotencyKey(v1)).toEqual({ version: 1, digest: 'a'.repeat(64) });
+    expect(parseIdempotencyKey(v2)).toEqual({ version: 2, digest: 'b'.repeat(64) });
+    expect(PersistedIdempotencyKeySchema.parse(v2)).toBe(v2);
+    expect(() => parseIdempotencyKey(`ctr:0:${'a'.repeat(64)}`)).toThrow();
+    expect(() => parseIdempotencyKey('ctr:1:short')).toThrow();
   });
 });

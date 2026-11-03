@@ -30,6 +30,24 @@ export const IdempotencyKeySchema = z
   .regex(new RegExp(`^ctr:${IDEMPOTENCY_KEY_VERSION}:[0-9a-f]{64}$`));
 
 /**
+ * A persisted key may have been written by any derivation version. Use this schema or
+ * `parseIdempotencyKey` when reading stored keys; `IdempotencyKeySchema` validates only
+ * the current version emitted by `deriveIdempotencyKey`.
+ */
+export const PersistedIdempotencyKeySchema = z.string().regex(/^ctr:[1-9][0-9]*:[0-9a-f]{64}$/);
+
+export interface ParsedIdempotencyKey {
+  readonly version: number;
+  readonly digest: string;
+}
+
+export function parseIdempotencyKey(input: unknown): ParsedIdempotencyKey {
+  const key = PersistedIdempotencyKeySchema.parse(input);
+  const [, version, digest] = key.split(':');
+  return { version: Number(version), digest: digest ?? '' };
+}
+
+/**
  * Derive a deterministic, tenant-scoped idempotency key for one logical write. The
  * canonical JSON array prevents delimiter collisions between identifiers. Retrying the
  * same transition with the same inputs yields the same key; changing the tenant, run,
