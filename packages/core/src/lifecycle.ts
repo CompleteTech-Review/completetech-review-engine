@@ -39,6 +39,8 @@ export const ResolutionEventSchema = z.object({
   actorId: z.string().min(1),
   reason: z.string().min(1).optional(),
   occurredAt: z.string().datetime(),
+  /** Lifecycle epoch; a reopen starts a new epoch at `previous + 1`. */
+  epoch: z.number().int().positive().default(1),
 });
 export type ResolutionEvent = z.infer<typeof ResolutionEventSchema>;
 
@@ -66,16 +68,23 @@ export const FindingLifecycleSchema = z
   .object({
     findingId: z.string().min(1),
     state: FindingLifecycleStateSchema,
+    /** Current (highest) lifecycle epoch. */
+    epoch: z.number().int().positive(),
     events: z.array(ResolutionEventSchema).min(1),
   })
   .strict()
   .superRefine((value, ctx) => {
     const first = value.events[0];
-    if (first === undefined || first.fromState !== null || first.toState !== 'detected') {
+    if (
+      first === undefined ||
+      first.fromState !== null ||
+      first.toState !== 'detected' ||
+      first.epoch !== 1
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['events', 0],
-        message: 'lifecycle must start with a detected event',
+        message: 'lifecycle must start with an epoch 1 detected event',
       });
     }
 
@@ -85,6 +94,13 @@ export const FindingLifecycleSchema = z
         code: 'custom',
         path: ['state'],
         message: 'state must match the last event',
+      });
+    }
+    if (last !== undefined && last.epoch !== value.epoch) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['epoch'],
+        message: 'epoch must match the last event',
       });
     }
 
@@ -110,13 +126,6 @@ export const FindingLifecycleSchema = z
       if (previous === undefined) {
         return;
       }
-      if (event.fromState !== previous.toState) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['events', index, 'fromState'],
-          message: 'event must continue from the previous state',
-        });
-      }
       if (Date.parse(event.occurredAt) < Date.parse(previous.occurredAt)) {
         ctx.addIssue({
           code: 'custom',
@@ -124,18 +133,56 @@ export const FindingLifecycleSchema = z
           message: 'event timestamps must be non-decreasing',
         });
       }
-      const from = event.fromState;
-      if (from === null) {
+
+      if (event.epoch === previous.epoch) {
+        if (event.fromState !== previous.toState) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['events', index, 'fromState'],
+            message: 'event must continue from the previous state within its epoch',
+          });
+        }
+        const from = event.fromState;
+        if (from === null) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['events', index, 'fromState'],
+            message: 'only the first event of an epoch may omit a from state',
+          });
+        } else if (!ALLOWED_TRANSITIONS[from].includes(event.toState)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['events', index, 'toState'],
+            message: `illegal transition ${from} -> ${event.toState}`,
+          });
+        }
+        return;
+      }
+
+      if (event.epoch !== previous.epoch + 1) {
         ctx.addIssue({
           code: 'custom',
-          path: ['events', index, 'fromState'],
-          message: 'only the first event may omit a from state',
+          path: ['events', index, 'epoch'],
+          message: 'epochs must increase by one',
         });
-      } else if (!ALLOWED_TRANSITIONS[from].includes(event.toState)) {
+        return;
+      }
+      if (
+        event.fromState !== null ||
+        event.toState !== 'detected' ||
+        event.eventType !== 'detected'
+      ) {
         ctx.addIssue({
           code: 'custom',
-          path: ['events', index, 'toState'],
-          message: `illegal transition ${from} -> ${event.toState}`,
+          path: ['events', index],
+          message: 'a new epoch must start with a detected event and no from state',
+        });
+      }
+      if (previous.toState !== 'resolved' && previous.toState !== 'rejected') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['events', index],
+          message: 'only a resolved or rejected finding may open a new epoch',
         });
       }
     });
@@ -172,6 +219,7 @@ export function startFindingLifecycle(input: unknown): FindingLifecycle {
   return FindingLifecycleSchema.parse({
     findingId: parsed.findingId,
     state: 'detected',
+    epoch: 1,
     events: [
       {
         findingId: parsed.findingId,
@@ -181,6 +229,7 @@ export function startFindingLifecycle(input: unknown): FindingLifecycle {
         actorType: parsed.actorType,
         actorId: parsed.actorId,
         occurredAt: parsed.occurredAt ?? new Date().toISOString(),
+        epoch: 1,
       },
     ],
   });
@@ -206,6 +255,7 @@ export function transitionFindingLifecycle(lifecycle: unknown, input: unknown): 
   return FindingLifecycleSchema.parse({
     findingId: parsed.findingId,
     state: transition.to,
+    epoch: parsed.epoch,
     events: [
       ...parsed.events,
       {
@@ -217,6 +267,50 @@ export function transitionFindingLifecycle(lifecycle: unknown, input: unknown): 
         actorId: transition.actorId,
         reason: transition.reason,
         occurredAt: transition.occurredAt ?? new Date().toISOString(),
+        epoch: parsed.epoch,
+      },
+    ],
+  });
+}
+
+const ReopenInputSchema = z
+  .object({
+    actorType: ResolutionActorTypeSchema,
+    actorId: z.string().min(1),
+    reason: z.string().min(1).optional(),
+    occurredAt: z.string().datetime().optional(),
+  })
+  .strict();
+
+/**
+ * Reopen a resolved or rejected finding by starting a new lifecycle epoch. The previous
+ * events are preserved; the new epoch begins with a `detected` event whose `fromState`
+ * is null, and the lifecycle's `epoch` advances by one.
+ */
+export function reopenFindingLifecycle(lifecycleInput: unknown, input: unknown): FindingLifecycle {
+  const parsed = FindingLifecycleSchema.parse(lifecycleInput);
+  const reopen = ReopenInputSchema.parse(input);
+  if (parsed.state !== 'resolved' && parsed.state !== 'rejected') {
+    throw new InvalidFindingLifecycleTransitionError(parsed.state, 'detected');
+  }
+
+  const epoch = parsed.epoch + 1;
+  return FindingLifecycleSchema.parse({
+    findingId: parsed.findingId,
+    state: 'detected',
+    epoch,
+    events: [
+      ...parsed.events,
+      {
+        findingId: parsed.findingId,
+        fromState: null,
+        toState: 'detected',
+        eventType: 'detected',
+        actorType: reopen.actorType,
+        actorId: reopen.actorId,
+        reason: reopen.reason,
+        occurredAt: reopen.occurredAt ?? new Date().toISOString(),
+        epoch,
       },
     ],
   });

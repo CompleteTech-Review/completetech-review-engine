@@ -93,6 +93,7 @@ describe('persisted lifecycle mapping', () => {
       actorId: 'policy',
       reason: 'Blocking finding.',
       occurredAt: at(2),
+      epoch: 1,
     };
     expect(toResolutionEvent(fromResolutionEvent(event))).toEqual(event);
   });
@@ -100,8 +101,48 @@ describe('persisted lifecycle mapping', () => {
   it('reconstructs and validates a lifecycle from snake_case rows', () => {
     const lifecycle = reconstructFindingLifecycle('f1', rows);
     expect(lifecycle.state).toBe('confirmed');
+    expect(lifecycle.epoch).toBe(1);
     expect(lifecycle.events).toHaveLength(3);
     expect(lifecycle.events[2]?.eventType).toBe('confirmed');
+  });
+
+  it('reconstructs multiple epochs and returns the current one', () => {
+    const multi = [
+      ...rows,
+      {
+        finding_id: 'f1',
+        event_type: 'resolved',
+        from_lifecycle_state: 'confirmed',
+        to_lifecycle_state: 'resolved',
+        actor_type: 'user',
+        actor_id: 'developer',
+        reason: 'Fixed.',
+        occurred_at: at(3),
+        epoch: 1,
+      },
+      {
+        finding_id: 'f1',
+        event_type: 'detected',
+        from_lifecycle_state: null,
+        to_lifecycle_state: 'detected',
+        actor_type: 'user',
+        actor_id: 'developer',
+        reason: 'Reopened.',
+        occurred_at: at(4),
+        epoch: 2,
+      },
+    ];
+
+    const lifecycle = reconstructFindingLifecycle('f1', multi);
+    expect(lifecycle.epoch).toBe(2);
+    expect(lifecycle.state).toBe('detected');
+    expect(lifecycle.events).toHaveLength(5);
+    expect(lifecycle.events[3]).toMatchObject({ epoch: 1, toState: 'resolved' });
+    expect(lifecycle.events[4]).toMatchObject({
+      epoch: 2,
+      fromState: null,
+      toState: 'detected',
+    });
   });
 
   it('maps a snake_case pg row and round-trips it', () => {

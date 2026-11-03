@@ -3,6 +3,7 @@ import {
   FindingLifecycleSchema,
   InvalidFindingLifecycleTransitionError,
   ResolutionActorTypeSchema,
+  reopenFindingLifecycle,
   transitionFindingLifecycle,
   type FindingLifecycle,
   type FindingLifecycleState,
@@ -137,8 +138,8 @@ export function applyConsensusSignal(
  * - resolve: confirmed/disputed/published/rejected -> resolved; resolved is a no-op;
  * - dismiss: verification/disputed -> rejected; confirmed/published use the
  *   disputed -> rejected path; rejected is a no-op;
- * - reopen: resolved/rejected starts a fresh detected lifecycle. The previous lifecycle
- *   is preserved by the caller as history.
+ * - reopen: resolved/rejected starts a new lifecycle epoch with a fresh detected event;
+ *   the previous events are preserved in the lifecycle history.
  */
 export function applyFeedbackSignal(
   lifecycleInput: unknown,
@@ -174,11 +175,12 @@ export function applyFeedbackSignal(
       }
       throw new InvalidFindingLifecycleTransitionError(lifecycle.state, 'rejected');
     case 'reopen':
-      // A second detected event is not persistable under 0013's one-detected-event
-      // invariant. Reopen needs lifecycle epochs (tracked separately).
-      throw new Error(
-        'reopen requires lifecycle epochs; deferred until persistence supports multiple detected events',
-      );
+      return reopenFindingLifecycle(lifecycle, {
+        actorType: signal.actorType,
+        actorId: signal.actorId,
+        reason: signal.reason,
+        occurredAt: signal.occurredAt,
+      });
   }
 
   throw new Error('unreachable feedback signal');
