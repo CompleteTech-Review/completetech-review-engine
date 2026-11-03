@@ -69,6 +69,7 @@ export {
   EffectiveFailureModeSchema,
   ReviewEventSchema,
   CheckConclusionSchema,
+  ReviewEventPolicySchema,
   WorkflowStateMappingInputSchema,
   WorkflowStateMappingSchema,
   mapWorkflowStateToCheck,
@@ -76,6 +77,7 @@ export {
   type EffectiveFailureMode,
   type ReviewEvent,
   type CheckConclusion,
+  type ReviewEventPolicy,
   type WorkflowStateMappingInput,
   type WorkflowStateMapping,
 } from './state-mapping.js';

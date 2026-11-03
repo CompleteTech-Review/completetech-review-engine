@@ -259,7 +259,7 @@ describe('publisher dry run', () => {
     expect(payload.dryRun).toBe(true);
     expect(payload.writes).toEqual([]);
     expect(payload.headSha).toBe(result.headSha);
-    expect(payload.review.event).toBe('REQUEST_CHANGES');
+    expect(payload.review.event).toBe('COMMENT');
     expect(payload.review.commit_id).toBe(result.headSha);
     expect(payload.check.head_sha).toBe(result.headSha);
     expect(payload.check.conclusion).toBe('failure');
@@ -299,12 +299,11 @@ describe('publisher dry run', () => {
     expect(renderDryRunPayload(incomplete).check.conclusion).toBe('action_required');
   });
 
-  it('maps approved and approved-with-notes to the right review events', async () => {
-    const approved = await runMockReview(
-      input({ files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }] }),
-    );
+  it('keeps COMMENT by default and uses state-driven events only on opt-in', async () => {
+    const cleanFiles = [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }];
+    const approved = await runMockReview(input({ files: cleanFiles }));
     expect(approved.workflowState.state).toBe('approved');
-    expect(renderDryRunPayload(approved).review.event).toBe('APPROVE');
+    expect(renderDryRunPayload(approved).review.event).toBe('COMMENT');
     expect(renderDryRunPayload(approved).check.conclusion).toBe('success');
 
     const notes = await runMockReview(
@@ -313,6 +312,51 @@ describe('publisher dry run', () => {
     expect(notes.workflowState.state).toBe('approved_with_notes');
     expect(renderDryRunPayload(notes).review.event).toBe('COMMENT');
     expect(renderDryRunPayload(notes).check.conclusion).toBe('success');
+
+    const stateDriven = await runMockReview(
+      input({ files: cleanFiles, reviewEventPolicy: 'state_driven' }),
+    );
+    expect(renderDryRunPayload(stateDriven).review.event).toBe('APPROVE');
+
+    const blockingStateDriven = await runMockReview(input({ reviewEventPolicy: 'state_driven' }));
+    expect(renderDryRunPayload(blockingStateDriven).review.event).toBe('REQUEST_CHANGES');
+  });
+
+  it('maps a failed specialist to a failing check with COMMENT', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        specialists: [{ agentId: 'security', status: 'failed' }],
+      }),
+    );
+    expect(result.workflowState.state).toBe('failed');
+    const payload = renderDryRunPayload(result);
+    expect(payload.check.conclusion).toBe('failure');
+    expect(payload.review.event).toBe('COMMENT');
+  });
+
+  it('fails closed for a mandatory tool under fail_closed_for_mandatory', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        mandatoryTools: [{ tool: 'typecheck', status: 'missing' }],
+        failureMode: 'fail_closed_for_mandatory',
+      }),
+    );
+    expect(result.workflowState.state).toBe('incomplete');
+    expect(renderDryRunPayload(result).check.conclusion).toBe('action_required');
+  });
+
+  it('does not fail closed for an optional specialist', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }],
+        specialists: [{ agentId: 'security', required: false, status: 'missing' }],
+        failureMode: 'fail_closed_for_mandatory',
+      }),
+    );
+    expect(result.workflowState.state).toBe('approved');
+    expect(renderDryRunPayload(result).check.conclusion).toBe('success');
   });
 
   it('honours fail_open and fail_closed_for_mandatory for incomplete work', async () => {

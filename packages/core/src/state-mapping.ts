@@ -23,11 +23,20 @@ export type ReviewEvent = z.infer<typeof ReviewEventSchema>;
 export const CheckConclusionSchema = z.enum(['success', 'failure', 'neutral', 'action_required']);
 export type CheckConclusion = z.infer<typeof CheckConclusionSchema>;
 
+/**
+ * The publisher's review-event policy. `comment_only` is the launch default: the
+ * mapping still computes the ideal event, but APPROVE/REQUEST_CHANGES require an
+ * explicit organization opt-in (ADR 0003 / #249). `state_driven` uses the mapped event.
+ */
+export const ReviewEventPolicySchema = z.enum(['comment_only', 'state_driven']);
+export type ReviewEventPolicy = z.infer<typeof ReviewEventPolicySchema>;
+
 export const WorkflowStateMappingInputSchema = z
   .object({
     state: WorkflowStateSchema,
     failureMode: ReviewFailureModeSchema.default('fail_closed'),
-    mandatoryAgentAffected: z.boolean().default(false),
+    // Default to true so an omitted flag makes fail_closed_for_mandatory fail closed.
+    mandatoryAgentAffected: z.boolean().default(true),
   })
   .strict();
 export type WorkflowStateMappingInput = z.infer<typeof WorkflowStateMappingInputSchema>;

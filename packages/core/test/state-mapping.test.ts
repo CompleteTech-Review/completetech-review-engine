@@ -91,6 +91,16 @@ describe('workflow state mapping', () => {
     });
   });
 
+  it('defaults the mandatory flag to fail-closed', () => {
+    const result = mapWorkflowStateToCheck({
+      state: 'incomplete',
+      failureMode: 'fail_closed_for_mandatory',
+    });
+    expect(result.effectiveFailureMode).toBe('fail_closed');
+    expect(result.checkConclusion).toBe('action_required');
+    expect(result.blocking).toBe(true);
+  });
+
   it('does not fail-open a dispute or an explicit human review', () => {
     for (const state of ['disputed', 'human_review'] as const) {
       expect(

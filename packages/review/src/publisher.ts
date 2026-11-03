@@ -1,7 +1,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mapWorkflowStateToCheck } from '@ctr/core';
-import type { CheckConclusion, Finding, ResolvedPolicy, ReviewEvent } from '@ctr/core';
+import type {
+  CheckConclusion,
+  EffectiveFailureMode,
+  Finding,
+  ResolvedPolicy,
+  ReviewEvent,
+  ReviewEventPolicy,
+  ReviewFailureMode,
+} from '@ctr/core';
 import type { MockReviewResult } from './types.js';
 
 const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, blocker: 4 } as const;
@@ -33,6 +41,9 @@ export interface DryRunPayload {
   readonly pullRequestNumber: number;
   readonly policy: ResolvedPolicy;
   readonly noiseBudget: NoiseBudget;
+  readonly reviewEventPolicy: ReviewEventPolicy;
+  readonly failureMode: ReviewFailureMode;
+  readonly effectiveFailureMode: EffectiveFailureMode;
   readonly review: {
     readonly event: ReviewEvent;
     readonly commit_id: string;
@@ -175,6 +186,7 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     failureMode: result.failureMode,
     mandatoryAgentAffected,
   });
+  const reviewEvent = result.reviewEventPolicy === 'state_driven' ? mapping.reviewEvent : 'COMMENT';
   const summary = mapping.blocking
     ? `${result.findings.length} finding(s); workflow state ${result.workflowState.state} on ${result.headSha}`
     : `No blocking findings on ${result.headSha}`;
@@ -187,8 +199,11 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     pullRequestNumber: result.pullRequestNumber,
     policy: result.policy,
     noiseBudget: budgeted.budget,
+    reviewEventPolicy: result.reviewEventPolicy,
+    failureMode: mapping.requestedFailureMode,
+    effectiveFailureMode: mapping.effectiveFailureMode,
     review: {
-      event: mapping.reviewEvent,
+      event: reviewEvent,
       commit_id: result.headSha,
       body,
       comments: budgeted.inline.map(({ comment }) => comment),

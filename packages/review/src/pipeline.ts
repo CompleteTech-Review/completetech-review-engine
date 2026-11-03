@@ -7,6 +7,7 @@ import {
   MandatoryToolSchema,
   ModelVoteSchema,
   PolicyLayerSchema,
+  ReviewEventPolicySchema,
   ReviewFailureModeSchema,
   SpecialistResultSchema,
   deriveWorkflowState,
@@ -33,6 +34,7 @@ const ReviewInputSchema = z
     specialists: z.array(SpecialistResultSchema).optional(),
     humanReviewRequested: z.boolean().optional(),
     failureMode: ReviewFailureModeSchema.optional(),
+    reviewEventPolicy: ReviewEventPolicySchema.optional(),
   })
   .strict();
 
@@ -106,5 +108,6 @@ export async function runMockReview(
     },
     workflowState,
     failureMode: parsed.failureMode ?? 'fail_closed',
+    reviewEventPolicy: parsed.reviewEventPolicy ?? 'comment_only',
   };
 }

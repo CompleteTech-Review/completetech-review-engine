@@ -5,6 +5,7 @@ import type {
   ModelVote,
   PolicyLayer,
   ResolvedPolicy,
+  ReviewEventPolicy,
   ReviewFailureMode,
   SpecialistResultInput,
   WorkflowStateDecision,
@@ -27,6 +28,7 @@ export interface ReviewInput {
   readonly specialists?: readonly SpecialistResultInput[];
   readonly humanReviewRequested?: boolean;
   readonly failureMode?: ReviewFailureMode;
+  readonly reviewEventPolicy?: ReviewEventPolicy;
 }
 
 export interface FindingEvaluation {
@@ -64,4 +66,5 @@ export interface MockReviewResult {
   };
   readonly workflowState: WorkflowStateDecision;
   readonly failureMode: ReviewFailureMode;
+  readonly reviewEventPolicy: ReviewEventPolicy;
 }
