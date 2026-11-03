@@ -2552,7 +2552,110 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [otherTenantId, findingId, runId, headSha, overrideAuditId],
       ),
     ).rejects.toMatchObject({ code: '23503' });
-  }, 15000);
+
+    // A fully valid override row from another tenant is still rejected when it is
+    // labelled with this tenant.
+    const otherOrgId = await organization(otherTenantId, 19001, 'other-override-tenant');
+    const otherInstallationId = await installation(otherTenantId, otherOrgId, 19002);
+    const otherRepositoryId = await repository(
+      otherTenantId,
+      otherOrgId,
+      otherInstallationId,
+      19003,
+      'other/override-repo',
+    );
+    const otherPullRequestId = await pullRequest(otherTenantId, otherRepositoryId, 91);
+    const otherTenantHeadSha = '9'.repeat(40);
+    const otherTenantSnapshotId = await commitSnapshot(
+      otherTenantId,
+      otherRepositoryId,
+      otherPullRequestId,
+      otherTenantHeadSha,
+    );
+    const otherTenantRunId = await reviewRun(
+      otherTenantId,
+      otherRepositoryId,
+      otherPullRequestId,
+      otherTenantSnapshotId,
+      otherTenantHeadSha,
+    );
+    const otherAgent = await agentManifest('other-override-agent');
+    const otherConfigurationId = await agentConfiguration(
+      otherTenantId,
+      otherRepositoryId,
+      otherAgent,
+      1,
+      'deep',
+    );
+    const otherRunAgent = await reviewRunAgent(
+      otherTenantId,
+      otherTenantRunId,
+      otherAgent,
+      otherConfigurationId,
+      'review',
+    );
+    const otherFindingClient = await pool.connect();
+    let otherFindingId = '';
+    try {
+      await otherFindingClient.query('BEGIN');
+      const otherFinding = await otherFindingClient.query<{ id: string }>(
+        `INSERT INTO "${schema}".findings
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, line, head_sha)
+         VALUES ($1, $2, $3, $4, 'other-override-fingerprint', 'Other tenant finding',
+                 'A finding owned by the other tenant.', 'high', 'test_reproduced', 0.9,
+                 'src/other.ts', 1, $5)
+         RETURNING id`,
+        [otherTenantId, otherTenantRunId, otherRunAgent, otherAgent, otherTenantHeadSha],
+      );
+      otherFindingId = otherFinding.rows[0]?.id ?? '';
+      await otherFindingClient.query(
+        `INSERT INTO "${schema}".finding_evidence
+           (tenant_id, finding_id, source, evidence_level, evidence_tier, summary)
+         VALUES ($1, $2, 'test', 'test_reproduced', 1, 'A test reproduced it.')`,
+        [otherTenantId, otherFindingId],
+      );
+      await otherFindingClient.query('COMMIT');
+    } catch (error) {
+      await otherFindingClient.query('ROLLBACK');
+      throw error;
+    } finally {
+      otherFindingClient.release();
+    }
+    const otherAudit = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".audit_events
+         (tenant_id, actor_type, actor_id, action, scope, resource_type, resource_id, head_sha)
+       VALUES ($1, 'user', 'moderator', 'finding.override', 'finding', 'finding', $2, $3)
+       RETURNING id`,
+      [otherTenantId, otherFindingId, otherTenantHeadSha],
+    );
+    const otherAuditId = otherAudit.rows[0]?.id ?? '';
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".overrides
+           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha,
+            audit_event_id)
+         VALUES ($1, $2, $3, 'user', 'moderator', 'Other tenant row', 'finding', $4, $5)`,
+        [tenantId, otherTenantRunId, otherFindingId, otherTenantHeadSha, otherAuditId],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+
+    // Correct-tenant run, finding and SHA with an audit event owned by the other
+    // tenant must fail specifically on the audit composite FK.
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".overrides
+           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha,
+            audit_event_id)
+         VALUES ($1, $2, $3, 'user', 'moderator', 'Cross tenant audit', 'finding', $4, $5)`,
+        [tenantId, runId, findingId, headSha, otherAuditId],
+      ),
+    ).rejects.toMatchObject({
+      code: '23503',
+      constraint: 'overrides_audit_event_id_tenant_id_fkey',
+    });
+  }, 30000);
 
   it('persists finding lifecycle transitions atomically', async () => {
     const tenantId = await tenant('lifecycle-persistence-tenant');

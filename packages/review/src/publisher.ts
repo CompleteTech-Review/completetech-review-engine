@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import {
   EVIDENCE_RANK,
   MAX_PUBLISHED_TEXT_LIMIT,
+  SEVERITY_RANK,
   applyPublicationSignal,
+  compareCodepoints,
   mapWorkflowStateToCheck,
   sanitizePublishedText,
 } from '@ctr/core';
@@ -20,8 +22,6 @@ import type {
   WorkflowState,
 } from '@ctr/core';
 import type { MockReviewResult } from './types.js';
-
-const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, blocker: 4 } as const;
 
 /**
  * The database `github_publications.body` bound for the whole composed review.
@@ -165,7 +165,7 @@ export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
       if (confidence !== 0) {
         return confidence;
       }
-      const id = left.finding.id.localeCompare(right.finding.id);
+      const id = compareCodepoints(left.finding.id, right.finding.id);
       return id !== 0 ? id : left.index - right.index;
     });
 

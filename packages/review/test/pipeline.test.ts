@@ -80,6 +80,29 @@ class TwoStaticToolGateway extends MockModelGateway {
   }
 }
 
+class CodepointOrderGateway extends MockModelGateway {
+  override async complete(): Promise<MockGatewayResponse> {
+    const make = (id: string, file: string, title: string) => ({
+      id,
+      fingerprint: id,
+      agentId: MOCK_AGENT.key,
+      title,
+      body: `${title} body.`,
+      severity: 'blocker' as const,
+      evidenceLevel: 'static_tool' as const,
+      confidence: 0.9,
+      file,
+      line: 1,
+      status: 'open' as const,
+      headSha,
+    });
+    return {
+      findings: [make('a', 'src/a.ts', 'Lowercase a'), make('B', 'src/B.ts', 'Uppercase B')],
+      usage: { inputTokens: 1, outputTokens: 1 },
+    };
+  }
+}
+
 class DivergentDuplicateGateway extends MockModelGateway {
   override async complete(): Promise<MockGatewayResponse> {
     const make = (severity: 'low' | 'blocker', file: string, title: string) => ({
@@ -1153,6 +1176,22 @@ describe('publisher dry run', () => {
     expect(payload.review.comments[0]?.body).toContain('static_tool');
     expect(payload.noiseBudget.summaryFindingIds).toHaveLength(result.findings.length - 1);
     expect(payload.check.output.text).toContain('Summary-only findings');
+  });
+
+  it('orders equal-ranked inline findings by codepoint, not locale', async () => {
+    const result = await runMockReview(
+      input({
+        policyLayers: [
+          { scope: 'request', version: 'codepoint-1', values: { maxInlineComments: 1 } },
+        ],
+      }),
+      new CodepointOrderGateway(),
+    );
+    const payload = renderDryRunPayload(result);
+
+    expect(payload.review.comments).toHaveLength(1);
+    expect(payload.noiseBudget.inlineFindingIds).toEqual(['B']);
+    expect(payload.review.comments[0]?.path).toBe('src/B.ts');
   });
 
   it('allows a zero inline-comment budget while keeping every finding in the summary', async () => {
