@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MOCK_AGENT,
   MockModelGateway,
+  ReviewBodyTooLargeError,
   composeConsolidatedReview,
   renderDryRunPayload,
   runMockReview,
@@ -118,6 +119,28 @@ class MaliciousGateway extends MockModelGateway {
           headSha,
         },
       ],
+      usage: { inputTokens: 1, outputTokens: 1 },
+    };
+  }
+}
+
+class LargeGateway extends MockModelGateway {
+  override async complete(): Promise<MockGatewayResponse> {
+    return {
+      findings: Array.from({ length: 400 }, (_, index) => ({
+        id: `large-${index}`,
+        fingerprint: `large-${index}`,
+        agentId: MOCK_AGENT.key,
+        title: 'x'.repeat(200),
+        body: 'A large finding.',
+        severity: 'low' as const,
+        evidenceLevel: 'static_tool' as const,
+        confidence: 0.5,
+        file: 'src/large.ts',
+        line: index + 1,
+        status: 'open' as const,
+        headSha,
+      })),
       usage: { inputTokens: 1, outputTokens: 1 },
     };
   }
@@ -566,6 +589,14 @@ describe('publisher dry run', () => {
     expect(payload.review.comments[0]?.path).toBe('src/<script>.ts');
     expect(payload.review.body).toContain('src/&lt;script&gt;.ts');
     expect(payload.review.body).not.toContain('`src/');
+  });
+
+  it('fails closed when the composed review body exceeds the publication bound', async () => {
+    const result = await runMockReview(
+      input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
+      new LargeGateway(),
+    );
+    expect(() => renderDryRunPayload(result)).toThrow(ReviewBodyTooLargeError);
   });
 
   it('renders a COMMENT review and an aggregate check bound to the head SHA', async () => {

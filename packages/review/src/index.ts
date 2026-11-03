@@ -6,6 +6,8 @@ export {
 } from './mock-gateway.js';
 export { buildRunId, runMockReview } from './pipeline.js';
 export {
+  MAX_REVIEW_BODY_LENGTH,
+  ReviewBodyTooLargeError,
   applyNoiseBudget,
   composeConsolidatedReview,
   renderDryRunPayload,
