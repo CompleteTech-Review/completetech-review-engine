@@ -8,13 +8,13 @@ the live rule is applied from that file, never edited only in the GitHub UI.
 
 ## Rules
 
-| Rule                      | Effect                                                                                                                  |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `deletion`                | `main` cannot be deleted                                                                                                |
-| `non_fast_forward`        | `main` cannot be force-pushed                                                                                           |
-| `required_linear_history` | merge commits are rejected; squash or rebase only                                                                       |
-| `pull_request`            | every change reaches `main` through a pull request                                                                      |
-| `required_status_checks`  | `Lint, typecheck, test, build`, `Analyze TypeScript (typescript)` and `Workflow lint` must pass on an up-to-date branch |
+| Rule                      | Effect                                                                                                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deletion`                | `main` cannot be deleted                                                                                                                       |
+| `non_fast_forward`        | `main` cannot be force-pushed                                                                                                                  |
+| `required_linear_history` | merge commits are rejected; squash or rebase only                                                                                              |
+| `pull_request`            | every change reaches `main` through a pull request                                                                                             |
+| `required_status_checks`  | `Lint, typecheck, test, build`, `Analyze TypeScript (typescript)`, `Workflow lint` and `Database migrations` must pass on an up-to-date branch |
 
 `strict_required_status_checks_policy` is on: the pull request branch must be up to
 date with `main` before merging. Required check names are the job names reported by
@@ -27,6 +27,9 @@ would stay pending on unrelated pull requests and block them.
 `Workflow lint` runs `actionlint` and `zizmor` on every pull request. It is required;
 the job checks that every action is pinned to a commit SHA and that the workflows
 pass the security audit.
+
+`Database migrations` runs the migration runner against a real Postgres service and
+exercises the tenancy constraints. It is required for every pull request.
 
 ## Apply and verify
 

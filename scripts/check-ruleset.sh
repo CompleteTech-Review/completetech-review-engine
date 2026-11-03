@@ -5,7 +5,8 @@ set -euo pipefail
 REPO="${REPO:-CompleteTech-Review/completetech-review}"
 EXPECTED_CHECKS="Lint, typecheck, test, build
 Analyze TypeScript (typescript)
-Workflow lint"
+Workflow lint
+Database migrations"
 
 ruleset="$(
   gh api "repos/$REPO/rulesets" \
