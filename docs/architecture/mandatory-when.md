@@ -19,7 +19,7 @@ not constrain the condition. An entirely empty condition is unconditional.
 
 - **Paths** are repository-relative, case-sensitive, and anchored to the whole path.
   `*` and `?` match within one segment (by Unicode code point, not UTF-16 code unit);
-  `**` as a whole segment spans zero or more branches. Embedded `**` (for example
+  `**` as a whole segment spans zero or more path segments. Embedded `**` (for example
   `src/**foo`) is rejected instead of being treated as two separate `*` wildcards. A
   leading `./` and backslashes are normalized.
 - **Labels** match exactly against the pull request labels.
