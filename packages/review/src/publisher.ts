@@ -1,6 +1,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Finding, ResolvedPolicy } from '@ctr/core';
+import { mapWorkflowStateToCheck } from '@ctr/core';
+import type {
+  CheckConclusion,
+  EffectiveFailureMode,
+  Finding,
+  ResolvedPolicy,
+  ReviewEvent,
+  ReviewEventPolicy,
+  ReviewFailureMode,
+} from '@ctr/core';
 import type { MockReviewResult } from './types.js';
 
 const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, blocker: 4 } as const;
@@ -32,8 +41,11 @@ export interface DryRunPayload {
   readonly pullRequestNumber: number;
   readonly policy: ResolvedPolicy;
   readonly noiseBudget: NoiseBudget;
+  readonly reviewEventPolicy: ReviewEventPolicy;
+  readonly failureMode: ReviewFailureMode;
+  readonly effectiveFailureMode: EffectiveFailureMode;
   readonly review: {
-    readonly event: 'COMMENT';
+    readonly event: ReviewEvent;
     readonly commit_id: string;
     readonly body: string;
     readonly comments: readonly InlineComment[];
@@ -42,7 +54,7 @@ export interface DryRunPayload {
     readonly name: 'CompleteTech Review';
     readonly head_sha: string;
     readonly status: 'completed';
-    readonly conclusion: 'success' | 'failure';
+    readonly conclusion: CheckConclusion;
     readonly output: {
       readonly title: string;
       readonly summary: string;
@@ -165,8 +177,17 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
 export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
   const budgeted = applyNoiseBudget(result);
   const body = renderReviewBody(result, budgeted);
-  const conclusion = result.workflowState.blocking ? 'failure' : 'success';
-  const summary = result.workflowState.blocking
+  const mandatoryAgentAffected =
+    result.workflowState.specialistResults.some(
+      (specialist) => specialist.required && specialist.status !== 'completed',
+    ) || result.decision.mandatoryTools.some((tool) => tool.required && tool.status !== 'passed');
+  const mapping = mapWorkflowStateToCheck({
+    state: result.workflowState.state,
+    failureMode: result.failureMode,
+    mandatoryAgentAffected,
+  });
+  const reviewEvent = result.reviewEventPolicy === 'state_driven' ? mapping.reviewEvent : 'COMMENT';
+  const summary = mapping.blocking
     ? `${result.findings.length} finding(s); workflow state ${result.workflowState.state} on ${result.headSha}`
     : `No blocking findings on ${result.headSha}`;
 
@@ -178,8 +199,11 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     pullRequestNumber: result.pullRequestNumber,
     policy: result.policy,
     noiseBudget: budgeted.budget,
+    reviewEventPolicy: result.reviewEventPolicy,
+    failureMode: mapping.requestedFailureMode,
+    effectiveFailureMode: mapping.effectiveFailureMode,
     review: {
-      event: 'COMMENT',
+      event: reviewEvent,
       commit_id: result.headSha,
       body,
       comments: budgeted.inline.map(({ comment }) => comment),
@@ -188,7 +212,7 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
       name: 'CompleteTech Review',
       head_sha: result.headSha,
       status: 'completed',
-      conclusion,
+      conclusion: mapping.checkConclusion,
       output: {
         title: 'CompleteTech Review',
         summary,

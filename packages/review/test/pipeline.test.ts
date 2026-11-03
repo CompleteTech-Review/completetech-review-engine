@@ -263,6 +263,9 @@ describe('publisher dry run', () => {
     expect(payload.review.commit_id).toBe(result.headSha);
     expect(payload.check.head_sha).toBe(result.headSha);
     expect(payload.check.conclusion).toBe('failure');
+    expect(payload.reviewEventPolicy).toBe('comment_only');
+    expect(payload.failureMode).toBe('fail_closed');
+    expect(payload.effectiveFailureMode).toBe('fail_closed');
     expect(payload.review.body).toContain(result.runId);
     expect(payload.review.body).toContain(result.headSha);
   });
@@ -275,6 +278,9 @@ describe('publisher dry run', () => {
 
     expect('decision' in payload).toBe(false);
     expect(payload.check.conclusion).toBe('success');
+    expect(payload.reviewEventPolicy).toBe('comment_only');
+    expect(payload.failureMode).toBe('fail_closed');
+    expect(payload.effectiveFailureMode).toBe('fail_closed');
   });
 
   it('fails the check for a human-review or incomplete workflow state', async () => {
@@ -286,7 +292,9 @@ describe('publisher dry run', () => {
     );
     expect(human.decision.blocking).toBe(false);
     expect(human.workflowState.state).toBe('human_review');
-    expect(renderDryRunPayload(human).check.conclusion).toBe('failure');
+    const humanPayload = renderDryRunPayload(human);
+    expect(humanPayload.check.conclusion).toBe('action_required');
+    expect(humanPayload.review.event).toBe('COMMENT');
 
     const incomplete = await runMockReview(
       input({
@@ -296,7 +304,138 @@ describe('publisher dry run', () => {
     );
     expect(incomplete.decision.blocking).toBe(false);
     expect(incomplete.workflowState.state).toBe('incomplete');
-    expect(renderDryRunPayload(incomplete).check.conclusion).toBe('failure');
+    const incompletePayload = renderDryRunPayload(incomplete);
+    expect(incompletePayload.check.conclusion).toBe('action_required');
+    expect(incompletePayload.review.event).toBe('COMMENT');
+  });
+
+  it('keeps COMMENT by default and uses state-driven events only on opt-in', async () => {
+    const cleanFiles = [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }];
+    const approved = await runMockReview(input({ files: cleanFiles }));
+    expect(approved.workflowState.state).toBe('approved');
+    const approvedPayload = renderDryRunPayload(approved);
+    expect(approvedPayload.review.event).toBe('COMMENT');
+    expect(approvedPayload.check.conclusion).toBe('success');
+    expect(approvedPayload.reviewEventPolicy).toBe('comment_only');
+    expect(approvedPayload.failureMode).toBe('fail_closed');
+    expect(approvedPayload.effectiveFailureMode).toBe('fail_closed');
+
+    const notes = await runMockReview(
+      input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
+    );
+    expect(notes.workflowState.state).toBe('approved_with_notes');
+    const notesPayload = renderDryRunPayload(notes);
+    expect(notesPayload.review.event).toBe('COMMENT');
+    expect(notesPayload.check.conclusion).toBe('success');
+    expect(notesPayload.reviewEventPolicy).toBe('comment_only');
+
+    const stateDriven = await runMockReview(
+      input({ files: cleanFiles, reviewEventPolicy: 'state_driven' }),
+    );
+    const stateDrivenPayload = renderDryRunPayload(stateDriven);
+    expect(stateDrivenPayload.reviewEventPolicy).toBe('state_driven');
+    expect(stateDrivenPayload.review.event).toBe('APPROVE');
+
+    const blockingStateDriven = await runMockReview(input({ reviewEventPolicy: 'state_driven' }));
+    const blockingStateDrivenPayload = renderDryRunPayload(blockingStateDriven);
+    expect(blockingStateDrivenPayload.reviewEventPolicy).toBe('state_driven');
+    expect(blockingStateDrivenPayload.review.event).toBe('REQUEST_CHANGES');
+  });
+
+  it('maps a failed specialist to a failing check with COMMENT', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        specialists: [{ agentId: 'security', status: 'failed' }],
+      }),
+    );
+    expect(result.workflowState.state).toBe('failed');
+    const payload = renderDryRunPayload(result);
+    expect(payload.check.conclusion).toBe('failure');
+    expect(payload.review.event).toBe('COMMENT');
+    expect(payload.failureMode).toBe('fail_closed');
+    expect(payload.effectiveFailureMode).toBe('fail_closed');
+    expect(payload.reviewEventPolicy).toBe('comment_only');
+  });
+
+  it('fails closed for a mandatory tool under fail_closed_for_mandatory', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        mandatoryTools: [{ tool: 'typecheck', status: 'missing' }],
+        failureMode: 'fail_closed_for_mandatory',
+      }),
+    );
+    expect(result.workflowState.state).toBe('incomplete');
+    const payload = renderDryRunPayload(result);
+    expect(payload.check.conclusion).toBe('action_required');
+    expect(payload.failureMode).toBe('fail_closed_for_mandatory');
+    expect(payload.effectiveFailureMode).toBe('fail_closed');
+    expect(payload.reviewEventPolicy).toBe('comment_only');
+  });
+
+  it('does not fail closed for an optional specialist', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }],
+        specialists: [{ agentId: 'security', required: false, status: 'missing' }],
+        failureMode: 'fail_closed_for_mandatory',
+      }),
+    );
+    expect(result.workflowState.state).toBe('approved');
+    const payload = renderDryRunPayload(result);
+    expect(payload.check.conclusion).toBe('success');
+    expect(payload.failureMode).toBe('fail_closed_for_mandatory');
+    expect(payload.effectiveFailureMode).toBe('fail_open');
+    expect(payload.reviewEventPolicy).toBe('comment_only');
+  });
+
+  it('honours fail_open and fail_closed_for_mandatory for incomplete work', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const failOpen = await runMockReview(
+      input({
+        files,
+        specialists: [{ agentId: 'security', status: 'missing' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(failOpen.workflowState.state).toBe('incomplete');
+    const failOpenPayload = renderDryRunPayload(failOpen);
+    expect(failOpenPayload.check.conclusion).toBe('success');
+    expect(failOpenPayload.review.event).toBe('COMMENT');
+    expect(failOpenPayload.failureMode).toBe('fail_open');
+    expect(failOpenPayload.effectiveFailureMode).toBe('fail_open');
+    expect(failOpenPayload.reviewEventPolicy).toBe('comment_only');
+
+    const mandatoryClosed = await runMockReview(
+      input({
+        files,
+        specialists: [{ agentId: 'security', status: 'missing' }],
+        failureMode: 'fail_closed_for_mandatory',
+      }),
+    );
+    expect(mandatoryClosed.workflowState.state).toBe('incomplete');
+    const mandatoryClosedPayload = renderDryRunPayload(mandatoryClosed);
+    expect(mandatoryClosedPayload.check.conclusion).toBe('action_required');
+    expect(mandatoryClosedPayload.failureMode).toBe('fail_closed_for_mandatory');
+    expect(mandatoryClosedPayload.effectiveFailureMode).toBe('fail_closed');
+    expect(mandatoryClosedPayload.reviewEventPolicy).toBe('comment_only');
+  });
+
+  it('maps a dispute to human-actionable output', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const baseline = await runMockReview(input({ files }));
+    const findingId = baseline.findings[0]?.id ?? '';
+    const disputed = await runMockReview(
+      input({ files, votes: [{ agentId: 'verifier', findingId, vote: 'disagree' }] }),
+    );
+    expect(disputed.workflowState.state).toBe('disputed');
+    const payload = renderDryRunPayload(disputed);
+    expect(payload.review.event).toBe('COMMENT');
+    expect(payload.check.conclusion).toBe('action_required');
+    expect(payload.reviewEventPolicy).toBe('comment_only');
+    expect(payload.failureMode).toBe('fail_closed');
+    expect(payload.effectiveFailureMode).toBe('fail_closed');
   });
 
   it('stores the payload under the head SHA without writing to GitHub', async () => {
