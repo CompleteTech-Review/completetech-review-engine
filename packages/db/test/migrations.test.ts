@@ -40,6 +40,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0009',
       '0010',
       '0011',
+      '0012',
     ]);
   });
 
@@ -279,6 +280,11 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'finding_votes',
         'resolution_events',
         'consensus_decisions',
+        'github_publications',
+        'review_checks',
+        'feedback_signals',
+        'suppressions',
+        'overrides',
       ]),
     );
 
@@ -827,7 +833,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     ).rejects.toThrow('append-only');
     await expect(pool.query(`DELETE FROM "${schema}".audit_events`)).rejects.toThrow('append-only');
     await expect(pool.query(`TRUNCATE TABLE "${schema}".audit_events`)).rejects.toThrow(
-      'append-only',
+      /append-only|foreign key/,
     );
 
     const count = await pool.query<{ count: string }>(
@@ -1531,6 +1537,228 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(`DELETE FROM "${schema}".tenants WHERE id = $1`, [tenantId]),
     ).rejects.toThrow(/append-only|foreign key|violates/);
+  });
+
+  it('stores publications, checks, feedback, suppressions and overrides', async () => {
+    const tenantId = await tenant('publication-tenant');
+    const otherTenantId = await tenant('publication-other-tenant');
+    const orgId = await organization(tenantId, 12001, 'publication-tenant');
+    const installationId = await installation(tenantId, orgId, 12002);
+    const repositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      12003,
+      'publication-tenant/repo',
+    );
+    const pullRequestId = await pullRequest(tenantId, repositoryId, 15);
+    const headSha = '5'.repeat(40);
+    const snapshotId = await commitSnapshot(tenantId, repositoryId, pullRequestId, headSha);
+    const runId = await reviewRun(tenantId, repositoryId, pullRequestId, snapshotId, headSha);
+
+    const audit = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".audit_events
+         (tenant_id, actor_type, actor_id, action, scope, resource_type, resource_id, head_sha)
+       VALUES ($1, 'user', 'moderator', 'finding.suppress', 'repository:publication-tenant/repo',
+               'finding', 'fingerprint-1', $2)
+       RETURNING id`,
+      [tenantId, headSha],
+    );
+    const auditEventId = audit.rows[0]?.id ?? '';
+
+    const publication = await pool.query<{ id: string; kind: string; state: string }>(
+      `INSERT INTO "${schema}".github_publications
+         (tenant_id, review_run_id, repository_id, pull_request_id, head_sha, kind,
+          external_id, state, idempotency_key, published_at)
+       VALUES ($1, $2, $3, $4, $5, 'review', 'pub_1', 'published', 'publication-1', now())
+       RETURNING id, kind, state`,
+      [tenantId, runId, repositoryId, pullRequestId, headSha],
+    );
+    const publicationId = publication.rows[0]?.id ?? '';
+    expect(publication.rows[0]).toMatchObject({ kind: 'review', state: 'published' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".github_publications
+           (tenant_id, review_run_id, repository_id, pull_request_id, head_sha, kind,
+            idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, 'review', 'publication-1')`,
+        [tenantId, runId, repositoryId, pullRequestId, headSha],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".github_publications
+           (tenant_id, review_run_id, repository_id, pull_request_id, head_sha, kind,
+            idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, 'review', 'publication-wrong-sha')`,
+        [tenantId, runId, repositoryId, pullRequestId, '6'.repeat(40)],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+
+    const check = await pool.query<{ id: string; status: string; conclusion: string }>(
+      `INSERT INTO "${schema}".review_checks
+         (tenant_id, review_run_id, publication_id, name, head_sha, status, conclusion)
+       VALUES ($1, $2, $3, 'CompleteTech Review', $4, 'completed', 'success')
+       RETURNING id, status, conclusion`,
+      [tenantId, runId, publicationId, headSha],
+    );
+    expect(check.rows[0]).toMatchObject({ status: 'completed', conclusion: 'success' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".review_checks
+           (tenant_id, review_run_id, publication_id, name, head_sha, status, conclusion)
+         VALUES ($1, $2, $3, 'CompleteTech Review', $4, 'completed', 'success')`,
+        [tenantId, runId, publicationId, headSha],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".review_checks
+           (tenant_id, review_run_id, name, head_sha, status)
+         VALUES ($1, $2, 'No conclusion', $3, 'completed')`,
+        [tenantId, runId, headSha],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    const ownerAgent = await agentManifest('publication-owner');
+    const configurationId = await agentConfiguration(tenantId, repositoryId, ownerAgent, 1, 'deep');
+    const runAgentId = await reviewRunAgent(tenantId, runId, ownerAgent, configurationId, 'review');
+    const findingClient = await pool.connect();
+    let findingId = '';
+    try {
+      await findingClient.query('BEGIN');
+      const finding = await findingClient.query<{ id: string }>(
+        `INSERT INTO "${schema}".findings
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, line, head_sha)
+         VALUES ($1, $2, $3, $4, 'publication-fingerprint', 'Publication finding',
+                 'A finding used for feedback and override tests.', 'high',
+                 'test_reproduced', 0.9, 'src/publication.ts', 3, $5)
+         RETURNING id`,
+        [tenantId, runId, runAgentId, ownerAgent, headSha],
+      );
+      findingId = finding.rows[0]?.id ?? '';
+      await findingClient.query(
+        `INSERT INTO "${schema}".finding_evidence
+           (tenant_id, finding_id, source, evidence_level, evidence_tier, summary)
+         VALUES ($1, $2, 'test', 'test_reproduced', 1, 'A test reproduced it.')`,
+        [tenantId, findingId],
+      );
+      await findingClient.query('COMMIT');
+    } catch (error) {
+      await findingClient.query('ROLLBACK');
+      throw error;
+    } finally {
+      findingClient.release();
+    }
+
+    await pool.query(
+      `INSERT INTO "${schema}".feedback_signals
+         (tenant_id, finding_id, publication_id, signal, actor_type, actor_id, comment,
+          idempotency_key)
+       VALUES ($1, $2, $3, 'thumbs_up', 'user', 'developer', 'Useful finding.', 'feedback-1')`,
+      [tenantId, findingId, publicationId],
+    );
+
+    await expect(
+      pool.query(`UPDATE "${schema}".feedback_signals SET signal = 'thumbs_down'`),
+    ).rejects.toThrow('append-only');
+
+    const suppression = await pool.query<{
+      id: string;
+      expires_at: Date;
+      revoked_at: Date | null;
+    }>(
+      `INSERT INTO "${schema}".suppressions
+         (tenant_id, repository_id, fingerprint, scope, reason, created_by, audit_event_id,
+          expires_at)
+       VALUES ($1, $2, 'publication-fingerprint', 'fingerprint', 'Known false positive',
+               'moderator', $3, now() + interval '7 days')
+       RETURNING id, expires_at, revoked_at`,
+      [tenantId, repositoryId, auditEventId],
+    );
+    const suppressionId = suppression.rows[0]?.id ?? '';
+    expect(suppression.rows[0]?.expires_at).toBeInstanceOf(Date);
+    expect(suppression.rows[0]?.revoked_at).toBeNull();
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".suppressions
+           (tenant_id, repository_id, fingerprint, scope, reason, created_by, audit_event_id,
+            expires_at)
+         VALUES ($1, $2, 'expired', 'fingerprint', 'Expired', 'moderator', $3,
+                 now() - interval '1 day')`,
+        [tenantId, repositoryId, auditEventId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".suppressions
+           (tenant_id, repository_id, fingerprint, scope, reason, created_by, audit_event_id,
+            expires_at)
+         VALUES ($1, $2, 'no-audit', 'fingerprint', 'No audit', 'moderator',
+                 '00000000-0000-0000-0000-000000000000'::uuid, now() + interval '7 days')`,
+        [tenantId, repositoryId],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+
+    await pool.query(`UPDATE "${schema}".suppressions SET revoked_at = now() WHERE id = $1`, [
+      suppressionId,
+    ]);
+    await expect(
+      pool.query(`UPDATE "${schema}".suppressions SET reason = 'changed' WHERE id = $1`, [
+        suppressionId,
+      ]),
+    ).rejects.toThrow('immutable');
+    await expect(
+      pool.query(`DELETE FROM "${schema}".suppressions WHERE id = $1`, [suppressionId]),
+    ).rejects.toThrow('retained');
+
+    const override = await pool.query<{
+      actor_id: string;
+      reason: string;
+      scope: string;
+      head_sha: string;
+    }>(
+      `INSERT INTO "${schema}".overrides
+         (tenant_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
+       VALUES ($1, $2, 'user', 'moderator', 'Accepted risk', 'finding', $3)
+       RETURNING actor_id, reason, scope, head_sha`,
+      [tenantId, findingId, headSha],
+    );
+    expect(override.rows[0]).toEqual({
+      actor_id: 'moderator',
+      reason: 'Accepted risk',
+      scope: 'finding',
+      head_sha: headSha,
+    });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".overrides
+           (tenant_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
+         VALUES ($1, $2, 'user', 'moderator', 'Missing SHA', 'finding', 'main')`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    await expect(pool.query(`UPDATE "${schema}".overrides SET reason = 'changed'`)).rejects.toThrow(
+      'append-only',
+    );
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".overrides
+           (tenant_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
+         VALUES ($1, $2, 'user', 'moderator', 'Cross tenant', 'finding', $3)`,
+        [otherTenantId, findingId, headSha],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
   });
 
   it('applies nothing on a second run', async () => {
