@@ -88,17 +88,44 @@ describe('mock review pipeline', () => {
 
   it('records model votes without letting them decide', async () => {
     const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const baseline = await runMockReview(input({ files }));
+    const findingId = baseline.findings[0]?.id ?? '';
+    expect(findingId).not.toBe('');
     const agree = await runMockReview(
-      input({ files, votes: [{ agentId: 'verifier', findingId: 'f1', vote: 'agree' }] }),
+      input({ files, votes: [{ agentId: 'verifier', findingId, vote: 'agree' }] }),
     );
     const disagree = await runMockReview(
-      input({ files, votes: [{ agentId: 'verifier', findingId: 'f1', vote: 'disagree' }] }),
+      input({ files, votes: [{ agentId: 'verifier', findingId, vote: 'disagree' }] }),
     );
 
     expect(agree.decision.outcome).toBe('non_blocking');
     expect(disagree.decision.outcome).toBe('non_blocking');
     expect(agree.decision.voteSummary).toEqual({ agree: 1, disagree: 0, abstain: 0, total: 1 });
     expect(disagree.decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+  });
+
+  it('does not let disagree votes clear a blocking finding', async () => {
+    const baseline = await runMockReview(input());
+    const blockingFinding = baseline.findings.find(
+      (finding) => finding.evidenceLevel === 'static_tool',
+    );
+    expect(blockingFinding).toBeDefined();
+    const voted = await runMockReview(
+      input({
+        votes: [{ agentId: 'verifier', findingId: blockingFinding?.id ?? '', vote: 'disagree' }],
+      }),
+    );
+
+    expect(baseline.decision.outcome).toBe('blocking');
+    expect(voted.decision.outcome).toBe('blocking');
+  });
+
+  it('rejects a null mandatory-tools payload', async () => {
+    await expect(runMockReview(input({ mandatoryTools: null as never }))).rejects.toThrow();
+  });
+
+  it('rejects an unknown review input key', async () => {
+    await expect(runMockReview({ ...input(), mandatoryTool: [] } as never)).rejects.toThrow();
   });
 
   it('rejects a malformed head SHA', async () => {

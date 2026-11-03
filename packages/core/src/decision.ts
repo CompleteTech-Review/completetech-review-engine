@@ -34,12 +34,14 @@ export const ModelVoteSchema = z.object({
 });
 export type ModelVote = z.infer<typeof ModelVoteSchema>;
 
-export const AgentDecisionInputSchema = z.object({
-  findings: z.array(FindingSchema),
-  mandatoryTools: z.array(MandatoryToolSchema).default([]),
-  votes: z.array(ModelVoteSchema).default([]),
-  policy: BlockingPolicySchema.optional(),
-});
+export const AgentDecisionInputSchema = z
+  .object({
+    findings: z.array(FindingSchema),
+    mandatoryTools: z.array(MandatoryToolSchema).default([]),
+    votes: z.array(ModelVoteSchema).default([]),
+    policy: BlockingPolicySchema.optional(),
+  })
+  .strict();
 export type AgentDecisionInput = z.infer<typeof AgentDecisionInputSchema>;
 
 export const FindingDecisionSchema = z.object({

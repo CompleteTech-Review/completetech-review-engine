@@ -107,4 +107,28 @@ describe('agent decision policy function', () => {
     });
     expect(forward).toEqual(reversed);
   });
+
+  it('does not let disagree votes demote a blocking finding', () => {
+    const decision = computeAgentDecision({
+      findings: [baseFinding],
+      votes: [{ agentId: 'verifier', findingId: 'f1', vote: 'disagree' }],
+    });
+    expect(decision.outcome).toBe('blocking');
+    expect(decision.blocking).toBe(true);
+    expect(decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+  });
+
+  it('does not let disagree votes clear a failed required tool', () => {
+    const decision = computeAgentDecision({
+      findings: [],
+      mandatoryTools: [{ tool: 'typecheck', status: 'failed' }],
+      votes: [{ agentId: 'verifier', findingId: 'missing', vote: 'disagree' }],
+    });
+    expect(decision.outcome).toBe('blocking');
+    expect(decision.blocking).toBe(true);
+  });
+
+  it('rejects a null mandatory-tools payload', () => {
+    expect(() => computeAgentDecision({ findings: [], mandatoryTools: null })).toThrow();
+  });
 });

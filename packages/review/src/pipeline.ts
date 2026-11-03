@@ -1,12 +1,38 @@
 import { createHash } from 'node:crypto';
-import { DEFAULT_POLICY, computeAgentDecision, FindingSchema, resolvePolicy } from '@ctr/core';
+import { z } from 'zod';
+import {
+  DEFAULT_POLICY,
+  computeAgentDecision,
+  FindingSchema,
+  MandatoryToolSchema,
+  ModelVoteSchema,
+  PolicyLayerSchema,
+  resolvePolicy,
+} from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
 import { MockModelGateway } from './mock-gateway.js';
 import type { MockReviewResult, ReviewInput } from './types.js';
 
 const HEAD_SHA = /^[0-9a-f]{40}$/;
 
-export function buildRunId(input: ReviewInput): string {
+// Validate the public review boundary. Passing null or a misspelled mandatory-tool
+// key must fail loudly rather than defaulting to "no tools" and approving the review.
+const ReviewInputSchema = z
+  .object({
+    tenantId: z.string().min(1),
+    repository: z.string().min(1),
+    pullRequestNumber: z.number().int().positive(),
+    headSha: z.string().regex(HEAD_SHA),
+    files: z.array(z.object({ path: z.string().min(1), content: z.string() })),
+    policyLayers: z.array(PolicyLayerSchema).optional(),
+    mandatoryTools: z.array(MandatoryToolSchema).optional(),
+    votes: z.array(ModelVoteSchema).optional(),
+  })
+  .strict();
+
+export function buildRunId(
+  input: Pick<ReviewInput, 'tenantId' | 'repository' | 'pullRequestNumber' | 'headSha'>,
+): string {
   return createHash('sha256')
     .update(
       [input.tenantId, input.repository.toLowerCase(), input.pullRequestNumber, input.headSha].join(
@@ -28,28 +54,29 @@ export async function runMockReview(
   if (!HEAD_SHA.test(input.headSha)) {
     throw new Error('headSha must be a 40-character lowercase hex commit SHA');
   }
+  const parsed = ReviewInputSchema.parse(input);
 
   const response = await gateway.complete({
-    headSha: input.headSha,
-    files: input.files,
+    headSha: parsed.headSha,
+    files: parsed.files,
   });
   const policy = resolvePolicy(
-    input.policyLayers ?? [{ scope: 'platform', version: 'builtin-1', values: DEFAULT_POLICY }],
+    parsed.policyLayers ?? [{ scope: 'platform', version: 'builtin-1', values: DEFAULT_POLICY }],
   );
   const findings = response.findings.map((finding) => FindingSchema.parse(finding));
   const decision = computeAgentDecision({
     findings,
-    mandatoryTools: input.mandatoryTools ?? [],
-    votes: input.votes ?? [],
+    mandatoryTools: parsed.mandatoryTools,
+    votes: parsed.votes,
     policy: policy.values,
   });
 
   return {
-    runId: buildRunId(input),
-    tenantId: input.tenantId,
-    repository: input.repository,
-    pullRequestNumber: input.pullRequestNumber,
-    headSha: input.headSha,
+    runId: buildRunId(parsed),
+    tenantId: parsed.tenantId,
+    repository: parsed.repository,
+    pullRequestNumber: parsed.pullRequestNumber,
+    headSha: parsed.headSha,
     execution: {
       status: 'completed',
       agent: { key: MOCK_AGENT.key, version: MOCK_AGENT.version },
