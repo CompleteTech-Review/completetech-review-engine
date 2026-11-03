@@ -18,7 +18,8 @@ table-specific idempotency column rather than this API.
 | `sourceSha`  | The reviewed commit SHA (40 lowercase hex characters).                                                                                                                                                     |
 
 Identifiers are used verbatim: they are not trimmed or Unicode-normalized, and each is
-limited to 200 characters. The canonical preimage is:
+limited to 200 UTF-16 code units. Any namespaced delivery ID must also stay within that
+bound. The canonical preimage is:
 
 ```text
 JSON.stringify([version, tenantId, runId, deliveryId, sourceSha])
@@ -53,17 +54,20 @@ row completed after the effect succeeds. A duplicate key means:
 An outbox or equivalent reconciliation job should close abandoned `pending` rows.
 `github_publications.state` already models pending/published/updated/failed.
 
+This pending → completed pattern applies to tables with mutable state. Append-only
+tables such as `finding_votes` and `usage_events` cannot transition from pending to
+completed; write an outbox or reconciliation row and insert the immutable event once.
+
 Uniqueness is table-specific: `github_publications` uses
 `UNIQUE (tenant_id, idempotency_key)`, while `finding_votes` uses
 `UNIQUE (tenant_id, finding_id, idempotency_key)`.
 
 ## Versioning and reading stored keys
 
-`IdempotencyKeySchema` validates only the version currently emitted by
-`deriveIdempotencyKey`. When reading a persisted key, use
-`PersistedIdempotencyKeySchema` or `parseIdempotencyKey`; both accept any positive
-`ctr:<version>:` prefix and return the version and digest. This keeps readers working
-across a future derivation bump.
+`IdempotencyKeySchema` validates only the current version emitted by
+`deriveIdempotencyKey`. `PersistedIdempotencyKeySchema` accepts any positive version up
+to nine digits; `parseIdempotencyKey` validates a stored key and returns its version and
+digest. Use those readers for persisted keys.
 
 The prefix is part of the persisted key. A derivation change requires a coordinated
 migration and must not silently rewrite existing keys.

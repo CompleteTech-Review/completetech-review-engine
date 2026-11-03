@@ -34,7 +34,7 @@ export const IdempotencyKeySchema = z
  * `parseIdempotencyKey` when reading stored keys; `IdempotencyKeySchema` validates only
  * the current version emitted by `deriveIdempotencyKey`.
  */
-export const PersistedIdempotencyKeySchema = z.string().regex(/^ctr:[1-9][0-9]*:[0-9a-f]{64}$/);
+export const PersistedIdempotencyKeySchema = z.string().regex(/^ctr:[1-9][0-9]{0,8}:[0-9a-f]{64}$/);
 
 export interface ParsedIdempotencyKey {
   readonly version: number;
@@ -44,7 +44,7 @@ export interface ParsedIdempotencyKey {
 export function parseIdempotencyKey(input: unknown): ParsedIdempotencyKey {
   const key = PersistedIdempotencyKeySchema.parse(input);
   const [, version, digest] = key.split(':');
-  return { version: Number(version), digest: digest ?? '' };
+  return { version: Number(version), digest: digest! };
 }
 
 /**

@@ -67,7 +67,9 @@ describe('idempotency keys', () => {
     expect(parseIdempotencyKey(v1)).toEqual({ version: 1, digest: 'a'.repeat(64) });
     expect(parseIdempotencyKey(v2)).toEqual({ version: 2, digest: 'b'.repeat(64) });
     expect(PersistedIdempotencyKeySchema.parse(v2)).toBe(v2);
+    expect(() => IdempotencyKeySchema.parse(v2)).toThrow();
     expect(() => parseIdempotencyKey(`ctr:0:${'a'.repeat(64)}`)).toThrow();
     expect(() => parseIdempotencyKey('ctr:1:short')).toThrow();
+    expect(() => parseIdempotencyKey(`ctr:1234567890:${'a'.repeat(64)}`)).toThrow();
   });
 });
