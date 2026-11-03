@@ -25,3 +25,16 @@ export {
 } from './policy.js';
 export { AGENT_COUNT, AgentManifestSchema, type AgentManifest } from './agent.js';
 export { buildFindingFingerprint } from './fingerprint.js';
+export {
+  DEFAULT_POLICY,
+  POLICY_SCOPE_ORDER,
+  PolicyDocumentSchema,
+  PolicyLayerSchema,
+  PolicyScopeSchema,
+  resolvePolicy,
+  type PolicyDocument,
+  type PolicyLayer,
+  type PolicyLayerSummary,
+  type PolicyScope,
+  type ResolvedPolicy,
+} from './policy-resolution.js';

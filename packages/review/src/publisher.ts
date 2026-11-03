@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ResolvedPolicy } from '@ctr/core';
 import type { MockReviewResult } from './types.js';
 
 export interface DryRunPayload {
@@ -8,6 +9,7 @@ export interface DryRunPayload {
   readonly headSha: string;
   readonly repository: string;
   readonly pullRequestNumber: number;
+  readonly policy: ResolvedPolicy;
   readonly review: {
     readonly event: 'COMMENT';
     readonly commit_id: string;
@@ -33,6 +35,7 @@ function renderReviewBody(result: MockReviewResult): string {
     '',
     `Reviewed \`${result.headSha}\` in ${result.repository}#${result.pullRequestNumber}.`,
     `Run: \`${result.runId}\` · agent \`${result.execution.agent.key}@${result.execution.agent.version}\``,
+    `Policy: ${result.policy.layers.map((layer) => `${layer.scope}@${layer.version}`).join(' → ') || 'default'}`,
     '',
     result.decision.blocking
       ? '**Decision: blocking findings found.**'
@@ -80,6 +83,7 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     headSha: result.headSha,
     repository: result.repository,
     pullRequestNumber: result.pullRequestNumber,
+    policy: result.policy,
     review: {
       event: 'COMMENT',
       commit_id: result.headSha,

@@ -66,6 +66,30 @@ describe('mock review pipeline', () => {
     expect(Object.isFrozen(MOCK_AGENT)).toBe(true);
     expect(MOCK_AGENT.version).toBe('1.0.0');
   });
+
+  it('resolves and records the policy layers on the run', async () => {
+    const result = await runMockReview(
+      input({
+        policyLayers: [
+          { scope: 'request', version: 'req-1', values: { maxInlineComments: 3 } },
+          { scope: 'platform', version: 'floor-1', values: { minimumSeverity: 'high' } },
+          { scope: 'repository', version: 'repo-4', values: { requireVerifier: true } },
+        ],
+      }),
+    );
+
+    expect(result.policy.layers.map((layer) => layer.scope)).toEqual([
+      'platform',
+      'repository',
+      'request',
+    ]);
+    expect(result.policy.values).toMatchObject({
+      minimumSeverity: 'high',
+      requireVerifier: true,
+      maxInlineComments: 3,
+    });
+    expect(result.policy.provenance.maxInlineComments).toBe('request');
+  });
 });
 
 describe('publisher dry run', () => {
