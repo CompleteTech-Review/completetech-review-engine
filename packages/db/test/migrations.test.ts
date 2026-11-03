@@ -1294,13 +1294,15 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       ),
     ).rejects.toMatchObject({ code: '23503' });
 
+    // The run agent belongs to a different manifest than the one claimed here.
     await expect(
       pool.query(
         `INSERT INTO "${schema}".findings
            (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
             title, body, severity, evidence_level, confidence, file_path, head_sha)
          VALUES ($1, $2, $3, '00000000-0000-0000-0000-000000000000'::uuid,
-                 'fingerprint-4', 'Unknown agent', 'Unknown agent.', 'high',
+                 'fingerprint-owning-manifest-mismatch', 'Owning manifest mismatch',
+                 'The claimed manifest does not own this run agent.', 'high',
                  'test_reproduced', 0.5, 'src/a.ts', $4)`,
         [tenantId, runId, ownerFastRun, headSha],
       ),
@@ -1503,19 +1505,97 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       [tenantId, ledgerId, runId],
     );
     const reservationId = reservation.rows[0]?.id ?? '';
-    await pool.query(
+    const invocation = await pool.query<{ id: string }>(
       `INSERT INTO "${schema}".model_invocations
          (tenant_id, reservation_id, review_run_id, agent_manifest_id, provider, model,
           input_tokens, output_tokens, cost_micros, billable_units, status, idempotency_key)
        VALUES ($1, $2, $3, $4, 'anthropic', 'claude-sonnet', 10, 10, 0, 1, 'completed',
-               'finding-invocation')`,
+               'finding-invocation') RETURNING id`,
       [tenantId, reservationId, runId, invocationAgent],
     );
+    const invocationId = invocation.rows[0]?.id ?? '';
     await expect(
       pool.query(`UPDATE "${schema}".agent_manifests SET document = '{}'::jsonb WHERE id = $1`, [
         invocationAgent,
       ]),
     ).rejects.toThrow('immutable');
+
+    // The optional invocation link must belong to the same review run. Its agent
+    // manifest is advisory within that run; the vote's own manifest is authoritative.
+    const sharedInvocationAgent = await agentManifest('finding-shared-invocation');
+    const sharedInvocationConfig = await agentConfiguration(
+      tenantId,
+      repositoryId,
+      sharedInvocationAgent,
+      1,
+      'shared',
+    );
+    const sharedInvocationRun = await reviewRunAgent(
+      tenantId,
+      runId,
+      sharedInvocationAgent,
+      sharedInvocationConfig,
+      'invoke',
+    );
+
+    const otherRunReservation = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".usage_reservations
+         (tenant_id, account_id, review_run_id, idempotency_key, requested_units,
+          requested_cost_micros)
+       VALUES ($1, $2, $3, 'finding-invocation-other-run', 10, 0) RETURNING id`,
+      [tenantId, ledgerId, otherRunId],
+    );
+    const otherRunReservationId = otherRunReservation.rows[0]?.id ?? '';
+    const otherRunInvocation = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".model_invocations
+         (tenant_id, reservation_id, review_run_id, agent_manifest_id, provider, model,
+          input_tokens, output_tokens, cost_micros, billable_units, status, idempotency_key)
+       VALUES ($1, $2, $3, $4, 'anthropic', 'claude-sonnet', 1, 1, 0, 1, 'completed',
+               'finding-invocation-other-run') RETURNING id`,
+      [tenantId, otherRunReservationId, otherRunId, invocationAgent],
+    );
+    const otherRunInvocationId = otherRunInvocation.rows[0]?.id ?? '';
+
+    const nullRunInvocation = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".model_invocations
+         (tenant_id, reservation_id, review_run_id, agent_manifest_id, provider, model,
+          input_tokens, output_tokens, cost_micros, billable_units, status, idempotency_key)
+       VALUES ($1, $2, NULL, $3, 'anthropic', 'claude-sonnet', 1, 1, 0, 1, 'completed',
+               'finding-invocation-null-run') RETURNING id`,
+      [tenantId, reservationId, invocationAgent],
+    );
+    const nullRunInvocationId = nullRunInvocation.rows[0]?.id ?? '';
+
+    const insertLinkedVote = (idempotencyKey: string, linkedInvocationId: string) =>
+      pool.query(
+        `INSERT INTO "${schema}".finding_votes
+           (tenant_id, finding_id, review_run_id, review_run_agent_id, agent_manifest_id,
+            model_invocation_id, idempotency_key, vote, severity, evidence_level, confidence,
+            rationale)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'agree', 'blocker', 'test_reproduced', 0.9,
+                 'The invocation informed this assessment.')`,
+        [
+          tenantId,
+          findingId,
+          runId,
+          sharedInvocationRun,
+          sharedInvocationAgent,
+          linkedInvocationId,
+          idempotencyKey,
+        ],
+      );
+
+    await expect(
+      insertLinkedVote('vote-invocation-cross-run', otherRunInvocationId),
+    ).rejects.toMatchObject({ code: '23503' });
+    await expect(
+      insertLinkedVote('vote-invocation-null-run', nullRunInvocationId),
+    ).rejects.toMatchObject({ code: '23503' });
+
+    // Same run, different invocation agent: accepted, because the invocation link is
+    // advisory within the run and the vote's own manifest remains authoritative.
+    const linkedVote = await insertLinkedVote('vote-invocation-same-run', invocationId);
+    expect(linkedVote.rowCount).toBe(1);
 
     // Evidence, votes, resolution events and consensus decisions are append-only.
     await expect(
@@ -1545,6 +1625,74 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(`DELETE FROM "${schema}".tenants WHERE id = $1`, [tenantId]),
     ).rejects.toThrow(/append-only|foreign key|violates/);
+  });
+
+  it('retains a finding when a finding-only tenant is hard-deleted', async () => {
+    const tenantId = await tenant('finding-retention-tenant');
+    const orgId = await organization(tenantId, 11004, 'finding-retention-tenant');
+    const installationId = await installation(tenantId, orgId, 11005);
+    const repositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      11006,
+      'finding-retention-tenant/repo',
+    );
+    const pullRequestId = await pullRequest(tenantId, repositoryId, 17);
+    const headSha = '9'.repeat(40);
+    const snapshotId = await commitSnapshot(tenantId, repositoryId, pullRequestId, headSha);
+    const runId = await reviewRun(tenantId, repositoryId, pullRequestId, snapshotId, headSha);
+    const agent = await agentManifest('finding-retention-agent');
+    const configuration = await agentConfiguration(tenantId, repositoryId, agent, 1, 'fast');
+    const runAgent = await reviewRunAgent(tenantId, runId, agent, configuration, 'review');
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const finding = await client.query<{ id: string }>(
+        `INSERT INTO "${schema}".findings
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, head_sha)
+         VALUES ($1, $2, $3, $4, 'retention-fingerprint', 'Retained finding',
+                 'A finding retained before tenant deletion.', 'high', 'model_inferred',
+                 0.5, 'src/retention.ts', $5)
+         RETURNING id`,
+        [tenantId, runId, runAgent, agent, headSha],
+      );
+      await client.query(
+        `INSERT INTO "${schema}".finding_evidence
+           (tenant_id, finding_id, source, evidence_level, evidence_tier, summary)
+         VALUES ($1, $2, 'model', 'model_inferred', 0, 'A model assessment.')`,
+        [tenantId, finding.rows[0]?.id],
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const findingTenantFk = await pool.query<{ confdeltype: string }>(
+      `SELECT confdeltype
+         FROM pg_constraint
+        WHERE conrelid = '"${schema}".findings'::regclass
+          AND confrelid = '"${schema}".tenants'::regclass
+          AND contype = 'f'`,
+    );
+    expect(findingTenantFk.rows[0]?.confdeltype).toBe('r');
+
+    // This tenant has no ledger history, so the failure is the finding/tenant RESTRICT
+    // edge rather than the ledger append-only guard.
+    await expect(
+      pool.query(`DELETE FROM "${schema}".tenants WHERE id = $1`, [tenantId]),
+    ).rejects.toThrow(/foreign key|violates/);
+
+    const remaining = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM "${schema}".findings WHERE tenant_id = $1`,
+      [tenantId],
+    );
+    expect(remaining.rows[0]?.count).toBe('1');
   });
 
   it('stores publications, checks, feedback, suppressions and overrides', async () => {
