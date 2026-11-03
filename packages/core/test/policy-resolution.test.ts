@@ -236,6 +236,18 @@ describe('policy resolution', () => {
     }
   });
 
+  it('rejects the retired tool_verified evidence level', () => {
+    expect(() =>
+      resolvePolicy([
+        {
+          scope: 'repository',
+          version: 'legacy-1',
+          values: { minimumEvidenceLevel: 'tool_verified' },
+        } as never,
+      ]),
+    ).toThrow();
+  });
+
   it('rejects a misspelled policy value instead of silently defaulting', () => {
     expect(() =>
       resolvePolicy([

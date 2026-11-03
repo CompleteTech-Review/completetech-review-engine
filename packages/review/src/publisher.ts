@@ -1,6 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EVIDENCE_RANK, applyPublicationSignal, mapWorkflowStateToCheck } from '@ctr/core';
+import {
+  EVIDENCE_RANK,
+  applyPublicationSignal,
+  mapWorkflowStateToCheck,
+  sanitizePublishedText,
+} from '@ctr/core';
 import type {
   AgentDecision,
   CheckConclusion,
@@ -140,7 +145,7 @@ export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
     comment: {
       path: finding.file,
       line: finding.line ?? 1,
-      body: `**${finding.severity.toUpperCase()} · ${finding.evidenceLevel}**\n\n${finding.title}\n\n${finding.body}`,
+      body: `**${finding.severity.toUpperCase()} · ${finding.evidenceLevel}**\n\n${sanitizePublishedText(finding.title, { maxLength: 500 })}\n\n${sanitizePublishedText(finding.body)}`,
     },
   }));
 
@@ -162,7 +167,9 @@ export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
 
 function findingRow(finding: Finding): string {
   const location = finding.line === undefined ? finding.file : `${finding.file}:${finding.line}`;
-  return `| ${finding.severity} | ${finding.evidenceLevel} | \`${location}\` | ${finding.title} |`;
+  const safeLocation = sanitizePublishedText(location, { maxLength: 500, singleLine: true });
+  const safeTitle = sanitizePublishedText(finding.title, { maxLength: 500, singleLine: true });
+  return `| ${finding.severity} | ${finding.evidenceLevel} | \`${safeLocation}\` | ${safeTitle} |`;
 }
 
 function completionFor(state: WorkflowState): ReviewCompletion {
@@ -202,12 +209,27 @@ function decisionLabel(result: MockReviewResult): string {
 }
 
 function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings): string {
+  const repository = sanitizePublishedText(result.repository, {
+    maxLength: 200,
+    singleLine: true,
+  });
+  const agent = sanitizePublishedText(
+    `${result.execution.agent.key}@${result.execution.agent.version}`,
+    { maxLength: 200, singleLine: true },
+  );
+  const policy =
+    result.policy.layers
+      .map(
+        (layer) =>
+          `${layer.scope}@${sanitizePublishedText(layer.version, { maxLength: 50, singleLine: true })}`,
+      )
+      .join(' → ') || 'default';
   const lines = [
     `## CompleteTech Review — mock run`,
     '',
-    `Reviewed \`${result.headSha}\` in ${result.repository}#${result.pullRequestNumber}.`,
-    `Run: \`${result.runId}\` · agent \`${result.execution.agent.key}@${result.execution.agent.version}\``,
-    `Policy: ${result.policy.layers.map((layer) => `${layer.scope}@${layer.version}`).join(' → ') || 'default'}`,
+    `Reviewed \`${result.headSha}\` in ${repository}#${result.pullRequestNumber}.`,
+    `Run: \`${result.runId}\` · agent \`${agent}\``,
+    `Policy: ${policy}`,
     '',
     `**Workflow state: ${result.workflowState.state}.**`,
     `**Decision: ${decisionLabel(result)}.**`,

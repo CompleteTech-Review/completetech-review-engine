@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { sanitizePublishedText } from '../src/index.js';
+
+describe('published text sanitizer', () => {
+  it('escapes HTML, images, links and Markdown', () => {
+    const result = sanitizePublishedText(
+      '<img src=x onerror=alert(1)> **bold** [x](https://evil.example) | pipe',
+    );
+    expect(result).not.toContain('<img');
+    expect(result).not.toContain('https://evil.example');
+    expect(result).toContain('&lt;img');
+    expect(result).toContain('\\*\\*bold\\*\\*');
+    expect(result).toContain('\\| pipe');
+  });
+
+  it('neutralizes mentions', () => {
+    const result = sanitizePublishedText('@octocat @org/team');
+    expect(result).toContain('@\u200Boctocat');
+    expect(result).toContain('@\u200Borg/team');
+  });
+
+  it('redacts common secrets', () => {
+    const token = `ghp_${'a'.repeat(36)}`;
+    const accessKey = `AKIA${'A'.repeat(16)}`;
+    const result = sanitizePublishedText(
+      `token=${token} ${accessKey} password=hunter2\n` +
+        '-----BEGIN RSA PRIVATE KEY-----\nsecret\n-----END RSA PRIVATE KEY-----',
+    );
+    expect(result).not.toContain(token);
+    expect(result).not.toContain(accessKey);
+    expect(result).not.toContain('hunter2');
+    expect(result).toContain('REDACTED');
+  });
+
+  it('collapses line breaks and truncates', () => {
+    const result = sanitizePublishedText('line one\nline two', {
+      singleLine: true,
+      maxLength: 10,
+    });
+    expect(result).not.toContain('\n');
+    expect(Array.from(result).length).toBeLessThanOrEqual(10);
+  });
+
+  it('preserves ordinary text', () => {
+    expect(sanitizePublishedText('Fix src/eval.ts')).toContain('Fix src/eval.ts');
+  });
+
+  it('rejects invalid bounds', () => {
+    expect(() => sanitizePublishedText('x', { maxLength: 0 })).toThrow();
+    expect(() => sanitizePublishedText('x', { maxLength: 1.5 })).toThrow();
+  });
+});

@@ -1604,6 +1604,27 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       ),
     ).rejects.toMatchObject({ code: '23503' });
 
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".github_publications
+           (tenant_id, review_run_id, repository_id, pull_request_id, head_sha, kind,
+            idempotency_key, body)
+         VALUES ($1, $2, $3, $4, $5, 'review', 'oversized-body', repeat('x', 65536))`,
+        [tenantId, runId, repositoryId, pullRequestId, headSha],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".github_publications
+           (tenant_id, review_run_id, repository_id, pull_request_id, head_sha, kind,
+            idempotency_key, payload)
+         VALUES ($1, $2, $3, $4, $5, 'review', 'oversized-payload',
+                 jsonb_build_object('x', repeat('y', 1048577)))`,
+        [tenantId, runId, repositoryId, pullRequestId, headSha],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
     const check = await pool.query<{ id: string; status: string; conclusion: string }>(
       `INSERT INTO "${schema}".review_checks
          (tenant_id, review_run_id, publication_id, name, head_sha, status, conclusion)

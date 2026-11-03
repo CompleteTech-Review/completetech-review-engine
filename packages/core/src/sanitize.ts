@@ -1,0 +1,99 @@
+export const DEFAULT_PUBLISHED_TEXT_LIMIT = 4000;
+export const MAX_PUBLISHED_TEXT_LIMIT = 65535;
+
+export interface SanitizePublishedTextOptions {
+  readonly maxLength?: number;
+  /** Collapse line breaks for table cells. */
+  readonly singleLine?: boolean;
+}
+
+const REDACTED = '[REDACTED]';
+const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, REDACTED],
+  [/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, REDACTED],
+  [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, REDACTED],
+  [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
+  [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
+  [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
+  [/\b(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+/gi, `$1=${REDACTED}`],
+];
+
+function stripControlCharacters(text: string): string {
+  let result = '';
+  for (const character of text) {
+    const code = character.codePointAt(0) ?? 0;
+    const allowed = character === '\n' || character === '\t' || (code >= 0x20 && code !== 0x7f);
+    result += allowed ? character : ' ';
+  }
+  return result;
+}
+
+function truncate(text: string, maxLength: number): string {
+  const characters = Array.from(text);
+  if (characters.length <= maxLength) {
+    return text;
+  }
+  const head = characters.slice(0, Math.max(0, maxLength - 1)).join('');
+  return `${head.replace(/\\+$/, '')}…`;
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>]/g, (character) => {
+    switch (character) {
+      case '&':
+        return '&amp;';
+      case '<':
+        return '&lt;';
+      case '>':
+        return '&gt;';
+      default:
+        return character;
+    }
+  });
+}
+
+/**
+ * Sanitize model- or tool-derived text before it is interpolated into a customer-facing
+ * review comment or check output.
+ *
+ * The sanitizer redacts common credential shapes, removes external URLs, neutralizes
+ * mentions, escapes HTML and Markdown, and bounds the result. It is deliberately
+ * conservative: no external link or image allowlist exists, so all render as inert text.
+ * Do not call it twice; escaped text is not idempotent.
+ */
+export function sanitizePublishedText(
+  input: string,
+  options: SanitizePublishedTextOptions = {},
+): string {
+  if (typeof input !== 'string') {
+    throw new TypeError('published text must be a string');
+  }
+  const maxLength = options.maxLength ?? DEFAULT_PUBLISHED_TEXT_LIMIT;
+  if (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > MAX_PUBLISHED_TEXT_LIMIT) {
+    throw new RangeError(`maxLength must be an integer between 1 and ${MAX_PUBLISHED_TEXT_LIMIT}`);
+  }
+
+  let text = stripControlCharacters(input.replace(/\r\n?/g, '\n'));
+
+  // Bound the input before running the redaction patterns so a huge model response
+  // cannot turn into a regex amplification problem.
+  text = truncate(text, Math.min(Math.max(maxLength * 4, 1000), 200_000));
+
+  for (const [pattern, replacement] of SECRET_PATTERNS) {
+    text = text.replace(pattern, replacement);
+  }
+
+  text = text.replace(/\b(?:https?:\/\/|www\.)[^\s<>()]+/gi, '[link removed]');
+  text = text.replace(/@(?=[A-Za-z0-9][A-Za-z0-9_-]*)/g, '@\u200B');
+  text = escapeHtml(text);
+
+  text = text.replace(/([\\`*_{}[\]()#!|~])/g, '\\$1');
+  text = text.replace(/^(\s*)([-+])/gm, '$1\\$2');
+  text = text.replace(/^(\s*\d+)\./gm, '$1\\.');
+
+  if (options.singleLine === true) {
+    text = text.replace(/\n+/g, ' ');
+  }
+
+  return truncate(text, maxLength);
+}
