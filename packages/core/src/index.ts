@@ -9,8 +9,11 @@ export {
   IDEMPOTENCY_KEY_VERSION,
   IdempotencyKeyInputSchema,
   IdempotencyKeySchema,
+  PersistedIdempotencyKeySchema,
   deriveIdempotencyKey,
+  parseIdempotencyKey,
   type IdempotencyKeyInput,
+  type ParsedIdempotencyKey,
 } from './idempotency.js';
 export {
   EvidenceLevelSchema,
