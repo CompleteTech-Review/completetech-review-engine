@@ -18,6 +18,19 @@ The database tests pin this decision:
 - a vote linked to a same-run invocation produced under a different agent manifest is
   accepted.
 
+## Duplicate findings
+
+Findings that share a fingerprint are the same review item seen by more than one model
+turn. `computeAgentDecision` merges each fingerprint group before evaluation. The
+canonical finding is a group member that blocks under the active policy, if any;
+otherwise the highest severity, then evidence rank, then confidence, then the
+lexicographically smallest ID. Merging selects an existing finding rather than combining
+fields, so a hybrid cannot become blocking when no individual finding would.
+
+Every vote is retained and remapped to the canonical finding ID, so agree, disagree and
+abstain counts remain visible in the decision summary. Duplicate input order does not
+change the canonical finding or the vote summaries.
+
 ## Retention
 
 Findings, evidence, votes, resolution events and consensus decisions use
