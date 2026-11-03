@@ -28,7 +28,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     pool = new Pool({ connectionString });
     await pool.query(`CREATE SCHEMA "${schema}"`);
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });
-    expect(result.applied).toEqual(['0001', '0002', '0003', '0004', '0005', '0006']);
+    expect(result.applied).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007']);
   });
 
   afterAll(async () => {
@@ -224,6 +224,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'review_run_agents',
         'payment_provider_events',
         'reconciliation_records',
+        'audit_events',
       ]),
     );
 
@@ -747,6 +748,44 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     });
     const mismatched = await insertOutcome('sub_123:2026-02', 'mismatched');
     expect(mismatched.rows[0]?.outcome).toBe('mismatched');
+  });
+
+  it('stores audit events append-only with actor, action, scope and SHA', async () => {
+    const tenantId = await tenant('audit-tenant');
+    const headSha = 'a'.repeat(40);
+
+    const inserted = await pool.query<{ id: string; action: string; scope: string }>(
+      `INSERT INTO "${schema}".audit_events
+         (tenant_id, actor_type, actor_id, actor_login, action, scope, resource_type, resource_id, head_sha, details)
+       VALUES ($1, 'github_app', 'review-app', 'ctr-review', 'review.published',
+               'repository:audit-tenant/repo', 'pull_request', '12', $2,
+               '{"decision":"non_blocking"}'::jsonb)
+       RETURNING id, action, scope`,
+      [tenantId, headSha],
+    );
+    expect(inserted.rows[0]).toMatchObject({
+      action: 'review.published',
+      scope: 'repository:audit-tenant/repo',
+    });
+
+    await expect(
+      pool.query(`UPDATE "${schema}".audit_events SET action = 'review.edited'`),
+    ).rejects.toThrow('append-only');
+    await expect(pool.query(`DELETE FROM "${schema}".audit_events`)).rejects.toThrow('append-only');
+
+    const count = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM "${schema}".audit_events`,
+    );
+    expect(count.rows[0]?.count).toBe('1');
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".audit_events
+           (tenant_id, actor_type, actor_id, action, scope, head_sha)
+         VALUES ($1, 'system', 'system', 'review.started', 'repository:audit-tenant/repo', 'main')`,
+        [tenantId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
   });
 
   it('applies nothing on a second run', async () => {
