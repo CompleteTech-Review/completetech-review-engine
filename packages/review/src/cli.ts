@@ -13,7 +13,10 @@ export interface CliSummary {
   readonly runId: string;
   readonly headSha: string;
   readonly execution: string;
+  /** Legacy merge-blocking label; kept for existing consumers. */
   readonly decision: 'blocking' | 'non-blocking';
+  /** Explicit merge-blocking flag; `outcome` may be `incomplete` while this is true. */
+  readonly mergeBlocking: boolean;
   readonly outcome: 'blocking' | 'non_blocking' | 'incomplete';
   readonly workflowState: string;
   readonly completion: string;
@@ -43,6 +46,7 @@ export async function runCli(
     headSha: result.headSha,
     execution: result.execution.status,
     decision: result.decision.blocking ? 'blocking' : 'non-blocking',
+    mergeBlocking: result.decision.blocking,
     outcome: result.decision.outcome,
     workflowState: payload.summary.workflowState,
     completion: payload.summary.completion,

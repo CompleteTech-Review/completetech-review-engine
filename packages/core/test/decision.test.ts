@@ -82,9 +82,9 @@ describe('agent decision policy function', () => {
     expect(disagree.outcome).toBe('non_blocking');
     expect(agree.voteSummary).toEqual({ agree: 1, disagree: 0, abstain: 0, total: 1 });
     expect(disagree.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
-    expect(disagree.voteSummaryByFinding).toEqual({
-      f1: { agree: 0, disagree: 1, abstain: 0, total: 1 },
-    });
+    expect(disagree.voteSummaries).toEqual([
+      { findingId: 'f1', agree: 0, disagree: 1, abstain: 0, total: 1 },
+    ]);
   });
 
   it('summarizes votes per finding', () => {
@@ -97,10 +97,42 @@ describe('agent decision policy function', () => {
         { agentId: 'c', findingId: 'f1', vote: 'disagree' },
       ],
     });
-    expect(decision.voteSummaryByFinding).toEqual({
-      f1: { agree: 1, disagree: 1, abstain: 0, total: 2 },
-      f2: { agree: 0, disagree: 1, abstain: 0, total: 1 },
+    expect(decision.voteSummaries).toEqual([
+      { findingId: 'f1', agree: 1, disagree: 1, abstain: 0, total: 2 },
+      { findingId: 'f2', agree: 0, disagree: 1, abstain: 0, total: 1 },
+    ]);
+  });
+
+  it('keeps dangerous finding IDs as data instead of object keys', () => {
+    const dangerous = ['__proto__', 'constructor'] as const;
+    const findings = dangerous.map((id) => ({ ...baseFinding, id, fingerprint: id }));
+    const decision = computeAgentDecision({
+      findings,
+      votes: dangerous.map((findingId) => ({
+        agentId: 'verifier',
+        findingId,
+        vote: 'agree' as const,
+      })),
     });
+
+    expect(decision.voteSummaries).toHaveLength(2);
+    expect(decision.voteSummaries).toEqual(
+      expect.arrayContaining([
+        { findingId: '__proto__', agree: 1, disagree: 0, abstain: 0, total: 1 },
+        { findingId: 'constructor', agree: 1, disagree: 0, abstain: 0, total: 1 },
+      ]),
+    );
+    expect(({} as Record<string, unknown>).agree).toBeUndefined();
+    expect(({} as Record<string, unknown>).total).toBeUndefined();
+  });
+
+  it('excludes votes for unknown findings from per-finding summaries', () => {
+    const decision = computeAgentDecision({
+      findings: [baseFinding],
+      votes: [{ agentId: 'verifier', findingId: 'missing', vote: 'disagree' }],
+    });
+    expect(decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+    expect(decision.voteSummaries).toEqual([]);
   });
 
   it('is deterministic across input order', () => {

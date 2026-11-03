@@ -192,12 +192,9 @@ describe('mock review pipeline', () => {
     expect(baseline.decision.outcome).toBe('blocking');
     expect(voted.decision.outcome).toBe('blocking');
     expect(voted.decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
-    expect(voted.decision.voteSummaryByFinding[blockingFinding?.id ?? '']).toEqual({
-      agree: 0,
-      disagree: 1,
-      abstain: 0,
-      total: 1,
-    });
+    expect(voted.decision.voteSummaries).toEqual([
+      { findingId: blockingFinding?.id ?? '', agree: 0, disagree: 1, abstain: 0, total: 1 },
+    ]);
   });
 
   it('rejects a null mandatory-tools payload', async () => {
@@ -610,6 +607,48 @@ describe('publisher dry run', () => {
     expect(renderDryRunPayload(clean).summary.completion).toBe('complete');
   });
 
+  it('labels human-review, disputed and incomplete outcomes truthfully', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+
+    const human = await runMockReview(input({ files, humanReviewRequested: true }));
+    expect(renderDryRunPayload(human).review.body).toContain('Decision: human review required');
+
+    const baseline = await runMockReview(input({ files }));
+    const disputed = await runMockReview(
+      input({
+        files,
+        votes: [
+          { agentId: 'verifier', findingId: baseline.findings[0]?.id ?? '', vote: 'disagree' },
+        ],
+      }),
+    );
+    expect(renderDryRunPayload(disputed).review.body).toContain('Decision: disputed');
+
+    const incomplete = await runMockReview(
+      input({ files, specialists: [{ agentId: 'security', status: 'missing' }] }),
+    );
+    expect(renderDryRunPayload(incomplete).review.body).toContain('Decision: incomplete');
+    expect(renderDryRunPayload(incomplete).review.body).toContain(
+      'missing, skipped, or inconsistent',
+    );
+  });
+
+  it('states when a specialist-driven failed run passes under fail-open', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const result = await runMockReview(
+      input({
+        files,
+        specialists: [{ agentId: 'security', status: 'failed' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(result.workflowState.state).toBe('failed');
+    const payload = renderDryRunPayload(result);
+    expect(payload.check.conclusion).toBe('success');
+    expect(payload.check.output.summary).toContain('Failed run');
+    expect(payload.check.output.summary).toContain('check passed under fail-open');
+  });
+
   it('counts duplicate finding IDs exactly once across inline and summary', async () => {
     const file = {
       path: 'src/eval.ts',
@@ -921,6 +960,7 @@ describe('publisher dry run', () => {
       expect(summary.workflowState).toBe('changes_requested');
       expect(summary.completion).toBe('complete');
       expect(summary.outcome).toBe('blocking');
+      expect(summary.mergeBlocking).toBe(true);
       expect(summary.artifact).toBe(join(artifacts, `run-${summary.runId}.json`));
       expect(existsSync(summary.artifact)).toBe(true);
 

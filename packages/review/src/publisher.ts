@@ -185,10 +185,16 @@ function decisionLabel(result: MockReviewResult): string {
   const blockingFinding = result.decision.evaluations.some((evaluation) => evaluation.blocking);
   const blockerSuffix = blockingFinding ? '; blocking findings present' : '';
   if (result.workflowState.state === 'incomplete') {
-    return `incomplete — required work is missing or skipped${blockerSuffix}`;
+    return `incomplete — required work is missing, skipped, or inconsistent${blockerSuffix}`;
   }
   if (result.workflowState.state === 'failed') {
     return `failed — required work did not complete${blockerSuffix}`;
+  }
+  if (result.workflowState.state === 'human_review') {
+    return `human review required${blockerSuffix}`;
+  }
+  if (result.workflowState.state === 'disputed') {
+    return `disputed — human decision required${blockerSuffix}`;
   }
   return result.decision.blocking
     ? 'blocking — merge-blocking findings or failed required work'
@@ -274,7 +280,11 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
           ? `${result.findings.length} finding(s); blocking decision`
           : 'No blocking findings';
   const failOpenOverride =
-    result.decision.blocking && !mapping.blocking ? '; check passed under fail-open' : '';
+    mapping.effectiveFailureMode === 'fail_open' &&
+    !mapping.blocking &&
+    (completion === 'incomplete' || completion === 'failed')
+      ? '; check passed under fail-open'
+      : '';
   const summaryBody = `${decisionSummary}${failOpenOverride}; workflow state ${result.workflowState.state}; completion ${completion}; ${result.headSha}`;
   const summary: ConsolidatedReviewSummary = {
     reviewKey: `run:${result.runId}`,

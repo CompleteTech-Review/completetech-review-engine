@@ -69,6 +69,21 @@ export const VoteSummarySchema = z.object({
 });
 export type VoteSummary = z.infer<typeof VoteSummarySchema>;
 
+/**
+ * A per-finding vote summary. This is an array rather than a record keyed by the
+ * finding ID because finding IDs are caller-controlled: an object keyed by
+ * `__proto__` or `constructor` would risk prototype pollution and `z.record` would
+ * drop an own `__proto__` entry. Array entries keep the untrusted ID as data.
+ */
+export const FindingVoteSummarySchema = z.object({
+  findingId: z.string().min(1),
+  agree: z.number().int().nonnegative(),
+  disagree: z.number().int().nonnegative(),
+  abstain: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+});
+export type FindingVoteSummary = z.infer<typeof FindingVoteSummarySchema>;
+
 export const AgentDecisionSchema = z.object({
   outcome: z.enum(['blocking', 'non_blocking', 'incomplete']),
   blocking: z.boolean(),
@@ -76,7 +91,7 @@ export const AgentDecisionSchema = z.object({
   findingEvaluations: z.array(FindingDecisionSchema),
   mandatoryTools: z.array(MandatoryToolDecisionSchema),
   voteSummary: VoteSummarySchema,
-  voteSummaryByFinding: z.record(z.string(), VoteSummarySchema),
+  voteSummaries: z.array(FindingVoteSummarySchema),
 });
 export type AgentDecision = z.infer<typeof AgentDecisionSchema>;
 
@@ -153,8 +168,10 @@ export function computeAgentDecision(input: unknown): AgentDecision {
     { agree: 0, disagree: 0, abstain: 0, total: 0 },
   );
 
-  const voteSummaryByFinding = votes.reduce<Record<string, VoteSummary>>((byFinding, vote) => {
-    const summary = byFinding[vote.findingId] ?? {
+  const findingIds = new Set(findings.map((finding) => finding.id));
+  const voteSummariesByFinding = new Map<string, VoteSummary>();
+  for (const vote of votes) {
+    const summary = voteSummariesByFinding.get(vote.findingId) ?? {
       agree: 0,
       disagree: 0,
       abstain: 0,
@@ -162,9 +179,15 @@ export function computeAgentDecision(input: unknown): AgentDecision {
     };
     summary[vote.vote] += 1;
     summary.total += 1;
-    byFinding[vote.findingId] = summary;
-    return byFinding;
-  }, {});
+    voteSummariesByFinding.set(vote.findingId, summary);
+  }
+
+  // Only known findings are projected per finding; the global voteSummary still
+  // counts every vote, including votes for an unknown finding ID.
+  const voteSummaries = [...voteSummariesByFinding.entries()]
+    .filter(([findingId]) => findingIds.has(findingId))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([findingId, summary]) => ({ findingId, ...summary }));
 
   return AgentDecisionSchema.parse({
     outcome,
@@ -173,6 +196,6 @@ export function computeAgentDecision(input: unknown): AgentDecision {
     findingEvaluations,
     mandatoryTools,
     voteSummary,
-    voteSummaryByFinding,
+    voteSummaries,
   });
 }
