@@ -184,3 +184,11 @@ export {
   type RoutingDecision,
   type MandatoryWhenDecision,
 } from './routing.js';
+export {
+  ROLE_KEYS,
+  RoleKeySchema,
+  ROLE_CATALOG,
+  ROLE_BY_KEY,
+  type RoleKey,
+  type RoleDefinition,
+} from './roles.js';
