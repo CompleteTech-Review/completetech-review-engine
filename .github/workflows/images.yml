@@ -133,6 +133,19 @@ jobs:
           subject-name: ghcr.io/completetech-review/${{ matrix.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
 
+      # Self-check: fail the publish if the attestation just written does not verify
+      # against this repo. GH_TOKEN needs registry read; packages: write implies it.
+      - name: Verify attestation
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          gh attestation verify \
+            "oci://ghcr.io/completetech-review/${IMAGE}@${DIGEST}" \
+            --repo "$REPOSITORY"
+
       - name: Record digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
