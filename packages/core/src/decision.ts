@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EVIDENCE_RANK } from './evidence.js';
-import { FindingSchema, SeveritySchema, type Finding, type Severity } from './findings.js';
+import { FindingSchema, SeveritySchema, SEVERITY_RANK, type Finding } from './findings.js';
 import { compareCodepoints } from './ordering.js';
 import {
   BlockingPolicySchema,
@@ -96,14 +96,6 @@ export const AgentDecisionSchema = z.object({
   voteSummaries: z.array(FindingVoteSummarySchema),
 });
 export type AgentDecision = z.infer<typeof AgentDecisionSchema>;
-
-const SEVERITY_RANK: Readonly<Record<Severity, number>> = {
-  info: 0,
-  low: 1,
-  medium: 2,
-  high: 3,
-  blocker: 4,
-};
 
 function compareFindingStrength(left: Finding, right: Finding, policy: BlockingPolicy): number {
   const leftBlocks = evaluateBlocking(left, policy).blocking;

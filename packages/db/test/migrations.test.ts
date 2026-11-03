@@ -2640,6 +2640,21 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [tenantId, otherTenantRunId, otherFindingId, otherTenantHeadSha, otherAuditId],
       ),
     ).rejects.toMatchObject({ code: '23503' });
+
+    // Correct-tenant run, finding and SHA with an audit event owned by the other
+    // tenant must fail specifically on the audit composite FK.
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".overrides
+           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha,
+            audit_event_id)
+         VALUES ($1, $2, $3, 'user', 'moderator', 'Cross tenant audit', 'finding', $4, $5)`,
+        [tenantId, runId, findingId, headSha, otherAuditId],
+      ),
+    ).rejects.toMatchObject({
+      code: '23503',
+      constraint: 'overrides_audit_event_id_tenant_id_fkey',
+    });
   }, 30000);
 
   it('persists finding lifecycle transitions atomically', async () => {

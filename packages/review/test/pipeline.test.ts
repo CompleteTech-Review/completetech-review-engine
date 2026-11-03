@@ -1190,6 +1190,7 @@ describe('publisher dry run', () => {
     const payload = renderDryRunPayload(result);
 
     expect(payload.review.comments).toHaveLength(1);
+    expect(payload.noiseBudget.inlineFindingIds).toEqual(['B']);
     expect(payload.review.comments[0]?.path).toBe('src/B.ts');
   });
 
