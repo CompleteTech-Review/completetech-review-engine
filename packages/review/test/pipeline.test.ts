@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   MOCK_AGENT,
+  composeConsolidatedReview,
   renderDryRunPayload,
   runMockReview,
   storeDryRunPayload,
@@ -268,6 +269,48 @@ describe('publisher dry run', () => {
     expect(payload.effectiveFailureMode).toBe('fail_closed');
     expect(payload.review.body).toContain(result.runId);
     expect(payload.review.body).toContain(result.headSha);
+  });
+
+  it('composes exactly one review with a truthful completion summary', async () => {
+    const result = await runMockReview(input());
+    const payload = composeConsolidatedReview(result);
+
+    expect(payload.summary.reviewKey).toBe(`run:${result.runId}`);
+    expect(payload.summary.runId).toBe(result.runId);
+    expect(payload.summary.headSha).toBe(result.headSha);
+    expect(payload.summary.workflowState).toBe('changes_requested');
+    expect(payload.summary.completion).toBe('complete');
+    expect(payload.summary.blocking).toBe(true);
+    expect(payload.summary.findings.total).toBe(result.findings.length);
+    expect(payload.summary.findings.inline).toBe(payload.review.comments.length);
+    expect(payload.summary.findings.inline + payload.summary.findings.summaryOnly).toBe(
+      payload.summary.findings.total,
+    );
+    expect(payload.summary.reviewEvent).toBe(payload.review.event);
+    expect(payload.summary.checkConclusion).toBe(payload.check.conclusion);
+    expect(payload.review.body).toContain('completion complete');
+    expect(payload.review.body).toContain(`Findings: ${result.findings.length}`);
+  });
+
+  it('states completion truthfully for human-review, incomplete and failed runs', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const human = await runMockReview(input({ files, humanReviewRequested: true }));
+    expect(renderDryRunPayload(human).summary.completion).toBe('awaiting_human');
+
+    const incomplete = await runMockReview(
+      input({ files, specialists: [{ agentId: 'security', status: 'missing' }] }),
+    );
+    expect(renderDryRunPayload(incomplete).summary.completion).toBe('incomplete');
+
+    const failed = await runMockReview(
+      input({ files, specialists: [{ agentId: 'security', status: 'failed' }] }),
+    );
+    expect(renderDryRunPayload(failed).summary.completion).toBe('failed');
+
+    const clean = await runMockReview(
+      input({ files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }] }),
+    );
+    expect(renderDryRunPayload(clean).summary.completion).toBe('complete');
   });
 
   it('reports success for a non-blocking run', async () => {

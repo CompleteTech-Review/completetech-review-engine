@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mapWorkflowStateToCheck } from '@ctr/core';
 import type {
+  AgentDecision,
   CheckConclusion,
   EffectiveFailureMode,
   Finding,
@@ -9,6 +10,7 @@ import type {
   ReviewEvent,
   ReviewEventPolicy,
   ReviewFailureMode,
+  WorkflowState,
 } from '@ctr/core';
 import type { MockReviewResult } from './types.js';
 
@@ -33,6 +35,35 @@ export interface NoiseBudget {
   readonly summaryFindingIds: readonly string[];
 }
 
+export type ReviewCompletion = 'complete' | 'awaiting_human' | 'incomplete' | 'failed';
+
+/**
+ * The single consolidated review's summary. `reviewKey` is derived from the run, so a
+ * caller can enforce one review per run; the counts and event/conclusion fields describe
+ * exactly what was published, and `completion` distinguishes a finished review from a
+ * human-gated, incomplete or failed run.
+ */
+export interface ConsolidatedReviewSummary {
+  readonly reviewKey: string;
+  readonly runId: string;
+  readonly headSha: string;
+  readonly workflowState: WorkflowState;
+  readonly completion: ReviewCompletion;
+  readonly decisionOutcome: AgentDecision['outcome'];
+  readonly blocking: boolean;
+  readonly requiresHuman: boolean;
+  readonly findings: {
+    readonly total: number;
+    readonly inline: number;
+    readonly summaryOnly: number;
+  };
+  readonly reviewEvent: ReviewEvent;
+  readonly checkConclusion: CheckConclusion;
+  readonly reviewEventPolicy: ReviewEventPolicy;
+  readonly failureMode: ReviewFailureMode;
+  readonly effectiveFailureMode: EffectiveFailureMode;
+}
+
 export interface DryRunPayload {
   readonly dryRun: true;
   readonly runId: string;
@@ -44,6 +75,7 @@ export interface DryRunPayload {
   readonly reviewEventPolicy: ReviewEventPolicy;
   readonly failureMode: ReviewFailureMode;
   readonly effectiveFailureMode: EffectiveFailureMode;
+  readonly summary: ConsolidatedReviewSummary;
   readonly review: {
     readonly event: ReviewEvent;
     readonly commit_id: string;
@@ -123,6 +155,22 @@ function findingRow(finding: Finding): string {
   return `| ${finding.severity} | ${finding.evidenceLevel} | \`${location}\` | ${finding.title} |`;
 }
 
+function completionFor(state: WorkflowState): ReviewCompletion {
+  switch (state) {
+    case 'approved':
+    case 'approved_with_notes':
+    case 'changes_requested':
+      return 'complete';
+    case 'disputed':
+    case 'human_review':
+      return 'awaiting_human';
+    case 'incomplete':
+      return 'incomplete';
+    case 'failed':
+      return 'failed';
+  }
+}
+
 function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings): string {
   const lines = [
     `## CompleteTech Review — mock run`,
@@ -132,6 +180,7 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
     `Policy: ${result.policy.layers.map((layer) => `${layer.scope}@${layer.version}`).join(' → ') || 'default'}`,
     '',
     `**Workflow state: ${result.workflowState.state}.**`,
+    `Findings: ${budgeted.inline.length + budgeted.summary.length} · inline ${budgeted.inline.length} · summary-only ${budgeted.summary.length} · completion ${completionFor(result.workflowState.state)}`,
     '',
     `Inline comments: ${budgeted.inline.length}; summary-only: ${budgeted.summary.length}.`,
     '',
@@ -187,9 +236,29 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     mandatoryAgentAffected,
   });
   const reviewEvent = result.reviewEventPolicy === 'state_driven' ? mapping.reviewEvent : 'COMMENT';
-  const summary = mapping.blocking
+  const summaryBody = mapping.blocking
     ? `${result.findings.length} finding(s); workflow state ${result.workflowState.state} on ${result.headSha}`
     : `No blocking findings on ${result.headSha}`;
+  const summary: ConsolidatedReviewSummary = {
+    reviewKey: `run:${result.runId}`,
+    runId: result.runId,
+    headSha: result.headSha,
+    workflowState: result.workflowState.state,
+    completion: completionFor(result.workflowState.state),
+    decisionOutcome: result.decision.outcome,
+    blocking: mapping.blocking,
+    requiresHuman: result.workflowState.requiresHuman,
+    findings: {
+      total: result.findings.length,
+      inline: budgeted.inline.length,
+      summaryOnly: budgeted.summary.length,
+    },
+    reviewEvent,
+    checkConclusion: mapping.checkConclusion,
+    reviewEventPolicy: result.reviewEventPolicy,
+    failureMode: mapping.requestedFailureMode,
+    effectiveFailureMode: mapping.effectiveFailureMode,
+  };
 
   return {
     dryRun: true,
@@ -202,6 +271,7 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     reviewEventPolicy: result.reviewEventPolicy,
     failureMode: mapping.requestedFailureMode,
     effectiveFailureMode: mapping.effectiveFailureMode,
+    summary,
     review: {
       event: reviewEvent,
       commit_id: result.headSha,
@@ -215,12 +285,17 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
       conclusion: mapping.checkConclusion,
       output: {
         title: 'CompleteTech Review',
-        summary,
+        summary: summaryBody,
         text: body,
       },
     },
     writes: [],
   };
+}
+
+/** Single entry point for the one-review-per-run consolidated composer. */
+export function composeConsolidatedReview(result: MockReviewResult): DryRunPayload {
+  return renderDryRunPayload(result);
 }
 
 /** Persist the payload under `<directory>/<head-sha>.json`; no network is used. */
