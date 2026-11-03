@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizePublishedText } from '../src/index.js';
+import { sliceCodeUnits } from '../src/sanitize.js';
 
 describe('published text sanitizer', () => {
   it('escapes HTML, images, links and Markdown', () => {
@@ -121,6 +122,169 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts names beyond 200 characters within the 500-character bound', () => {
+    const result = sanitizePublishedText(`${'A'.repeat(201)}_PASSWORD=hunter2`);
+    expect(result).not.toContain('hunter2');
+    expect(result).toContain('REDACTED');
+  });
+
+  it('redacts JSON values around comma delimiters without leaking suffixes', () => {
+    const result = sanitizePublishedText('{"password": "ab,cd", "secret": "s3cr3t"}');
+    expect(result).not.toContain('ab,cd');
+    expect(result).not.toContain('s3cr3t');
+    expect(result).toContain('REDACTED');
+  });
+
+  it('redacts quoted keys with punctuation in the name', () => {
+    for (const input of [
+      '{"db/password": "hunter2"}',
+      '"db/password" = "hunter2"',
+      '{"db:password": "hunter2"}',
+      '{"db password": "hunter2"}',
+      '{"db@password": "hunter2"}',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).toContain('REDACTED');
+    }
+
+    const nonString = sanitizePublishedText('{"db/password": 12345,"secret": "sk-live-ABC123"}');
+    expect(nonString).not.toContain('12345');
+    expect(nonString).not.toContain('sk-live-ABC123');
+    expect(nonString).toContain('"db/password"');
+    expect(nonString).toContain('"secret"');
+    expect(nonString).toContain('REDACTED');
+  });
+
+  it('pre-redacts multi-token values after quoted keys', () => {
+    const pem = sanitizePublishedText(
+      '"password": -----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----',
+    );
+    expect(pem).not.toContain('MIIE');
+    expect(pem).not.toContain('PRIVATE KEY');
+    expect(pem).toContain('REDACTED');
+
+    const bearer = sanitizePublishedText('"password": Bearer abc123');
+    expect(bearer).not.toContain('abc123');
+    expect(bearer).toContain('REDACTED');
+
+    const pgp = sanitizePublishedText(
+      '"password": -----BEGIN PGP PRIVATE KEY BLOCK-----\nsecret\n' +
+        '-----END PGP PRIVATE KEY BLOCK-----',
+    );
+    expect(pgp).not.toContain('secret');
+    expect(pgp).toContain('REDACTED');
+  });
+
+  it('does not allow placeholder injection to split keywords', () => {
+    const result = sanitizePublishedText('pass\uE000CTRQK999\uE001word=hunter2');
+    expect(result).not.toContain('hunter2');
+    expect(result).not.toContain('CTRQK');
+
+    const literal = sanitizePublishedText('safe \uE000CTRQK0\uE001 text');
+    expect(literal).not.toContain('\uE000');
+    expect(literal).not.toContain('CTRQK');
+  });
+
+  it('redacts assignment strings inside quotes', () => {
+    for (const input of [
+      '"password=hunter2"',
+      '"DB_PASSWORD=hunter2"',
+      `'api_key=abc123'`,
+      '"password: hunter2"',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).not.toContain('abc123');
+      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('preserves prefix+suffix quoted keys while redacting', () => {
+    const cases: readonly (readonly [string, string])[] = [
+      ['{"db:password:hash": "hunter2"}', 'db:password:hash'],
+      ['{"db:password:hash" = "hunter2"}', 'db:password:hash'],
+      ['{"db/password=hash": "hunter2"}', 'db/password=hash'],
+    ];
+    for (const [input, key] of cases) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).toContain('REDACTED');
+      expect(result).toContain(key);
+    }
+  });
+
+  it('redacts quoted keys with delimiter punctuation or the other quote in the name', () => {
+    const cases: readonly (readonly [string, string])[] = [
+      ['{"password:db": "hunter2"}', 'password:db'],
+      ['{"password=db": "hunter2"}', 'password=db'],
+      [`{"user's password": "hunter2"}`, "user's password"],
+      ["{'db\"password': 'hunter2'}", 'db"password'],
+    ];
+    for (const [input, key] of cases) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).toContain('REDACTED');
+      expect(result).toContain(key);
+    }
+
+    const nonString = sanitizePublishedText('{"password:db": 12345,"secret": "sk-live-ABC123"}');
+    expect(nonString).not.toContain('12345');
+    expect(nonString).not.toContain('sk-live-ABC123');
+    expect(nonString).toContain('password:db');
+    expect(nonString).toContain('secret');
+    expect(nonString).toContain('REDACTED');
+  });
+
+  it('redacts quoted-key assignments using =', () => {
+    for (const input of [
+      '"password" = "hunter2"',
+      '"password"="hunter2"',
+      '"DB_PASSWORD"="hunter2"',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('redacts non-string JSON values without leaking the next key', () => {
+    const result = sanitizePublishedText(
+      '{"password": 12345,"secret": "sk-live-ABC123"} ' + '[{"password": 12345},{"token": "abc"}]',
+    );
+    expect(result).not.toContain('12345');
+    expect(result).not.toContain('sk-live-ABC123');
+    expect(result).not.toContain('"abc"');
+    expect(result).toContain('"password"');
+    expect(result).toContain('"secret"');
+    expect(result).toContain('"token"');
+    expect(result).toContain('REDACTED');
+  });
+
+  it('redacts adjacent JSON pairs and arrays without leaking the next value', () => {
+    const tight = sanitizePublishedText('{"password": "hunter2","secret": "sk-live-ABC123"}');
+    expect(tight).not.toContain('hunter2');
+    expect(tight).not.toContain('sk-live-ABC123');
+    expect(tight).toContain('REDACTED');
+
+    const array = sanitizePublishedText('[{"password": "x"},{"token": "abc"}]');
+    expect(array).not.toContain('"x"');
+    expect(array).not.toContain('"abc"');
+    expect(array).toContain('REDACTED');
+  });
+
+  it('preserves JSON structure while redacting a single value', () => {
+    expect(sanitizePublishedText('{"password": "hunter2"}')).toBe(
+      '\\{"password": \\[REDACTED\\]\\}',
+    );
+  });
+
+  it('redacts names at the 500-character name bound', () => {
+    const result = sanitizePublishedText(`${'A'.repeat(499)}_PASSWORD=hunter2`);
+    expect(result).not.toContain('hunter2');
+    expect(result).toContain('REDACTED');
+  });
+
   it('handles keyword plus long whitespace without backtracking', () => {
     const start = performance.now();
     sanitizePublishedText('password' + ' '.repeat(199_992), { maxLength: 65535 });
@@ -147,16 +311,35 @@ describe('published text sanitizer', () => {
       '\u00AD',
       '\u2060',
       '\u180E',
+      '\u2061',
+      '\u034F',
+      '\u3164',
+      '\uFE0F',
+      '\u{F0000}',
+      '\u{FFFFD}',
+      '\u{100000}',
+      '\u{10FFFD}',
     ]) {
       expect(result).not.toContain(character);
     }
     expect(sanitizePublishedText('pass\u2060word=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u200Bword=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u200Cword=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u200Dword=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u2061word=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u034Fword=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u{F0000}word=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u{100000}word=hunter2')).not.toContain('hunter2');
   });
 
   it('handles long keyword-free input without regex amplification', () => {
     const start = performance.now();
     sanitizePublishedText('a'.repeat(200_000), { maxLength: 65535 });
     expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it('does not split a surrogate pair when pre-bounding', () => {
+    expect(sliceCodeUnits(`${'a'.repeat(4)}😀b`, 5)).toBe('aaaa');
   });
 
   it('rejects invalid bounds', () => {

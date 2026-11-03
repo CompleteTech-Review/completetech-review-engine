@@ -10,12 +10,15 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   encrypted and lowercase forms), GitHub/AWS/Slack tokens, bearer tokens, database URLs
   (including driver-suffixed forms such as `postgresql+psycopg://`), and
   `password`/`secret`/`token`/`api_key` assignments. Names may be prefixed or suffixed
-  (for example `DB_PASSWORD`, `AWS_SECRET_ACCESS_KEY`, `PASSWORD_HASH_VALUE`) up to 200
+  (for example `DB_PASSWORD`, `AWS_SECRET_ACCESS_KEY`, `PASSWORD_HASH_VALUE`) up to 500
   characters on either side of the keyword, and JSON-quoted keys such as
   `{"password": "..."}` are covered.
 - Strips C0/C1 control characters and bidi/line-separator/word-joiner characters
-  (including U+061C, U+200E/U+200F, U+202A-U+202E, U+2060, U+2066-U+2069, U+180E,
-  U+2028/U+2029, U+FEFF and U+00AD).
+  (including U+061C, U+200B/U+200C/U+200D, U+200E/U+200F, U+202A-U+202E,
+  U+2060-U+206F, U+180B-U+180E, U+034F, U+3164, U+FE00-U+FE0F, U+2028/U+2029,
+  U+FEFF, U+00AD, U+E000-U+F8FF, U+F0000-U+FFFFD and U+100000-U+10FFFD). Existing zero-width
+  characters are removed before pattern matching; U+200B is inserted only after
+  redaction to neutralize mentions.
 - Removes external URLs. There is currently no link allowlist, so every link and image
   stays inert; adding an allowlist requires a security review.
 - Neutralizes `@user` and `@team` mentions with a zero-width space.
