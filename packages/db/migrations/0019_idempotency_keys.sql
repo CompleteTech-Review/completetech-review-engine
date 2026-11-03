@@ -27,15 +27,20 @@ BEGIN
   ELSIF TG_TABLE_NAME = 'review_run_agents' THEN
     NEW.idempotency_key :=
       'db:agent:' || NEW.tenant_id::text || ':' || NEW.review_run_id::text || ':' ||
-      NEW.agent_manifest_id::text || ':' || NEW.configuration_id::text || ':' || NEW.stage;
+      NEW.agent_manifest_id::text || ':' || coalesce(NEW.configuration_id::text, '') || ':' ||
+      coalesce(NEW.fusion_group_id::text, '') || ':' || NEW.stage;
   ELSIF TG_TABLE_NAME = 'billing_channels' THEN
+    IF NEW.external_ref IS NULL THEN
+      RAISE EXCEPTION 'billing channel changes require idempotency_key or external_ref';
+    END IF;
     NEW.idempotency_key :=
       'db:billing-channel:' || NEW.tenant_id::text || ':' || NEW.billing_account_id::text ||
-      ':' || NEW.channel || ':' || NEW.effective_from::text;
+      ':' || NEW.channel || ':' || NEW.external_ref;
   ELSIF TG_TABLE_NAME = 'subscriptions' THEN
     NEW.idempotency_key :=
       'db:subscription:' || NEW.tenant_id::text || ':' || NEW.billing_account_id::text ||
-      ':' || NEW.plan_id::text || ':' || NEW.current_period_start::text;
+      ':' || NEW.plan_id::text || ':' ||
+      (extract(epoch FROM NEW.current_period_start) * 1000000)::bigint::text;
   ELSIF TG_TABLE_NAME = 'suppressions' THEN
     NEW.idempotency_key :=
       'db:suppression:' || NEW.tenant_id::text || ':' || NEW.audit_event_id::text || ':' ||

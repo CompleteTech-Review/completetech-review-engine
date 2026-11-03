@@ -155,9 +155,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       const accountId = account.rows[0]?.id ?? '';
       await client.query(
         `INSERT INTO "${schema}".billing_channels
-           (tenant_id, billing_account_id, channel, authoritative)
-         VALUES ($1, $2, $3, true)`,
-        [tenantId, accountId, channel],
+           (tenant_id, billing_account_id, channel, authoritative, external_ref)
+         VALUES ($1, $2, $3, true, $4)`,
+        [tenantId, accountId, channel, `test:authoritative:${tenantId}`],
       );
       await client.query('COMMIT');
       return accountId;
@@ -733,8 +733,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(
         `INSERT INTO "${schema}".billing_channels
-           (tenant_id, billing_account_id, channel, authoritative)
-         VALUES ($1, $2, 'stripe', true)`,
+           (tenant_id, billing_account_id, channel, authoritative, external_ref)
+         VALUES ($1, $2, 'stripe', true, 'test:duplicate')`,
         [tenantId, accountId],
       ),
     ).rejects.toMatchObject({ code: '23505' });
@@ -749,8 +749,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       );
       await client.query(
         `INSERT INTO "${schema}".billing_channels
-           (tenant_id, billing_account_id, channel, authoritative)
-         VALUES ($1, $2, 'stripe', true)`,
+           (tenant_id, billing_account_id, channel, authoritative, external_ref)
+         VALUES ($1, $2, 'stripe', true, 'test:replacement')`,
         [tenantId, accountId],
       );
       await client.query('COMMIT');
@@ -775,6 +775,102 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [tenantId],
       ),
     ).rejects.toThrow('exactly one authoritative billing channel');
+  });
+
+  it('derives non-null, retry-stable keys for omitted idempotency keys', async () => {
+    const tenantId = await tenant('idempotency-key-tenant');
+    const organizationId = await organization(tenantId, 9101, 'idempotency-key-org');
+    const installationId = await installation(tenantId, organizationId, 9101);
+    const repositoryId = await repository(
+      tenantId,
+      organizationId,
+      installationId,
+      9101,
+      'idempotency-key/repo',
+    );
+    const pullRequestId = await pullRequest(tenantId, repositoryId, 1);
+    const headSha = 'e'.repeat(40);
+    const snapshotId = await commitSnapshot(tenantId, repositoryId, pullRequestId, headSha);
+    const runId = await reviewRun(tenantId, repositoryId, pullRequestId, snapshotId, headSha);
+    const manifestId = await agentManifest('idempotency-key-agent');
+
+    // configuration_id is nullable, so the trigger must coalesce it instead of
+    // producing a NULL key.
+    const keylessAgent = await pool.query<{ idempotency_key: string }>(
+      `INSERT INTO "${schema}".review_run_agents
+         (tenant_id, review_run_id, agent_manifest_id, stage, status)
+       VALUES ($1, $2, $3, 'review', 'pending')
+       RETURNING idempotency_key`,
+      [tenantId, runId, manifestId],
+    );
+    expect(keylessAgent.rows[0]?.idempotency_key).toMatch(/^db:agent:/);
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".review_run_agents
+           (tenant_id, review_run_id, agent_manifest_id, stage, status)
+         VALUES ($1, $2, $3, 'review', 'pending')`,
+        [tenantId, runId, manifestId],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    const planId = await plan('idempotency-key-plan');
+    const accountId = await billingAccount(tenantId, 'stripe');
+
+    const client = await pool.connect();
+    try {
+      await client.query(`SET TIME ZONE 'UTC'`);
+      const keylessChannel = await client.query<{ idempotency_key: string }>(
+        `INSERT INTO "${schema}".billing_channels
+           (tenant_id, billing_account_id, channel, authoritative, external_ref, effective_from)
+         VALUES ($1, $2, 'marketplace', false, 'provider-event-1', '2027-01-01T00:00:00Z')
+         RETURNING idempotency_key`,
+        [tenantId, accountId],
+      );
+      expect(keylessChannel.rows[0]?.idempotency_key).toContain('provider-event-1');
+
+      await client.query(`SET TIME ZONE 'America/New_York'`);
+      await expect(
+        client.query(
+          `INSERT INTO "${schema}".billing_channels
+             (tenant_id, billing_account_id, channel, authoritative, external_ref, effective_from)
+           VALUES ($1, $2, 'marketplace', false, 'provider-event-1', '2027-01-01T00:00:00Z')`,
+          [tenantId, accountId],
+        ),
+      ).rejects.toMatchObject({ code: '23505' });
+
+      const keylessSubscription = await client.query<{ idempotency_key: string }>(
+        `INSERT INTO "${schema}".subscriptions
+           (tenant_id, billing_account_id, plan_id, status, current_period_start)
+         VALUES ($1, $2, $3, 'active', '2028-01-01T00:00:00Z')
+         RETURNING idempotency_key`,
+        [tenantId, accountId, planId],
+      );
+      expect(keylessSubscription.rows[0]?.idempotency_key).toMatch(/^db:subscription:/);
+
+      await client.query(`SET TIME ZONE 'Asia/Tokyo'`);
+      await expect(
+        client.query(
+          `INSERT INTO "${schema}".subscriptions
+             (tenant_id, billing_account_id, plan_id, status, current_period_start)
+           VALUES ($1, $2, $3, 'active', '2028-01-01T00:00:00Z')`,
+          [tenantId, accountId, planId],
+        ),
+      ).rejects.toMatchObject({ code: '23505' });
+    } finally {
+      await client.query(`SET TIME ZONE 'UTC'`);
+      client.release();
+    }
+
+    // A keyless billing-channel change without a provider reference has no stable
+    // identity, so it must fail closed instead of deriving a now()-based key.
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".billing_channels
+           (tenant_id, billing_account_id, channel, authoritative)
+         VALUES ($1, $2, 'invoice', false)`,
+        [tenantId, accountId],
+      ),
+    ).rejects.toThrow('require idempotency_key or external_ref');
   });
 
   it('keeps entitlements effective-dated and non-overlapping', async () => {

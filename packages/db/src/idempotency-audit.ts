@@ -115,13 +115,13 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     table: 'billing_channels',
     mechanism: 'idempotency_key',
     keyColumns: ['tenant_id', 'idempotency_key'],
-    note: 'Channel changes persist the key from the billing provider event.',
+    note: 'Channel changes derive the key from the provider external_ref; a keyless insert without one is rejected.',
   },
   {
     table: 'subscriptions',
     mechanism: 'idempotency_key',
     keyColumns: ['tenant_id', 'idempotency_key'],
-    note: 'Subscription changes persist the key from the billing provider event.',
+    note: 'Subscription changes derive a session-independent key from the billing period start.',
   },
   {
     table: 'entitlements',
@@ -157,7 +157,7 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     table: 'review_run_agents',
     mechanism: 'idempotency_key',
     keyColumns: ['tenant_id', 'idempotency_key'],
-    note: 'Stage execution rows persist a key derived from the run and agent stage.',
+    note: 'Stage execution rows derive a key from the run, manifest, optional configuration/fusion group and stage.',
   },
   {
     table: 'payment_provider_events',
