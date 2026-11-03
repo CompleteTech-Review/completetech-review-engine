@@ -178,15 +178,18 @@ describe('published text sanitizer', () => {
     expect(result).toContain('x');
   });
 
-  it('preserves text after a real string boundary in malformed no-comma JSON', () => {
-    const secret = sanitizePublishedText('{"note": "the password: {broken s3cr3t" "keep": "x"}');
-    expect(secret).not.toContain('s3cr3t');
-    expect(secret).toContain('keep');
-    expect(secret).toContain('x');
-
+  it('fails closed for malformed no-comma continuations inside an unclosed credential composite', () => {
     const plain = sanitizePublishedText('{"note": "the password: {broken" "keep": "x"}');
-    expect(plain).toContain('keep');
-    expect(plain).toContain('x');
+    expect(plain).toContain('REDACTED');
+    expect(plain).not.toContain('keep');
+    expect(plain).not.toContain('x');
+
+    const tailSecret = sanitizePublishedText(
+      '{"note": "the password: {"user": "admin" "pass": "s3cr3t"}',
+    );
+    expect(tailSecret).not.toContain('s3cr3t');
+    expect(tailSecret).not.toContain('"pass"');
+    expect(tailSecret).toContain('REDACTED');
   });
 
   it('redacts composite credentials inside quoted strings without losing the body', () => {
