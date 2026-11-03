@@ -34,7 +34,7 @@ export class ReviewBodyTooLargeError extends Error {
     readonly length: number,
     readonly limit: number,
   ) {
-    super(`composed review body is ${length} characters, above the ${limit}-character limit`);
+    super(`composed review body is ${length} code points, above the ${limit}-code-point limit`);
     this.name = 'ReviewBodyTooLargeError';
   }
 }
