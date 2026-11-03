@@ -122,6 +122,167 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts a following assignment after a quoted value', () => {
+    const result = sanitizePublishedText(
+      'password="hunter2",secret= "s3cr3t" password="ab";token= "abc123"',
+    );
+    for (const value of ['hunter2', 's3cr3t', 'abc123']) {
+      expect(result).not.toContain(value);
+    }
+    expect(result).toContain('REDACTED');
+
+    const unquoted = sanitizePublishedText('password=hunter2,secret= "s3cr3t"');
+    expect(unquoted).not.toContain('hunter2');
+    expect(unquoted).not.toContain('s3cr3t');
+    expect(unquoted).toContain('REDACTED');
+  });
+
+  it('redacts nested composite values after quoted and bare keys', () => {
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['{"password": {"secret": "s3cr3t"}}', 's3cr3t'],
+      ['{"password": [ "s3cr3t" ]}', 's3cr3t'],
+      ['password={"secret": "s3cr3t"}', 's3cr3t'],
+      ['password=[ "s3cr3t" ]', 's3cr3t'],
+      ['{"password": {"outer": {"inner": "s3cr3t"}}}', 's3cr3t'],
+      ['{"password": {"a": {"b": {"c": "s3cr3t"}}}}', 's3cr3t'],
+      ['password={"note":"x}y","value":"hunter2"}', 'hunter2'],
+      ['password=["decoy]","s3cr3t"]', 's3cr3t'],
+      ['{"password": ["decoy]", "s3cr3t"]}', 's3cr3t'],
+    ];
+    for (const [input, secret] of cases) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain(secret);
+      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('stops before punctuation and quoted next keys', () => {
+    for (const input of [
+      'password=hunter2,db/password= "s3cr3t"',
+      'password=hunter2,"secret": "s3cr3t"',
+      'password="hunter2","secret": "s3cr3t"',
+      'password="hunter2",db/password= "s3cr3t"',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).not.toContain('s3cr3t');
+      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('does not redact beyond a credential-shaped string literal', () => {
+    const result = sanitizePublishedText(
+      '{"note": "the \\"password\\": {\\"a\\": 1}", "keep": "x"}',
+    );
+    expect(result).toContain('keep');
+    expect(result).toContain('x');
+  });
+
+  it('redacts composite credentials inside quoted strings without losing the body', () => {
+    const json = '{"note": "the password: {\\"a\\": \\"s3cr3t\\"}", "keep": "x"}';
+    const result = sanitizePublishedText(json);
+    expect(result).not.toContain('s3cr3t');
+    expect(result).toContain('REDACTED');
+    expect(result).toContain('keep');
+    expect(result).toContain('x');
+
+    const bare = sanitizePublishedText('"the password: {"a": "s3cr3t"}"');
+    expect(bare).not.toContain('s3cr3t');
+    expect(bare).toContain('REDACTED');
+  });
+
+  it('fails closed for unclosed composites inside quoted strings', () => {
+    for (const input of [
+      '"the password: {"a": "s3cr3t',
+      '{"note": "the password: {\\"a\\": \\"s3cr3t',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('s3cr3t');
+    }
+  });
+
+  it('detects long next-assignment keys within the documented name bound', () => {
+    for (const prefix of ['A'.repeat(121), 'A'.repeat(500)]) {
+      const result = sanitizePublishedText(`password=hunter2,${prefix}secret= "s3cr3t"`);
+      expect(result).not.toContain('hunter2');
+      expect(result).not.toContain('s3cr3t');
+    }
+  });
+
+  it('detects next keys with whitespace before the delimiter', () => {
+    for (const separator of [' ', '\t', '\n', '  ']) {
+      for (const input of [
+        `password=hunter2,secret${separator}= "s3cr3t"`,
+        `password=hunter2,db/password${separator}= "s3cr3t"`,
+        `password="hunter2",secret${separator}= "s3cr3t"`,
+      ]) {
+        const result = sanitizePublishedText(input);
+        expect(result).not.toContain('hunter2');
+        expect(result).not.toContain('s3cr3t');
+      }
+    }
+  });
+
+  it('bounds next-key checks on long comma-heavy input', () => {
+    for (const payload of ['a,tokenx', 'a,secretx']) {
+      const start = performance.now();
+      sanitizePublishedText('password=' + payload.repeat(25_000), { maxLength: 65535 });
+      expect(performance.now() - start).toBeLessThan(1000);
+    }
+  });
+
+  it('fails closed for an unbalanced composite value', () => {
+    const result = sanitizePublishedText('password={"a": "s3cr3t"');
+    expect(result).not.toContain('s3cr3t');
+    expect(result).toContain('REDACTED');
+  });
+
+  it('consumes invalid suffix text around quoted credential keys', () => {
+    for (const input of [
+      '{"password"junk: "hunter2"}',
+      '{"password"junk= "hunter2"}',
+      '{"password"}junk: "hunter2"',
+      '"password"junk = "hunter2"',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('preserves the closing quote around redacted assignment strings', () => {
+    expect(sanitizePublishedText('"password=hunter2"')).toBe('"password=\\[REDACTED\\]"');
+    expect(sanitizePublishedText("'api_key=abc123'")).toBe("'api\\_key=\\[REDACTED\\]'");
+  });
+
+  it('removes marker-shaped input without a numeric index', () => {
+    const result = sanitizePublishedText('pass\uE000CTRQK\uE001word=hunter2');
+    expect(result).not.toContain('hunter2');
+    expect(result).not.toContain('CTRQK');
+    expect(result).toContain('REDACTED');
+
+    const literal = sanitizePublishedText('safe \uE000CTRQK\uE001 text');
+    expect(literal).not.toContain('CTRQK');
+  });
+
+  it('covers the 500-character name boundary and PUA endpoints', () => {
+    for (const input of [
+      `password${'A'.repeat(500)}=hunter2`,
+      `${'A'.repeat(500)}password=hunter2`,
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).toContain('REDACTED');
+    }
+
+    const start = performance.now();
+    sanitizePublishedText(`${'A'.repeat(501)}password=hunter2`);
+    sanitizePublishedText(`password${'A'.repeat(501)}=hunter2`);
+    expect(performance.now() - start).toBeLessThan(1000);
+
+    expect(sanitizePublishedText('safe\uF8FF\uDB80\uDC00\uDBFF\uDFFD text')).toBe('safe text');
+  });
+
   it('redacts names beyond 200 characters within the 500-character bound', () => {
     const result = sanitizePublishedText(`${'A'.repeat(201)}_PASSWORD=hunter2`);
     expect(result).not.toContain('hunter2');

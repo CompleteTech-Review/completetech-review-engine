@@ -12,7 +12,18 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   `password`/`secret`/`token`/`api_key` assignments. Names may be prefixed or suffixed
   (for example `DB_PASSWORD`, `AWS_SECRET_ACCESS_KEY`, `PASSWORD_HASH_VALUE`) up to 500
   characters on either side of the keyword, and JSON-quoted keys such as
-  `{"password": "..."}` are covered.
+  `{"password": "..."}` are covered. Names beyond the 500-character bound are outside the
+  redaction contract; the bound keeps the matcher linear.
+- Redacts nested object and array values after a credential key as a unit, so
+  `{"password": {"secret": "..."}}` and `{"password": ["..."]}` do not leave the inner
+  value readable. Malformed suffix text between a quoted key and its delimiter is
+  consumed with the key rather than left behind. An unbalanced top-level object/array
+  value is redacted to the end of the text (fail closed); inside a quoted string it is
+  bounded by that string so the rest of the body survives.
+- Keeps a following assignment separate: `password="x",secret="y"` redacts both values
+  instead of swallowing the second key, and a quoted assignment string preserves its
+  enclosing quotes.
+- Removes canonical internal markers even when the numeric index is missing.
 - Strips C0/C1 control characters and bidi/line-separator/word-joiner characters
   (including U+061C, U+200B/U+200C/U+200D, U+200E/U+200F, U+202A-U+202E,
   U+2060-U+206F, U+180B-U+180E, U+034F, U+3164, U+FE00-U+FE0F, U+2028/U+2029,
