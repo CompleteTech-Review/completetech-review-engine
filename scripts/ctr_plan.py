@@ -52,6 +52,11 @@ BUILTIN_VIEW_FIELDS = {
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
+def _is_scalar(value: Any) -> bool:
+    """True for values that are safe to use as a Counter key or set member."""
+    return isinstance(value, (str, int, float, bool))
+
+
 class ManifestError(Exception):
     """Raised when the manifest cannot be loaded."""
 
@@ -134,9 +139,16 @@ def _index_names(entries: Any, field: str, label: str, errors: list[str]) -> dic
 
 def _compare_stats(data: dict[str, Any], errors: list[str]) -> None:
     """Recompute every derivable statistic and fail if the stored value drifts."""
-    items = data["items"]
-    stats = data["stats"]
+    stats = data.get("stats")
+    if not isinstance(stats, dict):
+        errors.append("stats must be a mapping")
+        return
+
     taxonomy = data["taxonomy"]
+    raw_items = data["items"]
+    items = [item for item in raw_items if isinstance(item, dict)]
+    raw_labels = taxonomy.get("labels")
+    label_count = len(raw_labels) if isinstance(raw_labels, list) else 0
 
     def field_value(item: dict[str, Any], name: str) -> Any:
         fields = item.get("fields")
@@ -154,20 +166,22 @@ def _compare_stats(data: dict[str, Any], errors: list[str]) -> None:
         item.get("level") for item in items if item.get("level") in LEVELS
     )
     by_status = Counter(
-        value for item in items if (value := field_value(item, "Status")) is not None
+        value for item in items if _is_scalar(value := field_value(item, "Status"))
     )
     by_readiness = Counter(
-        value for item in items if (value := field_value(item, "Readiness")) is not None
+        value for item in items if _is_scalar(value := field_value(item, "Readiness"))
     )
     by_priority = Counter(
-        value for item in items if (value := field_value(item, "Priority")) is not None
+        value for item in items if _is_scalar(value := field_value(item, "Priority"))
     )
     tasks = [item for item in items if item.get("level") == "Task"]
     tasks_by_milestone = Counter(
-        item.get("milestone") for item in tasks if item.get("milestone") is not None
+        value
+        for item in tasks
+        if _is_scalar(value := item.get("milestone"))
     )
     tasks_by_size = Counter(
-        value for item in tasks if (value := field_value(item, "Size")) is not None
+        value for item in tasks if _is_scalar(value := field_value(item, "Size"))
     )
     tasks_by_area = Counter(
         label.split(":", 1)[1]
@@ -185,14 +199,17 @@ def _compare_stats(data: dict[str, Any], errors: list[str]) -> None:
     blocks = Counter()
     for item in items:
         for blocker in blocker_list(item):
-            blocks[blocker] += 1
-    children = Counter(item.get("parent") for item in items if item.get("parent"))
+            if isinstance(blocker, str):
+                blocks[blocker] += 1
+    children = Counter(
+        parent for item in items if isinstance((parent := item.get("parent")), str)
+    )
 
     computed: dict[str, Any] = {
         "items": len(items),
         "parent_links": sum(1 for item in items if item.get("parent")),
         "blocked_by_edges": sum(len(blocker_list(item)) for item in items),
-        "labels": len(taxonomy["labels"]),
+        "labels": label_count,
         "field_values": sum(
             len(item["fields"]) for item in items if isinstance(item.get("fields"), dict)
         ),
@@ -291,13 +308,15 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
         if level not in LEVELS:
             errors.append(f"{key}: unknown level {level!r}")
         issue_type = item.get("issue_type")
-        if issue_type not in issue_types:
+        if not isinstance(issue_type, str) or issue_type not in issue_types:
             errors.append(f"{key}: unknown issue_type {issue_type!r}")
         if not isinstance(item.get("title"), str) or not item.get("title"):
             errors.append(f"{key}: missing a non-empty title")
 
         milestone = item.get("milestone")
-        if milestone is not None and milestone not in milestones:
+        if milestone is not None and (
+            not isinstance(milestone, str) or milestone not in milestones
+        ):
             errors.append(f"{key}: unknown milestone {milestone!r}")
 
         item_labels = item.get("labels", [])
@@ -305,7 +324,7 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
             errors.append(f"{key}: labels must be a list")
         else:
             for label in item_labels:
-                if label not in labels:
+                if not isinstance(label, str) or label not in labels:
                     errors.append(f"{key}: unknown label {label!r}")
 
         parent = item.get("parent")
@@ -314,7 +333,7 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
                 errors.append(f"{key}: Program must not have a parent")
         elif parent is None:
             errors.append(f"{key}: {level} must have a parent")
-        elif parent not in by_key:
+        elif not isinstance(parent, str) or parent not in by_key:
             errors.append(f"{key}: unknown parent {parent!r}")
         else:
             expected = PARENT_LEVEL.get(level)
@@ -329,7 +348,7 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
             errors.append(f"{key}: blocked_by must be a list")
         else:
             for blocker in blocked_by:
-                if blocker not in by_key:
+                if not isinstance(blocker, str) or blocker not in by_key:
                     errors.append(f"{key}: unknown blocked_by reference {blocker!r}")
             if key in blocked_by:
                 errors.append(f"{key}: item blocks itself")
@@ -345,7 +364,7 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
                     continue
                 if field.get("type") == "single_select" and value is not None:
                     allowed = {option.get("name") for option in field.get("options", [])}
-                    if value not in allowed:
+                    if not isinstance(value, str) or value not in allowed:
                         errors.append(f"{key}: field {field_name!r} has unknown value {value!r}")
             if item_fields.get("Key") != key:
                 errors.append(f"{key}: fields.Key must equal the item key")
@@ -357,7 +376,7 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
             errors.append(f"{key}: traces must be a list")
         else:
             for trace in traces:
-                if trace not in requirement_ids:
+                if not isinstance(trace, str) or trace not in requirement_ids:
                     errors.append(f"{key}: trace {trace!r} is not a requirement id")
 
     parent_graph = {
@@ -380,7 +399,8 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
 
     # Coverage must reference real requirements and real items, and cover every task.
     coverage = data["coverage"]
-    if not isinstance(coverage, dict):
+    coverage_is_mapping = isinstance(coverage, dict)
+    if not coverage_is_mapping:
         errors.append("coverage must be a mapping")
         coverage = {}
     covered_items: set[str] = set()
@@ -391,16 +411,17 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
             errors.append(f"coverage[{req_id!r}] must be a list")
             continue
         for covered in keys:
-            if covered not in by_key:
+            if not isinstance(covered, str) or covered not in by_key:
                 errors.append(f"coverage[{req_id!r}] references unknown item {covered!r}")
             else:
                 covered_items.add(covered)
-    for req_id in requirement_ids:
-        if req_id not in coverage:
-            errors.append(f"requirement {req_id!r} has no coverage entry")
-    for key, item in by_key.items():
-        if item.get("level") == "Task" and key not in covered_items:
-            errors.append(f"task {key!r} is not covered by any requirement")
+    if coverage_is_mapping:
+        for req_id in requirement_ids:
+            if req_id not in coverage:
+                errors.append(f"requirement {req_id!r} has no coverage entry")
+        for key, item in by_key.items():
+            if item.get("level") == "Task" and key not in covered_items:
+                errors.append(f"task {key!r} is not covered by any requirement")
 
     # Gates must point at a real task in the matching milestone.
     gates = data["gates"]
@@ -412,6 +433,9 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
             f"gates must define exactly the milestone keys {sorted(milestones)}; got {sorted(gates)}"
         )
     for milestone_key, gate_key in gates.items():
+        if not isinstance(gate_key, str):
+            errors.append(f"gate {milestone_key} has a non-string item reference {gate_key!r}")
+            continue
         gate = by_key.get(gate_key)
         if gate is None:
             errors.append(f"gate {milestone_key} references unknown item {gate_key!r}")
@@ -439,12 +463,12 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
                 f"critical_paths[{milestone_key!r}].gate does not match gates[{milestone_key!r}]"
             )
         for path_key in path.get("keys", []):
-            if path_key not in by_key:
+            if not isinstance(path_key, str) or path_key not in by_key:
                 errors.append(
                     f"critical_paths[{milestone_key!r}] references unknown item {path_key!r}"
                 )
         for zero_key in path.get("zero_float", []):
-            if zero_key not in by_key:
+            if not isinstance(zero_key, str) or zero_key not in by_key:
                 errors.append(
                     f"critical_paths[{milestone_key!r}] zero_float references unknown item {zero_key!r}"
                 )
@@ -452,14 +476,29 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
     # Views may only show known custom fields or GitHub built-ins.
     known_view_fields = set(fields) | BUILTIN_VIEW_FIELDS
     for name, view in views.items():
-        for field_name in view.get("visible_fields", []):
-            if field_name not in known_view_fields:
+        visible_fields = view.get("visible_fields", [])
+        if not isinstance(visible_fields, list):
+            errors.append(f"view {name!r} visible_fields must be a list")
+            visible_fields = []
+        for field_name in visible_fields:
+            if not isinstance(field_name, str) or field_name not in known_view_fields:
                 errors.append(f"view {name!r} exposes unknown field {field_name!r}")
-        for entry in view.get("sort_by", []):
-            if not isinstance(entry, list) or len(entry) != 2 or entry[0] not in known_view_fields:
+        sort_by = view.get("sort_by", [])
+        if not isinstance(sort_by, list):
+            errors.append(f"view {name!r} sort_by must be a list")
+            sort_by = []
+        for entry in sort_by:
+            if (
+                not isinstance(entry, list)
+                or len(entry) != 2
+                or not isinstance(entry[0], str)
+                or entry[0] not in known_view_fields
+            ):
                 errors.append(f"view {name!r} has an invalid sort_by entry {entry!r}")
         group_by = view.get("group_by")
-        if group_by and group_by not in known_view_fields:
+        if group_by and (
+            not isinstance(group_by, str) or group_by not in known_view_fields
+        ):
             errors.append(f"view {name!r} groups by unknown field {group_by!r}")
 
     approval = data["approval"]
@@ -488,14 +527,17 @@ def _command_validate(args: argparse.Namespace) -> int:
     errors = validate_manifest(data)
 
     mirror_path = manifest_path.with_name("manifest.json")
-    if manifest_path.suffix != ".json" and mirror_path.exists():
-        try:
-            mirror = load_manifest(mirror_path)
-        except ManifestError as exc:
-            errors.append(str(exc))
+    if manifest_path.suffix != ".json":
+        if not mirror_path.exists():
+            errors.append(f"{mirror_path} is missing; the YAML manifest requires a JSON mirror")
         else:
-            if mirror != data:
-                errors.append(f"{mirror_path} does not match {manifest_path}")
+            try:
+                mirror = load_manifest(mirror_path)
+            except ManifestError as exc:
+                errors.append(str(exc))
+            else:
+                if mirror != data:
+                    errors.append(f"{mirror_path} does not match {manifest_path}")
 
     if errors:
         print(f"INVALID: {manifest_path} has {len(errors)} error(s):", file=sys.stderr)

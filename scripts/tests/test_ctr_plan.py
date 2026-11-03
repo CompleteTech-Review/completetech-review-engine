@@ -114,6 +114,47 @@ class ReferenceTests(unittest.TestCase):
         self.assertIn("blocked_by must be a list", text)
         self.assertIn("fields must be a mapping", text)
 
+    def test_missing_taxonomy_labels_is_reported_without_a_traceback(self) -> None:
+        data = fresh()
+        del data["taxonomy"]["labels"]
+        errors = validate_manifest(data)
+        self.assertIn("taxonomy.labels must be a list", joined(errors))
+
+    def test_non_mapping_stats_is_reported_without_a_traceback(self) -> None:
+        data = fresh()
+        data["stats"] = "not-a-mapping"
+        errors = validate_manifest(data)
+        self.assertIn("stats must be a mapping", joined(errors))
+
+    def test_non_mapping_item_is_reported_without_a_traceback(self) -> None:
+        data = fresh()
+        data["items"][1] = "not-a-mapping"
+        errors = validate_manifest(data)
+        self.assertIn("items[1] must be a mapping", joined(errors))
+
+    def test_non_mapping_coverage_does_not_cascade(self) -> None:
+        data = fresh()
+        data["coverage"] = []
+        errors = validate_manifest(data)
+        text = joined(errors)
+        self.assertIn("coverage must be a mapping", text)
+        self.assertNotIn("has no coverage entry", text)
+
+    def test_unhashable_values_are_reported_without_a_traceback(self) -> None:
+        data = fresh()
+        data["items"][1]["labels"] = ["type:epic", {"bad": 1}]
+        data["items"][1]["blocked_by"] = [["not-a-key"]]
+        data["items"][1]["traces"] = [{"not": "an id"}]
+        data["items"][1]["fields"]["Status"] = {"bad": 1}
+        data["taxonomy"]["views"][0]["visible_fields"].append({"bad": 1})
+        errors = validate_manifest(data)
+        text = joined(errors)
+        self.assertIn("unknown label", text)
+        self.assertIn("unknown blocked_by reference", text)
+        self.assertIn("is not a requirement id", text)
+        self.assertIn("has unknown value", text)
+        self.assertIn("exposes unknown field", text)
+
 
 class CycleTests(unittest.TestCase):
     def test_parent_cycle_fails(self) -> None:
