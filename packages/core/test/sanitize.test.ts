@@ -121,6 +121,19 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts names beyond 200 characters within the 500-character bound', () => {
+    const result = sanitizePublishedText(`${'A'.repeat(201)}_PASSWORD=hunter2`);
+    expect(result).not.toContain('hunter2');
+    expect(result).toContain('REDACTED');
+  });
+
+  it('redacts JSON values around comma delimiters without leaking suffixes', () => {
+    const result = sanitizePublishedText('{"password": "ab,cd", "secret": "s3cr3t"}');
+    expect(result).not.toContain('ab,cd');
+    expect(result).not.toContain('s3cr3t');
+    expect(result).toContain('REDACTED');
+  });
+
   it('handles keyword plus long whitespace without backtracking', () => {
     const start = performance.now();
     sanitizePublishedText('password' + ' '.repeat(199_992), { maxLength: 65535 });
@@ -151,6 +164,9 @@ describe('published text sanitizer', () => {
       expect(result).not.toContain(character);
     }
     expect(sanitizePublishedText('pass\u2060word=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u200Bword=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u200Cword=hunter2')).not.toContain('hunter2');
+    expect(sanitizePublishedText('pass\u200Dword=hunter2')).not.toContain('hunter2');
   });
 
   it('handles long keyword-free input without regex amplification', () => {
