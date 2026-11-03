@@ -15,7 +15,12 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from ctr_plan import GitHubClient, load_manifest, validate_manifest  # noqa: E402
+from ctr_plan import (  # noqa: E402
+    GitHubClient,
+    _find_cycle,
+    load_manifest,
+    validate_manifest,
+)
 
 DATA = load_manifest(ROOT / "planning" / "manifest.yaml")
 
@@ -157,6 +162,74 @@ class ReferenceTests(unittest.TestCase):
         self.assertIn("has unknown value", text)
         self.assertIn("exposes unknown field", text)
 
+    def test_mixed_type_gate_keys_do_not_crash_the_mismatch_message(self) -> None:
+        # A YAML `on:` key parses as bool True; the gates-mismatch message used
+        # to raise TypeError from a bare sorted() over the mixed key types.
+        data = fresh()
+        data["gates"][True] = data["gates"]["M0"]
+        errors = validate_manifest(data)
+        self.assertIn("gates must define exactly the milestone keys", joined(errors))
+
+    def test_scalar_critical_path_keys_are_reported_without_a_traceback(self) -> None:
+        # keys: 5 (a scalar) used to raise TypeError on iteration.
+        data = fresh()
+        milestone = next(iter(data["critical_paths"]))
+        data["critical_paths"][milestone]["keys"] = 5
+        self.assertIn(
+            f"critical_paths[{milestone!r}] keys must be a list",
+            joined(validate_manifest(data)),
+        )
+
+    def test_scalar_critical_path_zero_float_is_reported_without_a_traceback(self) -> None:
+        data = fresh()
+        milestone = next(iter(data["critical_paths"]))
+        data["critical_paths"][milestone]["zero_float"] = 5
+        self.assertIn(
+            f"critical_paths[{milestone!r}] zero_float must be a list",
+            joined(validate_manifest(data)),
+        )
+
+    def test_null_critical_path_keys_are_tolerated(self) -> None:
+        # An explicit YAML `keys:` (null) must behave like an absent key.
+        data = fresh()
+        milestone = next(iter(data["critical_paths"]))
+        data["critical_paths"][milestone]["keys"] = None
+        errors = validate_manifest(data)
+        self.assertNotIn("keys must be a list", joined(errors))
+
+    def test_field_options_of_strings_are_reported_without_a_traceback(self) -> None:
+        # options: ["a", "b"] used to raise AttributeError from option.get(...)
+        # in the single-select value check.
+        data = fresh()
+        field = next(f for f in data["taxonomy"]["fields"] if f.get("type") == "single_select")
+        field["options"] = ["a", "b"]
+        errors = validate_manifest(data)
+        text = joined(errors)
+        self.assertIn(f"taxonomy.fields[{field['name']!r}] option 0 must be a mapping", text)
+        self.assertIn(f"taxonomy.fields[{field['name']!r}] option 1 must be a mapping", text)
+
+    def test_field_options_scalar_is_reported_without_a_traceback(self) -> None:
+        data = fresh()
+        field = next(f for f in data["taxonomy"]["fields"] if f.get("type") == "single_select")
+        field["options"] = "not-a-list"
+        self.assertIn(
+            f"taxonomy.fields[{field['name']!r}] options must be a list",
+            joined(validate_manifest(data)),
+        )
+
+    def test_approval_sha256_is_format_checked_only(self) -> None:
+        data = fresh()
+        data["approval"]["sha256"] = "not-a-digest"
+        self.assertIn(
+            "approval.sha256 must be a 64-character lowercase hex digest",
+            joined(validate_manifest(data)),
+        )
+        # A different but well-formed digest is accepted: the validator never
+        # recomputes the digest, the approval binds at approval time
+        # (docs/governance/manifest-change-control.md, section 4).
+        data["approval"]["sha256"] = "a" * 64
+        self.assertEqual(validate_manifest(data), [])
+
 
 class CycleTests(unittest.TestCase):
     def test_parent_cycle_fails(self) -> None:
@@ -174,6 +247,48 @@ class CycleTests(unittest.TestCase):
         tasks[0]["blocked_by"] = [tasks[1]["key"]]
         tasks[1]["blocked_by"] = [tasks[0]["key"]]
         self.assertIn("blocked_by graph contains a cycle", joined(validate_manifest(data)))
+
+    def test_deep_acyclic_chain_does_not_recursion_error(self) -> None:
+        # A ~1200-node parent chain is a legal (if unwise) manifest shape; the
+        # recursive _find_cycle overflowed Python's recursion limit on it.
+        graph = {f"N{i:04d}": [f"N{i + 1:04d}"] for i in range(1200)}
+        self.assertIsNone(_find_cycle(graph))
+
+    def test_deep_cycle_is_reported(self) -> None:
+        graph = {str(i): [str(i + 1)] for i in range(1200)}
+        graph["1200"] = ["0"]
+        cycle = _find_cycle(graph)
+        self.assertIsNotNone(cycle)
+        # The reported path repeats the entry node at the end (A -> B -> A),
+        # matching the long-standing message convention.
+        self.assertEqual(len(cycle), 1202)
+        self.assertEqual(cycle[0], cycle[-1])
+        self.assertEqual(len(set(cycle)), 1201)
+
+    def test_deep_parent_chain_validates_without_a_recursion_error(self) -> None:
+        # End to end: validate_manifest must return diagnostics for a deep
+        # parent chain instead of crashing with RecursionError.
+        data = fresh()
+        depth = 1200
+        items = []
+        for i in range(depth):
+            item = {
+                "key": f"CTR-DEEP-{i:05d}",
+                "level": "Task",
+                "issue_type": "Task",
+                "title": f"deep {i}",
+                "labels": [],
+                "fields": {},
+                "blocked_by": [],
+                "traces": [],
+            }
+            if i + 1 < depth:
+                item["parent"] = f"CTR-DEEP-{i + 1:05d}"
+            items.append(item)
+        data["items"] = items
+        errors = validate_manifest(data)
+        self.assertIsInstance(errors, list)
+        self.assertNotIn("cycle", joined(errors).lower())
 
 
 class GitHubClientHeaderTests(unittest.TestCase):

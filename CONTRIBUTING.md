@@ -94,6 +94,12 @@ pnpm review:mock        # run the mock review fixture and write a dry-run payloa
 pnpm verify         # the full CI gate
 ```
 
+`planning:validate` and `planning:test` invoke `python3`, which native Windows
+shells do not provide (PowerShell and cmd fail with "python3: command not
+found"). Run them from Git Bash or WSL, or use the Windows launcher instead:
+`py -3 scripts/ctr_plan.py validate` (or substitute `python` for `python3`
+when `python` is on your PATH).
+
 Run `pnpm verify` before opening a pull request. It runs format, lint, typecheck,
 tests, build and boundaries in the same order as CI.
 

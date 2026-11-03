@@ -67,6 +67,10 @@ python3 scripts/ctr_plan.py sync --apply     # writes, capped at --max-writes (5
 - The manifest is versioned. A change that affects items, gates or coverage requires
   a new version and an approval bound to that version (#241).
 - Approving an older version does not authorize a newer manifest.
+- `approval.sha256` in the manifest is format-checked by the validator only (64
+  lowercase hex characters); it is never recomputed from the manifest content.
+  The approval binds the version to the manifest blob at approval time — see
+  [Manifest change control](../docs/governance/manifest-change-control.md).
 - Do not hand-edit the JSON mirror; regenerate it from the YAML source.
 - The requirements register and coverage matrix must stay consistent with the
   manifest; the validator enforces that every requirement has coverage and every task

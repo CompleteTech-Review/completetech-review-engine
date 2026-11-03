@@ -6,6 +6,10 @@ milestones, fields, views, coverage and milestone gates. This validator fails on
 unknown references, duplicate keys, hierarchy or dependency cycles, and statistics
 that drift from the items.
 
+`approval.sha256` is format-checked only (64 lowercase hex characters); it is
+never recomputed from the manifest content. The approval binds a manifest
+version to its blob at approval time — see docs/governance/manifest-change-control.md.
+
 Usage:
     python3 scripts/ctr_plan.py validate [--manifest planning/manifest.yaml]
     python3 scripts/ctr_plan.py sync [--dry-run | --apply] [--max-writes N]
@@ -96,29 +100,33 @@ def load_manifest(path: Path) -> dict[str, Any]:
 
 
 def _find_cycle(graph: dict[str, list[str]]) -> list[str] | None:
-    """Return one cycle as a node list, or None when the graph is acyclic."""
+    """Return one cycle as a node list, or None when the graph is acyclic.
+
+    Iterative depth-first search. A recursive visit overflowed Python's
+    recursion limit on a parent chain roughly a thousand items deep, which is
+    a legal (if unwise) manifest shape, so the visit stack lives on the heap:
+    depth costs memory, not stack frames. `path` and `frames` stay in lockstep
+    (frames[i] iterates the neighbours of path[i]).
+    """
     state: dict[str, int] = {}
-    stack: list[str] = []
-
-    def visit(node: str) -> list[str] | None:
-        state[node] = 1
-        stack.append(node)
-        for nxt in graph.get(node, []):
-            if state.get(nxt) == 1:
-                return stack[stack.index(nxt) :] + [nxt]
-            if state.get(nxt, 0) == 0:
-                found = visit(nxt)
-                if found:
-                    return found
-        stack.pop()
-        state[node] = 2
-        return None
-
-    for node in graph:
-        if state.get(node, 0) == 0:
-            cycle = visit(node)
-            if cycle:
-                return cycle
+    for start in graph:
+        if state.get(start, 0) != 0:
+            continue
+        state[start] = 1
+        path: list[Any] = [start]
+        frames: list[Any] = [iter(graph.get(start, []))]
+        while frames:
+            neighbour = next(frames[-1], None)
+            if neighbour is None:
+                frames.pop()
+                state[path.pop()] = 2
+                continue
+            if state.get(neighbour) == 1:
+                return path[path.index(neighbour) :] + [neighbour]
+            if state.get(neighbour, 0) == 0:
+                state[neighbour] = 1
+                path.append(neighbour)
+                frames.append(iter(graph.get(neighbour, [])))
     return None
 
 
@@ -271,6 +279,22 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
     fields = _index_names(taxonomy.get("fields"), "name", "taxonomy.fields", errors)
     views = _index_names(taxonomy.get("views"), "name", "taxonomy.views", errors)
 
+    # Field options must be a list of mappings; the single-select value check
+    # below would otherwise raise AttributeError on an options list of plain
+    # strings or other non-mapping entries.
+    for field_name, field in fields.items():
+        options = field.get("options")
+        if options is None:
+            continue
+        if not isinstance(options, list):
+            errors.append(f"taxonomy.fields[{field_name!r}] options must be a list")
+            continue
+        for position, option in enumerate(options):
+            if not isinstance(option, dict):
+                errors.append(
+                    f"taxonomy.fields[{field_name!r}] option {position} must be a mapping"
+                )
+
     # Requirements have a unique CTR-REQ/CTR-OPS id.
     requirements = data["requirements"]
     requirement_ids: set[str] = set()
@@ -369,7 +393,14 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
                     errors.append(f"{key}: unknown field {field_name!r}")
                     continue
                 if field.get("type") == "single_select" and value is not None:
-                    allowed = {option.get("name") for option in field.get("options", [])}
+                    # Skip non-mapping options: a malformed options list is
+                    # reported in the taxonomy loop above and must not crash
+                    # this per-item check.
+                    allowed = {
+                        option.get("name")
+                        for option in field.get("options") or []
+                        if isinstance(option, dict)
+                    }
                     if not isinstance(value, str) or value not in allowed:
                         errors.append(f"{key}: field {field_name!r} has unknown value {value!r}")
             if item_fields.get("Key") != key:
@@ -435,8 +466,12 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
         errors.append("gates must be a mapping")
         gates = {}
     if set(gates) != set(milestones):
+        # Manifest keys can be mixed types (a YAML `on:` key parses as bool
+        # True), so sort with key=str: a bare sorted() would raise TypeError
+        # while composing this very diagnostic.
         errors.append(
-            f"gates must define exactly the milestone keys {sorted(milestones)}; got {sorted(gates)}"
+            "gates must define exactly the milestone keys "
+            f"{sorted(milestones, key=str)}; got {sorted(gates, key=str)}"
         )
     for milestone_key, gate_key in gates.items():
         if not isinstance(gate_key, str):
@@ -468,16 +503,30 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
             errors.append(
                 f"critical_paths[{milestone_key!r}].gate does not match gates[{milestone_key!r}]"
             )
-        for path_key in path.get("keys", []):
-            if not isinstance(path_key, str) or path_key not in by_key:
-                errors.append(
-                    f"critical_paths[{milestone_key!r}] references unknown item {path_key!r}"
-                )
-        for zero_key in path.get("zero_float", []):
-            if not isinstance(zero_key, str) or zero_key not in by_key:
-                errors.append(
-                    f"critical_paths[{milestone_key!r}] zero_float references unknown item {zero_key!r}"
-                )
+        # keys/zero_float are usually lists, but a scalar (or an explicit null)
+        # must produce a clean diagnostic instead of a TypeError on iteration.
+        keys = path.get("keys")
+        if keys is None:
+            keys = []
+        if not isinstance(keys, list):
+            errors.append(f"critical_paths[{milestone_key!r}] keys must be a list")
+        else:
+            for path_key in keys:
+                if not isinstance(path_key, str) or path_key not in by_key:
+                    errors.append(
+                        f"critical_paths[{milestone_key!r}] references unknown item {path_key!r}"
+                    )
+        zero_float = path.get("zero_float")
+        if zero_float is None:
+            zero_float = []
+        if not isinstance(zero_float, list):
+            errors.append(f"critical_paths[{milestone_key!r}] zero_float must be a list")
+        else:
+            for zero_key in zero_float:
+                if not isinstance(zero_key, str) or zero_key not in by_key:
+                    errors.append(
+                        f"critical_paths[{milestone_key!r}] zero_float references unknown item {zero_key!r}"
+                    )
 
     # Views may only show known custom fields or GitHub built-ins.
     known_view_fields = set(fields) | BUILTIN_VIEW_FIELDS
@@ -513,6 +562,10 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
     else:
         if approval.get("version") != manifest.get("version"):
             errors.append("approval.version must match manifest.version")
+        # Format-check only: recomputing this digest would require pinning a
+        # canonical serialization of the manifest, a product decision outside
+        # this validator. The approval binds the version to the manifest blob
+        # at approval time (docs/governance/manifest-change-control.md, §4).
         if not isinstance(approval.get("sha256"), str) or not SHA256_RE.match(
             approval.get("sha256", "")
         ):
