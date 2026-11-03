@@ -18,7 +18,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     pool = new Pool({ connectionString });
     await pool.query(`CREATE SCHEMA "${schema}"`);
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });
-    expect(result.applied).toEqual(['0001', '0002']);
+    expect(result.applied).toEqual(['0001', '0002', '0003']);
   });
 
   afterAll(async () => {
@@ -125,6 +125,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'pull_requests',
         'commit_snapshots',
         'review_runs',
+        'policy_versions',
+        'repository_config_snapshots',
       ]),
     );
 
@@ -272,6 +274,99 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
 
     await pullRequest(tenantId, repositoryId, 9);
     await expect(pullRequest(tenantId, repositoryId, 9)).rejects.toMatchObject({ code: '23505' });
+  });
+
+  it('makes a policy version immutable once a review run references it', async () => {
+    const tenantId = await tenant('policy-tenant');
+    const orgId = await organization(tenantId, 9001, 'policy-tenant');
+    const installationId = await installation(tenantId, orgId, 9002);
+    const repositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      9003,
+      'policy-tenant/repo',
+    );
+    const pullRequestId = await pullRequest(tenantId, repositoryId, 10);
+    const headSha = 'e'.repeat(40);
+    const snapshotId = await commitSnapshot(tenantId, repositoryId, pullRequestId, headSha);
+
+    const policy = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".policy_versions
+         (tenant_id, scope, repository_id, version, document, checksum, created_by)
+       VALUES ($1, 'repository', $2, 1, '{"blocking":"high"}'::jsonb, $3, 'owner')
+       RETURNING id`,
+      [tenantId, repositoryId, 'f'.repeat(64)],
+    );
+    const policyId = policy.rows[0]?.id ?? '';
+
+    await pool.query(
+      `INSERT INTO "${schema}".review_runs
+         (tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha, policy_version_id)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [tenantId, repositoryId, pullRequestId, snapshotId, headSha, policyId],
+    );
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".policy_versions SET document = '{"blocking":"low"}'::jsonb
+         WHERE id = $1`,
+        [policyId],
+      ),
+    ).rejects.toThrow('immutable');
+
+    const unreferenced = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".policy_versions
+         (tenant_id, scope, repository_id, version, document, checksum, created_by)
+       VALUES ($1, 'repository', $2, 2, '{}'::jsonb, $3, 'owner') RETURNING id`,
+      [tenantId, repositoryId, 'a'.repeat(64)],
+    );
+    await pool.query(
+      `UPDATE "${schema}".policy_versions SET document = '{"blocking":"low"}'::jsonb
+       WHERE id = $1`,
+      [unreferenced.rows[0]?.id],
+    );
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".policy_versions
+           (tenant_id, scope, repository_id, version, document, checksum, created_by)
+         VALUES ($1, 'repository', $2, 1, '{}'::jsonb, $3, 'owner')`,
+        [tenantId, repositoryId, 'b'.repeat(64)],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+  });
+
+  it('records the source branch and SHA of a configuration snapshot', async () => {
+    const tenantId = await tenant('config-tenant');
+    const orgId = await organization(tenantId, 9101, 'config-tenant');
+    const installationId = await installation(tenantId, orgId, 9102);
+    const repositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      9103,
+      'config-tenant/repo',
+    );
+    const sourceSha = 'd'.repeat(40);
+
+    const inserted = await pool.query<{ source_branch: string; source_sha: string }>(
+      `INSERT INTO "${schema}".repository_config_snapshots
+         (tenant_id, repository_id, source_branch, source_sha, document)
+       VALUES ($1, $2, 'main', $3, '{"agents":[]}'::jsonb)
+       RETURNING source_branch, source_sha`,
+      [tenantId, repositoryId, sourceSha],
+    );
+    expect(inserted.rows[0]).toEqual({ source_branch: 'main', source_sha: sourceSha });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".repository_config_snapshots
+           (tenant_id, repository_id, source_branch, source_sha, document)
+         VALUES ($1, $2, 'main', $3, '{}'::jsonb)`,
+        [tenantId, repositoryId, sourceSha],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
   });
 
   it('applies nothing on a second run', async () => {
