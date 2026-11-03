@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.next/
+coverage/
+.turbo/
+pnpm-lock.yaml
+planning/manifest.json
+planning/manifest.yaml
+planning/
+apps/web/next-env.d.ts
