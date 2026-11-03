@@ -60,10 +60,11 @@ or skipped without re-reading the policy at a later SHA.
 `buildRoutingDecision` applies the docs-only default after evaluating conditions. When
 every changed path is documentation, a mandatory `security-reviewer` evaluation becomes
 optional with the reason `docs-only change`; no other agent is removed. A change is
-docs-only only when there is at least one path and every path is a Markdown, MDX,
-reStructuredText or text file, or a root documentation file such as `README`, `LICENSE`,
-`CHANGELOG`, `CONTRIBUTING`, `SECURITY` or `CODE_OF_CONDUCT`. A code or configuration file
-under `docs/` is not docs-only. An empty path list fails closed and keeps the review.
+docs-only only when there is at least one path and every path is a documentation file:
+a Markdown, MDX, reStructuredText or text file, or an exact root documentation name
+(`README`, `LICENSE`, `CHANGELOG`, `CONTRIBUTING`, `SECURITY`, `CODE_OF_CONDUCT`). A code
+or configuration file under `docs/`, or a root file such as `README.sh` or `SECURITY.ts`,
+is not docs-only. An empty path list fails closed and keeps the review.
 
 Policy can force the review by passing its resolved `mandatoryAgents`:
 

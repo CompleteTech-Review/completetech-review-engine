@@ -100,12 +100,12 @@ export const DOCS_ONLY_PATTERNS = [
   '**/*.markdown',
   '**/*.rst',
   '**/*.txt',
-  'README*',
-  'LICENSE*',
-  'CHANGELOG*',
-  'CONTRIBUTING*',
-  'SECURITY*',
-  'CODE_OF_CONDUCT*',
+  'README',
+  'LICENSE',
+  'CHANGELOG',
+  'CONTRIBUTING',
+  'SECURITY',
+  'CODE_OF_CONDUCT',
 ] as const;
 
 export interface DocsOnlySecurityPolicy {

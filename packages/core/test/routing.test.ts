@@ -209,6 +209,10 @@ describe('docs-only security review', () => {
     expect(isDocsOnlyChange([])).toBe(false);
     expect(isDocsOnlyChange(['.github/workflows/ci.yml'])).toBe(false);
     expect(isDocsOnlyChange(['docs/example.ts'])).toBe(false);
+    expect(isDocsOnlyChange(['README.sh'])).toBe(false);
+    expect(isDocsOnlyChange(['SECURITY.ts'])).toBe(false);
+    expect(isDocsOnlyChange(['LICENSE.js'])).toBe(false);
+    expect(isDocsOnlyChange(['CHANGELOG'])).toBe(true);
   });
 
   it('skips the security review for docs-only changes and records why', () => {
