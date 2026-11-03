@@ -88,6 +88,23 @@ jobs:
       - name: zizmor
         run: zizmor --offline --format=plain .github/workflows
 
+  policy-examples:
+    name: OPA policy examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install OPA
+        run: go install github.com/open-policy-agent/opa@v1.12.3
+
+      - name: Test policy examples
+        run: |
+          OPA_BIN="$(go env GOPATH)/bin/opa" bash scripts/test-policies.sh
+
   database:
     name: Database migrations
     runs-on: ubuntu-latest
