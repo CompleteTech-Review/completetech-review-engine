@@ -111,6 +111,7 @@ ALTER TABLE resolution_events
     )
     OR (
       to_lifecycle_state IS NULL
+      AND from_lifecycle_state IS NULL
       AND (from_status IS NOT NULL OR to_status IS NOT NULL)
     )
   );
@@ -127,12 +128,40 @@ ALTER TABLE resolution_events
     OR (to_lifecycle_state = 'resolved' AND event_type = 'resolved')
   );
 
+ALTER TABLE resolution_events
+  ADD CONSTRAINT resolution_events_lifecycle_event_requires_target_check CHECK (
+    event_type NOT IN (
+      'detected',
+      'verification_started',
+      'confirmed',
+      'rejected',
+      'disputed',
+      'published'
+    )
+    OR to_lifecycle_state IS NOT NULL
+  );
+
+-- Existing findings become the implicit detected event, and every finding gets exactly
+-- one detected event so the core history can always be reconstructed.
+INSERT INTO resolution_events
+  (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+   occurred_at, details)
+SELECT tenant_id, id, 'detected', 'detected', 'system', 'migration-0013',
+       created_at, '{"backfilled":true}'::jsonb
+FROM findings;
+
+CREATE UNIQUE INDEX resolution_events_detected_once_idx
+  ON resolution_events (tenant_id, finding_id)
+  WHERE to_lifecycle_state = 'detected';
+
 CREATE OR REPLACE FUNCTION apply_finding_lifecycle_event()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 DECLARE
   current_state text;
+  current_event_at timestamptz;
+  has_detected boolean;
   allowed boolean;
 BEGIN
   IF NEW.to_lifecycle_state IS NULL THEN
@@ -151,11 +180,36 @@ BEGIN
       USING ERRCODE = '23503';
   END IF;
 
+  EXECUTE format(
+    'SELECT MAX(occurred_at) FROM %I.resolution_events
+      WHERE tenant_id = $1 AND finding_id = $2 AND to_lifecycle_state IS NOT NULL',
+    TG_TABLE_SCHEMA
+  ) INTO current_event_at USING NEW.tenant_id, NEW.finding_id;
+
+  IF current_event_at IS NOT NULL AND NEW.occurred_at < current_event_at THEN
+    RAISE EXCEPTION 'lifecycle event for finding % is before the previous event',
+      NEW.finding_id;
+  END IF;
+
   -- The initial detected event records the already-detected state.
   IF NEW.to_lifecycle_state = 'detected'
      AND current_state = 'detected'
      AND NEW.from_lifecycle_state IS NULL THEN
     RETURN NEW;
+  END IF;
+
+  -- A finding cannot leave detected before its detected event has been recorded.
+  IF current_state = 'detected' AND NEW.to_lifecycle_state <> 'detected' THEN
+    EXECUTE format(
+      'SELECT EXISTS (
+         SELECT 1 FROM %I.resolution_events
+         WHERE tenant_id = $1 AND finding_id = $2 AND to_lifecycle_state = ''detected''
+       )',
+      TG_TABLE_SCHEMA
+    ) INTO has_detected USING NEW.tenant_id, NEW.finding_id;
+    IF NOT has_detected THEN
+      RAISE EXCEPTION 'finding % has no detected event', NEW.finding_id;
+    END IF;
   END IF;
 
   allowed := (

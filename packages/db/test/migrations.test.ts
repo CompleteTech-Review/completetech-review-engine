@@ -1914,8 +1914,10 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(
         `INSERT INTO "${schema}".resolution_events
-           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id)
-         VALUES ($1, $2, 'confirmed', 'rejected', 'agent', 'verifier')`,
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at)
+         VALUES ($1, $2, 'confirmed', 'rejected', 'agent', 'verifier',
+                 '2026-11-03T13:02:00Z')`,
         [tenantId, findingId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
@@ -1954,8 +1956,10 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(
         `INSERT INTO "${schema}".resolution_events
-           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id)
-         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard')`,
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at)
+         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
+                 '2026-11-03T13:05:00Z')`,
         [tenantId, findingId],
       ),
     ).rejects.toThrow('illegal finding lifecycle transition resolved -> verification');
@@ -1979,6 +1983,196 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     );
     expect(statusEvent.rows[0]).toEqual({ from_status: 'open', to_status: 'open' });
   }, 15000);
+
+  it('enforces lifecycle event, chronology and branch integrity', async () => {
+    const tenantId = await tenant('lifecycle-integrity-tenant');
+    const otherTenantId = await tenant('lifecycle-integrity-other');
+    const orgId = await organization(tenantId, 14001, 'lifecycle-integrity-tenant');
+    const installationId = await installation(tenantId, orgId, 14002);
+    const repositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      14003,
+      'lifecycle-integrity-tenant/repo',
+    );
+    const pullRequestId = await pullRequest(tenantId, repositoryId, 17);
+    const headSha = '8'.repeat(40);
+    const snapshotId = await commitSnapshot(tenantId, repositoryId, pullRequestId, headSha);
+    const runId = await reviewRun(tenantId, repositoryId, pullRequestId, snapshotId, headSha);
+    const agent = await agentManifest('lifecycle-integrity-agent');
+    const configuration = await agentConfiguration(tenantId, repositoryId, agent, 1, 'deep');
+    const runAgent = await reviewRunAgent(tenantId, runId, agent, configuration, 'review');
+
+    const createFinding = async (fingerprint: string): Promise<string> => {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const finding = await client.query<{ id: string }>(
+          `INSERT INTO "${schema}".findings
+             (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+              title, body, severity, evidence_level, confidence, file_path, line, head_sha)
+           VALUES ($1, $2, $3, $4, $5, 'Lifecycle finding',
+                   'Finding used for lifecycle integrity.', 'high',
+                   'test_reproduced', 0.9, 'src/lifecycle.ts', 1, $6)
+           RETURNING id`,
+          [tenantId, runId, runAgent, agent, fingerprint, headSha],
+        );
+        const id = finding.rows[0]?.id ?? '';
+        await client.query(
+          `INSERT INTO "${schema}".finding_evidence
+             (tenant_id, finding_id, source, evidence_level, evidence_tier, summary)
+           VALUES ($1, $2, 'test', 'test_reproduced', 1, 'A test reproduced it.')`,
+          [tenantId, id],
+        );
+        await client.query('COMMIT');
+        return id;
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    };
+
+    const findingId = await createFinding('lifecycle-integrity-main');
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at)
+         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
+                 '2026-11-03T13:00:00Z')`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toThrow('has no detected event');
+
+    await pool.query(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+          occurred_at)
+       VALUES ($1, $2, 'detected', 'detected', 'agent', 'dataguard',
+               '2026-11-03T13:00:00Z')`,
+      [tenantId, findingId],
+    );
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at)
+         VALUES ($1, $2, 'detected', 'detected', 'agent', 'dataguard',
+                 '2026-11-03T13:00:00Z')`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at)
+         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
+                 '2026-11-03T12:59:00Z')`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toThrow('before the previous event');
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, from_lifecycle_state, to_lifecycle_state,
+            actor_type, actor_id, occurred_at)
+         VALUES ($1, $2, 'verification_started', 'verification', 'verification', 'agent',
+                 'dataguard', '2026-11-03T13:00:30Z')`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toThrow('does not match current state');
+
+    await pool.query(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+          occurred_at)
+       VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
+               '2026-11-03T13:01:00Z')`,
+      [tenantId, findingId],
+    );
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, from_status, to_status, from_lifecycle_state,
+            actor_type, actor_id)
+         VALUES ($1, $2, 'opened', 'open', 'open', 'detected', 'system', 'system')`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, from_status, to_status, actor_type, actor_id)
+         VALUES ($1, $2, 'published', 'open', 'open', 'system', 'system')`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    const rejectedId = await createFinding('lifecycle-integrity-rejected');
+    const rejectedEvents = [
+      ['detected', 'detected', null, '14:00'],
+      ['verification_started', 'verification', null, '14:01'],
+      ['rejected', 'rejected', null, '14:02'],
+      ['resolved', 'resolved', null, '14:03'],
+    ] as const;
+    for (const [eventType, toState, fromState, time] of rejectedEvents) {
+      await pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, from_lifecycle_state, to_lifecycle_state,
+            actor_type, actor_id, occurred_at)
+         VALUES ($1, $2, $3, $4, $5, 'agent', 'dataguard', $6)`,
+        [tenantId, rejectedId, eventType, fromState, toState, `2026-11-03T${time}:00Z`],
+      );
+    }
+    const rejectedState = await pool.query<{ lifecycle_state: string }>(
+      `SELECT lifecycle_state FROM "${schema}".findings WHERE id = $1`,
+      [rejectedId],
+    );
+    expect(rejectedState.rows[0]?.lifecycle_state).toBe('resolved');
+
+    const disputedId = await createFinding('lifecycle-integrity-disputed');
+    const disputedEvents = [
+      ['detected', 'detected', '15:00'],
+      ['verification_started', 'verification', '15:01'],
+      ['disputed', 'disputed', '15:02'],
+      ['resolved', 'resolved', '15:03'],
+    ] as const;
+    for (const [eventType, toState, time] of disputedEvents) {
+      await pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at)
+         VALUES ($1, $2, $3, $4, 'agent', 'dataguard', $5)`,
+        [tenantId, disputedId, eventType, toState, `2026-11-03T${time}:00Z`],
+      );
+    }
+    const disputedState = await pool.query<{ lifecycle_state: string }>(
+      `SELECT lifecycle_state FROM "${schema}".findings WHERE id = $1`,
+      [disputedId],
+    );
+    expect(disputedState.rows[0]?.lifecycle_state).toBe('resolved');
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at)
+         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
+                 '2026-11-03T13:05:00Z')`,
+        [otherTenantId, findingId],
+      ),
+    ).rejects.toThrow(/does not exist for tenant/);
+  }, 20000);
 
   it('applies nothing on a second run', async () => {
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });
