@@ -48,6 +48,22 @@ export {
   type VoteSummary,
   type AgentDecision,
 } from './decision.js';
+export {
+  WorkflowStateSchema,
+  SpecialistResultStatusSchema,
+  SpecialistResultSchema,
+  WorkflowStateInputSchema,
+  SpecialistResultDecisionSchema,
+  WorkflowStateDecisionSchema,
+  deriveWorkflowState,
+  type WorkflowState,
+  type SpecialistResultStatus,
+  type SpecialistResult,
+  type SpecialistResultInput,
+  type WorkflowStateInput,
+  type SpecialistResultDecision,
+  type WorkflowStateDecision,
+} from './workflow-state.js';
 export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
 export {
   DEFAULT_BLOCKING_POLICY,

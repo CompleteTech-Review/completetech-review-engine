@@ -7,6 +7,8 @@ import {
   MandatoryToolSchema,
   ModelVoteSchema,
   PolicyLayerSchema,
+  SpecialistResultSchema,
+  deriveWorkflowState,
   resolvePolicy,
 } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
@@ -27,6 +29,8 @@ const ReviewInputSchema = z
     policyLayers: z.array(PolicyLayerSchema).optional(),
     mandatoryTools: z.array(MandatoryToolSchema).optional(),
     votes: z.array(ModelVoteSchema).optional(),
+    specialists: z.array(SpecialistResultSchema).optional(),
+    humanReviewRequested: z.boolean().optional(),
   })
   .strict();
 
@@ -70,6 +74,12 @@ export async function runMockReview(
     votes: parsed.votes,
     policy: policy.values,
   });
+  const workflowState = deriveWorkflowState({
+    decision,
+    specialists: parsed.specialists,
+    requiredSpecialists: policy.values.mandatoryAgents,
+    humanReviewRequested: parsed.humanReviewRequested ?? false,
+  });
 
   return {
     runId: buildRunId(parsed),
@@ -92,5 +102,6 @@ export async function runMockReview(
       mandatoryTools: decision.mandatoryTools,
       voteSummary: decision.voteSummary,
     },
+    workflowState,
   };
 }

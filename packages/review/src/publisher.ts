@@ -119,9 +119,7 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
     `Run: \`${result.runId}\` · agent \`${result.execution.agent.key}@${result.execution.agent.version}\``,
     `Policy: ${result.policy.layers.map((layer) => `${layer.scope}@${layer.version}`).join(' → ') || 'default'}`,
     '',
-    result.decision.blocking
-      ? '**Decision: blocking findings found.**'
-      : '**Decision: no blocking findings.**',
+    `**Workflow state: ${result.workflowState.state}.**`,
     '',
     `Inline comments: ${budgeted.inline.length}; summary-only: ${budgeted.summary.length}.`,
     '',
@@ -167,9 +165,9 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
 export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
   const budgeted = applyNoiseBudget(result);
   const body = renderReviewBody(result, budgeted);
-  const conclusion = result.decision.blocking ? 'failure' : 'success';
-  const summary = result.decision.blocking
-    ? `${result.findings.length} finding(s); blocking decision on ${result.headSha}`
+  const conclusion = result.workflowState.blocking ? 'failure' : 'success';
+  const summary = result.workflowState.blocking
+    ? `${result.findings.length} finding(s); workflow state ${result.workflowState.state} on ${result.headSha}`
     : `No blocking findings on ${result.headSha}`;
 
   return {
