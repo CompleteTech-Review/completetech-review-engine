@@ -225,4 +225,25 @@ describe('agent decision policy function', () => {
     expect(decision.reasons.join(' ')).toContain('tests');
     expect(decision.reasons.join(' ')).toContain('blocking policy');
   });
+
+  it('orders findings by codepoint rather than locale', () => {
+    const upper = { ...baseFinding, id: 'Z', fingerprint: 'Z' };
+    const lower = { ...baseFinding, id: 'a', fingerprint: 'a' };
+    const decision = computeAgentDecision({ findings: [lower, upper] });
+    expect(decision.findingEvaluations.map((evaluation) => evaluation.findingId)).toEqual([
+      'Z',
+      'a',
+    ]);
+  });
+
+  it('records an abstain-only vote summary', () => {
+    const decision = computeAgentDecision({
+      findings: [baseFinding],
+      votes: [{ agentId: 'verifier', findingId: 'f1', vote: 'abstain' }],
+    });
+    expect(decision.voteSummary).toEqual({ agree: 0, disagree: 0, abstain: 1, total: 1 });
+    expect(decision.voteSummaries).toEqual([
+      { findingId: 'f1', agree: 0, disagree: 0, abstain: 1, total: 1 },
+    ]);
+  });
 });

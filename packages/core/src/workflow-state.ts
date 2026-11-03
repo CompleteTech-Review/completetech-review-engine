@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AgentDecisionSchema } from './decision.js';
+import { compareCodepoints } from './ordering.js';
 
 /**
  * Product-level workflow outcome shown to the developer. These states are distinct
@@ -106,7 +107,7 @@ export function deriveWorkflowState(input: unknown): WorkflowStateDecision {
     supplied.delete(agentId);
   }
   specialists.push(...supplied.values());
-  specialists.sort((left, right) => left.agentId.localeCompare(right.agentId));
+  specialists.sort((left, right) => compareCodepoints(left.agentId, right.agentId));
 
   const specialistResults: SpecialistResultDecision[] = specialists.map((specialist) => {
     const satisfied = specialist.status === 'completed';
