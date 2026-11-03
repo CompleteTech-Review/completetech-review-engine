@@ -9,6 +9,7 @@ export {
   MAX_REVIEW_BODY_LENGTH,
   ReviewBodyTooLargeError,
   applyNoiseBudget,
+  assertReviewBodyWithinLimit,
   composeConsolidatedReview,
   renderDryRunPayload,
   storeDryRunPayload,

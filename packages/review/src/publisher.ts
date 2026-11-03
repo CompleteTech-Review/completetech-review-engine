@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   EVIDENCE_RANK,
+  MAX_PUBLISHED_TEXT_LIMIT,
   applyPublicationSignal,
   mapWorkflowStateToCheck,
   sanitizePublishedText,
@@ -22,8 +23,11 @@ import type { MockReviewResult } from './types.js';
 
 const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, blocker: 4 } as const;
 
-/** The database `github_publications.body` bound for the whole composed review. */
-export const MAX_REVIEW_BODY_LENGTH = 65535;
+/**
+ * The database `github_publications.body` bound for the whole composed review.
+ * Reuses the publication sanitizer's maximum so the two limits cannot drift.
+ */
+export const MAX_REVIEW_BODY_LENGTH = MAX_PUBLISHED_TEXT_LIMIT;
 
 export class ReviewBodyTooLargeError extends Error {
   constructor(
@@ -32,6 +36,20 @@ export class ReviewBodyTooLargeError extends Error {
   ) {
     super(`composed review body is ${length} characters, above the ${limit}-character limit`);
     this.name = 'ReviewBodyTooLargeError';
+  }
+}
+
+/**
+ * Assert a composed review body fits the publication bound.
+ *
+ * The bound counts Unicode code points, matching PostgreSQL `char_length` on UTF-8,
+ * so a non-BMP character counts once even though it uses two UTF-16 code units.
+ * Exported so a live publisher can reuse the same check rather than reimplementing it.
+ */
+export function assertReviewBodyWithinLimit(body: string): void {
+  const length = body.length <= MAX_REVIEW_BODY_LENGTH ? body.length : Array.from(body).length;
+  if (length > MAX_REVIEW_BODY_LENGTH) {
+    throw new ReviewBodyTooLargeError(length, MAX_REVIEW_BODY_LENGTH);
   }
 }
 
@@ -294,10 +312,7 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
 export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
   const budgeted = applyNoiseBudget(result);
   const body = renderReviewBody(result, budgeted);
-  const bodyLength = body.length <= MAX_REVIEW_BODY_LENGTH ? body.length : Array.from(body).length;
-  if (bodyLength > MAX_REVIEW_BODY_LENGTH) {
-    throw new ReviewBodyTooLargeError(bodyLength, MAX_REVIEW_BODY_LENGTH);
-  }
+  assertReviewBodyWithinLimit(body);
   const mandatoryAgentAffected =
     result.workflowState.specialistResults.some(
       (specialist) => specialist.required && specialist.status !== 'completed',
