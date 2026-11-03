@@ -64,6 +64,21 @@ export {
   type SpecialistResultDecision,
   type WorkflowStateDecision,
 } from './workflow-state.js';
+export {
+  ReviewFailureModeSchema,
+  EffectiveFailureModeSchema,
+  ReviewEventSchema,
+  CheckConclusionSchema,
+  WorkflowStateMappingInputSchema,
+  WorkflowStateMappingSchema,
+  mapWorkflowStateToCheck,
+  type ReviewFailureMode,
+  type EffectiveFailureMode,
+  type ReviewEvent,
+  type CheckConclusion,
+  type WorkflowStateMappingInput,
+  type WorkflowStateMapping,
+} from './state-mapping.js';
 export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
 export {
   DEFAULT_BLOCKING_POLICY,

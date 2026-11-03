@@ -259,7 +259,7 @@ describe('publisher dry run', () => {
     expect(payload.dryRun).toBe(true);
     expect(payload.writes).toEqual([]);
     expect(payload.headSha).toBe(result.headSha);
-    expect(payload.review.event).toBe('COMMENT');
+    expect(payload.review.event).toBe('REQUEST_CHANGES');
     expect(payload.review.commit_id).toBe(result.headSha);
     expect(payload.check.head_sha).toBe(result.headSha);
     expect(payload.check.conclusion).toBe('failure');
@@ -286,7 +286,7 @@ describe('publisher dry run', () => {
     );
     expect(human.decision.blocking).toBe(false);
     expect(human.workflowState.state).toBe('human_review');
-    expect(renderDryRunPayload(human).check.conclusion).toBe('failure');
+    expect(renderDryRunPayload(human).check.conclusion).toBe('action_required');
 
     const incomplete = await runMockReview(
       input({
@@ -296,7 +296,60 @@ describe('publisher dry run', () => {
     );
     expect(incomplete.decision.blocking).toBe(false);
     expect(incomplete.workflowState.state).toBe('incomplete');
-    expect(renderDryRunPayload(incomplete).check.conclusion).toBe('failure');
+    expect(renderDryRunPayload(incomplete).check.conclusion).toBe('action_required');
+  });
+
+  it('maps approved and approved-with-notes to the right review events', async () => {
+    const approved = await runMockReview(
+      input({ files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }] }),
+    );
+    expect(approved.workflowState.state).toBe('approved');
+    expect(renderDryRunPayload(approved).review.event).toBe('APPROVE');
+    expect(renderDryRunPayload(approved).check.conclusion).toBe('success');
+
+    const notes = await runMockReview(
+      input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
+    );
+    expect(notes.workflowState.state).toBe('approved_with_notes');
+    expect(renderDryRunPayload(notes).review.event).toBe('COMMENT');
+    expect(renderDryRunPayload(notes).check.conclusion).toBe('success');
+  });
+
+  it('honours fail_open and fail_closed_for_mandatory for incomplete work', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const failOpen = await runMockReview(
+      input({
+        files,
+        specialists: [{ agentId: 'security', status: 'missing' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(failOpen.workflowState.state).toBe('incomplete');
+    expect(renderDryRunPayload(failOpen).check.conclusion).toBe('success');
+    expect(renderDryRunPayload(failOpen).review.event).toBe('COMMENT');
+
+    const mandatoryClosed = await runMockReview(
+      input({
+        files,
+        specialists: [{ agentId: 'security', status: 'missing' }],
+        failureMode: 'fail_closed_for_mandatory',
+      }),
+    );
+    expect(mandatoryClosed.workflowState.state).toBe('incomplete');
+    expect(renderDryRunPayload(mandatoryClosed).check.conclusion).toBe('action_required');
+  });
+
+  it('maps a dispute to human-actionable output', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const baseline = await runMockReview(input({ files }));
+    const findingId = baseline.findings[0]?.id ?? '';
+    const disputed = await runMockReview(
+      input({ files, votes: [{ agentId: 'verifier', findingId, vote: 'disagree' }] }),
+    );
+    expect(disputed.workflowState.state).toBe('disputed');
+    const payload = renderDryRunPayload(disputed);
+    expect(payload.review.event).toBe('COMMENT');
+    expect(payload.check.conclusion).toBe('action_required');
   });
 
   it('stores the payload under the head SHA without writing to GitHub', async () => {
