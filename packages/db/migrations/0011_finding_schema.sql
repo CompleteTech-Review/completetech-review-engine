@@ -4,10 +4,23 @@
 -- level that do not correspond cannot be stored. Votes, evidence, resolution events
 -- and consensus revisions are append-only: a disagreement remains inspectable after
 -- the final decision and a later consensus is a new revision rather than a rewrite.
+--
+-- Append-only history uses ON DELETE RESTRICT rather than CASCADE. A finding with
+-- evidence, a vote, a resolution event or a consensus decision is retained; hard
+-- tenant deletion needs a separate retention/purge path, which is not part of this
+-- migration.
+
+-- Composite keys used by the finding and vote foreign keys below.
+ALTER TABLE review_runs
+  ADD CONSTRAINT review_runs_id_head_sha_tenant_key UNIQUE (id, head_sha, tenant_id);
+
+ALTER TABLE review_run_agents
+  ADD CONSTRAINT review_run_agents_id_manifest_tenant_key
+  UNIQUE (id, agent_manifest_id, tenant_id);
 
 CREATE TABLE findings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE RESTRICT,
   review_run_id uuid NOT NULL,
   agent_manifest_id uuid NOT NULL REFERENCES agent_manifests (id) ON DELETE RESTRICT,
   fingerprint text NOT NULL CHECK (length(fingerprint) > 0),
@@ -36,13 +49,13 @@ CREATE TABLE findings (
   UNIQUE (tenant_id, review_run_id, fingerprint),
   UNIQUE (id, tenant_id),
   UNIQUE (id, review_run_id, tenant_id),
-  FOREIGN KEY (review_run_id, tenant_id)
-    REFERENCES review_runs (id, tenant_id) ON DELETE CASCADE
+  FOREIGN KEY (review_run_id, head_sha, tenant_id)
+    REFERENCES review_runs (id, head_sha, tenant_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE finding_evidence (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE RESTRICT,
   finding_id uuid NOT NULL,
   source text NOT NULL CHECK (source IN ('model', 'static_tool', 'test', 'runtime')),
   evidence_level text NOT NULL
@@ -60,7 +73,7 @@ CREATE TABLE finding_evidence (
   observed_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (id, tenant_id),
   FOREIGN KEY (finding_id, tenant_id)
-    REFERENCES findings (id, tenant_id) ON DELETE CASCADE,
+    REFERENCES findings (id, tenant_id) ON DELETE RESTRICT,
   CHECK (
     (source = 'model' AND evidence_level = 'model_inferred')
     OR (source = 'static_tool' AND evidence_level = 'static_tool')
@@ -71,9 +84,11 @@ CREATE TABLE finding_evidence (
 
 CREATE TABLE finding_votes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE RESTRICT,
   finding_id uuid NOT NULL,
+  review_run_agent_id uuid NOT NULL,
   agent_manifest_id uuid NOT NULL REFERENCES agent_manifests (id) ON DELETE RESTRICT,
+  model_invocation_id uuid,
   idempotency_key text NOT NULL CHECK (length(idempotency_key) > 0),
   vote text NOT NULL CHECK (vote IN ('agree', 'disagree', 'abstain')),
   severity text NOT NULL
@@ -91,15 +106,19 @@ CREATE TABLE finding_votes (
   rationale text NOT NULL CHECK (length(rationale) > 0),
   details jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, idempotency_key),
+  UNIQUE (tenant_id, finding_id, idempotency_key),
   UNIQUE (id, tenant_id),
   FOREIGN KEY (finding_id, tenant_id)
-    REFERENCES findings (id, tenant_id) ON DELETE CASCADE
+    REFERENCES findings (id, tenant_id) ON DELETE RESTRICT,
+  FOREIGN KEY (review_run_agent_id, agent_manifest_id, tenant_id)
+    REFERENCES review_run_agents (id, agent_manifest_id, tenant_id) ON DELETE RESTRICT,
+  FOREIGN KEY (model_invocation_id, tenant_id)
+    REFERENCES model_invocations (id, tenant_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE resolution_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE RESTRICT,
   finding_id uuid NOT NULL,
   event_type text NOT NULL
     CHECK (
@@ -132,13 +151,13 @@ CREATE TABLE resolution_events (
   occurred_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (id, tenant_id),
   FOREIGN KEY (finding_id, tenant_id)
-    REFERENCES findings (id, tenant_id) ON DELETE CASCADE,
+    REFERENCES findings (id, tenant_id) ON DELETE RESTRICT,
   CHECK (from_status IS NOT NULL OR to_status IS NOT NULL)
 );
 
 CREATE TABLE consensus_decisions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE RESTRICT,
   finding_id uuid NOT NULL,
   review_run_id uuid NOT NULL,
   revision integer NOT NULL DEFAULT 1 CHECK (revision > 0),
@@ -165,14 +184,14 @@ CREATE TABLE consensus_decisions (
   UNIQUE (tenant_id, finding_id, revision),
   UNIQUE (id, tenant_id),
   FOREIGN KEY (finding_id, review_run_id, tenant_id)
-    REFERENCES findings (id, review_run_id, tenant_id) ON DELETE CASCADE,
+    REFERENCES findings (id, review_run_id, tenant_id) ON DELETE RESTRICT,
   FOREIGN KEY (review_run_id, tenant_id)
-    REFERENCES review_runs (id, tenant_id) ON DELETE CASCADE
+    REFERENCES review_runs (id, tenant_id) ON DELETE RESTRICT
 );
 
 -- A finding's stable identity is frozen. Status, severity, evidence and confidence may
 -- be revised as new evidence or a consensus decision arrives; the run, owning agent,
--- fingerprint, location and reviewed SHA may not.
+-- fingerprint, location, reviewed SHA and creation time may not.
 CREATE OR REPLACE FUNCTION prevent_finding_identity_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -185,7 +204,8 @@ BEGIN
      OR NEW.fingerprint IS DISTINCT FROM OLD.fingerprint
      OR NEW.file_path IS DISTINCT FROM OLD.file_path
      OR NEW.line IS DISTINCT FROM OLD.line
-     OR NEW.head_sha IS DISTINCT FROM OLD.head_sha THEN
+     OR NEW.head_sha IS DISTINCT FROM OLD.head_sha
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
     RAISE EXCEPTION 'finding % identity is immutable', OLD.id;
   END IF;
   RETURN NEW;
@@ -196,6 +216,52 @@ CREATE TRIGGER findings_identity_immutable
   BEFORE UPDATE ON findings
   FOR EACH ROW
   EXECUTE FUNCTION prevent_finding_identity_mutation();
+
+CREATE OR REPLACE FUNCTION touch_finding_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER findings_touch_updated_at
+  BEFORE UPDATE ON findings
+  FOR EACH ROW
+  EXECUTE FUNCTION touch_finding_updated_at();
+
+-- The finding's evidence level must have at least one matching evidence record by
+-- the time the transaction commits. The constraint is deferred so a finding and its
+-- evidence can be written together.
+CREATE OR REPLACE FUNCTION require_finding_evidence()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  has_evidence boolean;
+BEGIN
+  EXECUTE format(
+    'SELECT EXISTS (
+       SELECT 1 FROM %I.finding_evidence
+       WHERE tenant_id = $1 AND finding_id = $2 AND evidence_level = $3
+     )',
+    TG_TABLE_SCHEMA
+  ) INTO has_evidence USING NEW.tenant_id, NEW.id, NEW.evidence_level;
+
+  IF NOT has_evidence THEN
+    RAISE EXCEPTION 'finding % requires evidence at level %', NEW.id, NEW.evidence_level;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER findings_require_matching_evidence
+  AFTER INSERT OR UPDATE OF evidence_level ON findings
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW
+  EXECUTE FUNCTION require_finding_evidence();
 
 CREATE OR REPLACE FUNCTION prevent_finding_evidence_mutation()
 RETURNS trigger
@@ -277,9 +343,72 @@ CREATE TRIGGER consensus_decisions_prevent_truncate
   FOR EACH STATEMENT
   EXECUTE FUNCTION prevent_consensus_decision_mutation();
 
--- A manifest referenced by a finding is as immutable as one referenced by a run,
--- configuration or fusion group. 0005 keeps its original definition; replacing the
--- function here extends the reference check without editing the applied migration.
+-- A consensus revision is assigned monotonically per finding. The advisory lock keeps
+-- two concurrent writers from choosing the same revision; the unique constraint is the
+-- final guard.
+CREATE OR REPLACE FUNCTION assign_consensus_revision()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  next_revision integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.finding_id::text, 0));
+  EXECUTE format(
+    'SELECT COALESCE(MAX(revision), 0) + 1
+       FROM %I.consensus_decisions
+      WHERE tenant_id = $1 AND finding_id = $2',
+    TG_TABLE_SCHEMA
+  ) INTO next_revision USING NEW.tenant_id, NEW.finding_id;
+  NEW.revision := next_revision;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER consensus_decisions_revision
+  BEFORE INSERT ON consensus_decisions
+  FOR EACH ROW
+  EXECUTE FUNCTION assign_consensus_revision();
+
+-- The stored vote counts are a snapshot of the append-only votes for the finding.
+-- They cannot claim support that is not in finding_votes.
+CREATE OR REPLACE FUNCTION validate_consensus_vote_counts()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  actual_for integer;
+  actual_against integer;
+  actual_abstain integer;
+BEGIN
+  EXECUTE format(
+    'SELECT
+       count(*) FILTER (WHERE vote = ''agree''),
+       count(*) FILTER (WHERE vote = ''disagree''),
+       count(*) FILTER (WHERE vote = ''abstain'')
+     FROM %I.finding_votes
+     WHERE tenant_id = $1 AND finding_id = $2',
+    TG_TABLE_SCHEMA
+  ) INTO actual_for, actual_against, actual_abstain
+    USING NEW.tenant_id, NEW.finding_id;
+
+  IF NEW.votes_for <> actual_for
+     OR NEW.votes_against <> actual_against
+     OR NEW.votes_abstain <> actual_abstain THEN
+    RAISE EXCEPTION 'consensus vote counts do not match stored votes';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER consensus_decisions_validate_votes
+  BEFORE INSERT ON consensus_decisions
+  FOR EACH ROW
+  EXECUTE FUNCTION validate_consensus_vote_counts();
+
+-- A manifest referenced by a finding or vote is as immutable as one referenced by a
+-- run, configuration or fusion group. 0005 keeps its original definition; replacing
+-- the function here extends the reference check without editing the applied migration.
 CREATE OR REPLACE FUNCTION prevent_referenced_agent_manifest_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -296,7 +425,10 @@ BEGIN
        SELECT 1 FROM %I.fusion_group_members WHERE agent_manifest_id = $1
        UNION ALL
        SELECT 1 FROM %I.findings WHERE agent_manifest_id = $1
+       UNION ALL
+       SELECT 1 FROM %I.finding_votes WHERE agent_manifest_id = $1
      )',
+    TG_TABLE_SCHEMA,
     TG_TABLE_SCHEMA,
     TG_TABLE_SCHEMA,
     TG_TABLE_SCHEMA,
@@ -319,12 +451,18 @@ CREATE INDEX findings_tenant_run_status_idx
   ON findings (tenant_id, review_run_id, status);
 CREATE INDEX findings_tenant_agent_idx
   ON findings (tenant_id, agent_manifest_id);
+CREATE INDEX findings_agent_manifest_idx
+  ON findings (agent_manifest_id);
 CREATE INDEX finding_evidence_tenant_finding_idx
   ON finding_evidence (tenant_id, finding_id, observed_at);
 CREATE INDEX finding_votes_tenant_finding_idx
   ON finding_votes (tenant_id, finding_id, created_at);
 CREATE INDEX finding_votes_tenant_agent_idx
   ON finding_votes (tenant_id, agent_manifest_id);
+CREATE INDEX finding_votes_agent_manifest_idx
+  ON finding_votes (agent_manifest_id);
+CREATE INDEX finding_votes_run_agent_idx
+  ON finding_votes (review_run_agent_id);
 CREATE INDEX resolution_events_tenant_finding_idx
   ON resolution_events (tenant_id, finding_id, occurred_at);
 CREATE INDEX consensus_decisions_tenant_finding_idx
