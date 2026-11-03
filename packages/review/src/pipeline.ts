@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { DEFAULT_POLICY, evaluateBlocking, FindingSchema, resolvePolicy } from '@ctr/core';
+import { DEFAULT_POLICY, computeAgentDecision, FindingSchema, resolvePolicy } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
 import { MockModelGateway } from './mock-gateway.js';
 import type { MockReviewResult, ReviewInput } from './types.js';
@@ -37,10 +37,12 @@ export async function runMockReview(
     input.policyLayers ?? [{ scope: 'platform', version: 'builtin-1', values: DEFAULT_POLICY }],
   );
   const findings = response.findings.map((finding) => FindingSchema.parse(finding));
-  const evaluations = findings.map((finding) => ({
-    findingId: finding.id,
-    ...evaluateBlocking(finding, policy.values),
-  }));
+  const decision = computeAgentDecision({
+    findings,
+    mandatoryTools: input.mandatoryTools ?? [],
+    votes: input.votes ?? [],
+    policy: policy.values,
+  });
 
   return {
     runId: buildRunId(input),
@@ -56,11 +58,12 @@ export async function runMockReview(
     findings,
     policy,
     decision: {
-      blocking: evaluations.some((evaluation) => evaluation.blocking),
-      reasons: evaluations
-        .filter((evaluation) => evaluation.blocking)
-        .map((evaluation) => evaluation.reason),
-      evaluations,
+      outcome: decision.outcome,
+      blocking: decision.blocking,
+      reasons: decision.reasons,
+      evaluations: decision.findingEvaluations,
+      mandatoryTools: decision.mandatoryTools,
+      voteSummary: decision.voteSummary,
     },
   };
 }

@@ -28,6 +28,26 @@ export {
   type EvidenceRecord,
   type EvidenceAssignmentRule,
 } from './evidence.js';
+export {
+  MandatoryToolStatusSchema,
+  MandatoryToolSchema,
+  ModelVoteSchema,
+  AgentDecisionInputSchema,
+  FindingDecisionSchema,
+  MandatoryToolDecisionSchema,
+  VoteSummarySchema,
+  AgentDecisionSchema,
+  computeAgentDecision,
+  type MandatoryToolStatus,
+  type MandatoryTool,
+  type MandatoryToolInput,
+  type ModelVote,
+  type AgentDecisionInput,
+  type FindingDecision,
+  type MandatoryToolDecision,
+  type VoteSummary,
+  type AgentDecision,
+} from './decision.js';
 export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
 export {
   DEFAULT_BLOCKING_POLICY,
