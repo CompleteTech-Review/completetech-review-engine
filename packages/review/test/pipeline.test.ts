@@ -133,4 +133,33 @@ describe('publisher dry run', () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+
+  it('applies the inline budget and sends lower findings to the summary', async () => {
+    const result = await runMockReview(
+      input({
+        policyLayers: [{ scope: 'request', version: 'req-1', values: { maxInlineComments: 1 } }],
+      }),
+    );
+    const payload = renderDryRunPayload(result);
+
+    expect(payload.noiseBudget.maxInlineComments).toBe(1);
+    expect(payload.review.comments).toHaveLength(1);
+    expect(payload.review.comments[0]?.path).toBe('src/eval.ts');
+    expect(payload.review.comments[0]?.body).toContain('tool_verified');
+    expect(payload.noiseBudget.summaryFindingIds).toHaveLength(result.findings.length - 1);
+    expect(payload.check.output.text).toContain('Summary-only findings');
+  });
+
+  it('allows a zero inline-comment budget while keeping every finding in the summary', async () => {
+    const result = await runMockReview(
+      input({
+        policyLayers: [{ scope: 'request', version: 'req-0', values: { maxInlineComments: 0 } }],
+      }),
+    );
+    const payload = renderDryRunPayload(result);
+
+    expect(payload.review.comments).toEqual([]);
+    expect(payload.noiseBudget.inlineFindingIds).toEqual([]);
+    expect(payload.noiseBudget.summaryFindingIds).toHaveLength(result.findings.length);
+  });
 });
