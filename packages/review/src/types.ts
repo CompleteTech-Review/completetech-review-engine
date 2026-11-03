@@ -1,0 +1,45 @@
+import type { Finding } from '@ctr/core';
+
+export interface ReviewFile {
+  readonly path: string;
+  readonly content: string;
+}
+
+export interface ReviewInput {
+  readonly tenantId: string;
+  readonly repository: string;
+  readonly pullRequestNumber: number;
+  readonly headSha: string;
+  readonly files: readonly ReviewFile[];
+}
+
+export interface FindingEvaluation {
+  readonly findingId: string;
+  readonly blocking: boolean;
+  readonly reason: string;
+}
+
+export interface MockReviewResult {
+  readonly runId: string;
+  readonly tenantId: string;
+  readonly repository: string;
+  readonly pullRequestNumber: number;
+  readonly headSha: string;
+  readonly execution: {
+    readonly status: 'completed';
+    readonly agent: {
+      readonly key: string;
+      readonly version: string;
+    };
+    readonly usage: {
+      readonly inputTokens: number;
+      readonly outputTokens: number;
+    };
+  };
+  readonly findings: readonly Finding[];
+  readonly decision: {
+    readonly blocking: boolean;
+    readonly reasons: readonly string[];
+    readonly evaluations: readonly FindingEvaluation[];
+  };
+}

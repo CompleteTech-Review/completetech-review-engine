@@ -1,0 +1,112 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  MOCK_AGENT,
+  renderDryRunPayload,
+  runMockReview,
+  storeDryRunPayload,
+  type ReviewInput,
+} from '../src/index.js';
+
+const headSha = 'a'.repeat(40);
+
+function input(overrides: Partial<ReviewInput> = {}): ReviewInput {
+  return {
+    tenantId: 'tenant-1',
+    repository: 'CompleteTech-Review/sandbox',
+    pullRequestNumber: 7,
+    headSha,
+    files: [
+      { path: 'src/eval.ts', content: 'export const run = (value: string) => eval(value);\n' },
+      { path: 'src/index.ts', content: 'export const answer = 42;\n' },
+    ],
+    ...overrides,
+  };
+}
+
+describe('mock review pipeline', () => {
+  it('produces deterministic findings and a stable run id', async () => {
+    const first = await runMockReview(input());
+    const second = await runMockReview(input());
+
+    expect(first.runId).toBe(second.runId);
+    expect(first.findings).toEqual(second.findings);
+    expect(first.decision).toEqual(second.decision);
+    expect(first.runId).toHaveLength(32);
+  });
+
+  it('records execution status separately from the blocking decision', async () => {
+    const result = await runMockReview(input());
+
+    expect(result.execution.status).toBe('completed');
+    expect(result.execution.agent).toEqual({ key: 'mock-reviewer', version: '1.0.0' });
+    expect(result.decision.blocking).toBe(true);
+    expect(result.decision.reasons.length).toBeGreaterThan(0);
+    expect(result.findings.some((finding) => finding.evidenceLevel === 'tool_verified')).toBe(true);
+  });
+
+  it('never blocks on a model-inferred finding under the default policy', async () => {
+    const result = await runMockReview(
+      input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
+    );
+
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]?.evidenceLevel).toBe('model_inferred');
+    expect(result.decision.blocking).toBe(false);
+    expect(result.decision.evaluations[0]?.reason).toContain('evidence');
+  });
+
+  it('rejects a malformed head SHA', async () => {
+    await expect(runMockReview(input({ headSha: 'main' }))).rejects.toThrow('headSha');
+  });
+
+  it('freezes the agent manifest used by the run', () => {
+    expect(Object.isFrozen(MOCK_AGENT)).toBe(true);
+    expect(MOCK_AGENT.version).toBe('1.0.0');
+  });
+});
+
+describe('publisher dry run', () => {
+  it('renders a COMMENT review and an aggregate check bound to the head SHA', async () => {
+    const result = await runMockReview(input());
+    const payload = renderDryRunPayload(result);
+
+    expect(payload.dryRun).toBe(true);
+    expect(payload.writes).toEqual([]);
+    expect(payload.headSha).toBe(result.headSha);
+    expect(payload.review.event).toBe('COMMENT');
+    expect(payload.review.commit_id).toBe(result.headSha);
+    expect(payload.check.head_sha).toBe(result.headSha);
+    expect(payload.check.conclusion).toBe('failure');
+    expect(payload.review.body).toContain(result.runId);
+    expect(payload.review.body).toContain(result.headSha);
+  });
+
+  it('reports success for a non-blocking run', async () => {
+    const result = await runMockReview(
+      input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
+    );
+    const payload = renderDryRunPayload(result);
+
+    expect('decision' in payload).toBe(false);
+    expect(payload.check.conclusion).toBe('success');
+  });
+
+  it('stores the payload under the head SHA without writing to GitHub', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-dry-run-'));
+    try {
+      const result = await runMockReview(input());
+      const payload = renderDryRunPayload(result);
+      const path = storeDryRunPayload(payload, directory);
+
+      expect(path.endsWith(`${result.headSha}.json`)).toBe(true);
+      const stored = JSON.parse(readFileSync(path, 'utf8')) as typeof payload;
+      expect(stored).toEqual(payload);
+      expect(stored.writes).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
