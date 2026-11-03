@@ -30,6 +30,36 @@ A pull request that touches `planning/`, the validator or its tests runs the
 `Planning / Validate planning manifest` check. A cycle or an unknown reference fails
 the check.
 
+## Interim readiness sync (#242)
+
+Until the planning reconciler ships, `sync` recomputes each item's Readiness,
+Readiness Note, Status and the automation-owned `status:*`/`priority:*` mirror
+labels from live GitHub state, and mirrors them onto the Project board. It maps
+items to issues through the `<!-- ctr-key: KEY -->` marker in issue bodies.
+
+```bash
+python3 scripts/ctr_plan.py sync --dry-run   # the default: observe only
+python3 scripts/ctr_plan.py sync --apply     # writes, capped at --max-writes (50)
+```
+
+- Ready window: the current milestone (lowest open M#) and the next one; items
+  with open blocked-by issues are Blocked; `needs:*` labels mean Needs input;
+  unclassified items (no `type:` label) route to Needs triage.
+- Writes only: issue labels (mirror families — other labels survive), the issue
+  milestone, and the Project's Status, Readiness, Readiness Note, Priority and
+  Level fields. Issue bodies, assignees and issue state are never written in v1.
+- Conservative: when a blocker has no live issue, sync reports the item as
+  uncertain and writes nothing for it. When a human set Status to In progress,
+  In review or Done, sync preserves that Status and its mirror label and reports
+  the item; Readiness, the note, priority and level are still recomputed.
+- Project field writes need a token with ProjectsV2 write access. The scheduled
+  workflow uses `GITHUB_TOKEN`; if the board is not writable it records
+  `project_error` and still syncs issue labels and milestones. A token with project
+  scope is required before enabling full Project-field writes.
+- Every run writes `sync-report.json` (git-ignored). The scheduled workflow
+  (`.github/workflows/readiness-sync.yml`) uploads it as an artifact and stays
+  observe-only until the repository variable `READINESS_SYNC_APPLY` is `true`.
+
 ## Change control
 
 - The manifest is versioned. A change that affects items, gates or coverage requires

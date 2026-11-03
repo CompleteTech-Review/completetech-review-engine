@@ -1,0 +1,73 @@
+name: Readiness sync
+
+# Interim readiness sync (#242): recompute Readiness, Readiness Note, Status
+# and the status:*/priority:* mirror labels from live blockers, and mirror them
+# onto the Project board. Until the owner flips the repository variable
+# READINESS_SYNC_APPLY to 'true', scheduled runs are observe-only dry runs.
+# Writes (when enabled) are capped per run and reported; issue state is never
+# written, and nothing outside this repository and its Project is touched.
+
+on:
+  schedule:
+    - cron: '30 5 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Observe only — report drift without writing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: readiness-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Recompute readiness from live blockers
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependency
+        run: python3 -m pip install --disable-pip-version-check pyyaml==6.0.2
+
+      # Exactly one of the next two steps runs: scheduled runs stay observe-only
+      # until READINESS_SYNC_APPLY == 'true'; workflow_dispatch honours dry_run.
+      - name: Sync (dry run)
+        if: >-
+          ${{
+            github.event_name == 'schedule' && vars.READINESS_SYNC_APPLY != 'true' ||
+            github.event_name == 'workflow_dispatch' && inputs.dry_run
+          }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ctr_plan.py sync --dry-run --report sync-report.json
+
+      - name: Sync (apply)
+        if: >-
+          ${{
+            github.event_name == 'schedule' && vars.READINESS_SYNC_APPLY == 'true' ||
+            github.event_name == 'workflow_dispatch' && !inputs.dry_run
+          }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ctr_plan.py sync --apply --report sync-report.json
+
+      - name: Upload sync report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sync-report
+          path: sync-report.json
+          if-no-files-found: warn

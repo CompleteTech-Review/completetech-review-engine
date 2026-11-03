@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from ctr_plan import load_manifest, validate_manifest  # noqa: E402
+from ctr_plan import GitHubClient, load_manifest, validate_manifest  # noqa: E402
 
 DATA = load_manifest(ROOT / "planning" / "manifest.yaml")
 
@@ -174,6 +175,15 @@ class CycleTests(unittest.TestCase):
         self.assertIn("blocked_by graph contains a cycle", joined(validate_manifest(data)))
 
 
+class GitHubClientHeaderTests(unittest.TestCase):
+    def test_json_headers_declare_content_type(self) -> None:
+        client = GitHubClient(token="test-token", org="CompleteTech-Review", repo="repo")
+        headers = client._headers()
+        self.assertEqual(headers["Content-Type"], "application/json")
+        self.assertEqual(headers["Accept"], "application/vnd.github+json")
+        self.assertIn("Authorization", headers)
+
+
 class CommandLineTests(unittest.TestCase):
     def test_cli_returns_nonzero_for_a_cycle(self) -> None:
         data = fresh()
@@ -211,6 +221,707 @@ class CommandLineTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("OK: manifest v1", result.stdout)
+
+
+# ---------------------------------------------------------------------------
+# Interim readiness sync (#242): pure computations plus fake-client runs.
+# No test here touches the network: the client surface is injected.
+# ---------------------------------------------------------------------------
+
+from ctr_plan import (  # noqa: E402
+    GitHubError,
+    STATUS_BACKLOG,
+    STATUS_NEEDS_TRIAGE,
+    STATUS_READY,
+    READINESS_BLOCKED,
+    READINESS_NEEDS_INPUT,
+    READINESS_READY,
+    compute_desired_state,
+    compute_readiness,
+    compute_status,
+    current_milestone_key,
+    desired_labels,
+    desired_note,
+    diff_item,
+    is_unclassified,
+    marker_key,
+    mirror_labels,
+    ready_window,
+    sync_manifest,
+)
+
+
+def sync_item(
+    key="CTR-T01",
+    labels=None,
+    blocked_by=(),
+    milestone="M0",
+    priority="P0",
+    auto_close=False,
+) -> dict:
+    if labels is None:
+        labels = ["type:task", "area:governance", "scope:core", "priority:p0", "status:backlog"]
+    fields = {
+        "Status": "Backlog",
+        "Readiness": "Blocked",
+        "Level": "Task",
+        "Key": key,
+        "Readiness Note": "Blocked by {CTR-T00}",
+    }
+    if priority:
+        fields["Priority"] = priority
+    return {
+        "key": key,
+        "level": "Task",
+        "title": key,
+        "parent": "CTR-F",
+        "issue_type": "Task",
+        "milestone": milestone,
+        "labels": list(labels),
+        "fields": fields,
+        "blocked_by": list(blocked_by),
+        "assign_owner": False,
+        "auto_close_after_verify": auto_close,
+        "traces": [],
+        "acceptance": [],
+        "body": f"<!-- ctr-key: {key} -->",
+    }
+
+
+SYNC_MILESTONE_ROWS = [
+    {"key": "M0", "title": "M0 Foundations"},
+    {"key": "M1", "title": "M1 Vertical slice"},
+    {"key": "M2", "title": "M2 Workflows and models"},
+]
+SYNC_MILESTONES = [
+    {"title": "M0 Foundations", "number": 1, "state": "open"},
+    {"title": "M1 Vertical slice", "number": 2, "state": "open"},
+    {"title": "M2 Workflows and models", "number": 3, "state": "closed"},
+]
+SYNC_TAXONOMY_LABELS = [
+    "type:task",
+    "type:epic",
+    "area:governance",
+    "scope:core",
+    "status:backlog",
+    "status:ready",
+    "status:needs-triage",
+    "status:in-progress",
+    "priority:p0",
+    "priority:p1",
+    "needs:adr",
+    "needs:decision",
+]
+
+
+def sync_manifest_fixture(items: list[dict]) -> dict:
+    return {
+        "manifest": {"name": "Sync fixture", "version": "vtest"},
+        "defaults": {"org": "octo-org", "repo": "octo-repo", "project_title": "Sync Board"},
+        "taxonomy": {
+            "milestones": [dict(row) for row in SYNC_MILESTONE_ROWS],
+            "labels": [{"name": name} for name in SYNC_TAXONOMY_LABELS],
+        },
+        "items": items,
+    }
+
+
+def sync_issue(
+    number: int,
+    key: str,
+    labels: list[str],
+    milestone: str | None = "M0 Foundations",
+    state: str = "open",
+) -> dict:
+    return {
+        "number": number,
+        "node_id": f"I_{number}",
+        "state": state,
+        "title": key,
+        "body": f"<!-- ctr-key: {key} -->\n",
+        "labels": list(labels),
+        "milestone": milestone,
+    }
+
+
+LIVE_FIELDS = {
+    "Status": "Backlog",
+    "Readiness": "Blocked",
+    "Priority": "P0",
+    "Level": "Task",
+    "Readiness Note": "Blocked by {CTR-T00}",
+}
+
+
+def fake_project(items: list[dict] | None = None) -> dict:
+    def select(name: str, *options: str) -> dict:
+        return {
+            "id": f"F_{name}",
+            "name": name,
+            "type": "single_select",
+            "options": [{"id": f"O_{name}_{option}", "name": option} for option in options],
+        }
+
+    return {
+        "id": "PV_board",
+        "number": 7,
+        "title": "Sync Board",
+        "fields": {
+            "Status": select("Status", "Needs triage", "Backlog", "Ready", "In progress"),
+            "Readiness": select("Readiness", "Ready", "Needs input", "Blocked"),
+            "Priority": select("Priority", "P0", "P1", "P2", "P3"),
+            "Level": select("Level", "Program", "Epic", "Feature", "Task"),
+            "Readiness Note": {
+                "id": "F_Readiness Note",
+                "name": "Readiness Note",
+                "type": "text",
+            },
+        },
+        "items": [
+            {"id": f"PI_{item['number']}", "number": item["number"], "fields": dict(item["fields"])}
+            for item in (items or [])
+        ],
+    }
+
+
+class FakeGitHubClient:
+    """In-memory stand-in for GitHubClient.
+
+    Mutations are recorded in `calls` AND applied to the in-memory state, so a
+    second sync run sees a converged world (real idempotency checks).
+    """
+
+    def __init__(self, issues=(), milestones=(), project=None):
+        self.issues: dict[int, dict] = {}
+        for issue in issues:
+            self.issues[issue["number"]] = {
+                "body": None,
+                "milestone": None,
+                **issue,
+                "labels": list(issue.get("labels", [])),
+            }
+        self.milestones = [dict(row) for row in milestones]
+        self.project = fake_project(project) if isinstance(project, list) else project
+        self.calls: list = []
+        self._next_item_id = 1000
+
+    def list_issues(self):
+        self.calls.append("list_issues")
+        return [
+            {
+                "number": number,
+                "node_id": issue["node_id"],
+                "state": issue["state"],
+                "title": issue.get("title"),
+                "body": issue.get("body"),
+                "labels": sorted(issue["labels"]),
+                "milestone": issue["milestone"],
+            }
+            for number, issue in sorted(self.issues.items())
+        ]
+
+    def list_milestones(self):
+        self.calls.append("list_milestones")
+        return [dict(row) for row in self.milestones]
+
+    def get_project(self, number=None, title=None):
+        self.calls.append("get_project")
+        if self.project is None:
+            return None
+        if number is not None and self.project.get("number") != number:
+            return None
+        if number is None and title is not None and self.project.get("title") != title:
+            return None
+        return {
+            "id": self.project["id"],
+            "number": self.project["number"],
+            "title": self.project["title"],
+            "fields": {
+                name: dict(field, options=[dict(o) for o in field.get("options", [])])
+                for name, field in self.project["fields"].items()
+            },
+            "items": [
+                {"id": item["id"], "number": item["number"], "fields": dict(item["fields"])}
+                for item in self.project["items"]
+            ],
+        }
+
+    def update_labels(self, number, labels):
+        self.calls.append(("update_labels", number, tuple(labels)))
+        self.issues[number]["labels"] = list(labels)
+
+    def update_milestone(self, number, milestone_number):
+        self.calls.append(("update_milestone", number, milestone_number))
+        title = next(
+            (row["title"] for row in self.milestones if row["number"] == milestone_number), None
+        )
+        self.issues[number]["milestone"] = title
+
+    def add_project_item(self, project_id, issue_node_id):
+        self.calls.append(("add_project_item", project_id, issue_node_id))
+        self._next_item_id += 1
+        item_id = f"PI_{self._next_item_id}"
+        number = next(
+            n for n, issue in self.issues.items() if issue["node_id"] == issue_node_id
+        )
+        self.project["items"].append({"id": item_id, "number": number, "fields": {}})
+        return item_id
+
+    def set_project_field(self, project_id, item_id, field_id, value):
+        self.calls.append(("set_project_field", item_id, field_id, tuple(sorted(value.items()))))
+        item = next(item for item in self.project["items"] if item["id"] == item_id)
+        field = next(f for f in self.project["fields"].values() if f["id"] == field_id)
+        if field["type"] == "single_select":
+            option = next(o for o in field["options"] if o["id"] == value["singleSelectOptionId"])
+            item["fields"][field["name"]] = option["name"]
+        else:
+            item["fields"][field["name"]] = value["text"]
+
+
+class UnreadableProjectClient(FakeGitHubClient):
+    def get_project(self, number=None, title=None):
+        self.calls.append("get_project")
+        raise GitHubError("graphql call failed: project read forbidden")
+
+
+def standard_client(**overrides) -> FakeGitHubClient:
+    """Two items, both live: the blocker CTR-T00 (open) and CTR-T01 (blocked)."""
+    issues = overrides.pop(
+        "issues",
+        [
+            sync_issue(100, "CTR-T00", ["type:task", "area:governance", "scope:core", "status:backlog"]),
+            sync_issue(
+                101,
+                "CTR-T01",
+                ["type:task", "area:governance", "scope:core", "priority:p0", "status:backlog"],
+            ),
+        ],
+    )
+    project_items = overrides.pop("project_items", [dict(number=101, fields=dict(LIVE_FIELDS))])
+    return FakeGitHubClient(
+        issues=issues,
+        milestones=SYNC_MILESTONES,
+        project=project_items,
+        **overrides,
+    )
+
+
+class ReadyWindowTests(unittest.TestCase):
+    def test_current_milestone_is_the_lowest_open(self) -> None:
+        states = {"M0": "closed", "M1": "open", "M2": "open"}
+        self.assertEqual(current_milestone_key(states), "M1")
+
+    def test_current_milestone_is_none_when_everything_is_closed(self) -> None:
+        self.assertIsNone(current_milestone_key({"M0": "closed", "M1": "closed"}))
+
+    def test_ready_window_covers_the_current_and_next_milestone(self) -> None:
+        states = {key: "open" for key in ("M0", "M1", "M2", "M7")}
+        self.assertEqual(ready_window(states), {"M0", "M1"})
+
+    def test_ready_window_at_the_last_open_milestone_is_just_itself(self) -> None:
+        states = {"M0": "closed", "M1": "open"}
+        self.assertEqual(ready_window(states), {"M1"})
+
+    def test_ready_window_is_empty_without_an_open_milestone(self) -> None:
+        self.assertEqual(ready_window({"M0": "closed"}), set())
+
+
+class ReadinessComputationTests(unittest.TestCase):
+    def test_an_open_blocker_means_blocked_with_a_deterministic_note(self) -> None:
+        item = sync_item(blocked_by=["CTR-T00", "CTR-T09"])
+        readiness, note = compute_readiness(item, {"CTR-T00"})
+        self.assertEqual(readiness, READINESS_BLOCKED)
+        self.assertEqual(note, "Blocked by {CTR-T00}")
+
+    def test_a_closed_blocker_no_longer_blocks(self) -> None:
+        item = sync_item(blocked_by=["CTR-T00"])
+        self.assertEqual(compute_readiness(item, set()), (READINESS_READY, ""))
+
+    def test_needs_labels_mean_needs_input(self) -> None:
+        item = sync_item(labels=["type:task", "needs:adr"])
+        readiness, note = compute_readiness(item, set())
+        self.assertEqual(readiness, READINESS_NEEDS_INPUT)
+        self.assertEqual(note, "Needs input: needs:adr")
+
+    def test_blocked_dominates_needs_input(self) -> None:
+        item = sync_item(labels=["type:task", "needs:adr"], blocked_by=["CTR-T00"])
+        self.assertEqual(compute_readiness(item, {"CTR-T00"})[0], READINESS_BLOCKED)
+
+    def test_unclassified_items_have_no_type_label(self) -> None:
+        self.assertTrue(is_unclassified(sync_item(labels=["area:governance"])))
+        self.assertFalse(is_unclassified(sync_item()))
+
+    def test_unclassified_items_route_to_needs_triage(self) -> None:
+        self.assertEqual(compute_status(READINESS_READY, True, True), STATUS_NEEDS_TRIAGE)
+
+    def test_ready_within_the_window(self) -> None:
+        self.assertEqual(compute_status(READINESS_READY, False, True), STATUS_READY)
+
+    def test_ready_outside_the_window_stays_backlog(self) -> None:
+        self.assertEqual(compute_status(READINESS_READY, False, False), STATUS_BACKLOG)
+
+    def test_blocked_is_never_ready_status(self) -> None:
+        self.assertEqual(compute_status(READINESS_BLOCKED, False, True), STATUS_BACKLOG)
+
+    def test_repository_gate_task_note_is_byte_stable_with_the_manifest(self) -> None:
+        # All 11 blockers of the M0 gate are open: the computed note must equal
+        # the manifest's own Readiness Note so a converged world does not churn.
+        gate = next(item for item in DATA["items"] if item["key"] == "CTR-E01-F08-T01")
+        open_blockers = {b for b in gate["blocked_by"] if isinstance(b, str)}
+        readiness, note = compute_readiness(gate, open_blockers)
+        self.assertEqual(readiness, READINESS_BLOCKED)
+        self.assertEqual(note, gate["fields"]["Readiness Note"])
+
+    def test_repository_taxonomy_window_starts_at_m0(self) -> None:
+        states = {row["key"]: "open" for row in DATA["taxonomy"]["milestones"]}
+        self.assertEqual(current_milestone_key(states), "M0")
+        self.assertEqual(ready_window(states), {"M0", "M1"})
+
+
+class DesiredStateTests(unittest.TestCase):
+    def window(self) -> set[str]:
+        return {"M0", "M1"}
+
+    def titles(self) -> dict[str, str]:
+        return {row["key"]: row["title"] for row in SYNC_MILESTONE_ROWS}
+
+    def test_unblocked_in_window_item_is_ready_and_status_ready(self) -> None:
+        desired = compute_desired_state(sync_item(key="CTR-T00"), {}, self.window(), self.titles())
+        self.assertFalse(desired["uncertain"])
+        self.assertEqual(desired["readiness"], READINESS_READY)
+        self.assertEqual(desired["status"], STATUS_READY)
+        self.assertTrue(desired["in_window"])
+        self.assertEqual(desired["milestone_title"], "M0 Foundations")
+
+    def test_out_of_window_ready_item_is_backlog_status(self) -> None:
+        desired = compute_desired_state(
+            sync_item(key="CTR-T00", milestone="M2"), {}, self.window(), self.titles()
+        )
+        self.assertEqual(desired["readiness"], READINESS_READY)
+        self.assertEqual(desired["status"], STATUS_BACKLOG)
+
+    def test_an_item_without_a_milestone_is_out_of_window(self) -> None:
+        desired = compute_desired_state(
+            sync_item(key="CTR-T00", milestone=None), {}, self.window(), self.titles()
+        )
+        self.assertEqual(desired["status"], STATUS_BACKLOG)
+
+    def test_open_blocker_yields_blocked_desired_state(self) -> None:
+        item = sync_item(key="CTR-T01", blocked_by=["CTR-T00"])
+        desired = compute_desired_state(
+            item, {"CTR-T00": "open"}, self.window(), self.titles()
+        )
+        self.assertEqual(desired["readiness"], READINESS_BLOCKED)
+        self.assertEqual(desired["status"], STATUS_BACKLOG)
+        self.assertEqual(desired["open_blockers"], ["CTR-T00"])
+
+    def test_unknown_blocker_state_is_uncertain(self) -> None:
+        item = sync_item(key="CTR-T01", blocked_by=["CTR-T404"])
+        desired = compute_desired_state(item, {}, self.window(), self.titles())
+        self.assertTrue(desired["uncertain"])
+        self.assertIn("CTR-T404", desired["reason"])
+
+    def test_labels_carry_the_computed_mirrors(self) -> None:
+        item = sync_item(key="CTR-T00", labels=["type:task", "status:backlog", "priority:p1"])
+        desired = compute_desired_state(item, {}, self.window(), self.titles())
+        labels = desired_labels(item, desired["status"], desired["priority"], set(SYNC_TAXONOMY_LABELS))
+        self.assertIn("status:ready", labels)
+        self.assertIn("priority:p0", labels)
+        self.assertNotIn("status:backlog", labels)
+        self.assertNotIn("priority:p1", labels)
+
+    def test_mirror_labels_cover_the_human_statuses(self) -> None:
+        self.assertEqual(mirror_labels("In progress", None), ["status:in-progress"])
+
+
+class NotePolicyTests(unittest.TestCase):
+    def test_blocked_always_writes_the_deterministic_note(self) -> None:
+        self.assertEqual(
+            desired_note("stale", READINESS_BLOCKED, "Blocked by {CTR-T00}"),
+            "Blocked by {CTR-T00}",
+        )
+        self.assertIsNone(desired_note("Blocked by {CTR-T00}", READINESS_BLOCKED, "Blocked by {CTR-T00}"))
+
+    def test_ready_clears_the_note(self) -> None:
+        self.assertEqual(desired_note("old", READINESS_READY, ""), "")
+        self.assertIsNone(desired_note("", READINESS_READY, ""))
+
+    def test_needs_input_keeps_a_human_note(self) -> None:
+        self.assertIsNone(desired_note("Waiting on legal", READINESS_NEEDS_INPUT, "Needs input: needs:adr"))
+
+    def test_needs_input_fills_an_empty_note(self) -> None:
+        self.assertEqual(
+            desired_note("", READINESS_NEEDS_INPUT, "Needs input: needs:adr"),
+            "Needs input: needs:adr",
+        )
+
+
+class DiffTests(unittest.TestCase):
+    def base_desired(self, **overrides) -> dict:
+        desired = {
+            "labels": ["area:governance", "priority:p0", "scope:core", "status:backlog", "type:task"],
+            "milestone_title": "M0 Foundations",
+            "status": "Backlog",
+            "readiness": "Blocked",
+            "readiness_note": None,
+            "priority": "P0",
+            "level": "Task",
+        }
+        desired.update(overrides)
+        return desired
+
+    def project(self, item=None) -> dict:
+        return fake_project([item] if item else [])
+
+    def test_identical_state_yields_no_ops(self) -> None:
+        desired = self.base_desired(readiness_note=None)
+        item = dict(number=101, fields=dict(LIVE_FIELDS))
+        ops = diff_item(
+            desired,
+            live_labels=["status:backlog", "priority:p0", "type:task", "area:governance", "scope:core"],
+            live_milestone_title="M0 Foundations",
+            project=self.project(item),
+            project_item=item,
+        )
+        self.assertEqual(ops, [])
+
+    def test_stale_mirror_is_removed_and_human_labels_survive(self) -> None:
+        ops = diff_item(
+            self.base_desired(),
+            live_labels=["type:task", "status:ready", "wip"],
+            live_milestone_title="M0 Foundations",
+            project=None,
+            project_item=None,
+        )
+        self.assertEqual(len(ops), 1)
+        self.assertEqual(ops[0]["kind"], "labels")
+        self.assertEqual(ops[0]["add"], ["area:governance", "priority:p0", "scope:core", "status:backlog"])
+        self.assertEqual(ops[0]["remove"], ["status:ready"])
+        self.assertIn("wip", ops[0]["labels"])
+
+    def test_field_drift_produces_a_field_op(self) -> None:
+        item = dict(number=101, fields=dict(LIVE_FIELDS, Readiness="Ready"))
+        ops = diff_item(
+            self.base_desired(),
+            live_labels=["type:task", "status:backlog", "priority:p0", "area:governance", "scope:core"],
+            live_milestone_title="M0 Foundations",
+            project=self.project(item),
+            project_item=item,
+        )
+        self.assertEqual(
+            ops, [{"kind": "field", "field": "Readiness", "from": "Ready", "to": "Blocked"}]
+        )
+
+    def test_milestone_drift_produces_a_milestone_op(self) -> None:
+        ops = diff_item(
+            self.base_desired(),
+            live_labels=["type:task", "status:backlog", "priority:p0", "area:governance", "scope:core"],
+            live_milestone_title=None,
+            project=None,
+            project_item=None,
+        )
+        self.assertEqual(
+            ops, [{"kind": "milestone", "from": None, "to": "M0 Foundations"}]
+        )
+
+    def test_a_missing_milestone_desire_never_removes_one(self) -> None:
+        ops = diff_item(
+            self.base_desired(milestone_title=None),
+            live_labels=["type:task", "status:backlog", "priority:p0", "area:governance", "scope:core"],
+            live_milestone_title="M0 Foundations",
+            project=None,
+            project_item=None,
+        )
+        self.assertEqual(ops, [])
+
+    def test_an_issue_absent_from_the_project_is_added_then_populated(self) -> None:
+        item = dict(number=101, fields=dict(LIVE_FIELDS))
+        ops = diff_item(
+            self.base_desired(),
+            live_labels=["type:task", "status:backlog", "priority:p0", "area:governance", "scope:core"],
+            live_milestone_title="M0 Foundations",
+            project=self.project(item),
+            project_item=None,
+        )
+        self.assertEqual(ops[0]["kind"], "add-to-project")
+        self.assertEqual([op["kind"] for op in ops[1:]], ["field"] * 4)
+        self.assertEqual(
+            [op["field"] for op in ops[1:]],
+            ["Status", "Readiness", "Priority", "Level"],
+        )
+
+
+def sync_world_items() -> list[dict]:
+    return [sync_item(key="CTR-T00"), sync_item(key="CTR-T01", blocked_by=["CTR-T00"])]
+
+
+class SyncRunTests(unittest.TestCase):
+    def test_marker_key_reads_the_issue_marker(self) -> None:
+        self.assertEqual(marker_key("x\n<!-- ctr-key: CTR-A -->\n"), "CTR-A")
+        self.assertIsNone(marker_key("no marker"))
+        self.assertIsNone(marker_key(None))
+
+    def test_dry_run_writes_nothing_and_reports_would_write(self) -> None:
+        client = standard_client()
+        # The live blocker closed: CTR-T01 should become Ready, and its live
+        # board row already matches except the Status field.
+        client.issues[100]["state"] = "closed"
+        client.project["items"][0]["fields"]["Readiness"] = "Ready"
+        client.project["items"][0]["fields"]["Readiness Note"] = ""
+
+        report = sync_manifest(sync_manifest_fixture(sync_world_items()), client, apply=False)
+
+        self.assertTrue(report["dry_run"])
+        self.assertEqual(report["counts"]["written"], 0)
+        self.assertEqual(report["counts"]["would_write"], 2)
+        self.assertEqual(report["counts"]["changes_needed"], 2)
+        self.assertEqual(len(client.calls), 3)  # reads only
+        kinds = {change["kind"] for change in report["changes"]}
+        self.assertEqual(kinds, {"labels", "field"})
+
+    def test_apply_writes_and_a_second_run_writes_nothing(self) -> None:
+        client = standard_client()
+        client.issues[100]["state"] = "closed"
+        data = sync_manifest_fixture(sync_world_items())
+
+        first = sync_manifest(data, client, apply=True)
+        # labels (status mirror swap) + Status + Readiness + Readiness Note.
+        self.assertEqual(first["counts"]["written"], 4)
+        self.assertEqual(first["counts"]["errors"], 0)
+        self.assertTrue(first["changes"][0]["applied"])
+
+        second = sync_manifest(data, client, apply=True)
+        self.assertEqual(second["counts"]["written"], 0)
+        self.assertEqual(second["counts"]["skipped_identical"], 1)
+
+    def test_write_cap_limits_writes_and_reports_the_remainder(self) -> None:
+        client = standard_client()
+        client.issues[100]["state"] = "closed"
+        data = sync_manifest_fixture(sync_world_items())
+
+        report = sync_manifest(data, client, apply=True, max_writes=1)
+        self.assertEqual(report["counts"]["written"], 1)
+        self.assertEqual(report["counts"]["beyond_cap"], 3)
+        self.assertTrue(report["counts"]["capped"])
+        deferred = [change for change in report["changes"] if not change["applied"]]
+        self.assertEqual(len(deferred), 3)
+
+    def test_dry_run_reports_beyond_cap_informationally(self) -> None:
+        client = standard_client()
+        client.issues[100]["state"] = "closed"
+        data = sync_manifest_fixture(sync_world_items())
+        report = sync_manifest(data, client, apply=False, max_writes=1)
+        self.assertEqual(report["counts"]["written"], 0)
+        self.assertEqual(report["counts"]["would_write"], 4)
+        self.assertEqual(report["counts"]["beyond_cap"], 3)
+        self.assertFalse(report["counts"]["capped"])
+
+    def test_verified_done_items_never_get_a_state_write(self) -> None:
+        client = standard_client()
+        data = sync_manifest_fixture(
+            [sync_item(key="CTR-T00", auto_close=True), sync_item(key="CTR-T01", blocked_by=["CTR-T00"])]
+        )
+        report = sync_manifest(data, client, apply=True)
+        self.assertEqual(report["counts"]["state_writes_disabled"], 1)
+        self.assertEqual(client.issues[100]["state"], "open")
+        self.assertFalse(
+            any(call[0] == "update_state" for call in client.calls if isinstance(call, tuple))
+        )
+
+    def test_uncertain_items_are_skipped_and_reported(self) -> None:
+        client = standard_client()
+        del client.issues[100]  # the blocker has no live issue
+        data = sync_manifest_fixture(sync_world_items())
+        report = sync_manifest(data, client, apply=True)
+        self.assertEqual(report["counts"]["uncertain"], 1)
+        self.assertIn("blocker state unknown", report["uncertain_items"][0]["reason"])
+        self.assertIn("CTR-T00", report["uncertain_items"][0]["reason"])
+        self.assertEqual(report["counts"]["written"], 0)
+
+    def test_a_human_status_is_kept_not_downgraded(self) -> None:
+        client = standard_client()
+        client.issues[100]["state"] = "closed"
+        client.project["items"][0]["fields"]["Status"] = "In progress"
+        data = sync_manifest_fixture(sync_world_items())
+        report = sync_manifest(data, client, apply=False)
+        self.assertEqual(report["counts"]["human_status_kept"], 1)
+        labels_change = next(c for c in report["changes"] if c["kind"] == "labels")
+        self.assertIn("status:in-progress", labels_change["labels"])
+        self.assertNotIn("status:ready", labels_change["labels"])
+        status_ops = [c for c in report["changes"] if c.get("field") == "Status"]
+        self.assertEqual(status_ops, [])
+
+    def test_a_closed_issue_is_left_alone(self) -> None:
+        client = standard_client()
+        client.issues[100]["state"] = "closed"
+        client.issues[101]["state"] = "closed"
+        data = sync_manifest_fixture(sync_world_items())
+        report = sync_manifest(data, client, apply=True)
+        self.assertEqual(report["counts"]["skipped_closed"], 2)
+        self.assertEqual(report["counts"]["written"], 0)
+
+    def test_an_unreadable_project_degrades_to_issues_only(self) -> None:
+        client = UnreadableProjectClient(
+            issues=[
+                sync_issue(100, "CTR-T00", ["type:task", "status:ready"]),
+                sync_issue(101, "CTR-T01", ["type:task", "status:backlog"]),
+            ],
+            milestones=SYNC_MILESTONES,
+            project=None,
+        )
+        data = sync_manifest_fixture(sync_world_items())
+        report = sync_manifest(data, client, apply=True)
+        self.assertIn("forbidden", report["project_error"])
+        self.assertIsNone(report["project"])
+        self.assertEqual(report["counts"]["written"], 2)  # one label fix per item
+        self.assertEqual({change["kind"] for change in report["changes"]}, {"labels"})
+        self.assertFalse(
+            any(call[0] == "set_project_field" for call in client.calls if isinstance(call, tuple))
+        )
+
+    def test_report_shape_carries_the_required_counts(self) -> None:
+        client = standard_client()
+        report = sync_manifest(
+            sync_manifest_fixture(sync_world_items()),
+            client,
+            apply=False,
+        )
+        for key in (
+            "items_examined",
+            "changes_needed",
+            "written",
+            "skipped_identical",
+            "would_write",
+            "beyond_cap",
+            "errors",
+        ):
+            self.assertIn(key, report["counts"])
+        self.assertEqual(report["org"], "octo-org")
+        self.assertEqual(report["repo"], "octo-repo")
+        self.assertEqual(report["current_milestone"], "M0")
+        self.assertEqual(report["ready_window"], ["M0", "M1"])
+        self.assertEqual(report["project"]["title"], "Sync Board")
+
+
+class SyncCommandLineTests(unittest.TestCase):
+    def test_sync_without_a_token_fails_closed(self) -> None:
+        env = dict(os.environ)
+        env.pop("GITHUB_TOKEN", None)
+        env.pop("GH_TOKEN", None)
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "ctr_plan.py"),
+                "sync",
+                "--no-report-file",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("GITHUB_TOKEN", result.stderr)
 
 
 if __name__ == "__main__":

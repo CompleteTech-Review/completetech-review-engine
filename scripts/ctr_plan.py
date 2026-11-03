@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the approved planning manifest.
+"""Validate the approved planning manifest and sync readiness from live state.
 
 The manifest is the source of truth for the program's hierarchy, labels,
 milestones, fields, views, coverage and milestone gates. This validator fails on
@@ -8,14 +8,20 @@ that drift from the items.
 
 Usage:
     python3 scripts/ctr_plan.py validate [--manifest planning/manifest.yaml]
+    python3 scripts/ctr_plan.py sync [--dry-run | --apply] [--max-writes N]
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -554,6 +560,929 @@ def _command_validate(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# Interim readiness sync (#242)
+#
+# Until the planning reconciler ships, this subcommand recomputes each manifest
+# item's Readiness, Readiness Note, Status and the automation-owned mirror
+# labels (status:*, priority:*) from live GitHub state, diffs that against the
+# live issue and Project board, and repairs drift. It defaults to a dry run;
+# --apply enables writes. Writes only ever touch issue labels, the issue
+# milestone and the configured ProjectsV2 board of defaults.org/defaults.repo —
+# never issue bodies, never repository files, and issue state writes stay
+# disabled in v1. Every operation is capped per run and reported.
+# ---------------------------------------------------------------------------
+
+CTR_KEY_MARKER = re.compile(r"<!--\s*ctr-key:\s*([^\s>]+)\s*-->")
+
+READINESS_READY = "Ready"
+READINESS_NEEDS_INPUT = "Needs input"
+READINESS_BLOCKED = "Blocked"
+STATUS_NEEDS_TRIAGE = "Needs triage"
+STATUS_BACKLOG = "Backlog"
+STATUS_READY = "Ready"
+STATUS_DONE = "Done"
+
+# Owners drive items through these states; sync never downgrades them.
+HUMAN_STATUSES = {"In progress", "In review", STATUS_DONE}
+MIRROR_PREFIXES = ("status:", "priority:")
+NEEDS_LABEL_PREFIX = "needs:"
+STATUS_MIRRORS = {
+    STATUS_NEEDS_TRIAGE: "status:needs-triage",
+    STATUS_BACKLOG: "status:backlog",
+    STATUS_READY: "status:ready",
+    "In progress": "status:in-progress",
+    "In review": "status:in-review",
+    STATUS_DONE: "status:done",
+}
+PRIORITY_MIRRORS = {
+    "P0": "priority:p0",
+    "P1": "priority:p1",
+    "P2": "priority:p2",
+    "P3": "priority:p3",
+}
+FIELD_TO_DESIRED = {
+    "Status": "status",
+    "Readiness": "readiness",
+    "Readiness Note": "readiness_note",
+    "Priority": "priority",
+    "Level": "level",
+}
+
+PROJECTS_LIST_QUERY = """
+query($org: String!, $cursor: String) {
+  organization(login: $org) {
+    projectsV2(first: 50, after: $cursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id number title }
+    }
+  }
+}
+"""
+
+PROJECT_QUERY = """
+query($org: String!, $number: Int!, $cursor: String) {
+  organization(login: $org) {
+    projectV2(number: $number) {
+      id
+      number
+      title
+      fields(first: 50) {
+        nodes {
+          __typename
+          ... on ProjectV2Field { id name }
+          ... on ProjectV2SingleSelectField { id name options { id name } }
+          ... on ProjectV2IterationField { id name }
+        }
+      }
+      items(first: 100, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id
+          content { __typename ... on Issue { number state } }
+          fieldValues(first: 20) {
+            nodes {
+              __typename
+              ... on ProjectV2ItemFieldSingleSelectValue {
+                name
+                field {
+                  __typename
+                  ... on ProjectV2Field { name }
+                  ... on ProjectV2SingleSelectField { name }
+                  ... on ProjectV2IterationField { name }
+                }
+              }
+              ... on ProjectV2ItemFieldTextValue {
+                text
+                field {
+                  __typename
+                  ... on ProjectV2Field { name }
+                  ... on ProjectV2SingleSelectField { name }
+                  ... on ProjectV2IterationField { name }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
+ADD_ITEM_MUTATION = """
+mutation($project: ID!, $content: ID!) {
+  addProjectV2ItemById(input: {projectId: $project, contentId: $content}) {
+    item { id }
+  }
+}
+"""
+
+UPDATE_FIELD_MUTATION = """
+mutation($project: ID!, $item: ID!, $field: ID!, $value: ProjectV2FieldValue!) {
+  updateProjectV2ItemFieldValue(
+    input: {projectId: $project, itemId: $item, fieldId: $field, value: $value}
+  ) {
+    projectItem { id }
+  }
+}
+"""
+
+
+class SyncError(Exception):
+    """Raised when the sync cannot proceed or a write would be malformed."""
+
+
+class GitHubError(RuntimeError):
+    """Raised when a GitHub REST or GraphQL call fails."""
+
+
+def marker_key(body: Any) -> str | None:
+    """Extract the item key from an issue body's ctr-key marker."""
+    if not isinstance(body, str):
+        return None
+    match = CTR_KEY_MARKER.search(body)
+    return match.group(1) if match else None
+
+
+def _milestone_sort_key(key: str) -> int:
+    match = re.fullmatch(r"M(\d+)", str(key))
+    return int(match.group(1)) if match else 10**9
+
+
+def current_milestone_key(states: dict[str, str]) -> str | None:
+    """The current milestone is the lowest-numbered open M#; None if all closed."""
+    open_keys = [
+        key for key, state in states.items() if state == "open" and re.fullmatch(r"M\d+", key)
+    ]
+    return min(open_keys, key=_milestone_sort_key) if open_keys else None
+
+
+def ready_window(states: dict[str, str], current: str | None = None) -> set[str]:
+    """Ready at a given time spans the current milestone and the next one."""
+    current = current or current_milestone_key(states)
+    if current is None:
+        return set()
+    ordered = sorted(
+        (key for key in states if re.fullmatch(r"M\d+", key)),
+        key=_milestone_sort_key,
+    )
+    position = ordered.index(current)
+    return set(ordered[position : position + 2])
+
+
+def needs_labels(item: dict[str, Any]) -> list[str]:
+    """Sorted needs:* labels of an item (the missing inputs the rubric names)."""
+    return sorted(
+        label
+        for label in item.get("labels") or []
+        if isinstance(label, str) and label.startswith(NEEDS_LABEL_PREFIX)
+    )
+
+
+def is_unclassified(item: dict[str, Any]) -> bool:
+    """True when no type:* label classifies the item; those route to Needs triage."""
+    return not any(
+        isinstance(label, str) and label.startswith("type:")
+        for label in item.get("labels") or []
+    )
+
+
+def compute_readiness(
+    item: dict[str, Any], open_blockers: set[str]
+) -> tuple[str, str]:
+    """Return (Readiness, note) from the item and the set of open blocker keys.
+
+    Blocked dominates, then Needs input (any needs:* label), then Ready. The
+    Blocked note lists the still-open blockers in blocked_by order so the text
+    is byte-stable against the manifest's own notes.
+    """
+    blocked = [
+        blocker
+        for blocker in item.get("blocked_by") or []
+        if isinstance(blocker, str) and blocker in open_blockers
+    ]
+    if blocked:
+        note = "Blocked by " + ", ".join("{" + blocker + "}" for blocker in blocked)
+        return READINESS_BLOCKED, note
+    missing = needs_labels(item)
+    if missing:
+        return READINESS_NEEDS_INPUT, "Needs input: " + ", ".join(missing)
+    return READINESS_READY, ""
+
+
+def compute_status(readiness: str, unclassified: bool, in_ready_window: bool) -> str:
+    """Compute the Status field: triage first, then the Ready window."""
+    if unclassified:
+        return STATUS_NEEDS_TRIAGE
+    if readiness == READINESS_READY and in_ready_window:
+        return STATUS_READY
+    return STATUS_BACKLOG
+
+
+def mirror_labels(status: Any, priority: Any) -> list[str]:
+    """Mirror label names for computed field values (set by automation)."""
+    mirrors: list[str] = []
+    if status in STATUS_MIRRORS:
+        mirrors.append(STATUS_MIRRORS[status])
+    if priority in PRIORITY_MIRRORS:
+        mirrors.append(PRIORITY_MIRRORS[priority])
+    return mirrors
+
+
+def desired_labels(
+    item: dict[str, Any], status: Any, priority: Any, known_labels: set[str]
+) -> list[str]:
+    """The item's non-mirror manifest labels plus the computed mirror labels."""
+    base = {
+        label
+        for label in item.get("labels") or []
+        if isinstance(label, str) and not label.startswith(MIRROR_PREFIXES)
+    }
+    mirrors = set(mirror_labels(status, priority)) & known_labels
+    return sorted(base | mirrors)
+
+
+def desired_note(live_note: str, readiness: str, computed_note: str) -> str | None:
+    """The Readiness Note value sync wants, or None to keep the live note.
+
+    Blocked items always get the deterministic blocker list; Ready items get
+    the note cleared; Needs-input items only get the generic label note when
+    the live note is empty, so a human-written explanation survives.
+    """
+    if readiness == READINESS_BLOCKED:
+        return computed_note if computed_note != live_note else None
+    if readiness == READINESS_READY:
+        return "" if live_note else None
+    if readiness == READINESS_NEEDS_INPUT:
+        if not live_note.strip() and computed_note != live_note:
+            return computed_note
+        return None
+    return None
+
+
+def compute_desired_state(
+    item: dict[str, Any],
+    blocker_states: dict[str, str],
+    window: set[str],
+    milestone_title_by_key: dict[str, str],
+) -> dict[str, Any]:
+    """Pure desired-state computation for one manifest item.
+
+    blocker_states maps every blocked_by key of the item to "open", "closed"
+    or "unknown". The rubric is applied conservatively: any unknown input
+    yields an uncertain result and sync leaves the live fields untouched.
+    """
+    blockers = [b for b in item.get("blocked_by") or [] if isinstance(b, str)]
+    unknown = sorted(b for b in blockers if blocker_states.get(b) not in ("open", "closed"))
+    if unknown:
+        return {
+            "uncertain": True,
+            "reason": "blocker state unknown: " + ", ".join(unknown),
+        }
+    open_blockers = {b for b in blockers if blocker_states[b] == "open"}
+    readiness, note = compute_readiness(item, open_blockers)
+    milestone = item.get("milestone")
+    unclassified = is_unclassified(item)
+    fields = item.get("fields") or {}
+    return {
+        "uncertain": False,
+        "reason": None,
+        "readiness": readiness,
+        "readiness_note": note,
+        "status": compute_status(readiness, unclassified, milestone in window),
+        "unclassified": unclassified,
+        "in_window": milestone in window,
+        "priority": fields.get("Priority"),
+        "level": item.get("level"),
+        "milestone_title": milestone_title_by_key.get(milestone),
+        "open_blockers": sorted(open_blockers),
+    }
+
+
+def diff_item(
+    desired: dict[str, Any],
+    *,
+    live_labels: list[str],
+    live_milestone_title: str | None,
+    project: dict[str, Any] | None,
+    project_item: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
+    """The minimal write operations between a desired state and live state."""
+    ops: list[dict[str, Any]] = []
+
+    live = set(live_labels)
+    wanted = set(desired["labels"])
+    # Only the automation-owned mirror families are ever removed; every other
+    # live label (triage:*, handoff:*, or one a human added) survives.
+    stale = {label for label in live if label.startswith(MIRROR_PREFIXES)} - wanted
+    final = (live | wanted) - stale
+    if final != live:
+        ops.append(
+            {
+                "kind": "labels",
+                "add": sorted(wanted - live),
+                "remove": sorted(stale),
+                "labels": sorted(final),
+            }
+        )
+
+    # v1 never removes a milestone: a None desired title is left alone.
+    if desired["milestone_title"] and desired["milestone_title"] != live_milestone_title:
+        ops.append(
+            {"kind": "milestone", "from": live_milestone_title, "to": desired["milestone_title"]}
+        )
+
+    if project is None:
+        return ops
+    live_fields = (project_item or {}).get("fields") or {}
+    if project_item is None:
+        ops.append({"kind": "add-to-project"})
+    for name in ("Status", "Readiness", "Priority", "Level", "Readiness Note"):
+        value = desired.get(FIELD_TO_DESIRED[name])
+        if value is None:
+            continue  # never clear a field sync cannot compute
+        live_value = live_fields.get(name, "" if name == "Readiness Note" else None)
+        if live_value != value:
+            ops.append({"kind": "field", "field": name, "from": live_value, "to": value})
+    return ops
+
+
+def field_value_payload(field: dict[str, Any], value: Any) -> dict[str, Any]:
+    """A ProjectsV2 field value payload for the client's set_project_field."""
+    if field.get("type") == "single_select":
+        for option in field.get("options") or []:
+            if option.get("name") == value:
+                return {"singleSelectOptionId": option["id"]}
+        raise SyncError(f"project field {field.get('name')!r} has no option {value!r}")
+    return {"text": "" if value is None else str(value)}
+
+
+def execute_op(
+    client: Any,
+    project: dict[str, Any] | None,
+    op: dict[str, Any],
+    issue: dict[str, Any],
+    milestone_number_by_title: dict[str, str],
+    project_item_id: str | None,
+) -> str | None:
+    """Perform one write operation; returns the new project item id, if any."""
+    kind = op["kind"]
+    if kind == "labels":
+        client.update_labels(issue["number"], op["labels"])
+    elif kind == "milestone":
+        if not op["to"]:
+            return None  # v1 never removes a milestone
+        number = milestone_number_by_title.get(op["to"])
+        if number is None:
+            raise SyncError(f"milestone {op['to']!r} does not exist in the repository")
+        client.update_milestone(issue["number"], number)
+    elif kind == "add-to-project":
+        return client.add_project_item(project["id"], issue["node_id"])
+    elif kind == "field":
+        field = (project or {}).get("fields", {}).get(op["field"])
+        if not field:
+            raise SyncError(f"project is missing the {op['field']!r} field")
+        if not project_item_id:
+            raise SyncError("cannot write a field for an item that is not on the project")
+        client.set_project_field(
+            project["id"], project_item_id, field["id"], field_value_payload(field, op["to"])
+        )
+    return None
+
+
+class GitHubClient:
+    """REST + GraphQL GitHub client whose transport is injectable for tests."""
+
+    def __init__(
+        self,
+        token: str | None,
+        org: str,
+        repo: str,
+        *,
+        request: Any = None,
+        sleep: Any = time.sleep,
+    ) -> None:
+        if not token:
+            raise GitHubError(
+                "GITHUB_TOKEN is not set; the sync needs a token with repo read access"
+            )
+        self.token = token
+        self.org = org
+        self.repo = repo
+        self._sleep = sleep
+        self._request = request or self._urllib_request
+
+    def _headers(self) -> dict[str, str]:
+        """GitHub API headers; JSON bodies must declare their content type."""
+        return {
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {self.token}",
+            "Content-Type": "application/json",
+            "User-Agent": "ctr-plan-sync (interim readiness sync, #242)",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+
+    def _urllib_request(self, method: str, url: str, payload: dict | None) -> Any:
+        last_error: Exception | None = None
+        for attempt in range(3):
+            body = json.dumps(payload).encode("utf-8") if payload is not None else None
+            request = urllib.request.Request(
+                url,
+                data=body,
+                method=method,
+                headers=self._headers(),
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    text = response.read().decode("utf-8")
+                return json.loads(text) if text else None
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", "replace")[:300]
+                last_error = GitHubError(f"{method} {url} -> HTTP {exc.code}: {detail}")
+                if exc.code in (429, 500, 502, 503, 504) and attempt < 2:
+                    self._sleep(2**attempt)
+                    continue
+                raise last_error from None
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                last_error = GitHubError(f"{method} {url} failed: {exc}")
+                if attempt < 2:
+                    self._sleep(2**attempt)
+                    continue
+                raise last_error from None
+        raise last_error or GitHubError(f"{method} {url} failed")
+
+    def rest(self, method: str, path: str, payload: dict | None = None) -> Any:
+        return self._request(method, f"https://api.github.com{path}", payload)
+
+    def graphql(self, query: str, variables: dict[str, Any]) -> Any:
+        payload = self._request(
+            "POST", "https://api.github.com/graphql", {"query": query, "variables": variables}
+        )
+        if not isinstance(payload, dict) or payload.get("errors"):
+            raise GitHubError(f"graphql call failed: {(payload or {}).get('errors')}")
+        return payload.get("data")
+
+    def rest_paginated(self, path: str, params: dict[str, Any] | None = None) -> list:
+        rows: list = []
+        page = 1
+        query = dict(params or {})
+        while True:
+            query.update({"per_page": 100, "page": page})
+            batch = self.rest("GET", f"{path}?{urllib.parse.urlencode(query)}")
+            if not isinstance(batch, list) or not batch:
+                break
+            rows.extend(batch)
+            if len(batch) < 100:
+                break
+            page += 1
+        return rows
+
+    def list_issues(self) -> list[dict[str, Any]]:
+        """Every issue of the configured repository (PRs excluded), normalized."""
+        raw = self.rest_paginated(f"/repos/{self.org}/{self.repo}/issues", {"state": "all"})
+        issues = []
+        for row in raw:
+            if not isinstance(row, dict) or row.get("pull_request"):
+                continue
+            milestone = row.get("milestone")
+            issues.append(
+                {
+                    "number": row.get("number"),
+                    "node_id": row.get("node_id"),
+                    "state": row.get("state"),
+                    "title": row.get("title"),
+                    "body": row.get("body"),
+                    "labels": sorted(
+                        label.get("name")
+                        for label in row.get("labels") or []
+                        if isinstance(label, dict) and label.get("name")
+                    ),
+                    "milestone": milestone.get("title") if isinstance(milestone, dict) else None,
+                }
+            )
+        return issues
+
+    def list_milestones(self) -> list[dict[str, Any]]:
+        raw = self.rest_paginated(f"/repos/{self.org}/{self.repo}/milestones", {"state": "all"})
+        return [
+            {"title": row.get("title"), "number": row.get("number"), "state": row.get("state")}
+            for row in raw
+            if isinstance(row, dict)
+        ]
+
+    def update_labels(self, number: int, labels: list[str]) -> None:
+        self.rest("PUT", f"/repos/{self.org}/{self.repo}/issues/{number}/labels", {"labels": labels})
+
+    def update_milestone(self, number: int, milestone_number: int | None) -> None:
+        self.rest(
+            "PATCH", f"/repos/{self.org}/{self.repo}/issues/{number}", {"milestone": milestone_number}
+        )
+
+    def add_project_item(self, project_id: str, issue_node_id: str) -> str | None:
+        data = self.graphql(ADD_ITEM_MUTATION, {"project": project_id, "content": issue_node_id})
+        result = (data or {}).get("addProjectV2ItemById") or {}
+        return (result.get("item") or {}).get("id")
+
+    def set_project_field(
+        self, project_id: str, item_id: str, field_id: str, value: dict[str, Any]
+    ) -> None:
+        self.graphql(
+            UPDATE_FIELD_MUTATION,
+            {
+                "project": project_id,
+                "item": item_id,
+                "field": field_id,
+                "value": value,
+            },
+        )
+
+    def get_project(
+        self, *, number: int | None = None, title: str | None = None
+    ) -> dict[str, Any] | None:
+        """Load the ProjectsV2 board by number or title; None when absent."""
+        if number is None:
+            cursor = None
+            while True:
+                data = self.graphql(PROJECTS_LIST_QUERY, {"org": self.org, "cursor": cursor})
+                connection = ((data or {}).get("organization") or {}).get("projectsV2") or {}
+                for row in connection.get("nodes") or []:
+                    if title is not None and row.get("title") == title:
+                        number = row.get("number")
+                        break
+                if number is not None or not (connection.get("pageInfo") or {}).get("hasNextPage"):
+                    break
+                cursor = (connection.get("pageInfo") or {}).get("endCursor")
+            if number is None:
+                return None
+        board: dict[str, Any] = {}
+        fields: dict[str, Any] = {}
+        items: list[dict[str, Any]] = []
+        cursor = None
+        while True:
+            data = self.graphql(PROJECT_QUERY, {"org": self.org, "number": number, "cursor": cursor})
+            board = (((data or {}).get("organization") or {}).get("projectV2")) or {}
+            if not board:
+                return None
+            for node in (board.get("fields") or {}).get("nodes") or []:
+                entry: dict[str, Any] = {
+                    "id": node.get("id"),
+                    "name": node.get("name"),
+                    "type": "text",
+                }
+                if node.get("__typename") == "ProjectV2SingleSelectField":
+                    entry["type"] = "single_select"
+                    entry["options"] = [
+                        {"id": option.get("id"), "name": option.get("name")}
+                        for option in node.get("options") or []
+                    ]
+                if entry["name"]:
+                    fields[entry["name"]] = entry
+            for node in (board.get("items") or {}).get("nodes") or []:
+                content = node.get("content") or {}
+                if content.get("__typename") != "Issue":
+                    continue
+                values: dict[str, Any] = {}
+                for value in (node.get("fieldValues") or {}).get("nodes") or []:
+                    field_name = (value.get("field") or {}).get("name")
+                    if not field_name:
+                        continue
+                    if value.get("__typename") == "ProjectV2ItemFieldSingleSelectValue":
+                        values[field_name] = value.get("name")
+                    elif value.get("__typename") == "ProjectV2ItemFieldTextValue":
+                        values[field_name] = value.get("text")
+                items.append({"id": node.get("id"), "number": content.get("number"), "fields": values})
+            page_info = (board.get("items") or {}).get("pageInfo") or {}
+            if not page_info.get("hasNextPage"):
+                break
+            cursor = page_info.get("endCursor")
+        return {
+            "id": board.get("id"),
+            "number": number,
+            "title": board.get("title"),
+            "fields": fields,
+            "items": items,
+        }
+
+
+def sync_manifest(
+    data: dict[str, Any],
+    client: Any,
+    *,
+    apply: bool = False,
+    max_writes: int = 50,
+    project_number: int | None = None,
+    include_project: bool = True,
+) -> dict[str, Any]:
+    """Compute desired state for every item, diff against GitHub, optionally write.
+
+    `client` needs only the surface used here (list_issues, list_milestones,
+    get_project, update_labels, update_milestone, add_project_item,
+    set_project_field), so tests can inject a fake. With apply=False nothing is
+    written and every operation is reported as would-write.
+    """
+    defaults = data.get("defaults") or {}
+    org = defaults.get("org")
+    repo = defaults.get("repo")
+    if not isinstance(org, str) or not org or not isinstance(repo, str) or not repo:
+        raise SyncError("manifest defaults.org and defaults.repo must be set")
+
+    taxonomy = data.get("taxonomy") or {}
+    milestone_title_by_key = {
+        row.get("key"): row.get("title")
+        for row in taxonomy.get("milestones") or []
+        if isinstance(row, dict) and isinstance(row.get("key"), str)
+    }
+    known_labels = {
+        row.get("name")
+        for row in taxonomy.get("labels") or []
+        if isinstance(row, dict) and isinstance(row.get("name"), str)
+    }
+
+    live_milestones = client.list_milestones()
+    milestone_number_by_title = {
+        row["title"]: row["number"] for row in live_milestones if row.get("title")
+    }
+    state_by_key = {
+        key: next(
+            (row["state"] for row in live_milestones if row.get("title") == title),
+            "unknown",
+        )
+        for key, title in milestone_title_by_key.items()
+    }
+    current = current_milestone_key(state_by_key)
+    window = ready_window(state_by_key, current)
+
+    key_to_issue: dict[str, dict[str, Any]] = {}
+    for issue in client.list_issues():
+        key = marker_key(issue.get("body"))
+        if isinstance(key, str) and key not in key_to_issue:
+            key_to_issue[key] = issue
+    open_blocker_keys = {
+        key for key, issue in key_to_issue.items() if issue.get("state") == "open"
+    }
+
+    project = None
+    project_error = None
+    if include_project:
+        try:
+            project = client.get_project(
+                number=project_number, title=defaults.get("project_title")
+            )
+        except GitHubError as exc:
+            # An unreadable board must not fail the run: issue labels and
+            # milestones still sync, and the report says the project was skipped.
+            project_error = str(exc)
+    project_index = {
+        row.get("number"): row for row in (project or {}).get("items") or []
+    }
+
+    counts = {
+        "items_examined": 0,
+        "issues_matched": 0,
+        "without_issue": 0,
+        "skipped_closed": 0,
+        "uncertain": 0,
+        "human_status_kept": 0,
+        "state_writes_disabled": 0,
+        "skipped_identical": 0,
+        "changes_needed": 0,
+        "would_write": 0,
+        "written": 0,
+        "beyond_cap": 0,
+        "capped": False,
+        "errors": 0,
+    }
+    changes: list[dict[str, Any]] = []
+    uncertain_items: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    budget = max(0, max_writes)
+
+    for item in data.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        counts["items_examined"] += 1
+        key = item.get("key")
+        issue = key_to_issue.get(key)
+        if issue is None:
+            counts["without_issue"] += 1
+            continue
+        counts["issues_matched"] += 1
+        if issue.get("state") == "closed":
+            counts["skipped_closed"] += 1
+            continue
+
+        blocker_states: dict[str, str] = {}
+        for blocker in item.get("blocked_by") or []:
+            if not isinstance(blocker, str):
+                continue
+            if blocker in open_blocker_keys:
+                blocker_states[blocker] = "open"
+            elif blocker in key_to_issue:
+                blocker_states[blocker] = "closed"
+            else:
+                blocker_states[blocker] = "unknown"
+
+        desired = compute_desired_state(item, blocker_states, window, milestone_title_by_key)
+        if desired["uncertain"]:
+            counts["uncertain"] += 1
+            uncertain_items.append({"key": key, "reason": desired["reason"]})
+            continue
+
+        project_item = project_index.get(issue.get("number")) if project else None
+        live_fields = (project_item or {}).get("fields") or {}
+        live_status = live_fields.get("Status")
+        if live_status in HUMAN_STATUSES and not desired["unclassified"]:
+            effective_status = live_status
+            counts["human_status_kept"] += 1
+        else:
+            effective_status = desired["status"]
+
+        note = desired_note(
+            live_fields.get("Readiness Note") or "",
+            desired["readiness"],
+            desired["readiness_note"],
+        )
+        plan = {
+            "labels": desired_labels(item, effective_status, desired["priority"], known_labels),
+            "milestone_title": desired["milestone_title"],
+            "status": effective_status,
+            "readiness": desired["readiness"],
+            "readiness_note": note,
+            "priority": desired["priority"],
+            "level": desired["level"],
+        }
+        if item.get("auto_close_after_verify"):
+            # v1 never writes issue state; a verified-done item is only reported.
+            counts["state_writes_disabled"] += 1
+
+        ops = diff_item(
+            plan,
+            live_labels=issue.get("labels") or [],
+            live_milestone_title=issue.get("milestone"),
+            project=project,
+            project_item=project_item,
+        )
+        if not ops:
+            counts["skipped_identical"] += 1
+            continue
+        counts["changes_needed"] += len(ops)
+
+        project_item_id = (project_item or {}).get("id")
+        for op in ops:
+            record: dict[str, Any] = {
+                "key": key,
+                "issue": issue.get("number"),
+                "kind": op["kind"],
+            }
+            if op["kind"] == "labels":
+                record.update({"add": op["add"], "remove": op["remove"], "labels": op["labels"]})
+            elif op["kind"] == "milestone":
+                record.update({"from": op["from"], "to": op["to"]})
+            elif op["kind"] == "field":
+                record.update({"field": op["field"], "from": op["from"], "to": op["to"]})
+            if apply:
+                if budget <= 0:
+                    counts["beyond_cap"] += 1
+                    record["applied"] = False
+                    record["reason"] = "write cap reached"
+                    changes.append(record)
+                    continue
+                try:
+                    added_id = execute_op(
+                        client, project, op, issue, milestone_number_by_title, project_item_id
+                    )
+                except (GitHubError, SyncError) as exc:
+                    counts["errors"] += 1
+                    errors.append(
+                        {
+                            "key": key,
+                            "issue": issue.get("number"),
+                            "kind": op["kind"],
+                            "error": str(exc),
+                        }
+                    )
+                    record["applied"] = False
+                    record["error"] = str(exc)
+                    changes.append(record)
+                    continue
+                budget -= 1
+                counts["written"] += 1
+                record["applied"] = True
+                if op["kind"] == "add-to-project":
+                    project_item_id = added_id
+                    project_index[issue.get("number")] = {"id": added_id, "fields": {}}
+            else:
+                record["applied"] = False
+                counts["would_write"] += 1
+            changes.append(record)
+
+    if not apply:
+        # Informational in dry runs: how far past the cap an apply would land.
+        counts["beyond_cap"] = max(0, counts["would_write"] - max(0, max_writes))
+    else:
+        counts["capped"] = counts["beyond_cap"] > 0
+
+    return {
+        "kind": "readiness-sync",
+        "issue": "issue:242",
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "dry_run": not apply,
+        "org": org,
+        "repo": repo,
+        "current_milestone": current,
+        "ready_window": sorted(window),
+        "project": (
+            {"id": project["id"], "number": project["number"], "title": project["title"]}
+            if project
+            else None
+        ),
+        "project_error": project_error,
+        "counts": counts,
+        "changes": changes,
+        "errors": errors,
+        "uncertain_items": uncertain_items,
+    }
+
+
+def _command_sync(args: argparse.Namespace) -> int:
+    manifest_path = Path(args.manifest)
+    try:
+        data = load_manifest(manifest_path)
+    except ManifestError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    errors = validate_manifest(data)
+    if errors:
+        print(
+            f"INVALID: {manifest_path} has {len(errors)} error(s); refusing to sync:",
+            file=sys.stderr,
+        )
+        for error in errors:
+            print(f"  - {error}", file=sys.stderr)
+        return 2
+
+    defaults = data.get("defaults") or {}
+    org = defaults.get("org")
+    repo = defaults.get("repo")
+    if not isinstance(org, str) or not org or not isinstance(repo, str) or not repo:
+        print("error: manifest defaults.org and defaults.repo must be set", file=sys.stderr)
+        return 2
+
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    try:
+        client = GitHubClient(token, org, repo)
+    except GitHubError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        report = sync_manifest(
+            data,
+            client,
+            apply=args.apply,
+            max_writes=args.max_writes,
+            project_number=args.project_number,
+            include_project=not args.skip_project,
+        )
+    except (GitHubError, SyncError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if not args.no_report_file:
+        Path(args.report).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    counts = report["counts"]
+    mode = "apply" if args.apply else "dry run"
+    print(f"Readiness sync ({mode}) for {org}/{repo}")
+    print(
+        f"  current milestone {report['current_milestone']}; "
+        f"ready window {', '.join(report['ready_window']) or 'none'}"
+    )
+    print(
+        f"  items examined {counts['items_examined']}; issues matched {counts['issues_matched']}; "
+        f"identical {counts['skipped_identical']}; changes {counts['changes_needed']}"
+    )
+    print(
+        f"  would-write {counts['would_write']}; written {counts['written']}; "
+        f"beyond cap {counts['beyond_cap']}; errors {counts['errors']}"
+    )
+    print(
+        f"  uncertain {counts['uncertain']}; human status kept {counts['human_status_kept']}; "
+        f"state writes disabled {counts['state_writes_disabled']}"
+    )
+    if report.get("project_error"):
+        print(f"  project unavailable, issues-only run: {report['project_error']}", file=sys.stderr)
+    if not args.no_report_file:
+        print(f"  report: {args.report}")
+
+    if args.apply and counts["errors"]:
+        print("error: some writes failed; see the errors array in the report", file=sys.stderr)
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -564,6 +1493,54 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to manifest.yaml or manifest.json (default: planning/manifest.yaml)",
     )
     validate.set_defaults(func=_command_validate)
+    sync = subparsers.add_parser(
+        "sync",
+        help="recompute readiness, status and mirror labels from live blockers (#242)",
+    )
+    sync.add_argument(
+        "--manifest",
+        default="planning/manifest.yaml",
+        help="path to manifest.yaml or manifest.json (default: planning/manifest.yaml)",
+    )
+    mode = sync.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="observe only: report drift, write nothing (the default)",
+    )
+    mode.add_argument(
+        "--apply",
+        action="store_true",
+        help="write labels, milestones and Project fields (capped by --max-writes)",
+    )
+    sync.add_argument(
+        "--max-writes",
+        type=int,
+        default=50,
+        help="maximum writes per run (default: 50)",
+    )
+    sync.add_argument(
+        "--report",
+        default="sync-report.json",
+        help="where to write the JSON report (default: sync-report.json)",
+    )
+    sync.add_argument(
+        "--no-report-file",
+        action="store_true",
+        help="print the summary without writing the report file",
+    )
+    sync.add_argument(
+        "--project-number",
+        type=int,
+        default=None,
+        help="target this ProjectsV2 number instead of discovering by title",
+    )
+    sync.add_argument(
+        "--skip-project",
+        action="store_true",
+        help="do not read or write the Project; sync issue labels and milestones only",
+    )
+    sync.set_defaults(func=_command_sync)
     return parser
 
 
