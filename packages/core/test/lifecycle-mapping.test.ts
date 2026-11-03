@@ -190,6 +190,43 @@ describe('persisted lifecycle mapping', () => {
     expect(reversed.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
   });
 
+  it('chain-orders equal instants with offsets and mixed precision', () => {
+    const detected = { ...rows[0], occurred_at: '2026-11-03T12:00:00Z' };
+    const offsetVerification = { ...rows[1], occurred_at: '2026-11-03T13:00:00+01:00' };
+    for (const input of [
+      [detected, offsetVerification],
+      [offsetVerification, detected],
+    ]) {
+      const lifecycle = reconstructFindingLifecycle('f1', input);
+      expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+    }
+
+    const preciseVerification = { ...rows[1], occurred_at: '2026-11-03T12:00:00.000Z' };
+    for (const input of [
+      [detected, preciseVerification],
+      [preciseVerification, detected],
+    ]) {
+      const lifecycle = reconstructFindingLifecycle('f1', input);
+      expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+    }
+  });
+
+  it('chain-orders a longer tied chain in either input order', () => {
+    const tied = [
+      { ...rows[0], occurred_at: at(0) },
+      { ...rows[1], occurred_at: at(0) },
+      { ...rows[2], occurred_at: at(0) },
+    ];
+    for (const input of [tied, [...tied].reverse()]) {
+      const lifecycle = reconstructFindingLifecycle('f1', input);
+      expect(lifecycle.events.map((event) => event.toState)).toEqual([
+        'detected',
+        'verification',
+        'confirmed',
+      ]);
+    }
+  });
+
   it('accepts offset-aware ISO datetimes', () => {
     const event = fromPersistedLifecycleRow({
       ...rows[0],

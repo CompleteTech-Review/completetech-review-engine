@@ -176,10 +176,11 @@ export function reconstructFindingLifecycle(
   let index = 0;
   while (index < events.length) {
     const first = events[index]!;
+    const firstTime = Date.parse(first.occurredAt);
     let end = index + 1;
     while (
       end < events.length &&
-      events[end]!.occurredAt === first.occurredAt &&
+      Date.parse(events[end]!.occurredAt) === firstTime &&
       events[end]!.epoch === first.epoch
     ) {
       end += 1;

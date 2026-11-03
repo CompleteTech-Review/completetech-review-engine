@@ -1,6 +1,5 @@
 ---
 '@ctr/core': patch
-'@ctr/db': patch
 '@ctr/review': patch
 ---
 
