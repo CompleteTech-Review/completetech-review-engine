@@ -198,6 +198,59 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     return result.rows[0]?.id ?? '';
   }
 
+  async function ledgerAccount(
+    tenantId: string,
+    units: number,
+    micros: number,
+  ): Promise<string> {
+    const account = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".usage_ledger_accounts
+         (tenant_id, review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros)
+       VALUES ($1, $2, $3, 0, 0) RETURNING id`,
+      [tenantId, units, micros],
+    );
+    return account.rows[0]?.id ?? '';
+  }
+
+  async function openReservation(
+    tenantId: string,
+    accountId: string,
+    key: string,
+    units: number,
+    micros: number,
+  ): Promise<string> {
+    const reservation = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".usage_reservations
+         (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [tenantId, accountId, key, units, micros],
+    );
+    return reservation.rows[0]?.id ?? '';
+  }
+
+  async function usageEvent(
+    tenantId: string,
+    reservationId: string,
+    key: string,
+    units: number,
+    micros: number,
+  ): Promise<void> {
+    await pool.query(
+      `INSERT INTO "${schema}".usage_events
+         (tenant_id, reservation_id, kind, units, cost_micros, idempotency_key)
+       VALUES ($1, $2, 'model', $3, $4, $5)`,
+      [tenantId, reservationId, units, micros, key],
+    );
+  }
+
+  async function settleReservation(tenantId: string, reservationId: string): Promise<void> {
+    await pool.query(
+      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id, currency)
+       VALUES ($1, $2, 'USD')`,
+      [tenantId, reservationId],
+    );
+  }
+
   it('creates every tenant-scoped table with a tenant_id column', async () => {
     const tables = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
@@ -914,17 +967,22 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const settlement = await pool.query<{
       settled_units: string;
       settled_cost_micros: string;
+      overage_units: string;
+      overage_cost_micros: string;
       released_units: string;
       released_cost_micros: string;
     }>(
-      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id)
-       VALUES ($1, $2)
-       RETURNING settled_units, settled_cost_micros, released_units, released_cost_micros`,
+      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id, currency)
+       VALUES ($1, $2, 'USD')
+       RETURNING settled_units, settled_cost_micros, overage_units, overage_cost_micros,
+                 released_units, released_cost_micros`,
       [tenantId, reservationId],
     );
     expect(settlement.rows[0]).toEqual({
       settled_units: '15.0000',
       settled_cost_micros: '1500',
+      overage_units: '0.0000',
+      overage_cost_micros: '0',
       released_units: '5.0000',
       released_cost_micros: '500',
     });
@@ -954,6 +1012,530 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [tenantId, reservationId],
       ),
     ).rejects.toThrow('not open for settlement');
+  });
+
+  it('rejects changing the id of a reservation', async () => {
+    const tenantId = await tenant('ledger-freeze-id-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'freeze-id', 10, 1000);
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations SET id = gen_random_uuid() WHERE id = $1`,
+        [reservationId],
+      ),
+    ).rejects.toThrow('identity and terms are frozen');
+  });
+
+  it('rejects moving a reservation to another tenant', async () => {
+    const tenantId = await tenant('ledger-freeze-tenant-a');
+    const otherTenantId = await tenant('ledger-freeze-tenant-b');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'freeze-tenant', 10, 1000);
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations SET tenant_id = $2 WHERE id = $1`,
+        [reservationId, otherTenantId],
+      ),
+    ).rejects.toThrow('identity and terms are frozen');
+  });
+
+  it('rejects re-pointing a reservation at another ledger account', async () => {
+    const tenantId = await tenant('ledger-freeze-account-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const otherAccountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'freeze-account', 10, 1000);
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations SET account_id = $2 WHERE id = $1`,
+        [reservationId, otherAccountId],
+      ),
+    ).rejects.toThrow('identity and terms are frozen');
+  });
+
+  it('rejects changing the idempotency key of a reservation', async () => {
+    const tenantId = await tenant('ledger-freeze-key-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'freeze-key', 10, 1000);
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations SET idempotency_key = 'rotated' WHERE id = $1`,
+        [reservationId],
+      ),
+    ).rejects.toThrow('identity and terms are frozen');
+  });
+
+  it('rejects changing the requested amounts of a reservation', async () => {
+    const tenantId = await tenant('ledger-freeze-requested-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'freeze-requested', 10, 1000);
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations
+            SET requested_units = requested_units + 1, requested_cost_micros = 2000
+          WHERE id = $1`,
+        [reservationId],
+      ),
+    ).rejects.toThrow('identity and terms are frozen');
+  });
+
+  it('rejects changing the reserved amounts of a reservation', async () => {
+    const tenantId = await tenant('ledger-freeze-reserved-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'freeze-reserved', 10, 1000);
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations
+            SET reserved_units = reserved_units + 1, reserved_cost_micros = 2000
+          WHERE id = $1`,
+        [reservationId],
+      ),
+    ).rejects.toThrow('identity and terms are frozen');
+  });
+
+  it('freezes the review run of a reservation', async () => {
+    const tenantId = await tenant('ledger-freeze-run-tenant');
+    const orgId = await organization(tenantId, 12001, 'freeze-run-org');
+    const installationId = await installation(tenantId, orgId, 12002);
+    const repositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      12003,
+      'freeze-run/repo',
+    );
+    const pullRequestId = await pullRequest(tenantId, repositoryId, 21);
+    const headSha = '2'.repeat(40);
+    const snapshotId = await commitSnapshot(tenantId, repositoryId, pullRequestId, headSha);
+    const runId = await reviewRun(tenantId, repositoryId, pullRequestId, snapshotId, headSha);
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const inserted = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".usage_reservations
+         (tenant_id, account_id, review_run_id, idempotency_key, requested_units, requested_cost_micros)
+       VALUES ($1, $2, $3, 'freeze-run', 10, 1000) RETURNING id`,
+      [tenantId, accountId, runId],
+    );
+    const reservationId = inserted.rows[0]?.id ?? '';
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations SET review_run_id = NULL WHERE id = $1`,
+        [reservationId],
+      ),
+    ).rejects.toThrow('identity and terms are frozen');
+  });
+
+  it('rejects reopening a settled reservation to settle it twice', async () => {
+    const tenantId = await tenant('ledger-double-settle-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'double-settle', 10, 1000);
+    await usageEvent(tenantId, reservationId, 'double-settle-e1', 4, 400);
+    await settleReservation(tenantId, reservationId);
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations
+            SET status = 'reserved', closed_at = NULL
+          WHERE id = $1`,
+        [reservationId],
+      ),
+    ).rejects.toThrow('illegal usage reservation status transition settled -> reserved');
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id, currency)
+         VALUES ($1, $2, 'USD')`,
+        [tenantId, reservationId],
+      ),
+    ).rejects.toThrow('not open for settlement');
+  });
+
+  it('rejects a same-state rewrite of an open reservation', async () => {
+    const tenantId = await tenant('ledger-rewrite-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'rewrite', 10, 1000);
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations SET status = 'reserved' WHERE id = $1`,
+        [reservationId],
+      ),
+    ).rejects.toThrow('illegal usage reservation status transition reserved -> reserved');
+  });
+
+  it('rejects moving a settled reservation to released', async () => {
+    const tenantId = await tenant('ledger-settled-released-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'settled-released', 10, 1000);
+    await settleReservation(tenantId, reservationId);
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations SET status = 'released' WHERE id = $1`,
+        [reservationId],
+      ),
+    ).rejects.toThrow('illegal usage reservation status transition settled -> released');
+  });
+
+  it('rejects reopening an expired reservation', async () => {
+    const tenantId = await tenant('ledger-expired-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'expired', 10, 1000);
+    await pool.query(
+      `UPDATE "${schema}".usage_reservations
+          SET status = 'expired', closed_at = now()
+        WHERE id = $1`,
+      [reservationId],
+    );
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations
+            SET status = 'reserved', closed_at = NULL
+          WHERE id = $1`,
+        [reservationId],
+      ),
+    ).rejects.toThrow('illegal usage reservation status transition expired -> reserved');
+  });
+
+  it('rejects closing a reservation without closed_at', async () => {
+    const tenantId = await tenant('ledger-closed-at-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'closed-at', 10, 1000);
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".usage_reservations SET status = 'settled' WHERE id = $1`,
+        [reservationId],
+      ),
+    ).rejects.toThrow('cannot close without closed_at');
+  });
+
+  it('closes a reservation as settled with closed_at', async () => {
+    const tenantId = await tenant('ledger-close-settled-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'close-settled', 10, 1000);
+    await usageEvent(tenantId, reservationId, 'close-settled-e1', 2, 200);
+
+    const closed = await pool.query<{ status: string; closed_at: Date | null }>(
+      `UPDATE "${schema}".usage_reservations
+          SET status = 'settled', closed_at = now()
+        WHERE id = $1
+        RETURNING status, closed_at`,
+      [reservationId],
+    );
+    expect(closed.rows[0]?.status).toBe('settled');
+    expect(closed.rows[0]?.closed_at).not.toBeNull();
+
+    await expect(
+      usageEvent(tenantId, reservationId, 'close-settled-late', 1, 100),
+    ).rejects.toThrow('is not open');
+  });
+
+  it('closes a reservation as released with closed_at', async () => {
+    const tenantId = await tenant('ledger-close-released-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'close-released', 10, 1000);
+
+    const closed = await pool.query<{ status: string; closed_at: Date | null }>(
+      `UPDATE "${schema}".usage_reservations
+          SET status = 'released', closed_at = now()
+        WHERE id = $1
+        RETURNING status, closed_at`,
+      [reservationId],
+    );
+    expect(closed.rows[0]?.status).toBe('released');
+    expect(closed.rows[0]?.closed_at).not.toBeNull();
+  });
+
+  it('closes a reservation as expired with closed_at', async () => {
+    const tenantId = await tenant('ledger-close-expired-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'close-expired', 10, 1000);
+
+    const closed = await pool.query<{ status: string; closed_at: Date | null }>(
+      `UPDATE "${schema}".usage_reservations
+          SET status = 'expired', closed_at = now()
+        WHERE id = $1
+        RETURNING status, closed_at`,
+      [reservationId],
+    );
+    expect(closed.rows[0]?.status).toBe('expired');
+    expect(closed.rows[0]?.closed_at).not.toBeNull();
+  });
+
+  it('rejects updating a usage event', async () => {
+    const tenantId = await tenant('ledger-event-update-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'event-update', 10, 1000);
+    await usageEvent(tenantId, reservationId, 'event-update-e1', 2, 200);
+
+    await expect(pool.query(`UPDATE "${schema}".usage_events SET units = units + 1`)).rejects.toThrow(
+      'append-only',
+    );
+    const count = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM "${schema}".usage_events WHERE tenant_id = $1`,
+      [tenantId],
+    );
+    expect(count.rows[0]?.count).toBe('1');
+  });
+
+  it('rejects deleting a usage event', async () => {
+    const tenantId = await tenant('ledger-event-delete-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'event-delete', 10, 1000);
+    await usageEvent(tenantId, reservationId, 'event-delete-e1', 2, 200);
+
+    await expect(pool.query(`DELETE FROM "${schema}".usage_events`)).rejects.toThrow('append-only');
+  });
+
+  it('rejects truncating usage events', async () => {
+    await expect(pool.query(`TRUNCATE TABLE "${schema}".usage_events`)).rejects.toThrow(
+      'append-only',
+    );
+  });
+
+  it('rejects updating a settlement', async () => {
+    const tenantId = await tenant('ledger-settlement-update-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'settlement-update', 10, 1000);
+    await settleReservation(tenantId, reservationId);
+
+    await expect(
+      pool.query(`UPDATE "${schema}".usage_settlements SET settled_units = 0`),
+    ).rejects.toThrow('append-only');
+  });
+
+  it('rejects deleting a settlement', async () => {
+    const tenantId = await tenant('ledger-settlement-delete-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'settlement-delete', 10, 1000);
+    await settleReservation(tenantId, reservationId);
+
+    await expect(pool.query(`DELETE FROM "${schema}".usage_settlements`)).rejects.toThrow(
+      'append-only',
+    );
+  });
+
+  it('rejects truncating settlements', async () => {
+    await expect(pool.query(`TRUNCATE TABLE "${schema}".usage_settlements`)).rejects.toThrow(
+      'append-only',
+    );
+  });
+
+  it('settles at the reservation cap and records overage instead of failing', async () => {
+    const tenantId = await tenant('ledger-overage-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'overage', 10, 1000);
+
+    // One multi-row INSERT: each row's admission check only sees usage recorded
+    // before the statement, so the pair overshoots the 10-unit reservation.
+    await pool.query(
+      `INSERT INTO "${schema}".usage_events
+         (tenant_id, reservation_id, kind, units, cost_micros, idempotency_key)
+       VALUES ($1, $2, 'model', 7, 700, 'overage-e1'), ($1, $2, 'tool', 7, 700, 'overage-e2')`,
+      [tenantId, reservationId],
+    );
+
+    const settlement = await pool.query<{
+      settled_units: string;
+      settled_cost_micros: string;
+      overage_units: string;
+      overage_cost_micros: string;
+      released_units: string;
+      released_cost_micros: string;
+    }>(
+      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id, currency)
+       VALUES ($1, $2, 'USD')
+       RETURNING settled_units, settled_cost_micros, overage_units, overage_cost_micros,
+                 released_units, released_cost_micros`,
+      [tenantId, reservationId],
+    );
+    expect(settlement.rows[0]).toEqual({
+      settled_units: '10.0000',
+      settled_cost_micros: '1000',
+      overage_units: '4.0000',
+      overage_cost_micros: '400',
+      released_units: '0.0000',
+      released_cost_micros: '0',
+    });
+
+    const balance = await pool.query<{
+      review_unit_balance: string;
+      monetary_balance_micros: string;
+    }>(
+      `SELECT review_unit_balance, monetary_balance_micros
+       FROM "${schema}".usage_ledger_accounts WHERE id = $1`,
+      [accountId],
+    );
+    expect(balance.rows[0]).toEqual({
+      review_unit_balance: '90.0000',
+      monetary_balance_micros: '99000',
+    });
+
+    const status = await pool.query<{ status: string }>(
+      `SELECT status FROM "${schema}".usage_reservations WHERE id = $1`,
+      [reservationId],
+    );
+    expect(status.rows[0]?.status).toBe('settled');
+  });
+
+  it('settles a reservation consumed exactly to its cap', async () => {
+    const tenantId = await tenant('ledger-exact-cap-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'exact-cap', 10, 1000);
+    await usageEvent(tenantId, reservationId, 'exact-cap-e1', 6, 600);
+    await usageEvent(tenantId, reservationId, 'exact-cap-e2', 4, 400);
+
+    const settlement = await pool.query<{
+      settled_units: string;
+      settled_cost_micros: string;
+      overage_units: string;
+      overage_cost_micros: string;
+      released_units: string;
+      released_cost_micros: string;
+    }>(
+      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id, currency)
+       VALUES ($1, $2, 'USD')
+       RETURNING settled_units, settled_cost_micros, overage_units, overage_cost_micros,
+                 released_units, released_cost_micros`,
+      [tenantId, reservationId],
+    );
+    expect(settlement.rows[0]).toEqual({
+      settled_units: '10.0000',
+      settled_cost_micros: '1000',
+      overage_units: '0.0000',
+      overage_cost_micros: '0',
+      released_units: '0.0000',
+      released_cost_micros: '0',
+    });
+  });
+
+  it('locks the reservation row in the usage-event admission trigger', async () => {
+    const triggerDef = await pool.query<{ pg_get_triggerdef: string }>(
+      `SELECT pg_get_triggerdef(oid) FROM pg_trigger
+        WHERE tgrelid = '${schema}.usage_events'::regclass
+          AND tgname = 'usage_events_require_open_reservation'`,
+    );
+    expect(triggerDef.rows[0]?.pg_get_triggerdef).toContain('BEFORE INSERT ON');
+    expect(triggerDef.rows[0]?.pg_get_triggerdef).toContain('FOR EACH ROW');
+
+    const source = await pool.query<{ prosrc: string }>(
+      `SELECT p.prosrc FROM pg_trigger AS t
+         JOIN pg_proc AS p ON p.oid = t.tgfoid
+        WHERE t.tgrelid = '${schema}.usage_events'::regclass
+          AND t.tgname = 'usage_events_require_open_reservation'`,
+    );
+    expect(source.rows[0]?.prosrc).toContain('FOR UPDATE');
+  });
+
+  it('rejects usage events once the reservation is no longer open', async () => {
+    const tenantId = await tenant('ledger-open-reservation-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'open-reservation', 10, 1000);
+    await usageEvent(tenantId, reservationId, 'open-reservation-e1', 5, 500);
+    await settleReservation(tenantId, reservationId);
+
+    await expect(
+      usageEvent(tenantId, reservationId, 'open-reservation-late', 1, 100),
+    ).rejects.toThrow('is not open');
+  });
+
+  it('rejects a settlement whose currency differs from the ledger account', async () => {
+    const tenantId = await tenant('ledger-currency-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'currency', 10, 1000);
+    await usageEvent(tenantId, reservationId, 'currency-e1', 2, 200);
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id, currency)
+         VALUES ($1, $2, 'EUR')`,
+        [tenantId, reservationId],
+      ),
+    ).rejects.toThrow('does not match ledger account currency');
+  });
+
+  it('requires an explicit settlement currency', async () => {
+    const tenantId = await tenant('ledger-currency-required-tenant');
+    const accountId = await ledgerAccount(tenantId, 100, 100000);
+    const reservationId = await openReservation(tenantId, accountId, 'currency-required', 10, 1000);
+    await usageEvent(tenantId, reservationId, 'currency-required-e1', 2, 200);
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id)
+         VALUES ($1, $2)`,
+        [tenantId, reservationId],
+      ),
+    ).rejects.toThrow('settlement currency is required');
+  });
+
+  it('reports a duplicate reservation instead of a budget failure on key reuse', async () => {
+    const tenantId = await tenant('ledger-duplicate-tenant');
+    const accountId = await ledgerAccount(tenantId, 10, 1000);
+    await openReservation(tenantId, accountId, 'duplicate', 10, 1000);
+
+    const retry = () =>
+      pool.query(
+        `INSERT INTO "${schema}".usage_reservations
+           (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
+         VALUES ($1, $2, 'duplicate', 10, 1000)`,
+        [tenantId, accountId],
+      );
+    await expect(retry()).rejects.toThrow('duplicate reservation');
+    await expect(retry()).rejects.toMatchObject({ code: '23505' });
+  });
+
+  it('rejects a reservation that references another tenant ledger account', async () => {
+    const tenantA = await tenant('ledger-cross-account-a');
+    const tenantB = await tenant('ledger-cross-account-b');
+    const accountIdA = await ledgerAccount(tenantA, 100, 100000);
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_reservations
+           (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
+         VALUES ($1, $2, 'cross-account', 1, 0)`,
+        [tenantB, accountIdA],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+  });
+
+  it('rejects a usage event that references another tenant reservation', async () => {
+    const tenantA = await tenant('ledger-cross-event-a');
+    const tenantB = await tenant('ledger-cross-event-b');
+    const accountIdA = await ledgerAccount(tenantA, 100, 100000);
+    const reservationIdA = await openReservation(tenantA, accountIdA, 'cross-event', 10, 1000);
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_events
+           (tenant_id, reservation_id, kind, units, cost_micros, idempotency_key)
+         VALUES ($1, $2, 'model', 1, 100, 'cross-event-e1')`,
+        [tenantB, reservationIdA],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+  });
+
+  it('rejects a settlement that references another tenant reservation', async () => {
+    const tenantA = await tenant('ledger-cross-settlement-a');
+    const tenantB = await tenant('ledger-cross-settlement-b');
+    const accountIdA = await ledgerAccount(tenantA, 100, 100000);
+    const reservationIdA = await openReservation(tenantA, accountIdA, 'cross-settlement', 10, 1000);
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id, currency)
+         VALUES ($1, $2, 'USD')`,
+        [tenantB, reservationIdA],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
   });
 
   it('applies nothing on a second run', async () => {
