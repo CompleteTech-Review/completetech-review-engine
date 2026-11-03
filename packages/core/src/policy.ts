@@ -5,8 +5,9 @@ import type { Finding } from './findings.js';
  * Organization policy that turns findings into a blocking decision.
  *
  * Evidence levels are ordered by strength. A finding may block only when its
- * evidence is at least the configured floor and its severity is at least the
- * configured threshold. `model_inferred` is excluded by default.
+ * evidence is at least the effective floor (never weaker than `static_tool`) and
+ * its severity is at least the configured threshold. `model_inferred` is advisory
+ * and never blocks, even if a caller passes a relaxed policy.
  */
 export const BlockingPolicySchema = z.object({
   minimumEvidenceLevel: z
@@ -22,6 +23,9 @@ export const DEFAULT_BLOCKING_POLICY: BlockingPolicy = {
   minimumSeverity: 'high',
   minimumConfidence: 0.7,
 };
+
+/** The weakest evidence level that may ever block a merge. */
+export const MINIMUM_BLOCKING_EVIDENCE_LEVEL = 'static_tool' as const;
 
 const SEVERITY_RANK = {
   info: 0,
@@ -50,10 +54,14 @@ export function evaluateBlocking(
   if (finding.status !== 'open' && finding.status !== 'regressed') {
     return { blocking: false, reason: `finding is ${finding.status}` };
   }
-  if (EVIDENCE_RANK[finding.evidenceLevel] < EVIDENCE_RANK[policy.minimumEvidenceLevel]) {
+  const effectiveFloor =
+    EVIDENCE_RANK[policy.minimumEvidenceLevel] > EVIDENCE_RANK[MINIMUM_BLOCKING_EVIDENCE_LEVEL]
+      ? policy.minimumEvidenceLevel
+      : MINIMUM_BLOCKING_EVIDENCE_LEVEL;
+  if (EVIDENCE_RANK[finding.evidenceLevel] < EVIDENCE_RANK[effectiveFloor]) {
     return {
       blocking: false,
-      reason: `evidence ${finding.evidenceLevel} is below ${policy.minimumEvidenceLevel}`,
+      reason: `evidence ${finding.evidenceLevel} is below ${effectiveFloor}`,
     };
   }
   if (SEVERITY_RANK[finding.severity] < SEVERITY_RANK[policy.minimumSeverity]) {

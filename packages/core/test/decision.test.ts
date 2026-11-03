@@ -131,4 +131,32 @@ describe('agent decision policy function', () => {
   it('rejects a null mandatory-tools payload', () => {
     expect(() => computeAgentDecision({ findings: [], mandatoryTools: null })).toThrow();
   });
+
+  it('never blocks a model_inferred finding even when the policy floor is relaxed', () => {
+    const decision = computeAgentDecision({
+      findings: [{ ...baseFinding, evidenceLevel: 'model_inferred' }],
+      policy: { ...DEFAULT_BLOCKING_POLICY, minimumEvidenceLevel: 'model_inferred' },
+    });
+    expect(decision.outcome).toBe('non_blocking');
+    expect(decision.findingEvaluations[0]?.reason).toContain('below static_tool');
+  });
+
+  it('blocks only the three executable evidence levels', () => {
+    for (const level of ['static_tool', 'test_reproduced', 'runtime_verified'] as const) {
+      const decision = computeAgentDecision({
+        findings: [{ ...baseFinding, evidenceLevel: level }],
+        policy: { ...DEFAULT_BLOCKING_POLICY, minimumEvidenceLevel: 'model_inferred' },
+      });
+      expect(decision.outcome).toBe('blocking');
+    }
+  });
+
+  it('blocks on a failed mandatory tool alongside a model_inferred finding', () => {
+    const decision = computeAgentDecision({
+      findings: [{ ...baseFinding, evidenceLevel: 'model_inferred' }],
+      mandatoryTools: [{ tool: 'typecheck', status: 'failed' }],
+      policy: { ...DEFAULT_BLOCKING_POLICY, minimumEvidenceLevel: 'model_inferred' },
+    });
+    expect(decision.outcome).toBe('blocking');
+  });
 });

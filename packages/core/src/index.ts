@@ -51,6 +51,7 @@ export {
 export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
 export {
   DEFAULT_BLOCKING_POLICY,
+  MINIMUM_BLOCKING_EVIDENCE_LEVEL,
   BlockingPolicySchema,
   evaluateBlocking,
   type BlockingPolicy,
