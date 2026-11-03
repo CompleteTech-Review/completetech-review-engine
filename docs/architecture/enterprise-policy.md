@@ -102,6 +102,8 @@ OPA-shaped HTTP endpoint, and recording counters/logs.
 Ready-to-run Rego examples for common enterprise rules are in
 [`policies/examples/`](../../policies/examples/README.md). They cover publishing approvals,
 critical-risk approval, provider allowlists and docs-on-public-API changes, with OPA tests
-for both allow and deny paths and recorded reasons. The CI `OPA policy examples` job
-installs pinned OPA v1.12.3 and runs `opa test policies/examples --verbose`; locally use
+for both allow and deny paths and recorded reasons. Each package exposes a `decision`
+object containing exactly `{allowed, reasons}` for the adapter; set `policyPath` to the
+package plus `/decision`. The CI `OPA policy examples` job installs pinned OPA v1.12.3 and
+runs `opa test policies/examples --verbose`; locally use
 `OPA_BIN=opa bash scripts/test-policies.sh`.

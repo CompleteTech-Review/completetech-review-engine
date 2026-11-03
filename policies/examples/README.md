@@ -48,6 +48,14 @@ secrets in it; the OPA adapter forwards it to the enterprise policy service.
 
 ## Adapter path
 
-The OPA adapter defaults to the data path `ctr/enterprise`. To use an example package,
-set `policyPath` to its path without the leading slash, for example
-`ctr/enterprise/require_security_review`.
+The OPA adapter defaults to the data path `ctr/enterprise`. Each example exposes a
+dedicated `decision` object so the result is exactly `{allowed, reasons}` and does not
+include helper or `_test.rego` rules. Set `policyPath` to the example package plus
+`/decision`, for example:
+
+```text
+ctr/enterprise/require_security_review/decision
+```
+
+Querying the package path itself returns the whole package document, which the strict
+adapter schema rejects; the `decision` rule is the supported integration point.

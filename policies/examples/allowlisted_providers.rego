@@ -19,3 +19,5 @@ allowed if {
 }
 
 reasons := [sprintf("provider %s is not on the enterprise allowlist", [requested_provider])] if denied
+
+decision := {"allowed": allowed, "reasons": reasons}
