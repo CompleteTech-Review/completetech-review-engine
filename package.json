@@ -19,6 +19,7 @@
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "manifest:validate": "node scripts/validate-manifest.mjs",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm boundaries"
   },
   "devDependencies": {
@@ -30,6 +31,7 @@
     "turbo": "^2.11.10",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.72.1",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "yaml": "^2.8.0"
   }
 }
