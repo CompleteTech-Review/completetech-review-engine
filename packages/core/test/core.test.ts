@@ -3,6 +3,7 @@ import {
   DEFAULT_BLOCKING_POLICY,
   evaluateBlocking,
   FindingSchema,
+  assignEvidenceLevel,
   buildFindingFingerprint,
   isTerminalReviewState,
 } from '../src/index.js';
@@ -14,7 +15,7 @@ const baseFinding = {
   title: 'Unsafe migration',
   body: 'Dropping a column without a backfill loses data.',
   severity: 'blocker' as const,
-  evidenceLevel: 'tool_verified' as const,
+  evidenceLevel: 'static_tool' as const,
   confidence: 0.95,
   file: 'db/migrations/0002.sql',
   line: 12,
@@ -80,5 +81,14 @@ describe('review run states', () => {
   it('identifies terminal states', () => {
     expect(isTerminalReviewState('completed')).toBe(true);
     expect(isTerminalReviewState('running')).toBe(false);
+  });
+});
+
+describe('evidence levels', () => {
+  it('assigns the four evidence levels from their source', () => {
+    expect(assignEvidenceLevel('model')).toBe('model_inferred');
+    expect(assignEvidenceLevel('static_tool')).toBe('static_tool');
+    expect(assignEvidenceLevel('test')).toBe('test_reproduced');
+    expect(assignEvidenceLevel('runtime')).toBe('runtime_verified');
   });
 });

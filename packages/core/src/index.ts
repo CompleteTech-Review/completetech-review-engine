@@ -7,10 +7,13 @@
  */
 export {
   EvidenceLevelSchema,
+  EvidenceSourceSchema,
+  assignEvidenceLevel,
   SeveritySchema,
   FindingSchema,
   FindingStatusSchema,
   type EvidenceLevel,
+  type EvidenceSource,
   type Severity,
   type Finding,
   type FindingStatus,

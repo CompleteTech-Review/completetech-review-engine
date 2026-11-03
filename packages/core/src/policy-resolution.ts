@@ -18,7 +18,12 @@ export const PolicyScopeSchema = z.enum(POLICY_SCOPE_ORDER);
 export type PolicyScope = z.infer<typeof PolicyScopeSchema>;
 
 const POLICY_FIELDS = {
-  minimumEvidenceLevel: z.enum(['tool_verified', 'runtime_verified', 'model_inferred']),
+  minimumEvidenceLevel: z.enum([
+    'model_inferred',
+    'static_tool',
+    'test_reproduced',
+    'runtime_verified',
+  ]),
   minimumSeverity: z.enum(['blocker', 'high', 'medium', 'low', 'info']),
   minimumConfidence: z.number().min(0).max(1),
   maxInlineComments: z.number().int().min(0).max(100),
@@ -42,7 +47,7 @@ export const PolicyLayerSchema = z.object({
 export type PolicyLayer = z.infer<typeof PolicyLayerSchema>;
 
 export const DEFAULT_POLICY: PolicyDocument = Object.freeze({
-  minimumEvidenceLevel: 'tool_verified',
+  minimumEvidenceLevel: 'static_tool',
   minimumSeverity: 'high',
   minimumConfidence: 0.7,
   maxInlineComments: 10,
@@ -65,7 +70,12 @@ export class PolicyTighteningError extends Error {
   }
 }
 
-const EVIDENCE_RANK = { model_inferred: 0, runtime_verified: 1, tool_verified: 2 } as const;
+const EVIDENCE_RANK = {
+  model_inferred: 0,
+  static_tool: 1,
+  test_reproduced: 2,
+  runtime_verified: 3,
+} as const;
 const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, blocker: 4 } as const;
 
 function assertTightens(

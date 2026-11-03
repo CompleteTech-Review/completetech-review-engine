@@ -92,7 +92,7 @@ describe('policy resolution', () => {
       scope: 'platform',
       version: 'floor-1',
       values: {
-        minimumEvidenceLevel: 'tool_verified',
+        minimumEvidenceLevel: 'static_tool',
         minimumSeverity: 'blocker',
         minimumConfidence: 0.9,
         maxInlineComments: 5,
@@ -128,7 +128,7 @@ describe('policy resolution', () => {
 
   it('allows equal or stricter values at every scope', () => {
     const floor = {
-      minimumEvidenceLevel: 'tool_verified' as const,
+      minimumEvidenceLevel: 'static_tool' as const,
       minimumSeverity: 'blocker' as const,
       minimumConfidence: 0.9,
       maxInlineComments: 5,
@@ -155,7 +155,12 @@ describe('policy resolution', () => {
     };
     const pick = <T>(values: readonly T[]): T => values[Math.floor(random() * values.length)]!;
     const severityOrder = ['info', 'low', 'medium', 'high', 'blocker'] as const;
-    const evidenceOrder = ['model_inferred', 'runtime_verified', 'tool_verified'] as const;
+    const evidenceOrder = [
+      'model_inferred',
+      'static_tool',
+      'test_reproduced',
+      'runtime_verified',
+    ] as const;
 
     for (let iteration = 0; iteration < 100; iteration += 1) {
       let expected: PolicyDocument = { ...DEFAULT_POLICY };

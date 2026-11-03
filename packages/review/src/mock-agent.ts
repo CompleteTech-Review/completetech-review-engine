@@ -15,7 +15,7 @@ export const MOCK_AGENT: AgentManifest = Object.freeze(
     version: '1.0.0',
     disciplines: ['correctness', 'security', 'tests'],
     appliesTo: ['**/*.ts', '**/*.tsx'],
-    evidenceLevels: ['tool_verified', 'model_inferred'],
+    evidenceLevels: ['static_tool', 'model_inferred'],
     severityMap: {
       'security/no-eval': 'blocker',
       'tests/missing': 'medium',
