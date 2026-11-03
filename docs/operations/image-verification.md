@@ -30,5 +30,7 @@ gh attestation verify \
 A successful run prints the attestation with its certificate identity. Check that
 the certificate's `openssl` subject alternative name resolves to the repository's
 OIDC issuer and that the predicate type is `https://slsa.dev/provenance/v1`; the
-predicate body then records the workflow (`ref_type: tag`/`ref_name: main`), the
-commit SHA the image was built from, and the build parameters.
+attestation binds the image digest to this repository's publish workflow
+invocation — the triggering branch ref (e.g. `refs/heads/main` on a push, a tag
+ref when release tagging runs) and the commit SHA the image was built from —
+along with the build parameters.
