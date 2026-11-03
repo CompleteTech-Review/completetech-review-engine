@@ -135,6 +135,31 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts quoted-key assignments using =', () => {
+    for (const input of [
+      '"password" = "hunter2"',
+      '"password"="hunter2"',
+      '"DB_PASSWORD"="hunter2"',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('redacts non-string JSON values without leaking the next key', () => {
+    const result = sanitizePublishedText(
+      '{"password": 12345,"secret": "sk-live-ABC123"} ' + '[{"password": 12345},{"token": "abc"}]',
+    );
+    expect(result).not.toContain('12345');
+    expect(result).not.toContain('sk-live-ABC123');
+    expect(result).not.toContain('"abc"');
+    expect(result).toContain('"password"');
+    expect(result).toContain('"secret"');
+    expect(result).toContain('"token"');
+    expect(result).toContain('REDACTED');
+  });
+
   it('redacts adjacent JSON pairs and arrays without leaking the next value', () => {
     const tight = sanitizePublishedText('{"password": "hunter2","secret": "sk-live-ABC123"}');
     expect(tight).not.toContain('hunter2');
