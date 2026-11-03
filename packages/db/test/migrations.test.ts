@@ -2,7 +2,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PersistedLifecycleRowSchema, reconstructFindingLifecycle } from '@ctr/core';
+import {
+  PersistedLifecycleRowSchema,
+  ROLE_CATALOG,
+  ROLE_KEYS,
+  reconstructFindingLifecycle,
+} from '@ctr/core';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { discoverMigrations, MigrationError, runMigrations } from '../src/index.js';
@@ -49,6 +54,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0017',
       '0018',
       '0019',
+      '0020',
     ]);
   });
 
@@ -72,6 +78,21 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       `INSERT INTO "${schema}".organizations (tenant_id, github_org_id, login)
        VALUES ($1, $2, $3) RETURNING id`,
       [tenantId, githubId, login],
+    );
+    return result.rows[0]?.id ?? '';
+  }
+
+  async function member(
+    tenantId: string,
+    organizationId: string,
+    githubUserId: number,
+    login: string,
+  ): Promise<string> {
+    const result = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".members
+         (tenant_id, organization_id, github_user_id, login)
+       VALUES ($1, $2, $3, $4) RETURNING id`,
+      [tenantId, organizationId, githubUserId, login],
     );
     return result.rows[0]?.id ?? '';
   }
@@ -326,6 +347,117 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       ],
     );
     expect(indexes.rows).toEqual([]);
+  });
+
+  it('seeds the canonical role model and audits role grants and revocations', async () => {
+    const tenantId = await tenant('role-model-tenant');
+    const seeded = await pool.query<{ id: string; key: string; name: string }>(
+      `SELECT id, key, name FROM "${schema}".roles WHERE tenant_id = $1 ORDER BY key`,
+      [tenantId],
+    );
+    expect(seeded.rows.map((row) => row.key)).toEqual([...ROLE_KEYS].sort());
+    const seededNames = new Map(seeded.rows.map((row) => [row.key, row.name]));
+    for (const role of ROLE_CATALOG) {
+      expect(seededNames.get(role.key), `${role.key} name must match the catalog`).toBe(role.name);
+    }
+
+    const organizationId = await organization(tenantId, 9401, 'role-model-org');
+    const memberId = await member(tenantId, organizationId, 9401, 'role-model-user');
+    const planRoleId = seeded.rows.find((row) => row.key === 'plan_approver')?.id ?? '';
+    const billingRoleId = seeded.rows.find((row) => row.key === 'billing_admin')?.id ?? '';
+    expect(planRoleId).not.toBe('');
+    expect(billingRoleId).not.toBe('');
+
+    await pool.query(
+      `INSERT INTO "${schema}".member_roles (tenant_id, member_id, role_id)
+       VALUES ($1, $2, $3)`,
+      [tenantId, memberId, planRoleId],
+    );
+
+    const granted = await pool.query<{ action: string; details: Record<string, unknown> }>(
+      `SELECT action, details FROM "${schema}".audit_events
+       WHERE tenant_id = $1 ORDER BY occurred_at`,
+      [tenantId],
+    );
+    expect(granted.rows).toHaveLength(1);
+    expect(granted.rows[0]?.action).toBe('member.role.granted');
+    expect(granted.rows[0]?.details).toMatchObject({
+      role_id: planRoleId,
+      role_key: 'plan_approver',
+    });
+
+    await expect(
+      pool.query(
+        `UPDATE "${schema}".member_roles SET role_id = $1
+         WHERE tenant_id = $2 AND member_id = $3 AND role_id = $4`,
+        [billingRoleId, tenantId, memberId, planRoleId],
+      ),
+    ).rejects.toThrow('immutable');
+    await expect(pool.query(`TRUNCATE TABLE "${schema}".member_roles`)).rejects.toThrow('retained');
+    await expect(
+      pool.query(`UPDATE "${schema}".roles SET key = 'super_admin' WHERE id = $1`, [planRoleId]),
+    ).rejects.toThrow('immutable');
+
+    await pool.query(
+      `DELETE FROM "${schema}".member_roles
+       WHERE tenant_id = $1 AND member_id = $2 AND role_id = $3`,
+      [tenantId, memberId, planRoleId],
+    );
+    const audited = await pool.query<{ action: string }>(
+      `SELECT action FROM "${schema}".audit_events
+       WHERE tenant_id = $1 ORDER BY occurred_at`,
+      [tenantId],
+    );
+    expect(audited.rows.map((row) => row.action)).toEqual([
+      'member.role.granted',
+      'member.role.revoked',
+    ]);
+
+    await pool.query(
+      `INSERT INTO "${schema}".member_roles (tenant_id, member_id, role_id)
+       VALUES ($1, $2, $3)`,
+      [tenantId, memberId, billingRoleId],
+    );
+    await pool.query(`DELETE FROM "${schema}".roles WHERE id = $1 AND tenant_id = $2`, [
+      billingRoleId,
+      tenantId,
+    ]);
+    const deletedRoleRevoke = await pool.query<{ details: Record<string, unknown> }>(
+      `SELECT details FROM "${schema}".audit_events
+       WHERE tenant_id = $1 AND action = 'member.role.revoked'
+         AND details->>'role_key' = 'billing_admin'
+       ORDER BY occurred_at DESC LIMIT 1`,
+      [tenantId],
+    );
+    expect(deletedRoleRevoke.rows[0]?.details).toMatchObject({ role_key: 'billing_admin' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".roles (tenant_id, key, name)
+         VALUES ($1, 'super_admin', 'Super admin')`,
+        [tenantId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    const otherTenantId = await tenant('role-model-other-tenant');
+    const otherOrganizationId = await organization(otherTenantId, 9402, 'role-model-other-org');
+    const otherMemberId = await member(
+      otherTenantId,
+      otherOrganizationId,
+      9402,
+      'role-model-other-user',
+    );
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".member_roles (tenant_id, member_id, role_id)
+         VALUES ($1, $2, $3)`,
+        [otherTenantId, otherMemberId, planRoleId],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+
+    await expect(
+      pool.query(`DELETE FROM "${schema}".tenants WHERE id = $1`, [tenantId]),
+    ).rejects.toMatchObject({ code: '23503' });
   });
 
   it('restricts the 0017 index drops to the target schema', async () => {
@@ -1102,7 +1234,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     );
 
     const count = await pool.query<{ count: string }>(
-      `SELECT count(*) FROM "${schema}".audit_events`,
+      `SELECT count(*) FROM "${schema}".audit_events WHERE tenant_id = $1`,
+      [tenantId],
     );
     expect(count.rows[0]?.count).toBe('1');
 
