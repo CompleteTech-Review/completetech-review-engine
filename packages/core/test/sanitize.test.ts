@@ -179,13 +179,33 @@ describe('published text sanitizer', () => {
   });
 
   it('redacts composite credentials inside quoted strings without losing the body', () => {
+    const json = '{"note": "the password: {\\"a\\": \\"s3cr3t\\"}", "keep": "x"}';
+    const result = sanitizePublishedText(json);
+    expect(result).not.toContain('s3cr3t');
+    expect(result).toContain('REDACTED');
+    expect(result).toContain('keep');
+    expect(result).toContain('x');
+
+    const bare = sanitizePublishedText('"the password: {"a": "s3cr3t"}"');
+    expect(bare).not.toContain('s3cr3t');
+    expect(bare).toContain('REDACTED');
+  });
+
+  it('fails closed for unclosed composites inside quoted strings', () => {
     for (const input of [
-      '{"note": "the password: {\\"a\\": \\"s3cr3t\\"}", "keep": "x"}',
-      '"the password: {"a": "s3cr3t"}"',
+      '"the password: {"a": "s3cr3t',
+      '{"note": "the password: {\\"a\\": \\"s3cr3t',
     ]) {
       const result = sanitizePublishedText(input);
       expect(result).not.toContain('s3cr3t');
-      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('detects long next-assignment keys within the documented name bound', () => {
+    for (const prefix of ['A'.repeat(121), 'A'.repeat(500)]) {
+      const result = sanitizePublishedText(`password=hunter2,${prefix}secret= "s3cr3t"`);
+      expect(result).not.toContain('hunter2');
+      expect(result).not.toContain('s3cr3t');
     }
   });
 

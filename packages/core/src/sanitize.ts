@@ -37,7 +37,7 @@ const COMPOSITE_ASSIGNMENT_PATTERN = new RegExp(
 );
 
 const ASSIGNMENT_PATTERN: readonly [RegExp, string] = [
-  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|[^\s:=]{0,120}[:=]))[^\s])*|'(?:[^'\\]|\\.)*'(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|[^\s:=]{0,120}[:=]))[^\s])*|\S+?(?=\s|$|[,;]\s*(?:\uE000CTRQK\d+\uE001|[^\s:=]{0,120}[:=])|["'](?=\s|$|[,;}])))/gi,
+  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|(?=[^\s:=]{0,1100}[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=]))[^\s])*|'(?:[^'\\]|\\.)*'(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|(?=[^\s:=]{0,1100}[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=]))[^\s])*|\S+?(?=\s|$|[,;]\s*(?:\uE000CTRQK\d+\uE001|(?=[^\s:=]{0,1100}[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=])|["'](?=\s|$|[,;}])))/gi,
   `$1=${REDACTED}`,
 ];
 
@@ -119,14 +119,24 @@ function quotedStringMask(text: string): Uint8Array {
 }
 
 /**
- * Return the index of the last character inside the quoted region that starts at
- * `start` (normally the closing quote), or the end of the text if it never closes.
+ * Return the index of the enclosing quoted-string boundary that starts at `start`
+ * (normally its closing quote). A boundary followed by a key-like continuation is an
+ * inner quote inside a composite, not the real boundary, so skip it. If the string never
+ * closes, return the end of the text so an unclosed composite fails closed.
  */
-function quotedRegionEnd(mask: Uint8Array, start: number): number {
+function quotedRegionEnd(text: string, mask: Uint8Array, start: number): number {
   for (let index = start; index < mask.length; index += 1) {
-    if (mask[index] === 1 && (index + 1 >= mask.length || mask[index + 1] === 0)) {
-      return index;
+    if (mask[index] !== 1 || (index + 1 < mask.length && mask[index + 1] === 1)) {
+      continue;
     }
+    if (index + 1 >= mask.length) {
+      return mask.length;
+    }
+    const continuation = text.slice(index + 1, index + 1 + 640);
+    if (/^\s*["']?[A-Za-z0-9_.-]{0,500}["']?\s*[:=]/.test(continuation)) {
+      continue;
+    }
+    return index;
   }
   return mask.length;
 }
@@ -157,7 +167,7 @@ function redactCompositeValues(text: string): string {
       balanced !== undefined && balanced < text.length
         ? balanced
         : insideString
-          ? quotedRegionEnd(stringMask, valueStart)
+          ? quotedRegionEnd(text, stringMask, valueStart)
           : text.length;
     if (valueEnd <= valueStart) {
       continue;
