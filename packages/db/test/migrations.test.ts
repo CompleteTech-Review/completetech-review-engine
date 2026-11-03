@@ -835,6 +835,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(pool.query(`TRUNCATE TABLE "${schema}".audit_events`)).rejects.toThrow(
       /append-only|foreign key/,
     );
+    await expect(pool.query(`TRUNCATE TABLE "${schema}".audit_events CASCADE`)).rejects.toThrow(
+      'append-only',
+    );
 
     const count = await pool.query<{ count: string }>(
       `SELECT count(*) FROM "${schema}".audit_events`,
@@ -1658,10 +1661,10 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
 
     await pool.query(
       `INSERT INTO "${schema}".feedback_signals
-         (tenant_id, finding_id, publication_id, signal, actor_type, actor_id, comment,
-          idempotency_key)
-       VALUES ($1, $2, $3, 'thumbs_up', 'user', 'developer', 'Useful finding.', 'feedback-1')`,
-      [tenantId, findingId, publicationId],
+         (tenant_id, review_run_id, finding_id, publication_id, signal, actor_type, actor_id,
+          comment, idempotency_key)
+       VALUES ($1, $4, $2, $3, 'thumbs_up', 'user', 'developer', 'Useful finding.', 'feedback-1')`,
+      [tenantId, findingId, publicationId, runId],
     );
 
     await expect(
@@ -1701,15 +1704,42 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         `INSERT INTO "${schema}".suppressions
            (tenant_id, repository_id, fingerprint, scope, reason, created_by, audit_event_id,
             expires_at)
+         VALUES ($1, $2, 'infinite', 'fingerprint', 'Infinite', 'moderator', $3,
+                 'infinity'::timestamptz)`,
+        [tenantId, repositoryId, auditEventId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".suppressions
+           (tenant_id, repository_id, fingerprint, scope, reason, created_by, audit_event_id,
+            expires_at)
          VALUES ($1, $2, 'no-audit', 'fingerprint', 'No audit', 'moderator',
                  '00000000-0000-0000-0000-000000000000'::uuid, now() + interval '7 days')`,
         [tenantId, repositoryId],
       ),
     ).rejects.toMatchObject({ code: '23503' });
 
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".suppressions
+           (tenant_id, repository_id, fingerprint, scope, reason, created_by, audit_event_id,
+            expires_at)
+         VALUES ($1, $2, 'cross-tenant', 'fingerprint', 'Cross tenant', 'moderator', $3,
+                 now() + interval '7 days')`,
+        [otherTenantId, repositoryId, auditEventId],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+
     await pool.query(`UPDATE "${schema}".suppressions SET revoked_at = now() WHERE id = $1`, [
       suppressionId,
     ]);
+    await expect(
+      pool.query(`UPDATE "${schema}".suppressions SET revoked_at = NULL WHERE id = $1`, [
+        suppressionId,
+      ]),
+    ).rejects.toThrow('already revoked');
     await expect(
       pool.query(`UPDATE "${schema}".suppressions SET reason = 'changed' WHERE id = $1`, [
         suppressionId,
@@ -1718,6 +1748,10 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(`DELETE FROM "${schema}".suppressions WHERE id = $1`, [suppressionId]),
     ).rejects.toThrow('retained');
+    await expect(pool.query(`TRUNCATE TABLE "${schema}".suppressions`)).rejects.toThrow('retained');
+    await expect(pool.query(`TRUNCATE TABLE "${schema}".feedback_signals`)).rejects.toThrow(
+      'append-only',
+    );
 
     const override = await pool.query<{
       actor_id: string;
@@ -1726,10 +1760,10 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       head_sha: string;
     }>(
       `INSERT INTO "${schema}".overrides
-         (tenant_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
-       VALUES ($1, $2, 'user', 'moderator', 'Accepted risk', 'finding', $3)
+         (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
+       VALUES ($1, $3, $2, 'user', 'moderator', 'Accepted risk', 'finding', $4)
        RETURNING actor_id, reason, scope, head_sha`,
-      [tenantId, findingId, headSha],
+      [tenantId, findingId, runId, headSha],
     );
     expect(override.rows[0]).toEqual({
       actor_id: 'moderator',
@@ -1741,25 +1775,44 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(
         `INSERT INTO "${schema}".overrides
-           (tenant_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
-         VALUES ($1, $2, 'user', 'moderator', 'Missing SHA', 'finding', 'main')`,
-        [tenantId, findingId],
+           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
+         VALUES ($1, $2, $3, 'user', 'moderator', 'Wrong SHA', 'finding', $4)`,
+        [tenantId, runId, findingId, '6'.repeat(40)],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+
+    await pool.query(
+      `INSERT INTO "${schema}".overrides
+         (tenant_id, review_run_id, finding_id, rule_key, actor_type, actor_id, reason,
+          scope, head_sha)
+       VALUES ($1, $2, $3, 'security/no-eval', 'user', 'moderator', 'Rule override',
+               'rule', $4)`,
+      [tenantId, runId, findingId, headSha],
+    );
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".overrides
+           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
+         VALUES ($1, $2, $3, 'user', 'moderator', 'Missing SHA', 'finding', 'main')`,
+        [tenantId, runId, findingId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
 
     await expect(pool.query(`UPDATE "${schema}".overrides SET reason = 'changed'`)).rejects.toThrow(
       'append-only',
     );
+    await expect(pool.query(`TRUNCATE TABLE "${schema}".overrides`)).rejects.toThrow('append-only');
 
     await expect(
       pool.query(
         `INSERT INTO "${schema}".overrides
-           (tenant_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
-         VALUES ($1, $2, 'user', 'moderator', 'Cross tenant', 'finding', $3)`,
-        [otherTenantId, findingId, headSha],
+           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
+         VALUES ($1, $3, $2, 'user', 'moderator', 'Cross tenant', 'finding', $4)`,
+        [otherTenantId, findingId, runId, headSha],
       ),
     ).rejects.toMatchObject({ code: '23503' });
-  });
+  }, 15000);
 
   it('applies nothing on a second run', async () => {
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });

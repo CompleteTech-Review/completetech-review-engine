@@ -56,7 +56,8 @@ CREATE TABLE review_checks (
         'cancelled',
         'skipped',
         'timed_out',
-        'action_required'
+        'action_required',
+        'stale'
       )
     ),
   output jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -79,6 +80,7 @@ CREATE TABLE review_checks (
 CREATE TABLE feedback_signals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE RESTRICT,
+  review_run_id uuid NOT NULL,
   finding_id uuid,
   publication_id uuid,
   signal text NOT NULL
@@ -100,10 +102,10 @@ CREATE TABLE feedback_signals (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, idempotency_key),
   UNIQUE (id, tenant_id),
-  FOREIGN KEY (finding_id, tenant_id)
-    REFERENCES findings (id, tenant_id) ON DELETE RESTRICT,
-  FOREIGN KEY (publication_id, tenant_id)
-    REFERENCES github_publications (id, tenant_id) ON DELETE RESTRICT,
+  FOREIGN KEY (finding_id, review_run_id, tenant_id)
+    REFERENCES findings (id, review_run_id, tenant_id) ON DELETE RESTRICT,
+  FOREIGN KEY (publication_id, review_run_id, tenant_id)
+    REFERENCES github_publications (id, review_run_id, tenant_id) ON DELETE RESTRICT,
   CHECK (finding_id IS NOT NULL OR publication_id IS NOT NULL)
 );
 
@@ -129,8 +131,9 @@ CREATE TABLE suppressions (
     REFERENCES findings (id, tenant_id) ON DELETE RESTRICT,
   FOREIGN KEY (audit_event_id, tenant_id)
     REFERENCES audit_events (id, tenant_id) ON DELETE RESTRICT,
-  CHECK (expires_at > created_at),
-  CHECK (revoked_at IS NULL OR revoked_at >= created_at),
+  CHECK (isfinite(created_at)),
+  CHECK (isfinite(expires_at) AND expires_at > created_at),
+  CHECK (revoked_at IS NULL OR (isfinite(revoked_at) AND revoked_at >= created_at)),
   CHECK (
     (scope = 'finding' AND finding_id IS NOT NULL)
     OR (scope = 'fingerprint' AND fingerprint IS NOT NULL)
@@ -142,7 +145,11 @@ CREATE TABLE suppressions (
 CREATE TABLE overrides (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE RESTRICT,
+  review_run_id uuid NOT NULL,
   finding_id uuid NOT NULL,
+  rule_key text CHECK (rule_key IS NULL OR length(rule_key) > 0),
+  repository_id uuid,
+  policy_ref text CHECK (policy_ref IS NULL OR length(policy_ref) > 0),
   actor_type text NOT NULL CHECK (actor_type IN ('user', 'github_app', 'system')),
   actor_id text NOT NULL CHECK (length(actor_id) > 0),
   reason text NOT NULL CHECK (length(reason) > 0),
@@ -152,10 +159,20 @@ CREATE TABLE overrides (
   details jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (id, tenant_id),
-  FOREIGN KEY (finding_id, tenant_id)
-    REFERENCES findings (id, tenant_id) ON DELETE RESTRICT,
+  FOREIGN KEY (finding_id, review_run_id, tenant_id)
+    REFERENCES findings (id, review_run_id, tenant_id) ON DELETE RESTRICT,
+  FOREIGN KEY (review_run_id, head_sha, tenant_id)
+    REFERENCES review_runs (id, head_sha, tenant_id) ON DELETE RESTRICT,
+  FOREIGN KEY (repository_id, tenant_id)
+    REFERENCES repositories (id, tenant_id) ON DELETE RESTRICT,
   FOREIGN KEY (audit_event_id, tenant_id)
-    REFERENCES audit_events (id, tenant_id) ON DELETE RESTRICT
+    REFERENCES audit_events (id, tenant_id) ON DELETE RESTRICT,
+  CHECK (
+    (scope = 'finding')
+    OR (scope = 'rule' AND rule_key IS NOT NULL)
+    OR (scope = 'repository' AND repository_id IS NOT NULL)
+    OR (scope = 'policy' AND policy_ref IS NOT NULL)
+  )
 );
 
 -- A suppression is immutable except for the one-way revocation timestamp.
@@ -164,7 +181,8 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+  IF NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
      OR NEW.repository_id IS DISTINCT FROM OLD.repository_id
      OR NEW.finding_id IS DISTINCT FROM OLD.finding_id
      OR NEW.fingerprint IS DISTINCT FROM OLD.fingerprint
@@ -258,10 +276,20 @@ CREATE INDEX review_checks_tenant_run_idx
   ON review_checks (tenant_id, review_run_id, status);
 CREATE INDEX feedback_signals_tenant_finding_idx
   ON feedback_signals (tenant_id, finding_id, created_at);
+CREATE INDEX feedback_signals_tenant_publication_idx
+  ON feedback_signals (tenant_id, publication_id, created_at);
+CREATE INDEX feedback_signals_tenant_run_idx
+  ON feedback_signals (tenant_id, review_run_id, created_at);
 CREATE INDEX feedback_signals_tenant_signal_idx
   ON feedback_signals (tenant_id, signal, created_at);
+CREATE INDEX review_checks_tenant_publication_idx
+  ON review_checks (tenant_id, publication_id);
 CREATE INDEX suppressions_tenant_fingerprint_idx
   ON suppressions (tenant_id, fingerprint, expires_at);
+CREATE INDEX suppressions_tenant_repository_idx
+  ON suppressions (tenant_id, repository_id, expires_at);
+CREATE INDEX suppressions_tenant_rule_idx
+  ON suppressions (tenant_id, rule_key, expires_at);
 CREATE INDEX suppressions_tenant_finding_idx
   ON suppressions (tenant_id, finding_id, expires_at);
 CREATE INDEX suppressions_tenant_expiry_idx
