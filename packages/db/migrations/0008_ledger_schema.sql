@@ -1,0 +1,222 @@
+-- 0008: review-unit and monetary ledger with admission reservations, invocation
+-- usage events and settlement. Reservations hold units without moving the balance;
+-- settlement deducts only actual usage and records the released remainder.
+CREATE TABLE usage_ledger_accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL UNIQUE REFERENCES tenants (id) ON DELETE CASCADE,
+  billing_account_id uuid,
+  review_unit_balance numeric(18, 4) NOT NULL DEFAULT 0 CHECK (review_unit_balance >= 0),
+  monetary_balance_micros bigint NOT NULL DEFAULT 0 CHECK (monetary_balance_micros >= 0),
+  currency char(3) NOT NULL DEFAULT 'USD' CHECK (currency ~ '^[A-Z]{3}$'),
+  safety_reserve_units numeric(18, 4) NOT NULL DEFAULT 1 CHECK (safety_reserve_units >= 0),
+  safety_reserve_micros bigint NOT NULL DEFAULT 0 CHECK (safety_reserve_micros >= 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (id, tenant_id),
+  CHECK (billing_account_id IS NULL OR tenant_id IS NOT NULL),
+  FOREIGN KEY (billing_account_id, tenant_id)
+    REFERENCES billing_accounts (id, tenant_id) ON DELETE CASCADE
+);
+
+CREATE TABLE usage_reservations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+  account_id uuid NOT NULL,
+  review_run_id uuid,
+  idempotency_key text NOT NULL CHECK (length(idempotency_key) > 0),
+  requested_units numeric(18, 4) NOT NULL CHECK (requested_units > 0),
+  requested_cost_micros bigint NOT NULL CHECK (requested_cost_micros >= 0),
+  reserved_units numeric(18, 4) NOT NULL DEFAULT 0 CHECK (reserved_units >= 0),
+  reserved_cost_micros bigint NOT NULL DEFAULT 0 CHECK (reserved_cost_micros >= 0),
+  status text NOT NULL DEFAULT 'reserved'
+    CHECK (status IN ('reserved', 'settled', 'released', 'expired')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  closed_at timestamptz,
+  UNIQUE (tenant_id, idempotency_key),
+  UNIQUE (id, tenant_id),
+  FOREIGN KEY (account_id, tenant_id)
+    REFERENCES usage_ledger_accounts (id, tenant_id) ON DELETE CASCADE,
+  FOREIGN KEY (review_run_id, tenant_id)
+    REFERENCES review_runs (id, tenant_id) ON DELETE CASCADE
+);
+
+CREATE TABLE usage_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+  reservation_id uuid NOT NULL,
+  review_run_id uuid,
+  kind text NOT NULL CHECK (kind IN ('model', 'tool', 'review')),
+  units numeric(18, 4) NOT NULL CHECK (units >= 0),
+  cost_micros bigint NOT NULL CHECK (cost_micros >= 0),
+  idempotency_key text NOT NULL CHECK (length(idempotency_key) > 0),
+  details jsonb NOT NULL DEFAULT '{}'::jsonb,
+  occurred_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, idempotency_key),
+  UNIQUE (id, tenant_id),
+  FOREIGN KEY (reservation_id, tenant_id)
+    REFERENCES usage_reservations (id, tenant_id) ON DELETE CASCADE,
+  FOREIGN KEY (review_run_id, tenant_id)
+    REFERENCES review_runs (id, tenant_id) ON DELETE CASCADE
+);
+
+CREATE TABLE usage_settlements (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+  reservation_id uuid NOT NULL,
+  settled_units numeric(18, 4) NOT NULL DEFAULT 0 CHECK (settled_units >= 0),
+  settled_cost_micros bigint NOT NULL DEFAULT 0 CHECK (settled_cost_micros >= 0),
+  released_units numeric(18, 4) NOT NULL DEFAULT 0 CHECK (released_units >= 0),
+  released_cost_micros bigint NOT NULL DEFAULT 0 CHECK (released_cost_micros >= 0),
+  currency char(3) NOT NULL DEFAULT 'USD' CHECK (currency ~ '^[A-Z]{3}$'),
+  details jsonb NOT NULL DEFAULT '{}'::jsonb,
+  settled_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (reservation_id),
+  UNIQUE (id, tenant_id),
+  FOREIGN KEY (reservation_id, tenant_id)
+    REFERENCES usage_reservations (id, tenant_id) ON DELETE RESTRICT
+);
+
+CREATE OR REPLACE FUNCTION reserve_ledger_usage()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  balance_units numeric;
+  balance_cost bigint;
+  safety_units numeric;
+  safety_cost bigint;
+  open_units numeric;
+  open_cost bigint;
+BEGIN
+  EXECUTE format(
+    'SELECT review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros
+       FROM %I.usage_ledger_accounts
+      WHERE id = $1 AND tenant_id = $2
+      FOR UPDATE',
+    TG_TABLE_SCHEMA
+  ) INTO balance_units, balance_cost, safety_units, safety_cost
+    USING NEW.account_id, NEW.tenant_id;
+  IF balance_units IS NULL THEN
+    RAISE EXCEPTION 'ledger account % does not belong to tenant %', NEW.account_id, NEW.tenant_id;
+  END IF;
+
+  EXECUTE format(
+    'SELECT COALESCE(SUM(reserved_units), 0), COALESCE(SUM(reserved_cost_micros), 0)
+       FROM %I.usage_reservations
+      WHERE account_id = $1 AND status = ''reserved''',
+    TG_TABLE_SCHEMA
+  ) INTO open_units, open_cost USING NEW.account_id;
+
+  IF balance_units - open_units - safety_units < NEW.requested_units THEN
+    RAISE EXCEPTION 'insufficient review units: balance % open % safety % requested %',
+      balance_units, open_units, safety_units, NEW.requested_units;
+  END IF;
+  IF balance_cost - open_cost - safety_cost < NEW.requested_cost_micros THEN
+    RAISE EXCEPTION 'insufficient monetary budget: balance % open % safety % requested %',
+      balance_cost, open_cost, safety_cost, NEW.requested_cost_micros;
+  END IF;
+
+  NEW.reserved_units := NEW.requested_units;
+  NEW.reserved_cost_micros := NEW.requested_cost_micros;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER usage_reservations_admission
+  BEFORE INSERT ON usage_reservations
+  FOR EACH ROW
+  EXECUTE FUNCTION reserve_ledger_usage();
+
+CREATE OR REPLACE FUNCTION reserve_ledger_usage_open()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  status text;
+BEGIN
+  EXECUTE format(
+    'SELECT status FROM %I.usage_reservations WHERE id = $1 AND tenant_id = $2',
+    TG_TABLE_SCHEMA
+  ) INTO status USING NEW.reservation_id, NEW.tenant_id;
+  IF status IS DISTINCT FROM 'reserved' THEN
+    RAISE EXCEPTION 'usage event reservation % is not open', NEW.reservation_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER usage_events_require_open_reservation
+  BEFORE INSERT ON usage_events
+  FOR EACH ROW
+  EXECUTE FUNCTION reserve_ledger_usage_open();
+
+CREATE OR REPLACE FUNCTION settle_ledger_usage()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  reserved_units numeric;
+  reserved_cost bigint;
+  used_units numeric;
+  used_cost bigint;
+  account uuid;
+BEGIN
+  EXECUTE format(
+    'SELECT reserved_units, reserved_cost_micros, account_id
+       FROM %I.usage_reservations
+      WHERE id = $1 AND tenant_id = $2 AND status = ''reserved''
+      FOR UPDATE',
+    TG_TABLE_SCHEMA
+  ) INTO reserved_units, reserved_cost, account
+    USING NEW.reservation_id, NEW.tenant_id;
+  IF reserved_units IS NULL THEN
+    RAISE EXCEPTION 'reservation % is not open for settlement', NEW.reservation_id;
+  END IF;
+
+  EXECUTE format(
+    'SELECT COALESCE(SUM(units), 0), COALESCE(SUM(cost_micros), 0)
+       FROM %I.usage_events
+      WHERE reservation_id = $1 AND tenant_id = $2',
+    TG_TABLE_SCHEMA
+  ) INTO used_units, used_cost USING NEW.reservation_id, NEW.tenant_id;
+
+  IF used_units > reserved_units OR used_cost > reserved_cost THEN
+    RAISE EXCEPTION 'actual usage exceeds reservation for %', NEW.reservation_id;
+  END IF;
+
+  NEW.settled_units := used_units;
+  NEW.settled_cost_micros := used_cost;
+  NEW.released_units := reserved_units - used_units;
+  NEW.released_cost_micros := reserved_cost - used_cost;
+
+  EXECUTE format(
+    'UPDATE %I.usage_ledger_accounts
+        SET review_unit_balance = review_unit_balance - $1,
+            monetary_balance_micros = monetary_balance_micros - $2,
+            updated_at = now()
+      WHERE id = $3 AND tenant_id = $4',
+    TG_TABLE_SCHEMA
+  ) USING used_units, used_cost, account, NEW.tenant_id;
+
+  EXECUTE format(
+    'UPDATE %I.usage_reservations
+        SET status = ''settled'', closed_at = now()
+      WHERE id = $1 AND tenant_id = $2',
+    TG_TABLE_SCHEMA
+  ) USING NEW.reservation_id, NEW.tenant_id;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER usage_settlements_settle
+  BEFORE INSERT ON usage_settlements
+  FOR EACH ROW
+  EXECUTE FUNCTION settle_ledger_usage();
+
+CREATE INDEX usage_reservations_tenant_status_idx
+  ON usage_reservations (tenant_id, status, created_at);
+CREATE INDEX usage_events_tenant_reservation_idx
+  ON usage_events (tenant_id, reservation_id, occurred_at);
+CREATE INDEX usage_settlements_tenant_time_idx
+  ON usage_settlements (tenant_id, settled_at);

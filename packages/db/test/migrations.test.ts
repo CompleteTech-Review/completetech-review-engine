@@ -28,7 +28,16 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     pool = new Pool({ connectionString });
     await pool.query(`CREATE SCHEMA "${schema}"`);
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });
-    expect(result.applied).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007']);
+    expect(result.applied).toEqual([
+      '0001',
+      '0002',
+      '0003',
+      '0004',
+      '0005',
+      '0006',
+      '0007',
+      '0008',
+    ]);
   });
 
   afterAll(async () => {
@@ -225,6 +234,10 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'payment_provider_events',
         'reconciliation_records',
         'audit_events',
+        'usage_ledger_accounts',
+        'usage_reservations',
+        'usage_events',
+        'usage_settlements',
       ]),
     );
 
@@ -789,6 +802,153 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [tenantId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
+  });
+
+  it('enforces the safety reserve and reservation idempotency at admission', async () => {
+    const tenantId = await tenant('ledger-admission-tenant');
+    await pool.query(
+      `INSERT INTO "${schema}".usage_ledger_accounts
+         (tenant_id, review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros)
+       VALUES ($1, 100, 10000, 5, 500)`,
+      [tenantId],
+    );
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_reservations
+           (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
+         SELECT $1, id, 'too-much', 96, 0 FROM "${schema}".usage_ledger_accounts WHERE tenant_id = $1`,
+        [tenantId],
+      ),
+    ).rejects.toThrow('insufficient review units');
+
+    await pool.query(
+      `INSERT INTO "${schema}".usage_reservations
+         (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
+       SELECT $1, id, 'r1', 95, 0 FROM "${schema}".usage_ledger_accounts WHERE tenant_id = $1`,
+      [tenantId],
+    );
+
+    const idempotentTenant = await tenant('ledger-idempotent-tenant');
+    await pool.query(
+      `INSERT INTO "${schema}".usage_ledger_accounts
+         (tenant_id, review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros)
+       VALUES ($1, 1000, 10000, 5, 500)`,
+      [idempotentTenant],
+    );
+    await pool.query(
+      `INSERT INTO "${schema}".usage_reservations
+         (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
+       SELECT $1, id, 'same-key', 10, 0 FROM "${schema}".usage_ledger_accounts WHERE tenant_id = $1`,
+      [idempotentTenant],
+    );
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_reservations
+           (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
+         SELECT $1, id, 'same-key', 10, 0 FROM "${schema}".usage_ledger_accounts WHERE tenant_id = $1`,
+        [idempotentTenant],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    const count = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM "${schema}".usage_reservations WHERE tenant_id = $1`,
+      [idempotentTenant],
+    );
+    expect(count.rows[0]?.count).toBe('1');
+
+    const monetaryTenant = await tenant('ledger-monetary-tenant');
+    await pool.query(
+      `INSERT INTO "${schema}".usage_ledger_accounts
+         (tenant_id, review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros)
+       VALUES ($1, 1000, 10000, 0, 500)`,
+      [monetaryTenant],
+    );
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_reservations
+           (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
+         SELECT $1, id, 'r2', 1, 9501 FROM "${schema}".usage_ledger_accounts WHERE tenant_id = $1`,
+        [monetaryTenant],
+      ),
+    ).rejects.toThrow('insufficient monetary budget');
+  });
+
+  it('settles actual usage and releases the unused reserve', async () => {
+    const tenantId = await tenant('ledger-settlement-tenant');
+    const account = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".usage_ledger_accounts
+         (tenant_id, review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros)
+       VALUES ($1, 100, 10000, 5, 500) RETURNING id`,
+      [tenantId],
+    );
+    const accountId = account.rows[0]?.id ?? '';
+    const reservation = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".usage_reservations
+         (tenant_id, account_id, idempotency_key, requested_units, requested_cost_micros)
+       VALUES ($1, $2, 'settle-1', 20, 2000) RETURNING id`,
+      [tenantId, accountId],
+    );
+    const reservationId = reservation.rows[0]?.id ?? '';
+
+    await pool.query(
+      `INSERT INTO "${schema}".usage_events
+         (tenant_id, reservation_id, kind, units, cost_micros, idempotency_key)
+       VALUES ($1, $2, 'model', 12, 1200, 'u1'), ($1, $2, 'tool', 3, 300, 'u2')`,
+      [tenantId, reservationId],
+    );
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_events
+           (tenant_id, reservation_id, kind, units, cost_micros, idempotency_key)
+         VALUES ($1, $2, 'model', 1, 100, 'u1')`,
+        [tenantId, reservationId],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    const settlement = await pool.query<{
+      settled_units: string;
+      settled_cost_micros: string;
+      released_units: string;
+      released_cost_micros: string;
+    }>(
+      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id)
+       VALUES ($1, $2)
+       RETURNING settled_units, settled_cost_micros, released_units, released_cost_micros`,
+      [tenantId, reservationId],
+    );
+    expect(settlement.rows[0]).toEqual({
+      settled_units: '15.0000',
+      settled_cost_micros: '1500',
+      released_units: '5.0000',
+      released_cost_micros: '500',
+    });
+
+    const balance = await pool.query<{
+      review_unit_balance: string;
+      monetary_balance_micros: string;
+    }>(
+      `SELECT review_unit_balance, monetary_balance_micros
+       FROM "${schema}".usage_ledger_accounts WHERE id = $1`,
+      [accountId],
+    );
+    expect(balance.rows[0]).toEqual({
+      review_unit_balance: '85.0000',
+      monetary_balance_micros: '8500',
+    });
+
+    const status = await pool.query<{ status: string }>(
+      `SELECT status FROM "${schema}".usage_reservations WHERE id = $1`,
+      [reservationId],
+    );
+    expect(status.rows[0]?.status).toBe('settled');
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id) VALUES ($1, $2)`,
+        [tenantId, reservationId],
+      ),
+    ).rejects.toThrow('not open for settlement');
   });
 
   it('applies nothing on a second run', async () => {
