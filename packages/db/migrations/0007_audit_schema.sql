@@ -33,6 +33,11 @@ CREATE TRIGGER audit_events_append_only
   FOR EACH ROW
   EXECUTE FUNCTION prevent_audit_event_mutation();
 
+CREATE TRIGGER audit_events_prevent_truncate
+  BEFORE TRUNCATE ON audit_events
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION prevent_audit_event_mutation();
+
 CREATE INDEX audit_events_tenant_time_idx
   ON audit_events (tenant_id, occurred_at DESC);
 CREATE INDEX audit_events_tenant_actor_time_idx

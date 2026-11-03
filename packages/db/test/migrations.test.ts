@@ -772,6 +772,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       pool.query(`UPDATE "${schema}".audit_events SET action = 'review.edited'`),
     ).rejects.toThrow('append-only');
     await expect(pool.query(`DELETE FROM "${schema}".audit_events`)).rejects.toThrow('append-only');
+    await expect(pool.query(`TRUNCATE TABLE "${schema}".audit_events`)).rejects.toThrow(
+      'append-only',
+    );
 
     const count = await pool.query<{ count: string }>(
       `SELECT count(*) FROM "${schema}".audit_events`,
