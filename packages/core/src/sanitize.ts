@@ -23,18 +23,44 @@ const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
   [
-    /"([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}\]]*|'(?:[^'\\]|\\.)*'[^,\s}\]]*|[^,\s}\]]+)/gi,
-    `"$1"$2 [REDACTED]`,
-  ],
-  [
-    /'([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}\]]*|'(?:[^'\\]|\\.)*'[^,\s}\]]*|[^,\s}\]]+)/gi,
-    `'$1'$2 [REDACTED]`,
-  ],
-  [
-    /(?<!["'])\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"\S*|'(?:[^'\\]|\\.)*'\S*|\S+)/gi,
+    /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"\S*|'(?:[^'\\]|\\.)*'\S*|\S+)/gi,
     `$1=${REDACTED}`,
   ],
 ];
+
+interface QuotedKeyRedaction {
+  readonly text: string;
+  readonly restore: (value: string) => string;
+}
+
+function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
+  const saved: string[] = [];
+  const replacer =
+    (quote: '"' | "'") =>
+    (_match: string, key: string, delimiter: string): string => {
+      const index = saved.length;
+      saved.push(`${quote}${key}${quote}${delimiter} [REDACTED]`);
+      return `\uE000CTRQK${index}\uE001`;
+    };
+
+  let result = text.replace(
+    /"([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}\]]*|'(?:[^'\\]|\\.)*'[^,\s}\]]*|[^,\s}\]]+)/gi,
+    replacer('"'),
+  );
+  result = result.replace(
+    /'([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}\]]*|'(?:[^'\\]|\\.)*'[^,\s}\]]*|[^,\s}\]]+)/gi,
+    replacer("'"),
+  );
+
+  return {
+    text: result,
+    restore: (value) =>
+      value.replace(
+        /\uE000CTRQK(\d+)\uE001/g,
+        (_match, index: string) => saved[Number(index)] ?? '',
+      ),
+  };
+}
 
 function stripControlCharacters(text: string): string {
   let result = '';
@@ -129,9 +155,13 @@ export function sanitizePublishedText(
   text = stripControlCharacters(text.replace(/\r\n?/g, '\n'));
   text = truncate(text, rawLimit);
 
+  const quoted = redactQuotedKeyAssignments(text);
+  text = quoted.text;
+
   for (const [pattern, replacement] of SECRET_PATTERNS) {
     text = text.replace(pattern, replacement);
   }
+  text = quoted.restore(text);
 
   text = text.replace(/\b(?:https?:\/\/|www\.)[^\s<>()]+/gi, '[link removed]');
   text = text.replace(/@(?=[A-Za-z0-9][A-Za-z0-9_-]*)/g, '@\u200B');
