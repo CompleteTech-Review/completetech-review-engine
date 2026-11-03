@@ -43,6 +43,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0012',
       '0013',
       '0014',
+      '0015',
     ]);
   });
 
@@ -1629,6 +1630,15 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       ),
     ).rejects.toMatchObject({ code: '23514' });
 
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".review_checks
+           (tenant_id, review_run_id, name, head_sha, status, conclusion)
+         VALUES ($1, $2, 'Premature conclusion', $3, 'queued', 'success')`,
+        [tenantId, runId, headSha],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
     const ownerAgent = await agentManifest('publication-owner');
     const configurationId = await agentConfiguration(tenantId, repositoryId, ownerAgent, 1, 'deep');
     const runAgentId = await reviewRunAgent(tenantId, runId, ownerAgent, configurationId, 'review');
@@ -1755,6 +1765,15 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       'append-only',
     );
 
+    const overrideAudit = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".audit_events
+         (tenant_id, actor_type, actor_id, action, scope, resource_type, resource_id, head_sha)
+       VALUES ($1, 'user', 'moderator', 'finding.override', 'finding', 'finding', $2, $3)
+       RETURNING id`,
+      [tenantId, findingId, headSha],
+    );
+    const overrideAuditId = overrideAudit.rows[0]?.id ?? '';
+
     const override = await pool.query<{
       actor_id: string;
       reason: string;
@@ -1762,10 +1781,11 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       head_sha: string;
     }>(
       `INSERT INTO "${schema}".overrides
-         (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
-       VALUES ($1, $3, $2, 'user', 'moderator', 'Accepted risk', 'finding', $4)
+         (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha,
+          audit_event_id)
+       VALUES ($1, $3, $2, 'user', 'moderator', 'Accepted risk', 'finding', $4, $5)
        RETURNING actor_id, reason, scope, head_sha`,
-      [tenantId, findingId, runId, headSha],
+      [tenantId, findingId, runId, headSha, overrideAuditId],
     );
     expect(override.rows[0]).toEqual({
       actor_id: 'moderator',
@@ -1778,26 +1798,37 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       pool.query(
         `INSERT INTO "${schema}".overrides
            (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
-         VALUES ($1, $2, $3, 'user', 'moderator', 'Wrong SHA', 'finding', $4)`,
-        [tenantId, runId, findingId, '6'.repeat(40)],
+         VALUES ($1, $3, $2, 'user', 'moderator', 'No audit', 'finding', $4)`,
+        [tenantId, findingId, runId, headSha],
+      ),
+    ).rejects.toMatchObject({ code: '23502' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".overrides
+           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha,
+            audit_event_id)
+         VALUES ($1, $2, $3, 'user', 'moderator', 'Wrong SHA', 'finding', $4, $5)`,
+        [tenantId, runId, findingId, '6'.repeat(40), overrideAuditId],
       ),
     ).rejects.toMatchObject({ code: '23503' });
 
     await pool.query(
       `INSERT INTO "${schema}".overrides
          (tenant_id, review_run_id, finding_id, rule_key, actor_type, actor_id, reason,
-          scope, head_sha)
+          scope, head_sha, audit_event_id)
        VALUES ($1, $2, $3, 'security/no-eval', 'user', 'moderator', 'Rule override',
-               'rule', $4)`,
-      [tenantId, runId, findingId, headSha],
+               'rule', $4, $5)`,
+      [tenantId, runId, findingId, headSha, overrideAuditId],
     );
 
     await expect(
       pool.query(
         `INSERT INTO "${schema}".overrides
-           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
-         VALUES ($1, $2, $3, 'user', 'moderator', 'Missing SHA', 'finding', 'main')`,
-        [tenantId, runId, findingId],
+           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha,
+            audit_event_id)
+         VALUES ($1, $2, $3, 'user', 'moderator', 'Missing SHA', 'finding', 'main', $4)`,
+        [tenantId, runId, findingId, overrideAuditId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
 
@@ -1809,9 +1840,10 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(
         `INSERT INTO "${schema}".overrides
-           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha)
-         VALUES ($1, $3, $2, 'user', 'moderator', 'Cross tenant', 'finding', $4)`,
-        [otherTenantId, findingId, runId, headSha],
+           (tenant_id, review_run_id, finding_id, actor_type, actor_id, reason, scope, head_sha,
+            audit_event_id)
+         VALUES ($1, $3, $2, 'user', 'moderator', 'Cross tenant', 'finding', $4, $5)`,
+        [otherTenantId, findingId, runId, headSha, overrideAuditId],
       ),
     ).rejects.toMatchObject({ code: '23503' });
   }, 15000);

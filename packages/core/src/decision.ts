@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FindingSchema, SeveritySchema, type Finding } from './findings.js';
+import { compareCodepoints } from './ordering.js';
 import {
   BlockingPolicySchema,
   DEFAULT_BLOCKING_POLICY,
@@ -108,12 +109,12 @@ export type AgentDecision = z.infer<typeof AgentDecisionSchema>;
 export function computeAgentDecision(input: unknown): AgentDecision {
   const parsed = AgentDecisionInputSchema.parse(input);
   const policy: BlockingPolicy = parsed.policy ?? DEFAULT_BLOCKING_POLICY;
-  const findings = [...parsed.findings].sort((left, right) => left.id.localeCompare(right.id));
+  const findings = [...parsed.findings].sort((left, right) => compareCodepoints(left.id, right.id));
   const tools = [...parsed.mandatoryTools].sort((left, right) =>
-    left.tool.localeCompare(right.tool),
+    compareCodepoints(left.tool, right.tool),
   );
   const votes = [...parsed.votes].sort((left, right) =>
-    `${left.agentId}:${left.findingId}`.localeCompare(`${right.agentId}:${right.findingId}`),
+    compareCodepoints(`${left.agentId}:${left.findingId}`, `${right.agentId}:${right.findingId}`),
   );
 
   const findingEvaluations: FindingDecision[] = findings.map((finding: Finding) => ({
@@ -186,7 +187,7 @@ export function computeAgentDecision(input: unknown): AgentDecision {
   // counts every vote, including votes for an unknown finding ID.
   const voteSummaries = [...voteSummariesByFinding.entries()]
     .filter(([findingId]) => findingIds.has(findingId))
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => compareCodepoints(left, right))
     .map(([findingId, summary]) => ({ findingId, ...summary }));
 
   return AgentDecisionSchema.parse({

@@ -124,6 +124,7 @@ export {
   type FeedbackSignal,
 } from './lifecycle-signals.js';
 export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
+export { compareCodepoints } from './ordering.js';
 export {
   DEFAULT_BLOCKING_POLICY,
   MINIMUM_BLOCKING_EVIDENCE_LEVEL,
