@@ -238,13 +238,27 @@ describe('published text sanitizer', () => {
   });
 
   it('bounds next-key checks on long comma-heavy input', () => {
+    const cpuMicros = (input: string): number => {
+      const before = process.cpuUsage();
+      sanitizePublishedText(input, { maxLength: 65535 });
+      const delta = process.cpuUsage(before);
+      return delta.user + delta.system;
+    };
+    const measure = (payload: string): number => {
+      const input = 'password=' + payload.repeat(25_000);
+      expect(input.length).toBeGreaterThan(200_000);
+      cpuMicros(input);
+      return Math.min(...Array.from({ length: 5 }, () => cpuMicros(input)));
+    };
+
+    // CPU time is independent of CI runner load. At this 200k workload the earlier
+    // super-linear implementation measured 2.08-2.67 s CPU; the current implementation
+    // is ~0.1 s. A 1.5 s ceiling catches the regression with a wide margin and avoids
+    // the Windows CPU-clock quantization seen when timing a 50k input.
     for (const payload of ['a,tokenx', 'a,secretx']) {
-      const start = performance.now();
-      sanitizePublishedText('password=' + payload.repeat(25_000), { maxLength: 65535 });
-      // CI runners vary; 2 s still catches the previous ~2.5 s super-linear regression.
-      expect(performance.now() - start).toBeLessThan(2000);
+      expect(measure(payload)).toBeLessThan(1_500_000);
     }
-  });
+  }, 20_000);
 
   it('fails closed for an unbalanced composite value', () => {
     const result = sanitizePublishedText('password={"a": "s3cr3t"');
