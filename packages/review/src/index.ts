@@ -19,6 +19,16 @@ export {
   type NoiseBudget,
   type ReviewCompletion,
 } from './publisher.js';
+export {
+  OtelReviewTelemetry,
+  createReviewTelemetry,
+  type LogAttributeValue,
+  type OtelReviewTelemetryOptions,
+  type ReviewLogRecord,
+  type ReviewLogSink,
+  type ReviewTelemetry,
+  type ReviewTelemetrySpan,
+} from './telemetry.js';
 export type {
   FindingEvaluation,
   MockReviewResult,

@@ -19,7 +19,8 @@ import {
   type FindingLifecycle,
 } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
-import { MockModelGateway } from './mock-gateway.js';
+import { MockModelGateway, type MockGatewayResponse } from './mock-gateway.js';
+import { createReviewTelemetry, type ReviewTelemetry } from './telemetry.js';
 import type { MockReviewResult, ReviewInput } from './types.js';
 
 const HEAD_SHA = /^[0-9a-f]{40}$/;
@@ -91,16 +92,139 @@ export function buildRunId(
 export async function runMockReview(
   input: ReviewInput,
   gateway: MockModelGateway = new MockModelGateway(),
+  telemetry: ReviewTelemetry = createReviewTelemetry(),
 ): Promise<MockReviewResult> {
   if (!HEAD_SHA.test(input.headSha)) {
     throw new Error('headSha must be a 40-character lowercase hex commit SHA');
   }
   const parsed = ReviewInputSchema.parse(input);
-
-  const response = await gateway.complete({
-    headSha: parsed.headSha,
-    files: parsed.files,
+  const runId = buildRunId(parsed);
+  const span = telemetry.startSpan('review.run', {
+    'ctr.run_id': runId,
+    'ctr.tenant_id': parsed.tenantId,
+    'ctr.repository': parsed.repository,
+    'ctr.pull_request_number': parsed.pullRequestNumber,
+    'ctr.head_sha': parsed.headSha,
+    'ctr.agent_key': MOCK_AGENT.key,
+    'ctr.agent_version': MOCK_AGENT.version,
   });
+  telemetry.log({
+    level: 'info',
+    event: 'review.run.started',
+    runId,
+    tenantId: parsed.tenantId,
+    timestamp: new Date().toISOString(),
+    attributes: {
+      repository: parsed.repository,
+      pull_request_number: parsed.pullRequestNumber,
+      head_sha: parsed.headSha,
+    },
+  });
+
+  try {
+    const result = await executeMockReview(parsed, gateway, telemetry, runId);
+    span.setAttribute('ctr.review.outcome', result.decision.outcome);
+    span.setAttribute('ctr.review.blocking', result.decision.blocking);
+    span.setAttribute('ctr.review.workflow_state', result.workflowState.state);
+    span.setAttribute('ctr.review.findings', result.findings.length);
+    telemetry.recordCounter('ctr.review.runs', 1, {
+      outcome: result.decision.outcome,
+      blocking: result.decision.blocking,
+    });
+    telemetry.log({
+      level: 'info',
+      event: 'review.run.completed',
+      runId,
+      tenantId: parsed.tenantId,
+      timestamp: new Date().toISOString(),
+      attributes: {
+        outcome: result.decision.outcome,
+        blocking: result.decision.blocking,
+        workflow_state: result.workflowState.state,
+        findings: result.findings.length,
+      },
+    });
+    span.setStatus('ok');
+    return result;
+  } catch (error) {
+    span.recordException(error);
+    span.setStatus('error', error instanceof Error ? error.message : 'review failed');
+    telemetry.recordCounter('ctr.review.runs', 1, { outcome: 'failed', blocking: true });
+    telemetry.log({
+      level: 'error',
+      event: 'review.run.failed',
+      runId,
+      tenantId: parsed.tenantId,
+      timestamp: new Date().toISOString(),
+      attributes: { error: error instanceof Error ? error.name : 'Error' },
+    });
+    throw error;
+  } finally {
+    span.end();
+  }
+}
+
+async function executeMockReview(
+  parsed: z.infer<typeof ReviewInputSchema>,
+  gateway: MockModelGateway,
+  telemetry: ReviewTelemetry,
+  runId: string,
+): Promise<MockReviewResult> {
+  const modelSpan = telemetry.startSpan('gen_ai.chat', {
+    'ctr.run_id': runId,
+    'ctr.tenant_id': parsed.tenantId,
+    'gen_ai.operation.name': 'chat',
+    'gen_ai.system': 'ctr-mock',
+    'gen_ai.request.model': MOCK_AGENT.key,
+  });
+
+  let response: MockGatewayResponse;
+  try {
+    response = await gateway.complete({
+      headSha: parsed.headSha,
+      files: parsed.files,
+    });
+    modelSpan.setAttribute('gen_ai.usage.input_tokens', response.usage.inputTokens);
+    modelSpan.setAttribute('gen_ai.usage.output_tokens', response.usage.outputTokens);
+    modelSpan.setStatus('ok');
+    telemetry.recordCounter('ctr.model.calls', 1, {
+      'gen_ai.system': 'ctr-mock',
+      'gen_ai.request.model': MOCK_AGENT.key,
+      outcome: 'completed',
+    });
+    telemetry.recordHistogram(
+      'ctr.model.tokens',
+      response.usage.inputTokens + response.usage.outputTokens,
+      {
+        'gen_ai.system': 'ctr-mock',
+        'gen_ai.request.model': MOCK_AGENT.key,
+      },
+    );
+    telemetry.log({
+      level: 'info',
+      event: 'model.call.completed',
+      runId,
+      tenantId: parsed.tenantId,
+      timestamp: new Date().toISOString(),
+      attributes: {
+        model: MOCK_AGENT.key,
+        input_tokens: response.usage.inputTokens,
+        output_tokens: response.usage.outputTokens,
+      },
+    });
+  } catch (error) {
+    modelSpan.recordException(error);
+    modelSpan.setStatus('error', error instanceof Error ? error.message : 'model call failed');
+    telemetry.recordCounter('ctr.model.calls', 1, {
+      'gen_ai.system': 'ctr-mock',
+      'gen_ai.request.model': MOCK_AGENT.key,
+      outcome: 'failed',
+    });
+    throw error;
+  } finally {
+    modelSpan.end();
+  }
+
   const policy = resolvePolicy(
     parsed.policyLayers ?? [{ scope: 'platform', version: 'builtin-1', values: DEFAULT_POLICY }],
   );
@@ -203,7 +327,7 @@ export async function runMockReview(
   }
 
   return {
-    runId: buildRunId(parsed),
+    runId,
     tenantId: parsed.tenantId,
     repository: parsed.repository,
     pullRequestNumber: parsed.pullRequestNumber,
