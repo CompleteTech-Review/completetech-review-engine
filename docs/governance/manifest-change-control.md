@@ -20,9 +20,11 @@ not a standing permission to edit the file.
 
 - Every manifest change is a pull request. Direct pushes to `main` are not a
   change path for planning files.
-- [CODEOWNERS](../../.github/CODEOWNERS) requires owner review on `planning/`
-  (the `/planning/` rule names `@CompleteDotTech`), so every manifest diff is
-  owner-reviewed before merge.
+- [CODEOWNERS](../../.github/CODEOWNERS) names the owner for `planning/`
+  (the `/planning/` rule is assigned to `@CompleteDotTech`). Required
+  code-owner review is **not yet machine-enforced** because the repository has
+  one human identity and GitHub forbids self-approval. Until a second reviewer
+  is added (#751), owner review is a process requirement, not a GitHub gate.
 - The PR description states what changed and why, and bumps
   `manifest.version` when the manifest content changes.
 
