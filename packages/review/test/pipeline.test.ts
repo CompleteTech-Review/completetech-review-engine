@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import {
   MOCK_AGENT,
@@ -8,6 +10,7 @@ import {
   MockModelGateway,
   ReviewBodyTooLargeError,
   assertReviewBodyWithinLimit,
+  buildRunId,
   composeConsolidatedReview,
   renderDryRunPayload,
   runMockReview,
@@ -611,6 +614,7 @@ describe('publisher dry run', () => {
   });
 
   it('shares one publication bound and accepts exactly that many code points', () => {
+    expect(MAX_REVIEW_BODY_LENGTH).toBe(65535);
     expect(MAX_REVIEW_BODY_LENGTH).toBe(MAX_PUBLISHED_TEXT_LIMIT);
     expect(() => assertReviewBodyWithinLimit('a'.repeat(MAX_REVIEW_BODY_LENGTH))).not.toThrow();
   });
@@ -633,6 +637,7 @@ describe('publisher dry run', () => {
     expect(error?.length).toBe(MAX_REVIEW_BODY_LENGTH + 1);
     expect(error?.limit).toBe(MAX_REVIEW_BODY_LENGTH);
     expect(error?.length).toBeGreaterThan(error?.limit ?? 0);
+    expect(error?.message).toContain('code points');
   });
 
   it('counts non-BMP characters as single code points at the publication bound', () => {
@@ -674,6 +679,48 @@ describe('publisher dry run', () => {
   it('leaves unexpected CLI errors for the caller to rethrow', () => {
     expect(reportCliError(new Error('unexpected'))).toBe(false);
   });
+
+  it('exits cleanly for an oversized fixture through the CLI entrypoint', () => {
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+    const fixtureDirectory = mkdtempSync(join(tmpdir(), 'ctr-review-cli-'));
+    const fixturePath = join(fixtureDirectory, 'oversized.json');
+    const oversizedHeadSha = 'b'.repeat(40);
+    const fixture: ReviewInput = {
+      tenantId: 'tenant-1',
+      repository: 'CompleteTech-Review/sandbox',
+      pullRequestNumber: 7,
+      headSha: oversizedHeadSha,
+      files: Array.from({ length: 2_000 }, (_, index) => ({
+        path: `src/generated-${index}.ts`,
+        content: `export function run${index}(input: string) { return eval(input); }\n`,
+      })),
+    };
+    writeFileSync(fixturePath, JSON.stringify(fixture), 'utf8');
+    const artifactPath = join(root, '.artifacts/mock-review', `run-${buildRunId(fixture)}.json`);
+
+    try {
+      const child = spawnSync(
+        process.execPath,
+        ['--import', 'tsx', join(root, 'packages/review/src/cli.ts'), fixturePath],
+        {
+          cwd: join(root, 'packages/review'),
+          encoding: 'utf8',
+          env: { ...process.env },
+          timeout: 30_000,
+        },
+      );
+      expect(child.error).toBeUndefined();
+      expect(child.status).toBe(1);
+      expect(child.stdout).toBe('');
+      expect(child.stderr.trim()).toMatch(
+        /^ctr review: composed review body is \d+ code points, above the 65535-code-point limit$/,
+      );
+      expect(existsSync(artifactPath)).toBe(false);
+    } finally {
+      rmSync(fixtureDirectory, { recursive: true, force: true });
+      rmSync(artifactPath, { force: true });
+    }
+  }, 40_000);
 
   it('renders a COMMENT review and an aggregate check bound to the head SHA', async () => {
     const result = await runMockReview(input());

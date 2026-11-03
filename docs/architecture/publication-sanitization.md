@@ -41,7 +41,7 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
 - Bounds the result. The publisher uses 500 units for titles/locations and 4,000 for
   finding bodies; the database additionally bounds publication body to 65,535 characters
   and payload to 1 MiB.
-- Caps the **entire composed review/check body** at 65,535 characters. The dry-run
+- Caps the **entire composed review/check body** at 65,535 code points. The dry-run
   composer throws `ReviewBodyTooLargeError` instead of returning an over-limit payload;
   `assertReviewBodyWithinLimit` is the shared assertion the live publisher must call, and
   the bound counts code points so a non-BMP character counts once.
