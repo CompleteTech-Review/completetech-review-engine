@@ -6,11 +6,16 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
 
 ## What the sanitizer does
 
-- Redacts common credential shapes: private-key blocks (including PGP and lowercase
-  forms), GitHub/AWS/Slack tokens, bearer tokens, database URLs, and
-  `password`/`secret`/`token`/`api_key` assignments including prefixed env-var names such
-  as `DB_PASSWORD`, `ACCESS_TOKEN`, `CLIENT_SECRET` and `AWS_SECRET_ACCESS_KEY`.
-- Strips C0/C1 control characters and bidi/line-separator characters.
+- Redacts common credential shapes: private-key blocks (including PGP, OpenSSH,
+  encrypted and lowercase forms), GitHub/AWS/Slack tokens, bearer tokens, database URLs
+  (including driver-suffixed forms such as `postgresql+psycopg://`), and
+  `password`/`secret`/`token`/`api_key` assignments. Names may be prefixed or suffixed
+  (for example `DB_PASSWORD`, `AWS_SECRET_ACCESS_KEY`, `PASSWORD_HASH_VALUE`) up to 200
+  characters on either side of the keyword, and JSON-quoted keys such as
+  `{"password": "..."}` are covered.
+- Strips C0/C1 control characters and bidi/line-separator/word-joiner characters
+  (including U+061C, U+200E/U+200F, U+202A–U+202E, U+2060, U+2066–U+2069, U+180E,
+  U+2028/U+2029, U+FEFF and U+00AD).
 - Removes external URLs. There is currently no link allowlist, so every link and image
   stays inert; adding an allowlist requires a security review.
 - Neutralizes `@user` and `@team` mentions with a zero-width space.
