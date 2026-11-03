@@ -117,6 +117,22 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     ).rejects.toMatchObject({ code: '23503' });
   });
 
+  it('rejects a repository that uses an installation from another organization', async () => {
+    const tenantId = await tenant('same-tenant');
+    const orgA = await organization(tenantId, 5001, 'same-org-a');
+    const orgB = await organization(tenantId, 5002, 'same-org-b');
+    const installationA = await installation(tenantId, orgA, 6001);
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".repositories
+           (tenant_id, organization_id, installation_id, github_repo_id, full_name)
+         VALUES ($1, $2, $3, 6002, 'same-org-b/repo')`,
+        [tenantId, orgB, installationA],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+  });
+
   it('applies nothing on a second run', async () => {
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });
     expect(result.applied).toEqual([]);

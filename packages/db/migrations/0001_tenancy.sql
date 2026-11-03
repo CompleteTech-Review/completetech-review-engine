@@ -74,6 +74,7 @@ CREATE TABLE installations (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, github_installation_id),
   UNIQUE (id, tenant_id),
+  UNIQUE (id, organization_id, tenant_id),
   FOREIGN KEY (organization_id, tenant_id)
     REFERENCES organizations (id, tenant_id) ON DELETE CASCADE
 );
@@ -93,8 +94,8 @@ CREATE TABLE repositories (
   UNIQUE (tenant_id, full_name),
   FOREIGN KEY (organization_id, tenant_id)
     REFERENCES organizations (id, tenant_id) ON DELETE CASCADE,
-  FOREIGN KEY (installation_id, tenant_id)
-    REFERENCES installations (id, tenant_id) ON DELETE CASCADE
+  FOREIGN KEY (installation_id, organization_id, tenant_id)
+    REFERENCES installations (id, organization_id, tenant_id) ON DELETE CASCADE
 );
 
 CREATE INDEX organizations_tenant_id_idx ON organizations (tenant_id);
