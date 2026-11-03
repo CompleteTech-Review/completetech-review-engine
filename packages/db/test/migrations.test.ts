@@ -18,7 +18,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     pool = new Pool({ connectionString });
     await pool.query(`CREATE SCHEMA "${schema}"`);
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });
-    expect(result.applied).toEqual(['0001', '0002', '0003', '0004']);
+    expect(result.applied).toEqual(['0001', '0002', '0003', '0004', '0005']);
   });
 
   afterAll(async () => {
@@ -152,6 +152,33 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     return result.rows[0]?.id ?? '';
   }
 
+  async function agentManifest(key: string, version = '1.0.0'): Promise<string> {
+    const result = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".agent_manifests
+         (key, version, name, document, checksum, created_by)
+       VALUES ($1, $2, $1, $3::jsonb, $4, 'owner')
+       RETURNING id`,
+      [key, version, JSON.stringify({ key, version }), 'a'.repeat(64)],
+    );
+    return result.rows[0]?.id ?? '';
+  }
+
+  async function reviewRun(
+    tenantId: string,
+    repositoryId: string,
+    pullRequestId: string,
+    commitSnapshotId: string,
+    headSha: string,
+  ): Promise<string> {
+    const result = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".review_runs
+         (tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [tenantId, repositoryId, pullRequestId, commitSnapshotId, headSha],
+    );
+    return result.rows[0]?.id ?? '';
+  }
+
   it('creates every tenant-scoped table with a tenant_id column', async () => {
     const tables = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
@@ -180,11 +207,16 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'billing_channels',
         'subscriptions',
         'entitlements',
+        'agent_manifests',
+        'agent_configurations',
+        'fusion_groups',
+        'fusion_group_members',
+        'review_run_agents',
       ]),
     );
 
     for (const table of names.filter(
-      (name) => !['tenants', 'schema_migrations', 'plans'].includes(name),
+      (name) => !['tenants', 'schema_migrations', 'plans', 'agent_manifests'].includes(name),
     )) {
       const columns = await pool.query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns
@@ -540,6 +572,129 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
 
     await plan('unique-plan');
     await expect(plan('unique-plan')).rejects.toMatchObject({ code: '23505' });
+  });
+
+  it('freezes an agent manifest once a run uses it', async () => {
+    const tenantId = await tenant('agent-tenant');
+    const orgId = await organization(tenantId, 10001, 'agent-tenant');
+    const installationId = await installation(tenantId, orgId, 10002);
+    const repositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      10003,
+      'agent-tenant/repo',
+    );
+    const pullRequestId = await pullRequest(tenantId, repositoryId, 11);
+    const headSha = 'f'.repeat(40);
+    const snapshotId = await commitSnapshot(tenantId, repositoryId, pullRequestId, headSha);
+    const runId = await reviewRun(tenantId, repositoryId, pullRequestId, snapshotId, headSha);
+
+    const manifestId = await agentManifest('threat-sentinel');
+    const configuration = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".agent_configurations
+         (tenant_id, repository_id, agent_manifest_id, version, model_alias)
+       VALUES ($1, $2, $3, 1, 'deep') RETURNING id`,
+      [tenantId, repositoryId, manifestId],
+    );
+    const configurationId = configuration.rows[0]?.id ?? '';
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".agent_configurations
+           (tenant_id, repository_id, agent_manifest_id, version, model_alias)
+         VALUES ($1, $2, $3, 1, 'fast')`,
+        [tenantId, repositoryId, manifestId],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    await pool.query(
+      `INSERT INTO "${schema}".review_run_agents
+         (tenant_id, review_run_id, agent_manifest_id, configuration_id, stage, status)
+       VALUES ($1, $2, $3, $4, 'review', 'completed')`,
+      [tenantId, runId, manifestId, configurationId],
+    );
+
+    await expect(
+      pool.query(`UPDATE "${schema}".agent_manifests SET document = '{}'::jsonb WHERE id = $1`, [
+        manifestId,
+      ]),
+    ).rejects.toThrow('immutable');
+
+    await expect(
+      pool.query(`DELETE FROM "${schema}".agent_manifests WHERE id = $1`, [manifestId]),
+    ).rejects.toThrow('immutable');
+
+    const unusedManifest = await agentManifest('docsmith');
+    await pool.query(
+      `UPDATE "${schema}".agent_manifests SET document = '{"edited":true}'::jsonb
+       WHERE id = $1`,
+      [unusedManifest],
+    );
+
+    await expect(agentManifest('threat-sentinel')).rejects.toMatchObject({ code: '23505' });
+  });
+
+  it('lists fusion group members in order for a run', async () => {
+    const tenantId = await tenant('fusion-tenant');
+    const orgId = await organization(tenantId, 10101, 'fusion-tenant');
+    const installationId = await installation(tenantId, orgId, 10102);
+    const repositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      10103,
+      'fusion-tenant/repo',
+    );
+    const pullRequestId = await pullRequest(tenantId, repositoryId, 12);
+    const headSha = '1'.repeat(40);
+    const snapshotId = await commitSnapshot(tenantId, repositoryId, pullRequestId, headSha);
+    const runId = await reviewRun(tenantId, repositoryId, pullRequestId, snapshotId, headSha);
+
+    const first = await agentManifest('access-first');
+    const second = await agentManifest('perf-lens');
+    const third = await agentManifest('race-watch');
+    const group = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".fusion_groups (tenant_id, review_run_id, name)
+       VALUES ($1, $2, 'primary') RETURNING id`,
+      [tenantId, runId],
+    );
+    const groupId = group.rows[0]?.id ?? '';
+
+    await pool.query(
+      `INSERT INTO "${schema}".fusion_group_members
+         (tenant_id, fusion_group_id, agent_manifest_id, position)
+       VALUES ($1, $2, $3, 0), ($1, $2, $4, 1)`,
+      [tenantId, groupId, first, second],
+    );
+
+    const members = await pool.query<{ key: string }>(
+      `SELECT manifest.key
+       FROM "${schema}".fusion_group_members AS member
+       JOIN "${schema}".agent_manifests AS manifest ON manifest.id = member.agent_manifest_id
+       WHERE member.tenant_id = $1 AND member.fusion_group_id = $2
+       ORDER BY member.position`,
+      [tenantId, groupId],
+    );
+    expect(members.rows.map((row) => row.key)).toEqual(['access-first', 'perf-lens']);
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".fusion_group_members
+           (tenant_id, fusion_group_id, agent_manifest_id, position)
+         VALUES ($1, $2, $3, 2)`,
+        [tenantId, groupId, first],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".fusion_group_members
+           (tenant_id, fusion_group_id, agent_manifest_id, position)
+         VALUES ($1, $2, $3, 1)`,
+        [tenantId, groupId, third],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
   });
 
   it('applies nothing on a second run', async () => {
