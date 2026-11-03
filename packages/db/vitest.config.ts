@@ -1,8 +1,20 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      // The DB tests exercise the core lifecycle reconstructor. Resolve it from source
+      // so the dedicated `pnpm --filter @ctr/db test` CI job does not need a prior
+      // `@ctr/core` build (dist/ is gitignored).
+      '@ctr/core': fileURLToPath(new URL('../core/src/index.ts', import.meta.url)),
+    },
+  },
   test: {
     environment: 'node',
     include: ['test/**/*.test.ts'],
+    // The migration suite exercises real PostgreSQL DDL and can exceed Vitest's 5s
+    // default under load; assertions and coverage are unchanged.
+    testTimeout: 15000,
   },
 });
