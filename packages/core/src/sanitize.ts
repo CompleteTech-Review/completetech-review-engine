@@ -13,14 +13,17 @@ const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
     /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/gi,
     REDACTED,
   ],
-  [/\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?|mssql):\/\/[^\s]+/gi, REDACTED],
+  [
+    /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?|mssql|sqlserver|cockroachdb)(?:\+[a-z0-9]+)?(?:\+srv)?:\/\/[^\s]+/gi,
+    REDACTED,
+  ],
   [/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, REDACTED],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, REDACTED],
   [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
   [
-    /\b([A-Za-z0-9_.-]{0,64}(?:password(?:[_-]?hash)?|passwd|secret(?:[_-]?key)?|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url))\s*[:=]\s*\S+/gi,
+    /\b([A-Za-z0-9_.-]{0,200}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,200})\s*(?:["']\s*)?[:=]\s*(?:"(?:[^"\\]|\\.)+"(?=\s|$|[}\]]|,(?=\s|$|["{[]))|'(?:[^'\\]|\\.)+'(?=\s|$|[}\]]|,(?=\s|$|["{[]))|\S+)/gi,
     `$1=${REDACTED}`,
   ],
 ];
@@ -37,13 +40,29 @@ function stripControlCharacters(text: string): string {
       code === 0x200f ||
       code === 0x2028 ||
       code === 0x2029 ||
+      code === 0x2060 ||
+      code === 0x180e ||
       code === 0xfeff ||
       code === 0x00ad;
     const control = code <= 0x1f || (code >= 0x7f && code <= 0x9f);
-    const allowed = character === '\n' || character === '\t' || (!control && !bidi);
-    result += allowed ? character : ' ';
+    if (character === '\n' || character === '\t') {
+      result += character;
+    } else if (control) {
+      result += ' ';
+    } else if (!bidi) {
+      result += character;
+    }
   }
   return result;
+}
+
+function sliceCodeUnits(text: string, limit: number): string {
+  if (text.length <= limit) {
+    return text;
+  }
+  const sliced = text.slice(0, limit);
+  const last = sliced.charCodeAt(sliced.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? sliced.slice(0, -1) : sliced;
 }
 
 function truncate(text: string, maxLength: number): string {
@@ -92,7 +111,7 @@ export function sanitizePublishedText(
   }
 
   const rawLimit = Math.min(Math.max(maxLength * 4, 1000), 200_000);
-  let text = input.length > rawLimit * 2 ? input.slice(0, rawLimit * 2) : input;
+  let text = sliceCodeUnits(input, rawLimit * 2);
   text = stripControlCharacters(text.replace(/\r\n?/g, '\n'));
   text = truncate(text, rawLimit);
 
@@ -105,8 +124,8 @@ export function sanitizePublishedText(
   text = escapeHtml(text);
 
   text = text.replace(/([\\`*_{}[\]()#!|~])/g, '\\$1');
-  text = text.replace(/^(\s*)([-+])/gm, '$1\\$2');
-  text = text.replace(/^(\s*\d+)\./gm, '$1\\.');
+  text = text.replace(/^([ \t]*)([-+])/gm, '$1\\$2');
+  text = text.replace(/^([ \t]*\d+)\./gm, '$1\\.');
 
   if (options.singleLine === true) {
     text = text.replace(/\n+/g, ' ');

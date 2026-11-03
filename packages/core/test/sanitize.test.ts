@@ -68,8 +68,75 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts JSON keys, long/suffixed names and driver database URLs', () => {
+    const longPrefix = `${'A'.repeat(64)}_PASSWORD=hunter2`;
+    const result = sanitizePublishedText(
+      `${longPrefix} ` +
+        '{"password": "hunter2", "secret": "s3cr3t", "token": "abc123", "api_key": "def456"} ' +
+        'PASSWORD_HASH_VALUE=hash1 SECRET_KEY_VALUE=secret1 ACCESS_TOKEN_VALUE=token1 ' +
+        'postgresql+psycopg://u:p@h/db postgresql+asyncpg://u:p@h/db ' +
+        'sqlserver://u:p@h/db mariadb://u:p@h/db cockroachdb://u:p@h/db ' +
+        'rediss://u:p@h/db amqps://u:p@h/db mssql://u:p@h/db\n' +
+        '-----BEGIN OPENSSH PRIVATE KEY-----\nsecret\n-----END OPENSSH PRIVATE KEY-----\n' +
+        '-----begin encrypted private key-----\nsecret\n-----end encrypted private key-----',
+    );
+    for (const value of [
+      'hunter2',
+      's3cr3t',
+      'abc123',
+      'def456',
+      'hash1',
+      'secret1',
+      'token1',
+      'u:p',
+      'BEGIN OPENSSH',
+      'begin encrypted',
+    ]) {
+      expect(result).not.toContain(value);
+    }
+    expect(result).toContain('REDACTED');
+  });
+
+  it('redacts quoted and punctuated assignment values', () => {
+    const result = sanitizePublishedText(
+      '{"password": " hunter2", "secret": "ab,cd"} ' +
+        `password=don't password=""hunter2 password=,hunter2 password=ab,cd ` +
+        'mysql+pymysql://u:p@h/db mariadb+mariadbconnector://u:p@h/db ' +
+        'mssql+pyodbc://u:p@h/db',
+    );
+    for (const value of [' hunter2', 'ab,cd', "don't", 'hunter2', 'u:p']) {
+      expect(result).not.toContain(value);
+    }
+    expect(result).toContain('REDACTED');
+  });
+
+  it('redacts quoted-prefix values with trailing suffix text', () => {
+    const result = sanitizePublishedText(
+      'password="decoy"hunter2 password=\'don\'t\' password="ab"cd ' +
+        'password="decoy";hunter2 password="decoy"/hunter2 password="decoy",hunter2',
+    );
+    for (const value of ['hunter2', "don't", 'cd', "t'"]) {
+      expect(result).not.toContain(value);
+    }
+    expect(result).toContain('REDACTED');
+  });
+
+  it('handles keyword plus long whitespace without backtracking', () => {
+    const start = performance.now();
+    sanitizePublishedText('password' + ' '.repeat(199_992), { maxLength: 65535 });
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it('handles newline-heavy input without line-start backtracking', () => {
+    const start = performance.now();
+    sanitizePublishedText('\n'.repeat(200_000), { maxLength: 65535 });
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it('strips bidi and C1 control characters', () => {
-    const result = sanitizePublishedText('safe\u202Eevil\u009B\u061C\u200E\u200F\uFEFF\u00AD');
+    const result = sanitizePublishedText(
+      'safe\u202Eevil\u009B\u061C\u200E\u200F\uFEFF\u00AD\u2060\u180E',
+    );
     for (const character of [
       '\u202E',
       '\u009B',
@@ -78,15 +145,18 @@ describe('published text sanitizer', () => {
       '\u200F',
       '\uFEFF',
       '\u00AD',
+      '\u2060',
+      '\u180E',
     ]) {
       expect(result).not.toContain(character);
     }
+    expect(sanitizePublishedText('pass\u2060word=hunter2')).not.toContain('hunter2');
   });
 
   it('handles long keyword-free input without regex amplification', () => {
-    const start = Date.now();
+    const start = performance.now();
     sanitizePublishedText('a'.repeat(200_000), { maxLength: 65535 });
-    expect(Date.now() - start).toBeLessThan(1000);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 
   it('rejects invalid bounds', () => {
