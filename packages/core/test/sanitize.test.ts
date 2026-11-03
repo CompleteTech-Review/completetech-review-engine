@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizePublishedText } from '../src/index.js';
+import { sliceCodeUnits } from '../src/sanitize.js';
 
 describe('published text sanitizer', () => {
   it('escapes HTML, images, links and Markdown', () => {
@@ -173,6 +174,10 @@ describe('published text sanitizer', () => {
     const start = performance.now();
     sanitizePublishedText('a'.repeat(200_000), { maxLength: 65535 });
     expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it('does not split a surrogate pair when pre-bounding', () => {
+    expect(sliceCodeUnits(`${'a'.repeat(4)}😀b`, 5)).toBe('aaaa');
   });
 
   it('rejects invalid bounds', () => {

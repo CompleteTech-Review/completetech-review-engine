@@ -59,7 +59,8 @@ function stripControlCharacters(text: string): string {
   return result;
 }
 
-function sliceCodeUnits(text: string, limit: number): string {
+/** @internal Exported for the pre-bound surrogate regression test. */
+export function sliceCodeUnits(text: string, limit: number): string {
   if (text.length <= limit) {
     return text;
   }
