@@ -96,3 +96,12 @@ The core tests cover allow/deny combinations, base-denial cannot be relaxed, rea
 deduplication, empty denial reasons and fail-closed exceptions. The review tests cover the
 OPA request shape, non-2xx/missing-result/configuration failures, a real loopback
 OPA-shaped HTTP endpoint, and recording counters/logs.
+
+## Examples
+
+Ready-to-run Rego examples for common enterprise rules are in
+[`policies/examples/`](../../policies/examples/README.md). They cover publishing approvals,
+critical-risk approval, provider allowlists and docs-on-public-API changes, with OPA tests
+for both allow and deny paths and recorded reasons. The CI `OPA policy examples` job
+installs pinned OPA v1.12.3 and runs `opa test policies/examples --verbose`; locally use
+`OPA_BIN=opa bash scripts/test-policies.sh`.
