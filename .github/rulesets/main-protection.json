@@ -39,6 +39,9 @@
           },
           {
             "context": "Analyze TypeScript (typescript)"
+          },
+          {
+            "context": "Workflow lint"
           }
         ]
       }
