@@ -6,28 +6,56 @@ import { composeConsolidatedReview, storeDryRunPayload } from './publisher.js';
 import type { ReviewInput } from './types.js';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const fixturePath = resolve(process.argv[2] ?? join(repoRoot, 'fixtures/mock-pr.json'));
-const input = JSON.parse(readFileSync(fixturePath, 'utf8')) as ReviewInput;
+const defaultFixturePath = join(repoRoot, 'fixtures/mock-pr.json');
+const defaultArtifactDirectory = join(repoRoot, '.artifacts/mock-review');
 
-const result = await runMockReview(input);
-const payload = composeConsolidatedReview(result);
-const artifact = storeDryRunPayload(payload, join(repoRoot, '.artifacts/mock-review'));
+export interface CliSummary {
+  readonly runId: string;
+  readonly headSha: string;
+  readonly execution: string;
+  readonly decision: 'blocking' | 'non-blocking';
+  readonly workflowState: string;
+  readonly completion: string;
+  readonly findings: number;
+  readonly dryRun: true;
+  readonly writes: number;
+  readonly artifact: string;
+}
 
-process.stdout.write(
-  `${JSON.stringify(
-    {
-      runId: result.runId,
-      headSha: result.headSha,
-      execution: result.execution.status,
-      decision: result.decision.blocking ? 'blocking' : 'non-blocking',
-      workflowState: payload.summary.workflowState,
-      completion: payload.summary.completion,
-      findings: result.findings.length,
-      dryRun: payload.dryRun,
-      writes: payload.writes.length,
-      artifact,
-    },
-    null,
-    2,
-  )}\n`,
-);
+/**
+ * Exercise the same consolidated composer the live publisher will use, then persist
+ * the dry-run payload under its review key. Extracted from the entrypoint so a test
+ * can drive the CLI end to end without spawning a subprocess.
+ */
+export async function runCli(
+  fixturePath: string = defaultFixturePath,
+  artifactDirectory: string = defaultArtifactDirectory,
+): Promise<CliSummary> {
+  const input = JSON.parse(readFileSync(fixturePath, 'utf8')) as ReviewInput;
+
+  const result = await runMockReview(input);
+  const payload = composeConsolidatedReview(result);
+  const artifact = storeDryRunPayload(payload, artifactDirectory);
+
+  return {
+    runId: result.runId,
+    headSha: result.headSha,
+    execution: result.execution.status,
+    decision: result.decision.blocking ? 'blocking' : 'non-blocking',
+    workflowState: payload.summary.workflowState,
+    completion: payload.summary.completion,
+    findings: result.findings.length,
+    dryRun: payload.dryRun,
+    writes: payload.writes.length,
+    artifact,
+  };
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (invokedDirectly) {
+  const fixturePath = resolve(process.argv[2] ?? defaultFixturePath);
+  const summary = await runCli(fixturePath, defaultArtifactDirectory);
+  process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+}

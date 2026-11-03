@@ -112,28 +112,30 @@ interface BudgetedFindings {
  */
 export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
   const { values } = result.policy;
-  const eligible = result.findings
+  const ranked = result.findings
+    .map((finding, index) => ({ finding, index }))
     .filter(
-      (finding) =>
+      ({ finding }) =>
         EVIDENCE_RANK[finding.evidenceLevel] >= EVIDENCE_RANK[values.minimumEvidenceLevel] &&
         SEVERITY_RANK[finding.severity] >= SEVERITY_RANK[values.minimumSeverity] &&
         finding.confidence >= values.minimumConfidence,
     )
     .sort((left, right) => {
-      const severity = SEVERITY_RANK[right.severity] - SEVERITY_RANK[left.severity];
+      const severity = SEVERITY_RANK[right.finding.severity] - SEVERITY_RANK[left.finding.severity];
       if (severity !== 0) {
         return severity;
       }
-      const confidence = right.confidence - left.confidence;
-      return confidence !== 0 ? confidence : left.id.localeCompare(right.id);
+      const confidence = right.finding.confidence - left.finding.confidence;
+      if (confidence !== 0) {
+        return confidence;
+      }
+      const id = left.finding.id.localeCompare(right.finding.id);
+      return id !== 0 ? id : left.index - right.index;
     });
 
-  const selected = eligible.slice(0, values.maxInlineComments);
-  const selectedCounts = new Map<string, number>();
-  for (const finding of selected) {
-    selectedCounts.set(finding.id, (selectedCounts.get(finding.id) ?? 0) + 1);
-  }
-  const inline = selected.map((finding) => ({
+  const selected = ranked.slice(0, values.maxInlineComments);
+  const selectedIndexes = new Set(selected.map(({ index }) => index));
+  const inline = selected.map(({ finding }) => ({
     finding,
     comment: {
       path: finding.file,
@@ -143,16 +145,8 @@ export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
   }));
 
   // Partition by occurrence, not by ID set: duplicate IDs must leave exactly the
-  // unselected occurrences in the summary rather than dropping every occurrence.
-  const summary: Finding[] = [];
-  for (const finding of result.findings) {
-    const remaining = selectedCounts.get(finding.id) ?? 0;
-    if (remaining > 0) {
-      selectedCounts.set(finding.id, remaining - 1);
-    } else {
-      summary.push(finding);
-    }
-  }
+  // unselected occurrences in the summary, even when their eligibility differs.
+  const summary = result.findings.filter((_, index) => !selectedIndexes.has(index));
 
   return {
     inline,
@@ -160,7 +154,7 @@ export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
     budget: {
       maxInlineComments: values.maxInlineComments,
       evaluated: result.findings.length,
-      inlineFindingIds: selected.map((finding) => finding.id),
+      inlineFindingIds: selected.map(({ finding }) => finding.id),
       summaryFindingIds: summary.map((finding) => finding.id),
     },
   };
@@ -248,12 +242,16 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     state: result.workflowState.state,
     failureMode: result.failureMode,
     mandatoryAgentAffected,
+    blockingFindingPresent: result.decision.evaluations.some((evaluation) => evaluation.blocking),
   });
   const reviewEvent = result.reviewEventPolicy === 'state_driven' ? mapping.reviewEvent : 'COMMENT';
   const completion = completionFor(result.workflowState.state);
-  const summaryBody = mapping.blocking
-    ? `${result.findings.length} finding(s); workflow state ${result.workflowState.state}; completion ${completion}; ${result.headSha}`
-    : `No blocking findings; workflow state ${result.workflowState.state}; completion ${completion}; ${result.headSha}`;
+  const decisionSummary = result.decision.blocking
+    ? `${result.findings.length} finding(s); blocking decision`
+    : 'No blocking findings';
+  const failOpenOverride =
+    result.decision.blocking && !mapping.blocking ? '; check passed under fail-open' : '';
+  const summaryBody = `${decisionSummary}${failOpenOverride}; workflow state ${result.workflowState.state}; completion ${completion}; ${result.headSha}`;
   const summary: ConsolidatedReviewSummary = {
     reviewKey: `run:${result.runId}`,
     runId: result.runId,

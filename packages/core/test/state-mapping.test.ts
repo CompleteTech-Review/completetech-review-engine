@@ -118,6 +118,23 @@ describe('workflow state mapping', () => {
     }
   });
 
+  it('does not fail-open a real blocking finding in an incomplete or failed run', () => {
+    for (const state of ['incomplete', 'failed'] as const) {
+      expect(
+        mapWorkflowStateToCheck({
+          state,
+          failureMode: 'fail_open',
+          blockingFindingPresent: true,
+        }),
+      ).toMatchObject({
+        effectiveFailureMode: 'fail_open',
+        checkConclusion: state === 'failed' ? 'failure' : 'action_required',
+        reviewEvent: 'COMMENT',
+        blocking: true,
+      });
+    }
+  });
+
   it('rejects an unknown failure mode', () => {
     expect(() =>
       mapWorkflowStateToCheck({ state: 'incomplete', failureMode: 'sometimes' }),
