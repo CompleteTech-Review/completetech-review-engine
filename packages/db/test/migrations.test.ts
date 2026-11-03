@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reconstructFindingLifecycle } from '@ctr/core';
+import { PersistedLifecycleRowSchema, reconstructFindingLifecycle } from '@ctr/core';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { discoverMigrations, MigrationError, runMigrations } from '../src/index.js';
@@ -2593,6 +2593,60 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [findingId],
       );
       expect(lifecycleState.rows[0]?.lifecycle_state).toBe('detected');
+
+      // Two epoch-2 events sharing one literal timestamp: the query cannot order the
+      // tie, so reconstruction must chain-order by fromState/toState regardless of the
+      // returned row order. Parsed through PersistedLifecycleRowSchema to prove the pg
+      // row shape (Date timestamptz, integer epoch) reconstructs end to end.
+      const tiedAt = '2030-01-01T00:00:00+00:00';
+      await pool.query(
+        `INSERT INTO "${schemaCopy}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            epoch, occurred_at)
+         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
+                 2, $3)`,
+        [tenantId, findingId, tiedAt],
+      );
+      await pool.query(
+        `INSERT INTO "${schemaCopy}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            epoch, occurred_at)
+         VALUES ($1, $2, 'confirmed', 'confirmed', 'agent', 'policy', 2, $3)`,
+        [tenantId, findingId, tiedAt],
+      );
+
+      const tiedRows = await pool.query(
+        `SELECT finding_id, event_type, from_lifecycle_state, to_lifecycle_state,
+                actor_type, actor_id, reason, occurred_at, epoch
+           FROM "${schemaCopy}".resolution_events
+          WHERE tenant_id = $1 AND finding_id = $2 AND to_lifecycle_state IS NOT NULL
+          ORDER BY epoch, occurred_at`,
+        [tenantId, findingId],
+      );
+      expect(tiedRows.rows).toHaveLength(7);
+      const tiedForward = reconstructFindingLifecycle(
+        findingId,
+        tiedRows.rows.map((row) => PersistedLifecycleRowSchema.parse(row)),
+      );
+      const tiedReversed = reconstructFindingLifecycle(
+        findingId,
+        [...tiedRows.rows].reverse().map((row) => PersistedLifecycleRowSchema.parse(row)),
+      );
+      const tiedStates = [
+        'detected',
+        'verification',
+        'confirmed',
+        'resolved',
+        'detected',
+        'verification',
+        'confirmed',
+      ];
+      expect(tiedForward.state).toBe('confirmed');
+      expect(tiedForward.epoch).toBe(2);
+      expect(tiedForward.events.map((event) => event.toState)).toEqual(tiedStates);
+      expect(tiedReversed.state).toBe('confirmed');
+      expect(tiedReversed.epoch).toBe(2);
+      expect(tiedReversed.events.map((event) => event.toState)).toEqual(tiedStates);
 
       const legacy = await pool.query<{ count: string }>(
         `SELECT count(*) FROM "${schemaCopy}".resolution_events

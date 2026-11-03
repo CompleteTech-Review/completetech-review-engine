@@ -115,6 +115,15 @@ function normalizePersistedEvent(row: unknown): ResolutionEvent {
   return toResolutionEvent(row);
 }
 
+/**
+ * Order events that share a timestamp and epoch by following the state chain: starting
+ * from the previous event's `toState`, repeatedly take the remaining event whose
+ * `fromState` matches the cursor. Candidates are pre-sorted by event type, then actor id
+ * (codepoint order), so chain selection is deterministic. When no remaining event
+ * continues the chain — an incomplete or mixed batch — those events keep the
+ * deterministic pre-sort order and are appended without being cross-ordered against
+ * other timestamp groups.
+ */
 function orderTiedEvents(
   group: readonly ResolutionEvent[],
   previousToState: ResolutionEvent['fromState'],
