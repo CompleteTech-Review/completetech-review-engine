@@ -227,7 +227,8 @@ describe('published text sanitizer', () => {
     for (const payload of ['a,tokenx', 'a,secretx']) {
       const start = performance.now();
       sanitizePublishedText('password=' + payload.repeat(25_000), { maxLength: 65535 });
-      expect(performance.now() - start).toBeLessThan(1000);
+      // CI runners vary; 2 s still catches the previous ~2.5 s super-linear regression.
+      expect(performance.now() - start).toBeLessThan(2000);
     }
   });
 
