@@ -33,6 +33,9 @@ step in a read-only job, writes the changelogs to the job summary, and uploads
 request created with `GITHUB_TOKEN` does not trigger the required checks; automating
 that step needs a dedicated bot identity (follow-up).
 
+`pnpm release` was verified on a throwaway version bump: it created the five
+`@ctr/*@0.1.0` git tags and did not publish the private packages to npm.
+
 ## Versioning rules
 
 - `patch` for compatible fixes that change behaviour.
