@@ -172,8 +172,12 @@ export {
   RoutingContextSchema,
   MandatoryEvaluationSchema,
   RoutingDecisionSchema,
+  DEFAULT_SECURITY_REVIEWER_AGENT,
+  DOCS_ONLY_PATTERNS,
   matchesRepositoryPath,
+  isDocsOnlyChange,
   evaluateMandatoryWhen,
+  applyDocsOnlySecuritySkip,
   buildRoutingDecision,
   type RiskLevel,
   type MandatoryWhen,
@@ -182,6 +186,7 @@ export {
   type RoutingContextInput,
   type MandatoryEvaluation,
   type RoutingDecision,
+  type DocsOnlySecurityPolicy,
   type MandatoryWhenDecision,
 } from './routing.js';
 export {

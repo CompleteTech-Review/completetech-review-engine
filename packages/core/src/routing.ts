@@ -81,6 +81,93 @@ export const RoutingDecisionSchema = z
   .strict();
 export type RoutingDecision = z.infer<typeof RoutingDecisionSchema>;
 
+/**
+ * Default agent key for the security review. Policies may override it for a
+ * different specialist catalog, but the behavior is keyed, not hard-coded into the
+ * condition evaluator.
+ */
+export const DEFAULT_SECURITY_REVIEWER_AGENT = 'security-reviewer';
+
+/**
+ * Paths that count as documentation-only. The default is deliberately
+ * extension/name based rather than treating every file under `docs/` as
+ * documentation, so code or configuration placed there cannot silently skip the
+ * security review.
+ */
+export const DOCS_ONLY_PATTERNS = [
+  '**/*.md',
+  '**/*.mdx',
+  '**/*.markdown',
+  '**/*.rst',
+  '**/*.txt',
+  'README',
+  'LICENSE',
+  'CHANGELOG',
+  'CONTRIBUTING',
+  'SECURITY',
+  'CODE_OF_CONDUCT',
+] as const;
+
+export interface DocsOnlySecurityPolicy {
+  /** Agent key whose mandatory evaluation is skipped for docs-only changes. */
+  readonly securityReviewerAgent?: string;
+  /** Policy-mandated agents; the security reviewer here forces the review. */
+  readonly mandatoryAgents?: readonly string[];
+}
+
+/**
+ * True only when there is at least one changed path and every changed path is
+ * documentation. Unknown/empty path lists fail closed and keep the security review.
+ */
+export function isDocsOnlyChange(changedPaths: readonly string[]): boolean {
+  const paths = changedPaths.map(normalizePath).filter((path) => path.length > 0);
+  return (
+    paths.length > 0 &&
+    paths.every((path) =>
+      DOCS_ONLY_PATTERNS.some((pattern) => matchesRepositoryPath(pattern, path)),
+    )
+  );
+}
+
+/**
+ * Apply the docs-only default to a routing decision. When every changed path is
+ * documentation, a mandatory security-reviewer evaluation becomes optional with the
+ * reason `docs-only change`. If the policy lists that agent in `mandatoryAgents`,
+ * the evaluation is left untouched so policy can force the review.
+ */
+export function applyDocsOnlySecuritySkip(
+  decision: RoutingDecision,
+  policy: DocsOnlySecurityPolicy = {},
+): RoutingDecision {
+  const securityAgent = policy.securityReviewerAgent ?? DEFAULT_SECURITY_REVIEWER_AGENT;
+  if (!isDocsOnlyChange(decision.context.changedPaths)) {
+    return decision;
+  }
+  if ((policy.mandatoryAgents ?? []).includes(securityAgent)) {
+    return decision;
+  }
+
+  const index = decision.evaluations.findIndex(
+    (evaluation) => evaluation.agentKey === securityAgent,
+  );
+  if (index < 0 || !decision.evaluations[index]!.mandatory) {
+    return decision;
+  }
+
+  const evaluations = decision.evaluations.map((evaluation, evaluationIndex) =>
+    evaluationIndex === index
+      ? { ...evaluation, mandatory: false, reasons: ['docs-only change'] }
+      : evaluation,
+  );
+
+  return RoutingDecisionSchema.parse({
+    ...decision,
+    mandatoryAgents: decision.mandatoryAgents.filter((agent) => agent !== securityAgent),
+    optionalAgents: [...new Set([...decision.optionalAgents, securityAgent])].sort(),
+    evaluations,
+  });
+}
+
 export interface MandatoryWhenDecision {
   readonly mandatory: boolean;
   readonly reasons: readonly string[];
@@ -250,11 +337,14 @@ export function evaluateMandatoryWhen(
  * Evaluate every agent condition and record the normalized inputs, the verdict
  * for each agent and the aggregate mandatory/optional lists. Agent keys,
  * reasons and context arrays are sorted so object insertion order cannot
- * change the record.
+ * change the record. Docs-only changes then skip a mandatory security review
+ * unless the policy's `mandatoryAgents` includes it; the skip is recorded on
+ * the evaluation with the reason `docs-only change`.
  */
 export function buildRoutingDecision(
   conditions: Readonly<Record<string, MandatoryWhenInput>>,
   context: RoutingContextInput,
+  policy: DocsOnlySecurityPolicy = {},
 ): RoutingDecision {
   const parsedConditions = z.record(z.string().min(1), MandatoryWhenSchema).parse(conditions);
   const parsedContext = normalizeContext(context);
@@ -272,7 +362,7 @@ export function buildRoutingDecision(
       };
     });
 
-  return RoutingDecisionSchema.parse({
+  const decision = RoutingDecisionSchema.parse({
     context: parsedContext,
     mandatoryAgents: evaluations
       .filter((evaluation) => evaluation.mandatory)
@@ -282,4 +372,6 @@ export function buildRoutingDecision(
       .map((evaluation) => evaluation.agentKey),
     evaluations,
   });
+
+  return applyDocsOnlySecuritySkip(decision, policy);
 }

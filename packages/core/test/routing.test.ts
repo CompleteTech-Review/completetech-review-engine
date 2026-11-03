@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   MandatoryWhenSchema,
   RoutingContextSchema,
+  applyDocsOnlySecuritySkip,
   buildRoutingDecision,
   evaluateMandatoryWhen,
+  isDocsOnlyChange,
   matchesRepositoryPath,
 } from '../src/index.js';
 
@@ -186,5 +188,122 @@ describe('routing decision', () => {
       RoutingContextSchema.parse({ changedPaths: [], labels: [], risk: 'unknown' }),
     ).toThrow();
     expect(() => MandatoryWhenSchema.parse({ paths: ['src/**'], label: 'security' })).toThrow();
+  });
+});
+
+describe('docs-only security review', () => {
+  const docsContext = {
+    changedPaths: ['docs/guide.md', 'README.md'],
+    labels: [],
+    risk: 'low' as const,
+  };
+  const mixedContext = {
+    changedPaths: ['docs/guide.md', 'src/index.ts'],
+    labels: [],
+    risk: 'low' as const,
+  };
+
+  it('classifies only all-documentation changes as docs-only', () => {
+    expect(isDocsOnlyChange(['docs/guide.md', 'README.md', 'LICENSE'])).toBe(true);
+    expect(isDocsOnlyChange(['docs/guide.md', 'src/index.ts'])).toBe(false);
+    expect(isDocsOnlyChange([])).toBe(false);
+    expect(isDocsOnlyChange(['.github/workflows/ci.yml'])).toBe(false);
+    expect(isDocsOnlyChange(['docs/example.ts'])).toBe(false);
+    expect(isDocsOnlyChange(['README.sh'])).toBe(false);
+    expect(isDocsOnlyChange(['SECURITY.ts'])).toBe(false);
+    expect(isDocsOnlyChange(['LICENSE.js'])).toBe(false);
+    expect(isDocsOnlyChange(['CHANGELOG'])).toBe(true);
+  });
+
+  it('skips the security review for docs-only changes and records why', () => {
+    const decision = buildRoutingDecision(
+      {
+        'security-reviewer': { paths: ['**'] },
+        'docs-reviewer': { paths: ['docs/**'] },
+      },
+      docsContext,
+    );
+
+    expect(decision.mandatoryAgents).toEqual(['docs-reviewer']);
+    expect(decision.optionalAgents).toEqual(['security-reviewer']);
+    expect(
+      decision.evaluations.find((evaluation) => evaluation.agentKey === 'security-reviewer'),
+    ).toMatchObject({
+      mandatory: false,
+      reasons: ['docs-only change'],
+    });
+  });
+
+  it('keeps the security review when policy mandates it', () => {
+    const decision = buildRoutingDecision(
+      {
+        'security-reviewer': { paths: ['**'] },
+        'docs-reviewer': { paths: ['docs/**'] },
+      },
+      docsContext,
+      { mandatoryAgents: ['security-reviewer'] },
+    );
+
+    expect(decision.mandatoryAgents).toEqual(['docs-reviewer', 'security-reviewer']);
+    expect(decision.optionalAgents).toEqual([]);
+  });
+
+  it('keeps the security review for mixed or code changes', () => {
+    const mixed = buildRoutingDecision({ 'security-reviewer': { paths: ['**'] } }, mixedContext);
+    expect(mixed.mandatoryAgents).toEqual(['security-reviewer']);
+    expect(mixed.optionalAgents).toEqual([]);
+
+    const code = buildRoutingDecision(
+      { 'security-reviewer': { paths: ['**'] } },
+      { changedPaths: ['src/index.ts'], labels: [], risk: 'high' },
+    );
+    expect(code.mandatoryAgents).toEqual(['security-reviewer']);
+  });
+
+  it('skips only the security reviewer, not other mandatory docs agents', () => {
+    const decision = buildRoutingDecision(
+      {
+        'security-reviewer': { paths: ['**'] },
+        'docs-reviewer': { paths: ['docs/**'] },
+        'compliance-reviewer': { paths: ['docs/**'] },
+      },
+      docsContext,
+    );
+
+    expect(decision.mandatoryAgents).toEqual(['compliance-reviewer', 'docs-reviewer']);
+    expect(decision.optionalAgents).toEqual(['security-reviewer']);
+  });
+
+  it('supports a custom security reviewer key', () => {
+    const decision = buildRoutingDecision({ 'trust-reviewer': { paths: ['**'] } }, docsContext, {
+      securityReviewerAgent: 'trust-reviewer',
+    });
+    expect(decision.optionalAgents).toEqual(['trust-reviewer']);
+  });
+
+  it('leaves decisions without a mandatory security evaluation untouched', () => {
+    const noSecurity = buildRoutingDecision(
+      { 'docs-reviewer': { paths: ['docs/**'] } },
+      docsContext,
+    );
+    expect(noSecurity.mandatoryAgents).toEqual(['docs-reviewer']);
+
+    const alreadyOptional = buildRoutingDecision(
+      { 'security-reviewer': { paths: ['src/**'] } },
+      docsContext,
+    );
+    expect(alreadyOptional.optionalAgents).toEqual(['security-reviewer']);
+  });
+
+  it('can apply the skip to an existing forced decision', () => {
+    const forced = buildRoutingDecision({ 'security-reviewer': { paths: ['**'] } }, docsContext, {
+      mandatoryAgents: ['security-reviewer'],
+    });
+    expect(forced.mandatoryAgents).toEqual(['security-reviewer']);
+
+    const skipped = applyDocsOnlySecuritySkip(forced);
+    expect(skipped.mandatoryAgents).toEqual([]);
+    expect(skipped.optionalAgents).toEqual(['security-reviewer']);
+    expect(skipped.evaluations[0]?.reasons).toEqual(['docs-only change']);
   });
 });
