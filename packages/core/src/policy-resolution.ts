@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
 /**
- * The six policy scopes in resolution order. A later scope may override an earlier
- * one; the resolved value records which scope supplied each field.
+ * The six policy scopes in resolution order. Every later scope may only tighten the
+ * effective policy; a value that relaxes a mandatory review, data-security, budget or
+ * provider constraint is rejected rather than silently ignored.
  */
 export const POLICY_SCOPE_ORDER = [
   'platform',
@@ -22,6 +23,12 @@ const POLICY_FIELDS = {
   minimumConfidence: z.number().min(0).max(1),
   maxInlineComments: z.number().int().min(0).max(100),
   requireVerifier: z.boolean(),
+  requireDataIsolation: z.boolean(),
+  mandatoryAgents: z.array(z.string().min(1)),
+  /** null means every provider is allowed; a list is a restriction. */
+  allowedProviders: z.array(z.string().min(1)).nullable(),
+  /** null means no platform budget cap; a number is a cap in review units. */
+  maxReviewUnits: z.number().positive().nullable(),
 } as const;
 
 export const PolicyDocumentSchema = z.object(POLICY_FIELDS);
@@ -40,7 +47,102 @@ export const DEFAULT_POLICY: PolicyDocument = Object.freeze({
   minimumConfidence: 0.7,
   maxInlineComments: 10,
   requireVerifier: false,
+  requireDataIsolation: false,
+  mandatoryAgents: [],
+  allowedProviders: null,
+  maxReviewUnits: null,
 });
+
+export class PolicyTighteningError extends Error {
+  constructor(
+    readonly field: keyof PolicyDocument,
+    readonly scope: PolicyScope,
+    readonly previous: unknown,
+    readonly attempted: unknown,
+  ) {
+    super(`policy scope ${scope} cannot relax ${field}`);
+    this.name = 'PolicyTighteningError';
+  }
+}
+
+const EVIDENCE_RANK = { model_inferred: 0, runtime_verified: 1, tool_verified: 2 } as const;
+const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, blocker: 4 } as const;
+
+function assertTightens(
+  field: keyof PolicyDocument,
+  current: unknown,
+  next: unknown,
+  scope: PolicyScope,
+): void {
+  if (field === 'minimumEvidenceLevel') {
+    if (
+      EVIDENCE_RANK[next as keyof typeof EVIDENCE_RANK] <
+      EVIDENCE_RANK[current as keyof typeof EVIDENCE_RANK]
+    ) {
+      throw new PolicyTighteningError(field, scope, current, next);
+    }
+    return;
+  }
+  if (field === 'minimumSeverity') {
+    if (
+      SEVERITY_RANK[next as keyof typeof SEVERITY_RANK] <
+      SEVERITY_RANK[current as keyof typeof SEVERITY_RANK]
+    ) {
+      throw new PolicyTighteningError(field, scope, current, next);
+    }
+    return;
+  }
+  if (field === 'minimumConfidence') {
+    if ((next as number) < (current as number)) {
+      throw new PolicyTighteningError(field, scope, current, next);
+    }
+    return;
+  }
+  if (field === 'maxInlineComments') {
+    if ((next as number) > (current as number)) {
+      throw new PolicyTighteningError(field, scope, current, next);
+    }
+    return;
+  }
+  if (field === 'requireVerifier' || field === 'requireDataIsolation') {
+    if (current === true && next === false) {
+      throw new PolicyTighteningError(field, scope, current, next);
+    }
+    return;
+  }
+  if (field === 'mandatoryAgents') {
+    const currentAgents = current as readonly string[];
+    const nextAgents = next as readonly string[];
+    if (!currentAgents.every((agent) => nextAgents.includes(agent))) {
+      throw new PolicyTighteningError(field, scope, current, next);
+    }
+    return;
+  }
+  if (field === 'allowedProviders') {
+    if (current !== null) {
+      if (next === null) {
+        throw new PolicyTighteningError(field, scope, current, next);
+      }
+      const currentProviders = current as readonly string[];
+      const nextProviders = next as readonly string[];
+      if (!nextProviders.every((provider) => currentProviders.includes(provider))) {
+        throw new PolicyTighteningError(field, scope, current, next);
+      }
+    }
+    return;
+  }
+  if (field === 'maxReviewUnits') {
+    if (next === null) {
+      if (current !== null) {
+        throw new PolicyTighteningError(field, scope, current, next);
+      }
+      return;
+    }
+    if (current !== null && (next as number) > (current as number)) {
+      throw new PolicyTighteningError(field, scope, current, next);
+    }
+  }
+}
 
 export interface PolicyLayerSummary {
   readonly scope: PolicyScope;
@@ -56,7 +158,7 @@ export interface ResolvedPolicy {
 /**
  * Resolve the platform floor, organization, repository, workflow, agent and request
  * layers in that fixed order. The input may arrive in any order; duplicate scopes are
- * rejected because two policies at one scope have no defined precedence.
+ * rejected. The built-in default is the floor, and every layer may only tighten it.
  */
 export function resolvePolicy(layers: readonly PolicyLayer[]): ResolvedPolicy {
   const parsed = layers.map((layer) => PolicyLayerSchema.parse(layer));
@@ -81,10 +183,12 @@ export function resolvePolicy(layers: readonly PolicyLayer[]): ResolvedPolicy {
   for (const layer of ordered) {
     for (const field of Object.keys(POLICY_FIELDS) as Array<keyof PolicyDocument>) {
       const value = layer.values[field];
-      if (value !== undefined) {
-        (values as Record<string, unknown>)[field] = value;
-        provenance[field] = layer.scope;
+      if (value === undefined) {
+        continue;
       }
+      assertTightens(field, values[field], value, layer.scope);
+      (values as Record<string, unknown>)[field] = Array.isArray(value) ? [...value] : value;
+      provenance[field] = layer.scope;
     }
   }
 

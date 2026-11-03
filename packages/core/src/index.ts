@@ -31,6 +31,7 @@ export {
   PolicyDocumentSchema,
   PolicyLayerSchema,
   PolicyScopeSchema,
+  PolicyTighteningError,
   resolvePolicy,
   type PolicyDocument,
   type PolicyLayer,
