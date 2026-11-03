@@ -41,6 +41,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0010',
       '0011',
       '0012',
+      '0013',
     ]);
   });
 
@@ -1812,6 +1813,171 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [otherTenantId, findingId, runId, headSha],
       ),
     ).rejects.toMatchObject({ code: '23503' });
+  }, 15000);
+
+  it('persists finding lifecycle transitions atomically', async () => {
+    const tenantId = await tenant('lifecycle-persistence-tenant');
+    const otherTenantId = await tenant('lifecycle-other-tenant');
+    const orgId = await organization(tenantId, 13001, 'lifecycle-persistence-tenant');
+    const installationId = await installation(tenantId, orgId, 13002);
+    const repositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      13003,
+      'lifecycle-persistence-tenant/repo',
+    );
+    const pullRequestId = await pullRequest(tenantId, repositoryId, 16);
+    const headSha = '7'.repeat(40);
+    const snapshotId = await commitSnapshot(tenantId, repositoryId, pullRequestId, headSha);
+    const runId = await reviewRun(tenantId, repositoryId, pullRequestId, snapshotId, headSha);
+    const agent = await agentManifest('lifecycle-persistence-agent');
+    const configuration = await agentConfiguration(tenantId, repositoryId, agent, 1, 'deep');
+    const runAgent = await reviewRunAgent(tenantId, runId, agent, configuration, 'review');
+
+    const client = await pool.connect();
+    let findingId = '';
+    try {
+      await client.query('BEGIN');
+      const finding = await client.query<{ id: string }>(
+        `INSERT INTO "${schema}".findings
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, line, head_sha)
+         VALUES ($1, $2, $3, $4, 'lifecycle-fingerprint', 'Lifecycle finding',
+                 'Finding used for lifecycle persistence.', 'high',
+                 'test_reproduced', 0.9, 'src/lifecycle.ts', 1, $5)
+         RETURNING id`,
+        [tenantId, runId, runAgent, agent, headSha],
+      );
+      findingId = finding.rows[0]?.id ?? '';
+      await client.query(
+        `INSERT INTO "${schema}".finding_evidence
+           (tenant_id, finding_id, source, evidence_level, evidence_tier, summary)
+         VALUES ($1, $2, 'test', 'test_reproduced', 1, 'A test reproduced it.')`,
+        [tenantId, findingId],
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const initial = await pool.query<{ lifecycle_state: string }>(
+      `SELECT lifecycle_state FROM "${schema}".findings WHERE id = $1`,
+      [findingId],
+    );
+    expect(initial.rows[0]?.lifecycle_state).toBe('detected');
+
+    const detectedEvent = await pool.query<{
+      from_lifecycle_state: string | null;
+      to_lifecycle_state: string;
+    }>(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+          occurred_at)
+       VALUES ($1, $2, 'detected', 'detected', 'agent', 'dataguard',
+               '2026-11-03T13:00:00Z')
+       RETURNING from_lifecycle_state, to_lifecycle_state`,
+      [tenantId, findingId],
+    );
+    expect(detectedEvent.rows[0]).toEqual({
+      from_lifecycle_state: null,
+      to_lifecycle_state: 'detected',
+    });
+
+    const verification = await pool.query<{
+      from_lifecycle_state: string | null;
+      to_lifecycle_state: string;
+    }>(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+          reason, occurred_at)
+       VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
+               'Verifying evidence.', '2026-11-03T13:01:00Z')
+       RETURNING from_lifecycle_state, to_lifecycle_state`,
+      [tenantId, findingId],
+    );
+    expect(verification.rows[0]).toEqual({
+      from_lifecycle_state: 'detected',
+      to_lifecycle_state: 'verification',
+    });
+
+    const current = await pool.query<{ lifecycle_state: string }>(
+      `SELECT lifecycle_state FROM "${schema}".findings WHERE id = $1`,
+      [findingId],
+    );
+    expect(current.rows[0]?.lifecycle_state).toBe('verification');
+
+    // The transition is legal, but the event type does not match the target state.
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id)
+         VALUES ($1, $2, 'confirmed', 'rejected', 'agent', 'verifier')`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    await pool.query(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+          occurred_at)
+       VALUES ($1, $2, 'confirmed', 'confirmed', 'agent', 'verifier',
+               '2026-11-03T13:02:00Z')`,
+      [tenantId, findingId],
+    );
+    await pool.query(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+          occurred_at)
+       VALUES ($1, $2, 'published', 'published', 'github_app', 'ctr-app',
+               '2026-11-03T13:03:00Z')`,
+      [tenantId, findingId],
+    );
+    await pool.query(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+          reason, occurred_at)
+       VALUES ($1, $2, 'resolved', 'resolved', 'user', 'developer', 'Fixed.',
+               '2026-11-03T13:04:00Z')`,
+      [tenantId, findingId],
+    );
+
+    const resolved = await pool.query<{ lifecycle_state: string }>(
+      `SELECT lifecycle_state FROM "${schema}".findings WHERE id = $1`,
+      [findingId],
+    );
+    expect(resolved.rows[0]?.lifecycle_state).toBe('resolved');
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id)
+         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard')`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toThrow('illegal finding lifecycle transition resolved -> verification');
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id)
+         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard')`,
+        [otherTenantId, findingId],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+
+    // Existing status-based resolution events keep working.
+    const statusEvent = await pool.query<{ from_status: string; to_status: string }>(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, from_status, to_status, actor_type, actor_id)
+       VALUES ($1, $2, 'opened', 'open', 'open', 'system', 'system')
+       RETURNING from_status, to_status`,
+      [tenantId, findingId],
+    );
+    expect(statusEvent.rows[0]).toEqual({ from_status: 'open', to_status: 'open' });
   }, 15000);
 
   it('applies nothing on a second run', async () => {
