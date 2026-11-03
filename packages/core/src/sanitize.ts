@@ -23,7 +23,7 @@ const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
   [
-    /(["'])([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\1\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}\]]*|'(?:[^'\\]|\\.)*'[^,\s}\]]*|[^,\s}\]]+)/gi,
+    /(["'])([^"'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"'\r\n]{0,500})\1\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}\]]*|'(?:[^'\\]|\\.)*'[^,\s}\]]*|[^,\s}\]]+)/gi,
     `$1$2$1$3 [REDACTED]`,
   ],
   [
