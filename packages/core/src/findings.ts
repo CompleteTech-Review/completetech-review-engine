@@ -37,6 +37,19 @@ export function assignEvidenceLevel(source: unknown): EvidenceLevel {
 export const SeveritySchema = z.enum(['blocker', 'high', 'medium', 'low', 'info']);
 export type Severity = z.infer<typeof SeveritySchema>;
 
+/**
+ * Ordering of finding severities from least to most severe. This is the single rank
+ * table used by merge blocking, policy tightening and the publisher's display
+ * threshold, so the three call sites cannot drift apart.
+ */
+export const SEVERITY_RANK: Readonly<Record<Severity, number>> = Object.freeze({
+  info: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  blocker: 4,
+});
+
 export const FindingStatusSchema = z.enum([
   'open',
   'resolved',

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EVIDENCE_RANK } from './evidence.js';
-import type { Finding } from './findings.js';
+import { SEVERITY_RANK, type Finding } from './findings.js';
 
 /**
  * Organization policy that turns findings into a blocking decision.
@@ -27,14 +27,6 @@ export const DEFAULT_BLOCKING_POLICY: BlockingPolicy = {
 
 /** The weakest evidence level that may ever block a merge. */
 export const MINIMUM_BLOCKING_EVIDENCE_LEVEL = 'static_tool' as const;
-
-const SEVERITY_RANK = {
-  info: 0,
-  low: 1,
-  medium: 2,
-  high: 3,
-  blocker: 4,
-} as const;
 
 export interface BlockingDecision {
   readonly blocking: boolean;

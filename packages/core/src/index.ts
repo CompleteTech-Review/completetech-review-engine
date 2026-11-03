@@ -26,6 +26,7 @@ export {
   EvidenceSourceSchema,
   assignEvidenceLevel,
   SeveritySchema,
+  SEVERITY_RANK,
   FindingSchema,
   FindingStatusSchema,
   type EvidenceLevel,
