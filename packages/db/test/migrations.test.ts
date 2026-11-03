@@ -18,7 +18,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     pool = new Pool({ connectionString });
     await pool.query(`CREATE SCHEMA "${schema}"`);
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });
-    expect(result.applied).toEqual(['0001']);
+    expect(result.applied).toEqual(['0001', '0002']);
   });
 
   afterAll(async () => {
@@ -59,6 +59,51 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     return result.rows[0]?.id ?? '';
   }
 
+  async function repository(
+    tenantId: string,
+    organizationId: string,
+    installationId: string,
+    githubId: number,
+    fullName: string,
+  ): Promise<string> {
+    const result = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".repositories
+         (tenant_id, organization_id, installation_id, github_repo_id, full_name)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [tenantId, organizationId, installationId, githubId, fullName],
+    );
+    return result.rows[0]?.id ?? '';
+  }
+
+  async function pullRequest(
+    tenantId: string,
+    repositoryId: string,
+    number: number,
+  ): Promise<string> {
+    const result = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".pull_requests
+         (tenant_id, repository_id, github_pr_number, title, author_login, base_ref, head_ref, state)
+       VALUES ($1, $2, $3, 'A change', 'author', 'main', 'feature', 'open') RETURNING id`,
+      [tenantId, repositoryId, number],
+    );
+    return result.rows[0]?.id ?? '';
+  }
+
+  async function commitSnapshot(
+    tenantId: string,
+    repositoryId: string,
+    pullRequestId: string,
+    headSha: string,
+  ): Promise<string> {
+    const result = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".commit_snapshots
+         (tenant_id, repository_id, pull_request_id, head_sha, base_sha, files)
+       VALUES ($1, $2, $3, $4, $5, '[]'::jsonb) RETURNING id`,
+      [tenantId, repositoryId, pullRequestId, headSha, 'c'.repeat(40)],
+    );
+    return result.rows[0]?.id ?? '';
+  }
+
   it('creates every tenant-scoped table with a tenant_id column', async () => {
     const tables = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
@@ -75,6 +120,11 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'members',
         'roles',
         'member_roles',
+        'webhook_deliveries',
+        'delivery_reconciliations',
+        'pull_requests',
+        'commit_snapshots',
+        'review_runs',
       ]),
     );
 
@@ -131,6 +181,86 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [tenantId, orgB, installationA],
       ),
     ).rejects.toMatchObject({ code: '23503' });
+  });
+
+  it('rejects a webhook delivery with the same delivery ID twice', async () => {
+    const tenantId = await tenant('delivery-tenant');
+    const insert = () =>
+      pool.query(
+        `INSERT INTO "${schema}".webhook_deliveries
+           (tenant_id, app_slug, delivery_id, event, payload, signature_valid)
+         VALUES ($1, 'completetech-review', 'delivery-1', 'pull_request', '{}'::jsonb, true)`,
+        [tenantId],
+      );
+
+    await insert();
+    await expect(insert()).rejects.toMatchObject({ code: '23505' });
+
+    await pool.query(
+      `INSERT INTO "${schema}".delivery_reconciliations
+         (tenant_id, delivery_id, status) VALUES ($1, 'delivery-1', 'reconciled')`,
+      [tenantId],
+    );
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".delivery_reconciliations
+           (tenant_id, delivery_id, status) VALUES ($1, 'delivery-missing', 'missing')`,
+        [tenantId],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+  });
+
+  it('binds a review run to its commit snapshot and exact head SHA', async () => {
+    const tenantId = await tenant('review-tenant');
+    const orgId = await organization(tenantId, 7001, 'review-tenant');
+    const installationId = await installation(tenantId, orgId, 7002);
+    const repositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      7003,
+      'review-tenant/repo',
+    );
+    const pullRequestId = await pullRequest(tenantId, repositoryId, 7);
+    const headSha = 'a'.repeat(40);
+    const snapshotId = await commitSnapshot(tenantId, repositoryId, pullRequestId, headSha);
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".review_runs
+           (tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [tenantId, repositoryId, pullRequestId, snapshotId, 'b'.repeat(40)],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+
+    const inserted = await pool.query<{ id: string; head_sha: string }>(
+      `INSERT INTO "${schema}".review_runs
+         (tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id, head_sha`,
+      [tenantId, repositoryId, pullRequestId, snapshotId, headSha],
+    );
+    expect(inserted.rows[0]?.head_sha).toBe(headSha);
+
+    const otherPr = await pullRequest(tenantId, repositoryId, 8);
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".review_runs
+           (tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [tenantId, repositoryId, otherPr, snapshotId, headSha],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+  });
+
+  it('keeps pull-request numbers unique within a repository', async () => {
+    const tenantId = await tenant('pr-tenant');
+    const orgId = await organization(tenantId, 8001, 'pr-tenant');
+    const installationId = await installation(tenantId, orgId, 8002);
+    const repositoryId = await repository(tenantId, orgId, installationId, 8003, 'pr-tenant/repo');
+
+    await pullRequest(tenantId, repositoryId, 9);
+    await expect(pullRequest(tenantId, repositoryId, 9)).rejects.toMatchObject({ code: '23505' });
   });
 
   it('applies nothing on a second run', async () => {
