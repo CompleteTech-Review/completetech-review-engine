@@ -1,0 +1,143 @@
+# Contributing to CompleteTech Review
+
+This guide gets a new engineer from a clean machine to a running review stack. The
+target is under 30 minutes, including downloads.
+
+## 1. Prerequisites
+
+| Tool           | Version             | Check                    |
+| -------------- | ------------------- | ------------------------ |
+| Node.js        | 24.x (see `.nvmrc`) | `node --version`         |
+| pnpm           | 10.x                | `pnpm --version`         |
+| Docker Desktop | with Compose v2     | `docker compose version` |
+| Git            | any recent          | `git --version`          |
+
+On Windows, run the commands from Git Bash or WSL; the repository uses LF line
+endings and Bash scripts.
+
+## 2. Quickstart
+
+```bash
+git clone git@github.com:CompleteTech-Review/completetech-review.git
+cd completetech-review
+
+pnpm install
+cp .env.example .env
+
+pnpm seed          # starts Postgres, Temporal, Temporal UI and S3, then seeds the bucket
+pnpm dev           # API :3000, web :3001, worker
+```
+
+Verify the services at any time:
+
+```bash
+pnpm seed:check
+```
+
+The first `pnpm seed` downloads four images and usually takes 2–5 minutes on a
+reasonable connection. If your machine already has the images, it takes seconds.
+
+## 3. Local services
+
+| Service         | Address                 | Credentials                            |
+| --------------- | ----------------------- | -------------------------------------- |
+| Postgres        | `localhost:5432`        | `ctr` / `ctr`, database `ctr`          |
+| Temporal gRPC   | `localhost:7233`        | none                                   |
+| Temporal UI     | <http://localhost:8080> | none                                   |
+| S3 (LocalStack) | <http://localhost:4566> | `test` / `test`, bucket `ctr-evidence` |
+| API             | <http://localhost:3000> | none                                   |
+| Web             | <http://localhost:3001> | none                                   |
+
+The LocalStack credentials are the documented local defaults. They are not secrets
+and must never be reused outside the local stack.
+
+### Lifecycle
+
+```bash
+pnpm dev:infra          # start the containers without seeding
+pnpm dev:infra:down     # stop them, keep data
+pnpm dev:infra:reset    # stop them and delete the volumes
+pnpm seed               # start + wait + create the bucket
+pnpm seed:check         # verify Postgres, S3 and Temporal UI
+```
+
+## 4. Repository map
+
+| Path               | Purpose                                               |
+| ------------------ | ----------------------------------------------------- |
+| `apps/api`         | Fastify HTTP service: webhooks, dashboard API, health |
+| `apps/worker`      | Temporal worker and workflows                         |
+| `apps/web`         | Next.js dashboard                                     |
+| `packages/core`    | Domain types, evidence policy, fingerprints           |
+| `packages/config`  | Validated configuration and secret redaction          |
+| `planning/`        | Approved manifest, taxonomy, requirements, coverage   |
+| `docs/governance/` | Charter, glossary, register, DoR and DoD              |
+| `docs/adr/`        | Architecture decisions                                |
+| `infra/local/`     | Local-only infrastructure configuration               |
+
+Applications may import packages, never each other. `packages/core` is
+infrastructure-free. `pnpm boundaries` enforces both rules.
+
+## 5. Everyday commands
+
+```bash
+pnpm build          # build every package and app
+pnpm test           # unit tests
+pnpm lint           # ESLint
+pnpm typecheck      # TypeScript, no emit
+pnpm boundaries     # dependency-cruiser
+pnpm format         # write Prettier formatting
+pnpm format:check   # verify formatting
+pnpm verify         # the full CI gate
+```
+
+Run `pnpm verify` before opening a pull request. It runs format, lint, typecheck,
+tests, build and boundaries in the same order as CI.
+
+## 6. Configuration
+
+Configuration is validated at process start by `@ctr/config`. Copy `.env.example` to
+`.env`; never commit a populated `.env`. Secrets are redacted from diagnostics.
+
+| Variable           | Purpose                | Local default                           |
+| ------------------ | ---------------------- | --------------------------------------- |
+| `DATABASE_URL`     | Postgres connection    | `postgres://ctr:ctr@localhost:5432/ctr` |
+| `TEMPORAL_ADDRESS` | Temporal gRPC endpoint | `localhost:7233`                        |
+| `S3_ENDPOINT`      | S3-compatible endpoint | `http://localhost:4566`                 |
+| `S3_BUCKET`        | Evidence bucket        | `ctr-evidence`                          |
+| `TRUST_PROXY`      | Trust `X-Forwarded-*`  | `false`                                 |
+| `BILLING_MODE`     | Billing channel        | `disabled`                              |
+
+## 7. Troubleshooting
+
+**A port is already in use.** Stop the conflicting process or change the host port
+in `docker-compose.yml` and the matching value in `.env`.
+
+**Docker cannot create the network.** The stack uses `10.89.77.0/24` by default.
+If that subnet collides with a VPN or another stack, choose a free `/24`:
+
+```bash
+CTR_LOCAL_SUBNET=10.89.78.0/24 pnpm seed
+```
+
+**Temporal UI is not ready.** The server initializes its schema on first start; wait
+up to a minute. `docker compose logs temporal` shows progress.
+
+**The S3 bucket is missing.** Run `pnpm seed` again; bucket creation is idempotent.
+Check `docker compose logs localstack`.
+
+**Tests fail after pulling.** Run `pnpm install --frozen-lockfile`; the lockfile is
+authoritative.
+
+**Docker is not running.** Start Docker Desktop and confirm `docker compose version`
+succeeds before running `pnpm seed`.
+
+## 8. Pull requests
+
+1. Pick an issue that meets the [Definition of Ready](docs/governance/definition-of-ready.md).
+2. Create a branch from `main`; keep the change scoped to one reviewable PR.
+3. Add tests and documentation. A bug fix includes a test that failed before it.
+4. Run `pnpm verify` and scan the diff for secrets.
+5. Open the PR with `Closes #N`, the `ctr-key`, acceptance evidence and a rollback
+   note. The template mirrors the [Definition of Done](docs/governance/definition-of-done.md).
+6. Address review findings; do not bypass checks or weaken tests.

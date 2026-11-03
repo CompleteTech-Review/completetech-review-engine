@@ -38,6 +38,19 @@ pnpm format:check   # Prettier check
 pnpm verify         # everything CI runs
 ```
 
+## Local development
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm seed          # Postgres, Temporal, Temporal UI and S3 via Docker Compose
+pnpm dev           # API :3000, web :3001, worker
+pnpm seed:check    # verify the local services
+```
+
+The full quickstart, service table and troubleshooting live in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Package boundaries
 
 Applications may depend on packages, never on each other. Packages may not depend

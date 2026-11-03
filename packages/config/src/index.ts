@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export { loadEnvFile } from './load-env.js';
+
 const booleanFromString = z
   .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
   .transform((value) => value === true || value === 'true' || value === '1');
@@ -22,6 +24,11 @@ export const RuntimeConfigSchema = z.object({
   GITHUB_APP_ID: z.string().regex(/^\d+$/).optional(),
   GITHUB_PRIVATE_KEY: z.string().min(1).optional(),
   GITHUB_WEBHOOK_SECRET: z.string().min(16).optional(),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_REGION: z.string().min(1).default('us-east-1'),
+  S3_BUCKET: z.string().min(3).default('ctr-evidence'),
+  AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   BILLING_MODE: z.enum(['disabled', 'marketplace', 'stripe', 'invoice']).default('disabled'),
   PLANNER_WRITES: booleanFromString.default(false),
 });
@@ -35,7 +42,12 @@ export class ConfigError extends Error {
 }
 
 export function parseConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {
-  const result = RuntimeConfigSchema.safeParse(env);
+  // A copied .env has blank placeholders for optional secrets. Treat blank as
+  // unset instead of failing validation on an empty string.
+  const defined = Object.fromEntries(
+    Object.entries(env).filter(([, value]) => value !== undefined && value !== ''),
+  );
+  const result = RuntimeConfigSchema.safeParse(defined);
   if (!result.success) {
     const issues = result.error.issues
       .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
@@ -45,7 +57,13 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig
   return result.data;
 }
 
-const SECRET_KEYS = new Set(['GITHUB_PRIVATE_KEY', 'GITHUB_WEBHOOK_SECRET', 'DATABASE_URL']);
+const SECRET_KEYS = new Set([
+  'GITHUB_PRIVATE_KEY',
+  'GITHUB_WEBHOOK_SECRET',
+  'DATABASE_URL',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+]);
 
 /** A safe view of the configuration for logs, diagnostics and dashboards. */
 export function redactConfig(config: RuntimeConfig): Record<string, unknown> {
