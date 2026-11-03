@@ -165,3 +165,22 @@ export {
   type PolicyScope,
   type ResolvedPolicy,
 } from './policy-resolution.js';
+export {
+  RISK_LEVELS,
+  RiskLevelSchema,
+  MandatoryWhenSchema,
+  RoutingContextSchema,
+  MandatoryEvaluationSchema,
+  RoutingDecisionSchema,
+  matchesRepositoryPath,
+  evaluateMandatoryWhen,
+  buildRoutingDecision,
+  type RiskLevel,
+  type MandatoryWhen,
+  type MandatoryWhenInput,
+  type RoutingContext,
+  type RoutingContextInput,
+  type MandatoryEvaluation,
+  type RoutingDecision,
+  type MandatoryWhenDecision,
+} from './routing.js';
