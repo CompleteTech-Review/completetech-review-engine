@@ -156,6 +156,34 @@ describe('published text sanitizer', () => {
     }
   });
 
+  it('stops before punctuation and quoted next keys', () => {
+    for (const input of [
+      'password=hunter2,db/password= "s3cr3t"',
+      'password=hunter2,"secret": "s3cr3t"',
+      'password="hunter2","secret": "s3cr3t"',
+      'password="hunter2",db/password= "s3cr3t"',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('hunter2');
+      expect(result).not.toContain('s3cr3t');
+      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('does not redact beyond a credential-shaped string literal', () => {
+    const result = sanitizePublishedText(
+      '{"note": "the \\"password\\": {\\"a\\": 1}", "keep": "x"}',
+    );
+    expect(result).toContain('keep');
+    expect(result).toContain('x');
+  });
+
+  it('fails closed for an unbalanced composite value', () => {
+    const result = sanitizePublishedText('password={"a": "s3cr3t"');
+    expect(result).not.toContain('s3cr3t');
+    expect(result).toContain('REDACTED');
+  });
+
   it('consumes invalid suffix text around quoted credential keys', () => {
     for (const input of [
       '{"password"junk: "hunter2"}',

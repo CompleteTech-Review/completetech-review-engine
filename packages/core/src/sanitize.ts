@@ -37,7 +37,7 @@ const COMPOSITE_ASSIGNMENT_PATTERN = new RegExp(
 );
 
 const ASSIGNMENT_PATTERN: readonly [RegExp, string] = [
-  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"(?:(?!\s*[;,]\s*[A-Za-z0-9_.-]{1,500}\s*[:=])[^\s])*|'(?:[^'\\]|\\.)*'(?:(?!\s*[;,]\s*[A-Za-z0-9_.-]{1,500}\s*[:=])[^\s])*|\S+?(?=\s|$|[,;]\s*[A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500}\s*[:=]|["'](?=\s|$|[,;}])))/gi,
+  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=]))[^\s])*|'(?:[^'\\]|\\.)*'(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=]))[^\s])*|\S+?(?=\s|$|[,;]\s*(?:\uE000CTRQK\d+\uE001|[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=])|["'](?=\s|$|[,;}])))/gi,
   `$1=${REDACTED}`,
 ];
 
@@ -77,17 +77,65 @@ function balancedValueEnd(text: string, start: number): number | undefined {
 }
 
 /**
+ * Mark characters inside a JSON-like quoted string. A quote only opens a string after
+ * `{`, `[`, `,`, `:`, `=` or at the start, so prose apostrophes do not hide assignments.
+ */
+function quotedStringMask(text: string): Uint8Array {
+  const mask = new Uint8Array(text.length);
+  let quote: '"' | "'" | undefined;
+  let escaped = false;
+  let previousSignificant = '';
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text.charAt(index);
+    if (quote !== undefined) {
+      mask[index] = 1;
+      if (escaped) {
+        escaped = false;
+      } else if (character === '\\') {
+        escaped = true;
+      } else if (character === quote) {
+        quote = undefined;
+      }
+      continue;
+    }
+    if (
+      (character === '"' || character === "'") &&
+      (previousSignificant === '' ||
+        previousSignificant === '{' ||
+        previousSignificant === '[' ||
+        previousSignificant === ',' ||
+        previousSignificant === ':' ||
+        previousSignificant === '=')
+    ) {
+      quote = character;
+      previousSignificant = character;
+      continue;
+    }
+    if (character.trim() !== '') {
+      previousSignificant = character;
+    }
+  }
+  return mask;
+}
+
+/**
  * Redact object/array values after credential keys before the scalar passes run.
  * A quote-aware bracket stack handles arbitrary nesting and braces inside strings,
  * which a bounded regular expression cannot express. An unbalanced composite is
  * redacted to the end of the text so truncation cannot leave its contents readable.
+ * Matches that sit inside an already-quoted string are skipped so a credential-shaped
+ * literal cannot suppress the rest of the body.
  */
 function redactCompositeValues(text: string): string {
   const pattern = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
+  const stringMask = quotedStringMask(text);
   let result = '';
   let cursor = 0;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(text)) !== null) {
+    if (stringMask[match.index] === 1) {
+      continue;
+    }
     const valueStart = match.index + match[0].length;
     const first = text.charAt(valueStart);
     if (first !== '{' && first !== '[') {
