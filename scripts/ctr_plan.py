@@ -752,22 +752,19 @@ def window_uncertainty(
     if not isinstance(milestone, str) or milestone not in ordered:
         return None
     position = ordered.index(milestone)
-    # An open milestone before the item's own position pins the current
-    # milestone below the window, so the item is deterministically outside it.
-    # Any unknown state at or before the predecessor could be that open
-    # milestone (or could shift the current-milestone derivation), so an
-    # unknown there fails closed instead of allowing a guess.
-    candidates = ordered[:position]
-    for earlier in candidates:
-        if state_by_key.get(earlier) == "open":
+    # Walk the milestones before the item. The current milestone is the first
+    # one that is open. A known open first pins the window; an unknown first
+    # could be open or closed, so the current milestone is not derivable. An
+    # unknown after a known open cannot change the answer.
+    for earlier in ordered[:position]:
+        state = state_by_key.get(earlier)
+        if state == "unknown":
+            return (
+                "milestone state unknown: "
+                f"{earlier} (cannot derive the current milestone)"
+            )
+        if state == "open":
             return None
-    unknown = [key for key in candidates if state_by_key.get(key) == "unknown"]
-    if unknown:
-        return (
-            "milestone state unknown: "
-            + ", ".join(unknown)
-            + " (cannot derive the current milestone)"
-        )
     if state_by_key.get(milestone) == "unknown":
         return f"milestone state unknown: {milestone}"
     return None

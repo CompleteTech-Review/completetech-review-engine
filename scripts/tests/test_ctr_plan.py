@@ -1122,6 +1122,15 @@ class WindowUncertaintyTests(unittest.TestCase):
             window_uncertainty("M2", {"M0": "open", "M1": "unknown", "M2": "open"}, self.ORDERED)
         )
 
+    def test_an_unknown_before_a_known_open_pin_is_uncertain(self) -> None:
+        # M0 could be open (current M0, window M0/M1) or closed (current M1,
+        # window M1/M2); the M2 item can be inside or outside, so no write.
+        reason = window_uncertainty(
+            "M2", {"M0": "unknown", "M1": "open", "M2": "open"}, self.ORDERED
+        )
+        self.assertIn("M0", reason)
+        self.assertIn("current milestone", reason)
+
     def test_an_unknown_earlier_milestone_fails_closed_for_later_items(self) -> None:
         # M0 unknown: it could be open, which would pin current below M2's
         # window, so an M2 item must be uncertain, not Ready.
