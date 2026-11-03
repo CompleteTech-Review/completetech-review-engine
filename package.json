@@ -10,6 +10,11 @@
     "node": ">=24.0.0 <25",
     "pnpm": ">=10.0.0"
   },
+  "pnpm": {
+    "overrides": {
+      "minimatch@<11.0.1": "11.0.1"
+    }
+  },
   "scripts": {
     "dev": "turbo run dev",
     "dev:infra": "docker compose up -d",
