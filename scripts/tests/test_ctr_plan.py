@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -236,6 +237,8 @@ from ctr_plan import (  # noqa: E402
     READINESS_BLOCKED,
     READINESS_NEEDS_INPUT,
     READINESS_READY,
+    _command_sync,
+    build_parser,
     compute_desired_state,
     compute_readiness,
     compute_status,
@@ -245,9 +248,11 @@ from ctr_plan import (  # noqa: E402
     diff_item,
     is_unclassified,
     marker_key,
+    marker_keys,
     mirror_labels,
     ready_window,
     sync_manifest,
+    window_uncertainty,
 )
 
 
@@ -756,11 +761,6 @@ def sync_world_items() -> list[dict]:
 
 
 class SyncRunTests(unittest.TestCase):
-    def test_marker_key_reads_the_issue_marker(self) -> None:
-        self.assertEqual(marker_key("x\n<!-- ctr-key: CTR-A -->\n"), "CTR-A")
-        self.assertIsNone(marker_key("no marker"))
-        self.assertIsNone(marker_key(None))
-
     def test_dry_run_writes_nothing_and_reports_would_write(self) -> None:
         client = standard_client()
         # The live blocker closed: CTR-T01 should become Ready, and its live
@@ -900,7 +900,352 @@ class SyncRunTests(unittest.TestCase):
         self.assertEqual(report["repo"], "octo-repo")
         self.assertEqual(report["current_milestone"], "M0")
         self.assertEqual(report["ready_window"], ["M0", "M1"])
+        self.assertEqual(report["milestone_states_unknown"], [])
         self.assertEqual(report["project"]["title"], "Sync Board")
+
+    def test_a_marker_claimed_by_two_issues_marks_the_item_uncertain(self) -> None:
+        client = standard_client(
+            issues=[
+                sync_issue(100, "CTR-T00", ["type:task", "status:backlog"]),
+                sync_issue(102, "CTR-T00", ["type:task", "status:backlog"]),
+                sync_issue(101, "CTR-T01", ["type:task", "status:backlog"]),
+            ]
+        )
+        report = sync_manifest(sync_manifest_fixture(sync_world_items()), client, apply=True)
+
+        self.assertEqual(report["counts"]["uncertain"], 2)
+        self.assertEqual(report["counts"]["written"], 0)
+        reasons = {entry["key"]: entry["reason"] for entry in report["uncertain_items"]}
+        # The item whose marker is ambiguous is uncertain, and so is the item
+        # blocked on it: an ambiguous blocker state is an unknown blocker state.
+        self.assertIn("claimed by multiple issues", reasons["CTR-T00"])
+        self.assertIn("#100", reasons["CTR-T00"])
+        self.assertIn("#102", reasons["CTR-T00"])
+        self.assertIn("blocker state unknown", reasons["CTR-T01"])
+
+    def test_a_body_with_multiple_markers_marks_every_claimed_item_uncertain(self) -> None:
+        client = standard_client()
+        client.issues[101]["body"] = "<!-- ctr-key: CTR-T01 -->\n<!-- ctr-key: CTR-T00 -->\n"
+        report = sync_manifest(sync_manifest_fixture(sync_world_items()), client, apply=True)
+
+        self.assertEqual(report["counts"]["written"], 0)
+        reasons = {entry["key"]: entry["reason"] for entry in report["uncertain_items"]}
+        self.assertEqual(set(reasons), {"CTR-T00", "CTR-T01"})
+        self.assertIn("multiple ctr-key markers", reasons["CTR-T00"])
+        self.assertIn("multiple ctr-key markers", reasons["CTR-T01"])
+
+    def test_a_repeated_identical_marker_in_one_body_is_not_ambiguous(self) -> None:
+        client = standard_client()
+        client.issues[100]["body"] = "<!-- ctr-key: CTR-T00 -->\n<!-- ctr-key: CTR-T00 -->\n"
+        report = sync_manifest(sync_manifest_fixture(sync_world_items()), client, apply=False)
+        self.assertEqual(report["counts"]["uncertain"], 0)
+
+    def test_an_unclassified_item_keeps_a_human_status(self) -> None:
+        client = standard_client(
+            project_items=[
+                dict(number=100, fields=dict(LIVE_FIELDS, Status="In progress")),
+                dict(number=101, fields=dict(LIVE_FIELDS)),
+            ]
+        )
+        client.issues[100]["labels"] = ["area:governance", "scope:core", "status:backlog"]
+        data = sync_manifest_fixture(
+            [
+                # The manifest item itself carries no type: label → unclassified.
+                sync_item(key="CTR-T00", labels=["area:governance", "scope:core", "status:backlog"]),
+                sync_item(key="CTR-T01", blocked_by=["CTR-T00"]),
+            ]
+        )
+        report = sync_manifest(data, client, apply=False)
+
+        self.assertEqual(report["counts"]["human_status_kept"], 1)
+        status_ops = [c for c in report["changes"] if c.get("field") == "Status"]
+        self.assertEqual(status_ops, [])  # never downgraded to Needs triage
+        labels_change = next(
+            c for c in report["changes"] if c["kind"] == "labels" and c["key"] == "CTR-T00"
+        )
+        self.assertIn("status:in-progress", labels_change["labels"])
+
+    def test_unknown_milestone_states_make_window_items_uncertain(self) -> None:
+        client = FakeGitHubClient(
+            issues=[
+                sync_issue(100, "CTR-T00", ["type:task", "status:backlog"]),
+                sync_issue(101, "CTR-T01", ["type:task", "status:backlog"]),
+            ],
+            milestones=[],  # no live milestone matches any taxonomy title
+            project=[dict(number=101, fields=dict(LIVE_FIELDS))],
+        )
+        report = sync_manifest(sync_manifest_fixture(sync_world_items()), client, apply=True)
+
+        self.assertEqual(report["counts"]["uncertain"], 2)
+        self.assertEqual(report["counts"]["written"], 0)
+        for entry in report["uncertain_items"]:
+            self.assertIn("milestone state unknown: M0", entry["reason"])
+        self.assertEqual(report["milestone_states_unknown"], ["M0", "M1", "M2"])
+        self.assertEqual(report["ready_window"], [])
+
+    def test_an_unknown_next_milestone_does_not_uncertain_known_window_items(self) -> None:
+        # M1's live title is missing, but both items sit in M0, whose state is
+        # known: current is pinned at M0, so their window membership is certain.
+        milestones = [row for row in SYNC_MILESTONES if row["title"] != "M1 Vertical slice"]
+        client = FakeGitHubClient(
+            issues=[
+                sync_issue(100, "CTR-T00", ["type:task", "status:backlog"]),
+                sync_issue(101, "CTR-T01", ["type:task", "status:backlog"]),
+            ],
+            milestones=milestones,
+            project=[dict(number=101, fields=dict(LIVE_FIELDS))],
+        )
+        report = sync_manifest(sync_manifest_fixture(sync_world_items()), client, apply=True)
+        self.assertEqual(report["counts"]["uncertain"], 0)
+        self.assertEqual(report["milestone_states_unknown"], ["M1"])
+
+    def test_three_claimants_on_one_marker(self) -> None:
+        # #100 is the first-seen claimant, #102 trips the ambiguity guard and
+        # #103 would be re-inserted by the else branch of the old code. The
+        # downstream item's live board says Ready, so the old open-blocker
+        # derivation would have produced Readiness/note write ops.
+        client = standard_client(
+            issues=[
+                sync_issue(100, "CTR-T00", ["type:task", "status:backlog"], state="closed"),
+                sync_issue(102, "CTR-T00", ["type:task", "status:backlog"]),
+                sync_issue(103, "CTR-T00", ["type:task", "status:backlog"]),
+                sync_issue(101, "CTR-T01", ["type:task", "status:backlog"]),
+            ],
+            project_items=[
+                dict(number=101, fields=dict(LIVE_FIELDS, Readiness="Ready", **{"Readiness Note": ""}))
+            ],
+        )
+        report = sync_manifest(sync_manifest_fixture(sync_world_items()), client, apply=True)
+
+        self.assertEqual(report["counts"]["written"], 0)
+        self.assertEqual(report["counts"]["changes_needed"], 0)
+        reasons = {entry["key"]: entry["reason"] for entry in report["uncertain_items"]}
+        # Every claimant — including the first-seen closed one — is listed.
+        self.assertIn("claimed by multiple issues", reasons["CTR-T00"])
+        for number in ("#100", "#102", "#103"):
+            self.assertIn(number, reasons["CTR-T00"])
+        # The downstream blocked item is uncertain, with no derived write plan.
+        self.assertIn("blocker state unknown", reasons["CTR-T01"])
+        self.assertFalse(
+            any(c.get("field") in ("Status", "Readiness") for c in report["changes"])
+        )
+
+    def test_multi_marker_body_overlapping_single_marker_claimant(self) -> None:
+        # #100 claims CTR-T00 alone; #104's body claims CTR-T01 and CTR-T00.
+        # The single-marker claimant must not be used for CTR-T00.
+        client = standard_client(
+            issues=[
+                sync_issue(100, "CTR-T00", ["type:task", "status:backlog"], state="closed"),
+                sync_issue(101, "CTR-T01", ["type:task", "status:backlog"]),
+                sync_issue(105, "CTR-T02", ["type:task", "status:backlog"]),
+            ]
+        )
+        client.issues[101]["body"] = "<!-- ctr-key: CTR-T01 -->\n<!-- ctr-key: CTR-T00 -->\n"
+        data = sync_manifest_fixture(
+            [
+                sync_item(key="CTR-T00"),
+                sync_item(key="CTR-T01", blocked_by=["CTR-T00"]),
+                sync_item(key="CTR-T02", blocked_by=["CTR-T00"]),
+            ]
+        )
+        report = sync_manifest(data, client, apply=True)
+
+        self.assertEqual(report["counts"]["written"], 0)
+        self.assertEqual(report["counts"]["changes_needed"], 0)
+        reasons = {entry["key"]: entry["reason"] for entry in report["uncertain_items"]}
+        self.assertEqual(set(reasons), {"CTR-T00", "CTR-T01", "CTR-T02"})
+        self.assertIn("multiple ctr-key markers", reasons["CTR-T00"])
+        # CTR-T02 is blocked only by CTR-T00: the closed claimant must not
+        # yield a "blocker closed" state, let alone a Ready write plan.
+        self.assertIn("blocker state unknown", reasons["CTR-T02"])
+        self.assertFalse(
+            any(c.get("field") in ("Status", "Readiness") for c in report["changes"])
+        )
+
+    def test_earlier_unknown_milestone_makes_later_items_uncertain(self) -> None:
+        # M0's live title is missing (unknown) while M1 is closed and M2 open:
+        # the unknown M0 could be open, which would put M2 outside the window.
+        # The old code derived a window and could write Ready; fail closed.
+        milestones = [
+            {"title": "M1 Vertical slice", "number": 2, "state": "closed"},
+            {"title": "M2 Workflows and models", "number": 3, "state": "open"},
+        ]
+        client = FakeGitHubClient(
+            issues=[sync_issue(100, "CTR-T00", ["type:task", "status:backlog"])],
+            milestones=milestones,
+            project=[dict(number=100, fields=dict(LIVE_FIELDS))],
+        )
+        data = sync_manifest_fixture([sync_item(key="CTR-T00", milestone="M2")])
+        report = sync_manifest(data, client, apply=True)
+
+        self.assertEqual(report["counts"]["uncertain"], 1)
+        self.assertIn("M0", report["uncertain_items"][0]["reason"])
+        self.assertEqual(report["counts"]["written"], 0)
+        self.assertEqual(report["counts"]["changes_needed"], 0)
+        self.assertEqual(report["milestone_states_unknown"], ["M0"])
+
+
+class MarkerKeyTests(unittest.TestCase):
+    def test_marker_keys_returns_every_distinct_marker_in_order(self) -> None:
+        body = "<!-- ctr-key: CTR-B -->\n<!-- ctr-key: CTR-A -->\n<!-- ctr-key: CTR-B -->"
+        self.assertEqual(marker_keys(body), ["CTR-B", "CTR-A"])
+
+    def test_marker_keys_is_empty_without_a_marker(self) -> None:
+        self.assertEqual(marker_keys("no marker"), [])
+        self.assertEqual(marker_keys(None), [])
+
+    def test_marker_key_still_reads_the_first_marker(self) -> None:
+        self.assertEqual(marker_key("x\n<!-- ctr-key: CTR-A -->\n"), "CTR-A")
+        self.assertIsNone(marker_key("no marker"))
+
+
+class WindowUncertaintyTests(unittest.TestCase):
+    ORDERED = ["M0", "M1", "M2"]
+
+    def test_an_unknown_own_milestone_state_is_uncertain(self) -> None:
+        reason = window_uncertainty(
+            "M1", {"M0": "closed", "M1": "unknown", "M2": "open"}, self.ORDERED
+        )
+        self.assertIn("milestone state unknown: M1", reason)
+
+    def test_an_unknown_predecessor_blocks_the_current_milestone_derivation(self) -> None:
+        reason = window_uncertainty(
+            "M2", {"M0": "closed", "M1": "unknown", "M2": "open"}, self.ORDERED
+        )
+        self.assertIn("M1", reason)
+        self.assertIn("current milestone", reason)
+
+    def test_an_earlier_open_milestone_pins_the_window_deterministically(self) -> None:
+        # M0 open: current is M0 no matter what M1 is, so an M2 item is
+        # deterministically outside the window and never uncertain.
+        self.assertIsNone(
+            window_uncertainty("M2", {"M0": "open", "M1": "unknown", "M2": "open"}, self.ORDERED)
+        )
+
+    def test_an_unknown_before_a_known_open_pin_is_uncertain(self) -> None:
+        # M0 could be open (current M0, window M0/M1) or closed (current M1,
+        # window M1/M2); the M2 item can be inside or outside, so no write.
+        reason = window_uncertainty(
+            "M2", {"M0": "unknown", "M1": "open", "M2": "open"}, self.ORDERED
+        )
+        self.assertIn("M0", reason)
+        self.assertIn("current milestone", reason)
+
+    def test_an_unknown_earlier_milestone_fails_closed_for_later_items(self) -> None:
+        # M0 unknown: it could be open, which would pin current below M2's
+        # window, so an M2 item must be uncertain, not Ready.
+        reason = window_uncertainty(
+            "M2", {"M0": "unknown", "M1": "closed", "M2": "open"}, self.ORDERED
+        )
+        self.assertIn("M0", reason)
+        self.assertIn("current milestone", reason)
+
+    def test_fully_known_states_never_add_uncertainty(self) -> None:
+        self.assertIsNone(
+            window_uncertainty("M1", {"M0": "open", "M1": "open", "M2": "closed"}, self.ORDERED)
+        )
+        self.assertIsNone(
+            window_uncertainty("M1", {"M0": "closed", "M1": "closed", "M2": "open"}, self.ORDERED)
+        )
+
+    def test_an_item_without_a_milestone_is_never_window_uncertain(self) -> None:
+        self.assertIsNone(window_uncertainty(None, {}, self.ORDERED))
+
+
+class ProjectFieldsReadTests(unittest.TestCase):
+    @staticmethod
+    def transport_with_board(board: dict):
+        calls: list = []
+
+        def transport(method: str, url: str, payload: dict | None):
+            calls.append((method, url, payload))
+            return {"data": {"organization": {"projectV2": board}}}
+
+        return transport, calls
+
+    def board(self, has_next_page: bool) -> dict:
+        return {
+            "id": "PV_board",
+            "number": 7,
+            "title": "Sync Board",
+            "fields": {
+                "pageInfo": {"hasNextPage": has_next_page, "endCursor": "CURSOR"},
+                "nodes": [
+                    {
+                        "__typename": "ProjectV2SingleSelectField",
+                        "id": "F_status",
+                        "name": "Status",
+                        "options": [{"id": "O_ready", "name": "Ready"}],
+                    },
+                    {"__typename": "ProjectV2Field", "id": "F_note", "name": "Readiness Note"},
+                ],
+            },
+            "items": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+        }
+
+    def test_a_truncated_fields_connection_fails_closed(self) -> None:
+        transport, calls = self.transport_with_board(self.board(has_next_page=True))
+        client = GitHubClient("t", "org", "repo", request=transport)
+        with self.assertRaises(GitHubError):
+            client.get_project(number=7)
+        self.assertEqual(len(calls), 1)
+        variables = calls[0][2]["variables"]
+        self.assertEqual(variables["number"], 7)
+
+    def test_a_complete_fields_page_is_read_whole(self) -> None:
+        transport, _ = self.transport_with_board(self.board(has_next_page=False))
+        client = GitHubClient("t", "org", "repo", request=transport)
+        project = client.get_project(number=7)
+        self.assertEqual(set(project["fields"]), {"Status", "Readiness Note"})
+        self.assertEqual(
+            project["fields"]["Status"]["options"], [{"id": "O_ready", "name": "Ready"}]
+        )
+        self.assertEqual(project["fields"]["Readiness Note"]["type"], "text")
+        self.assertEqual(project["items"], [])
+
+
+class CrashPathReportTests(unittest.TestCase):
+    def sync_args(self, manifest_path: Path, report_path: Path):
+        return build_parser().parse_args(
+            ["sync", "--manifest", str(manifest_path), "--report", str(report_path)]
+        )
+
+    def test_an_unexpected_crash_writes_a_partial_report_and_reraises(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path = Path(directory) / "manifest.json"
+            manifest_path.write_text(json.dumps(fresh()), encoding="utf-8")
+            report_path = Path(directory) / "sync-report.json"
+            args = self.sync_args(manifest_path, report_path)
+            env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GH_TOKEN")}
+            env["GITHUB_TOKEN"] = "test-token"
+            with mock.patch.dict(os.environ, env, clear=True):
+                with mock.patch("ctr_plan.sync_manifest", side_effect=RuntimeError("boom")):
+                    with self.assertRaises(RuntimeError):
+                        _command_sync(args)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertTrue(report["partial"])
+        self.assertIn("boom", report["error"])
+        self.assertTrue(report["dry_run"])
+        self.assertEqual(report["kind"], "readiness-sync")
+        self.assertEqual(report["issue"], "issue:242")
+
+    def test_a_github_failure_writes_the_error_report_and_exits_two(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path = Path(directory) / "manifest.json"
+            manifest_path.write_text(json.dumps(fresh()), encoding="utf-8")
+            report_path = Path(directory) / "sync-report.json"
+            args = self.sync_args(manifest_path, report_path)
+            env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GH_TOKEN")}
+            env["GITHUB_TOKEN"] = "test-token"
+            with mock.patch.dict(os.environ, env, clear=True):
+                with mock.patch(
+                    "ctr_plan.sync_manifest", side_effect=GitHubError("api down")
+                ):
+                    code = _command_sync(args)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(code, 2)
+        self.assertTrue(report["partial"])
+        self.assertIn("api down", report["error"])
 
 
 class SyncCommandLineTests(unittest.TestCase):
