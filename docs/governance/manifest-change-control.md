@@ -64,6 +64,11 @@ The comment binds the approval to that version and that content. A later reader
 can recompute the blob SHA of any commit and tell whether it carries an approved
 manifest. An approval of `vN` never authorizes `vN+1`.
 
+The `approval.sha256` field recorded inside the manifest is separate from this
+comment: the validator format-checks it only (64 lowercase hex characters) and
+never recomputes it. The binding a reader can verify is the approval comment
+above, against the git blob SHA of `planning/manifest.yaml`.
+
 ## 5. What invalidates an approval
 
 Any change to `planning/manifest.yaml` content invalidates earlier approvals:
