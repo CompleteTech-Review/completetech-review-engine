@@ -52,11 +52,12 @@ marks `needs:adr`/`needs:decision` as though it were settled.
 
 ## Index
 
-| ADR                                         | Decision                               | Status   |
-| ------------------------------------------- | -------------------------------------- | -------- |
-| [0001](0001-launch-market.md)               | Launch market                          | Proposed |
-| [0002](0002-managed-inference-providers.md) | Launch providers for managed inference | Proposed |
-| [0003](0003-approve-capability.md)          | APPROVE capability in v1               | Proposed |
-| [0004](0004-product-name.md)                | Product and organization name          | Proposed |
-| [0005](0005-tech-writer-delivery.md)        | Tech Writer delivery                   | Proposed |
-| [0006](0006-tech-writer-pricing.md)         | Tech Writer pricing                    | Proposed |
+| ADR                                         | Decision                                | Status   |
+| ------------------------------------------- | --------------------------------------- | -------- |
+| [0001](0001-launch-market.md)               | Launch market                           | Proposed |
+| [0002](0002-managed-inference-providers.md) | Launch providers for managed inference  | Proposed |
+| [0003](0003-approve-capability.md)          | APPROVE capability in v1                | Proposed |
+| [0004](0004-product-name.md)                | Product and organization name           | Proposed |
+| [0005](0005-tech-writer-delivery.md)        | Tech Writer delivery                    | Proposed |
+| [0006](0006-tech-writer-pricing.md)         | Tech Writer pricing                     | Proposed |
+| [0007](0007-row-level-security.md)          | Row Level Security for tenant isolation | Proposed |
