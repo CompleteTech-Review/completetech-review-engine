@@ -9,20 +9,33 @@ export interface SanitizePublishedTextOptions {
 
 const REDACTED = '[REDACTED]';
 const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
-  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, REDACTED],
+  [
+    /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/gi,
+    REDACTED,
+  ],
+  [/\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/[^\s]+/gi, REDACTED],
   [/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, REDACTED],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, REDACTED],
   [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
-  [/\b(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+/gi, `$1=${REDACTED}`],
+  [
+    /([A-Za-z0-9_.-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|database[_-]?url))\s*[:=]\s*\S+/gi,
+    `$1=${REDACTED}`,
+  ],
 ];
 
 function stripControlCharacters(text: string): string {
   let result = '';
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0;
-    const allowed = character === '\n' || character === '\t' || (code >= 0x20 && code !== 0x7f);
+    const bidi =
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2066 && code <= 0x2069) ||
+      code === 0x2028 ||
+      code === 0x2029;
+    const control = code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+    const allowed = character === '\n' || character === '\t' || (!control && !bidi);
     result += allowed ? character : ' ';
   }
   return result;
@@ -77,7 +90,11 @@ export function sanitizePublishedText(
 
   // Bound the input before running the redaction patterns so a huge model response
   // cannot turn into a regex amplification problem.
-  text = truncate(text, Math.min(Math.max(maxLength * 4, 1000), 200_000));
+  const rawLimit = Math.min(Math.max(maxLength * 4, 1000), 200_000);
+  if (text.length > rawLimit * 2) {
+    text = text.slice(0, rawLimit * 2);
+  }
+  text = truncate(text, rawLimit);
 
   for (const [pattern, replacement] of SECRET_PATTERNS) {
     text = text.replace(pattern, replacement);

@@ -45,6 +45,28 @@ describe('published text sanitizer', () => {
     expect(sanitizePublishedText('Fix src/eval.ts')).toContain('Fix src/eval.ts');
   });
 
+  it('redacts prefixed assignments, database URLs and PGP keys', () => {
+    const token = `ghp_${'b'.repeat(36)}`;
+    const result = sanitizePublishedText(
+      `DB_PASSWORD=hunter2 ACCESS_TOKEN=${token} ` +
+        `AWS_SECRET_ACCESS_KEY=${'c'.repeat(40)} ` +
+        'DATABASE_URL=postgres://user:pass@host/db\n' +
+        '-----BEGIN PGP PRIVATE KEY BLOCK-----\nsecret\n' +
+        '-----END PGP PRIVATE KEY BLOCK-----',
+    );
+    expect(result).not.toContain('hunter2');
+    expect(result).not.toContain(token);
+    expect(result).not.toContain('user:pass');
+    expect(result).not.toContain('BEGIN PGP');
+    expect(result).toContain('REDACTED');
+  });
+
+  it('strips bidi and C1 control characters', () => {
+    const result = sanitizePublishedText('safe\u202Eevil\u009B');
+    expect(result).not.toContain('\u202E');
+    expect(result).not.toContain('\u009B');
+  });
+
   it('rejects invalid bounds', () => {
     expect(() => sanitizePublishedText('x', { maxLength: 0 })).toThrow();
     expect(() => sanitizePublishedText('x', { maxLength: 1.5 })).toThrow();

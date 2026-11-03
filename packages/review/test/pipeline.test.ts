@@ -541,7 +541,11 @@ describe('mock review pipeline', () => {
 describe('publisher dry run', () => {
   it('sanitizes finding-derived text before publication', async () => {
     const result = await runMockReview(
-      input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
+      input({
+        repository: 'evil/<img>@octocat',
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        policyLayers: [{ scope: 'request', version: '<script>', values: {} }],
+      }),
       new MaliciousGateway(),
     );
     const payload = renderDryRunPayload(result);
@@ -559,6 +563,9 @@ describe('publisher dry run', () => {
     expect(publishedText).toContain('&lt;img');
     expect(publishedText).toContain('REDACTED');
     expect(publishedText).toContain('\\| pipe');
+    expect(payload.review.comments[0]?.path).toBe('src/<script>.ts');
+    expect(payload.review.body).toContain('src/&lt;script&gt;.ts');
+    expect(payload.review.body).not.toContain('`src/');
   });
 
   it('renders a COMMENT review and an aggregate check bound to the head SHA', async () => {

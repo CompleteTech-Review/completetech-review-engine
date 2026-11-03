@@ -169,7 +169,7 @@ function findingRow(finding: Finding): string {
   const location = finding.line === undefined ? finding.file : `${finding.file}:${finding.line}`;
   const safeLocation = sanitizePublishedText(location, { maxLength: 500, singleLine: true });
   const safeTitle = sanitizePublishedText(finding.title, { maxLength: 500, singleLine: true });
-  return `| ${finding.severity} | ${finding.evidenceLevel} | \`${safeLocation}\` | ${safeTitle} |`;
+  return `| ${finding.severity} | ${finding.evidenceLevel} | ${safeLocation} | ${safeTitle} |`;
 }
 
 function completionFor(state: WorkflowState): ReviewCompletion {

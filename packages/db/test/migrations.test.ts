@@ -1625,6 +1625,28 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       ),
     ).rejects.toMatchObject({ code: '23514' });
 
+    const bodyAtLimit = await pool.query<{ length: number }>(
+      `INSERT INTO "${schema}".github_publications
+         (tenant_id, review_run_id, repository_id, pull_request_id, head_sha, kind,
+          idempotency_key, body)
+       VALUES ($1, $2, $3, $4, $5, 'review', 'body-at-limit', repeat('x', 65535))
+       RETURNING char_length(body) AS length`,
+      [tenantId, runId, repositoryId, pullRequestId, headSha],
+    );
+    expect(bodyAtLimit.rows[0]?.length).toBe(65535);
+
+    const payloadAtLimit = await pool.query<{ size: number }>(
+      `INSERT INTO "${schema}".github_publications
+         (tenant_id, review_run_id, repository_id, pull_request_id, head_sha, kind,
+          idempotency_key, payload)
+       VALUES ($1, $2, $3, $4, $5, 'review', 'payload-at-limit',
+               jsonb_build_object('x', repeat('y',
+                 1048576 - octet_length(jsonb_build_object('x', '')::text))))
+       RETURNING octet_length(payload::text) AS size`,
+      [tenantId, runId, repositoryId, pullRequestId, headSha],
+    );
+    expect(payloadAtLimit.rows[0]?.size).toBe(1048576);
+
     const check = await pool.query<{ id: string; status: string; conclusion: string }>(
       `INSERT INTO "${schema}".review_checks
          (tenant_id, review_run_id, publication_id, name, head_sha, status, conclusion)
