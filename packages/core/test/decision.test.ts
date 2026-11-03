@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { computeAgentDecision, DEFAULT_BLOCKING_POLICY, type Finding } from '../src/index.js';
+
+const headSha = 'a'.repeat(40);
+
+const baseFinding: Finding = {
+  id: 'f1',
+  fingerprint: 'fp1',
+  agentId: 'dataguard',
+  title: 'Unsafe migration',
+  body: 'Dropping a column without a backfill loses data.',
+  severity: 'blocker',
+  evidenceLevel: 'static_tool',
+  confidence: 0.95,
+  file: 'db/migrations/0002.sql',
+  line: 12,
+  status: 'open',
+  headSha,
+};
+
+describe('agent decision policy function', () => {
+  it('blocks a finding that clears the policy floor', () => {
+    const decision = computeAgentDecision({
+      findings: [baseFinding],
+      policy: DEFAULT_BLOCKING_POLICY,
+    });
+    expect(decision.outcome).toBe('blocking');
+    expect(decision.blocking).toBe(true);
+    expect(decision.findingEvaluations[0]).toMatchObject({ findingId: 'f1', blocking: true });
+  });
+
+  it('never blocks on a model-inferred finding under the default policy', () => {
+    const decision = computeAgentDecision({
+      findings: [{ ...baseFinding, evidenceLevel: 'model_inferred' }],
+    });
+    expect(decision.outcome).toBe('non_blocking');
+    expect(decision.blocking).toBe(false);
+  });
+
+  it('blocks when a required tool failed', () => {
+    const decision = computeAgentDecision({
+      findings: [],
+      mandatoryTools: [{ tool: 'typecheck', status: 'failed' }],
+    });
+    expect(decision.outcome).toBe('blocking');
+    expect(decision.blocking).toBe(true);
+    expect(decision.reasons.join(' ')).toContain('typecheck');
+  });
+
+  it('marks a required missing or skipped tool incomplete but still blocking', () => {
+    for (const status of ['missing', 'skipped'] as const) {
+      const decision = computeAgentDecision({
+        findings: [],
+        mandatoryTools: [{ tool: 'tests', status }],
+      });
+      expect(decision.outcome).toBe('incomplete');
+      expect(decision.blocking).toBe(true);
+    }
+  });
+
+  it('does not block on an optional tool failure', () => {
+    const decision = computeAgentDecision({
+      findings: [],
+      mandatoryTools: [{ tool: 'lint', required: false, status: 'failed' }],
+    });
+    expect(decision.outcome).toBe('non_blocking');
+    expect(decision.blocking).toBe(false);
+    expect(decision.mandatoryTools[0]).toMatchObject({ required: false, blocking: false });
+  });
+
+  it('records model votes without letting them decide', () => {
+    const findings = [{ ...baseFinding, evidenceLevel: 'model_inferred' as const }];
+    const agree = computeAgentDecision({
+      findings,
+      votes: [{ agentId: 'verifier', findingId: 'f1', vote: 'agree' }],
+    });
+    const disagree = computeAgentDecision({
+      findings,
+      votes: [{ agentId: 'verifier', findingId: 'f1', vote: 'disagree' }],
+    });
+    expect(agree.outcome).toBe('non_blocking');
+    expect(disagree.outcome).toBe('non_blocking');
+    expect(agree.voteSummary).toEqual({ agree: 1, disagree: 0, abstain: 0, total: 1 });
+    expect(disagree.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+  });
+
+  it('is deterministic across input order', () => {
+    const second = {
+      ...baseFinding,
+      id: 'f2',
+      fingerprint: 'fp2',
+      severity: 'high' as const,
+    };
+    const forward = computeAgentDecision({
+      findings: [baseFinding, second],
+      mandatoryTools: [
+        { tool: 'typecheck', status: 'passed' },
+        { tool: 'tests', status: 'failed' },
+      ],
+    });
+    const reversed = computeAgentDecision({
+      findings: [second, baseFinding],
+      mandatoryTools: [
+        { tool: 'tests', status: 'failed' },
+        { tool: 'typecheck', status: 'passed' },
+      ],
+    });
+    expect(forward).toEqual(reversed);
+  });
+
+  it('does not let disagree votes demote a blocking finding', () => {
+    const decision = computeAgentDecision({
+      findings: [baseFinding],
+      votes: [{ agentId: 'verifier', findingId: 'f1', vote: 'disagree' }],
+    });
+    expect(decision.outcome).toBe('blocking');
+    expect(decision.blocking).toBe(true);
+    expect(decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+  });
+
+  it('does not let disagree votes clear a failed required tool', () => {
+    const decision = computeAgentDecision({
+      findings: [],
+      mandatoryTools: [{ tool: 'typecheck', status: 'failed' }],
+      votes: [{ agentId: 'verifier', findingId: 'missing', vote: 'disagree' }],
+    });
+    expect(decision.outcome).toBe('blocking');
+    expect(decision.blocking).toBe(true);
+  });
+
+  it('rejects a null mandatory-tools payload', () => {
+    expect(() => computeAgentDecision({ findings: [], mandatoryTools: null })).toThrow();
+  });
+});

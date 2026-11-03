@@ -1,4 +1,11 @@
-import type { Finding, PolicyLayer, ResolvedPolicy } from '@ctr/core';
+import type {
+  AgentDecision,
+  Finding,
+  MandatoryToolInput,
+  ModelVote,
+  PolicyLayer,
+  ResolvedPolicy,
+} from '@ctr/core';
 
 export interface ReviewFile {
   readonly path: string;
@@ -12,6 +19,8 @@ export interface ReviewInput {
   readonly headSha: string;
   readonly files: readonly ReviewFile[];
   readonly policyLayers?: readonly PolicyLayer[];
+  readonly mandatoryTools?: readonly MandatoryToolInput[];
+  readonly votes?: readonly ModelVote[];
 }
 
 export interface FindingEvaluation {
@@ -40,8 +49,11 @@ export interface MockReviewResult {
   readonly findings: readonly Finding[];
   readonly policy: ResolvedPolicy;
   readonly decision: {
+    readonly outcome: AgentDecision['outcome'];
     readonly blocking: boolean;
     readonly reasons: readonly string[];
     readonly evaluations: readonly FindingEvaluation[];
+    readonly mandatoryTools: AgentDecision['mandatoryTools'];
+    readonly voteSummary: AgentDecision['voteSummary'];
   };
 }

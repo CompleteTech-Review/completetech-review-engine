@@ -58,6 +58,76 @@ describe('mock review pipeline', () => {
     expect(result.decision.evaluations[0]?.reason).toContain('evidence');
   });
 
+  it('blocks when a required mandatory tool failed', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        mandatoryTools: [{ tool: 'typecheck', status: 'failed' }],
+      }),
+    );
+
+    expect(result.decision.outcome).toBe('blocking');
+    expect(result.decision.blocking).toBe(true);
+    expect(result.decision.mandatoryTools[0]).toMatchObject({
+      tool: 'typecheck',
+      blocking: true,
+    });
+  });
+
+  it('marks a missing required tool incomplete while still blocking', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        mandatoryTools: [{ tool: 'tests', status: 'missing' }],
+      }),
+    );
+
+    expect(result.decision.outcome).toBe('incomplete');
+    expect(result.decision.blocking).toBe(true);
+  });
+
+  it('records model votes without letting them decide', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const baseline = await runMockReview(input({ files }));
+    const findingId = baseline.findings[0]?.id ?? '';
+    expect(findingId).not.toBe('');
+    const agree = await runMockReview(
+      input({ files, votes: [{ agentId: 'verifier', findingId, vote: 'agree' }] }),
+    );
+    const disagree = await runMockReview(
+      input({ files, votes: [{ agentId: 'verifier', findingId, vote: 'disagree' }] }),
+    );
+
+    expect(agree.decision.outcome).toBe('non_blocking');
+    expect(disagree.decision.outcome).toBe('non_blocking');
+    expect(agree.decision.voteSummary).toEqual({ agree: 1, disagree: 0, abstain: 0, total: 1 });
+    expect(disagree.decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+  });
+
+  it('does not let disagree votes clear a blocking finding', async () => {
+    const baseline = await runMockReview(input());
+    const blockingFinding = baseline.findings.find(
+      (finding) => finding.evidenceLevel === 'static_tool',
+    );
+    expect(blockingFinding).toBeDefined();
+    const voted = await runMockReview(
+      input({
+        votes: [{ agentId: 'verifier', findingId: blockingFinding?.id ?? '', vote: 'disagree' }],
+      }),
+    );
+
+    expect(baseline.decision.outcome).toBe('blocking');
+    expect(voted.decision.outcome).toBe('blocking');
+  });
+
+  it('rejects a null mandatory-tools payload', async () => {
+    await expect(runMockReview(input({ mandatoryTools: null as never }))).rejects.toThrow();
+  });
+
+  it('rejects an unknown review input key', async () => {
+    await expect(runMockReview({ ...input(), mandatoryTool: [] } as never)).rejects.toThrow();
+  });
+
   it('rejects a malformed head SHA', async () => {
     await expect(runMockReview(input({ headSha: 'main' }))).rejects.toThrow('headSha');
   });
