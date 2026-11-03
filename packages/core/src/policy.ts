@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EVIDENCE_RANK } from './evidence.js';
 import type { Finding } from './findings.js';
 
 /**
@@ -33,13 +34,6 @@ const SEVERITY_RANK = {
   medium: 2,
   high: 3,
   blocker: 4,
-} as const;
-
-const EVIDENCE_RANK = {
-  model_inferred: 0,
-  static_tool: 1,
-  test_reproduced: 2,
-  runtime_verified: 3,
 } as const;
 
 export interface BlockingDecision {

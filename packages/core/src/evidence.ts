@@ -15,6 +15,18 @@ import {
 export const EvidenceTierSchema = z.number().int().min(0).max(2);
 export type EvidenceTier = z.infer<typeof EvidenceTierSchema>;
 
+/**
+ * Ordering of evidence levels from weakest to strongest. This is the single rank
+ * table used by merge blocking, policy tightening and the publisher's display
+ * threshold, so the three call sites cannot drift apart.
+ */
+export const EVIDENCE_RANK: Readonly<Record<EvidenceLevel, number>> = Object.freeze({
+  model_inferred: 0,
+  static_tool: 1,
+  test_reproduced: 2,
+  runtime_verified: 3,
+});
+
 export interface EvidenceAssignmentRule {
   readonly source: EvidenceSource;
   readonly evidenceLevel: EvidenceLevel;
