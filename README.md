@@ -35,6 +35,7 @@ pnpm lint           # ESLint
 pnpm typecheck      # TypeScript, no emit
 pnpm boundaries     # dependency-cruiser package-boundary rules
 pnpm format:check   # Prettier check
+pnpm review:mock    # run the mock review fixture and write a dry-run payload
 pnpm verify         # everything CI runs
 ```
 

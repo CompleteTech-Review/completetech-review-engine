@@ -90,6 +90,7 @@ pnpm format         # write Prettier formatting
 pnpm format:check   # verify formatting
 pnpm planning:validate  # validate planning/manifest.yaml
 pnpm planning:test      # test the manifest validator
+pnpm review:mock        # run the mock review fixture and write a dry-run payload
 pnpm verify         # the full CI gate
 ```
 

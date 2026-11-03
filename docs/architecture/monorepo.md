@@ -25,6 +25,7 @@ API call.
 | ----------------- | ------------------------------------------------------------- |
 | `packages/core`   | Domain types, blocking policy, fingerprints, review states    |
 | `packages/config` | Runtime configuration schema, validation and secret redaction |
+| `packages/review` | Mock agent run, evidence/decision model and publisher dry-run |
 
 `packages/core` is deliberately pure: no database, network, filesystem or model
 provider. That keeps the rules testable and reusable by the publisher, the

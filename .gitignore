@@ -5,6 +5,7 @@ out/
 coverage/
 *.tsbuildinfo
 .turbo/
+.artifacts/
 .env
 .env.*
 !.env.example
