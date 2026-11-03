@@ -1982,6 +1982,23 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       [tenantId, findingId],
     );
     expect(statusEvent.rows[0]).toEqual({ from_status: 'open', to_status: 'open' });
+
+    // `resolved` is shared with the legacy status vocabulary and is intentionally
+    // allowed without a lifecycle target.
+    const resolvedStatusEvent = await pool.query<{
+      from_status: string;
+      to_status: string;
+    }>(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, from_status, to_status, actor_type, actor_id)
+       VALUES ($1, $2, 'resolved', 'open', 'resolved', 'system', 'system')
+       RETURNING from_status, to_status`,
+      [tenantId, findingId],
+    );
+    expect(resolvedStatusEvent.rows[0]).toEqual({
+      from_status: 'open',
+      to_status: 'resolved',
+    });
   }, 15000);
 
   it('enforces lifecycle event, chronology and branch integrity', async () => {
@@ -2172,6 +2189,170 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [otherTenantId, findingId],
       ),
     ).rejects.toThrow(/does not exist for tenant/);
+  }, 20000);
+
+  it('backfills a detected event for findings created before the lifecycle migration', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-lifecycle-backfill-'));
+    const schemaCopy = `test_${Math.random().toString(36).slice(2, 10)}`;
+    const migrations = discoverMigrations(migrationsDirectory);
+    const beforeLifecycle = migrations.filter((migration) => migration.name < '0013');
+    const lifecycle = migrations.find((migration) => migration.name.startsWith('0013'));
+    if (lifecycle === undefined) {
+      throw new Error('expected migration 0013');
+    }
+
+    let findingId = '';
+    let findingCreatedAt: Date | null = null;
+    try {
+      await pool.query(`CREATE SCHEMA "${schemaCopy}"`);
+      for (const migration of beforeLifecycle) {
+        writeFileSync(join(directory, migration.name), migration.sql, 'utf8');
+      }
+      const before = await runMigrations(pool, { directory, schema: schemaCopy });
+      expect(before.applied).toEqual(
+        beforeLifecycle.map((migration) => migration.name.slice(0, 4)),
+      );
+
+      const client = await pool.connect();
+      const headSha = '9'.repeat(40);
+      try {
+        await client.query('BEGIN');
+        const tenant = await client.query<{ id: string }>(
+          `INSERT INTO "${schemaCopy}".tenants (slug, name)
+           VALUES ('legacy-backfill', 'legacy-backfill') RETURNING id`,
+        );
+        const tenantId = tenant.rows[0]?.id ?? '';
+        const organization = await client.query<{ id: string }>(
+          `INSERT INTO "${schemaCopy}".organizations (tenant_id, github_org_id, login)
+           VALUES ($1, 15001, 'legacy-backfill') RETURNING id`,
+          [tenantId],
+        );
+        const organizationId = organization.rows[0]?.id ?? '';
+        const installation = await client.query<{ id: string }>(
+          `INSERT INTO "${schemaCopy}".installations
+             (tenant_id, organization_id, github_installation_id, app_slug)
+           VALUES ($1, $2, 15002, 'completetech-review') RETURNING id`,
+          [tenantId, organizationId],
+        );
+        const installationId = installation.rows[0]?.id ?? '';
+        const repository = await client.query<{ id: string }>(
+          `INSERT INTO "${schemaCopy}".repositories
+             (tenant_id, organization_id, installation_id, github_repo_id, full_name)
+           VALUES ($1, $2, $3, 15003, 'legacy-backfill/repo') RETURNING id`,
+          [tenantId, organizationId, installationId],
+        );
+        const repositoryId = repository.rows[0]?.id ?? '';
+        const pullRequest = await client.query<{ id: string }>(
+          `INSERT INTO "${schemaCopy}".pull_requests
+             (tenant_id, repository_id, github_pr_number, title, author_login, base_ref,
+              head_ref, state)
+           VALUES ($1, $2, 18, 'Legacy', 'author', 'main', 'feature', 'open') RETURNING id`,
+          [tenantId, repositoryId],
+        );
+        const pullRequestId = pullRequest.rows[0]?.id ?? '';
+        const snapshot = await client.query<{ id: string }>(
+          `INSERT INTO "${schemaCopy}".commit_snapshots
+             (tenant_id, repository_id, pull_request_id, head_sha, base_sha, files)
+           VALUES ($1, $2, $3, $4, $5, '[]'::jsonb) RETURNING id`,
+          [tenantId, repositoryId, pullRequestId, headSha, 'a'.repeat(40)],
+        );
+        const snapshotId = snapshot.rows[0]?.id ?? '';
+        const run = await client.query<{ id: string }>(
+          `INSERT INTO "${schemaCopy}".review_runs
+             (tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha)
+           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+          [tenantId, repositoryId, pullRequestId, snapshotId, headSha],
+        );
+        const runId = run.rows[0]?.id ?? '';
+        const manifest = await client.query<{ id: string }>(
+          `INSERT INTO "${schemaCopy}".agent_manifests
+             (key, version, name, document, checksum, created_by)
+           VALUES ('legacy-backfill-agent', '1.0.0', 'legacy-backfill-agent', '{}'::jsonb,
+                   $1, 'owner') RETURNING id`,
+          ['b'.repeat(64)],
+        );
+        const manifestId = manifest.rows[0]?.id ?? '';
+        const configuration = await client.query<{ id: string }>(
+          `INSERT INTO "${schemaCopy}".agent_configurations
+             (tenant_id, repository_id, agent_manifest_id, version, model_alias)
+           VALUES ($1, $2, $3, 1, 'deep') RETURNING id`,
+          [tenantId, repositoryId, manifestId],
+        );
+        const configurationId = configuration.rows[0]?.id ?? '';
+        const runAgent = await client.query<{ id: string }>(
+          `INSERT INTO "${schemaCopy}".review_run_agents
+             (tenant_id, review_run_id, agent_manifest_id, configuration_id, stage, status)
+           VALUES ($1, $2, $3, $4, 'review', 'completed') RETURNING id`,
+          [tenantId, runId, manifestId, configurationId],
+        );
+        const runAgentId = runAgent.rows[0]?.id ?? '';
+        const finding = await client.query<{ id: string; created_at: Date }>(
+          `INSERT INTO "${schemaCopy}".findings
+             (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+              title, body, severity, evidence_level, confidence, file_path, line, head_sha)
+           VALUES ($1, $2, $3, $4, 'legacy-backfill-fingerprint', 'Legacy finding',
+                   'Backfill test.', 'high', 'test_reproduced', 0.9, 'src/legacy.ts', 1, $5)
+           RETURNING id, created_at`,
+          [tenantId, runId, runAgentId, manifestId, headSha],
+        );
+        findingId = finding.rows[0]?.id ?? '';
+        findingCreatedAt = finding.rows[0]?.created_at ?? null;
+        await client.query(
+          `INSERT INTO "${schemaCopy}".finding_evidence
+             (tenant_id, finding_id, source, evidence_level, evidence_tier, summary)
+           VALUES ($1, $2, 'test', 'test_reproduced', 1, 'Legacy evidence.')`,
+          [tenantId, findingId],
+        );
+        await client.query(
+          `INSERT INTO "${schemaCopy}".resolution_events
+             (tenant_id, finding_id, event_type, from_status, to_status, actor_type, actor_id)
+           VALUES ($1, $2, 'opened', 'open', 'open', 'system', 'legacy')`,
+          [tenantId, findingId],
+        );
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+
+      writeFileSync(join(directory, lifecycle.name), lifecycle.sql, 'utf8');
+      const after = await runMigrations(pool, { directory, schema: schemaCopy });
+      expect(after.applied).toEqual(['0013']);
+
+      const detected = await pool.query<{
+        occurred_at: Date;
+        actor_id: string;
+        details: { backfilled: boolean };
+      }>(
+        `SELECT occurred_at, actor_id, details
+         FROM "${schemaCopy}".resolution_events
+         WHERE finding_id = $1 AND to_lifecycle_state = 'detected'`,
+        [findingId],
+      );
+      expect(detected.rows).toHaveLength(1);
+      expect(detected.rows[0]?.actor_id).toBe('migration-0013');
+      expect(detected.rows[0]?.details).toEqual({ backfilled: true });
+      expect(findingCreatedAt).not.toBeNull();
+      expect(new Date(detected.rows[0]!.occurred_at).getTime()).toBe(findingCreatedAt!.getTime());
+
+      const lifecycleState = await pool.query<{ lifecycle_state: string }>(
+        `SELECT lifecycle_state FROM "${schemaCopy}".findings WHERE id = $1`,
+        [findingId],
+      );
+      expect(lifecycleState.rows[0]?.lifecycle_state).toBe('detected');
+
+      const legacy = await pool.query<{ count: string }>(
+        `SELECT count(*) FROM "${schemaCopy}".resolution_events
+         WHERE finding_id = $1 AND event_type = 'opened'`,
+        [findingId],
+      );
+      expect(legacy.rows[0]?.count).toBe('1');
+    } finally {
+      await pool.query(`DROP SCHEMA IF EXISTS "${schemaCopy}" CASCADE`);
+      rmSync(directory, { recursive: true, force: true });
+    }
   }, 20000);
 
   it('applies nothing on a second run', async () => {
