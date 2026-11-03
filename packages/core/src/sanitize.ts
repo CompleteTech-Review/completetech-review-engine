@@ -13,14 +13,14 @@ const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
     /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/gi,
     REDACTED,
   ],
-  [/\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/[^\s]+/gi, REDACTED],
+  [/\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?|mssql):\/\/[^\s]+/gi, REDACTED],
   [/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, REDACTED],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, REDACTED],
   [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
   [
-    /([A-Za-z0-9_.-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|database[_-]?url))\s*[:=]\s*\S+/gi,
+    /\b([A-Za-z0-9_.-]{0,64}(?:password(?:[_-]?hash)?|passwd|secret(?:[_-]?key)?|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url))\s*[:=]\s*\S+/gi,
     `$1=${REDACTED}`,
   ],
 ];
@@ -32,8 +32,13 @@ function stripControlCharacters(text: string): string {
     const bidi =
       (code >= 0x202a && code <= 0x202e) ||
       (code >= 0x2066 && code <= 0x2069) ||
+      code === 0x061c ||
+      code === 0x200e ||
+      code === 0x200f ||
       code === 0x2028 ||
-      code === 0x2029;
+      code === 0x2029 ||
+      code === 0xfeff ||
+      code === 0x00ad;
     const control = code <= 0x1f || (code >= 0x7f && code <= 0x9f);
     const allowed = character === '\n' || character === '\t' || (!control && !bidi);
     result += allowed ? character : ' ';
@@ -86,14 +91,9 @@ export function sanitizePublishedText(
     throw new RangeError(`maxLength must be an integer between 1 and ${MAX_PUBLISHED_TEXT_LIMIT}`);
   }
 
-  let text = stripControlCharacters(input.replace(/\r\n?/g, '\n'));
-
-  // Bound the input before running the redaction patterns so a huge model response
-  // cannot turn into a regex amplification problem.
   const rawLimit = Math.min(Math.max(maxLength * 4, 1000), 200_000);
-  if (text.length > rawLimit * 2) {
-    text = text.slice(0, rawLimit * 2);
-  }
+  let text = input.length > rawLimit * 2 ? input.slice(0, rawLimit * 2) : input;
+  text = stripControlCharacters(text.replace(/\r\n?/g, '\n'));
   text = truncate(text, rawLimit);
 
   for (const [pattern, replacement] of SECRET_PATTERNS) {

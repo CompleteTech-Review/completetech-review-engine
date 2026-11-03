@@ -47,24 +47,46 @@ describe('published text sanitizer', () => {
 
   it('redacts prefixed assignments, database URLs and PGP keys', () => {
     const token = `ghp_${'b'.repeat(36)}`;
+    const secret = 'c'.repeat(40);
     const result = sanitizePublishedText(
       `DB_PASSWORD=hunter2 ACCESS_TOKEN=${token} ` +
-        `AWS_SECRET_ACCESS_KEY=${'c'.repeat(40)} ` +
+        `AWS_SECRET_ACCESS_KEY=${secret} CLIENT_SECRET=${secret} ` +
+        `GITHUB_WEBHOOK_SECRET=${secret} SECRET_KEY=abc123 ` +
+        `PASSWORD_HASH=def456 PRIVATE_KEY=ghi789 ` +
         'DATABASE_URL=postgres://user:pass@host/db\n' +
         '-----BEGIN PGP PRIVATE KEY BLOCK-----\nsecret\n' +
         '-----END PGP PRIVATE KEY BLOCK-----',
     );
     expect(result).not.toContain('hunter2');
     expect(result).not.toContain(token);
+    expect(result).not.toContain(secret);
+    expect(result).not.toContain('abc123');
+    expect(result).not.toContain('def456');
+    expect(result).not.toContain('ghi789');
     expect(result).not.toContain('user:pass');
     expect(result).not.toContain('BEGIN PGP');
     expect(result).toContain('REDACTED');
   });
 
   it('strips bidi and C1 control characters', () => {
-    const result = sanitizePublishedText('safe\u202Eevil\u009B');
-    expect(result).not.toContain('\u202E');
-    expect(result).not.toContain('\u009B');
+    const result = sanitizePublishedText('safe\u202Eevil\u009B\u061C\u200E\u200F\uFEFF\u00AD');
+    for (const character of [
+      '\u202E',
+      '\u009B',
+      '\u061C',
+      '\u200E',
+      '\u200F',
+      '\uFEFF',
+      '\u00AD',
+    ]) {
+      expect(result).not.toContain(character);
+    }
+  });
+
+  it('handles long keyword-free input without regex amplification', () => {
+    const start = Date.now();
+    sanitizePublishedText('a'.repeat(200_000), { maxLength: 65535 });
+    expect(Date.now() - start).toBeLessThan(1000);
   });
 
   it('rejects invalid bounds', () => {
