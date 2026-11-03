@@ -131,3 +131,4 @@ jobs:
         run: pnpm --filter @ctr/db test
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+          DB_TESTS_REQUIRED: '1'
