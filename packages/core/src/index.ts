@@ -190,6 +190,22 @@ export {
   type MandatoryWhenDecision,
 } from './routing.js';
 export {
+  EnterprisePolicyRequestSchema,
+  EnterprisePolicyBaseSchema,
+  EnterpriseRuleDecisionSchema,
+  EnterprisePolicyEvaluationSchema,
+  EnterprisePolicyDecisionSchema,
+  evaluateEnterprisePolicy,
+  type EnterprisePolicyRequestInput,
+  type EnterprisePolicyRequest,
+  type EnterprisePolicyBaseInput,
+  type EnterprisePolicyBase,
+  type EnterpriseRuleDecision,
+  type EnterprisePolicyEvaluation,
+  type EnterprisePolicyDecision,
+  type EnterprisePolicyEvaluator,
+} from './enterprise-policy.js';
+export {
   SpendReservationStatusSchema,
   SpendReservationSchema,
   SpendUsageEventSchema,
