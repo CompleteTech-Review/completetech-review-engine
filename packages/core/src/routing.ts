@@ -111,28 +111,30 @@ function normalizeContext(context: RoutingContextInput): RoutingContext {
   });
 }
 
-/** Match one path segment against `*` (any characters) and `?` (one character). */
+/** Match one path segment against `*` (any characters) and `?` (one code point). */
 function matchSegment(pattern: string, segment: string): boolean {
-  let previous = new Array<boolean>(segment.length + 1).fill(false);
+  const characters = Array.from(segment);
+  let previous = new Array<boolean>(characters.length + 1).fill(false);
   previous[0] = true;
 
   for (const character of pattern) {
-    const current = new Array<boolean>(segment.length + 1).fill(false);
+    const current = new Array<boolean>(characters.length + 1).fill(false);
     if (character === '*') {
       current[0] = previous[0] === true;
-      for (let index = 1; index <= segment.length; index += 1) {
+      for (let index = 1; index <= characters.length; index += 1) {
         current[index] = previous[index] === true || current[index - 1] === true;
       }
     } else {
-      for (let index = 1; index <= segment.length; index += 1) {
+      for (let index = 1; index <= characters.length; index += 1) {
         current[index] =
-          previous[index - 1] === true && (character === '?' || character === segment[index - 1]);
+          previous[index - 1] === true &&
+          (character === '?' || character === characters[index - 1]);
       }
     }
     previous = current;
   }
 
-  return previous[segment.length] === true;
+  return previous[characters.length] === true;
 }
 
 function matchSegments(

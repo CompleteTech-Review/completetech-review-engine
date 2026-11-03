@@ -40,6 +40,15 @@ describe('mandatory_when path matching', () => {
     expect(matchesRepositoryPath('src', 'src/index.ts')).toBe(false);
     expect(matchesRepositoryPath('src/*', 'src/index.ts')).toBe(true);
   });
+
+  it('matches non-BMP characters as one code point', () => {
+    const emoji = '\u{1F600}';
+    const emojiPath = `src/${emoji}.ts`;
+    expect(matchesRepositoryPath(emojiPath, emojiPath)).toBe(true);
+    expect(matchesRepositoryPath('src/?.ts', emojiPath)).toBe(true);
+    expect(matchesRepositoryPath('src/*.ts', emojiPath)).toBe(true);
+    expect(matchesRepositoryPath('src/?.ts', `src/${emoji.repeat(2)}.ts`)).toBe(false);
+  });
 });
 
 describe('mandatory_when evaluation', () => {

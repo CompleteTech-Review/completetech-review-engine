@@ -18,8 +18,8 @@ Every configured dimension must match (logical AND). An omitted or empty dimensi
 not constrain the condition. An entirely empty condition is unconditional.
 
 - **Paths** are repository-relative, case-sensitive, and anchored to the whole path.
-  `*` and `?` match within one segment; `**` as a whole segment spans zero or more
-  segments. Embedded `**` (for example `src/**foo`) is rejected instead of being
+  `*` and `?` match within one segment (by Unicode code point, not UTF-16 code unit);
+  `**` as a whole segment spans zero or more branches. Embedded `**` (for example `src/**foo`) is rejected instead of being
   treated as two separate `*` wildcards. A leading `./` and backslashes are normalized.
 - **Labels** match exactly against the pull request labels.
 - **Minimum risk** is inclusive: a context at or above the configured level matches.
