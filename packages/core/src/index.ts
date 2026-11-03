@@ -150,6 +150,14 @@ export {
   type BlockingDecision,
 } from './policy.js';
 export { AGENT_COUNT, AgentManifestSchema, type AgentManifest } from './agent.js';
+export { AGENT_CATALOG, type AgentCatalogEntry } from './agent-catalog.js';
+export {
+  POLICY_SETTING_REFERENCE,
+  POLICY_SCOPE_REFERENCE,
+  type PolicyDefaultValue,
+  type PolicySettingReference,
+  type PolicyScopeReference,
+} from './policy-reference.js';
 export { buildFindingFingerprint } from './fingerprint.js';
 export {
   DEFAULT_POLICY,

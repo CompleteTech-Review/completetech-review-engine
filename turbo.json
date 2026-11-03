@@ -4,6 +4,7 @@
   "globalEnv": ["CI", "NODE_ENV", "DATABASE_URL"],
   "tasks": {
     "dev": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },

@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export default function HomePage() {
   return (
     <main className="shell">
@@ -25,6 +27,9 @@ export default function HomePage() {
         This is the M0 shell. Sign-in, tenant selection and live review data arrive with the
         dashboard milestone.
       </p>
+      <Link className="home-link" href="/docs">
+        Read the documentation
+      </Link>
     </main>
   );
 }
