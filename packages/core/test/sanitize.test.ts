@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { sanitizePublishedText } from '../src/index.js';
+
+describe('published text sanitizer', () => {
+  it('escapes HTML, images, links and Markdown', () => {
+    const result = sanitizePublishedText(
+      '<img src=x onerror=alert(1)> **bold** [x](https://evil.example) | pipe',
+    );
+    expect(result).not.toContain('<img');
+    expect(result).not.toContain('https://evil.example');
+    expect(result).toContain('&lt;img');
+    expect(result).toContain('\\*\\*bold\\*\\*');
+    expect(result).toContain('\\| pipe');
+  });
+
+  it('neutralizes mentions', () => {
+    const result = sanitizePublishedText('@octocat @org/team');
+    expect(result).toContain('@\u200Boctocat');
+    expect(result).toContain('@\u200Borg/team');
+  });
+
+  it('redacts common secrets', () => {
+    const token = `ghp_${'a'.repeat(36)}`;
+    const accessKey = `AKIA${'A'.repeat(16)}`;
+    const result = sanitizePublishedText(
+      `token=${token} ${accessKey} password=hunter2\n` +
+        '-----BEGIN RSA PRIVATE KEY-----\nsecret\n-----END RSA PRIVATE KEY-----',
+    );
+    expect(result).not.toContain(token);
+    expect(result).not.toContain(accessKey);
+    expect(result).not.toContain('hunter2');
+    expect(result).toContain('REDACTED');
+  });
+
+  it('collapses line breaks and truncates', () => {
+    const result = sanitizePublishedText('line one\nline two', {
+      singleLine: true,
+      maxLength: 10,
+    });
+    expect(result).not.toContain('\n');
+    expect(Array.from(result).length).toBeLessThanOrEqual(10);
+  });
+
+  it('preserves ordinary text', () => {
+    expect(sanitizePublishedText('Fix src/eval.ts')).toContain('Fix src/eval.ts');
+  });
+
+  it('redacts prefixed assignments, database URLs and PGP keys', () => {
+    const token = `ghp_${'b'.repeat(36)}`;
+    const secret = 'c'.repeat(40);
+    const result = sanitizePublishedText(
+      `DB_PASSWORD=hunter2 ACCESS_TOKEN=${token} ` +
+        `AWS_SECRET_ACCESS_KEY=${secret} CLIENT_SECRET=${secret} ` +
+        `GITHUB_WEBHOOK_SECRET=${secret} SECRET_KEY=abc123 ` +
+        `PASSWORD_HASH=def456 PRIVATE_KEY=ghi789 ` +
+        'DATABASE_URL=postgres://user:pass@host/db\n' +
+        '-----BEGIN PGP PRIVATE KEY BLOCK-----\nsecret\n' +
+        '-----END PGP PRIVATE KEY BLOCK-----',
+    );
+    expect(result).not.toContain('hunter2');
+    expect(result).not.toContain(token);
+    expect(result).not.toContain(secret);
+    expect(result).not.toContain('abc123');
+    expect(result).not.toContain('def456');
+    expect(result).not.toContain('ghi789');
+    expect(result).not.toContain('user:pass');
+    expect(result).not.toContain('BEGIN PGP');
+    expect(result).toContain('REDACTED');
+  });
+
+  it('strips bidi and C1 control characters', () => {
+    const result = sanitizePublishedText('safe\u202Eevil\u009B\u061C\u200E\u200F\uFEFF\u00AD');
+    for (const character of [
+      '\u202E',
+      '\u009B',
+      '\u061C',
+      '\u200E',
+      '\u200F',
+      '\uFEFF',
+      '\u00AD',
+    ]) {
+      expect(result).not.toContain(character);
+    }
+  });
+
+  it('handles long keyword-free input without regex amplification', () => {
+    const start = Date.now();
+    sanitizePublishedText('a'.repeat(200_000), { maxLength: 65535 });
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('rejects invalid bounds', () => {
+    expect(() => sanitizePublishedText('x', { maxLength: 0 })).toThrow();
+    expect(() => sanitizePublishedText('x', { maxLength: 1.5 })).toThrow();
+  });
+});

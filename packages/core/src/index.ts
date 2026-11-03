@@ -16,6 +16,12 @@ export {
   type ParsedIdempotencyKey,
 } from './idempotency.js';
 export {
+  DEFAULT_PUBLISHED_TEXT_LIMIT,
+  MAX_PUBLISHED_TEXT_LIMIT,
+  sanitizePublishedText,
+  type SanitizePublishedTextOptions,
+} from './sanitize.js';
+export {
   EvidenceLevelSchema,
   EvidenceSourceSchema,
   assignEvidenceLevel,

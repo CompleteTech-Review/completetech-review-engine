@@ -99,6 +99,30 @@ class DivergentDuplicateGateway extends MockModelGateway {
   }
 }
 
+class MaliciousGateway extends MockModelGateway {
+  override async complete(): Promise<MockGatewayResponse> {
+    return {
+      findings: [
+        {
+          id: 'malicious',
+          fingerprint: 'malicious',
+          agentId: MOCK_AGENT.key,
+          title: '<img src=x onerror=alert(1)> @octocat',
+          body: `[click](https://evil.example) ghp_${'a'.repeat(36)} password=hunter2 | pipe`,
+          severity: 'blocker' as const,
+          evidenceLevel: 'static_tool' as const,
+          confidence: 0.99,
+          file: 'src/<script>.ts',
+          line: 1,
+          status: 'open' as const,
+          headSha,
+        },
+      ],
+      usage: { inputTokens: 1, outputTokens: 1 },
+    };
+  }
+}
+
 describe('mock review pipeline', () => {
   it('produces deterministic findings and a stable run id', async () => {
     const first = await runMockReview(input());
@@ -515,6 +539,35 @@ describe('mock review pipeline', () => {
 });
 
 describe('publisher dry run', () => {
+  it('sanitizes finding-derived text before publication', async () => {
+    const result = await runMockReview(
+      input({
+        repository: 'evil/<img>@octocat',
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        policyLayers: [{ scope: 'request', version: '<script>', values: {} }],
+      }),
+      new MaliciousGateway(),
+    );
+    const payload = renderDryRunPayload(result);
+    const publishedText = [
+      payload.review.body,
+      ...payload.review.comments.map((comment) => comment.body),
+    ].join('\n');
+
+    expect(publishedText).not.toContain('<img');
+    expect(publishedText).not.toContain('<script>');
+    expect(publishedText).not.toContain('https://evil.example');
+    expect(publishedText).not.toContain('ghp_');
+    expect(publishedText).not.toContain('hunter2');
+    expect(publishedText).not.toContain('@octocat');
+    expect(publishedText).toContain('&lt;img');
+    expect(publishedText).toContain('REDACTED');
+    expect(publishedText).toContain('\\| pipe');
+    expect(payload.review.comments[0]?.path).toBe('src/<script>.ts');
+    expect(payload.review.body).toContain('src/&lt;script&gt;.ts');
+    expect(payload.review.body).not.toContain('`src/');
+  });
+
   it('renders a COMMENT review and an aggregate check bound to the head SHA', async () => {
     const result = await runMockReview(input());
     const payload = renderDryRunPayload(result);
