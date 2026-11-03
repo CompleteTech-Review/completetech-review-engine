@@ -14,7 +14,7 @@ const signalBase = {
   actorType: ResolutionActorTypeSchema,
   actorId: z.string().min(1),
   reason: z.string().min(1).optional(),
-  occurredAt: z.string().datetime().optional(),
+  occurredAt: z.string().datetime({ offset: true }).optional(),
 } as const;
 
 export const PublicationSignalSchema = z

@@ -187,6 +187,39 @@ describe('persisted lifecycle mapping', () => {
     expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
   });
 
+  it('orders tied timestamps by persisted event sequence', () => {
+    const tied = [
+      { ...rows[1], occurred_at: at(0), event_seq: 2 },
+      { ...rows[0], occurred_at: at(0), event_seq: 1 },
+    ];
+    const lifecycle = reconstructFindingLifecycle('f1', tied);
+    expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+  });
+
+  it('accepts offset-aware ISO datetimes', () => {
+    const event = fromPersistedLifecycleRow({
+      ...rows[0],
+      occurred_at: '2026-11-03T13:00:00+01:00',
+    });
+    expect(event.occurredAt).toBe('2026-11-03T13:00:00+01:00');
+  });
+
+  it('ignores status-only rows before reconstruction', () => {
+    const statusOnly = {
+      finding_id: 'f1',
+      event_type: 'opened',
+      from_lifecycle_state: null,
+      to_lifecycle_state: null,
+      actor_type: 'system',
+      actor_id: 'system',
+      reason: null,
+      occurred_at: new Date(at(0)),
+    };
+    const lifecycle = reconstructFindingLifecycle('f1', [statusOnly, ...rows]);
+    expect(lifecycle.events).toHaveLength(3);
+    expect(lifecycle.state).toBe('confirmed');
+  });
+
   it('rejects empty, broken and wrong-finding histories', () => {
     expect(() => reconstructFindingLifecycle('f1', [])).toThrow('no lifecycle events');
     expect(() => reconstructFindingLifecycle('f1', [rows[1]])).toThrow();

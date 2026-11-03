@@ -49,7 +49,7 @@ const ReviewInputSchema = z
             actorType: z.enum(['agent', 'user', 'system', 'github_app']),
             actorId: z.string().min(1),
             reason: z.string().min(1).optional(),
-            occurredAt: z.string().datetime().optional(),
+            occurredAt: z.string().datetime({ offset: true }).optional(),
           })
           .strict(),
       )
@@ -63,7 +63,7 @@ const ReviewInputSchema = z
             actorType: z.enum(['agent', 'user', 'system', 'github_app']),
             actorId: z.string().min(1),
             reason: z.string().min(1).optional(),
-            occurredAt: z.string().datetime().optional(),
+            occurredAt: z.string().datetime({ offset: true }).optional(),
           })
           .strict(),
       )
