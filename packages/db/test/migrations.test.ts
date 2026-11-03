@@ -324,36 +324,43 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
   });
 
   it('restricts the 0017 index drops to the target schema', async () => {
-    const probeTable = `ctr_public_index_probe_${Math.random().toString(36).slice(2, 8)}`;
     const targetSchema = `test_${Math.random().toString(36).slice(2, 10)}`;
-    await pool.query(`CREATE TABLE public."${probeTable}" (tenant_id uuid)`);
-    await pool.query(
-      `CREATE INDEX organizations_tenant_id_idx ON public."${probeTable}" (tenant_id)`,
-    );
-    await pool.query(`CREATE SCHEMA "${targetSchema}"`);
+    const backupSchema = `test_${Math.random().toString(36).slice(2, 10)}`;
     try {
+      await pool.query(`CREATE SCHEMA "${targetSchema}"`);
+      await pool.query(`CREATE SCHEMA "${backupSchema}"`);
+      await pool.query(`CREATE TABLE "${backupSchema}".index_probe (tenant_id uuid)`);
+      await pool.query(
+        `CREATE INDEX organizations_tenant_id_idx ON "${backupSchema}".index_probe (tenant_id)`,
+      );
+
       const source = readFileSync(
         join(migrationsDirectory, '0017_drop_redundant_tenancy_indexes.sql'),
         'utf8',
       );
       const client = await pool.connect();
       try {
-        await client.query(`SET search_path TO "${targetSchema}", public`);
+        await client.query(`SET search_path TO "${targetSchema}", "${backupSchema}"`);
         await client.query(source);
       } finally {
+        await client.query('RESET search_path').catch(() => {
+          // The pooled session may already be gone; dropping it is also safe.
+        });
         client.release();
       }
-      const publicIndex = await pool.query(
+
+      const backupIndex = await pool.query(
         `SELECT 1
            FROM pg_class AS relation
            JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
-          WHERE namespace.nspname = 'public'
+          WHERE namespace.nspname = $1
             AND relation.relname = 'organizations_tenant_id_idx'`,
+        [backupSchema],
       );
-      expect(publicIndex.rowCount).toBe(1);
+      expect(backupIndex.rowCount).toBe(1);
     } finally {
-      await pool.query(`DROP TABLE IF EXISTS public."${probeTable}" CASCADE`);
       await pool.query(`DROP SCHEMA IF EXISTS "${targetSchema}" CASCADE`);
+      await pool.query(`DROP SCHEMA IF EXISTS "${backupSchema}" CASCADE`);
     }
   });
 
