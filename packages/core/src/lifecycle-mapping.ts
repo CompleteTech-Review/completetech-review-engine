@@ -23,6 +23,7 @@ export const PersistedLifecycleEventSchema = z.object({
   actorId: z.string().min(1),
   reason: z.string().min(1).nullable().optional(),
   occurredAt: z.union([z.string().datetime(), z.date()]),
+  epoch: z.number().int().positive().default(1),
 });
 export type PersistedLifecycleEvent = z.infer<typeof PersistedLifecycleEventSchema>;
 
@@ -36,6 +37,7 @@ export const PersistedLifecycleRowSchema = z.object({
   actor_id: z.string().min(1),
   reason: z.string().nullable().optional(),
   occurred_at: z.union([z.string().datetime(), z.date()]),
+  epoch: z.number().int().positive().default(1),
 });
 export type PersistedLifecycleRow = z.infer<typeof PersistedLifecycleRowSchema>;
 
@@ -51,6 +53,7 @@ export function toResolutionEvent(input: unknown): ResolutionEvent {
     reason: parsed.reason ?? undefined,
     occurredAt:
       parsed.occurredAt instanceof Date ? parsed.occurredAt.toISOString() : parsed.occurredAt,
+    epoch: parsed.epoch,
   });
 }
 
@@ -73,6 +76,7 @@ export function fromPersistedLifecycleRow(input: unknown): ResolutionEvent {
     reason:
       row.reason === undefined || row.reason === null || row.reason === '' ? undefined : row.reason,
     occurredAt: row.occurred_at instanceof Date ? row.occurred_at.toISOString() : row.occurred_at,
+    epoch: row.epoch,
   });
 }
 
@@ -86,6 +90,7 @@ export function toPersistedLifecycleRow(event: ResolutionEvent): PersistedLifecy
     actor_id: event.actorId,
     reason: event.reason ?? null,
     occurred_at: event.occurredAt,
+    epoch: event.epoch,
   });
 }
 
@@ -97,25 +102,38 @@ function normalizePersistedEvent(row: unknown): ResolutionEvent {
 }
 
 /**
- * Rebuild and validate the core lifecycle from persisted rows. The rows are ordered by
- * their event timestamp; the lifecycle schema then proves the chain starts at detected,
- * is continuous and ends at the returned state.
+ * Rebuild and validate the core lifecycle from persisted rows. Rows are ordered by event
+ * timestamp, then epoch, then input order; the lifecycle schema proves the chain starts at
+ * epoch 1, every epoch starts at detected, transitions are continuous and the current
+ * state/epoch match the final event. Previous epochs are preserved in `events`.
  */
 export function reconstructFindingLifecycle(
   findingId: string,
   rows: readonly unknown[],
 ): FindingLifecycle {
   const events = rows
-    .map(normalizePersistedEvent)
-    .sort((left, right) => Date.parse(left.occurredAt) - Date.parse(right.occurredAt));
+    .map((row, index) => ({ event: normalizePersistedEvent(row), index }))
+    .sort((left, right) => {
+      const time = Date.parse(left.event.occurredAt) - Date.parse(right.event.occurredAt);
+      if (time !== 0) {
+        return time;
+      }
+      if (left.event.epoch !== right.event.epoch) {
+        return left.event.epoch - right.event.epoch;
+      }
+      return left.index - right.index;
+    })
+    .map(({ event }) => event);
 
   if (events.length === 0) {
     throw new Error(`finding ${findingId} has no lifecycle events`);
   }
 
+  const last = events[events.length - 1]!;
   return FindingLifecycleSchema.parse({
     findingId,
-    state: events[events.length - 1]!.toState,
+    state: last.toState,
+    epoch: last.epoch,
     events,
   });
 }

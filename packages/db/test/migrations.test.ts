@@ -42,6 +42,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0011',
       '0012',
       '0013',
+      '0014',
     ]);
   });
 
@@ -1873,18 +1874,20 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const detectedEvent = await pool.query<{
       from_lifecycle_state: string | null;
       to_lifecycle_state: string;
+      epoch: number;
     }>(
       `INSERT INTO "${schema}".resolution_events
          (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
           occurred_at)
        VALUES ($1, $2, 'detected', 'detected', 'agent', 'dataguard',
                '2026-11-03T13:00:00Z')
-       RETURNING from_lifecycle_state, to_lifecycle_state`,
+       RETURNING from_lifecycle_state, to_lifecycle_state, epoch`,
       [tenantId, findingId],
     );
     expect(detectedEvent.rows[0]).toEqual({
       from_lifecycle_state: null,
       to_lifecycle_state: 'detected',
+      epoch: 1,
     });
 
     const verification = await pool.query<{
@@ -1963,6 +1966,73 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [tenantId, findingId],
       ),
     ).rejects.toThrow('illegal finding lifecycle transition resolved -> verification');
+
+    const reopened = await pool.query<{
+      from_lifecycle_state: string | null;
+      to_lifecycle_state: string;
+      epoch: number;
+    }>(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+          reason, epoch, occurred_at)
+       VALUES ($1, $2, 'detected', 'detected', 'user', 'developer', 'Reopened.',
+               2, '2026-11-03T13:05:00Z')
+       RETURNING from_lifecycle_state, to_lifecycle_state, epoch`,
+      [tenantId, findingId],
+    );
+    expect(reopened.rows[0]).toEqual({
+      from_lifecycle_state: null,
+      to_lifecycle_state: 'detected',
+      epoch: 2,
+    });
+
+    const reopenedState = await pool.query<{ lifecycle_state: string }>(
+      `SELECT lifecycle_state FROM "${schema}".findings WHERE id = $1`,
+      [findingId],
+    );
+    expect(reopenedState.rows[0]?.lifecycle_state).toBe('detected');
+
+    await pool.query(
+      `INSERT INTO "${schema}".resolution_events
+         (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+          occurred_at, epoch)
+       VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
+               '2026-11-03T13:06:00Z', 2)`,
+      [tenantId, findingId],
+    );
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at, epoch)
+         VALUES ($1, $2, 'verification_started', 'verification', 'agent', 'dataguard',
+                 '2026-11-03T13:07:00Z', 1)`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toThrow('does not match current epoch 2');
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at, epoch)
+         VALUES ($1, $2, 'detected', 'detected', 'user', 'developer',
+                 '2026-11-03T13:08:00Z', 3)`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toThrow('must open the next epoch');
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".resolution_events
+           (tenant_id, finding_id, event_type, to_lifecycle_state, actor_type, actor_id,
+            occurred_at, epoch)
+         VALUES ($1, $2, 'detected', 'detected', 'user', 'developer',
+                 '2026-11-03T13:08:00Z', 2)`,
+        [tenantId, findingId],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
 
     await expect(
       pool.query(

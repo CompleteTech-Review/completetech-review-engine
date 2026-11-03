@@ -92,6 +92,7 @@ export {
   canTransitionFindingLifecycle,
   startFindingLifecycle,
   transitionFindingLifecycle,
+  reopenFindingLifecycle,
   type FindingLifecycleState,
   type ResolutionEventType,
   type ResolutionActorType,

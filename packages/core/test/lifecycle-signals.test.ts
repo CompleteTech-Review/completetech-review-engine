@@ -298,24 +298,30 @@ describe('lifecycle signals', () => {
     ).toThrow(InvalidFindingLifecycleTransitionError);
   });
 
-  it('fails closed for reopen until lifecycle epochs exist', () => {
-    expect(() =>
-      applyFeedbackSignal(resolved(), {
-        signal: 'reopen',
-        actorType: 'user',
-        actorId: 'developer',
-        occurredAt: at(5),
-      }),
-    ).toThrow('reopen requires lifecycle epochs');
+  it('reopens resolved and rejected findings in a new epoch', () => {
+    const resolvedReopened = applyFeedbackSignal(resolved(), {
+      signal: 'reopen',
+      actorType: 'user',
+      actorId: 'developer',
+      occurredAt: at(5),
+    });
+    expect(resolvedReopened.state).toBe('detected');
+    expect(resolvedReopened.epoch).toBe(2);
+    expect(resolvedReopened.events.at(-1)).toMatchObject({
+      epoch: 2,
+      fromState: null,
+      toState: 'detected',
+      eventType: 'detected',
+    });
 
-    expect(() =>
-      applyFeedbackSignal(rejected(), {
-        signal: 'reopen',
-        actorType: 'user',
-        actorId: 'developer',
-        occurredAt: at(3),
-      }),
-    ).toThrow('reopen requires lifecycle epochs');
+    const rejectedReopened = applyFeedbackSignal(rejected(), {
+      signal: 'reopen',
+      actorType: 'user',
+      actorId: 'developer',
+      occurredAt: at(3),
+    });
+    expect(rejectedReopened.state).toBe('detected');
+    expect(rejectedReopened.epoch).toBe(2);
 
     expect(() =>
       applyFeedbackSignal(published(), {
@@ -324,7 +330,7 @@ describe('lifecycle signals', () => {
         actorId: 'developer',
         occurredAt: at(4),
       }),
-    ).toThrow('reopen requires lifecycle epochs');
+    ).toThrow(InvalidFindingLifecycleTransitionError);
   });
 
   it('rejects unknown signal input', () => {

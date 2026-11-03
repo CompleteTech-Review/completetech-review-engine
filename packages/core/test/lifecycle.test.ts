@@ -3,6 +3,7 @@ import {
   FindingLifecycleSchema,
   InvalidFindingLifecycleTransitionError,
   canTransitionFindingLifecycle,
+  reopenFindingLifecycle,
   startFindingLifecycle,
   transitionFindingLifecycle,
 } from '../src/index.js';
@@ -44,6 +45,7 @@ describe('finding lifecycle', () => {
   it('starts detected with one ResolutionEvent', () => {
     const lifecycle = detected();
     expect(lifecycle.state).toBe('detected');
+    expect(lifecycle.epoch).toBe(1);
     expect(lifecycle.events).toHaveLength(1);
     expect(lifecycle.events[0]).toMatchObject({
       findingId: 'f1',
@@ -52,6 +54,7 @@ describe('finding lifecycle', () => {
       eventType: 'detected',
       actorType: 'agent',
       actorId: 'dataguard',
+      epoch: 1,
     });
   });
 
@@ -106,6 +109,108 @@ describe('finding lifecycle', () => {
       'resolved',
     ]);
     expect(lifecycle.events[4]?.reason).toBe('Fixed in 0003.');
+    expect(lifecycle.epoch).toBe(1);
+    expect(lifecycle.events.every((event) => event.epoch === 1)).toBe(true);
+  });
+
+  it('reopens a resolved finding in a new epoch and preserves history', () => {
+    const resolved = transitionFindingLifecycle(published(), {
+      to: 'resolved',
+      actorType: 'user',
+      actorId: 'developer',
+      occurredAt: at(4),
+    });
+    const reopened = reopenFindingLifecycle(resolved, {
+      actorType: 'user',
+      actorId: 'developer',
+      reason: 'Still reproducible.',
+      occurredAt: at(5),
+    });
+
+    expect(reopened.state).toBe('detected');
+    expect(reopened.epoch).toBe(2);
+    expect(reopened.events).toHaveLength(6);
+    expect(reopened.events[4]).toMatchObject({ epoch: 1, toState: 'resolved' });
+    expect(reopened.events[5]).toMatchObject({
+      epoch: 2,
+      fromState: null,
+      toState: 'detected',
+      eventType: 'detected',
+      reason: 'Still reproducible.',
+    });
+
+    const verified = transitionFindingLifecycle(reopened, {
+      to: 'verification',
+      actorType: 'agent',
+      actorId: 'dataguard',
+      occurredAt: at(6),
+    });
+    expect(verified.epoch).toBe(2);
+    expect(verified.events[6]).toMatchObject({
+      epoch: 2,
+      fromState: 'detected',
+      toState: 'verification',
+    });
+  });
+
+  it('reopens a rejected finding and refuses to reopen an active one', () => {
+    let rejected = detected();
+    rejected = transitionFindingLifecycle(rejected, {
+      to: 'verification',
+      actorType: 'agent',
+      actorId: 'dataguard',
+      occurredAt: at(1),
+    });
+    rejected = transitionFindingLifecycle(rejected, {
+      to: 'rejected',
+      actorType: 'agent',
+      actorId: 'verifier',
+      occurredAt: at(2),
+    });
+
+    const reopened = reopenFindingLifecycle(rejected, {
+      actorType: 'user',
+      actorId: 'developer',
+      occurredAt: at(3),
+    });
+    expect(reopened.state).toBe('detected');
+    expect(reopened.epoch).toBe(2);
+
+    expect(() =>
+      reopenFindingLifecycle(detected(), {
+        actorType: 'user',
+        actorId: 'developer',
+        occurredAt: at(1),
+      }),
+    ).toThrow(InvalidFindingLifecycleTransitionError);
+  });
+
+  it('rejects malformed epoch histories', () => {
+    const resolved = transitionFindingLifecycle(published(), {
+      to: 'resolved',
+      actorType: 'user',
+      actorId: 'developer',
+      occurredAt: at(4),
+    });
+    const reopened = reopenFindingLifecycle(resolved, {
+      actorType: 'user',
+      actorId: 'developer',
+      occurredAt: at(5),
+    });
+
+    expect(() => FindingLifecycleSchema.parse({ ...reopened, epoch: 3 })).toThrow();
+    expect(() =>
+      FindingLifecycleSchema.parse({
+        ...reopened,
+        events: [...reopened.events.slice(0, 5), { ...reopened.events[5]!, fromState: 'resolved' }],
+      }),
+    ).toThrow();
+    expect(() =>
+      FindingLifecycleSchema.parse({
+        ...reopened,
+        events: [...reopened.events.slice(0, 5), { ...reopened.events[5]!, epoch: 3 }],
+      }),
+    ).toThrow();
   });
 
   it('supports rejection and dispute branches', () => {

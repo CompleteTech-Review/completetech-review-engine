@@ -7,4 +7,4 @@ Add persisted lifecycle row mapping (including the snake_case pg row shape) and
 publication/consensus/feedback signal adapters. The review pipeline records deduped
 per-finding lifecycles, applies per-finding dissent and explicit consensus/feedback
 signals, and the dry-run publisher plans published events for confirmed findings.
-Reopen fails closed until lifecycle epochs are persisted.
+Reopen is handled by lifecycle epochs in the follow-up migration.

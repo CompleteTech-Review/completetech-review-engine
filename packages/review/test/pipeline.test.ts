@@ -429,17 +429,60 @@ describe('mock review pipeline', () => {
     expect(payload.lifecycleEvents[0]?.findingId).toBe('static-b');
   });
 
-  it('fails closed for reopen feedback until lifecycle epochs exist', async () => {
+  it('reopens a resolved finding into a new lifecycle epoch', async () => {
+    const reopened = await runMockReview(
+      input({
+        feedbackSignals: [
+          {
+            findingId: 'static-low',
+            signal: 'resolve',
+            actorType: 'user',
+            actorId: 'developer',
+          },
+          {
+            findingId: 'static-low',
+            signal: 'reopen',
+            actorType: 'user',
+            actorId: 'developer',
+            reason: 'Still reproducible.',
+          },
+        ],
+      }),
+      new StaticToolGateway(),
+    );
+
+    const lifecycle = reopened.lifecycles[0];
+    expect(lifecycle?.state).toBe('detected');
+    expect(lifecycle?.epoch).toBe(2);
+    expect(lifecycle?.events.at(-1)).toMatchObject({
+      eventType: 'detected',
+      fromState: null,
+      toState: 'detected',
+      epoch: 2,
+      reason: 'Still reproducible.',
+    });
+    expect(lifecycle?.events.at(-2)).toMatchObject({
+      eventType: 'resolved',
+      epoch: 1,
+    });
+  });
+
+  it('rejects reopening a finding that is not resolved or rejected', async () => {
     await expect(
       runMockReview(
         input({
           feedbackSignals: [
-            { findingId: 'static-low', signal: 'reopen', actorType: 'user', actorId: 'developer' },
+            {
+              findingId: 'static-low',
+              signal: 'reopen',
+              actorType: 'user',
+              actorId: 'developer',
+            },
           ],
         }),
         new StaticToolGateway(),
       ),
-    ).rejects.toThrow('reopen requires lifecycle epochs');
+    ).rejects.toThrow('cannot transition finding lifecycle from confirmed to detected');
   });
 
   it('rejects feedback for an unknown finding', async () => {
