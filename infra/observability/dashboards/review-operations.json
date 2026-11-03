@@ -1,0 +1,163 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": false,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "title": "Review operations runbook",
+      "type": "link",
+      "url": "https://github.com/CompleteTech-Review/completetech-review/blob/main/docs/operations/review-telemetry-dashboard.md",
+      "targetBlank": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Queue depth and status",
+      "description": "Open review runs by lifecycle status, scoped to the selected tenant.",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS_POSTGRES}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS_POSTGRES}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT rr.status AS status, count(*)::bigint AS reviews\nFROM review_runs rr\nJOIN tenants t ON t.id = rr.tenant_id\nWHERE t.slug = ${tenant:sqlstring}\n  AND rr.status IN ('admitted', 'queued', 'running', 'verifying', 'awaiting_developer')\nGROUP BY rr.status\nORDER BY rr.status"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "title": "Agent failure rate",
+      "description": "Failed review-run agent executions by agent and stage, scoped to the selected tenant.",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS_POSTGRES}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS_POSTGRES}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT am.key AS agent, ra.stage AS stage,\n       count(*) FILTER (WHERE ra.status = 'failed')::bigint AS failures,\n       count(*)::bigint AS runs,\n       CASE WHEN count(*) = 0 THEN 0\n            ELSE count(*) FILTER (WHERE ra.status = 'failed')::numeric / count(*)\n       END AS failure_rate\nFROM review_run_agents ra\nJOIN agent_manifests am ON am.id = ra.agent_manifest_id\nJOIN tenants t ON t.id = ra.tenant_id\nWHERE t.slug = ${tenant:sqlstring}\nGROUP BY am.key, ra.stage\nORDER BY failure_rate DESC, am.key, ra.stage"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "title": "False-positive rate",
+      "description": "Distinct findings marked false_positive or dismissed divided by all findings, scoped to the selected tenant.",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS_POSTGRES}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS_POSTGRES}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH tenant_row AS (\n  SELECT id FROM tenants WHERE slug = ${tenant:sqlstring}\n), false_positives AS (\n  SELECT count(DISTINCT fs.finding_id)::bigint AS n\n  FROM feedback_signals fs\n  WHERE fs.tenant_id = (SELECT id FROM tenant_row)\n    AND fs.finding_id IS NOT NULL\n    AND fs.signal IN ('false_positive', 'dismiss')\n), all_findings AS (\n  SELECT count(*)::bigint AS n\n  FROM findings f\n  WHERE f.tenant_id = (SELECT id FROM tenant_row)\n)\nSELECT false_positives.n AS false_positive_findings,\n       all_findings.n AS findings,\n       CASE WHEN all_findings.n = 0 THEN 0\n            ELSE false_positives.n::numeric / all_findings.n\n       END AS false_positive_rate\nFROM false_positives, all_findings"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": ["ctr", "review", "telemetry"],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "hide": 0,
+        "label": "Postgres datasource",
+        "name": "DS_POSTGRES",
+        "options": [],
+        "query": "postgres",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "type": "datasource"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "postgres",
+          "uid": "${DS_POSTGRES}"
+        },
+        "definition": "SELECT slug FROM tenants ORDER BY slug",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Tenant",
+        "multi": false,
+        "name": "tenant",
+        "options": [],
+        "query": "SELECT slug FROM tenants ORDER BY slug",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timezone": "utc",
+  "title": "Review operations - queue, agent failures and false positives",
+  "uid": "review-operations",
+  "version": 1
+}

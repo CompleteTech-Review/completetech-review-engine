@@ -1,0 +1,272 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runMigrations } from '../src/index.js';
+
+const connectionString = process.env['DATABASE_URL'];
+const migrationsDirectory = fileURLToPath(new URL('../migrations', import.meta.url));
+const hasDatabase = typeof connectionString === 'string' && connectionString.length > 0;
+const databaseTestsRequired = Boolean(process.env['DB_TESTS_REQUIRED']);
+const schema = `dashboard_${Math.random().toString(36).slice(2, 10)}`;
+const dashboardPath = fileURLToPath(
+  new URL('../../../infra/observability/dashboards/review-operations.json', import.meta.url),
+);
+const runbookPath = fileURLToPath(
+  new URL('../../../docs/operations/review-telemetry-dashboard.md', import.meta.url),
+);
+const operationsReadmePath = fileURLToPath(
+  new URL('../../../docs/operations/README.md', import.meta.url),
+);
+
+if (databaseTestsRequired && !hasDatabase) {
+  throw new Error(
+    'DB_TESTS_REQUIRED is set but DATABASE_URL is missing: dashboard tests must not be skipped',
+  );
+}
+
+interface DashboardTarget {
+  readonly datasource?: { readonly type?: string; readonly uid?: string };
+  readonly rawSql?: string;
+}
+
+interface DashboardPanel {
+  readonly id: number;
+  readonly title: string;
+  readonly datasource?: { readonly type?: string; readonly uid?: string };
+  readonly targets?: readonly DashboardTarget[];
+}
+
+interface Dashboard {
+  readonly uid: string;
+  readonly title: string;
+  readonly links?: readonly { readonly title: string; readonly url: string }[];
+  readonly panels: readonly DashboardPanel[];
+  readonly templating?: {
+    readonly list?: readonly { readonly name: string; readonly type: string }[];
+  };
+}
+
+const dashboard = JSON.parse(readFileSync(dashboardPath, 'utf8')) as Dashboard;
+const runbook = readFileSync(runbookPath, 'utf8');
+const operationsReadme = readFileSync(operationsReadmePath, 'utf8');
+
+function panelSql(title: string): string {
+  const panel = dashboard.panels.find((candidate) => candidate.title === title);
+  const rawSql = panel?.targets?.[0]?.rawSql;
+  if (rawSql === undefined) {
+    throw new Error(`dashboard panel ${title} has no SQL target`);
+  }
+  return rawSql;
+}
+
+describe('review operations dashboard definition', () => {
+  it('defines tenant-scoped queue, agent-failure and false-positive panels', () => {
+    expect(dashboard.uid).toBe('review-operations');
+    expect(dashboard.title).toContain('Review operations');
+
+    const titles = dashboard.panels.map((panel) => panel.title);
+    expect(titles).toEqual(['Queue depth and status', 'Agent failure rate', 'False-positive rate']);
+
+    for (const panel of dashboard.panels) {
+      expect(panel.datasource?.uid).toBe('${DS_POSTGRES}');
+      expect(panel.targets).toHaveLength(1);
+      expect(panel.targets?.[0]?.datasource?.uid).toBe('${DS_POSTGRES}');
+      expect(panel.targets?.[0]?.rawSql).toContain('${tenant:sqlstring}');
+    }
+
+    expect(panelSql('Queue depth and status')).toContain('review_runs');
+    expect(panelSql('Queue depth and status')).toContain('tenants');
+    expect(panelSql('Agent failure rate')).toContain('review_run_agents');
+    expect(panelSql('Agent failure rate')).toContain('agent_manifests');
+    expect(panelSql('False-positive rate')).toContain('feedback_signals');
+    expect(panelSql('False-positive rate')).toContain('findings');
+
+    expect(dashboard.templating?.list?.map((variable) => variable.name)).toEqual([
+      'DS_POSTGRES',
+      'tenant',
+    ]);
+    expect(dashboard.templating?.list?.[1]?.type).toBe('query');
+  });
+
+  it('is linked from the operations runbook and dashboard', () => {
+    expect(runbook).toContain('review-operations.json');
+    expect(runbook).toContain('#720');
+    expect(runbook).toContain('Queue depth and status');
+    expect(runbook).toContain('Agent failure rate');
+    expect(runbook).toContain('False-positive rate');
+    expect(operationsReadme).toContain('review-telemetry-dashboard.md');
+    expect(
+      dashboard.links?.some((link) =>
+        link.url.endsWith('/docs/operations/review-telemetry-dashboard.md'),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
+  let pool: Pool | undefined;
+
+  beforeAll(async () => {
+    pool = new Pool({ connectionString });
+    await pool.query(`CREATE SCHEMA "${schema}"`);
+    await runMigrations(pool, { directory: migrationsDirectory, schema });
+  }, 30_000);
+
+  afterAll(async () => {
+    if (pool !== undefined) {
+      await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      await pool.end();
+    }
+  });
+
+  it('executes every panel query against the final schema', async () => {
+    const tenant = await pool!.query<{ id: string }>(
+      `INSERT INTO "${schema}".tenants (slug, name)
+       VALUES ('dashboard-tenant', 'Dashboard tenant') RETURNING id`,
+    );
+    const tenantId = tenant.rows[0]?.id ?? '';
+    const organization = await pool!.query<{ id: string }>(
+      `INSERT INTO "${schema}".organizations (tenant_id, github_org_id, login)
+       VALUES ($1, 9201, 'dashboard-org') RETURNING id`,
+      [tenantId],
+    );
+    const organizationId = organization.rows[0]?.id ?? '';
+    const installation = await pool!.query<{ id: string }>(
+      `INSERT INTO "${schema}".installations
+         (tenant_id, organization_id, github_installation_id, app_slug)
+       VALUES ($1, $2, 9201, 'completetech-review') RETURNING id`,
+      [tenantId, organizationId],
+    );
+    const installationId = installation.rows[0]?.id ?? '';
+    const repository = await pool!.query<{ id: string }>(
+      `INSERT INTO "${schema}".repositories
+         (tenant_id, organization_id, installation_id, github_repo_id, full_name)
+       VALUES ($1, $2, $3, 9201, 'dashboard/repo') RETURNING id`,
+      [tenantId, organizationId, installationId],
+    );
+    const repositoryId = repository.rows[0]?.id ?? '';
+    const pullRequest = await pool!.query<{ id: string }>(
+      `INSERT INTO "${schema}".pull_requests
+         (tenant_id, repository_id, github_pr_number, title, author_login, base_ref, head_ref, state)
+       VALUES ($1, $2, 1, 'Dashboard PR', 'author', 'main', 'feature', 'open') RETURNING id`,
+      [tenantId, repositoryId],
+    );
+    const pullRequestId = pullRequest.rows[0]?.id ?? '';
+    const headSha = 'a'.repeat(40);
+    const snapshot = await pool!.query<{ id: string }>(
+      `INSERT INTO "${schema}".commit_snapshots
+         (tenant_id, repository_id, pull_request_id, head_sha, base_sha, files)
+       VALUES ($1, $2, $3, $4, $5, '[]'::jsonb) RETURNING id`,
+      [tenantId, repositoryId, pullRequestId, headSha, 'b'.repeat(40)],
+    );
+    const commitSnapshotId = snapshot.rows[0]?.id ?? '';
+
+    const reviewRun = async (status: string, idempotencyKey: string): Promise<string> => {
+      const result = await pool!.query<{ id: string }>(
+        `INSERT INTO "${schema}".review_runs
+           (tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha, status,
+            idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [tenantId, repositoryId, pullRequestId, commitSnapshotId, headSha, status, idempotencyKey],
+      );
+      return result.rows[0]?.id ?? '';
+    };
+    const queuedRunId = await reviewRun('queued', 'dashboard-queued');
+    const runningRunId = await reviewRun('running', 'dashboard-running');
+    const completedRunId = await reviewRun('completed', 'dashboard-completed');
+
+    const manifest = await pool!.query<{ id: string }>(
+      `INSERT INTO "${schema}".agent_manifests
+         (key, version, name, document, checksum, created_by)
+       VALUES ('security-reviewer', '1.0.0', 'Security reviewer', '{}'::jsonb, $1, 'test')
+       RETURNING id`,
+      ['a'.repeat(64)],
+    );
+    const manifestId = manifest.rows[0]?.id ?? '';
+
+    const reviewRunAgent = async (reviewRunId: string, status: string): Promise<string> => {
+      const result = await pool!.query<{ id: string }>(
+        `INSERT INTO "${schema}".review_run_agents
+           (tenant_id, review_run_id, agent_manifest_id, stage, status)
+         VALUES ($1, $2, $3, 'review', $4) RETURNING id`,
+        [tenantId, reviewRunId, manifestId, status],
+      );
+      return result.rows[0]?.id ?? '';
+    };
+    const failedAgentId = await reviewRunAgent(runningRunId, 'failed');
+    const completedAgentId = await reviewRunAgent(completedRunId, 'completed');
+
+    const finding = async (fingerprint: string, title: string): Promise<string> => {
+      const result = await pool!.query<{ finding_id: string }>(
+        `WITH inserted AS (
+           INSERT INTO "${schema}".findings
+             (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+              title, body, severity, evidence_level, confidence, file_path, line, head_sha)
+           VALUES ($1, $2, $3, $4, $5, $6, 'Dashboard finding body.', 'high',
+                   'static_tool', 0.9, 'src/index.ts', 1, $7)
+           RETURNING id, tenant_id
+         )
+         INSERT INTO "${schema}".finding_evidence
+           (tenant_id, finding_id, source, evidence_level, evidence_tier, summary)
+         SELECT tenant_id, id, 'static_tool', 'static_tool', 0, 'Dashboard evidence'
+         FROM inserted
+         RETURNING finding_id`,
+        [tenantId, completedRunId, completedAgentId, manifestId, fingerprint, title, headSha],
+      );
+      return result.rows[0]?.finding_id ?? '';
+    };
+    const falsePositiveFindingId = await finding('dashboard-fp-1', 'False-positive finding');
+    await finding('dashboard-fp-2', 'True finding');
+
+    await pool!.query(
+      `INSERT INTO "${schema}".feedback_signals
+         (tenant_id, review_run_id, finding_id, signal, actor_type, actor_id, idempotency_key)
+       VALUES ($1, $2, $3, 'false_positive', 'user', 'reviewer', 'dashboard-feedback-1')`,
+      [tenantId, completedRunId, falsePositiveFindingId],
+    );
+
+    expect(queuedRunId).not.toBe('');
+    expect(runningRunId).not.toBe('');
+    expect(failedAgentId).not.toBe('');
+    expect(completedAgentId).not.toBe('');
+
+    const replaceTenant = (sql: string): string =>
+      sql.replaceAll('${tenant:sqlstring}', "'dashboard-tenant'");
+
+    const queue = await pool!.query<{ status: string; reviews: string }>(
+      replaceTenant(panelSql('Queue depth and status')),
+    );
+    expect(queue.rows.map((row) => [row.status, Number(row.reviews)])).toEqual([
+      ['queued', 1],
+      ['running', 1],
+    ]);
+
+    const agent = await pool!.query<{
+      agent: string;
+      stage: string;
+      failures: string;
+      runs: string;
+      failure_rate: string;
+    }>(replaceTenant(panelSql('Agent failure rate')));
+    expect(agent.rows).toHaveLength(1);
+    expect(agent.rows[0]).toMatchObject({
+      agent: 'security-reviewer',
+      stage: 'review',
+      failures: '1',
+      runs: '2',
+    });
+    expect(Number(agent.rows[0]?.failure_rate)).toBe(0.5);
+
+    const falsePositive = await pool!.query<{
+      false_positive_findings: string;
+      findings: string;
+      false_positive_rate: string;
+    }>(replaceTenant(panelSql('False-positive rate')));
+    expect(falsePositive.rows[0]).toMatchObject({
+      false_positive_findings: '1',
+      findings: '2',
+    });
+    expect(Number(falsePositive.rows[0]?.false_positive_rate)).toBe(0.5);
+  });
+});
