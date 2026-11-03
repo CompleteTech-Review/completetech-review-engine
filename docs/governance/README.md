@@ -11,6 +11,7 @@ ADRs require owner review.
 | [01-charter.md](01-charter.md)                   | Product, owner, users, scope, principles, success metrics and decision rights |
 | [02-glossary.md](02-glossary.md)                 | Normative product vocabulary with spec citations                              |
 | [03-register.md](03-register.md)                 | Every source of truth, its level, owner, location and authority order         |
+| [manifest-change-control.md](manifest-change-control.md) | How the manifest changes; approval comments bind to a manifest version        |
 | [definition-of-ready.md](definition-of-ready.md) | When an issue may enter Ready                                                 |
 | [definition-of-done.md](definition-of-done.md)   | When a change is finished                                                     |
 
