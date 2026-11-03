@@ -178,6 +178,25 @@ describe('published text sanitizer', () => {
     expect(result).toContain('x');
   });
 
+  it('redacts composite credentials inside quoted strings without losing the body', () => {
+    for (const input of [
+      '{"note": "the password: {\\"a\\": \\"s3cr3t\\"}", "keep": "x"}',
+      '"the password: {"a": "s3cr3t"}"',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('s3cr3t');
+      expect(result).toContain('REDACTED');
+    }
+  });
+
+  it('bounds next-key checks on long comma-heavy input', () => {
+    for (const payload of ['a,tokenx', 'a,secretx']) {
+      const start = performance.now();
+      sanitizePublishedText('password=' + payload.repeat(25_000), { maxLength: 65535 });
+      expect(performance.now() - start).toBeLessThan(1000);
+    }
+  });
+
   it('fails closed for an unbalanced composite value', () => {
     const result = sanitizePublishedText('password={"a": "s3cr3t"');
     expect(result).not.toContain('s3cr3t');
