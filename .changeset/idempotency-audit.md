@@ -2,7 +2,8 @@
 '@ctr/db': patch
 ---
 
-Add a machine-readable idempotency audit for every migrated table, classify natural,
-derived, append-only and singleton write paths, document the keys, and add a CI lint that
-fails when a table is unclassified or an idempotency-key/natural-key claim no longer matches
-the schema.
+Add persisted idempotency keys for the remaining state-changing write paths (`0019`) and
+replace the migration-text audit with a final-schema lint. The audit test creates a fresh
+schema, applies every migration, and verifies table coverage, unique/exclusion keys for
+idempotency-key/natural-key/singleton paths, append-only mutation triggers, and key
+columns. Add the root `idempotency:audit` command and run it in the database CI job.

@@ -2,11 +2,10 @@
  * Every table created by a migration must be classified by its write key. The
  * idempotency audit test compares this list with the migrations and fails when a new
  * table is added without an entry, or when an `idempotency_key` table stops exposing the
- * column. Append-only, derived and singleton paths document the parent or natural key
- * they rely on instead of a separate persisted key.
+ * column. Append-only and singleton paths document their safe-repeat semantics instead of
+ * a separate persisted key.
  */
-export type IdempotencyMechanism =
-  'idempotency_key' | 'natural_key' | 'derived' | 'append_only' | 'singleton';
+export type IdempotencyMechanism = 'idempotency_key' | 'natural_key' | 'append_only' | 'singleton';
 
 export interface WritePathAuditEntry {
   readonly table: string;
@@ -66,9 +65,9 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   },
   {
     table: 'delivery_reconciliations',
-    mechanism: 'derived',
-    keyColumns: ['tenant_id', 'delivery_id'],
-    note: 'Reconciliation attempts derive from the keyed webhook delivery.',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'Reconciliation writes persist a key derived from the webhook delivery and attempt.',
   },
   {
     table: 'pull_requests',
@@ -84,9 +83,9 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   },
   {
     table: 'review_runs',
-    mechanism: 'derived',
-    keyColumns: ['tenant_id', 'commit_snapshot_id'],
-    note: 'Run creation derives from the keyed commit snapshot and webhook delivery.',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'Run creation persists a key derived from the webhook delivery and commit snapshot.',
   },
   {
     table: 'policy_versions',
@@ -114,21 +113,21 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   },
   {
     table: 'billing_channels',
-    mechanism: 'derived',
-    keyColumns: ['tenant_id', 'billing_account_id'],
-    note: 'Channel state derives from billing provider events; one open authoritative channel is enforced per tenant.',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'Channel changes persist the key from the billing provider event.',
   },
   {
     table: 'subscriptions',
-    mechanism: 'derived',
-    keyColumns: ['tenant_id', 'billing_account_id'],
-    note: 'Subscription state derives from billing provider events.',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'Subscription changes persist the key from the billing provider event.',
   },
   {
     table: 'entitlements',
-    mechanism: 'derived',
+    mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'key'],
-    note: 'Entitlement writes derive from their plan, subscription or grant; the exclusion constraint prevents overlapping effective periods.',
+    note: 'Entitlement writes are unique per tenant/key/effective period; the exclusion constraint rejects overlapping periods.',
   },
   {
     table: 'agent_manifests',
@@ -156,9 +155,9 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   },
   {
     table: 'review_run_agents',
-    mechanism: 'derived',
-    keyColumns: ['tenant_id', 'review_run_id', 'agent_manifest_id'],
-    note: 'Execution rows derive from the keyed review run and agent configuration.',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'Stage execution rows persist a key derived from the run and agent stage.',
   },
   {
     table: 'payment_provider_events',
@@ -258,15 +257,15 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   },
   {
     table: 'suppressions',
-    mechanism: 'append_only',
-    keyColumns: ['audit_event_id'],
-    note: 'Insert plus one-way revocation; the audit event identifies the originating action.',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'Suppression writes persist a key derived from the audit action; revocation stays one-way.',
   },
   {
     table: 'overrides',
-    mechanism: 'append_only',
-    keyColumns: ['audit_event_id'],
-    note: 'Append-only; the audit event identifies the originating action.',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'Override writes persist a key derived from the audit action and remain append-only.',
   },
   {
     table: 'workflow_templates',

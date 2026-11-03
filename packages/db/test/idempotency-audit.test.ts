@@ -1,87 +1,169 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runMigrations } from '../src/index.js';
 import { WRITE_PATH_AUDIT } from '../src/idempotency-audit.js';
 
+const connectionString = process.env['DATABASE_URL'];
+const hasDatabase = typeof connectionString === 'string' && connectionString.length > 0;
+const databaseTestsRequired = Boolean(process.env['DB_TESTS_REQUIRED']);
 const migrationsDirectory = fileURLToPath(new URL('../migrations', import.meta.url));
+const schema = `audit_${Math.random().toString(36).slice(2, 10)}`;
 
-function migratedTables(): Map<string, string> {
-  const tables = new Map<string, string>();
-  for (const file of readdirSync(migrationsDirectory)
-    .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name))
-    .sort()) {
-    const sql = readFileSync(join(migrationsDirectory, file), 'utf8');
-    for (const match of sql.matchAll(/CREATE TABLE\s+([a-z_]+)\s*\(([\s\S]*?)\n\);/g)) {
-      const table = match[1];
-      const body = match[2];
-      if (table !== undefined && body !== undefined) {
-        tables.set(table, body.replace(/\s+/g, ' '));
-      }
-    }
-  }
-  return tables;
-}
-
-function uniqueKeySets(ddl: string): string[][] {
-  const sets: string[][] = [];
-  for (const match of ddl.matchAll(
-    /(?:UNIQUE(?:\s+NULLS\s+NOT\s+DISTINCT)?|PRIMARY KEY)\s*\(([^)]*)\)/gi,
-  )) {
-    const columns = match[1];
-    if (columns !== undefined) {
-      sets.push(
-        columns
-          .split(',')
-          .map((column) => column.trim())
-          .filter((column) => column.length > 0),
-      );
-    }
-  }
-  return sets;
-}
-
-function keyIsUnique(
-  ddl: string,
-  keyColumns: readonly string[],
-  uniqueSets: readonly (readonly string[])[],
-): boolean {
-  const key = keyColumns.join('\u0000');
-  if (uniqueSets.some((set) => set.join('\u0000') === key)) {
-    return true;
-  }
-  return (
-    keyColumns.length === 1 && new RegExp(`\\b${keyColumns[0]}\\b[^,]*\\bUNIQUE\\b`, 'i').test(ddl)
+if (databaseTestsRequired && !hasDatabase) {
+  throw new Error(
+    'DB_TESTS_REQUIRED is set but DATABASE_URL is missing: idempotency audit must not be skipped',
   );
 }
 
-describe('idempotency audit', () => {
-  it('classifies every migrated table exactly once', () => {
-    const tables = migratedTables();
+let pool: Pool | undefined;
+
+function indexColumns(definition: string): string[] {
+  const match = /\(([^)]*)\)/.exec(definition);
+  if (match?.[1] === undefined) {
+    return [];
+  }
+  return match[1]
+    .split(',')
+    .map((column) => column.trim().replace(/\s+(?:ASC|DESC).*$/i, ''))
+    .filter((column) => column.length > 0);
+}
+
+function uniqueCovers(definition: string, keyColumns: readonly string[]): boolean {
+  const columns = indexColumns(definition);
+  return (
+    columns.length === keyColumns.length && keyColumns.every((column) => columns.includes(column))
+  );
+}
+
+function exclusionCovers(definition: string, keyColumns: readonly string[]): boolean {
+  return keyColumns.every((column) => new RegExp(`\\b${column}\\b`).test(definition));
+}
+
+function preventsMutation(definition: string): boolean {
+  return /BEFORE (?:UPDATE OR )?DELETE/i.test(definition);
+}
+
+describe.skipIf(!hasDatabase)('idempotency audit', () => {
+  beforeAll(async () => {
+    pool = new Pool({ connectionString });
+    await pool.query(`CREATE SCHEMA "${schema}"`);
+    await runMigrations(pool, { directory: migrationsDirectory, schema });
+  });
+
+  afterAll(async () => {
+    if (pool !== undefined) {
+      await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      await pool.end();
+    }
+  });
+
+  it('classifies every migrated table exactly once', async () => {
+    const result = await pool!.query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.tables
+        WHERE table_schema = $1
+          AND table_type = 'BASE TABLE'
+          AND table_name <> 'schema_migrations'`,
+      [schema],
+    );
+    const tables = result.rows.map((row) => row.table_name);
     const auditTables = WRITE_PATH_AUDIT.map((entry) => entry.table);
 
     expect(new Set(auditTables).size).toBe(auditTables.length);
-    expect([...auditTables].sort()).toEqual([...tables.keys()].sort());
+    expect([...auditTables].sort()).toEqual([...tables].sort());
   });
 
-  it('keeps keyed paths aligned with the migrated columns', () => {
-    const tables = migratedTables();
+  it('backs every claimed key and append-only path with the final schema', async () => {
+    const columns = await pool!.query<{ table_name: string; column_name: string }>(
+      `SELECT table_name, column_name FROM information_schema.columns
+        WHERE table_schema = $1`,
+      [schema],
+    );
+    const columnsByTable = new Map<string, Set<string>>();
+    for (const row of columns.rows) {
+      const tableColumns = columnsByTable.get(row.table_name) ?? new Set<string>();
+      tableColumns.add(row.column_name);
+      columnsByTable.set(row.table_name, tableColumns);
+    }
+
+    const unique = await pool!.query<{ table_name: string; definition: string }>(
+      `SELECT relation.relname AS table_name,
+              pg_get_indexdef(index_row.indexrelid) AS definition
+         FROM pg_index AS index_row
+         JOIN pg_class AS relation ON relation.oid = index_row.indrelid
+         JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+        WHERE namespace.nspname = $1 AND index_row.indisunique`,
+      [schema],
+    );
+    const uniqueByTable = new Map<string, string[]>();
+    for (const row of unique.rows) {
+      uniqueByTable.set(row.table_name, [
+        ...(uniqueByTable.get(row.table_name) ?? []),
+        row.definition,
+      ]);
+    }
+
+    const exclusions = await pool!.query<{ table_name: string; definition: string }>(
+      `SELECT relation.relname AS table_name,
+              pg_get_constraintdef(con.oid) AS definition
+         FROM pg_constraint AS con
+         JOIN pg_class AS relation ON relation.oid = con.conrelid
+         JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+        WHERE namespace.nspname = $1 AND con.contype = 'x'`,
+      [schema],
+    );
+    const exclusionsByTable = new Map<string, string[]>();
+    for (const row of exclusions.rows) {
+      exclusionsByTable.set(row.table_name, [
+        ...(exclusionsByTable.get(row.table_name) ?? []),
+        row.definition,
+      ]);
+    }
+
+    const triggers = await pool!.query<{ table_name: string; definition: string }>(
+      `SELECT relation.relname AS table_name,
+              pg_get_triggerdef(trg.oid) AS definition
+         FROM pg_trigger AS trg
+         JOIN pg_class AS relation ON relation.oid = trg.tgrelid
+         JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+        WHERE namespace.nspname = $1 AND NOT trg.tgisinternal`,
+      [schema],
+    );
+    const triggersByTable = new Map<string, string[]>();
+    for (const row of triggers.rows) {
+      triggersByTable.set(row.table_name, [
+        ...(triggersByTable.get(row.table_name) ?? []),
+        row.definition,
+      ]);
+    }
 
     for (const entry of WRITE_PATH_AUDIT) {
-      const ddl = tables.get(entry.table) ?? '';
-      expect(ddl, `${entry.table} must exist in a migration`).not.toBe('');
-
+      const tableColumns = columnsByTable.get(entry.table);
+      expect(tableColumns, `${entry.table} must exist in the final schema`).toBeDefined();
       for (const column of entry.keyColumns) {
-        expect(ddl, `${entry.table} must expose key column ${column}`).toMatch(
-          new RegExp(`\\b${column}\\b`),
-        );
+        expect(tableColumns?.has(column), `${entry.table} must expose ${column}`).toBe(true);
       }
 
-      if (entry.mechanism === 'idempotency_key' || entry.mechanism === 'natural_key') {
-        const uniqueSets = uniqueKeySets(ddl);
+      if (
+        entry.mechanism === 'idempotency_key' ||
+        entry.mechanism === 'natural_key' ||
+        entry.mechanism === 'singleton'
+      ) {
+        const uniqueDefinitions = uniqueByTable.get(entry.table) ?? [];
+        const exclusionDefinitions = exclusionsByTable.get(entry.table) ?? [];
         expect(
-          keyIsUnique(ddl, entry.keyColumns, uniqueSets),
-          `${entry.table} must have a unique constraint matching ${entry.keyColumns.join(', ')}`,
+          uniqueDefinitions.some((definition) => uniqueCovers(definition, entry.keyColumns)) ||
+            exclusionDefinitions.some((definition) =>
+              exclusionCovers(definition, entry.keyColumns),
+            ),
+          `${entry.table} must enforce a unique/exclusion key on ${entry.keyColumns.join(', ')}`,
+        ).toBe(true);
+      }
+
+      if (entry.mechanism === 'append_only') {
+        expect(
+          (triggersByTable.get(entry.table) ?? []).some(preventsMutation),
+          `${entry.table} must prevent update/delete`,
         ).toBe(true);
       }
     }
