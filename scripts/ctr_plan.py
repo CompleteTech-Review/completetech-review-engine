@@ -973,6 +973,16 @@ class GitHubClient:
         self._sleep = sleep
         self._request = request or self._urllib_request
 
+    def _headers(self) -> dict[str, str]:
+        """GitHub API headers; JSON bodies must declare their content type."""
+        return {
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {self.token}",
+            "Content-Type": "application/json",
+            "User-Agent": "ctr-plan-sync (interim readiness sync, #242)",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+
     def _urllib_request(self, method: str, url: str, payload: dict | None) -> Any:
         last_error: Exception | None = None
         for attempt in range(3):
@@ -981,12 +991,7 @@ class GitHubClient:
                 url,
                 data=body,
                 method=method,
-                headers={
-                    "Accept": "application/vnd.github+json",
-                    "Authorization": f"Bearer {self.token}",
-                    "User-Agent": "ctr-plan-sync (interim readiness sync, #242)",
-                    "X-GitHub-Api-Version": "2022-11-28",
-                },
+                headers=self._headers(),
             )
             try:
                 with urllib.request.urlopen(request, timeout=30) as response:

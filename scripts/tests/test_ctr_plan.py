@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from ctr_plan import load_manifest, validate_manifest  # noqa: E402
+from ctr_plan import GitHubClient, load_manifest, validate_manifest  # noqa: E402
 
 DATA = load_manifest(ROOT / "planning" / "manifest.yaml")
 
@@ -173,6 +173,15 @@ class CycleTests(unittest.TestCase):
         tasks[0]["blocked_by"] = [tasks[1]["key"]]
         tasks[1]["blocked_by"] = [tasks[0]["key"]]
         self.assertIn("blocked_by graph contains a cycle", joined(validate_manifest(data)))
+
+
+class GitHubClientHeaderTests(unittest.TestCase):
+    def test_json_headers_declare_content_type(self) -> None:
+        client = GitHubClient(token="test-token", org="CompleteTech-Review", repo="repo")
+        headers = client._headers()
+        self.assertEqual(headers["Content-Type"], "application/json")
+        self.assertEqual(headers["Accept"], "application/vnd.github+json")
+        self.assertIn("Authorization", headers)
 
 
 class CommandLineTests(unittest.TestCase):
