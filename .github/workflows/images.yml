@@ -76,9 +76,13 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # id-token + attestations sign the build provenance via actions/attest-build-provenance;
+    # packages: write grants the registry read access the action needs for GHCR subjects.
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -122,6 +126,12 @@ jobs:
           sbom: true
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/completetech-review/${{ matrix.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
 
       - name: Record digest
         env:
