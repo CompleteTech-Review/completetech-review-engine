@@ -8,7 +8,7 @@ export interface SanitizePublishedTextOptions {
 }
 
 const REDACTED = '[REDACTED]';
-const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
+const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [
     /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/gi,
     REDACTED,
@@ -22,10 +22,11 @@ const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
-  [
-    /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"\S*|'(?:[^'\\]|\\.)*'\S*|\S+)/gi,
-    `$1=${REDACTED}`,
-  ],
+];
+
+const ASSIGNMENT_PATTERN: readonly [RegExp, string] = [
+  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"\S*|'(?:[^'\\]|\\.)*'\S*|\S+)/gi,
+  `$1=${REDACTED}`,
 ];
 
 interface QuotedKeyRedaction {
@@ -44,11 +45,11 @@ function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
     };
 
   let result = text.replace(
-    /"([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}\]]*|'(?:[^'\\]|\\.)*'[^,\s}\]]*|[^,\s}\]]+)/gi,
+    /"([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
     replacer('"'),
   );
   result = result.replace(
-    /'([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}\]]*|'(?:[^'\\]|\\.)*'[^,\s}\]]*|[^,\s}\]]+)/gi,
+    /'([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'\s*([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
     replacer("'"),
   );
 
@@ -57,7 +58,7 @@ function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
     restore: (value) =>
       value.replace(
         /\uE000CTRQK(\d+)\uE001/g,
-        (_match, index: string) => saved[Number(index)] ?? '',
+        (_match, index: string) => saved[Number(index)] ?? _match,
       ),
   };
 }
@@ -71,6 +72,7 @@ function stripControlCharacters(text: string): string {
       (code >= 0x2060 && code <= 0x206f) ||
       (code >= 0x180b && code <= 0x180e) ||
       (code >= 0xfe00 && code <= 0xfe0f) ||
+      (code >= 0xe000 && code <= 0xf8ff) ||
       code === 0x034f ||
       code === 0x061c ||
       code === 0x200b ||
@@ -151,16 +153,17 @@ export function sanitizePublishedText(
   }
 
   const rawLimit = Math.min(Math.max(maxLength * 4, 1000), 200_000);
-  let text = sliceCodeUnits(input, rawLimit * 2);
+  let text = sliceCodeUnits(input, rawLimit * 2).replace(/\uE000CTRQK\d+\uE001/g, '');
   text = stripControlCharacters(text.replace(/\r\n?/g, '\n'));
   text = truncate(text, rawLimit);
 
-  const quoted = redactQuotedKeyAssignments(text);
-  text = quoted.text;
-
-  for (const [pattern, replacement] of SECRET_PATTERNS) {
+  for (const [pattern, replacement] of PRE_PATTERNS) {
     text = text.replace(pattern, replacement);
   }
+
+  const quoted = redactQuotedKeyAssignments(text);
+  text = quoted.text;
+  text = text.replace(ASSIGNMENT_PATTERN[0], ASSIGNMENT_PATTERN[1]);
   text = quoted.restore(text);
 
   text = text.replace(/\b(?:https?:\/\/|www\.)[^\s<>()]+/gi, '[link removed]');

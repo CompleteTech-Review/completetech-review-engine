@@ -156,6 +156,36 @@ describe('published text sanitizer', () => {
     expect(nonString).toContain('REDACTED');
   });
 
+  it('pre-redacts multi-token values after quoted keys', () => {
+    const pem = sanitizePublishedText(
+      '"password": -----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----',
+    );
+    expect(pem).not.toContain('MIIE');
+    expect(pem).not.toContain('PRIVATE KEY');
+    expect(pem).toContain('REDACTED');
+
+    const bearer = sanitizePublishedText('"password": Bearer abc123');
+    expect(bearer).not.toContain('abc123');
+    expect(bearer).toContain('REDACTED');
+
+    const pgp = sanitizePublishedText(
+      '"password": -----BEGIN PGP PRIVATE KEY BLOCK-----\nsecret\n' +
+        '-----END PGP PRIVATE KEY BLOCK-----',
+    );
+    expect(pgp).not.toContain('secret');
+    expect(pgp).toContain('REDACTED');
+  });
+
+  it('does not allow placeholder injection to split keywords', () => {
+    const result = sanitizePublishedText('pass\uE000CTRQK999\uE001word=hunter2');
+    expect(result).not.toContain('hunter2');
+    expect(result).not.toContain('CTRQK');
+
+    const literal = sanitizePublishedText('safe \uE000CTRQK0\uE001 text');
+    expect(literal).not.toContain('\uE000');
+    expect(literal).not.toContain('CTRQK');
+  });
+
   it('redacts assignment strings inside quotes', () => {
     for (const input of [
       '"password=hunter2"',
