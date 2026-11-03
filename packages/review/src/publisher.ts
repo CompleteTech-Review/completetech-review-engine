@@ -273,12 +273,16 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
   const blockerSuffix = blockingFindingPresent ? '; blocking findings present' : '';
   const decisionSummary =
     completion === 'incomplete'
-      ? `Incomplete run; required work is missing or skipped${blockerSuffix}`
+      ? `Incomplete run; required work is missing, skipped, or inconsistent${blockerSuffix}`
       : completion === 'failed'
         ? `Failed run; required work did not complete${blockerSuffix}`
-        : result.decision.blocking
-          ? `${result.findings.length} finding(s); blocking decision`
-          : 'No blocking findings';
+        : result.workflowState.state === 'human_review'
+          ? `Human review required${blockerSuffix}`
+          : result.workflowState.state === 'disputed'
+            ? `Disputed; human decision required${blockerSuffix}`
+            : result.decision.blocking
+              ? `${result.findings.length} finding(s); blocking decision`
+              : 'No blocking findings';
   const failOpenOverride =
     mapping.effectiveFailureMode === 'fail_open' &&
     !mapping.blocking &&

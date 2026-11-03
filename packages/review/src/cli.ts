@@ -46,7 +46,7 @@ export async function runCli(
     headSha: result.headSha,
     execution: result.execution.status,
     decision: result.decision.blocking ? 'blocking' : 'non-blocking',
-    mergeBlocking: result.decision.blocking,
+    mergeBlocking: payload.summary.blocking,
     outcome: result.decision.outcome,
     workflowState: payload.summary.workflowState,
     completion: payload.summary.completion,
