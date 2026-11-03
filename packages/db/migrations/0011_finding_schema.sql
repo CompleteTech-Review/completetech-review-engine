@@ -15,14 +15,18 @@ ALTER TABLE review_runs
   ADD CONSTRAINT review_runs_id_head_sha_tenant_key UNIQUE (id, head_sha, tenant_id);
 
 ALTER TABLE review_run_agents
-  ADD CONSTRAINT review_run_agents_id_manifest_tenant_key
-  UNIQUE (id, agent_manifest_id, tenant_id);
+  ADD CONSTRAINT review_run_agents_id_run_manifest_tenant_key
+  UNIQUE (id, review_run_id, agent_manifest_id, tenant_id);
+
+ALTER TABLE model_invocations
+  ADD CONSTRAINT model_invocations_id_run_tenant_key UNIQUE (id, review_run_id, tenant_id);
 
 CREATE TABLE findings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE RESTRICT,
   review_run_id uuid NOT NULL,
-  agent_manifest_id uuid NOT NULL REFERENCES agent_manifests (id) ON DELETE RESTRICT,
+  review_run_agent_id uuid NOT NULL,
+  agent_manifest_id uuid NOT NULL,
   fingerprint text NOT NULL CHECK (length(fingerprint) > 0),
   title text NOT NULL CHECK (length(title) > 0 AND length(title) <= 200),
   body text NOT NULL CHECK (length(body) > 0),
@@ -49,6 +53,9 @@ CREATE TABLE findings (
   UNIQUE (tenant_id, review_run_id, fingerprint),
   UNIQUE (id, tenant_id),
   UNIQUE (id, review_run_id, tenant_id),
+  FOREIGN KEY (review_run_agent_id, review_run_id, agent_manifest_id, tenant_id)
+    REFERENCES review_run_agents (id, review_run_id, agent_manifest_id, tenant_id)
+    ON DELETE RESTRICT,
   FOREIGN KEY (review_run_id, head_sha, tenant_id)
     REFERENCES review_runs (id, head_sha, tenant_id) ON DELETE RESTRICT
 );
@@ -86,8 +93,9 @@ CREATE TABLE finding_votes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE RESTRICT,
   finding_id uuid NOT NULL,
+  review_run_id uuid NOT NULL,
   review_run_agent_id uuid NOT NULL,
-  agent_manifest_id uuid NOT NULL REFERENCES agent_manifests (id) ON DELETE RESTRICT,
+  agent_manifest_id uuid NOT NULL,
   model_invocation_id uuid,
   idempotency_key text NOT NULL CHECK (length(idempotency_key) > 0),
   vote text NOT NULL CHECK (vote IN ('agree', 'disagree', 'abstain')),
@@ -107,13 +115,15 @@ CREATE TABLE finding_votes (
   details jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, finding_id, idempotency_key),
+  UNIQUE (tenant_id, finding_id, review_run_agent_id),
   UNIQUE (id, tenant_id),
-  FOREIGN KEY (finding_id, tenant_id)
-    REFERENCES findings (id, tenant_id) ON DELETE RESTRICT,
-  FOREIGN KEY (review_run_agent_id, agent_manifest_id, tenant_id)
-    REFERENCES review_run_agents (id, agent_manifest_id, tenant_id) ON DELETE RESTRICT,
-  FOREIGN KEY (model_invocation_id, tenant_id)
-    REFERENCES model_invocations (id, tenant_id) ON DELETE RESTRICT
+  FOREIGN KEY (finding_id, review_run_id, tenant_id)
+    REFERENCES findings (id, review_run_id, tenant_id) ON DELETE RESTRICT,
+  FOREIGN KEY (review_run_agent_id, review_run_id, agent_manifest_id, tenant_id)
+    REFERENCES review_run_agents (id, review_run_id, agent_manifest_id, tenant_id)
+    ON DELETE RESTRICT,
+  FOREIGN KEY (model_invocation_id, review_run_id, tenant_id)
+    REFERENCES model_invocations (id, review_run_id, tenant_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE resolution_events (
@@ -200,6 +210,7 @@ BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
      OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
      OR NEW.review_run_id IS DISTINCT FROM OLD.review_run_id
+     OR NEW.review_run_agent_id IS DISTINCT FROM OLD.review_run_agent_id
      OR NEW.agent_manifest_id IS DISTINCT FROM OLD.agent_manifest_id
      OR NEW.fingerprint IS DISTINCT FROM OLD.fingerprint
      OR NEW.file_path IS DISTINCT FROM OLD.file_path
@@ -427,7 +438,10 @@ BEGIN
        SELECT 1 FROM %I.findings WHERE agent_manifest_id = $1
        UNION ALL
        SELECT 1 FROM %I.finding_votes WHERE agent_manifest_id = $1
+       UNION ALL
+       SELECT 1 FROM %I.model_invocations WHERE agent_manifest_id = $1
      )',
+    TG_TABLE_SCHEMA,
     TG_TABLE_SCHEMA,
     TG_TABLE_SCHEMA,
     TG_TABLE_SCHEMA,
@@ -467,3 +481,12 @@ CREATE INDEX resolution_events_tenant_finding_idx
   ON resolution_events (tenant_id, finding_id, occurred_at);
 CREATE INDEX consensus_decisions_tenant_finding_idx
   ON consensus_decisions (tenant_id, finding_id, revision);
+-- The manifest immutability trigger probes these tables by agent_manifest_id.
+CREATE INDEX agent_configurations_agent_manifest_idx
+  ON agent_configurations (agent_manifest_id);
+CREATE INDEX review_run_agents_agent_manifest_idx
+  ON review_run_agents (agent_manifest_id);
+CREATE INDEX fusion_group_members_agent_manifest_idx
+  ON fusion_group_members (agent_manifest_id);
+CREATE INDEX model_invocations_agent_manifest_idx
+  ON model_invocations (agent_manifest_id);

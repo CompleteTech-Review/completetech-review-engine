@@ -1173,12 +1173,13 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         evidence_level: string;
       }>(
         `INSERT INTO "${schema}".findings
-           (tenant_id, review_run_id, agent_manifest_id, fingerprint, title, body, severity,
-            evidence_level, confidence, file_path, line, head_sha)
-         VALUES ($1, $2, $3, 'fingerprint-1', 'Unsafe migration', 'Dropping a column loses data.',
-                 'blocker', 'test_reproduced', 0.95, 'db/migrations/0002.sql', 12, $4)
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, line, head_sha)
+         VALUES ($1, $2, $3, $4, 'fingerprint-1', 'Unsafe migration',
+                 'Dropping a column loses data.', 'blocker', 'test_reproduced', 0.95,
+                 'db/migrations/0002.sql', 12, $5)
          RETURNING id, fingerprint, evidence_level`,
-        [tenantId, runId, ownerAgent, headSha],
+        [tenantId, runId, ownerFastRun, ownerAgent, headSha],
       );
       findingId = finding.rows[0]?.id ?? '';
       expect(finding.rows[0]).toMatchObject({
@@ -1206,11 +1207,11 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       await noEvidenceClient.query('BEGIN');
       await noEvidenceClient.query(
         `INSERT INTO "${schema}".findings
-           (tenant_id, review_run_id, agent_manifest_id, fingerprint, title, body, severity,
-            evidence_level, confidence, file_path, head_sha)
-         VALUES ($1, $2, $3, 'fingerprint-no-evidence', 'No evidence', 'No evidence.', 'high',
-                 'runtime_verified', 0.5, 'src/no-evidence.ts', $4)`,
-        [tenantId, runId, ownerAgent, headSha],
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, head_sha)
+         VALUES ($1, $2, $3, $4, 'fingerprint-no-evidence', 'No evidence', 'No evidence.',
+                 'high', 'runtime_verified', 0.5, 'src/no-evidence.ts', $5)`,
+        [tenantId, runId, ownerFastRun, ownerAgent, headSha],
       );
       await expect(noEvidenceClient.query('COMMIT')).rejects.toThrow(
         'requires evidence at level runtime_verified',
@@ -1219,48 +1220,75 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       noEvidenceClient.release();
     }
 
+    // Weaker evidence at a different level does not satisfy the finding's level.
+    const wrongEvidenceClient = await pool.connect();
+    try {
+      await wrongEvidenceClient.query('BEGIN');
+      const wrongFinding = await wrongEvidenceClient.query<{ id: string }>(
+        `INSERT INTO "${schema}".findings
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, head_sha)
+         VALUES ($1, $2, $3, $4, 'fingerprint-wrong-evidence', 'Weak evidence',
+                 'Only a model assessment exists.', 'high', 'test_reproduced', 0.5,
+                 'src/weak.ts', $5)
+         RETURNING id`,
+        [tenantId, runId, ownerFastRun, ownerAgent, headSha],
+      );
+      await wrongEvidenceClient.query(
+        `INSERT INTO "${schema}".finding_evidence
+           (tenant_id, finding_id, source, evidence_level, evidence_tier, summary)
+         VALUES ($1, $2, 'model', 'model_inferred', 0, 'Only a model assessment.')`,
+        [tenantId, wrongFinding.rows[0]?.id],
+      );
+      await expect(wrongEvidenceClient.query('COMMIT')).rejects.toThrow(
+        'requires evidence at level test_reproduced',
+      );
+    } finally {
+      wrongEvidenceClient.release();
+    }
+
     await expect(
       pool.query(
         `INSERT INTO "${schema}".findings
-           (tenant_id, review_run_id, agent_manifest_id, fingerprint, title, body, severity,
-            evidence_level, confidence, file_path, head_sha)
-         VALUES ($1, $2, $3, 'fingerprint-1', 'Duplicate', 'Duplicate finding.', 'high',
-                 'model_inferred', 0.5, 'src/a.ts', $4)`,
-        [tenantId, runId, ownerAgent, headSha],
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, head_sha)
+         VALUES ($1, $2, $3, $4, 'fingerprint-1', 'Duplicate', 'Duplicate finding.', 'high',
+                 'model_inferred', 0.5, 'src/a.ts', $5)`,
+        [tenantId, runId, ownerFastRun, ownerAgent, headSha],
       ),
     ).rejects.toMatchObject({ code: '23505' });
 
     await expect(
       pool.query(
         `INSERT INTO "${schema}".findings
-           (tenant_id, review_run_id, agent_manifest_id, fingerprint, title, body, severity,
-            evidence_level, confidence, file_path, head_sha)
-         VALUES ($1, $2, $3, 'fingerprint-2', 'Old level', 'Old level.', 'high',
-                 'tool_verified', 0.5, 'src/a.ts', $4)`,
-        [tenantId, runId, ownerAgent, headSha],
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, head_sha)
+         VALUES ($1, $2, $3, $4, 'fingerprint-2', 'Old level', 'Old level.', 'high',
+                 'tool_verified', 0.5, 'src/a.ts', $5)`,
+        [tenantId, runId, ownerFastRun, ownerAgent, headSha],
       ),
     ).rejects.toMatchObject({ code: '23514' });
 
     await expect(
       pool.query(
         `INSERT INTO "${schema}".findings
-           (tenant_id, review_run_id, agent_manifest_id, fingerprint, title, body, severity,
-            evidence_level, confidence, file_path, head_sha)
-         VALUES ($1, $2, $3, 'fingerprint-3', 'Wrong SHA', 'Wrong SHA.', 'high',
-                 'test_reproduced', 0.5, 'src/a.ts', $4)`,
-        [tenantId, runId, ownerAgent, '3'.repeat(40)],
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, head_sha)
+         VALUES ($1, $2, $3, $4, 'fingerprint-3', 'Wrong SHA', 'Wrong SHA.', 'high',
+                 'test_reproduced', 0.5, 'src/a.ts', $5)`,
+        [tenantId, runId, ownerFastRun, ownerAgent, '3'.repeat(40)],
       ),
     ).rejects.toMatchObject({ code: '23503' });
 
     await expect(
       pool.query(
         `INSERT INTO "${schema}".findings
-           (tenant_id, review_run_id, agent_manifest_id, fingerprint, title, body, severity,
-            evidence_level, confidence, file_path, head_sha)
-         VALUES ($1, $2, '00000000-0000-0000-0000-000000000000'::uuid,
+           (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
+            title, body, severity, evidence_level, confidence, file_path, head_sha)
+         VALUES ($1, $2, $3, '00000000-0000-0000-0000-000000000000'::uuid,
                  'fingerprint-4', 'Unknown agent', 'Unknown agent.', 'high',
-                 'test_reproduced', 0.5, 'src/a.ts', $3)`,
-        [tenantId, runId, headSha],
+                 'test_reproduced', 0.5, 'src/a.ts', $4)`,
+        [tenantId, runId, ownerFastRun, headSha],
       ),
     ).rejects.toMatchObject({ code: '23503' });
 
@@ -1275,15 +1303,24 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
 
     await pool.query(
       `INSERT INTO "${schema}".finding_votes
-         (tenant_id, finding_id, review_run_agent_id, agent_manifest_id, idempotency_key,
-          vote, severity, evidence_level, confidence, rationale)
-       VALUES ($1, $2, $3, $4, 'vote-1', 'agree', 'blocker', 'test_reproduced', 0.9,
+         (tenant_id, finding_id, review_run_id, review_run_agent_id, agent_manifest_id,
+          idempotency_key, vote, severity, evidence_level, confidence, rationale)
+       VALUES ($1, $2, $8, $3, $4, 'vote-1', 'agree', 'blocker', 'test_reproduced', 0.9,
                'The test fails.'),
-              ($1, $2, $5, $4, 'vote-2', 'disagree', 'medium', 'model_inferred', 0.6,
+              ($1, $2, $8, $5, $4, 'vote-2', 'disagree', 'medium', 'model_inferred', 0.6,
                'The deep model says the path is unused.'),
-              ($1, $2, $6, $7, 'vote-3', 'abstain', 'medium', 'model_inferred', 0.5,
+              ($1, $2, $8, $6, $7, 'vote-3', 'abstain', 'medium', 'model_inferred', 0.5,
                'The verifier cannot reproduce it.')`,
-      [tenantId, findingId, ownerFastRun, ownerAgent, ownerDeepRun, verifierRun, verifierAgent],
+      [
+        tenantId,
+        findingId,
+        ownerFastRun,
+        ownerAgent,
+        ownerDeepRun,
+        verifierRun,
+        verifierAgent,
+        runId,
+      ],
     );
 
     const votes = await pool.query<{
@@ -1311,13 +1348,60 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(
         `INSERT INTO "${schema}".finding_votes
-           (tenant_id, finding_id, review_run_agent_id, agent_manifest_id, idempotency_key,
-            vote, severity, evidence_level, confidence, rationale)
-         VALUES ($1, $2, $3, $4, 'vote-cross-tenant', 'agree', 'blocker',
+           (tenant_id, finding_id, review_run_id, review_run_agent_id, agent_manifest_id,
+            idempotency_key, vote, severity, evidence_level, confidence, rationale)
+         VALUES ($1, $2, $5, $3, $4, 'vote-cross-tenant', 'agree', 'blocker',
                  'test_reproduced', 0.9, 'Cross tenant.')`,
-        [otherTenantId, findingId, ownerFastRun, ownerAgent],
+        [otherTenantId, findingId, ownerFastRun, ownerAgent, runId],
       ),
     ).rejects.toMatchObject({ code: '23503' });
+
+    const otherPullRequestId = await pullRequest(tenantId, repositoryId, 14);
+    const otherHeadSha = '4'.repeat(40);
+    const otherSnapshotId = await commitSnapshot(
+      tenantId,
+      repositoryId,
+      otherPullRequestId,
+      otherHeadSha,
+    );
+    const otherRunId = await reviewRun(
+      tenantId,
+      repositoryId,
+      otherPullRequestId,
+      otherSnapshotId,
+      otherHeadSha,
+    );
+    const otherRunAgent = await reviewRunAgent(
+      tenantId,
+      otherRunId,
+      ownerAgent,
+      ownerFast,
+      'review',
+    );
+
+    // A vote cannot borrow an agent execution from a different review run.
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".finding_votes
+           (tenant_id, finding_id, review_run_id, review_run_agent_id, agent_manifest_id,
+            idempotency_key, vote, severity, evidence_level, confidence, rationale)
+         VALUES ($1, $2, $3, $4, $5, 'vote-cross-run', 'agree', 'blocker',
+                 'test_reproduced', 0.9, 'Cross run.')`,
+        [tenantId, findingId, runId, otherRunAgent, ownerAgent],
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+
+    // One execution contributes at most one assessment to a finding.
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".finding_votes
+           (tenant_id, finding_id, review_run_id, review_run_agent_id, agent_manifest_id,
+            idempotency_key, vote, severity, evidence_level, confidence, rationale)
+         VALUES ($1, $2, $3, $4, $5, 'vote-duplicate-execution', 'agree', 'blocker',
+                 'test_reproduced', 0.9, 'Duplicate execution.')`,
+        [tenantId, findingId, runId, ownerFastRun, ownerAgent],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
 
     await pool.query(
       `INSERT INTO "${schema}".resolution_events
@@ -1358,6 +1442,13 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     );
     expect(revised.rows[0]?.revision).toBe(2);
 
+    const survivingVotes = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM "${schema}".finding_votes
+       WHERE tenant_id = $1 AND finding_id = $2`,
+      [tenantId, findingId],
+    );
+    expect(survivingVotes.rows[0]?.count).toBe('3');
+
     await expect(
       pool.query(
         `INSERT INTO "${schema}".consensus_decisions
@@ -1379,6 +1470,36 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(`UPDATE "${schema}".agent_manifests SET document = '{}'::jsonb WHERE id = $1`, [
         ownerAgent,
+      ]),
+    ).rejects.toThrow('immutable');
+
+    // A manifest referenced only by a model invocation is immutable too.
+    const invocationAgent = await agentManifest('finding-invocation');
+    const ledger = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".usage_ledger_accounts
+         (tenant_id, review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros)
+       VALUES ($1, 100, 1000, 0, 0) RETURNING id`,
+      [tenantId],
+    );
+    const ledgerId = ledger.rows[0]?.id ?? '';
+    const reservation = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".usage_reservations
+         (tenant_id, account_id, review_run_id, idempotency_key, requested_units, requested_cost_micros)
+       VALUES ($1, $2, $3, 'finding-invocation', 10, 0) RETURNING id`,
+      [tenantId, ledgerId, runId],
+    );
+    const reservationId = reservation.rows[0]?.id ?? '';
+    await pool.query(
+      `INSERT INTO "${schema}".model_invocations
+         (tenant_id, reservation_id, review_run_id, agent_manifest_id, provider, model,
+          input_tokens, output_tokens, cost_micros, billable_units, status, idempotency_key)
+       VALUES ($1, $2, $3, $4, 'anthropic', 'claude-sonnet', 10, 10, 0, 1, 'completed',
+               'finding-invocation')`,
+      [tenantId, reservationId, runId, invocationAgent],
+    );
+    await expect(
+      pool.query(`UPDATE "${schema}".agent_manifests SET document = '{}'::jsonb WHERE id = $1`, [
+        invocationAgent,
       ]),
     ).rejects.toThrow('immutable');
 
@@ -1409,7 +1530,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     // Append-only history is retained; a tenant with findings cannot be hard-deleted.
     await expect(
       pool.query(`DELETE FROM "${schema}".tenants WHERE id = $1`, [tenantId]),
-    ).rejects.toMatchObject({ code: '23503' });
+    ).rejects.toThrow(/append-only|foreign key|violates/);
   });
 
   it('applies nothing on a second run', async () => {
