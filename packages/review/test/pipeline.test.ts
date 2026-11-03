@@ -128,6 +128,73 @@ describe('mock review pipeline', () => {
     await expect(runMockReview({ ...input(), mandatoryTool: [] } as never)).rejects.toThrow();
   });
 
+  it('reports changes_requested when a blocking finding exists', async () => {
+    const result = await runMockReview(input());
+    expect(result.workflowState.state).toBe('changes_requested');
+    expect(result.workflowState.blocking).toBe(true);
+  });
+
+  it('reports approved_with_notes for a model-inferred-only run', async () => {
+    const result = await runMockReview(
+      input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
+    );
+    expect(result.workflowState.state).toBe('approved_with_notes');
+    expect(result.workflowState.blocking).toBe(false);
+  });
+
+  it('reports approved for a clean review with no findings', async () => {
+    const result = await runMockReview(
+      input({ files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }] }),
+    );
+    expect(result.findings).toHaveLength(0);
+    expect(result.workflowState.state).toBe('approved');
+    expect(result.workflowState.blocking).toBe(false);
+  });
+
+  it('reports disputed when model votes disagree', async () => {
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const baseline = await runMockReview(input({ files }));
+    const findingId = baseline.findings[0]?.id ?? '';
+    const result = await runMockReview(
+      input({ files, votes: [{ agentId: 'verifier', findingId, vote: 'disagree' }] }),
+    );
+    expect(result.workflowState.state).toBe('disputed');
+    expect(result.workflowState.requiresHuman).toBe(true);
+  });
+
+  it('reports incomplete when a required specialist is missing', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        specialists: [{ agentId: 'security', status: 'missing' }],
+      }),
+    );
+    expect(result.workflowState.state).toBe('incomplete');
+    expect(result.workflowState.blocking).toBe(true);
+  });
+
+  it('reports failed when a required specialist failed', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        specialists: [{ agentId: 'security', status: 'failed' }],
+      }),
+    );
+    expect(result.workflowState.state).toBe('failed');
+    expect(result.workflowState.blocking).toBe(true);
+  });
+
+  it('reports human_review when requested', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        humanReviewRequested: true,
+      }),
+    );
+    expect(result.workflowState.state).toBe('human_review');
+    expect(result.workflowState.requiresHuman).toBe(true);
+  });
+
   it('rejects a malformed head SHA', async () => {
     await expect(runMockReview(input({ headSha: 'main' }))).rejects.toThrow('headSha');
   });

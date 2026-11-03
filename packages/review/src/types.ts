@@ -5,6 +5,8 @@ import type {
   ModelVote,
   PolicyLayer,
   ResolvedPolicy,
+  SpecialistResultInput,
+  WorkflowStateDecision,
 } from '@ctr/core';
 
 export interface ReviewFile {
@@ -21,6 +23,8 @@ export interface ReviewInput {
   readonly policyLayers?: readonly PolicyLayer[];
   readonly mandatoryTools?: readonly MandatoryToolInput[];
   readonly votes?: readonly ModelVote[];
+  readonly specialists?: readonly SpecialistResultInput[];
+  readonly humanReviewRequested?: boolean;
 }
 
 export interface FindingEvaluation {
@@ -56,4 +60,5 @@ export interface MockReviewResult {
     readonly mandatoryTools: AgentDecision['mandatoryTools'];
     readonly voteSummary: AgentDecision['voteSummary'];
   };
+  readonly workflowState: WorkflowStateDecision;
 }
