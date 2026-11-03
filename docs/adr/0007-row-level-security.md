@@ -51,22 +51,28 @@ Rules:
    installations and repositories — the seven-table tenancy core; `tenants` is the
    root and gets no policy. From 0002–0006: policy_versions,
    repository_config_snapshots, webhook_deliveries, delivery_reconciliations,
-   pull_requests, commit_snapshots, review_runs and its children, billing_accounts,
+   pull_requests, commit_snapshots, review_runs, billing_accounts,
    billing_channels, subscriptions, entitlements, payment_provider_events,
    reconciliation_records, agent_configurations, fusion_groups, fusion_group_members
    and review_run_agents — all tables carrying `tenant_id`, maintained additively by
    a conformance test.
 2. Each request sets `SET LOCAL app.tenant_id = '<tenant uuid>'` at transaction
-   start; session-level `SET` is forbidden. An unset GUC fails the comparison, so an
-   unscooped query returns no rows: fail closed.
-3. `payment_provider_events` and `reconciliation_records` allow a NULL `tenant_id`;
-   such rows never satisfy the policy and are written and drained only by the
-   platform ingestion role, which the tenant policy does not bind.
+   start; session-level `SET` is forbidden. A request path that forgets `SET LOCAL`
+   fails closed **loudly**: the query raises
+   `unrecognized configuration parameter "app.tenant_id"` (user-visible error), never
+   silently returns another tenant's rows.
+3. Policies carry an explicit `TO ctr_app` clause, so they bind only the application
+   role; the platform ingestion role is a separate role outside tenant RLS by design.
+   It writes and drains the NULL-`tenant_id` rows of `payment_provider_events` and
+   `reconciliation_records`, which never satisfy a tenant policy. The ingestion role
+   bypasses tenant policies by construction and must be separately audited and
+   least-privileged.
 4. Migrations run as the schema-owner role without `FORCE ROW LEVEL SECURITY`, so the
-   owner sees all rows; the application role is separate, least-privilege, owns no
-   tables and cannot bypass RLS.
+   owner sees all rows; `ctr_app` is least-privileged, owns no tables and cannot
+   bypass RLS.
 5. Pooling must be transaction-mode; a session-mode pool must `DISCARD ALL` before
-   reuse.
+   reuse, so a stale tenant GUC cannot turn the loud failure of rule 2 into
+   wrong-tenant filtering.
 
 This decision is **Proposed** and does not authorize an enablement migration until the
 owner accepts it (#925).
@@ -76,8 +82,13 @@ owner accepts it (#925).
 - **Positive:** isolation becomes a database guarantee stacked beneath the FK
   invariants and application filters; one application bug no longer leaks.
 - **Negative:** every new table needs a policy (CI-enforced); every code path must set
-  the GUC, and a forgotten one fails silently as an empty result set; pooling is
-  constrained to transaction mode; small query-planning overhead.
+  the GUC, and a forgotten one fails closed **loudly** — the query raises
+  `unrecognized configuration parameter "app.tenant_id"` (user-visible error), never
+  silently returns another tenant's rows. Deployments that prefer silent-empty behavior
+  may adopt the two-argument form `current_setting('app.tenant_id', true)`, which
+  requires the policy conformance test to assert empty results and code paths to
+  handle silent failures. Pooling is constrained to transaction mode; policy checks
+  add small query-planning overhead.
 - **Follow-ups:** add the policy conformance test; land the enablement migration only
   after owner acceptance; document the pooler configuration.
 - **Reversibility:** per-table `NO ROW LEVEL SECURITY` is instant but is a security
