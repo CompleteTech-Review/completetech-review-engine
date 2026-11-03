@@ -1,6 +1,7 @@
 import type {
   AgentDecision,
   Finding,
+  FindingLifecycle,
   MandatoryToolInput,
   ModelVote,
   PolicyLayer,
@@ -16,6 +17,24 @@ export interface ReviewFile {
   readonly content: string;
 }
 
+export interface ReviewFeedbackSignal {
+  readonly findingId: string;
+  readonly signal: 'resolve' | 'dismiss' | 'reopen';
+  readonly actorType: 'agent' | 'user' | 'system' | 'github_app';
+  readonly actorId: string;
+  readonly reason?: string;
+  readonly occurredAt?: string;
+}
+
+export interface ReviewConsensusSignal {
+  readonly findingId: string;
+  readonly outcome: 'accepted' | 'rejected' | 'inconclusive';
+  readonly actorType: 'agent' | 'user' | 'system' | 'github_app';
+  readonly actorId: string;
+  readonly reason?: string;
+  readonly occurredAt?: string;
+}
+
 export interface ReviewInput {
   readonly tenantId: string;
   readonly repository: string;
@@ -29,6 +48,8 @@ export interface ReviewInput {
   readonly humanReviewRequested?: boolean;
   readonly failureMode?: ReviewFailureMode;
   readonly reviewEventPolicy?: ReviewEventPolicy;
+  readonly consensusSignals?: readonly ReviewConsensusSignal[];
+  readonly feedbackSignals?: readonly ReviewFeedbackSignal[];
 }
 
 export interface FindingEvaluation {
@@ -64,6 +85,7 @@ export interface MockReviewResult {
     readonly mandatoryTools: AgentDecision['mandatoryTools'];
     readonly voteSummary: AgentDecision['voteSummary'];
   };
+  readonly lifecycles: readonly FindingLifecycle[];
   readonly workflowState: WorkflowStateDecision;
   readonly failureMode: ReviewFailureMode;
   readonly reviewEventPolicy: ReviewEventPolicy;

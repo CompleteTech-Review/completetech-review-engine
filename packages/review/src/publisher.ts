@@ -1,11 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { mapWorkflowStateToCheck } from '@ctr/core';
+import { applyPublicationSignal, mapWorkflowStateToCheck } from '@ctr/core';
 import type {
   AgentDecision,
   CheckConclusion,
   EffectiveFailureMode,
   Finding,
+  ResolutionEvent,
   ResolvedPolicy,
   ReviewEvent,
   ReviewEventPolicy,
@@ -76,6 +77,7 @@ export interface DryRunPayload {
   readonly failureMode: ReviewFailureMode;
   readonly effectiveFailureMode: EffectiveFailureMode;
   readonly summary: ConsolidatedReviewSummary;
+  readonly lifecycleEvents: readonly ResolutionEvent[];
   readonly review: {
     readonly event: ReviewEvent;
     readonly commit_id: string;
@@ -272,6 +274,18 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     failureMode: mapping.requestedFailureMode,
     effectiveFailureMode: mapping.effectiveFailureMode,
   };
+  const lifecycleEvents = result.lifecycles.flatMap((lifecycle) => {
+    if (lifecycle.state !== 'confirmed') {
+      return [];
+    }
+    const published = applyPublicationSignal(lifecycle, {
+      published: true,
+      actorType: 'github_app',
+      actorId: 'ctr-app',
+      reason: 'Review payload prepared for publication.',
+    });
+    return published.events.slice(lifecycle.events.length);
+  });
 
   return {
     dryRun: true,
@@ -285,6 +299,7 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     failureMode: mapping.requestedFailureMode,
     effectiveFailureMode: mapping.effectiveFailureMode,
     summary,
+    lifecycleEvents,
     review: {
       event: reviewEvent,
       commit_id: result.headSha,
