@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export { loadEnvFile } from './load-env.js';
+
 const booleanFromString = z
   .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
   .transform((value) => value === true || value === 'true' || value === '1');
@@ -35,7 +37,12 @@ export class ConfigError extends Error {
 }
 
 export function parseConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {
-  const result = RuntimeConfigSchema.safeParse(env);
+  // A copied .env has blank placeholders for optional secrets. Treat blank as
+  // unset instead of failing validation on an empty string.
+  const defined = Object.fromEntries(
+    Object.entries(env).filter(([, value]) => value !== undefined && value !== ''),
+  );
+  const result = RuntimeConfigSchema.safeParse(defined);
   if (!result.success) {
     const issues = result.error.issues
       .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)

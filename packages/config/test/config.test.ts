@@ -26,6 +26,19 @@ describe('parseConfig', () => {
     expect(() => parseConfig({ GITHUB_WEBHOOK_SECRET: 'short' })).toThrow(ConfigError);
   });
 
+  it('treats blank optional values as unset', () => {
+    const config = parseConfig({
+      GITHUB_APP_ID: '',
+      GITHUB_PRIVATE_KEY: '',
+      GITHUB_WEBHOOK_SECRET: '',
+      DATABASE_URL: '',
+    });
+    expect(config.GITHUB_APP_ID).toBeUndefined();
+    expect(config.GITHUB_PRIVATE_KEY).toBeUndefined();
+    expect(config.GITHUB_WEBHOOK_SECRET).toBeUndefined();
+    expect(config.DATABASE_URL).toBeUndefined();
+  });
+
   it('never exposes secrets through the redacted view', () => {
     const config = parseConfig({
       GITHUB_PRIVATE_KEY: 'super-secret-key',

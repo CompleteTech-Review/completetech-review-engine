@@ -12,6 +12,11 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "dev:infra": "docker compose up -d",
+    "dev:infra:down": "docker compose down",
+    "dev:infra:reset": "docker compose down -v",
+    "seed": "bash scripts/dev/seed.sh",
+    "seed:check": "bash scripts/dev/check.sh",
     "build": "turbo run build",
     "test": "turbo run test",
     "lint": "turbo run lint",

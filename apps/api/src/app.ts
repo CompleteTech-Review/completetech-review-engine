@@ -38,7 +38,9 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
 
   app.get('/readyz', async () => ({
     status: 'ready',
-    checks: { database: 'not_configured' },
+    checks: {
+      database: options.config.DATABASE_URL === undefined ? 'not_configured' : 'configured',
+    },
   }));
 
   app.get('/', async () => ({

@@ -28,6 +28,19 @@ describe('api', () => {
     await app.close();
   });
 
+  it('reports the database as configured when a DSN is present', async () => {
+    const app = buildApp({
+      config: parseConfig({
+        NODE_ENV: 'test',
+        LOG_LEVEL: 'silent',
+        DATABASE_URL: 'postgres://ctr:ctr@localhost:5432/ctr',
+      }),
+    });
+    const response = await app.inject({ method: 'GET', url: '/readyz' });
+    expect(response.json()).toMatchObject({ checks: { database: 'configured' } });
+    await app.close();
+  });
+
   it('returns a structured 404', async () => {
     const app = buildApp({ config });
     const response = await app.inject({ method: 'GET', url: '/missing' });

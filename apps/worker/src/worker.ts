@@ -1,7 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { NativeConnection, Worker } from '@temporalio/worker';
-import { parseConfig } from '@ctr/config';
+import { loadEnvFile, parseConfig } from '@ctr/config';
 import * as activities from './activities.js';
+
+loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
 
 const TASK_QUEUE = 'completetech-review';
 

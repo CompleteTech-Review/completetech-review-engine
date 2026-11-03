@@ -1,5 +1,8 @@
-import { parseConfig } from '@ctr/config';
+import { fileURLToPath } from 'node:url';
+import { loadEnvFile, parseConfig } from '@ctr/config';
 import { buildApp } from './app.js';
+
+loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
 
 const config = parseConfig();
 const app = buildApp({ config });
