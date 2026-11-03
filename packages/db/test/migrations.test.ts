@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -321,6 +321,40 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       ],
     );
     expect(indexes.rows).toEqual([]);
+  });
+
+  it('restricts the 0017 index drops to the target schema', async () => {
+    const probeTable = `ctr_public_index_probe_${Math.random().toString(36).slice(2, 8)}`;
+    const targetSchema = `test_${Math.random().toString(36).slice(2, 10)}`;
+    await pool.query(`CREATE TABLE public."${probeTable}" (tenant_id uuid)`);
+    await pool.query(
+      `CREATE INDEX organizations_tenant_id_idx ON public."${probeTable}" (tenant_id)`,
+    );
+    await pool.query(`CREATE SCHEMA "${targetSchema}"`);
+    try {
+      const source = readFileSync(
+        join(migrationsDirectory, '0017_drop_redundant_tenancy_indexes.sql'),
+        'utf8',
+      );
+      const client = await pool.connect();
+      try {
+        await client.query(`SET search_path TO "${targetSchema}", public`);
+        await client.query(source);
+      } finally {
+        client.release();
+      }
+      const publicIndex = await pool.query(
+        `SELECT 1
+           FROM pg_class AS relation
+           JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+          WHERE namespace.nspname = 'public'
+            AND relation.relname = 'organizations_tenant_id_idx'`,
+      );
+      expect(publicIndex.rowCount).toBe(1);
+    } finally {
+      await pool.query(`DROP TABLE IF EXISTS public."${probeTable}" CASCADE`);
+      await pool.query(`DROP SCHEMA IF EXISTS "${targetSchema}" CASCADE`);
+    }
   });
 
   it('enforces unique constraints inside a tenant', async () => {
@@ -2982,6 +3016,20 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       rmSync(directory, { recursive: true, force: true });
     }
   }, 20000);
+
+  it('rejects a missing target schema without falling back to public', async () => {
+    const before = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM pg_tables WHERE schemaname = 'public'`,
+    );
+    const missing = `missing_${Math.random().toString(36).slice(2, 10)}`;
+    await expect(
+      runMigrations(pool, { directory: migrationsDirectory, schema: missing }),
+    ).rejects.toThrow('does not exist');
+    const after = await pool.query<{ count: string }>(
+      `SELECT count(*) FROM pg_tables WHERE schemaname = 'public'`,
+    );
+    expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
+  });
 
   it('applies nothing on a second run', async () => {
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });
