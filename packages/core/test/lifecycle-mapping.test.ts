@@ -178,13 +178,77 @@ describe('persisted lifecycle mapping', () => {
     expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
   });
 
-  it('preserves input order for equal timestamps', () => {
+  it('orders equal timestamps by the lifecycle chain', () => {
     const equal = [
       { ...rows[0], occurred_at: at(0) },
       { ...rows[1], occurred_at: at(0) },
     ];
-    const lifecycle = reconstructFindingLifecycle('f1', equal);
-    expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+    const forward = reconstructFindingLifecycle('f1', equal);
+    expect(forward.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+
+    const reversed = reconstructFindingLifecycle('f1', [equal[1]!, equal[0]!]);
+    expect(reversed.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+  });
+
+  it('chain-orders equal instants with offsets and mixed precision', () => {
+    const detected = { ...rows[0], occurred_at: '2026-11-03T12:00:00Z' };
+    const offsetVerification = { ...rows[1], occurred_at: '2026-11-03T13:00:00+01:00' };
+    for (const input of [
+      [detected, offsetVerification],
+      [offsetVerification, detected],
+    ]) {
+      const lifecycle = reconstructFindingLifecycle('f1', input);
+      expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+    }
+
+    const preciseVerification = { ...rows[1], occurred_at: '2026-11-03T12:00:00.000Z' };
+    for (const input of [
+      [detected, preciseVerification],
+      [preciseVerification, detected],
+    ]) {
+      const lifecycle = reconstructFindingLifecycle('f1', input);
+      expect(lifecycle.events.map((event) => event.toState)).toEqual(['detected', 'verification']);
+    }
+  });
+
+  it('chain-orders a longer tied chain in either input order', () => {
+    const tied = [
+      { ...rows[0], occurred_at: at(0) },
+      { ...rows[1], occurred_at: at(0) },
+      { ...rows[2], occurred_at: at(0) },
+    ];
+    for (const input of [tied, [...tied].reverse()]) {
+      const lifecycle = reconstructFindingLifecycle('f1', input);
+      expect(lifecycle.events.map((event) => event.toState)).toEqual([
+        'detected',
+        'verification',
+        'confirmed',
+      ]);
+    }
+  });
+
+  it('accepts offset-aware ISO datetimes', () => {
+    const event = fromPersistedLifecycleRow({
+      ...rows[0],
+      occurred_at: '2026-11-03T13:00:00+01:00',
+    });
+    expect(event.occurredAt).toBe('2026-11-03T13:00:00+01:00');
+  });
+
+  it('ignores status-only rows before reconstruction', () => {
+    const statusOnly = {
+      finding_id: 'f1',
+      event_type: 'opened',
+      from_lifecycle_state: null,
+      to_lifecycle_state: null,
+      actor_type: 'system',
+      actor_id: 'system',
+      reason: null,
+      occurred_at: new Date(at(0)),
+    };
+    const lifecycle = reconstructFindingLifecycle('f1', [statusOnly, ...rows]);
+    expect(lifecycle.events).toHaveLength(3);
+    expect(lifecycle.state).toBe('confirmed');
   });
 
   it('rejects empty, broken and wrong-finding histories', () => {

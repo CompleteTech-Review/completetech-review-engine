@@ -195,6 +195,12 @@ describe('mock review pipeline', () => {
     expect(voted.decision.voteSummaries).toEqual([
       { findingId: blockingFinding?.id ?? '', agree: 0, disagree: 1, abstain: 0, total: 1 },
     ]);
+    expect(voted.workflowState.state).toBe('changes_requested');
+    expect(voted.workflowState.blocking).toBe(true);
+    expect(
+      voted.lifecycles.find((lifecycle) => lifecycle.findingId === blockingFinding?.id)?.state,
+    ).toBe('disputed');
+    expect(renderDryRunPayload(voted).lifecycleEvents).toEqual([]);
   });
 
   it('rejects a null mandatory-tools payload', async () => {
@@ -397,7 +403,12 @@ describe('mock review pipeline', () => {
       new StaticToolGateway(),
     );
     expect(accepted.lifecycles[0]?.state).toBe('confirmed');
-    expect(renderDryRunPayload(accepted).lifecycleEvents).toHaveLength(1);
+    // An accepted consensus can confirm the finding for publication while the run
+    // remains disputed; lifecycleEvents, not summary.workflowState, is the publication plan.
+    expect(accepted.workflowState.state).toBe('disputed');
+    const acceptedPayload = renderDryRunPayload(accepted);
+    expect(acceptedPayload.summary.workflowState).toBe('disputed');
+    expect(acceptedPayload.lifecycleEvents).toHaveLength(1);
 
     const rejectedConsensus = await runMockReview(
       input({

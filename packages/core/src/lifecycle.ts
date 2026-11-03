@@ -38,7 +38,7 @@ export const ResolutionEventSchema = z.object({
   actorType: ResolutionActorTypeSchema,
   actorId: z.string().min(1),
   reason: z.string().min(1).optional(),
-  occurredAt: z.string().datetime(),
+  occurredAt: z.string().datetime({ offset: true }),
   /** Lifecycle epoch; a reopen starts a new epoch at `previous + 1`. */
   epoch: z.number().int().positive().default(1),
 });
@@ -210,7 +210,7 @@ const StartInputSchema = z
     findingId: z.string().min(1),
     actorType: ResolutionActorTypeSchema,
     actorId: z.string().min(1),
-    occurredAt: z.string().datetime().optional(),
+    occurredAt: z.string().datetime({ offset: true }).optional(),
   })
   .strict();
 
@@ -241,7 +241,7 @@ const TransitionInputSchema = z
     actorType: ResolutionActorTypeSchema,
     actorId: z.string().min(1),
     reason: z.string().min(1).optional(),
-    occurredAt: z.string().datetime().optional(),
+    occurredAt: z.string().datetime({ offset: true }).optional(),
   })
   .strict();
 
@@ -278,7 +278,7 @@ const ReopenInputSchema = z
     actorType: ResolutionActorTypeSchema,
     actorId: z.string().min(1),
     reason: z.string().min(1).optional(),
-    occurredAt: z.string().datetime().optional(),
+    occurredAt: z.string().datetime({ offset: true }).optional(),
   })
   .strict();
 

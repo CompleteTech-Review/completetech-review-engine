@@ -251,6 +251,10 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
  * Render the exact review and check payload a publisher would send, without sending
  * it. `writes` is deliberately empty and typed as `never[]` so a dry run cannot claim
  * a write.
+ *
+ * `summary.workflowState` describes the check/merge decision; `lifecycleEvents` is the
+ * publication plan. An accepted consensus can leave the summary disputed while planning
+ * a published event for a confirmed lifecycle.
  */
 export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
   const budgeted = applyNoiseBudget(result);
