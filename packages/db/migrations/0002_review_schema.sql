@@ -4,7 +4,8 @@
 -- cannot be recorded as a run of a different snapshot.
 
 -- 0001 gave repositories tenant-qualified business keys but not the generic
--- (id, tenant_id) key required by the child tables below.
+-- (id, tenant_id) key required by the child tables below. The table is small at this
+-- stage; on a large table this would take a brief ACCESS EXCLUSIVE lock.
 ALTER TABLE repositories
   ADD CONSTRAINT repositories_id_tenant_id_key UNIQUE (id, tenant_id);
 
@@ -69,7 +70,7 @@ CREATE TABLE commit_snapshots (
   diff text,
   files jsonb NOT NULL DEFAULT '[]'::jsonb,
   captured_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, repository_id, head_sha),
+  UNIQUE (tenant_id, repository_id, pull_request_id, head_sha),
   UNIQUE (id, tenant_id),
   UNIQUE (id, head_sha, pull_request_id, repository_id, tenant_id),
   FOREIGN KEY (pull_request_id, repository_id, tenant_id)

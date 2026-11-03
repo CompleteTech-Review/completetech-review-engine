@@ -251,6 +251,17 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [tenantId, repositoryId, otherPr, snapshotId, headSha],
       ),
     ).rejects.toMatchObject({ code: '23503' });
+
+    // Two pull requests may legitimately share a head commit; each gets its own
+    // snapshot because the snapshot is bound to the pull request that produced it.
+    const otherSnapshot = await commitSnapshot(tenantId, repositoryId, otherPr, headSha);
+    const otherRun = await pool.query<{ head_sha: string }>(
+      `INSERT INTO "${schema}".review_runs
+         (tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha)
+       VALUES ($1, $2, $3, $4, $5) RETURNING head_sha`,
+      [tenantId, repositoryId, otherPr, otherSnapshot, headSha],
+    );
+    expect(otherRun.rows[0]?.head_sha).toBe(headSha);
   });
 
   it('keeps pull-request numbers unique within a repository', async () => {
