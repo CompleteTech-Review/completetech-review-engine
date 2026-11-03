@@ -627,7 +627,8 @@ query($org: String!, $number: Int!, $cursor: String) {
       id
       number
       title
-      fields(first: 50) {
+      fields(first: 100) {
+        pageInfo { hasNextPage endCursor }
         nodes {
           __typename
           ... on ProjectV2Field { id name }
@@ -697,12 +698,17 @@ class GitHubError(RuntimeError):
     """Raised when a GitHub REST or GraphQL call fails."""
 
 
+def marker_keys(body: Any) -> list[str]:
+    """Every distinct ctr-key in an issue body, in order of first appearance."""
+    if not isinstance(body, str):
+        return []
+    return list(dict.fromkeys(match.group(1) for match in CTR_KEY_MARKER.finditer(body)))
+
+
 def marker_key(body: Any) -> str | None:
     """Extract the item key from an issue body's ctr-key marker."""
-    if not isinstance(body, str):
-        return None
-    match = CTR_KEY_MARKER.search(body)
-    return match.group(1) if match else None
+    keys = marker_keys(body)
+    return keys[0] if keys else None
 
 
 def _milestone_sort_key(key: str) -> int:
@@ -729,6 +735,36 @@ def ready_window(states: dict[str, str], current: str | None = None) -> set[str]
     )
     position = ordered.index(current)
     return set(ordered[position : position + 2])
+
+
+def window_uncertainty(
+    milestone: Any, state_by_key: dict[str, str], ordered: list[str]
+) -> str | None:
+    """Why an item's Ready-window membership cannot be derived, or None.
+
+    An item's milestone sits in the window only when the current milestone is
+    its own milestone or the one directly before it. An unknown live state at
+    either of those positions (for example a taxonomy milestone title that has
+    no live counterpart) makes that derivation a guess; deriving an empty or
+    shifted window would rewrite Ready items to Backlog, so the item is
+    reported uncertain instead and this run writes nothing for it.
+    """
+    if not isinstance(milestone, str) or milestone not in ordered:
+        return None
+    position = ordered.index(milestone)
+    # An open milestone earlier than the two candidates pins the current
+    # milestone below the window, so the item is deterministically outside it.
+    for earlier in ordered[: max(0, position - 1)]:
+        if state_by_key.get(earlier) == "open":
+            return None
+    if position > 0 and state_by_key.get(ordered[position - 1]) == "unknown":
+        return (
+            "milestone state unknown: "
+            f"{ordered[position - 1]} (cannot derive the current milestone)"
+        )
+    if state_by_key.get(milestone) == "unknown":
+        return f"milestone state unknown: {milestone}"
+    return None
 
 
 def needs_labels(item: dict[str, Any]) -> list[str]:
@@ -1124,7 +1160,8 @@ class GitHubClient:
             board = (((data or {}).get("organization") or {}).get("projectV2")) or {}
             if not board:
                 return None
-            for node in (board.get("fields") or {}).get("nodes") or []:
+            fields_page = board.get("fields") or {}
+            for node in fields_page.get("nodes") or []:
                 entry: dict[str, Any] = {
                     "id": node.get("id"),
                     "name": node.get("name"),
@@ -1138,6 +1175,12 @@ class GitHubClient:
                     ]
                 if entry["name"]:
                     fields[entry["name"]] = entry
+            if (fields_page.get("pageInfo") or {}).get("hasNextPage"):
+                # A truncated field list would silently drop definitions the
+                # writes below depend on; refuse the read instead of guessing.
+                raise GitHubError(
+                    "projectV2.fields has more than 100 fields; refusing a truncated board read"
+                )
             for node in (board.get("items") or {}).get("nodes") or []:
                 content = node.get("content") or {}
                 if content.get("__typename") != "Issue":
@@ -1212,11 +1255,39 @@ def sync_manifest(
     }
     current = current_milestone_key(state_by_key)
     window = ready_window(state_by_key, current)
+    ordered_milestones = sorted(
+        (key for key in state_by_key if re.fullmatch(r"M\d+", key)),
+        key=_milestone_sort_key,
+    )
+    unknown_milestone_keys = sorted(
+        key for key, state in state_by_key.items() if state == "unknown"
+    )
 
     key_to_issue: dict[str, dict[str, Any]] = {}
+    # Keys sync refuses to guess about: a marker claimed by more than one issue,
+    # or an issue body carrying several markers, has no trustworthy mapping.
+    ambiguous_keys: dict[str, str] = {}
     for issue in client.list_issues():
-        key = marker_key(issue.get("body"))
-        if isinstance(key, str) and key not in key_to_issue:
+        keys = marker_keys(issue.get("body"))
+        if len(keys) > 1:
+            reason = (
+                f"issue #{issue.get('number')} body contains multiple ctr-key markers: "
+                + ", ".join(keys)
+            )
+            for key in keys:
+                ambiguous_keys.setdefault(key, reason)
+            continue
+        if not keys:
+            continue
+        key = keys[0]
+        if key in key_to_issue:
+            ambiguous_keys.setdefault(
+                key,
+                f"ctr-key {key} is claimed by multiple issues: "
+                f"#{key_to_issue[key].get('number')}, #{issue.get('number')}",
+            )
+            del key_to_issue[key]
+        else:
             key_to_issue[key] = issue
     open_blocker_keys = {
         key for key, issue in key_to_issue.items() if issue.get("state") == "open"
@@ -1263,6 +1334,12 @@ def sync_manifest(
             continue
         counts["items_examined"] += 1
         key = item.get("key")
+        if key in ambiguous_keys:
+            # More than one issue (or more than one marker) claims this key:
+            # sync never guesses which one is the item's issue.
+            counts["uncertain"] += 1
+            uncertain_items.append({"key": key, "reason": ambiguous_keys[key]})
+            continue
         issue = key_to_issue.get(key)
         if issue is None:
             counts["without_issue"] += 1
@@ -1270,6 +1347,14 @@ def sync_manifest(
         counts["issues_matched"] += 1
         if issue.get("state") == "closed":
             counts["skipped_closed"] += 1
+            continue
+
+        uncertain_reason = window_uncertainty(
+            item.get("milestone"), state_by_key, ordered_milestones
+        )
+        if uncertain_reason:
+            counts["uncertain"] += 1
+            uncertain_items.append({"key": key, "reason": uncertain_reason})
             continue
 
         blocker_states: dict[str, str] = {}
@@ -1292,7 +1377,10 @@ def sync_manifest(
         project_item = project_index.get(issue.get("number")) if project else None
         live_fields = (project_item or {}).get("fields") or {}
         live_status = live_fields.get("Status")
-        if live_status in HUMAN_STATUSES and not desired["unclassified"]:
+        # The human-status guard applies regardless of classification: an
+        # unclassified item with In progress/In review/Done keeps that Status
+        # instead of being downgraded to Needs triage.
+        if live_status in HUMAN_STATUSES:
             effective_status = live_status
             counts["human_status_kept"] += 1
         else:
@@ -1392,6 +1480,7 @@ def sync_manifest(
         "repo": repo,
         "current_milestone": current,
         "ready_window": sorted(window),
+        "milestone_states_unknown": unknown_milestone_keys,
         "project": (
             {"id": project["id"], "number": project["number"], "title": project["title"]}
             if project
@@ -1402,6 +1491,23 @@ def sync_manifest(
         "changes": changes,
         "errors": errors,
         "uncertain_items": uncertain_items,
+    }
+
+
+def partial_sync_report(error: str, *, apply: bool) -> dict[str, Any]:
+    """A minimal error report so every sync run leaves a report artifact.
+
+    Written on the catch-all crash path: the scheduled workflow uploads the
+    report with `if: always()`, so even a crashed run must produce a file that
+    says what happened and that the report is partial.
+    """
+    return {
+        "kind": "readiness-sync",
+        "issue": "issue:242",
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "dry_run": not apply,
+        "error": error,
+        "partial": True,
     }
 
 
@@ -1446,9 +1552,14 @@ def _command_sync(args: argparse.Namespace) -> int:
             project_number=args.project_number,
             include_project=not args.skip_project,
         )
-    except (GitHubError, SyncError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+    except Exception as exc:  # noqa: BLE001 - every run must leave a report artifact
+        if not args.no_report_file:
+            error_report = partial_sync_report(str(exc) or type(exc).__name__, apply=args.apply)
+            Path(args.report).write_text(json.dumps(error_report, indent=2) + "\n", encoding="utf-8")
+        if isinstance(exc, (GitHubError, SyncError)):
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        raise
 
     if not args.no_report_file:
         Path(args.report).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
