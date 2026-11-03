@@ -22,6 +22,19 @@ import type { MockReviewResult } from './types.js';
 
 const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, blocker: 4 } as const;
 
+/** The database `github_publications.body` bound for the whole composed review. */
+export const MAX_REVIEW_BODY_LENGTH = 65535;
+
+export class ReviewBodyTooLargeError extends Error {
+  constructor(
+    readonly length: number,
+    readonly limit: number,
+  ) {
+    super(`composed review body is ${length} characters, above the ${limit}-character limit`);
+    this.name = 'ReviewBodyTooLargeError';
+  }
+}
+
 export interface InlineComment {
   readonly path: string;
   readonly line: number;
@@ -281,6 +294,10 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
 export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
   const budgeted = applyNoiseBudget(result);
   const body = renderReviewBody(result, budgeted);
+  const bodyLength = body.length <= MAX_REVIEW_BODY_LENGTH ? body.length : Array.from(body).length;
+  if (bodyLength > MAX_REVIEW_BODY_LENGTH) {
+    throw new ReviewBodyTooLargeError(bodyLength, MAX_REVIEW_BODY_LENGTH);
+  }
   const mandatoryAgentAffected =
     result.workflowState.specialistResults.some(
       (specialist) => specialist.required && specialist.status !== 'completed',
