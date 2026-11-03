@@ -305,12 +305,51 @@ describe('publisher dry run', () => {
     const failed = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'failed' }] }),
     );
-    expect(renderDryRunPayload(failed).summary.completion).toBe('failed');
+    const failedPayload = renderDryRunPayload(failed);
+    expect(failedPayload.summary.completion).toBe('failed');
+    expect(failedPayload.check.output.summary).toContain('completion failed');
+
+    const notes = await runMockReview(input({ files }));
+    expect(renderDryRunPayload(notes).summary.completion).toBe('complete');
+
+    const baseline = await runMockReview(input({ files }));
+    const findingId = baseline.findings[0]?.id ?? '';
+    const disputed = await runMockReview(
+      input({ files, votes: [{ agentId: 'verifier', findingId, vote: 'disagree' }] }),
+    );
+    expect(renderDryRunPayload(disputed).summary.completion).toBe('awaiting_human');
+
+    const changes = await runMockReview(input());
+    expect(renderDryRunPayload(changes).summary.completion).toBe('complete');
 
     const clean = await runMockReview(
       input({ files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }] }),
     );
     expect(renderDryRunPayload(clean).summary.completion).toBe('complete');
+  });
+
+  it('counts duplicate finding IDs exactly once across inline and summary', async () => {
+    const file = {
+      path: 'src/eval.ts',
+      content: 'export const run = (value: string) => eval(value);\n',
+    };
+    const result = await runMockReview(
+      input({
+        files: [file, file],
+        policyLayers: [{ scope: 'request', version: 'dup-1', values: { maxInlineComments: 1 } }],
+      }),
+    );
+    const payload = composeConsolidatedReview(result);
+
+    expect(payload.summary.findings.total).toBe(4);
+    expect(payload.summary.findings.inline).toBe(1);
+    expect(payload.summary.findings.summaryOnly).toBe(3);
+    expect(payload.summary.findings.inline + payload.summary.findings.summaryOnly).toBe(4);
+    const ids = [
+      ...payload.noiseBudget.inlineFindingIds,
+      ...payload.noiseBudget.summaryFindingIds,
+    ].sort();
+    expect(ids).toEqual(result.findings.map((finding) => finding.id).sort());
   });
 
   it('reports success for a non-blocking run', async () => {
@@ -488,7 +527,7 @@ describe('publisher dry run', () => {
       const payload = renderDryRunPayload(result);
       const path = storeDryRunPayload(payload, directory);
 
-      expect(path.endsWith(`${result.headSha}.json`)).toBe(true);
+      expect(path.endsWith(`run-${result.runId}.json`)).toBe(true);
       const stored = JSON.parse(readFileSync(path, 'utf8')) as typeof payload;
       expect(stored).toEqual(payload);
       expect(stored.writes).toEqual([]);
