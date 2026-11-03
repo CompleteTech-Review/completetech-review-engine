@@ -53,6 +53,26 @@ describe('blocking policy', () => {
     expect(decision.reason).toContain('evidence');
   });
 
+  it('refuses to relax the evidence floor even when the policy asks for it', () => {
+    const decision = evaluateBlocking(
+      { ...baseFinding, evidenceLevel: 'model_inferred' },
+      { minimumEvidenceLevel: 'model_inferred', minimumSeverity: 'info', minimumConfidence: 0 },
+    );
+    expect(decision.blocking).toBe(false);
+    expect(decision.reason).toContain('static_tool');
+  });
+
+  it('honours a stricter configured evidence floor', () => {
+    const policy = {
+      ...DEFAULT_BLOCKING_POLICY,
+      minimumEvidenceLevel: 'runtime_verified',
+    } as const;
+    expect(evaluateBlocking(baseFinding, policy).blocking).toBe(false);
+    expect(
+      evaluateBlocking({ ...baseFinding, evidenceLevel: 'runtime_verified' }, policy).blocking,
+    ).toBe(true);
+  });
+
   it('does not block below the severity threshold', () => {
     expect(
       evaluateBlocking({ ...baseFinding, severity: 'low' }, DEFAULT_BLOCKING_POLICY).blocking,

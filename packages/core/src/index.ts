@@ -22,6 +22,7 @@ export {
   EvidenceTierSchema,
   EvidenceRecordSchema,
   EVIDENCE_ASSIGNMENT_RULES,
+  EVIDENCE_RANK,
   evidenceSourceRule,
   evidenceLevelMayBlockByDefault,
   type EvidenceTier,

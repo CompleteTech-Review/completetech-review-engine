@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { applyPublicationSignal, mapWorkflowStateToCheck } from '@ctr/core';
+import { EVIDENCE_RANK, applyPublicationSignal, mapWorkflowStateToCheck } from '@ctr/core';
 import type {
   AgentDecision,
   CheckConclusion,
@@ -16,12 +16,6 @@ import type {
 import type { MockReviewResult } from './types.js';
 
 const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, blocker: 4 } as const;
-const EVIDENCE_RANK = {
-  model_inferred: 0,
-  static_tool: 1,
-  test_reproduced: 2,
-  runtime_verified: 3,
-} as const;
 
 export interface InlineComment {
   readonly path: string;
@@ -109,6 +103,12 @@ interface BudgetedFindings {
  * the evidence/severity/confidence floor, and findings beyond `maxInlineComments`,
  * stay in the consolidated review/check and dashboard data rather than becoming inline
  * comments.
+ *
+ * This is the display/publishing threshold, not the merge-blocking floor. A relaxed
+ * display policy can widen which findings are shown as inline comments, but
+ * `evaluateBlocking` independently clamps merge blocking to
+ * `MINIMUM_BLOCKING_EVIDENCE_LEVEL` (`static_tool`), and the policy resolver rejects a
+ * layer that tries to relax the platform floor in the first place.
  */
 export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
   const { values } = result.policy;

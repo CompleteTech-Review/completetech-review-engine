@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EVIDENCE_RANK } from './evidence.js';
 
 /**
  * The six policy scopes in resolution order. Every later scope may only tighten the
@@ -70,12 +71,6 @@ export class PolicyTighteningError extends Error {
   }
 }
 
-const EVIDENCE_RANK = {
-  model_inferred: 0,
-  static_tool: 1,
-  test_reproduced: 2,
-  runtime_verified: 3,
-} as const;
 const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, blocker: 4 } as const;
 
 function assertTightens(
