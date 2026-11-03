@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { ConfigError, parseConfig, redactConfig } from '../src/index.js';
+
+describe('parseConfig', () => {
+  it('applies safe development defaults', () => {
+    const config = parseConfig({});
+    expect(config.NODE_ENV).toBe('development');
+    expect(config.PORT).toBe(3000);
+    expect(config.BILLING_MODE).toBe('disabled');
+    expect(config.PLANNER_WRITES).toBe(false);
+  });
+
+  it('coerces port and boolean values', () => {
+    const config = parseConfig({ PORT: '8080', PLANNER_WRITES: 'true' });
+    expect(config.PORT).toBe(8080);
+    expect(config.PLANNER_WRITES).toBe(true);
+  });
+
+  it('rejects an out-of-range port with a readable error', () => {
+    expect(() => parseConfig({ PORT: '70000' })).toThrow(ConfigError);
+  });
+
+  it('rejects a short webhook secret', () => {
+    expect(() => parseConfig({ GITHUB_WEBHOOK_SECRET: 'short' })).toThrow(ConfigError);
+  });
+
+  it('never exposes secrets through the redacted view', () => {
+    const config = parseConfig({
+      GITHUB_PRIVATE_KEY: 'super-secret-key',
+      GITHUB_WEBHOOK_SECRET: 'a-very-long-webhook-secret',
+      DATABASE_URL: 'postgres://user:pass@localhost:5432/ctr',
+    });
+    const view = redactConfig(config);
+    expect(view['GITHUB_PRIVATE_KEY']).toBe('[redacted]');
+    expect(view['GITHUB_WEBHOOK_SECRET']).toBe('[redacted]');
+    expect(view['DATABASE_URL']).toBe('[redacted]');
+    expect(JSON.stringify(view)).not.toContain('super-secret-key');
+  });
+});

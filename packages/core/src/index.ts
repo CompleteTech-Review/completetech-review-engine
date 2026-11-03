@@ -1,0 +1,27 @@
+/**
+ * Core domain model for CompleteTech Review.
+ *
+ * This package is intentionally infrastructure-free: it holds the vocabulary and
+ * invariants shared by the API, worker, publisher and dashboard. Anything that
+ * needs a database, network or model provider belongs in another package.
+ */
+export {
+  EvidenceLevelSchema,
+  SeveritySchema,
+  FindingSchema,
+  FindingStatusSchema,
+  type EvidenceLevel,
+  type Severity,
+  type Finding,
+  type FindingStatus,
+} from './findings.js';
+export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
+export {
+  DEFAULT_BLOCKING_POLICY,
+  BlockingPolicySchema,
+  evaluateBlocking,
+  type BlockingPolicy,
+  type BlockingDecision,
+} from './policy.js';
+export { AGENT_COUNT, AgentManifestSchema, type AgentManifest } from './agent.js';
+export { buildFindingFingerprint } from './fingerprint.js';

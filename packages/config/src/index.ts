@@ -1,0 +1,57 @@
+import { z } from 'zod';
+
+const booleanFromString = z
+  .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
+  .transform((value) => value === true || value === 'true' || value === '1');
+
+/**
+ * Runtime configuration, validated once at process start.
+ *
+ * Secrets are optional here because the API, worker and web app each need a
+ * different subset; the deployment manifest is the source of truth for which
+ * values are required in an environment. Nothing in this module logs a value.
+ */
+export const RuntimeConfigSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  HOST: z.string().min(1).default('0.0.0.0'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z.string().url().optional(),
+  TEMPORAL_ADDRESS: z.string().min(1).optional(),
+  GITHUB_APP_ID: z.string().regex(/^\d+$/).optional(),
+  GITHUB_PRIVATE_KEY: z.string().min(1).optional(),
+  GITHUB_WEBHOOK_SECRET: z.string().min(16).optional(),
+  BILLING_MODE: z.enum(['disabled', 'marketplace', 'stripe', 'invoice']).default('disabled'),
+  PLANNER_WRITES: booleanFromString.default(false),
+});
+export type RuntimeConfig = z.infer<typeof RuntimeConfigSchema>;
+
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConfigError';
+  }
+}
+
+export function parseConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {
+  const result = RuntimeConfigSchema.safeParse(env);
+  if (!result.success) {
+    const issues = result.error.issues
+      .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
+      .join('; ');
+    throw new ConfigError(`Invalid configuration: ${issues}`);
+  }
+  return result.data;
+}
+
+const SECRET_KEYS = new Set(['GITHUB_PRIVATE_KEY', 'GITHUB_WEBHOOK_SECRET', 'DATABASE_URL']);
+
+/** A safe view of the configuration for logs, diagnostics and dashboards. */
+export function redactConfig(config: RuntimeConfig): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(config).map(([key, value]) => [
+      key,
+      SECRET_KEYS.has(key) && value !== undefined ? '[redacted]' : value,
+    ]),
+  );
+}

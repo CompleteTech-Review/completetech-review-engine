@@ -1,2 +1,56 @@
 # completetech-review
-CompleteTech Review: multi-agent GitHub code review (program repository)
+
+CompleteTech Review: multi-agent GitHub code review (program repository).
+
+The product is a TypeScript monorepo. The API receives GitHub webhooks, the worker
+runs durable review workflows, and the web app is the operator and customer
+dashboard. Shared domain rules live in `packages/`.
+
+## Layout
+
+| Path              | Purpose                                                         |
+| ----------------- | --------------------------------------------------------------- |
+| `apps/api`        | Fastify HTTP service: webhooks, dashboard API, health endpoints |
+| `apps/worker`     | Temporal worker: durable review workflows and activities        |
+| `apps/web`        | Next.js dashboard shell                                         |
+| `packages/core`   | Infrastructure-free domain model, policies and fingerprints     |
+| `packages/config` | Validated runtime configuration and secret redaction            |
+| `planning/`       | Approved manifest, taxonomy, requirements and coverage          |
+| `docs/`           | Architecture, governance and decision records                   |
+
+## Prerequisites
+
+- Node.js 24 (see `.nvmrc` and `.node-version`)
+- pnpm 10 (`corepack enable` or install pnpm directly)
+- Docker, for the local Postgres, Temporal and object-storage stack
+
+## Commands
+
+```bash
+pnpm install
+pnpm dev            # runs the workspace dev tasks through Turborepo
+pnpm build          # builds every package and app
+pnpm test           # unit tests
+pnpm lint           # ESLint
+pnpm typecheck      # TypeScript, no emit
+pnpm boundaries     # dependency-cruiser package-boundary rules
+pnpm format:check   # Prettier check
+pnpm verify         # everything CI runs
+```
+
+## Package boundaries
+
+Applications may depend on packages, never on each other. Packages may not depend
+on applications. `packages/core` is infrastructure-free. The rules are enforced by
+`dependency-cruiser` in CI; see `.dependency-cruiser.cjs`.
+
+## Configuration
+
+Copy `.env.example` to `.env` for local development. Configuration is validated at
+process start by `@ctr/config`; secrets are redacted from diagnostic output. Never
+commit a populated `.env` file.
+
+## Contributing
+
+Work is tracked in GitHub issues and lands through pull requests. See
+`docs/governance/definition-of-done.md` and `docs/adr/0000-template.md`.

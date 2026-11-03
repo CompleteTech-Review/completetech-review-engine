@@ -1,0 +1,71 @@
+import { z } from 'zod';
+import type { Finding } from './findings.js';
+
+/**
+ * Organization policy that turns findings into a blocking decision.
+ *
+ * Evidence levels are ordered by strength. A finding may block only when its
+ * evidence is at least the configured floor and its severity is at least the
+ * configured threshold. `model_inferred` is excluded by default.
+ */
+export const BlockingPolicySchema = z.object({
+  minimumEvidenceLevel: z
+    .enum(['tool_verified', 'runtime_verified', 'model_inferred'])
+    .default('tool_verified'),
+  minimumSeverity: z.enum(['blocker', 'high', 'medium', 'low', 'info']).default('high'),
+  minimumConfidence: z.number().min(0).max(1).default(0.7),
+});
+export type BlockingPolicy = z.infer<typeof BlockingPolicySchema>;
+
+export const DEFAULT_BLOCKING_POLICY: BlockingPolicy = {
+  minimumEvidenceLevel: 'tool_verified',
+  minimumSeverity: 'high',
+  minimumConfidence: 0.7,
+};
+
+const SEVERITY_RANK = {
+  info: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  blocker: 4,
+} as const;
+
+const EVIDENCE_RANK = {
+  model_inferred: 0,
+  runtime_verified: 1,
+  tool_verified: 2,
+} as const;
+
+export interface BlockingDecision {
+  readonly blocking: boolean;
+  readonly reason: string;
+}
+
+export function evaluateBlocking(
+  finding: Pick<Finding, 'severity' | 'evidenceLevel' | 'confidence' | 'status'>,
+  policy: BlockingPolicy = DEFAULT_BLOCKING_POLICY,
+): BlockingDecision {
+  if (finding.status !== 'open' && finding.status !== 'regressed') {
+    return { blocking: false, reason: `finding is ${finding.status}` };
+  }
+  if (EVIDENCE_RANK[finding.evidenceLevel] < EVIDENCE_RANK[policy.minimumEvidenceLevel]) {
+    return {
+      blocking: false,
+      reason: `evidence ${finding.evidenceLevel} is below ${policy.minimumEvidenceLevel}`,
+    };
+  }
+  if (SEVERITY_RANK[finding.severity] < SEVERITY_RANK[policy.minimumSeverity]) {
+    return {
+      blocking: false,
+      reason: `severity ${finding.severity} is below ${policy.minimumSeverity}`,
+    };
+  }
+  if (finding.confidence < policy.minimumConfidence) {
+    return {
+      blocking: false,
+      reason: `confidence ${finding.confidence} is below ${policy.minimumConfidence}`,
+    };
+  }
+  return { blocking: true, reason: 'finding meets the blocking policy' };
+}

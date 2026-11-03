@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { parseConfig } from '@ctr/config';
+import { buildApp } from '../src/app.js';
+
+const config = parseConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent' });
+
+describe('api', () => {
+  it('reports health', async () => {
+    const app = buildApp({ config });
+    const response = await app.inject({ method: 'GET', url: '/healthz' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      status: 'ok',
+      service: 'completetech-review-api',
+      version: '0.0.0',
+    });
+    await app.close();
+  });
+
+  it('reports readiness without claiming an unconfigured database', async () => {
+    const app = buildApp({ config });
+    const response = await app.inject({ method: 'GET', url: '/readyz' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      status: 'ready',
+      checks: { database: 'not_configured' },
+    });
+    await app.close();
+  });
+
+  it('returns a structured 404', async () => {
+    const app = buildApp({ config });
+    const response = await app.inject({ method: 'GET', url: '/missing' });
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ error: 'not_found' });
+    await app.close();
+  });
+});
