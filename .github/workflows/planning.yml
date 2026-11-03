@@ -1,0 +1,46 @@
+name: Planning
+
+on:
+  pull_request:
+    paths:
+      - 'planning/**'
+      - 'scripts/ctr_plan.py'
+      - 'scripts/tests/**'
+      - '.github/workflows/planning.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'planning/**'
+      - 'scripts/ctr_plan.py'
+      - 'scripts/tests/**'
+      - '.github/workflows/planning.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: planning-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate planning manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install validator dependency
+        run: python3 -m pip install --disable-pip-version-check pyyaml==6.0.2
+
+      - name: Validate manifest
+        run: python3 scripts/ctr_plan.py validate
+
+      - name: Test the validator
+        run: python3 -m unittest discover -s scripts/tests -v

@@ -88,6 +88,8 @@ pnpm typecheck      # TypeScript, no emit
 pnpm boundaries     # dependency-cruiser
 pnpm format         # write Prettier formatting
 pnpm format:check   # verify formatting
+pnpm planning:validate  # validate planning/manifest.yaml
+pnpm planning:test      # test the manifest validator
 pnpm verify         # the full CI gate
 ```
 
