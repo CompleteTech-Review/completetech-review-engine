@@ -215,6 +215,20 @@ export {
   type SpendAnomalyPolicy,
 } from './spend-telemetry.js';
 export {
+  CostPerPullRequestEntrySchema,
+  CostPerPullRequestPresetSummarySchema,
+  CostPerPullRequestWeekSchema,
+  CostPerPullRequestReportSchema,
+  isoWeekOf,
+  buildCostPerPullRequestReport,
+  renderCostPerPullRequestReport,
+  type CostPerPullRequestEntryInput,
+  type CostPerPullRequestEntry,
+  type CostPerPullRequestPresetSummary,
+  type CostPerPullRequestWeek,
+  type CostPerPullRequestReport,
+} from './cost-per-pr.js';
+export {
   ROLE_KEYS,
   RoleKeySchema,
   ROLE_CATALOG,
