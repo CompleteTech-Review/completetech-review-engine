@@ -10,8 +10,13 @@ import {
   ReviewEventPolicySchema,
   ReviewFailureModeSchema,
   SpecialistResultSchema,
+  applyConsensusSignal,
+  applyFeedbackSignal,
   deriveWorkflowState,
   resolvePolicy,
+  startFindingLifecycle,
+  transitionFindingLifecycle,
+  type FindingLifecycle,
 } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
 import { MockModelGateway } from './mock-gateway.js';
@@ -35,6 +40,20 @@ const ReviewInputSchema = z
     humanReviewRequested: z.boolean().optional(),
     failureMode: ReviewFailureModeSchema.optional(),
     reviewEventPolicy: ReviewEventPolicySchema.optional(),
+    feedbackSignals: z
+      .array(
+        z
+          .object({
+            findingId: z.string().min(1),
+            signal: z.enum(['resolve', 'dismiss', 'reopen']),
+            actorType: z.enum(['agent', 'user', 'system', 'github_app']),
+            actorId: z.string().min(1),
+            reason: z.string().min(1).optional(),
+            occurredAt: z.string().datetime().optional(),
+          })
+          .strict(),
+      )
+      .optional(),
   })
   .strict();
 
@@ -84,6 +103,57 @@ export async function runMockReview(
     requiredSpecialists: policy.values.mandatoryAgents,
     humanReviewRequested: parsed.humanReviewRequested ?? false,
   });
+  const lifecycles: FindingLifecycle[] = findings.map((finding) => {
+    let lifecycle = startFindingLifecycle({
+      findingId: finding.id,
+      actorType: 'agent',
+      actorId: finding.agentId,
+      occurredAt: new Date().toISOString(),
+    });
+    lifecycle = transitionFindingLifecycle(lifecycle, {
+      to: 'verification',
+      actorType: 'agent',
+      actorId: finding.agentId,
+      reason: 'Evidence evaluated.',
+      occurredAt: new Date().toISOString(),
+    });
+
+    // Evidence-backed findings are confirmed; model-inferred findings stay in
+    // verification until stronger evidence or an explicit human/consensus decision.
+    if (finding.evidenceLevel !== 'model_inferred') {
+      lifecycle = transitionFindingLifecycle(lifecycle, {
+        to: 'confirmed',
+        actorType: 'agent',
+        actorId: 'policy',
+        reason: 'Evidence-backed finding.',
+        occurredAt: new Date().toISOString(),
+      });
+      if (workflowState.state === 'disputed') {
+        lifecycle = applyConsensusSignal(lifecycle, {
+          outcome: 'inconclusive',
+          actorType: 'agent',
+          actorId: 'verifier',
+          reason: 'Model votes disagree.',
+          occurredAt: new Date().toISOString(),
+        });
+      }
+    }
+    return lifecycle;
+  });
+
+  for (const feedback of parsed.feedbackSignals ?? []) {
+    const index = lifecycles.findIndex((lifecycle) => lifecycle.findingId === feedback.findingId);
+    if (index < 0) {
+      throw new Error(`feedback references unknown finding ${feedback.findingId}`);
+    }
+    lifecycles[index] = applyFeedbackSignal(lifecycles[index]!, {
+      signal: feedback.signal,
+      actorType: feedback.actorType,
+      actorId: feedback.actorId,
+      reason: feedback.reason,
+      occurredAt: feedback.occurredAt,
+    });
+  }
 
   return {
     runId: buildRunId(parsed),
@@ -106,6 +176,7 @@ export async function runMockReview(
       mandatoryTools: decision.mandatoryTools,
       voteSummary: decision.voteSummary,
     },
+    lifecycles,
     workflowState,
     failureMode: parsed.failureMode ?? 'fail_closed',
     reviewEventPolicy: parsed.reviewEventPolicy ?? 'comment_only',

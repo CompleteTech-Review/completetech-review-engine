@@ -16,4 +16,10 @@ export {
   type NoiseBudget,
   type ReviewCompletion,
 } from './publisher.js';
-export type { FindingEvaluation, MockReviewResult, ReviewFile, ReviewInput } from './types.js';
+export type {
+  FindingEvaluation,
+  MockReviewResult,
+  ReviewFeedbackSignal,
+  ReviewFile,
+  ReviewInput,
+} from './types.js';

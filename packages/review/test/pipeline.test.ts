@@ -4,10 +4,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   MOCK_AGENT,
+  MockModelGateway,
   composeConsolidatedReview,
   renderDryRunPayload,
   runMockReview,
   storeDryRunPayload,
+  type MockGatewayResponse,
   type ReviewInput,
 } from '../src/index.js';
 
@@ -25,6 +27,26 @@ function input(overrides: Partial<ReviewInput> = {}): ReviewInput {
     ],
     ...overrides,
   };
+}
+
+class StaticToolGateway extends MockModelGateway {
+  override async complete(): Promise<MockGatewayResponse> {
+    const finding = {
+      id: 'static-low',
+      fingerprint: 'static-low',
+      agentId: MOCK_AGENT.key,
+      title: 'Low severity finding',
+      body: 'A low severity finding.',
+      severity: 'low' as const,
+      evidenceLevel: 'static_tool' as const,
+      confidence: 0.5,
+      file: 'src/low.ts',
+      line: 1,
+      status: 'open' as const,
+      headSha,
+    };
+    return { findings: [finding], usage: { inputTokens: 1, outputTokens: 1 } };
+  }
 }
 
 describe('mock review pipeline', () => {
@@ -250,6 +272,90 @@ describe('mock review pipeline', () => {
     });
     expect(result.policy.provenance.maxInlineComments).toBe('request');
   });
+
+  it('records evidence-backed and advisory lifecycles', async () => {
+    const result = await runMockReview(input());
+    const evidence = result.findings.find((finding) => finding.evidenceLevel === 'static_tool');
+    const advisory = result.findings.find((finding) => finding.evidenceLevel === 'model_inferred');
+    expect(evidence).toBeDefined();
+    expect(advisory).toBeDefined();
+
+    const evidenceLifecycle = result.lifecycles.find(
+      (lifecycle) => lifecycle.findingId === evidence?.id,
+    );
+    const advisoryLifecycle = result.lifecycles.find(
+      (lifecycle) => lifecycle.findingId === advisory?.id,
+    );
+
+    expect(evidenceLifecycle?.state).toBe('confirmed');
+    expect(evidenceLifecycle?.events.map((event) => event.eventType)).toEqual([
+      'detected',
+      'verification_started',
+      'confirmed',
+    ]);
+    expect(advisoryLifecycle?.state).toBe('verification');
+  });
+
+  it('moves a confirmed lifecycle to disputed on dissenting votes', async () => {
+    const result = await runMockReview(
+      input({
+        votes: [{ agentId: 'verifier', findingId: 'static-low', vote: 'disagree' }],
+      }),
+      new StaticToolGateway(),
+    );
+
+    expect(result.workflowState.state).toBe('disputed');
+    expect(result.lifecycles[0]?.state).toBe('disputed');
+    expect(renderDryRunPayload(result).lifecycleEvents).toEqual([]);
+  });
+
+  it('applies feedback signals to the finding lifecycle', async () => {
+    const resolved = await runMockReview(
+      input({
+        feedbackSignals: [
+          { findingId: 'static-low', signal: 'resolve', actorType: 'user', actorId: 'developer' },
+        ],
+      }),
+      new StaticToolGateway(),
+    );
+    expect(resolved.lifecycles[0]?.state).toBe('resolved');
+    expect(renderDryRunPayload(resolved).lifecycleEvents).toEqual([]);
+
+    const dismissed = await runMockReview(
+      input({
+        feedbackSignals: [
+          { findingId: 'static-low', signal: 'dismiss', actorType: 'user', actorId: 'developer' },
+        ],
+      }),
+      new StaticToolGateway(),
+    );
+    expect(dismissed.lifecycles[0]?.state).toBe('rejected');
+
+    const reopened = await runMockReview(
+      input({
+        feedbackSignals: [
+          { findingId: 'static-low', signal: 'resolve', actorType: 'user', actorId: 'developer' },
+          { findingId: 'static-low', signal: 'reopen', actorType: 'user', actorId: 'developer' },
+        ],
+      }),
+      new StaticToolGateway(),
+    );
+    expect(reopened.lifecycles[0]?.state).toBe('detected');
+    expect(reopened.lifecycles[0]?.events).toHaveLength(1);
+  });
+
+  it('rejects feedback for an unknown finding', async () => {
+    await expect(
+      runMockReview(
+        input({
+          feedbackSignals: [
+            { findingId: 'missing', signal: 'resolve', actorType: 'user', actorId: 'developer' },
+          ],
+        }),
+        new StaticToolGateway(),
+      ),
+    ).rejects.toThrow('unknown finding');
+  });
 });
 
 describe('publisher dry run', () => {
@@ -350,6 +456,22 @@ describe('publisher dry run', () => {
       ...payload.noiseBudget.summaryFindingIds,
     ].sort();
     expect(ids).toEqual(result.findings.map((finding) => finding.id).sort());
+  });
+
+  it('plans publication lifecycle events for confirmed findings only', async () => {
+    const result = await runMockReview(input());
+    const payload = renderDryRunPayload(result);
+    expect(payload.lifecycleEvents).toHaveLength(1);
+    expect(payload.lifecycleEvents[0]).toMatchObject({
+      eventType: 'published',
+      fromState: 'confirmed',
+      toState: 'published',
+    });
+
+    const advisory = await runMockReview(
+      input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
+    );
+    expect(renderDryRunPayload(advisory).lifecycleEvents).toEqual([]);
   });
 
   it('reports success for a non-blocking run', async () => {

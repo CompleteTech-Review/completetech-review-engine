@@ -97,6 +97,24 @@ export {
   type ResolutionEvent,
   type FindingLifecycle,
 } from './lifecycle.js';
+export {
+  PersistedLifecycleEventSchema,
+  toResolutionEvent,
+  fromResolutionEvent,
+  reconstructFindingLifecycle,
+  type PersistedLifecycleEvent,
+} from './lifecycle-mapping.js';
+export {
+  PublicationSignalSchema,
+  ConsensusSignalSchema,
+  FeedbackSignalSchema,
+  applyPublicationSignal,
+  applyConsensusSignal,
+  applyFeedbackSignal,
+  type PublicationSignal,
+  type ConsensusSignal,
+  type FeedbackSignal,
+} from './lifecycle-signals.js';
 export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
 export {
   DEFAULT_BLOCKING_POLICY,
