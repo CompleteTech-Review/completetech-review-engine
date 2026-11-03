@@ -33,6 +33,12 @@ services:
       - '7233:7233'
     volumes:
       - ./infra/local/temporal-dynamicconfig.yaml:/etc/temporal/config/dynamicconfig/development-sql.yaml:ro
+    healthcheck:
+      test: ['CMD', 'temporal', 'operator', 'cluster', 'health', '--address', 'temporal:7233']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
   temporal-ui:
     image: temporalio/ui:2.58.0
@@ -69,4 +75,4 @@ networks:
     name: completetech-review-local
     ipam:
       config:
-        - subnet: 10.89.77.0/24
+        - subnet: ${CTR_LOCAL_SUBNET:-10.89.77.0/24}

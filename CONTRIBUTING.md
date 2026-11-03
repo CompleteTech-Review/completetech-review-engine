@@ -113,6 +113,13 @@ Configuration is validated at process start by `@ctr/config`. Copy `.env.example
 **A port is already in use.** Stop the conflicting process or change the host port
 in `docker-compose.yml` and the matching value in `.env`.
 
+**Docker cannot create the network.** The stack uses `10.89.77.0/24` by default.
+If that subnet collides with a VPN or another stack, choose a free `/24`:
+
+```bash
+CTR_LOCAL_SUBNET=10.89.78.0/24 pnpm seed
+```
+
 **Temporal UI is not ready.** The server initializes its schema on first start; wait
 up to a minute. `docker compose logs temporal` shows progress.
 

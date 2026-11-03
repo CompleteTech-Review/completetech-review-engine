@@ -9,6 +9,8 @@ describe('parseConfig', () => {
     expect(config.BILLING_MODE).toBe('disabled');
     expect(config.PLANNER_WRITES).toBe(false);
     expect(config.TRUST_PROXY).toBe(false);
+    expect(config.S3_REGION).toBe('us-east-1');
+    expect(config.S3_BUCKET).toBe('ctr-evidence');
   });
 
   it('coerces port and boolean values', () => {
@@ -44,11 +46,16 @@ describe('parseConfig', () => {
       GITHUB_PRIVATE_KEY: 'super-secret-key',
       GITHUB_WEBHOOK_SECRET: 'a-very-long-webhook-secret',
       DATABASE_URL: 'postgres://user:pass@localhost:5432/ctr',
+      AWS_ACCESS_KEY_ID: 'test-access-key',
+      AWS_SECRET_ACCESS_KEY: 'test-secret-key',
     });
     const view = redactConfig(config);
     expect(view['GITHUB_PRIVATE_KEY']).toBe('[redacted]');
     expect(view['GITHUB_WEBHOOK_SECRET']).toBe('[redacted]');
     expect(view['DATABASE_URL']).toBe('[redacted]');
+    expect(view['AWS_ACCESS_KEY_ID']).toBe('[redacted]');
+    expect(view['AWS_SECRET_ACCESS_KEY']).toBe('[redacted]');
     expect(JSON.stringify(view)).not.toContain('super-secret-key');
+    expect(JSON.stringify(view)).not.toContain('test-secret-key');
   });
 });

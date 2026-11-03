@@ -34,6 +34,16 @@ docker compose exec -T localstack \
   awslocal s3api create-bucket --bucket "$S3_BUCKET" --region us-east-1 >/dev/null 2>&1 || true
 docker compose exec -T localstack awslocal s3api head-bucket --bucket "$S3_BUCKET"
 
+echo "waiting for temporal..."
+for _ in $(seq 1 "$RETRIES"); do
+  if docker compose exec -T temporal \
+    temporal operator cluster health --address temporal:7233 >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
+docker compose exec -T temporal temporal operator cluster health --address temporal:7233
+
 echo "waiting for temporal-ui..."
 for _ in $(seq 1 "$RETRIES"); do
   if curl -sf http://localhost:8080 >/dev/null 2>&1; then
