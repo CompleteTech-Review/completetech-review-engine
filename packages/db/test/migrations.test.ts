@@ -18,7 +18,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     pool = new Pool({ connectionString });
     await pool.query(`CREATE SCHEMA "${schema}"`);
     const result = await runMigrations(pool, { directory: migrationsDirectory, schema });
-    expect(result.applied).toEqual(['0001', '0002', '0003']);
+    expect(result.applied).toEqual(['0001', '0002', '0003', '0004']);
   });
 
   afterAll(async () => {
@@ -104,6 +104,54 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     return result.rows[0]?.id ?? '';
   }
 
+  async function plan(code: string, tier = 'paid'): Promise<string> {
+    const result = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".plans (code, name, tier)
+       VALUES ($1, $2, $3) RETURNING id`,
+      [code, code, tier],
+    );
+    return result.rows[0]?.id ?? '';
+  }
+
+  async function billingAccount(tenantId: string, channel = 'disabled'): Promise<string> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const account = await client.query<{ id: string }>(
+        `INSERT INTO "${schema}".billing_accounts (tenant_id) VALUES ($1) RETURNING id`,
+        [tenantId],
+      );
+      const accountId = account.rows[0]?.id ?? '';
+      await client.query(
+        `INSERT INTO "${schema}".billing_channels
+           (tenant_id, billing_account_id, channel, authoritative)
+         VALUES ($1, $2, $3, true)`,
+        [tenantId, accountId, channel],
+      );
+      await client.query('COMMIT');
+      return accountId;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function subscription(
+    tenantId: string,
+    billingAccountId: string,
+    planId: string,
+  ): Promise<string> {
+    const result = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".subscriptions
+         (tenant_id, billing_account_id, plan_id, status, current_period_start)
+       VALUES ($1, $2, $3, 'active', now()) RETURNING id`,
+      [tenantId, billingAccountId, planId],
+    );
+    return result.rows[0]?.id ?? '';
+  }
+
   it('creates every tenant-scoped table with a tenant_id column', async () => {
     const tables = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
@@ -127,10 +175,17 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'review_runs',
         'policy_versions',
         'repository_config_snapshots',
+        'plans',
+        'billing_accounts',
+        'billing_channels',
+        'subscriptions',
+        'entitlements',
       ]),
     );
 
-    for (const table of names.filter((name) => !['tenants', 'schema_migrations'].includes(name))) {
+    for (const table of names.filter(
+      (name) => !['tenants', 'schema_migrations', 'plans'].includes(name),
+    )) {
       const columns = await pool.query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns
          WHERE table_schema = $1 AND table_name = $2`,
@@ -393,6 +448,98 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         [tenantId, repositoryId, sourceSha],
       ),
     ).rejects.toMatchObject({ code: '23505' });
+  });
+
+  it('requires exactly one authoritative billing channel per tenant', async () => {
+    const tenantId = await tenant('billing-channel-tenant');
+
+    await expect(
+      pool.query(`INSERT INTO "${schema}".billing_accounts (tenant_id) VALUES ($1)`, [tenantId]),
+    ).rejects.toThrow('exactly one authoritative billing channel');
+
+    const accountId = await billingAccount(tenantId);
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".billing_channels
+           (tenant_id, billing_account_id, channel, authoritative)
+         VALUES ($1, $2, 'stripe', true)`,
+        [tenantId, accountId],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE "${schema}".billing_channels SET effective_to = now()
+         WHERE tenant_id = $1 AND authoritative AND effective_to IS NULL`,
+        [tenantId],
+      );
+      await client.query(
+        `INSERT INTO "${schema}".billing_channels
+           (tenant_id, billing_account_id, channel, authoritative)
+         VALUES ($1, $2, 'stripe', true)`,
+        [tenantId, accountId],
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const open = await pool.query<{ channel: string }>(
+      `SELECT channel FROM "${schema}".billing_channels
+       WHERE tenant_id = $1 AND authoritative AND effective_to IS NULL`,
+      [tenantId],
+    );
+    expect(open.rows).toEqual([{ channel: 'stripe' }]);
+
+    await expect(
+      pool.query(
+        `DELETE FROM "${schema}".billing_channels
+         WHERE tenant_id = $1 AND authoritative AND effective_to IS NULL`,
+        [tenantId],
+      ),
+    ).rejects.toThrow('exactly one authoritative billing channel');
+  });
+
+  it('keeps entitlements effective-dated and non-overlapping', async () => {
+    const tenantId = await tenant('billing-entitlement-tenant');
+    const planId = await plan('team');
+    const accountId = await billingAccount(tenantId);
+    const subscriptionId = await subscription(tenantId, accountId, planId);
+
+    const insertEntitlement = (from: string, to: string) =>
+      pool.query(
+        `INSERT INTO "${schema}".entitlements
+           (tenant_id, billing_account_id, subscription_id, key, value, source, effective_from, effective_to)
+         VALUES ($1, $2, $3, 'review_units_monthly', '{"limit":100}'::jsonb, 'subscription', $4, $5)`,
+        [tenantId, accountId, subscriptionId, from, to],
+      );
+
+    await insertEntitlement('2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z');
+    await expect(
+      insertEntitlement('2026-01-15T00:00:00Z', '2026-03-01T00:00:00Z'),
+    ).rejects.toMatchObject({ code: '23P01' });
+    await insertEntitlement('2026-02-01T00:00:00Z', '2026-03-01T00:00:00Z');
+    await expect(
+      insertEntitlement('2026-04-01T00:00:00Z', '2026-03-01T00:00:00Z'),
+    ).rejects.toMatchObject({ code: '23514' });
+  });
+
+  it('allows one billing account per tenant and one plan per code', async () => {
+    const tenantId = await tenant('billing-account-tenant');
+    await billingAccount(tenantId);
+
+    await expect(
+      pool.query(`INSERT INTO "${schema}".billing_accounts (tenant_id) VALUES ($1)`, [tenantId]),
+    ).rejects.toMatchObject({ code: '23505' });
+
+    await plan('unique-plan');
+    await expect(plan('unique-plan')).rejects.toMatchObject({ code: '23505' });
   });
 
   it('applies nothing on a second run', async () => {
