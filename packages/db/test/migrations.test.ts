@@ -315,6 +315,32 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       ),
     ).rejects.toThrow('immutable');
 
+    await expect(
+      pool.query(`DELETE FROM "${schema}".policy_versions WHERE id = $1`, [policyId]),
+    ).rejects.toThrow('immutable');
+
+    const otherRepositoryId = await repository(
+      tenantId,
+      orgId,
+      installationId,
+      9004,
+      'policy-tenant/other',
+    );
+    const otherPolicy = await pool.query<{ id: string }>(
+      `INSERT INTO "${schema}".policy_versions
+         (tenant_id, scope, repository_id, version, document, checksum, created_by)
+       VALUES ($1, 'repository', $2, 1, '{}'::jsonb, $3, 'owner') RETURNING id`,
+      [tenantId, otherRepositoryId, 'c'.repeat(64)],
+    );
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".review_runs
+           (tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha, policy_version_id)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [tenantId, repositoryId, pullRequestId, snapshotId, headSha, otherPolicy.rows[0]?.id],
+      ),
+    ).rejects.toThrow('scoped to repository');
+
     const unreferenced = await pool.query<{ id: string }>(
       `INSERT INTO "${schema}".policy_versions
          (tenant_id, scope, repository_id, version, document, checksum, created_by)

@@ -70,6 +70,41 @@ CREATE TRIGGER policy_versions_immutable_when_referenced
   FOR EACH ROW
   EXECUTE FUNCTION prevent_referenced_policy_version_mutation();
 
+CREATE OR REPLACE FUNCTION enforce_review_run_policy_scope()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  policy_scope text;
+  policy_repository_id uuid;
+BEGIN
+  IF NEW.policy_version_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  EXECUTE format(
+    'SELECT scope, repository_id FROM %I.policy_versions WHERE id = $1',
+    TG_TABLE_SCHEMA
+  ) INTO policy_scope, policy_repository_id USING NEW.policy_version_id;
+
+  IF policy_scope = 'repository'
+     AND policy_repository_id IS DISTINCT FROM NEW.repository_id THEN
+    RAISE EXCEPTION
+      'policy version % is scoped to repository %, not %',
+      NEW.policy_version_id,
+      policy_repository_id,
+      NEW.repository_id;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER review_runs_policy_scope
+  BEFORE INSERT OR UPDATE OF policy_version_id, repository_id ON review_runs
+  FOR EACH ROW
+  EXECUTE FUNCTION enforce_review_run_policy_scope();
+
 CREATE INDEX policy_versions_tenant_scope_idx
   ON policy_versions (tenant_id, scope, created_at);
 CREATE INDEX policy_versions_tenant_repository_idx
