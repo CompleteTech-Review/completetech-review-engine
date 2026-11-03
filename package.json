@@ -29,11 +29,16 @@
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
     "planning:validate": "python3 scripts/ctr_plan.py validate",
     "planning:test": "python3 -m unittest discover -s scripts/tests",
+    "changeset": "changeset",
+    "changeset:status": "changeset status",
+    "version-packages": "changeset version",
+    "release": "changeset publish",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm boundaries"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.0.3",
     "@eslint/js": "^9.39.5",
     "@types/node": "^24.10.0",
     "dependency-cruiser": "^18.7.2",

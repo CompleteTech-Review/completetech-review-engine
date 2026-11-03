@@ -143,3 +143,7 @@ succeeds before running `pnpm seed`.
 5. Open the PR with `Closes #N`, the `ctr-key`, acceptance evidence and a rollback
    note. The template mirrors the [Definition of Done](docs/governance/definition-of-done.md).
 6. Address review findings; do not bypass checks or weaken tests.
+
+Versioning and release notes follow [docs/releases.md](docs/releases.md): add a
+changeset for behaviour-changing work and let the release manager generate the
+version pull request.
