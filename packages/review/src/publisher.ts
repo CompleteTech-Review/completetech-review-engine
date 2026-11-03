@@ -127,7 +127,10 @@ export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
     });
 
   const selected = eligible.slice(0, values.maxInlineComments);
-  const selectedIds = new Set(selected.map((finding) => finding.id));
+  const selectedCounts = new Map<string, number>();
+  for (const finding of selected) {
+    selectedCounts.set(finding.id, (selectedCounts.get(finding.id) ?? 0) + 1);
+  }
   const inline = selected.map((finding) => ({
     finding,
     comment: {
@@ -136,7 +139,18 @@ export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
       body: `**${finding.severity.toUpperCase()} · ${finding.evidenceLevel}**\n\n${finding.title}\n\n${finding.body}`,
     },
   }));
-  const summary = result.findings.filter((finding) => !selectedIds.has(finding.id));
+
+  // Partition by occurrence, not by ID set: duplicate IDs must leave exactly the
+  // unselected occurrences in the summary rather than dropping every occurrence.
+  const summary: Finding[] = [];
+  for (const finding of result.findings) {
+    const remaining = selectedCounts.get(finding.id) ?? 0;
+    if (remaining > 0) {
+      selectedCounts.set(finding.id, remaining - 1);
+    } else {
+      summary.push(finding);
+    }
+  }
 
   return {
     inline,
@@ -181,8 +195,6 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
     '',
     `**Workflow state: ${result.workflowState.state}.**`,
     `Findings: ${budgeted.inline.length + budgeted.summary.length} · inline ${budgeted.inline.length} · summary-only ${budgeted.summary.length} · completion ${completionFor(result.workflowState.state)}`,
-    '',
-    `Inline comments: ${budgeted.inline.length}; summary-only: ${budgeted.summary.length}.`,
     '',
   ];
 
@@ -236,15 +248,16 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     mandatoryAgentAffected,
   });
   const reviewEvent = result.reviewEventPolicy === 'state_driven' ? mapping.reviewEvent : 'COMMENT';
+  const completion = completionFor(result.workflowState.state);
   const summaryBody = mapping.blocking
-    ? `${result.findings.length} finding(s); workflow state ${result.workflowState.state} on ${result.headSha}`
-    : `No blocking findings on ${result.headSha}`;
+    ? `${result.findings.length} finding(s); workflow state ${result.workflowState.state}; completion ${completion}; ${result.headSha}`
+    : `No blocking findings; workflow state ${result.workflowState.state}; completion ${completion}; ${result.headSha}`;
   const summary: ConsolidatedReviewSummary = {
     reviewKey: `run:${result.runId}`,
     runId: result.runId,
     headSha: result.headSha,
     workflowState: result.workflowState.state,
-    completion: completionFor(result.workflowState.state),
+    completion,
     decisionOutcome: result.decision.outcome,
     blocking: mapping.blocking,
     requiresHuman: result.workflowState.requiresHuman,
@@ -298,10 +311,11 @@ export function composeConsolidatedReview(result: MockReviewResult): DryRunPaylo
   return renderDryRunPayload(result);
 }
 
-/** Persist the payload under `<directory>/<head-sha>.json`; no network is used. */
+/** Persist the payload under `<directory>/<review-key>.json`; no network is used. */
 export function storeDryRunPayload(payload: DryRunPayload, directory: string): string {
   mkdirSync(directory, { recursive: true });
-  const path = join(directory, `${payload.headSha}.json`);
+  const key = payload.summary.reviewKey.replace(/[^a-zA-Z0-9._-]/g, '-');
+  const path = join(directory, `${key}.json`);
   writeFileSync(path, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   return path;
 }
