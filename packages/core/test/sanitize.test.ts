@@ -97,6 +97,25 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts quoted and punctuated assignment values', () => {
+    const result = sanitizePublishedText(
+      '{"password": " hunter2", "secret": "ab,cd"} ' +
+        `password=don't password=""hunter2 password=,hunter2 password=ab,cd ` +
+        'mysql+pymysql://u:p@h/db mariadb+mariadbconnector://u:p@h/db ' +
+        'mssql+pyodbc://u:p@h/db',
+    );
+    for (const value of [' hunter2', 'ab,cd', "don't", 'hunter2', 'u:p']) {
+      expect(result).not.toContain(value);
+    }
+    expect(result).toContain('REDACTED');
+  });
+
+  it('handles keyword plus long whitespace without backtracking', () => {
+    const start = performance.now();
+    sanitizePublishedText('password' + ' '.repeat(199_992), { maxLength: 65535 });
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it('strips bidi and C1 control characters', () => {
     const result = sanitizePublishedText(
       'safe\u202Eevil\u009B\u061C\u200E\u200F\uFEFF\u00AD\u2060\u180E',

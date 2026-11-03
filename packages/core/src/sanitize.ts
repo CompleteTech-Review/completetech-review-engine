@@ -14,7 +14,7 @@ const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
     REDACTED,
   ],
   [
-    /\b(?:postgres(?:ql)?(?:\+[a-z0-9]+)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql|sqlserver|cockroachdb):\/\/[^\s]+/gi,
+    /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?|mssql|sqlserver|cockroachdb)(?:\+[a-z0-9]+)?(?:\+srv)?:\/\/[^\s]+/gi,
     REDACTED,
   ],
   [/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, REDACTED],
@@ -23,7 +23,7 @@ const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
   [
-    /\b([A-Za-z0-9_.-]{0,200}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,200})\s*["']?\s*[:=]\s*["']?[^"'\s,}]+/gi,
+    /\b([A-Za-z0-9_.-]{0,200}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,200})\s*(?:["']\s*)?[:=]\s*(?:"(?:[^"\\]|\\.)+"|'(?:[^'\\]|\\.)+'|\S+)/gi,
     `$1=${REDACTED}`,
   ],
 ];

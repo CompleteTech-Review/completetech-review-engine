@@ -14,7 +14,7 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   characters on either side of the keyword, and JSON-quoted keys such as
   `{"password": "..."}` are covered.
 - Strips C0/C1 control characters and bidi/line-separator/word-joiner characters
-  (including U+061C, U+200E/U+200F, U+202A–U+202E, U+2060, U+2066–U+2069, U+180E,
+  (including U+061C, U+200E/U+200F, U+202A-U+202E, U+2060, U+2066-U+2069, U+180E,
   U+2028/U+2029, U+FEFF and U+00AD).
 - Removes external URLs. There is currently no link allowlist, so every link and image
   stays inert; adding an allowlist requires a security review.
