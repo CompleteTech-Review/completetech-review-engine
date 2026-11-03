@@ -11,9 +11,10 @@
 --   rejected, so a reservation can never be settled twice.
 -- - usage_events and usage_settlements are append-only: UPDATE, DELETE and
 --   TRUNCATE are rejected, mirroring audit_events in 0007.
--- - Over-reservation recovery: admission checks cumulative usage per row, so a
---   single multi-row usage_events INSERT can push total usage past the
---   reservation. Settlement then caps the settled amount at the reserved
+-- - Over-reservation recovery: admission and the open-reservation check cap
+--   usage_events at the reservation, so over-usage can only appear through data
+--   that bypassed those checks (a disabled trigger, a bug, or manual drift).
+--   Settlement is the recovery path: it caps the settled amount at the reserved
 --   units/cost and records the excess in overage_units / overage_cost_micros
 --   instead of failing; the account balance is only ever reduced by the capped
 --   amount, so a settlement can never wedge the reservation open forever.

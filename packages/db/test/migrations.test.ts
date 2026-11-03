@@ -198,11 +198,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     return result.rows[0]?.id ?? '';
   }
 
-  async function ledgerAccount(
-    tenantId: string,
-    units: number,
-    micros: number,
-  ): Promise<string> {
+  async function ledgerAccount(tenantId: string, units: number, micros: number): Promise<string> {
     const account = await pool.query<{ id: string }>(
       `INSERT INTO "${schema}".usage_ledger_accounts
          (tenant_id, review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros)
@@ -1020,10 +1016,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const reservationId = await openReservation(tenantId, accountId, 'freeze-id', 10, 1000);
 
     await expect(
-      pool.query(
-        `UPDATE "${schema}".usage_reservations SET id = gen_random_uuid() WHERE id = $1`,
-        [reservationId],
-      ),
+      pool.query(`UPDATE "${schema}".usage_reservations SET id = gen_random_uuid() WHERE id = $1`, [
+        reservationId,
+      ]),
     ).rejects.toThrow('identity and terms are frozen');
   });
 
@@ -1034,24 +1029,25 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const reservationId = await openReservation(tenantId, accountId, 'freeze-tenant', 10, 1000);
 
     await expect(
-      pool.query(
-        `UPDATE "${schema}".usage_reservations SET tenant_id = $2 WHERE id = $1`,
-        [reservationId, otherTenantId],
-      ),
+      pool.query(`UPDATE "${schema}".usage_reservations SET tenant_id = $2 WHERE id = $1`, [
+        reservationId,
+        otherTenantId,
+      ]),
     ).rejects.toThrow('identity and terms are frozen');
   });
 
   it('rejects re-pointing a reservation at another ledger account', async () => {
     const tenantId = await tenant('ledger-freeze-account-tenant');
+    const otherTenantId = await tenant('ledger-freeze-account-other');
     const accountId = await ledgerAccount(tenantId, 100, 100000);
-    const otherAccountId = await ledgerAccount(tenantId, 100, 100000);
+    const otherAccountId = await ledgerAccount(otherTenantId, 100, 100000);
     const reservationId = await openReservation(tenantId, accountId, 'freeze-account', 10, 1000);
 
     await expect(
-      pool.query(
-        `UPDATE "${schema}".usage_reservations SET account_id = $2 WHERE id = $1`,
-        [reservationId, otherAccountId],
-      ),
+      pool.query(`UPDATE "${schema}".usage_reservations SET account_id = $2 WHERE id = $1`, [
+        reservationId,
+        otherAccountId,
+      ]),
     ).rejects.toThrow('identity and terms are frozen');
   });
 
@@ -1123,10 +1119,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const reservationId = inserted.rows[0]?.id ?? '';
 
     await expect(
-      pool.query(
-        `UPDATE "${schema}".usage_reservations SET review_run_id = NULL WHERE id = $1`,
-        [reservationId],
-      ),
+      pool.query(`UPDATE "${schema}".usage_reservations SET review_run_id = NULL WHERE id = $1`, [
+        reservationId,
+      ]),
     ).rejects.toThrow('identity and terms are frozen');
   });
 
@@ -1161,10 +1156,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const reservationId = await openReservation(tenantId, accountId, 'rewrite', 10, 1000);
 
     await expect(
-      pool.query(
-        `UPDATE "${schema}".usage_reservations SET status = 'reserved' WHERE id = $1`,
-        [reservationId],
-      ),
+      pool.query(`UPDATE "${schema}".usage_reservations SET status = 'reserved' WHERE id = $1`, [
+        reservationId,
+      ]),
     ).rejects.toThrow('illegal usage reservation status transition reserved -> reserved');
   });
 
@@ -1175,10 +1169,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await settleReservation(tenantId, reservationId);
 
     await expect(
-      pool.query(
-        `UPDATE "${schema}".usage_reservations SET status = 'released' WHERE id = $1`,
-        [reservationId],
-      ),
+      pool.query(`UPDATE "${schema}".usage_reservations SET status = 'released' WHERE id = $1`, [
+        reservationId,
+      ]),
     ).rejects.toThrow('illegal usage reservation status transition settled -> released');
   });
 
@@ -1209,10 +1202,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const reservationId = await openReservation(tenantId, accountId, 'closed-at', 10, 1000);
 
     await expect(
-      pool.query(
-        `UPDATE "${schema}".usage_reservations SET status = 'settled' WHERE id = $1`,
-        [reservationId],
-      ),
+      pool.query(`UPDATE "${schema}".usage_reservations SET status = 'settled' WHERE id = $1`, [
+        reservationId,
+      ]),
     ).rejects.toThrow('cannot close without closed_at');
   });
 
@@ -1232,9 +1224,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     expect(closed.rows[0]?.status).toBe('settled');
     expect(closed.rows[0]?.closed_at).not.toBeNull();
 
-    await expect(
-      usageEvent(tenantId, reservationId, 'close-settled-late', 1, 100),
-    ).rejects.toThrow('is not open');
+    await expect(usageEvent(tenantId, reservationId, 'close-settled-late', 1, 100)).rejects.toThrow(
+      'is not open',
+    );
   });
 
   it('closes a reservation as released with closed_at', async () => {
@@ -1275,9 +1267,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const reservationId = await openReservation(tenantId, accountId, 'event-update', 10, 1000);
     await usageEvent(tenantId, reservationId, 'event-update-e1', 2, 200);
 
-    await expect(pool.query(`UPDATE "${schema}".usage_events SET units = units + 1`)).rejects.toThrow(
-      'append-only',
-    );
+    await expect(
+      pool.query(`UPDATE "${schema}".usage_events SET units = units + 1`),
+    ).rejects.toThrow('append-only');
     const count = await pool.query<{ count: string }>(
       `SELECT count(*) FROM "${schema}".usage_events WHERE tenant_id = $1`,
       [tenantId],
@@ -1333,14 +1325,19 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const accountId = await ledgerAccount(tenantId, 100, 100000);
     const reservationId = await openReservation(tenantId, accountId, 'overage', 10, 1000);
 
-    // One multi-row INSERT: each row's admission check only sees usage recorded
-    // before the statement, so the pair overshoots the 10-unit reservation.
+    // Simulate usage that bypassed the admission cap (a disabled trigger, a
+    // bug, or manual drift): two 8-unit events against a 10-unit reservation.
     await pool.query(
-      `INSERT INTO "${schema}".usage_events
-         (tenant_id, reservation_id, kind, units, cost_micros, idempotency_key)
-       VALUES ($1, $2, 'model', 7, 700, 'overage-e1'), ($1, $2, 'tool', 7, 700, 'overage-e2')`,
-      [tenantId, reservationId],
+      `ALTER TABLE "${schema}".usage_events DISABLE TRIGGER usage_events_require_open_reservation`,
     );
+    try {
+      await usageEvent(tenantId, reservationId, 'overage-e1', 8, 800);
+      await usageEvent(tenantId, reservationId, 'overage-e2', 8, 800);
+    } finally {
+      await pool.query(
+        `ALTER TABLE "${schema}".usage_events ENABLE TRIGGER usage_events_require_open_reservation`,
+      );
+    }
 
     const settlement = await pool.query<{
       settled_units: string;
@@ -1359,8 +1356,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     expect(settlement.rows[0]).toEqual({
       settled_units: '10.0000',
       settled_cost_micros: '1000',
-      overage_units: '4.0000',
-      overage_cost_micros: '400',
+      overage_units: '6.0000',
+      overage_cost_micros: '600',
       released_units: '0.0000',
       released_cost_micros: '0',
     });
