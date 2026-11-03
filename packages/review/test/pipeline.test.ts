@@ -191,6 +191,13 @@ describe('mock review pipeline', () => {
 
     expect(baseline.decision.outcome).toBe('blocking');
     expect(voted.decision.outcome).toBe('blocking');
+    expect(voted.decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+    expect(voted.decision.voteSummaryByFinding[blockingFinding?.id ?? '']).toEqual({
+      agree: 0,
+      disagree: 1,
+      abstain: 0,
+      total: 1,
+    });
   });
 
   it('rejects a null mandatory-tools payload', async () => {
@@ -549,7 +556,10 @@ describe('publisher dry run', () => {
     const incomplete = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'missing' }] }),
     );
-    expect(renderDryRunPayload(incomplete).summary.completion).toBe('incomplete');
+    const incompletePayload = renderDryRunPayload(incomplete);
+    expect(incompletePayload.summary.completion).toBe('incomplete');
+    expect(incompletePayload.check.output.summary).toContain('Incomplete run');
+    expect(incompletePayload.review.body).toContain('Decision: incomplete');
 
     const failed = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'failed' }] }),
@@ -662,8 +672,10 @@ describe('publisher dry run', () => {
     const payload = renderDryRunPayload(result);
     expect(payload.check.conclusion).toBe('failure');
     expect(payload.summary.blocking).toBe(true);
-    expect(payload.check.output.summary).toContain('blocking decision');
+    expect(payload.check.output.summary).toContain('Failed run');
+    expect(payload.check.output.summary).toContain('blocking findings present');
     expect(payload.check.output.summary).not.toContain('No blocking findings');
+    expect(payload.review.body).toContain('blocking findings present');
   });
 
   it('plans publication lifecycle events for confirmed findings only', async () => {
@@ -908,6 +920,7 @@ describe('publisher dry run', () => {
       expect(summary.findings).toBeGreaterThan(0);
       expect(summary.workflowState).toBe('changes_requested');
       expect(summary.completion).toBe('complete');
+      expect(summary.outcome).toBe('blocking');
       expect(summary.artifact).toBe(join(artifacts, `run-${summary.runId}.json`));
       expect(existsSync(summary.artifact)).toBe(true);
 
@@ -915,6 +928,28 @@ describe('publisher dry run', () => {
         summary: { reviewKey: string };
       };
       expect(stored.summary.reviewKey).toBe(`run:${summary.runId}`);
+
+      const incompleteFixture = join(directory, 'incomplete.json');
+      writeFileSync(
+        incompleteFixture,
+        JSON.stringify(
+          input({
+            files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+            mandatoryTools: [{ tool: 'tests', status: 'missing' }],
+          }),
+        ),
+        'utf8',
+      );
+      const incompleteSummary = await runCli(incompleteFixture, artifacts);
+      expect(incompleteSummary.outcome).toBe('incomplete');
+      expect(incompleteSummary.completion).toBe('incomplete');
+
+      const storedIncomplete = JSON.parse(readFileSync(incompleteSummary.artifact, 'utf8')) as {
+        check: { output: { summary: string } };
+        review: { body: string };
+      };
+      expect(storedIncomplete.check.output.summary).toContain('Incomplete run');
+      expect(storedIncomplete.review.body).toContain('Decision: incomplete');
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

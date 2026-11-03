@@ -43,7 +43,7 @@ export type PolicyDocument = z.infer<typeof PolicyDocumentSchema>;
 export const PolicyLayerSchema = z.object({
   scope: PolicyScopeSchema,
   version: z.string().min(1),
-  values: z.object(POLICY_FIELDS).partial(),
+  values: z.object(POLICY_FIELDS).partial().strict(),
 });
 export type PolicyLayer = z.infer<typeof PolicyLayerSchema>;
 

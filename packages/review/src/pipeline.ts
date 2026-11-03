@@ -222,6 +222,7 @@ export async function runMockReview(
       evaluations: decision.findingEvaluations,
       mandatoryTools: decision.mandatoryTools,
       voteSummary: decision.voteSummary,
+      voteSummaryByFinding: decision.voteSummaryByFinding,
     },
     lifecycles,
     workflowState,

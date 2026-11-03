@@ -235,4 +235,12 @@ describe('policy resolution', () => {
       );
     }
   });
+
+  it('rejects a misspelled policy value instead of silently defaulting', () => {
+    expect(() =>
+      resolvePolicy([
+        { scope: 'repository', version: 'typo-1', values: { minimumSeverty: 'high' } } as never,
+      ]),
+    ).toThrow();
+  });
 });

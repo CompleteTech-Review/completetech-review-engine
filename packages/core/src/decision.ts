@@ -76,6 +76,7 @@ export const AgentDecisionSchema = z.object({
   findingEvaluations: z.array(FindingDecisionSchema),
   mandatoryTools: z.array(MandatoryToolDecisionSchema),
   voteSummary: VoteSummarySchema,
+  voteSummaryByFinding: z.record(z.string(), VoteSummarySchema),
 });
 export type AgentDecision = z.infer<typeof AgentDecisionSchema>;
 
@@ -86,7 +87,8 @@ export type AgentDecision = z.infer<typeof AgentDecisionSchema>;
  * mandatory-tool status and nothing else. A required tool that failed blocks; a
  * required tool that is missing or skipped makes the review incomplete (still a
  * non-mergeable state). Optional tools never block. Model votes are summarized but
- * do not participate in the outcome.
+ * do not participate in the outcome. When a blocking finding and a missing required
+ * tool are both present, `blocking` takes precedence over `incomplete`.
  */
 export function computeAgentDecision(input: unknown): AgentDecision {
   const parsed = AgentDecisionInputSchema.parse(input);
@@ -151,6 +153,19 @@ export function computeAgentDecision(input: unknown): AgentDecision {
     { agree: 0, disagree: 0, abstain: 0, total: 0 },
   );
 
+  const voteSummaryByFinding = votes.reduce<Record<string, VoteSummary>>((byFinding, vote) => {
+    const summary = byFinding[vote.findingId] ?? {
+      agree: 0,
+      disagree: 0,
+      abstain: 0,
+      total: 0,
+    };
+    summary[vote.vote] += 1;
+    summary.total += 1;
+    byFinding[vote.findingId] = summary;
+    return byFinding;
+  }, {});
+
   return AgentDecisionSchema.parse({
     outcome,
     blocking: outcome !== 'non_blocking',
@@ -158,5 +173,6 @@ export function computeAgentDecision(input: unknown): AgentDecision {
     findingEvaluations,
     mandatoryTools,
     voteSummary,
+    voteSummaryByFinding,
   });
 }

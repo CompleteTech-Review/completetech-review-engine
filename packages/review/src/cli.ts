@@ -14,6 +14,7 @@ export interface CliSummary {
   readonly headSha: string;
   readonly execution: string;
   readonly decision: 'blocking' | 'non-blocking';
+  readonly outcome: 'blocking' | 'non_blocking' | 'incomplete';
   readonly workflowState: string;
   readonly completion: string;
   readonly findings: number;
@@ -42,6 +43,7 @@ export async function runCli(
     headSha: result.headSha,
     execution: result.execution.status,
     decision: result.decision.blocking ? 'blocking' : 'non-blocking',
+    outcome: result.decision.outcome,
     workflowState: payload.summary.workflowState,
     completion: payload.summary.completion,
     findings: result.findings.length,

@@ -82,6 +82,25 @@ describe('agent decision policy function', () => {
     expect(disagree.outcome).toBe('non_blocking');
     expect(agree.voteSummary).toEqual({ agree: 1, disagree: 0, abstain: 0, total: 1 });
     expect(disagree.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
+    expect(disagree.voteSummaryByFinding).toEqual({
+      f1: { agree: 0, disagree: 1, abstain: 0, total: 1 },
+    });
+  });
+
+  it('summarizes votes per finding', () => {
+    const second = { ...baseFinding, id: 'f2', fingerprint: 'fp2' };
+    const decision = computeAgentDecision({
+      findings: [baseFinding, second],
+      votes: [
+        { agentId: 'a', findingId: 'f1', vote: 'agree' },
+        { agentId: 'b', findingId: 'f2', vote: 'disagree' },
+        { agentId: 'c', findingId: 'f1', vote: 'disagree' },
+      ],
+    });
+    expect(decision.voteSummaryByFinding).toEqual({
+      f1: { agree: 1, disagree: 1, abstain: 0, total: 2 },
+      f2: { agree: 0, disagree: 1, abstain: 0, total: 1 },
+    });
   });
 
   it('is deterministic across input order', () => {
@@ -158,5 +177,20 @@ describe('agent decision policy function', () => {
       policy: { ...DEFAULT_BLOCKING_POLICY, minimumEvidenceLevel: 'model_inferred' },
     });
     expect(decision.outcome).toBe('blocking');
+  });
+
+  it('rejects an unknown top-level decision input key', () => {
+    expect(() => computeAgentDecision({ findings: [], mandatoryTool: [] } as never)).toThrow();
+  });
+
+  it('lets a blocking finding take precedence over a missing required tool', () => {
+    const decision = computeAgentDecision({
+      findings: [baseFinding],
+      mandatoryTools: [{ tool: 'tests', status: 'missing' }],
+    });
+    expect(decision.outcome).toBe('blocking');
+    expect(decision.blocking).toBe(true);
+    expect(decision.reasons.join(' ')).toContain('tests');
+    expect(decision.reasons.join(' ')).toContain('blocking policy');
   });
 });

@@ -84,6 +84,7 @@ export interface MockReviewResult {
     readonly evaluations: readonly FindingEvaluation[];
     readonly mandatoryTools: AgentDecision['mandatoryTools'];
     readonly voteSummary: AgentDecision['voteSummary'];
+    readonly voteSummaryByFinding: AgentDecision['voteSummaryByFinding'];
   };
   readonly lifecycles: readonly FindingLifecycle[];
   readonly workflowState: WorkflowStateDecision;
