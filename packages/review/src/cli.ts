@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runMockReview } from './pipeline.js';
-import { composeConsolidatedReview, storeDryRunPayload } from './publisher.js';
+import {
+  ReviewBodyTooLargeError,
+  composeConsolidatedReview,
+  storeDryRunPayload,
+} from './publisher.js';
 import type { ReviewInput } from './types.js';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -57,11 +61,31 @@ export async function runCli(
   };
 }
 
+/**
+ * Report an expected, operator-facing CLI failure without an unhandled rejection.
+ * Returns `true` when the error was handled and `false` for unexpected failures the
+ * caller should rethrow.
+ */
+export function reportCliError(error: unknown): boolean {
+  if (error instanceof ReviewBodyTooLargeError) {
+    process.stderr.write(`ctr review: ${error.message}\n`);
+    process.exitCode = 1;
+    return true;
+  }
+  return false;
+}
+
 const invokedDirectly =
   process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (invokedDirectly) {
   const fixturePath = resolve(process.argv[2] ?? defaultFixturePath);
-  const summary = await runCli(fixturePath, defaultArtifactDirectory);
-  process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+  try {
+    const summary = await runCli(fixturePath, defaultArtifactDirectory);
+    process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+  } catch (error) {
+    if (!reportCliError(error)) {
+      throw error;
+    }
+  }
 }

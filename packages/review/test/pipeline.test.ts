@@ -1,11 +1,13 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   MOCK_AGENT,
+  MAX_REVIEW_BODY_LENGTH,
   MockModelGateway,
   ReviewBodyTooLargeError,
+  assertReviewBodyWithinLimit,
   composeConsolidatedReview,
   renderDryRunPayload,
   runMockReview,
@@ -13,7 +15,8 @@ import {
   type MockGatewayResponse,
   type ReviewInput,
 } from '../src/index.js';
-import { runCli } from '../src/cli.js';
+import { MAX_PUBLISHED_TEXT_LIMIT } from '@ctr/core';
+import { reportCliError, runCli } from '../src/cli.js';
 
 const headSha = 'a'.repeat(40);
 
@@ -596,7 +599,80 @@ describe('publisher dry run', () => {
       input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
       new LargeGateway(),
     );
-    expect(() => renderDryRunPayload(result)).toThrow(ReviewBodyTooLargeError);
+    try {
+      renderDryRunPayload(result);
+      expect.unreachable('the oversized body must be rejected');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ReviewBodyTooLargeError);
+      const guard = error as ReviewBodyTooLargeError;
+      expect(guard.length).toBeGreaterThan(guard.limit);
+      expect(guard.limit).toBe(MAX_REVIEW_BODY_LENGTH);
+    }
+  });
+
+  it('shares one publication bound and accepts exactly that many code points', () => {
+    expect(MAX_REVIEW_BODY_LENGTH).toBe(MAX_PUBLISHED_TEXT_LIMIT);
+    expect(() => assertReviewBodyWithinLimit('a'.repeat(MAX_REVIEW_BODY_LENGTH))).not.toThrow();
+  });
+
+  it('rejects exactly one code point above the publication bound', () => {
+    expect(() => assertReviewBodyWithinLimit('a'.repeat(MAX_REVIEW_BODY_LENGTH + 1))).toThrow(
+      ReviewBodyTooLargeError,
+    );
+
+    const error = (() => {
+      try {
+        assertReviewBodyWithinLimit('a'.repeat(MAX_REVIEW_BODY_LENGTH + 1));
+      } catch (caught) {
+        return caught as ReviewBodyTooLargeError;
+      }
+      return undefined;
+    })();
+
+    expect(error).toBeInstanceOf(ReviewBodyTooLargeError);
+    expect(error?.length).toBe(MAX_REVIEW_BODY_LENGTH + 1);
+    expect(error?.limit).toBe(MAX_REVIEW_BODY_LENGTH);
+    expect(error?.length).toBeGreaterThan(error?.limit ?? 0);
+  });
+
+  it('counts non-BMP characters as single code points at the publication bound', () => {
+    const atLimit = '😀'.repeat(MAX_REVIEW_BODY_LENGTH);
+    expect(atLimit.length).toBe(MAX_REVIEW_BODY_LENGTH * 2);
+    expect(() => assertReviewBodyWithinLimit(atLimit)).not.toThrow();
+
+    const overLimit = '😀'.repeat(MAX_REVIEW_BODY_LENGTH + 1);
+    expect(() => assertReviewBodyWithinLimit(overLimit)).toThrow(ReviewBodyTooLargeError);
+
+    const error = (() => {
+      try {
+        assertReviewBodyWithinLimit(overLimit);
+      } catch (caught) {
+        return caught as ReviewBodyTooLargeError;
+      }
+      return undefined;
+    })();
+
+    expect(error?.length).toBe(MAX_REVIEW_BODY_LENGTH + 1);
+    expect(error?.limit).toBe(MAX_REVIEW_BODY_LENGTH);
+    expect(error?.length).toBeGreaterThan(error?.limit ?? 0);
+  });
+
+  it('reports an oversized review body as a clean CLI failure', () => {
+    const previousExitCode = process.exitCode;
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      const error = new ReviewBodyTooLargeError(MAX_REVIEW_BODY_LENGTH + 1, MAX_REVIEW_BODY_LENGTH);
+      expect(reportCliError(error)).toBe(true);
+      expect(process.exitCode).toBe(1);
+      expect(stderr).toHaveBeenCalledWith(`ctr review: ${error.message}\n`);
+    } finally {
+      stderr.mockRestore();
+      process.exitCode = previousExitCode;
+    }
+  });
+
+  it('leaves unexpected CLI errors for the caller to rethrow', () => {
+    expect(reportCliError(new Error('unexpected'))).toBe(false);
   });
 
   it('renders a COMMENT review and an aggregate check bound to the head SHA', async () => {

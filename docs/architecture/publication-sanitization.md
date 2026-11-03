@@ -29,7 +29,8 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   and payload to 1 MiB.
 - Caps the **entire composed review/check body** at 65,535 characters. The dry-run
   composer throws `ReviewBodyTooLargeError` instead of returning an over-limit payload;
-  the live publisher must enforce the same bound.
+  `assertReviewBodyWithinLimit` is the shared assertion the live publisher must call, and
+  the bound counts code points so a non-BMP character counts once.
 
 ## Rules
 
