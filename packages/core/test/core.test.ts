@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_BLOCKING_POLICY,
+  EVIDENCE_ASSIGNMENT_RULES,
+  EvidenceRecordSchema,
   evaluateBlocking,
+  evidenceLevelMayBlockByDefault,
+  evidenceSourceRule,
   FindingSchema,
   assignEvidenceLevel,
   buildFindingFingerprint,
@@ -90,5 +94,42 @@ describe('evidence levels', () => {
     expect(assignEvidenceLevel('static_tool')).toBe('static_tool');
     expect(assignEvidenceLevel('test')).toBe('test_reproduced');
     expect(assignEvidenceLevel('runtime')).toBe('runtime_verified');
+  });
+});
+
+describe('evidence assignment rules', () => {
+  it('maps every source through the rule table', () => {
+    expect(EVIDENCE_ASSIGNMENT_RULES).toHaveLength(4);
+    for (const rule of EVIDENCE_ASSIGNMENT_RULES) {
+      expect(assignEvidenceLevel(rule.source)).toBe(rule.evidenceLevel);
+      expect(evidenceSourceRule(rule.source)).toEqual(rule);
+    }
+  });
+
+  it('rejects an unknown source at runtime', () => {
+    expect(() => assignEvidenceLevel('manual_entry')).toThrow();
+    expect(() => evidenceSourceRule('manual_entry')).toThrow();
+    expect(() => evidenceLevelMayBlockByDefault('tool_verified')).toThrow();
+  });
+
+  it('accepts a matching evidence record and rejects a mismatched level', () => {
+    const record = {
+      source: 'test' as const,
+      evidenceLevel: 'test_reproduced' as const,
+      tier: 1,
+      summary: 'A failing test reproduced the issue.',
+    };
+    expect(EvidenceRecordSchema.parse(record)).toMatchObject(record);
+    expect(() =>
+      EvidenceRecordSchema.parse({ ...record, evidenceLevel: 'model_inferred' }),
+    ).toThrow();
+    expect(() => EvidenceRecordSchema.parse({ ...record, tier: 3 })).toThrow();
+    expect(() => EvidenceRecordSchema.parse({ ...record, summary: '' })).toThrow();
+  });
+
+  it('keeps the default blocking floor aligned with the rule table', () => {
+    for (const rule of EVIDENCE_ASSIGNMENT_RULES) {
+      expect(evidenceLevelMayBlockByDefault(rule.evidenceLevel)).toBe(rule.mayBlockByDefault);
+    }
   });
 });

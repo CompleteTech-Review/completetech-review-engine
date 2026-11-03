@@ -18,6 +18,16 @@ export {
   type Finding,
   type FindingStatus,
 } from './findings.js';
+export {
+  EvidenceTierSchema,
+  EvidenceRecordSchema,
+  EVIDENCE_ASSIGNMENT_RULES,
+  evidenceSourceRule,
+  evidenceLevelMayBlockByDefault,
+  type EvidenceTier,
+  type EvidenceRecord,
+  type EvidenceAssignmentRule,
+} from './evidence.js';
 export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
 export {
   DEFAULT_BLOCKING_POLICY,

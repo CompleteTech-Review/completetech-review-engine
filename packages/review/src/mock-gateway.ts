@@ -1,4 +1,10 @@
-import { buildFindingFingerprint, FindingSchema, type Finding } from '@ctr/core';
+import {
+  assignEvidenceLevel,
+  buildFindingFingerprint,
+  FindingSchema,
+  type EvidenceSource,
+  type Finding,
+} from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
 import type { ReviewFile } from './types.js';
 
@@ -19,8 +25,9 @@ export interface MockGatewayResponse {
  * Deterministic stand-in for the model gateway.
  *
  * It performs two cheap checks that a real specialist could perform, so the rest of
- * the pipeline exercises the same shapes as production: a tool-verified blocker for
- * `eval(` and a model-inferred test-coverage note. No network is used.
+ * the pipeline exercises the same shapes as production: a static-tool blocker for
+ * `eval(` and a model-inferred test-coverage note. Levels are derived from the
+ * evidence source through the core assignment rule. No network is used.
  */
 export class MockModelGateway {
   async complete(request: MockGatewayRequest): Promise<MockGatewayResponse> {
@@ -34,7 +41,7 @@ export class MockModelGateway {
             title: 'Avoid eval() on untrusted input',
             body: '`eval()` executes arbitrary code. Parse or validate the input instead.',
             severity: 'blocker',
-            evidenceLevel: 'static_tool',
+            source: 'static_tool',
             confidence: 0.99,
             line: 1,
           }),
@@ -54,7 +61,7 @@ export class MockModelGateway {
               title: 'Changed source file has no adjacent test',
               body: `No \`${testPath}\` was included in this change. Add a test or explain why it is not needed.`,
               severity: 'medium',
-              evidenceLevel: 'model_inferred',
+              source: 'model',
               confidence: 0.6,
               line: 1,
             }),
@@ -82,7 +89,7 @@ export class MockModelGateway {
       title: string;
       body: string;
       severity: Finding['severity'];
-      evidenceLevel: Finding['evidenceLevel'];
+      source: EvidenceSource;
       confidence: number;
       line: number;
     },
@@ -100,7 +107,7 @@ export class MockModelGateway {
       title: details.title,
       body: details.body,
       severity: details.severity,
-      evidenceLevel: details.evidenceLevel,
+      evidenceLevel: assignEvidenceLevel(details.source),
       confidence: details.confidence,
       file: file.path,
       line: details.line,
