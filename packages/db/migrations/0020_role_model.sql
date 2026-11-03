@@ -1,9 +1,11 @@
 -- 0020: canonical §1 role model, tenant seeding and role-grant audit.
 -- The legacy owner/admin/member keys stay valid so existing grants keep resolving;
 -- new tenants receive the seven canonical roles. Permission grants stay empty here:
--- the deny-by-default authorization matrix is a separate concern (#287). The audit
--- trigger records the database actor by default and can be attributed per transaction
--- with `SET LOCAL ctr.actor_type = 'user'` / `SET LOCAL ctr.actor_id = '<actor>'`.
+-- the deny-by-default authorization matrix is a separate concern (#287). Grants are
+-- append-only: update and truncate are rejected, and the role key is denormalized into
+-- member_roles so a revocation audit survives deleting the role row. The audit trigger
+-- records the database actor by default and can be attributed per transaction with
+-- `SET LOCAL ctr.actor_type = 'user'` / `SET LOCAL ctr.actor_id = '<actor>'`.
 
 ALTER TABLE roles DROP CONSTRAINT roles_key_check;
 ALTER TABLE roles
@@ -21,6 +23,80 @@ ALTER TABLE roles
       'read_only_observer'
     )
   );
+
+ALTER TABLE member_roles ADD COLUMN role_key text;
+UPDATE member_roles AS grant_row
+SET role_key = role.key
+FROM roles AS role
+WHERE role.id = grant_row.role_id
+  AND role.tenant_id = grant_row.tenant_id;
+ALTER TABLE member_roles ALTER COLUMN role_key SET NOT NULL;
+ALTER TABLE member_roles
+  ADD CONSTRAINT member_roles_role_key_check CHECK (length(role_key) > 0);
+
+CREATE OR REPLACE FUNCTION set_member_role_key()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  EXECUTE format(
+    'SELECT key FROM %I.roles WHERE id = $1 AND tenant_id = $2',
+    TG_TABLE_SCHEMA
+  ) INTO NEW.role_key USING NEW.role_id, NEW.tenant_id;
+  IF NEW.role_key IS NULL THEN
+    RAISE EXCEPTION 'member_roles role must belong to the tenant' USING ERRCODE = '23503';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER member_roles_set_key
+  BEFORE INSERT ON member_roles
+  FOR EACH ROW EXECUTE FUNCTION set_member_role_key();
+
+CREATE OR REPLACE FUNCTION prevent_member_role_update()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'member_roles are immutable; revoke and re-grant';
+  RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER member_roles_prevent_update
+  BEFORE UPDATE ON member_roles
+  FOR EACH ROW EXECUTE FUNCTION prevent_member_role_update();
+
+CREATE OR REPLACE FUNCTION prevent_member_role_truncate()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'member_roles are retained; revoke grants individually';
+  RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER member_roles_prevent_truncate
+  BEFORE TRUNCATE ON member_roles
+  FOR EACH STATEMENT EXECUTE FUNCTION prevent_member_role_truncate();
+
+CREATE OR REPLACE FUNCTION prevent_role_key_change()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.key IS DISTINCT FROM OLD.key OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
+    RAISE EXCEPTION 'role key is immutable';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER roles_key_immutable
+  BEFORE UPDATE ON roles
+  FOR EACH ROW EXECUTE FUNCTION prevent_role_key_change();
 
 INSERT INTO roles (tenant_id, key, name, permissions)
 SELECT tenant.id, catalog.key, catalog.name, '{}'::jsonb
@@ -73,8 +149,8 @@ DECLARE
   target_tenant uuid := COALESCE(NEW.tenant_id, OLD.tenant_id);
   target_member uuid := COALESCE(NEW.member_id, OLD.member_id);
   target_role uuid := COALESCE(NEW.role_id, OLD.role_id);
+  target_role_key text := COALESCE(NEW.role_key, OLD.role_key);
   tenant_exists boolean;
-  role_key text;
   actor_type text := COALESCE(NULLIF(current_setting('ctr.actor_type', true), ''), 'system');
   actor_id text := COALESCE(NULLIF(current_setting('ctr.actor_id', true), ''), current_user);
   audit_action text := CASE
@@ -89,12 +165,10 @@ BEGIN
     RETURN COALESCE(NEW, OLD);
   END IF;
 
-  EXECUTE format(
-    'SELECT key FROM %I.roles WHERE id = $1 AND tenant_id = $2',
-    TG_TABLE_SCHEMA
-  ) INTO role_key USING target_role, target_tenant;
-
-  audit_details := jsonb_build_object('role_id', target_role, 'role_key', role_key);
+  audit_details := jsonb_build_object(
+    'role_id', target_role,
+    'role_key', target_role_key
+  );
 
   EXECUTE format(
     'INSERT INTO %I.audit_events

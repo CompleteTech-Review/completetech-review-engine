@@ -49,6 +49,11 @@ The trigger is skipped when the tenant row is already gone (a tenant deletion ca
 `audit_events` is append-only and its tenant foreign key is `ON DELETE RESTRICT`, so a
 tenant with role history cannot be hard-deleted until the retention/purge path runs.
 
+`member_roles.role_key` is denormalized from the role at grant time. `UPDATE` and
+`TRUNCATE` on `member_roles` are rejected; revoke by deleting the grant. `roles.key` and
+`roles.tenant_id` are immutable. This keeps the audit key truthful even if the role
+definition is later deleted.
+
 ## Boundaries
 
 This migration does not authorize actions. It records the role vocabulary and the grant
