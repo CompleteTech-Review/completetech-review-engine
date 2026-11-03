@@ -7,10 +7,13 @@ export {
 export { buildRunId, runMockReview } from './pipeline.js';
 export {
   applyNoiseBudget,
+  composeConsolidatedReview,
   renderDryRunPayload,
   storeDryRunPayload,
+  type ConsolidatedReviewSummary,
   type DryRunPayload,
   type InlineComment,
   type NoiseBudget,
+  type ReviewCompletion,
 } from './publisher.js';
 export type { FindingEvaluation, MockReviewResult, ReviewFile, ReviewInput } from './types.js';
