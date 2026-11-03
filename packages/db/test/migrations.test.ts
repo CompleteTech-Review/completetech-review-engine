@@ -38,6 +38,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0007',
       '0008',
       '0009',
+      '0010',
     ]);
   });
 
@@ -919,8 +920,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       released_units: string;
       released_cost_micros: string;
     }>(
-      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id)
-       VALUES ($1, $2)
+      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id, currency)
+       VALUES ($1, $2, 'USD')
        RETURNING settled_units, settled_cost_micros, released_units, released_cost_micros`,
       [tenantId, reservationId],
     );
@@ -952,10 +953,25 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
 
     await expect(
       pool.query(
-        `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id) VALUES ($1, $2)`,
+        `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id, currency)
+         VALUES ($1, $2, 'USD')`,
         [tenantId, reservationId],
       ),
     ).rejects.toThrow('not open for settlement');
+
+    await expect(
+      pool.query(`UPDATE "${schema}".usage_reservations SET status = 'reserved' WHERE id = $1`, [
+        reservationId,
+      ]),
+    ).rejects.toThrow('illegal usage reservation status transition');
+
+    await expect(pool.query(`UPDATE "${schema}".usage_events SET units = 0`)).rejects.toThrow(
+      'append-only',
+    );
+    await expect(pool.query(`DELETE FROM "${schema}".usage_events`)).rejects.toThrow('append-only');
+    await expect(
+      pool.query(`UPDATE "${schema}".usage_settlements SET settled_units = 0`),
+    ).rejects.toThrow('append-only');
   });
 
   it('records tokens, cache and cost and feeds the ledger per invocation', async () => {
@@ -1056,8 +1072,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     expect(count.rows[0]?.count).toBe('1');
 
     const settlement = await pool.query<{ settled_units: string; settled_cost_micros: string }>(
-      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id)
-       VALUES ($1, $2) RETURNING settled_units, settled_cost_micros`,
+      `INSERT INTO "${schema}".usage_settlements (tenant_id, reservation_id, currency)
+       VALUES ($1, $2, 'USD') RETURNING settled_units, settled_cost_micros`,
       [tenantId, reservationId],
     );
     expect(settlement.rows[0]).toEqual({
