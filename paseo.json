@@ -1,6 +1,8 @@
 {
   "worktree": {
-    "setup": ["npx --yes pnpm@10.33.0 install --frozen-lockfile"],
+    "setup": [
+      "npm exec --yes --package=node@24.18.0 --package=pnpm@10.33.0 -- pnpm install --frozen-lockfile"
+    ],
     "teardown": "echo \"Setup starts no persistent services; Paseo handles worktree removal.\""
   },
   "scripts": {
@@ -8,19 +10,19 @@
       "command": "git diff --check"
     },
     "test": {
-      "command": "npx --yes pnpm@10.33.0 run test"
+      "command": "npm exec --yes --package=node@24.18.0 --package=pnpm@10.33.0 -- pnpm run test"
     },
     "build": {
-      "command": "npx --yes pnpm@10.33.0 run build"
+      "command": "npm exec --yes --package=node@24.18.0 --package=pnpm@10.33.0 -- pnpm run build"
     },
     "typecheck": {
-      "command": "npx --yes pnpm@10.33.0 run typecheck"
+      "command": "npm exec --yes --package=node@24.18.0 --package=pnpm@10.33.0 -- pnpm run typecheck"
     },
     "lint": {
-      "command": "npx --yes pnpm@10.33.0 run lint"
+      "command": "npm exec --yes --package=node@24.18.0 --package=pnpm@10.33.0 -- pnpm run lint"
     },
     "format-check": {
-      "command": "npx --yes pnpm@10.33.0 run format:check"
+      "command": "npm exec --yes --package=node@24.18.0 --package=pnpm@10.33.0 -- pnpm run format:check"
     }
   }
 }
