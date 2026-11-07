@@ -1,0 +1,28 @@
+{
+  "worktree": {
+    "setup": [
+      "npx --yes pnpm@10.33.0 install --frozen-lockfile"
+    ],
+    "teardown": "echo \"Setup starts no persistent services; Paseo handles worktree removal.\""
+  },
+  "scripts": {
+    "diff-check": {
+      "command": "git diff --check"
+    },
+    "test": {
+      "command": "npx --yes pnpm@10.33.0 run test"
+    },
+    "build": {
+      "command": "npx --yes pnpm@10.33.0 run build"
+    },
+    "typecheck": {
+      "command": "npx --yes pnpm@10.33.0 run typecheck"
+    },
+    "lint": {
+      "command": "npx --yes pnpm@10.33.0 run lint"
+    },
+    "format-check": {
+      "command": "npx --yes pnpm@10.33.0 run format:check"
+    }
+  }
+}
