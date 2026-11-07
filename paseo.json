@@ -1,8 +1,6 @@
 {
   "worktree": {
-    "setup": [
-      "npx --yes pnpm@10.33.0 install --frozen-lockfile"
-    ],
+    "setup": ["npx --yes pnpm@10.33.0 install --frozen-lockfile"],
     "teardown": "echo \"Setup starts no persistent services; Paseo handles worktree removal.\""
   },
   "scripts": {
