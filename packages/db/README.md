@@ -109,3 +109,20 @@ checksum guard still protects the manual row: if the file is edited after it was
 applied this way, the next run fails with "changed after it was applied", exactly
 as for any other migration. A later foreign key follows the same flow, with the
 `NOT VALID` + `VALIDATE CONSTRAINT` pair as the manual step 2.
+
+## Disposable rollback fixtures
+
+The test-only helper in `test/support/migration-fixture.ts` creates a randomly named
+schema and owns its lifetime. It checks the complete migration history and matching
+up checksums, requires every corresponding `.down.sql` file, and refuses rollback
+when fixture tables contain data. It serializes with the forward runner and executes
+all down statements and history updates in one transaction. Catalog snapshots omit
+migration history and normalize the generated schema name. The comparison covers
+relations, columns, constraints, indexes, functions and triggers; additional catalog
+object kinds need explicit coverage before using a snapshot as a complete drift gate.
+Down SQL is trusted test input and must not alter shared or database-wide objects.
+
+This is infrastructure for CI fixtures, not a production rollback command. The
+existing migrations do not yet have down files or a committed catalog baseline, so
+this helper alone does not satisfy the migration reversibility or drift CI gate.
+Production remains forward-only: repair deployed schemas with a new migration.
