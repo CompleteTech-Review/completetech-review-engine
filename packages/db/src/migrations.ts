@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Pool } from 'pg';
 
 const FILE_PATTERN = /^(\d{4})_([a-z0-9_]+)\.sql$/;
-const MIGRATION_LOCK = 8_675_309;
+export const MIGRATION_LOCK = 8_675_309;
 
 export interface Migration {
   readonly version: string;
@@ -78,7 +78,10 @@ export async function runMigrations(
   const migrations = discoverMigrations(options.directory);
   const client = await pool.connect();
   let locked = false;
+  let originalSearchPath: string | undefined;
   try {
+    const setting = await client.query<{ search_path: string }>('SHOW search_path');
+    originalSearchPath = setting.rows[0]?.search_path;
     const schemaRow = await client.query<{ exists: boolean }>(
       'SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS exists',
       [schema],
@@ -143,6 +146,13 @@ export async function runMigrations(
         // The connection may already be gone; the lock is released with the session.
       });
     }
-    client.release();
+    try {
+      if (originalSearchPath !== undefined) {
+        await client.query("SELECT set_config('search_path', $1, false)", [originalSearchPath]);
+      }
+      client.release();
+    } catch {
+      client.release(true);
+    }
   }
 }
