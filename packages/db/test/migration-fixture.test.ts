@@ -179,15 +179,23 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
         await fixture.up();
         const blocker = await pool.connect();
         await blocker.query('SELECT pg_advisory_lock($1::bigint)', [8_675_309]);
+        const nextPid = () =>
+          new Promise<number>((resolve) => {
+            pool.once('acquire', (client) => resolve(client.processID));
+          });
+        const downPid = nextPid();
         const work = fixture.down();
+        const first = await downPid;
+        const catalogPid = nextPid();
         const snapshot = fixture.catalog();
+        const second = await catalogPid;
         try {
           const deadline = Date.now() + 5000;
           let waiting = 0;
           while (Date.now() < deadline) {
-            const result = await pool.query<{ count: string }>(
-              "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND objid = $1",
-              [8_675_309],
+            const result = await blocker.query<{ count: string }>(
+              "SELECT count(DISTINCT pid) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND objid = $1 AND pid = ANY($2::int[])",
+              [8_675_309, [first, second]],
             );
             waiting = Number(result.rows[0]?.count);
             if (waiting >= 2) break;

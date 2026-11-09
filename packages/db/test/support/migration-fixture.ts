@@ -52,6 +52,7 @@ export async function withMigrationFixture<T>(
     }
   };
   let callbackError: unknown;
+  let callbackFailed = false;
   try {
     return await use({
       schema,
@@ -185,26 +186,24 @@ export async function withMigrationFixture<T>(
         }),
     });
   } catch (error) {
+    callbackFailed = true;
     callbackError = error;
     throw error;
   } finally {
-    const owned = await pool.query<{ name: string }>(
-      'SELECT extname AS name FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE n.nspname = $1',
-      [schema],
-    );
-    await cleanupFixture(pool, schema, owned.rows[0]?.name).catch((error: unknown) => {
-      if (callbackError !== undefined)
+    await cleanupFixture(pool, schema).catch((error: unknown) => {
+      if (callbackFailed)
         throw new AggregateError([callbackError, error], 'fixture callback and cleanup failed');
       throw error;
     });
   }
 }
 
-async function cleanupFixture(
-  pool: Pool,
-  schema: string,
-  extension: string | undefined,
-): Promise<void> {
+async function cleanupFixture(pool: Pool, schema: string): Promise<void> {
+  const owned = await pool.query<{ name: string }>(
+    'SELECT extname AS name FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE n.nspname = $1',
+    [schema],
+  );
+  const extension = owned.rows[0]?.name;
   if (extension !== undefined) {
     throw new MigrationError(`fixture owns extension ${extension}; refusing cleanup`);
   }
