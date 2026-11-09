@@ -3,13 +3,32 @@ export {
   MockModelGateway,
   type MockGatewayRequest,
   type MockGatewayResponse,
+  type ReviewModelGateway,
 } from './mock-gateway.js';
 export { buildRunId, runMockReview } from './pipeline.js';
 export {
   MockProviderAdapter,
+  type MockFixtureOptions,
   type MockProviderFixture,
   type MockProviderOptions,
+  type MockRespondOptions,
 } from './mock-provider.js';
+export {
+  MissingPromptFixtureError,
+  PROMPT_FIXTURE_IDENTITY,
+  definePromptFixtures,
+  promptFixtureKey,
+  type PromptFixtureEntry,
+  type PromptFixtureSet,
+} from './prompt-fixtures.js';
+export {
+  FixtureReviewGateway,
+  REVIEW_FINDINGS_NAME,
+  REVIEW_PROMPT_MODEL,
+  ReviewFindingsSchema,
+  buildReviewRequest,
+  type ReviewFindingSpecs,
+} from './fixture-gateway.js';
 export {
   MAX_REVIEW_BODY_LENGTH,
   ReviewBodyTooLargeError,

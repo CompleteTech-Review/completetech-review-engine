@@ -22,6 +22,15 @@ export interface MockGatewayResponse {
 }
 
 /**
+ * The only gateway surface the pipeline uses. The heuristic `MockModelGateway` and the
+ * prompt-fixture bridge in `fixture-gateway.ts` both implement it, so the caller picks
+ * one explicitly.
+ */
+export interface ReviewModelGateway {
+  complete(request: MockGatewayRequest): Promise<MockGatewayResponse>;
+}
+
+/**
  * Deterministic stand-in for the model gateway.
  *
  * It performs two cheap checks that a real specialist could perform, so the rest of
@@ -29,7 +38,7 @@ export interface MockGatewayResponse {
  * `eval(` and a model-inferred test-coverage note. Levels are derived from the
  * evidence source through the core assignment rule. No network is used.
  */
-export class MockModelGateway {
+export class MockModelGateway implements ReviewModelGateway {
   async complete(request: MockGatewayRequest): Promise<MockGatewayResponse> {
     const findings: Finding[] = [];
 
