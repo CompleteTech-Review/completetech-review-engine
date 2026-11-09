@@ -23,46 +23,70 @@ export async function withMigrationFixture<T>(
 ): Promise<T> {
   const schema = `ctr_fixture_${randomBytes(16).toString('hex')}`;
   await pool.query(`CREATE SCHEMA "${schema}"`);
-  const locked = async <R>(fn: (client: PoolClient) => Promise<R>): Promise<R> => {
+  const locked = async <R>(
+    fn: (client: PoolClient, invalidate: () => void) => Promise<R>,
+  ): Promise<R> => {
     const client = await pool.connect();
     let acquired = false;
+    let originalSearchPath: string | undefined;
+    let discard = false;
     try {
+      originalSearchPath = (await client.query<{ search_path: string }>('SHOW search_path')).rows[0]
+        ?.search_path;
       await client.query('SELECT pg_advisory_lock($1::bigint)', [MIGRATION_LOCK]);
       acquired = true;
       await client.query(`SET search_path TO "${schema}", public`);
-      return await fn(client);
+      return await fn(client, () => {
+        discard = true;
+      });
     } finally {
       try {
-        await client.query('RESET search_path');
+        if (originalSearchPath !== undefined)
+          await client.query("SELECT set_config('search_path', $1, false)", [originalSearchPath]);
         if (acquired) await client.query('SELECT pg_advisory_unlock($1::bigint)', [MIGRATION_LOCK]);
-        client.release();
+        client.release(discard);
       } catch {
         // Discard a connection whose session could not be reset or unlocked.
         client.release(true);
       }
     }
   };
+  let callbackError: unknown;
   try {
     return await use({
       schema,
-      up: async () => {
-        // Extensions are database-wide and must already exist outside the fixture.
-        for (const migration of discoverMigrations(directory)) {
-          for (const match of migration.sql.matchAll(
-            /\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-zA-Z0-9_]+)"?/gi,
-          )) {
-            const extension = await pool.query<{ safe: boolean }>(
-              `SELECT EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = $1 AND n.nspname <> $2) AS safe`,
-              [match[1], schema],
-            );
-            if (!extension.rows[0]?.safe)
-              throw new MigrationError(
-                `extension ${match[1]} must already exist outside the fixture`,
+      up: async () =>
+        locked(async (client, invalidate) => {
+          // Extensions are database-wide and must already exist outside the fixture.
+          for (const migration of discoverMigrations(directory)) {
+            for (const match of migration.sql.matchAll(
+              /\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-zA-Z0-9_]+)"?/gi,
+            )) {
+              const extension = await client.query<{ safe: boolean }>(
+                `SELECT EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = $1 AND n.nspname IN ('public', 'pg_catalog')) AS safe`,
+                [match[1]],
               );
+              if (!extension.rows[0]?.safe)
+                throw new MigrationError(
+                  `extension ${match[1]} must already exist in public or pg_catalog`,
+                );
+            }
           }
-        }
-        await runMigrations(pool, { directory, schema });
-      },
+          // The runner re-enters the session lock on this same client. Do not let
+          // its release return the client before this outer lock is released.
+          const borrowed = new Proxy(client, {
+            get(target, property) {
+              if (property === 'release')
+                return (destroy?: boolean) => {
+                  if (destroy) invalidate();
+                };
+              const value: unknown = Reflect.get(target, property, target);
+              return typeof value === 'function' ? value.bind(target) : value;
+            },
+          });
+          const adapter = { connect: async () => borrowed } as unknown as Pool;
+          await runMigrations(adapter, { directory, schema });
+        }),
       down: async () =>
         locked(async (client) => {
           const migrations = discoverMigrations(directory);
@@ -160,12 +184,19 @@ export async function withMigrationFixture<T>(
           return JSON.stringify(result.rows).replaceAll(schema, '<fixture_schema>');
         }),
     });
+  } catch (error) {
+    callbackError = error;
+    throw error;
   } finally {
     const owned = await pool.query<{ name: string }>(
       'SELECT extname AS name FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE n.nspname = $1',
       [schema],
     );
-    await cleanupFixture(pool, schema, owned.rows[0]?.name);
+    await cleanupFixture(pool, schema, owned.rows[0]?.name).catch((error: unknown) => {
+      if (callbackError !== undefined)
+        throw new AggregateError([callbackError, error], 'fixture callback and cleanup failed');
+      throw error;
+    });
   }
 }
 

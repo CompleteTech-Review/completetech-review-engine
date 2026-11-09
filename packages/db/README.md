@@ -132,3 +132,16 @@ This is infrastructure for CI fixtures, not a production rollback command. The
 existing migrations do not yet have down files or a committed catalog baseline, so
 this helper alone does not satisfy the migration reversibility or drift CI gate.
 Production remains forward-only: repair deployed schemas with a new migration.
+
+`runMigrations` restores the connection's incoming search path on success or failure;
+callers must set their own path for later unqualified queries. Fixture operations
+likewise preserve the incoming path. Required extensions must be preinstalled in
+`public` or `pg_catalog`; fixture preflight and forward migration share the migration
+lock, but unrelated sessions can still change shared extensions. The disposable
+integration database must not already contain `hstore`, which the ownership test
+installs in its generated fixture schema and removes afterward.
+
+Catalog snapshots omit aggregates as well as extension members. Up and down use
+different search paths, so inverse definitions using `SET search_path FROM CURRENT`
+must explicitly restore the original setting. The catalog is not yet a complete
+schema representation or a committed drift baseline.

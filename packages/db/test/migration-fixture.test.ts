@@ -179,16 +179,26 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
         await fixture.up();
         const blocker = await pool.connect();
         await blocker.query('SELECT pg_advisory_lock($1::bigint)', [8_675_309]);
-        let finished = false;
-        const work = fixture.down().then(() => {
-          finished = true;
-        });
+        const work = fixture.down();
         const snapshot = fixture.catalog();
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        expect(finished).toBe(false);
-        await blocker.query('SELECT pg_advisory_unlock($1::bigint)', [8_675_309]);
-        blocker.release();
-        await Promise.all([work, snapshot]);
+        try {
+          const deadline = Date.now() + 5000;
+          let waiting = 0;
+          while (Date.now() < deadline) {
+            const result = await pool.query<{ count: string }>(
+              "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND objid = $1",
+              [8_675_309],
+            );
+            waiting = Number(result.rows[0]?.count);
+            if (waiting >= 2) break;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          expect(waiting).toBeGreaterThanOrEqual(2);
+        } finally {
+          await blocker.query('SELECT pg_advisory_unlock($1::bigint)', [8_675_309]);
+          blocker.release();
+          await Promise.all([work, snapshot]);
+        }
         await fixture.up();
       });
     } finally {
@@ -221,7 +231,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       writeFileSync(file, 'CREATE EXTENSION IF NOT EXISTS ctr_nonexistent_fixture_extension;');
       await withMigrationFixture(pool, directory, async (fixture) => {
         await expect(fixture.up()).rejects.toThrow(
-          'extension ctr_nonexistent_fixture_extension must already exist outside the fixture',
+          'extension ctr_nonexistent_fixture_extension must already exist in public or pg_catalog',
         );
         expect(
           (
@@ -245,7 +255,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
   });
 
   it('refuses a fixture-owned extension and leaves it untouched during cleanup', async () => {
-    const pool = new Pool({ connectionString });
+    const pool = new Pool({ connectionString, max: 1 });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
     writeFileSync(join(directory, '0001_extension.sql'), 'CREATE EXTENSION IF NOT EXISTS hstore;');
     let schema = '';
@@ -258,9 +268,13 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
           schema = fixture.schema;
           await pool.query(`CREATE EXTENSION hstore WITH SCHEMA "${schema}"`);
           await expect(fixture.up()).rejects.toThrow(
-            'extension hstore must already exist outside the fixture',
+            'extension hstore must already exist in public or pg_catalog',
           );
+          await pool.query(`SET search_path TO "${schema}", public`);
+          const before = (await pool.query('SHOW search_path')).rows[0];
           await expect(fixture.catalog()).rejects.toThrow('fixture owns an extension');
+          expect((await pool.query('SHOW search_path')).rows[0]).toEqual(before);
+          await pool.query('RESET search_path');
         }),
       ).rejects.toThrow('fixture owns extension hstore; refusing cleanup');
       const result = await pool.query(
@@ -303,6 +317,47 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
           );
           expect(history.rows).toHaveLength(1);
         });
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await pool.end();
+    }
+  });
+  it('preserves a custom caller path and enforces down transaction settings', async () => {
+    const pool = new Pool({ connectionString, max: 1 });
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
+    const up = join(directory, '0001_a.sql');
+    const down = join(directory, '0001_a.down.sql');
+    writeFileSync(up, 'CREATE TABLE item (id integer);');
+    writeFileSync(down, 'SELECT missing_function();');
+    try {
+      await withMigrationFixture(pool, directory, async (caller) => {
+        await pool.query(`SET search_path TO "${caller.schema}", public`);
+        const before = (await pool.query('SHOW search_path')).rows[0];
+        const check = async () => {
+          expect((await pool.query('SHOW search_path')).rows[0]).toEqual(before);
+          expect((await pool.query('SELECT current_schema() AS name')).rows[0]?.name).toBe(
+            caller.schema,
+          );
+        };
+        await withMigrationFixture(pool, directory, async (fixture) => {
+          await fixture.up();
+          await check();
+          await fixture.catalog();
+          await check();
+          await expect(fixture.down()).rejects.toThrow();
+          await check();
+          writeFileSync(
+            down,
+            `DO $$ BEGIN
+            IF current_setting('search_path') LIKE '%public%' OR current_setting('row_security') <> 'off'
+            THEN RAISE EXCEPTION 'unsafe down session'; END IF;
+          END $$; DROP TABLE item;`,
+          );
+          await fixture.down();
+          await check();
+        });
+        await pool.query('RESET search_path');
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
