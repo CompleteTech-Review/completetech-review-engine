@@ -31,16 +31,60 @@ pass the security audit.
 `Database migrations` runs the migration runner against a real Postgres service and
 exercises the tenancy constraints. It is required for every pull request.
 
+The export also pins the values read from the live ruleset, so re-applying it does not
+silently change policy:
+
+- `require_extra_approval_for_unattributed_changes`: `true` (the live value; #914 records
+  the API default as `true`, and the export now writes it explicitly);
+- `allowed_merge_methods`: `["merge", "squash", "rebase"]` (the live value);
+- `bypass_actors`: `[]` (no actor may bypass the ruleset).
+
+Narrowing `allowed_merge_methods` or changing the unattributed-changes flag is a
+policy decision and is not made by the export.
+
+**Known inconsistency (not changed here; see #982):** `required_linear_history` rejects
+merge commits, but `merge` is in `allowed_merge_methods`. Reconciling the two is an
+owner decision.
+
 ## Apply and verify
 
 ```bash
-./scripts/apply-ruleset.sh
-./scripts/check-ruleset.sh
+./scripts/check-ruleset.sh     # read-only: GET requests only
+./scripts/apply-ruleset.sh     # writes to GitHub; owner-approved changes only
 ```
 
+Both scripts default to `CompleteTech-Review/completetech-review-engine`; override
+with `REPO=`.
+
 `apply-ruleset.sh` is idempotent: it updates the ruleset with the same name instead
-of creating a duplicate. `check-ruleset.sh` fails if the ruleset is missing, a rule
-is absent, or the required check names differ from the export.
+of creating a duplicate. It fails before any write if the lookup of existing rulesets
+errors or finds more than one match. It always sends `bypass_actors` explicitly.
+
+`check-ruleset.sh` fails if the ruleset is missing or ambiguous, if the lookup
+errors, if `enforcement` is not `active`, if a rule type in the export is absent, or
+if the required check names differ from the export. Expectations are read from the
+export, not hardcoded.
+
+## Check names and CI guard
+
+Required check names are the job names GitHub reports. The `Ruleset guard` job in
+`ci.yml` runs `scripts/check_required_checks.py`, which fails when a required context
+is not produced by a `pull_request` workflow job, is produced only by a job with an
+`if:`, or comes from a path-filtered workflow. A workflow rename therefore fails CI
+instead of leaving a merge blocked with no alarm. The same job runs shellcheck over
+`scripts/` and the offline regression tests in `scripts/tests/test_ruleset_scripts.py`
+(which use a mocked `gh`; they never reach GitHub).
+
+`Ruleset guard` is not a required check: adding a required context is a change to the
+ruleset export and must be made there. A scheduled live drift alarm is not wired; it
+can run `check-ruleset.sh` when a token with ruleset read access is available.
+
+## Rollback
+
+The export change in #914 mirrors live values, so it changes nothing in GitHub by
+itself. To roll back the repository side, revert the pull request. To revert a live
+ruleset change made from this export, revert the export commit and run
+`apply-ruleset.sh` with owner approval.
 
 ## The review requirement (open human gate)
 
