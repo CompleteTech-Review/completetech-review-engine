@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { RuntimeConfig } from '@ctr/config';
+import { registerWebhookIngress } from './webhook-ingress.js';
 
 const SERVICE_NAME = 'completetech-review-api';
 const SERVICE_VERSION = '0.0.0';
@@ -23,6 +24,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
           'req.headers.authorization',
           'req.headers.cookie',
           'req.headers["x-hub-signature-256"]',
+          'req.headers["x-hub-signature"]',
         ],
         censor: '[redacted]',
       },
@@ -48,6 +50,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     version: SERVICE_VERSION,
     documentation: 'https://github.com/CompleteTech-Review/completetech-review',
   }));
+
+  registerWebhookIngress(app);
 
   app.setNotFoundHandler(async (request, reply) => {
     await reply.status(404).send({
