@@ -5,8 +5,19 @@ import { registerWebhookIngress } from './webhook-ingress.js';
 const SERVICE_NAME = 'completetech-review-api';
 const SERVICE_VERSION = '0.0.0';
 
+/** A log sink that receives serialized JSON lines. Used by tests to capture output. */
+export interface LogSink {
+  write(chunk: string): void;
+}
+
 export interface BuildAppOptions {
   readonly config: RuntimeConfig;
+  /**
+   * Optional log destination. When omitted, Fastify writes to its default
+   * destination. The sink receives log output only and cannot change request
+   * handling.
+   */
+  readonly logStream?: LogSink;
 }
 
 /**
@@ -17,17 +28,12 @@ export interface BuildAppOptions {
  */
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = Fastify({
+    // No header value is logged: Fastify's request serializer records method,
+    // URL and connection fields only. A redact list would never match, so none is
+    // configured. Tests assert on trace-level output instead.
     logger: {
       level: options.config.LOG_LEVEL,
-      redact: {
-        paths: [
-          'req.headers.authorization',
-          'req.headers.cookie',
-          'req.headers["x-hub-signature-256"]',
-          'req.headers["x-hub-signature"]',
-        ],
-        censor: '[redacted]',
-      },
+      ...(options.logStream === undefined ? {} : { stream: options.logStream }),
     },
     trustProxy: options.config.TRUST_PROXY,
   });

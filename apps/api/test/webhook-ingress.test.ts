@@ -1,13 +1,15 @@
-import { request as httpRequest, type ClientRequest, type IncomingMessage } from 'node:http';
+import { request as httpRequest, type ClientRequest, type IncomingHttpHeaders } from 'node:http';
+import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { once } from 'node:events';
 import { afterEach, describe, expect, it } from 'vitest';
+import Fastify, { type FastifyInstance } from 'fastify';
 import { parseConfig } from '@ctr/config';
-import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
-import { MAX_WEBHOOK_PAYLOAD_BYTES } from '../src/webhook-ingress.js';
+import { MAX_WEBHOOK_PAYLOAD_BYTES, registerWebhookIngress } from '../src/webhook-ingress.js';
 
-const config = parseConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent' });
+const LOG_LEVEL_SILENT = parseConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent' });
+const LOG_LEVEL_TRACE = parseConfig({ NODE_ENV: 'test', LOG_LEVEL: 'trace' });
 /** The contract ceiling, written as a literal so a change to the constant cannot move the boundary with it. */
 const CEILING_BYTES = 25_000_000;
 const JSON_TYPE = 'application/json';
@@ -15,17 +17,21 @@ const UNAVAILABLE = {
   error: 'webhook_unavailable',
   message: 'Webhook acceptance is not available yet',
 };
+const BODY_MARKER = 'BODY-MARKER-7a1e';
+const SIG_MARKER = 'SIG-MARKER-b44c';
+const LEGACY_SIG_MARKER = 'LEGACY-SIG-MARKER-d902';
+const QUERY_MARKER = 'QUERY-MARKER-55f0';
 
-const apps: FastifyInstance[] = [];
+const servers: FastifyInstance[] = [];
 
 function createApp(): FastifyInstance {
-  const app = buildApp({ config });
-  apps.push(app);
+  const app = buildApp({ config: LOG_LEVEL_SILENT });
+  servers.push(app);
   return app;
 }
 
 afterEach(async () => {
-  await Promise.all(apps.splice(0).map((app) => app.close()));
+  await Promise.all(servers.splice(0).map((app) => app.close()));
 });
 
 function json(body: string | Buffer = '{"action":"opened"}'): {
@@ -38,6 +44,129 @@ function json(body: string | Buffer = '{"action":"opened"}'): {
 /** Exactly `count` bytes of ASCII, wrapped as a JSON-shaped payload that is never parsed. */
 function bytesOfLength(count: number): Buffer {
   return Buffer.alloc(count, 0x61);
+}
+
+async function listen(server: FastifyInstance): Promise<number> {
+  await server.listen({ host: '127.0.0.1', port: 0 });
+  return (server.server.address() as AddressInfo).port;
+}
+
+interface RawResponse {
+  statusCode: number;
+  headers: IncomingHttpHeaders;
+  body: string;
+}
+
+/** A real HTTP request on loopback, for methods and framing that `inject` does not model. */
+function sendRaw(port: number, method: string, path: string): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    const req: ClientRequest = httpRequest({ host: '127.0.0.1', port, method, path }, (res) => {
+      const parts: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => parts.push(chunk));
+      res.on('end', () =>
+        resolve({
+          statusCode: res.statusCode ?? 0,
+          headers: res.headers,
+          body: Buffer.concat(parts).toString('utf8'),
+        }),
+      );
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+/** Writes `bytes` on a raw socket, half-closes it, and returns everything the server sent. */
+function sendRawBytes(port: number, bytes: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1');
+    const chunks: Buffer[] = [];
+    socket.on('data', (chunk: Buffer) => chunks.push(chunk));
+    socket.on('error', reject);
+    socket.on('close', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    socket.write(bytes);
+    socket.end();
+  });
+}
+
+/**
+ * Streaming cases send `Transfer-Encoding: chunked`, so there is no declared
+ * length. They use a real loopback server because `inject` always sets one.
+ */
+function postChunked(
+  port: number,
+  path: string,
+  body: Buffer,
+  chunkSize = 64 * 1024,
+): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    const req: ClientRequest = httpRequest(
+      {
+        host: '127.0.0.1',
+        port,
+        method: 'POST',
+        path,
+        headers: { 'content-type': JSON_TYPE, 'transfer-encoding': 'chunked' },
+      },
+      (res) => {
+        const parts: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => parts.push(chunk));
+        res.on('end', () =>
+          resolve({
+            statusCode: res.statusCode ?? 0,
+            headers: res.headers,
+            body: Buffer.concat(parts).toString('utf8'),
+          }),
+        );
+        res.on('error', reject);
+      },
+    );
+    req.on('error', reject);
+
+    // The server may answer 413 and close while the client is still writing.
+    // The response, not the write error, decides the outcome.
+    void (async () => {
+      try {
+        for (let offset = 0; offset < body.byteLength; offset += chunkSize) {
+          const chunk = body.subarray(offset, offset + chunkSize);
+          if (!req.write(chunk)) {
+            await once(req, 'drain');
+          }
+        }
+        req.end();
+      } catch {
+        req.destroy();
+      }
+    })();
+  });
+}
+
+/** A test-only app that records each body the parser delivered to the handler. */
+function createCaptureApp(): { app: FastifyInstance; bodies: unknown[] } {
+  const app = Fastify({ logger: false });
+  servers.push(app);
+  const bodies: unknown[] = [];
+  app.addHook('preHandler', async (request) => {
+    bodies.push(request.body);
+  });
+  registerWebhookIngress(app);
+  return { app, bodies };
+}
+
+/** A test-only app with a log sink at trace level, capturing every line Fastify writes. */
+function createLoggedApp(): { app: FastifyInstance; lines: () => string } {
+  const chunks: string[] = [];
+  const app = buildApp({
+    config: LOG_LEVEL_TRACE,
+    logStream: {
+      write(chunk: string) {
+        chunks.push(chunk);
+      },
+    },
+  });
+  servers.push(app);
+  return { app, lines: () => chunks.join('') };
 }
 
 describe('webhook ingress routes', () => {
@@ -65,7 +194,17 @@ describe('webhook ingress routes', () => {
     expect(response.statusCode).toBe(503);
   });
 
-  it.each(['unknown', 'Review', 'review2', 'review%2F..'])(
+  it('accepts a query string on a known POST route', async () => {
+    const server = createApp();
+    const response = await server.inject({
+      method: 'POST',
+      url: '/github/webhooks/review?ref=main',
+      ...json(),
+    });
+    expect(response.statusCode).toBe(503);
+  });
+
+  it.each(['unknown', 'Review', 'review2', 'review%2F..', '%72eview'])(
     'rejects the unknown app %s with 404 and never reaches the handler',
     async (app) => {
       const server = createApp();
@@ -76,8 +215,26 @@ describe('webhook ingress routes', () => {
       });
       expect(response.statusCode).toBe(404);
       expect(response.json()).toEqual({ error: 'not_found', message: 'Unknown webhook app' });
+      expect(response.headers.connection).toBe('close');
     },
   );
+
+  it.each([
+    '/github/webhooks/review/',
+    '/github/webhooks/review/extra',
+    '/github/webhooks/',
+    '/github/webhooks/review;x',
+  ])('answers the near-miss path %s with a fixed 404 and does not read the body', async (url) => {
+    const server = createApp();
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      ...json(bytesOfLength(CEILING_BYTES + 1)),
+    });
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: 'not_found', message: 'Unknown webhook app' });
+    expect(response.headers.connection).toBe('close');
+  });
 
   it('rejects an unknown app before reading an oversized body', async () => {
     const server = createApp();
@@ -89,7 +246,7 @@ describe('webhook ingress routes', () => {
     expect(response.statusCode).toBe(404);
   });
 
-  it.each(['GET', 'PUT', 'PATCH', 'DELETE'] as const)(
+  it.each(['GET', 'HEAD', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'QUERY'] as const)(
     'answers %s on a known app with 405 and Allow: POST',
     async (method) => {
       const server = createApp();
@@ -99,7 +256,10 @@ describe('webhook ingress routes', () => {
       });
       expect(response.statusCode).toBe(405);
       expect(response.headers.allow).toBe('POST');
-      expect(response.json()).toMatchObject({ error: 'method_not_allowed' });
+      expect(response.headers.connection).toBe('close');
+      if (method !== 'HEAD') {
+        expect(response.json()).toMatchObject({ error: 'method_not_allowed' });
+      }
     },
   );
 
@@ -127,6 +287,46 @@ describe('webhook ingress routes', () => {
     expect(missing.statusCode).toBe(404);
     expect(missing.json()).toMatchObject({ error: 'not_found' });
   });
+});
+
+describe('webhook ingress methods that Fastify has no route for (loopback)', () => {
+  it.each(['TRACE', 'SEARCH', 'PROPFIND'])(
+    'answers %s on a known app with 405, Allow: POST and no URL echo',
+    async (method) => {
+      const server = createApp();
+      const port = await listen(server);
+      const response = await sendRaw(
+        port,
+        method,
+        `/github/webhooks/review?untrusted=${QUERY_MARKER}`,
+      );
+      expect(response.statusCode).toBe(405);
+      expect(response.headers.allow).toBe('POST');
+      expect(response.body).toBe(
+        JSON.stringify({ error: 'method_not_allowed', message: 'Webhook routes accept POST only' }),
+      );
+      expect(response.body).not.toContain(QUERY_MARKER);
+    },
+  );
+
+  it.each(['TRACE', 'SEARCH', 'PROPFIND'])(
+    'answers %s on an unknown or near-miss path with a fixed 404 and no URL echo',
+    async (method) => {
+      const server = createApp();
+      const port = await listen(server);
+      for (const path of [
+        `/github/webhooks/unknown?untrusted=${QUERY_MARKER}`,
+        `/github/webhooks/review/${QUERY_MARKER}`,
+      ]) {
+        const response = await sendRaw(port, method, path);
+        expect(response.statusCode).toBe(404);
+        expect(response.body).toBe(
+          JSON.stringify({ error: 'not_found', message: 'Unknown webhook app' }),
+        );
+        expect(response.body).not.toContain(QUERY_MARKER);
+      }
+    },
+  );
 });
 
 describe('webhook ingress content type and encoding', () => {
@@ -158,6 +358,7 @@ describe('webhook ingress content type and encoding', () => {
       });
       expect(response.statusCode).toBe(415);
       expect(response.json()).toMatchObject({ error: 'unsupported_media_type' });
+      expect(response.headers.connection).toBe('close');
       expect(response.body).not.toContain(contentType);
     },
   );
@@ -291,64 +492,61 @@ describe('webhook ingress byte boundary (inject)', () => {
   });
 });
 
+describe('webhook ingress exact bytes (test-only capture of request.body)', () => {
+  /** Sends `body` and returns the single Buffer the parser delivered to the handler. */
+  async function deliveredBytes(
+    body: Buffer,
+    contentType = JSON_TYPE,
+  ): Promise<{ status: number; delivered: unknown }> {
+    const { app, bodies } = createCaptureApp();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/github/webhooks/review',
+      headers: { 'content-type': contentType },
+      payload: body,
+    });
+    return { status: response.statusCode, delivered: bodies[0] };
+  }
+
+  it('delivers invalid UTF-8 bytes byte-for-byte', async () => {
+    const sent = Buffer.from([0xff, 0xfe, 0xfd, 0x00, 0x80, 0xc3]);
+    const { status, delivered } = await deliveredBytes(sent);
+    expect(status).toBe(503);
+    expect(Buffer.isBuffer(delivered)).toBe(true);
+    expect((delivered as Buffer).equals(sent)).toBe(true);
+  });
+
+  it('keeps a UTF-8 byte order mark and CRLF line endings', async () => {
+    const sent = Buffer.from([0xef, 0xbb, 0xbf, 0x7b, 0x0d, 0x0a, 0x7d]);
+    const { delivered } = await deliveredBytes(sent);
+    expect((delivered as Buffer).equals(sent)).toBe(true);
+  });
+
+  it('delivers a form-urlencoded body byte-for-byte', async () => {
+    const sent = Buffer.from('payload=%7B%22a%22%3A%201%7D&x=%FF', 'utf8');
+    const { delivered } = await deliveredBytes(
+      sent,
+      'Application/X-WWW-Form-Urlencoded; charset=utf-8',
+    );
+    expect((delivered as Buffer).equals(sent)).toBe(true);
+  });
+
+  it('delivers exactly the ceiling without re-encoding a non-ASCII pattern', async () => {
+    const sent = Buffer.alloc(CEILING_BYTES);
+    for (let index = 0; index < sent.length; index += 1) {
+      sent[index] = index % 256;
+    }
+    const { status, delivered } = await deliveredBytes(sent);
+    expect(status).toBe(503);
+    expect((delivered as Buffer).equals(sent)).toBe(true);
+  }, 60_000);
+});
+
 /**
- * Streaming cases send `Transfer-Encoding: chunked`, so there is no declared
- * length. They use a real loopback server because `inject` always sets one.
+ * Streaming cases use a real loopback server. `inject` always sets a length, so
+ * it cannot exercise the chunked path.
  */
 describe('webhook ingress streamed bodies (loopback)', () => {
-  async function listen(server: FastifyInstance): Promise<number> {
-    await server.listen({ host: '127.0.0.1', port: 0 });
-    return (server.server.address() as AddressInfo).port;
-  }
-
-  function postChunked(
-    port: number,
-    path: string,
-    body: Buffer,
-    chunkSize = 64 * 1024,
-  ): Promise<{ statusCode: number; body: string; headers: IncomingMessage['headers'] }> {
-    return new Promise((resolve, reject) => {
-      const req: ClientRequest = httpRequest(
-        {
-          host: '127.0.0.1',
-          port,
-          method: 'POST',
-          path,
-          headers: { 'content-type': JSON_TYPE, 'transfer-encoding': 'chunked' },
-        },
-        (res) => {
-          const parts: Buffer[] = [];
-          res.on('data', (chunk: Buffer) => parts.push(chunk));
-          res.on('end', () =>
-            resolve({
-              statusCode: res.statusCode ?? 0,
-              body: Buffer.concat(parts).toString('utf8'),
-              headers: res.headers,
-            }),
-          );
-          res.on('error', reject);
-        },
-      );
-      req.on('error', reject);
-
-      // The server may answer 413 and close while the client is still writing.
-      // The response, not the write error, decides the outcome.
-      void (async () => {
-        try {
-          for (let offset = 0; offset < body.byteLength; offset += chunkSize) {
-            const chunk = body.subarray(offset, offset + chunkSize);
-            if (!req.write(chunk)) {
-              await once(req, 'drain');
-            }
-          }
-          req.end();
-        } catch {
-          req.destroy();
-        }
-      })();
-    });
-  }
-
   it('accepts a chunked body of exactly the ceiling with no Content-Length', async () => {
     const server = createApp();
     const port = await listen(server);
@@ -386,5 +584,151 @@ describe('webhook ingress streamed bodies (loopback)', () => {
     const port = await listen(server);
     const result = await postChunked(port, '/github/webhooks/unknown', bytesOfLength(1024));
     expect(result.statusCode).toBe(404);
+  });
+});
+
+describe('webhook ingress malformed framing', () => {
+  it('maps a body shorter than its declared Content-Length to a fixed 400', async () => {
+    // Fastify's parser raises the length mismatch only for a complete request
+    // whose declared length differs from the bytes it received.
+    const server = createApp();
+    const response = await server.inject({
+      method: 'POST',
+      url: '/github/webhooks/review',
+      headers: { 'content-type': JSON_TYPE, 'content-length': '200' },
+      payload: BODY_MARKER,
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'bad_request', message: 'Malformed webhook request' });
+    expect(response.headers.connection).toBe('close');
+    expect(response.body).not.toContain(BODY_MARKER);
+  });
+
+  it('answers a client that closes before finishing its body with a 400 that echoes nothing', async () => {
+    // A premature half-close is handled by Node's client-error path, not by the
+    // ingress error mapping. The response must still carry no request data.
+    const server = createApp();
+    const port = await listen(server);
+    const raw = await sendRawBytes(
+      port,
+      `POST /github/webhooks/review?${QUERY_MARKER}=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n${BODY_MARKER}`,
+    );
+    expect(raw.startsWith('HTTP/1.1 400 ')).toBe(true);
+    expect(raw).not.toContain(BODY_MARKER);
+    expect(raw).not.toContain(QUERY_MARKER);
+  });
+});
+
+describe('webhook ingress internal failures', () => {
+  it('answers an unexpected application error with a fixed 500 and no detail', async () => {
+    const app = Fastify({ logger: false });
+    servers.push(app);
+    app.addHook('preHandler', async () => {
+      throw new Error(`internal detail ${BODY_MARKER}`);
+    });
+    registerWebhookIngress(app);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/github/webhooks/review',
+      ...json(),
+    });
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toEqual({ error: 'internal_error', message: 'Internal server error' });
+    expect(response.body).not.toContain(BODY_MARKER);
+  });
+});
+
+describe('webhook ingress logs', () => {
+  /**
+   * Every ingress outcome, sent with a body marker and both signature markers.
+   * The URL query marker is excluded from log assertions because Fastify's
+   * request log records the URL. It is asserted on responses only.
+   */
+  async function driveAllOutcomes(app: FastifyInstance): Promise<void> {
+    const headers = {
+      'content-type': JSON_TYPE,
+      'x-hub-signature-256': `sha256=${SIG_MARKER}`,
+      'x-hub-signature': LEGACY_SIG_MARKER,
+    };
+    const body = `{"marker":"${BODY_MARKER}"}`;
+
+    await app.inject({ method: 'POST', url: '/github/webhooks/review', headers, payload: body });
+    await app.inject({ method: 'POST', url: '/github/webhooks/unknown', headers, payload: body });
+    await app.inject({ method: 'GET', url: '/github/webhooks/review', headers });
+    await app.inject({
+      method: 'POST',
+      url: '/github/webhooks/review',
+      headers: { ...headers, 'content-type': 'text/plain' },
+      payload: body,
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/github/webhooks/review',
+      headers: { ...headers, 'content-encoding': 'gzip' },
+      payload: body,
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/github/webhooks/review',
+      headers,
+      payload: Buffer.concat([Buffer.from(BODY_MARKER), bytesOfLength(CEILING_BYTES)]),
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/github/webhooks/review/extra',
+      headers,
+      payload: body,
+    });
+  }
+
+  it('writes log lines for every outcome and none contains a body or signature marker', async () => {
+    const { app, lines } = createLoggedApp();
+    await driveAllOutcomes(app);
+    const port = await listen(app);
+    await postChunked(port, '/github/webhooks/review', Buffer.from(BODY_MARKER + 'x'.repeat(100)));
+    await sendRaw(port, 'TRACE', '/github/webhooks/review');
+    await sendRawBytes(
+      port,
+      `POST /github/webhooks/review HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 10\r\nX-Hub-Signature-256: sha256=${SIG_MARKER}\r\n\r\n${BODY_MARKER}`,
+    );
+
+    const logged = lines();
+    expect(logged).toContain('incoming request');
+    expect(logged).toContain('request completed');
+    expect(logged).toContain('webhook request rejected');
+    expect(logged).not.toContain(BODY_MARKER);
+    expect(logged).not.toContain(SIG_MARKER);
+    expect(logged).not.toContain(LEGACY_SIG_MARKER);
+  });
+
+  it('logs rejection events with only the error code and status code', async () => {
+    const { app, lines } = createLoggedApp();
+    await app.inject({
+      method: 'POST',
+      url: '/github/webhooks/review',
+      headers: { ...json().headers },
+      payload: bytesOfLength(CEILING_BYTES + 1),
+    });
+    const rejected = lines()
+      .split('\n')
+      .filter((line) => line.includes('"webhook request rejected"'))
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(rejected).toHaveLength(1);
+    const allowedKeys = new Set([
+      'level',
+      'time',
+      'pid',
+      'hostname',
+      'reqId',
+      'code',
+      'statusCode',
+      'msg',
+    ]);
+    for (const entry of rejected) {
+      for (const key of Object.keys(entry)) {
+        expect(allowedKeys.has(key)).toBe(true);
+      }
+      expect(entry).toMatchObject({ statusCode: 413 });
+    }
   });
 });

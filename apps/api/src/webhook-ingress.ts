@@ -26,7 +26,7 @@ export const ACCEPTED_WEBHOOK_CONTENT_TYPES = [
   'application/x-www-form-urlencoded',
 ] as const;
 
-const NON_POST_METHODS = ['GET', 'HEAD', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
+const WEBHOOK_PREFIX = '/github/webhooks/';
 const WEBHOOK_URL = '/github/webhooks/:app';
 
 interface WebhookParams {
@@ -34,13 +34,18 @@ interface WebhookParams {
 }
 
 /**
- * Register `POST /github/webhooks/:app` and the webhook route method guard.
+ * Register the webhook ingress on the root instance.
  *
- * Content-type parsers are scoped to this plugin, so the default JSON parser
- * never reads these bodies. Each accepted body reaches the handler as the exact
- * bytes received, in `request.body`, as a Buffer.
+ * A root `onRequest` guard covers every method and every path under
+ * `/github/webhooks/`, including methods Fastify has no route for (TRACE, SEARCH,
+ * PROPFIND) and near-miss paths. It answers with fixed bodies and never reads the
+ * request body. Content-type parsers are scoped to this plugin, so the default
+ * JSON parser never reads these bodies. Each accepted body reaches the handler as
+ * the exact bytes received, in `request.body`, as a Buffer.
  */
 export function registerWebhookIngress(app: FastifyInstance): void {
+  app.addHook('onRequest', guardWebhookPaths);
+
   void app.register(async (scope) => {
     scope.removeAllContentTypeParsers();
     for (const contentType of ACCEPTED_WEBHOOK_CONTENT_TYPES) {
@@ -67,30 +72,37 @@ export function registerWebhookIngress(app: FastifyInstance): void {
         });
       },
     });
-
-    // Rejected in onRequest so that a body sent with the wrong method is never read.
-    scope.route<WebhookParams>({
-      method: [...NON_POST_METHODS],
-      url: WEBHOOK_URL,
-      onRequest: [rejectNonPostMethod],
-      handler: async (_request, reply) => {
-        return reply.code(405).header('allow', 'POST').send({
-          error: 'method_not_allowed',
-          message: 'Webhook routes accept POST only',
-        });
-      },
-    });
   });
 }
 
-async function rejectNonPostMethod(
-  request: FastifyRequest<WebhookParams>,
+/**
+ * Root guard for every request whose path starts with `/github/webhooks/`.
+ *
+ * The POST route for a known app is the only request that continues. Every other
+ * request is answered here, before any body is read: a known app with another
+ * method gets 405 with `Allow: POST`; anything else gets a fixed 404. The path is
+ * matched without its query string, and no part of the URL is echoed back.
+ */
+async function guardWebhookPaths(
+  request: FastifyRequest,
   reply: FastifyReply,
-): Promise<FastifyReply> {
-  if (!isWebhookApp(request.params.app)) {
-    return sendUnknownApp(reply);
+): Promise<FastifyReply | undefined> {
+  const path = request.url.split('?', 1)[0] ?? '';
+  if (!path.startsWith(WEBHOOK_PREFIX)) {
+    return undefined;
   }
-  return reply.code(405).header('allow', 'POST').send({
+
+  const segment = path.slice(WEBHOOK_PREFIX.length);
+  if (!isWebhookApp(segment)) {
+    return reply.code(404).header('connection', 'close').send({
+      error: 'not_found',
+      message: 'Unknown webhook app',
+    });
+  }
+  if (request.method === 'POST') {
+    return undefined;
+  }
+  return reply.code(405).header('allow', 'POST').header('connection', 'close').send({
     error: 'method_not_allowed',
     message: 'Webhook routes accept POST only',
   });
@@ -110,21 +122,18 @@ function isWebhookApp(value: string): value is WebhookApp {
 }
 
 /**
- * Admission runs before Fastify reads the body. It rejects unknown apps, any
+ * Admission runs on the POST route before Fastify reads the body. It rejects any
  * content encoding (the signature covers the wire bytes, so a decoded body is
- * never verified), and any content type outside the allow list.
+ * never verified) and any content type outside the allow list. Rejections close
+ * the connection because the body is left unread.
  */
 async function admitWebhookRequest(
   request: FastifyRequest<WebhookParams>,
   reply: FastifyReply,
 ): Promise<FastifyReply | undefined> {
-  if (!isWebhookApp(request.params.app)) {
-    return sendUnknownApp(reply);
-  }
-
   const encoding = request.headers['content-encoding'];
   if (encoding !== undefined && encoding.trim().toLowerCase() !== 'identity') {
-    return reply.code(415).send({
+    return reply.code(415).header('connection', 'close').send({
       error: 'unsupported_content_encoding',
       message: 'Webhook requests must not use a content encoding',
     });
@@ -136,7 +145,7 @@ async function admitWebhookRequest(
     mediaType === undefined ||
     !(ACCEPTED_WEBHOOK_CONTENT_TYPES as readonly string[]).includes(mediaType)
   ) {
-    return reply.code(415).send({
+    return reply.code(415).header('connection', 'close').send({
       error: 'unsupported_media_type',
       message: 'Webhook requests must use application/json or application/x-www-form-urlencoded',
     });
@@ -144,16 +153,11 @@ async function admitWebhookRequest(
   return undefined;
 }
 
-function sendUnknownApp(reply: FastifyReply): FastifyReply {
-  return reply.code(404).send({
-    error: 'not_found',
-    message: 'Unknown webhook app',
-  });
-}
-
 /**
  * Map body and transport errors to fixed messages. Responses never echo the
- * request body, a header value or the requested URL.
+ * request body, a header value or the requested URL. After admission, the only
+ * client-side error the parser can raise is the byte ceiling (413) or a malformed
+ * body (400), so no other status is mapped.
  */
 function sendIngressError(
   error: unknown,
@@ -181,13 +185,7 @@ function sendIngressError(
       message: `Webhook payload exceeds ${MAX_WEBHOOK_PAYLOAD_BYTES} bytes`,
     });
   }
-  if (statusCode === 415) {
-    return reply.code(415).send({
-      error: 'unsupported_media_type',
-      message: 'Webhook requests must use application/json or application/x-www-form-urlencoded',
-    });
-  }
-  return reply.code(statusCode).send({
+  return reply.code(400).send({
     error: 'bad_request',
     message: 'Malformed webhook request',
   });
