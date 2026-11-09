@@ -63,26 +63,44 @@ count as `disabled`; whitespace-only values are invalid, as the parser defines t
 - Valid values start from the same build artifacts. Only the environment decides the
   mode.
 
-The guard reads the process environment, which is what Docker `--env-file` and the
-deployment definition set. It does not read `apps/web/.env*`. Next.js loads those
-files after the guard runs, so a bad `BILLING_MODE` set only in a `.env*` file is
-still refused per request with HTTP 500 (see below). Keep `BILLING_MODE` in the
-process environment.
+The guard reads configuration the way Next.js does, so the value it checks is the value
+the banner reads. It calls Next's own env loader (`@next/env`) on the app directory:
+
+- Precedence is Next's. The process environment comes first, then `.env.<mode>.local`,
+  `.env.local` (not in test mode), `.env.<mode>` and `.env` in `apps/web`. `<mode>` is
+  `development` for `next dev` and `production` otherwise. A higher source that is valid
+  hides a lower one that is invalid, as it does for Next.
+- An invalid value in any of those files stops startup the same way an invalid process
+  environment value does, before the port is bound.
+- The container runs the same loader on the same directory (`/app/apps/web`), so a
+  `.env*` file there has the same effect. The image contains none: `.dockerignore`
+  excludes `.env` and `.env.*`. The deployment definition or `docker run --env-file`
+  sets the mode.
+- Next forks its dev server and its workers with this preload inherited. Those children
+  are marked by Next (`NEXT_PRIVATE_WORKER` or `IS_NEXT_WORKER`), so the guard checks
+  only in the process the launcher started.
 
 Do not replace this with a Next.js `instrumentation` hook. Next catches an error
 thrown there and keeps the server running.
 
 Process-level tests in `apps/web/test/startup-guard.test.ts` run the real `dev` and
-`start` scripts and the Dockerfile `CMD` against one build. They cover invalid values
-(exit before listening), every valid mode, and the banner per mode.
+`start` scripts and the Dockerfile `CMD` against one build. Each case writes its
+`.env*` files into a temp fixture under the gitignored `.artifacts/` directory, never into
+the checkout. The tests cover invalid values in each file (exit before listening),
+precedence, the mode split between dev and production, every valid process-env mode,
+and the banner per mode. They also check that the checkout's own `.env*` files are
+unchanged.
 
 ## Failure behaviour
 
 - A value outside the four modes stops the web process at startup, as described above.
-- If a bad value still reaches a running process (for example from a `.env*` file),
-  every page returns HTTP 500 for that process. The response does not include the
-  rejected value. The server log includes a `ConfigError` that names only the allowed
-  values.
+- Residual: `next dev` reloads `.env*` files while it runs. The startup check does not
+  run again, so an invalid value added to a `.env*` file during a dev session still
+  returns HTTP 500 for each page until the dev server is restarted. `start` and the
+  container do not reload env files.
+- If a bad value reaches a running process by any other route, every page returns
+  HTTP 500 for that process. The response does not include the rejected value. The
+  server log includes a `ConfigError` that names only the allowed values.
 - The API and worker validate their whole configuration with `parseConfig` at startup.
 - Readiness: a refused process never listens, so an orchestrator that checks the port
   does not route to it.
