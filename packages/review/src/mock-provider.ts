@@ -1,74 +1,75 @@
 import {
   ProviderError,
-  ProviderFinishReasonSchema,
-  ProviderUsageSchema,
   normalizeProviderError,
   parseStructuredOutput,
   validateProviderRequest,
   type ProviderAdapter,
   type ProviderCallOptions,
   type ProviderCapabilities,
-  type ProviderFinishReason,
   type ProviderRequest,
   type ProviderResponse,
   type ProviderStreamEvent,
   type ProviderStreamRequest,
-  type ProviderUsage,
 } from '@ctr/core';
+import {
+  failureError,
+  resolveMockFixture,
+  type MockProviderFixture,
+  type ResolvedMockFixture,
+  type ResolvedSuccessMockFixture,
+} from './mock-fixture.js';
+import { isPromptFixtureSet, promptFixtureKey, type PromptFixtureSet } from './prompt-fixtures.js';
 
-/**
- * One scripted outcome for a mock invocation. Fixtures are plain data, so a test
- * states exactly what the provider returns and no network is used.
- *
- * `rawError` is a provider-shaped value (for example `{ status: 429 }`). It goes
- * through `normalizeProviderError`, so the mock exercises the same normalization a
- * real adapter applies.
- *
- * A malformed fixture is a programming error in the test, not a provider failure. It
- * throws a `TypeError` or `RangeError` and is never normalized into a `ProviderError`.
- */
-export type MockProviderFixture =
-  | {
-      readonly outcome: 'success';
-      readonly text: string;
-      readonly usage: ProviderUsage;
-      readonly finishReason?: ProviderFinishReason;
-      /**
-       * Fail the stream after this many `text_delta` events have been yielded. Must be
-       * an integer from 0 to the number of deltas, so 0 fails before the first delta
-       * and the number of deltas fails after all of them, before `completed`.
-       */
-      readonly streamFailure?: { readonly afterChunks: number; readonly rawError: unknown };
-    }
-  | { readonly outcome: 'error'; readonly rawError: unknown };
+export type { MockProviderFixture } from './mock-fixture.js';
 
-type SuccessMockFixture = Extract<MockProviderFixture, { outcome: 'success' }>;
-
-export interface MockProviderOptions {
+interface MockProviderBaseOptions {
   readonly provider?: string;
   /** Defaults to streaming and structured output both enabled. */
   readonly capabilities?: Partial<ProviderCapabilities>;
   /** Characters per streamed delta, counted in code points. Defaults to 16. */
   readonly chunkSize?: number;
-  readonly respond: (request: ProviderRequest<unknown>) => MockProviderFixture;
 }
+
+/** Scripted by a caller-supplied function. */
+export interface MockRespondOptions extends MockProviderBaseOptions {
+  readonly respond: (request: ProviderRequest<unknown>) => MockProviderFixture;
+  readonly fixtures?: undefined;
+}
+
+/**
+ * Scripted by a prompt-hash keyed fixture set. The set must come from
+ * `definePromptFixtures`. Any other value is rejected, so no hand-built lookup can
+ * answer a prompt that the set does not cover.
+ */
+export interface MockFixtureOptions extends MockProviderBaseOptions {
+  readonly fixtures: PromptFixtureSet;
+  readonly respond?: undefined;
+}
+
+/** Exactly one of `respond` or `fixtures` must be given. */
+export type MockProviderOptions = MockRespondOptions | MockFixtureOptions;
+
+type FixtureSource =
+  | { readonly kind: 'respond'; readonly respond: MockRespondOptions['respond'] }
+  | { readonly kind: 'fixtures'; readonly fixtures: PromptFixtureSet };
 
 const DEFAULT_CHUNK_SIZE = 16;
 
 /**
  * Deterministic in-memory provider adapter that implements the core port.
  *
- * It makes no network calls and reads no credentials. Responses come only from the
- * `respond` function supplied by the caller. Prompt-hash keyed fixture sets are a
- * separate follow-up, not part of this adapter.
+ * It makes no network calls and reads no credentials. A response comes from one of
+ * two sources. `respond` is a caller function, which is the default for one-off tests.
+ * `fixtures` is a prompt-hash keyed set, where the same prompt always gets the same
+ * fixture and an unknown prompt throws `MissingPromptFixtureError`.
  *
- * Request validation runs before `respond` is called, for both invoke and stream, so
- * a rejected request never reaches the fixture.
+ * Request validation runs before the fixture is consulted, for both invoke and stream,
+ * so a rejected request never reaches `respond` or the set.
  */
 export class MockProviderAdapter implements ProviderAdapter {
   readonly provider: string;
   readonly capabilities: ProviderCapabilities;
-  private readonly respond: MockProviderOptions['respond'];
+  private readonly source: FixtureSource;
   private readonly chunkSize: number;
 
   constructor(options: MockProviderOptions) {
@@ -76,13 +77,24 @@ export class MockProviderAdapter implements ProviderAdapter {
     if (!Number.isInteger(chunkSize) || chunkSize < 1) {
       throw new RangeError('chunkSize must be a positive integer');
     }
+    const hasRespond = options.respond !== undefined;
+    const hasFixtures = options.fixtures !== undefined;
+    if (hasRespond === hasFixtures) {
+      throw new TypeError('MockProviderAdapter needs exactly one of respond or fixtures');
+    }
+    if (options.fixtures !== undefined && !isPromptFixtureSet(options.fixtures)) {
+      throw new TypeError('fixtures must be built with definePromptFixtures');
+    }
     this.provider = options.provider ?? 'mock';
     this.capabilities = Object.freeze({
       streaming: true,
       structuredOutput: true,
       ...options.capabilities,
     });
-    this.respond = options.respond;
+    this.source =
+      options.fixtures !== undefined
+        ? { kind: 'fixtures', fixtures: options.fixtures }
+        : { kind: 'respond', respond: options.respond! };
     this.chunkSize = chunkSize;
   }
 
@@ -118,6 +130,8 @@ export class MockProviderAdapter implements ProviderAdapter {
     const fixture = this.resolve(request);
     const chunks = splitIntoChunks(fixture.text, this.chunkSize);
 
+    // The shape was checked when the fixture was resolved. The upper bound depends on
+    // this stream's chunk count, so it is checked here.
     const failure = fixture.streamFailure;
     if (
       failure !== undefined &&
@@ -132,7 +146,7 @@ export class MockProviderAdapter implements ProviderAdapter {
 
     for (let index = 0; index <= chunks.length; index += 1) {
       if (failure !== undefined && failure.afterChunks === index) {
-        throw normalizeProviderError(this.provider, failure.rawError);
+        throw failureError(this.provider, failure.failure);
       }
       throwIfAborted(this.provider, options?.signal);
       const chunk = chunks[index];
@@ -148,29 +162,30 @@ export class MockProviderAdapter implements ProviderAdapter {
     };
   }
 
-  private resolve(request: ProviderRequest<unknown>): SuccessMockFixture {
+  private resolve(request: ProviderRequest<unknown>): ResolvedSuccessMockFixture {
+    const fixture = this.lookup(request);
+    if (fixture.outcome === 'error') {
+      throw failureError(this.provider, fixture.failure);
+    }
+    return fixture;
+  }
+
+  /**
+   * A `respond` failure is normalized, because the caller's hook stands in for a
+   * vendor call. A missing fixture is not: it is a test-authoring error and must
+   * surface as itself. A set's failures were classified when the set was built.
+   */
+  private lookup(request: ProviderRequest<unknown>): ResolvedMockFixture {
+    if (this.source.kind === 'fixtures') {
+      return this.source.fixtures.lookup(promptFixtureKey(request));
+    }
     let fixture: MockProviderFixture;
     try {
-      fixture = this.respond(request);
+      fixture = this.source.respond(request);
     } catch (error) {
       throw normalizeProviderError(this.provider, error);
     }
-    if (fixture.outcome === 'error') {
-      throw normalizeProviderError(this.provider, fixture.rawError);
-    }
-    if (fixture.outcome !== 'success' || typeof fixture.text !== 'string') {
-      throw new TypeError('mock fixture must be a success with text or an error');
-    }
-    if (!ProviderUsageSchema.safeParse(fixture.usage).success) {
-      throw new TypeError('mock fixture usage must be non-negative integer token counts');
-    }
-    if (
-      fixture.finishReason !== undefined &&
-      !ProviderFinishReasonSchema.safeParse(fixture.finishReason).success
-    ) {
-      throw new TypeError("mock fixture finishReason must be 'stop' or 'length'");
-    }
-    return fixture;
+    return resolveMockFixture(fixture);
   }
 }
 
