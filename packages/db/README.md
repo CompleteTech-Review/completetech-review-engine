@@ -109,3 +109,39 @@ checksum guard still protects the manual row: if the file is edited after it was
 applied this way, the next run fails with "changed after it was applied", exactly
 as for any other migration. A later foreign key follows the same flow, with the
 `NOT VALID` + `VALIDATE CONSTRAINT` pair as the manual step 2.
+
+## Disposable rollback fixtures
+
+The test-only helper in `test/support/migration-fixture.ts` creates a randomly named
+schema and owns its lifetime. It checks the complete migration history and matching
+up checksums, requires every corresponding `.down.sql` file, and refuses rollback
+when fixture tables contain data. It serializes with the forward runner and executes
+all down statements and history updates in one transaction. Catalog snapshots omit
+migration history and normalize the generated schema name. The comparison covers
+relations, columns, constraints, indexes, functions and triggers; additional catalog
+object kinds need explicit coverage before using a snapshot as a complete drift gate.
+Down SQL is trusted test input and must not alter shared or database-wide objects.
+Down statements use the fixture schema and `pg_catalog` as their search path, and
+row-security filtering is disabled for the empty-table probes. Required extensions
+must already exist outside the fixture schema before applying migrations. Extension
+functions are omitted from catalog snapshots; fixture teardown refuses to drop a
+schema that owns an extension. Extension SQL and other migration SQL remain trusted
+input, not a sandbox.
+
+This is infrastructure for CI fixtures, not a production rollback command. The
+existing migrations do not yet have down files or a committed catalog baseline, so
+this helper alone does not satisfy the migration reversibility or drift CI gate.
+Production remains forward-only: repair deployed schemas with a new migration.
+
+`runMigrations` restores the connection's incoming search path on success or failure;
+callers must set their own path for later unqualified queries. Fixture operations
+likewise preserve the incoming path. Required extensions must be preinstalled in
+`public` or `pg_catalog`; fixture preflight and forward migration share the migration
+lock, but unrelated sessions can still change shared extensions. The disposable
+integration database must not already contain `hstore`, which the ownership test
+installs in its generated fixture schema and removes afterward.
+
+Catalog snapshots omit aggregates as well as extension members. Up and down use
+different search paths, so inverse definitions using `SET search_path FROM CURRENT`
+must explicitly restore the original setting. The catalog is not yet a complete
+schema representation or a committed drift baseline.

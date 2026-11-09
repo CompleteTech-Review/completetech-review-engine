@@ -108,9 +108,11 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
   let pool: Pool | undefined;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString });
+    pool = new Pool({ connectionString, max: 1 });
     await pool.query(`CREATE SCHEMA "${schema}"`);
     await runMigrations(pool, { directory: migrationsDirectory, schema });
+    // Dashboard SQL uses unqualified names; set the session explicitly.
+    await pool.query(`SET search_path TO "${schema}", public`);
   }, 30_000);
 
   afterAll(async () => {
