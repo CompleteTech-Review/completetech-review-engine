@@ -19,7 +19,11 @@ import {
   type FindingLifecycle,
 } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
-import { MockModelGateway, type MockGatewayResponse } from './mock-gateway.js';
+import {
+  MockModelGateway,
+  type MockGatewayResponse,
+  type ReviewModelGateway,
+} from './mock-gateway.js';
 import { createReviewTelemetry, type ReviewTelemetry } from './telemetry.js';
 import type { MockReviewResult, ReviewInput } from './types.js';
 
@@ -91,7 +95,7 @@ export function buildRunId(
  */
 export async function runMockReview(
   input: ReviewInput,
-  gateway: MockModelGateway = new MockModelGateway(),
+  gateway: ReviewModelGateway = new MockModelGateway(),
   telemetry: ReviewTelemetry = createReviewTelemetry(),
 ): Promise<MockReviewResult> {
   if (!HEAD_SHA.test(input.headSha)) {
@@ -166,7 +170,7 @@ export async function runMockReview(
 
 async function executeMockReview(
   parsed: z.infer<typeof ReviewInputSchema>,
-  gateway: MockModelGateway,
+  gateway: ReviewModelGateway,
   telemetry: ReviewTelemetry,
   runId: string,
 ): Promise<MockReviewResult> {
