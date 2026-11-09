@@ -28,7 +28,16 @@ attestation with all of these pinned values:
 
 The source ref is the ref of the run, not a fixed `main`. A `workflow_dispatch` started on a
 branch or on a tag records that branch or tag, and the check accepts it because the publish
-job passed it in.
+job passed it in. The ref must start with `refs/heads/` or `refs/tags/`, and the rest must
+be a valid name under Git's own rules, as checked by `git check-ref-format`. Names with `+`,
+`@`, `%`, `#`, non-ASCII characters or shell metacharacters are valid names, and they are
+passed to `gh` as one argument, never evaluated. Names that Git rejects (for example `..`,
+`~`, `:`, `*`, `?`, `[`, a backslash, a trailing `/`, a `.lock` component, or any control
+character) fail the publish after the images have already been pushed. Their tags remain in
+GHCR without a verified attestation.
+
+The publish job also requires `gh` 2.102.0 or later and fails before verifying if the
+installed `gh` is older or its version cannot be read.
 
 ## Verifying by hand
 
@@ -46,6 +55,9 @@ gh attestation verify \
   --predicate-type https://slsa.dev/provenance/v1
 ```
 
+- Use gh 2.102.0 or later (`gh --version`). Earlier releases match `--signer-workflow`
+  by prefix only, so they would accept a signer whose path merely starts with
+  `images.yml`. Upgrade gh before relying on the check.
 - Use the digest, not the `main` tag. The `main` tag moves with each main build. The
   `ctr-worker` and `ctr-web` images verify the same way.
 - `--repo` limits lookup to attestations for this repository. `--signer-workflow`,

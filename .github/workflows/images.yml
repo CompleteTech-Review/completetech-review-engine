@@ -29,8 +29,10 @@ permissions:
 
 concurrency:
   group: images-${{ github.workflow }}-${{ github.ref }}
-  # Only pull request runs cancel a superseded build. A main push or a workflow_dispatch
-  # publish is never cancelled, so push, attest, verify and record run to completion.
+  # Only pull request runs cancel an in-progress build. A running publish is never cancelled,
+  # so push, attest, verify and record run to completion. A publish that is still queued can
+  # be superseded by a newer queued run in the same group, so a superseded commit may get no
+  # sha- tag and no attestation.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

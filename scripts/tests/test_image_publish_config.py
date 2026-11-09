@@ -22,6 +22,7 @@ DEPENDABOT = REPO_ROOT / ".github/dependabot.yml"
 VERIFY_SCRIPT = REPO_ROOT / "scripts/verify-image-attestation.sh"
 VERIFY_DOC = REPO_ROOT / "docs/operations/image-verification.md"
 IMAGES_DOC = REPO_ROOT / "docs/operations/container-images.md"
+BRANCH_DOC = REPO_ROOT / "docs/operations/branch-protection.md"
 REPO = "CompleteTech-Review/completetech-review-engine"
 IMAGE_NAMES = {"ctr-api", "ctr-worker", "ctr-web"}
 DOCKERFILES = {
@@ -29,8 +30,14 @@ DOCKERFILES = {
     "ctr-worker": "apps/worker/Dockerfile",
     "ctr-web": "apps/web/Dockerfile",
 }
-NODE_BASE = "node:24.18.0-bookworm-slim"
-NODE_BASE_PATTERN = re.compile(r"^FROM node:24\.18\.0-bookworm-slim@sha256:[0-9a-f]{64}\b", re.MULTILINE)
+# The base image is a structural rule, not a frozen version. A Dependabot patch or minor
+# bump within Node 24 with the same variant and a full digest must pass. Major, variant
+# and digest changes must fail. Only the tag and the digest may change between bumps.
+NODE_BASE_REFERENCE = re.compile(r"node:24\.[0-9]+\.[0-9]+-bookworm-slim@sha256:[0-9a-f]{64}")
+
+
+def base_reference_ok(reference: str) -> bool:
+    return NODE_BASE_REFERENCE.fullmatch(reference) is not None
 
 
 def load_yaml(path: Path) -> dict:
@@ -116,6 +123,22 @@ class ImagesWorkflowTests(unittest.TestCase):
         self.assertTrue(VERIFY_SCRIPT.is_file())
         self.assertTrue(os.access(VERIFY_SCRIPT, os.X_OK), "the verifier must be executable")
 
+    def test_attestation_gate_cannot_be_skipped_or_softened(self) -> None:
+        # The attest and verify steps form the publish gate. Neither may carry an `if`
+        # (which could skip it), a `continue-on-error` (which could let it fail open), or
+        # be replaced by an always()/failure() condition. Other steps are not constrained
+        # here, because they carry legitimate event conditions or none at all.
+        steps = steps_named(self.publish)
+        for name in ("Attest build provenance", "Verify attestation"):
+            with self.subTest(step=name):
+                self.assertNotIn("if", steps[name])
+                self.assertNotIn("continue-on-error", steps[name])
+        self.assertNotIn("continue-on-error", self.publish)
+        self.assertNotIn("continue-on-error", self.build)
+        text = IMAGES.read_text(encoding="utf-8")
+        self.assertNotIn("always()", text)
+        self.assertNotIn("failure()", text)
+
     def test_the_digest_verified_is_the_digest_attested_and_pushed(self) -> None:
         self.assertEqual(steps_named(self.publish)["Build and push"]["id"], "build")
         self.assertEqual(
@@ -191,17 +214,16 @@ class DependabotDockerTests(unittest.TestCase):
         for directory in entry["directories"]:
             self.assertTrue((REPO_ROOT / directory.lstrip("/") / "Dockerfile").is_file(), directory)
 
-    def test_node_line_is_held_by_ignore_rules(self) -> None:
+    def test_only_node_major_upgrades_are_ignored(self) -> None:
+        # Minor and patch releases of Node 24 stay eligible, including the minor-line
+        # security releases. Major upgrades are ignored, and must be a deliberate change.
         entry = self.docker[0]
         self.assertEqual(
             entry["ignore"],
-            [
-                {
-                    "dependency-name": "node",
-                    "update-types": ["version-update:semver-minor", "version-update:semver-major"],
-                }
-            ],
+            [{"dependency-name": "node", "update-types": ["version-update:semver-major"]}],
         )
+        self.assertNotIn("version-update:semver-minor", str(entry["ignore"]))
+        self.assertNotIn("version-update:semver-patch", str(entry["ignore"]))
 
     def test_no_broadening_or_auto_merge_keys(self) -> None:
         entry = self.docker[0]
@@ -211,7 +233,8 @@ class DependabotDockerTests(unittest.TestCase):
         self.assertEqual(entry["schedule"], {"interval": "weekly", "day": "monday"})
         self.assertEqual(entry["groups"]["node-base-image"]["patterns"], ["node"])
 
-    def test_every_dockerfile_base_is_the_pinned_node_digest_the_config_tracks(self) -> None:
+    def test_every_dockerfile_base_is_a_pinned_node_24_digest(self) -> None:
+        references = set()
         for image, path in DOCKERFILES.items():
             text = (REPO_ROOT / path).read_text(encoding="utf-8")
             froms = [line for line in text.splitlines() if line.startswith("FROM ")]
@@ -222,8 +245,37 @@ class DependabotDockerTests(unittest.TestCase):
                     # Stage references such as `base` or `build` have no tag or digest.
                     if ":" not in reference and "@" not in reference:
                         continue
-                    self.assertRegex(line, NODE_BASE_PATTERN, f"{path}: {line}")
-                    self.assertEqual(reference.split("@")[0], NODE_BASE)
+                    self.assertTrue(base_reference_ok(reference), f"{path}: {line}")
+                    references.add(reference)
+        # Every Node base in every image is the same tag and digest, so one Dependabot
+        # update moves all of them together.
+        self.assertEqual(len(references), 1, references)
+
+    def test_base_rule_accepts_eligible_node_24_updates(self) -> None:
+        for good in (
+            "node:24.18.0-bookworm-slim@sha256:" + "a" * 64,
+            "node:24.18.1-bookworm-slim@sha256:" + "b" * 64,
+            "node:24.22.1-bookworm-slim@sha256:" + "c" * 64,
+            "node:24.22.2-bookworm-slim@sha256:" + "0" * 63 + "1",
+        ):
+            with self.subTest(reference=good):
+                self.assertTrue(base_reference_ok(good))
+
+    def test_base_rule_rejects_major_variant_digest_and_unpinned_changes(self) -> None:
+        for bad in (
+            "node:25.0.0-bookworm-slim@sha256:" + "a" * 64,
+            "node:24.18.0-alpine@sha256:" + "a" * 64,
+            "node:24.18.0-trixie-slim@sha256:" + "a" * 64,
+            "node:24.18.0-bookworm@sha256:" + "a" * 64,
+            "node:24.18-bookworm-slim@sha256:" + "a" * 64,
+            "node:24.18.0-bookworm-slim",
+            "node:24.18.0-bookworm-slim@sha256:" + "A" * 64,
+            "node:24.18.0-bookworm-slim@sha256:" + "a" * 63,
+            "node:latest",
+            "node:24.18.0-bookworm-slim@sha256:" + "a" * 64 + "x",
+        ):
+            with self.subTest(reference=bad):
+                self.assertFalse(base_reference_ok(bad))
 
 
 class VerificationRunbookTests(unittest.TestCase):
@@ -231,6 +283,7 @@ class VerificationRunbookTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.verify_doc = VERIFY_DOC.read_text(encoding="utf-8")
         cls.images_doc = IMAGES_DOC.read_text(encoding="utf-8")
+        cls.branch_doc = BRANCH_DOC.read_text(encoding="utf-8")
 
     def test_repository_name_matches_the_real_repository_in_every_command(self) -> None:
         for text in (self.verify_doc, self.images_doc):
@@ -260,6 +313,45 @@ class VerificationRunbookTests(unittest.TestCase):
         self.assertNotIn("subject alternative name resolves to", self.verify_doc)
         self.assertIn("1.3.6.1.4.1.57264.1.8", self.verify_doc)
         self.assertIn("https://token.actions.githubusercontent.com", self.verify_doc)
+
+    def test_manual_verification_requires_the_minimum_gh_version(self) -> None:
+        # gh before 2.102.0 matches --signer-workflow by prefix only.
+        self.assertIn("2.102.0", self.verify_doc)
+        self.assertIn("gh 2.102.0 or later", self.verify_doc)
+
+    def test_source_ref_grammar_is_documented_as_git_check_ref_format(self) -> None:
+        self.assertIn("git check-ref-format", self.verify_doc)
+        self.assertIn("after the images have already been pushed", self.verify_doc)
+
+    def test_queued_publish_supersession_is_documented(self) -> None:
+        self.assertIn("superseded", self.images_doc)
+        self.assertIn("superseded", self.branch_doc)
+        self.assertNotIn("main publishes are never cancelled", self.branch_doc)
+
+    def test_workflow_comment_does_not_overclaim_publish_completion(self) -> None:
+        text = IMAGES.read_text(encoding="utf-8")
+        self.assertNotIn("A main push or a workflow_dispatch publish is never cancelled", text)
+        self.assertIn("superseded", text)
+
+    def test_node_base_update_policy_and_companion_pins_are_documented(self) -> None:
+        self.assertIn("companion", self.images_doc)
+        for pin in (".node-version", ".nvmrc", "paseo.json"):
+            with self.subTest(pin=pin):
+                self.assertIn(pin, self.images_doc)
+        self.assertIn("not managed by Dependabot", self.images_doc)
+
+    def test_remaining_914_list_includes_live_evidence_and_the_guard_limitation(self) -> None:
+        section = self.branch_doc.split("## Remaining work tracked in #914", 1)[1].split("\n## ", 1)[0]
+        for item in (
+            "first post-merge",
+            "Dependabot",
+            "digest-only",
+            "triple-star",
+            "required_linear_history",
+            "drift alarm",
+        ):
+            with self.subTest(item=item):
+                self.assertIn(item.lower(), section.lower())
 
 
 if __name__ == "__main__":

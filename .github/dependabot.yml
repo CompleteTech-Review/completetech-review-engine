@@ -29,10 +29,14 @@ updates:
       - dependencies
     open-pull-requests-limit: 5
 
-  # Pinned Node base image in apps/*/Dockerfile (node:24.18.0-bookworm-slim@sha256:...).
-  # Dependabot keeps the tag's variant suffix (-bookworm-slim) and only proposes versions
-  # that compare equal on it. The minor and major ignores keep the Node line fixed; patch
-  # releases and digest refreshes of the pinned tag are still proposed.
+  # Node base image in apps/*/Dockerfile (node:24.18.0-bookworm-slim@sha256:...).
+  # Dependabot keeps the tag's variant suffix (-bookworm-slim) and proposes only versions that
+  # compare equal on it. Patch and minor releases of Node 24 stay eligible, so security
+  # releases on the 24.x line can be proposed. Major upgrades are ignored and stay a manual
+  # decision. Whether a digest-only refresh of an unchanged tag is proposed is not documented
+  # publicly and is unverified until Dependabot opens such a pull request.
+  # Dependabot does not manage .node-version, .nvmrc or paseo.json. A base PR must be paired
+  # with those pins, as documented in docs/operations/container-images.md.
   - package-ecosystem: docker
     directories:
       - /apps/api
@@ -49,7 +53,6 @@ updates:
     ignore:
       - dependency-name: node
         update-types:
-          - version-update:semver-minor
           - version-update:semver-major
     commit-message:
       prefix: chore(deps)
