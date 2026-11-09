@@ -9,11 +9,25 @@ and test with `disabled` and no payment system.
 - `@ctr/config` exports `parseBillingMode`. An unset or blank value resolves to
   `disabled`. Any other value outside the four modes throws a `ConfigError` and is
   never ignored, so a typo cannot silently select a live channel.
-- The web app reads the mode on every request (`connection()` opts the route into
-  dynamic rendering). It is never inlined at build time, so the same image honours a
-  changed environment without a rebuild.
+- The web app reads the value on every request (`connection()` opts the route into
+  dynamic rendering). It is never inlined at build time. The read is from the
+  process's own environment, which is fixed when the process starts.
 - Only the resolved mode is used. The raw environment is not passed to any client
-  component, and no `NEXT_PUBLIC_` variable carries billing configuration.
+  component, and no `NEXT_PUBLIC_` variable carries billing configuration. The banner
+  module imports `server-only`, so a client component that imports it fails the build.
+
+## Changing the mode
+
+The same build or image honours whichever `BILLING_MODE` the process starts with. No
+rebuild is needed, but a change does need a restart or redeploy:
+
+- Set the new value in the deployment definition (compose file, Kubernetes manifest,
+  or the platform's environment settings), then restart or recreate the web container
+  or process with that value.
+- Changing the environment of a running process is not picked up. Editing a compose file
+  or exporting a variable in another shell does not change a process that is already
+  running.
+- Run the same image with the new value. A rebuild only changes the code.
 
 ## What `disabled` shows
 
@@ -29,8 +43,13 @@ and test with `disabled` and no payment system.
 Seeded entitlements and fixtures (#685), real checkout or Marketplace flows, and
 any pricing decision. Those are separate work items.
 
-## Operating
+## Failure behaviour
 
-Set `BILLING_MODE` in the web container's environment. Restarting the process is not
-needed for the value to take effect, because it is read per request. An invalid value
-makes the affected pages return an error rather than render in an unknown state.
+- The web process does not validate `BILLING_MODE` at startup. It starts, reports ready
+  and serves pages. This differs from the API and worker, which validate at startup.
+  Whether the web app should fail at startup is an open scope question for review.
+- A value outside the four modes makes every page return HTTP 500 for that process. The
+  response does not include the rejected value. The server log includes a `ConfigError`
+  that names only the allowed values.
+- Nothing in the web app turns this into a readiness signal. An orchestrator that only
+  checks that the port answers will keep the process in rotation.

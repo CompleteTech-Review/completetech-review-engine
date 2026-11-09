@@ -118,7 +118,7 @@ dd {
 }
 
 .test-mode-banner__label {
-  margin-right: 0.75rem;
+  margin-right: 0.5rem;
   color: var(--accent);
   font-size: 0.75rem;
   font-weight: 700;

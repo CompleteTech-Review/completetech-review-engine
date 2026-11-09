@@ -1,4 +1,5 @@
 import { ConfigError } from '@ctr/config';
+import { connection } from 'next/server';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,11 +17,14 @@ import {
 } from '../app/_components/billing-mode-banner';
 
 // `connection()` only works inside a Next.js request. The tests run outside
-// one, so it is a no-op here. The env read itself is real.
+// one, so it is a spy that resolves by default. The env read itself is real.
 vi.mock('next/server', () => ({ connection: vi.fn(async () => undefined) }));
+// `server-only` throws when imported outside the server bundle; it is a no-op here.
+vi.mock('server-only', () => ({}));
 
 const BANNER_LABEL = 'aria-label="Test mode"';
 const ORIGINAL_MODE = process.env['BILLING_MODE'];
+const connectionSpy = vi.mocked(connection);
 
 function setMode(value: string | undefined): void {
   if (value === undefined) {
@@ -45,6 +49,7 @@ const ROUTES: Array<[string, () => ReactElement]> = [
 
 beforeEach(() => {
   setMode(undefined);
+  connectionSpy.mockClear();
 });
 
 afterEach(() => {
@@ -59,6 +64,14 @@ describe('TestModeBanner', () => {
     expect(html).toContain('Test mode');
     expect(html).toContain('Billing is disabled');
     expect(html).toContain('No payment or card details are needed');
+  });
+
+  it('keeps whitespace between the label and the sentence in the markup', () => {
+    const html = renderToStaticMarkup(<TestModeBanner />);
+    // Without this space, copy/paste, reader mode and CSS-off read "Test modeBilling".
+    expect(html).toContain('</strong> <span>Billing is disabled.');
+    const text = html.replace(/<[^>]+>/g, '');
+    expect(text).toContain('Test mode Billing is disabled.');
   });
 });
 
@@ -100,6 +113,22 @@ describe('billingModeBanner', () => {
     expect(await billingModeBanner()).not.toBeNull();
   });
 
+  it('calls connection() on every request-time read', async () => {
+    setMode('disabled');
+    await billingModeBanner();
+    await readBillingMode();
+    expect(connectionSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('awaits connection() before it reads BILLING_MODE', async () => {
+    // A value that would throw ConfigError if the env were read first. The
+    // rejection from connection() must win, so the read cannot happen before it.
+    setMode('bogus');
+    connectionSpy.mockRejectedValueOnce(new Error('prerender-bailout'));
+    await expect(readBillingMode()).rejects.toThrow('prerender-bailout');
+    expect(connectionSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('exposes only the resolved mode, never other environment values', async () => {
     setMode('marketplace');
     process.env['STRIPE_SECRET_KEY'] = 'sk_test_should_not_leak';
@@ -130,6 +159,12 @@ describe('RootLayout', () => {
       expect(html).not.toContain(BANNER_LABEL);
       expect(html).toContain('Reviews that show their evidence.');
     }
+  });
+
+  it('calls connection() before rendering, so every request reads the live mode', async () => {
+    setMode('disabled');
+    await renderLayout(<HomePage />);
+    expect(connectionSpy).toHaveBeenCalledTimes(1);
   });
 });
 
