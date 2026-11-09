@@ -1,5 +1,6 @@
 import {
   ProviderError,
+  ProviderFinishReasonSchema,
   ProviderUsageSchema,
   normalizeProviderError,
   parseStructuredOutput,
@@ -96,7 +97,7 @@ export class MockProviderAdapter implements ProviderAdapter {
     const output =
       request.structuredOutput === undefined
         ? undefined
-        : parseStructuredOutput(this.provider, request.structuredOutput.schema, fixture.text);
+        : await parseStructuredOutput(this.provider, request.structuredOutput.schema, fixture.text);
 
     return {
       provider: this.provider,
@@ -157,8 +158,17 @@ export class MockProviderAdapter implements ProviderAdapter {
     if (fixture.outcome === 'error') {
       throw normalizeProviderError(this.provider, fixture.rawError);
     }
+    if (fixture.outcome !== 'success' || typeof fixture.text !== 'string') {
+      throw new TypeError('mock fixture must be a success with text or an error');
+    }
     if (!ProviderUsageSchema.safeParse(fixture.usage).success) {
       throw new TypeError('mock fixture usage must be non-negative integer token counts');
+    }
+    if (
+      fixture.finishReason !== undefined &&
+      !ProviderFinishReasonSchema.safeParse(fixture.finishReason).success
+    ) {
+      throw new TypeError("mock fixture finishReason must be 'stop' or 'length'");
     }
     return fixture;
   }

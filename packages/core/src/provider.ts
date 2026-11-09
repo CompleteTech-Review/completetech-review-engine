@@ -243,9 +243,19 @@ function classifyLevel(record: Record<string, unknown>): LevelClassification | u
  * links, and cycles are detected. At each level the precedence is: a known error
  * code, then an HTTP status, then the error name. If nothing matches, the result is
  * `unknown`. A `ProviderError` found anywhere in the chain is returned unchanged.
- * Messages from the thrown value and its causes are never copied.
+ * Messages from the thrown value and its causes are never copied. Reading a field can
+ * run user code (a throwing getter or a Proxy trap). Any such throw ends the walk as
+ * `unknown`, and the raw error is discarded rather than rethrown.
  */
 export function normalizeProviderError(provider: string, error: unknown): ProviderError {
+  try {
+    return walkCauseChain(provider, error);
+  } catch {
+    return new ProviderError({ kind: 'unknown', provider });
+  }
+}
+
+function walkCauseChain(provider: string, error: unknown): ProviderError {
   const seen = new Set<object>();
   let current: unknown = error;
 
@@ -311,16 +321,19 @@ export function validateProviderRequest(
 }
 
 /**
- * Evaluate a schema without letting it throw. A schema that throws during evaluation
- * (a transform or refinement that throws, or an async refinement, which cannot run
- * synchronously) is reported as a failure, not as a raw exception.
+ * Evaluate a schema to completion without letting it throw or reject.
+ *
+ * `safeParseAsync` is used for every schema, synchronous or not. It awaits each
+ * refinement and transform it starts, so a promise that later rejects is always
+ * observed here and never escapes as an unhandled rejection. Any throw or rejection
+ * is reported as a failure, and the thrown value is dropped.
  */
-function evaluateSchema<T>(
+async function evaluateSchema<T>(
   schema: z.ZodType<T, unknown>,
   value: unknown,
-): { readonly ok: true; readonly data: T } | { readonly ok: false } {
+): Promise<{ readonly ok: true; readonly data: T } | { readonly ok: false }> {
   try {
-    const result = schema.safeParse(value);
+    const result = await schema.safeParseAsync(value);
     return result.success ? { ok: true, data: result.data } : { ok: false };
   } catch {
     return { ok: false };
@@ -331,22 +344,22 @@ function evaluateSchema<T>(
  * Parse model text as JSON and validate it against the requested schema.
  *
  * Every failure is `output_invalid`: malformed JSON, a schema mismatch, and a schema
- * that throws while evaluating. The error keeps no message or cause from the model
- * text or the schema, so neither can leak into logs. Schemas must be synchronous; an
- * async schema is reported as `output_invalid`.
+ * that throws or rejects while it is evaluated. The error keeps no message or cause from
+ * the model text or the schema, so neither can leak into logs. Schemas may be
+ * synchronous or asynchronous, and the evaluation is always awaited.
  */
-export function parseStructuredOutput<T>(
+export async function parseStructuredOutput<T>(
   provider: string,
   schema: z.ZodType<T, unknown>,
   text: string,
-): T {
+): Promise<T> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text) as unknown;
   } catch {
     throw new ProviderError({ kind: 'output_invalid', provider });
   }
-  const evaluated = evaluateSchema(schema, parsed);
+  const evaluated = await evaluateSchema(schema, parsed);
   if (!evaluated.ok) {
     throw new ProviderError({ kind: 'output_invalid', provider });
   }

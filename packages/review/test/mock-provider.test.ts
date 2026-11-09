@@ -268,6 +268,56 @@ describe('MockProviderAdapter invocation', () => {
         }),
     ).toThrow(RangeError);
   });
+
+  it('rejects a rejecting async schema as output_invalid without an unhandled rejection', async () => {
+    const secret = 'SENTINEL-MOCK-ASYNC-OUTPUT';
+    const provider = adapter({
+      outcome: 'success',
+      text: `"${secret}"`,
+      usage: { inputTokens: 5, outputTokens: 5 },
+    });
+    const rejecting = z.string().refine(async (value) => {
+      await Promise.resolve();
+      throw new Error(`rejected ${value}`);
+    });
+
+    const error = await provider
+      .invoke({ ...request, structuredOutput: { name: 'value', schema: rejecting } })
+      .catch((caught: unknown) => caught);
+
+    expect((error as ProviderError).kind).toBe('output_invalid');
+    expect(JSON.stringify(error)).not.toContain(secret);
+  });
+
+  it('throws a TypeError for a fixture whose text is not a string', async () => {
+    const provider = new MockProviderAdapter({
+      respond: () =>
+        ({
+          outcome: 'success',
+          text: 42,
+          usage: { inputTokens: 1, outputTokens: 1 },
+        }) as unknown as MockProviderFixture,
+    });
+
+    const error = await provider.invoke(request).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(ProviderError);
+  });
+
+  it('throws a TypeError for a fixture with an unknown finish reason', async () => {
+    const provider = adapter({
+      outcome: 'success',
+      text: 'x',
+      usage: { inputTokens: 1, outputTokens: 1 },
+      finishReason: 'content_filter' as 'stop',
+    });
+
+    const error = await provider.invoke(request).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(ProviderError);
+  });
 });
 
 describe('MockProviderAdapter streaming', () => {

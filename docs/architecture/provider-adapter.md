@@ -16,7 +16,7 @@ and validation, and performs no I/O. Vendor adapters live outside `packages/core
 
 A request carries a model alias with no surrounding whitespace and a non-empty
 `messages` array. It may carry `maxOutputTokens` and `structuredOutput: { name, schema }`,
-where `schema` is a synchronous zod schema. The `messages` array and the request are
+where `schema` is a zod schema, synchronous or asynchronous. The `messages` array and the request are
 declared `readonly`, so frozen or shared inputs need no copy. The `options.signal`
 argument is an `AbortSignal` for cancellation.
 
@@ -83,10 +83,11 @@ call and before the mock's `respond` hook. A rejected request fails with
 the request did not ask for structured output.
 
 Every failure is `output_invalid`. That covers malformed JSON, a schema mismatch, and a
-schema that throws while it is evaluated. A transform or refinement that throws is
-included, and so is an async schema, which cannot run synchronously. The error keeps no
-message and no cause from the model text or the schema, so neither reaches logs. Schemas
-must be synchronous.
+schema that throws or rejects while it is evaluated. A transform or refinement that
+throws is included, and so is one that returns a promise which later rejects. Evaluation
+uses `safeParseAsync` and awaits every refinement and transform the schema starts, so a
+rejection is always observed and never escapes as an unhandled rejection. The error keeps
+no message and no cause from the model text or the schema, so neither reaches logs.
 
 ## Streaming contract
 
@@ -130,6 +131,10 @@ adapter. The mapping above is a policy choice: a caller may not retry `unknown`,
 keeps unclassified failures visible. `quota_exhausted` is final because a spent quota
 does not recover on a retry.
 
+Reading a field of a thrown value can run user code, through a throwing getter or a
+Proxy trap. Any such throw ends the walk as `unknown`, and the raw value is discarded
+rather than rethrown.
+
 `ProviderError.message` is built from the provider name and kind only. Raw provider
 messages can echo prompts, responses or credentials, and the observability rules forbid
 copying them into logs or spans. Messages from the thrown value and from every cause are
@@ -151,6 +156,13 @@ normalized into a `ProviderError`:
 - `streamFailure.afterChunks` must be an integer from 0 to the number of deltas. 0 fails
   before the first delta, and the delta count fails after all of them and before
   `completed`. Any other value throws a `RangeError` when the stream starts.
+- `outcome` must be `success` or `error`. A success needs a string `text` and a valid
+  `finishReason` (`stop` or `length`) when one is given. Any other shape throws a
+  `TypeError`.
+
+These checks cover runtime values from untyped JavaScript. They are not a general
+boundary for the fixture type. The `MockProviderFixture` type is the contract for
+typed callers, and the checks above only reject values that break it.
 
 ## Not in this change
 
@@ -170,3 +182,10 @@ normalized into a `ProviderError`:
   one should unwrap it before calling `normalizeProviderError`.
 - Classification uses codes and statuses the caller supplies. Vendor-specific codes
   become part of the mapping when that vendor's adapter lands.
+- `ENOTFOUND` is classified `unavailable` and is retryable. This is a policy choice. A
+  permanent DNS misconfiguration is retried up to the gateway's limit.
+- An outer error classifies by its own code, status or name before its cause is read. An
+  `AbortError` that wraps a `TimeoutError` therefore classifies as `cancelled`. Vendor
+  adapters with different wrapping should pre-map their errors.
+- Request objects are programmer input and are read without a safety net. A request with
+  a hostile getter is a caller bug, not a provider failure.

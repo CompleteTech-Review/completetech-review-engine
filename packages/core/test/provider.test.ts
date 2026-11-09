@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -274,37 +276,102 @@ describe('normalized provider errors', () => {
   });
 });
 
+async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
+async function rejectionKind(promise: Promise<unknown>): Promise<string> {
+  const error = await rejectionOf(promise);
+  if (error === undefined) return 'no-error';
+  return error instanceof ProviderError ? error.kind : 'not-a-provider-error';
+}
+
+describe('hostile error inspection', () => {
+  it('discards a throwing getter instead of rethrowing the raw error', () => {
+    const secret = 'SENTINEL-GETTER-TEXT';
+    const hostile = {
+      get status(): number {
+        throw new Error(`getter ${secret}`);
+      },
+    };
+
+    const normalized = normalizeProviderError(PROVIDER, hostile);
+
+    expect(normalized).toBeInstanceOf(ProviderError);
+    expect(normalized.kind).toBe('unknown');
+    expect(JSON.stringify(normalized)).not.toContain(secret);
+  });
+
+  it('ends the walk as unknown when a cause getter throws', () => {
+    const hostile = {
+      get cause(): unknown {
+        throw new Error('cause getter');
+      },
+    };
+
+    expect(normalizeProviderError(PROVIDER, hostile).kind).toBe('unknown');
+  });
+
+  it('discards a Proxy whose traps throw', () => {
+    const secret = 'SENTINEL-PROXY-TEXT';
+    const trap = (): never => {
+      throw new Error(secret);
+    };
+    const hostile = new Proxy(
+      {},
+      {
+        get: trap,
+        has: trap,
+        ownKeys: trap,
+        getOwnPropertyDescriptor: trap,
+        getPrototypeOf: trap,
+      },
+    );
+
+    const normalized = normalizeProviderError(PROVIDER, hostile);
+
+    expect(normalized.kind).toBe('unknown');
+    expect(JSON.stringify(normalized)).not.toContain(secret);
+  });
+});
+
 describe('structured output parsing', () => {
   const verdict = z.object({ decision: z.enum(['approve', 'block']), score: z.number() });
 
-  it('returns the validated value for conforming JSON', () => {
-    expect(parseStructuredOutput(PROVIDER, verdict, '{"decision":"block","score":0.9}')).toEqual({
-      decision: 'block',
-      score: 0.9,
-    });
+  it('returns the validated value for conforming JSON', async () => {
+    await expect(
+      parseStructuredOutput(PROVIDER, verdict, '{"decision":"block","score":0.9}'),
+    ).resolves.toEqual({ decision: 'block', score: 0.9 });
   });
 
-  it('reports output_invalid for text that is not JSON, without echoing it', () => {
+  it('reports output_invalid for text that is not JSON, without echoing it', async () => {
     const modelText = 'I think this is fine, here is prose';
-    const error = thrownError(() => parseStructuredOutput(PROVIDER, verdict, modelText));
+    const error = await rejectionOf(parseStructuredOutput(PROVIDER, verdict, modelText));
     expect(error).toBeInstanceOf(ProviderError);
     expect((error as ProviderError).kind).toBe('output_invalid');
     expect((error as ProviderError).message).not.toContain('prose');
   });
 
-  it('reports output_invalid when JSON does not match the schema', () => {
+  it('reports output_invalid when JSON does not match the schema', async () => {
     expect(
-      thrownKind(() => parseStructuredOutput(PROVIDER, verdict, '{"decision":"maybe","score":1}')),
+      await rejectionKind(
+        parseStructuredOutput(PROVIDER, verdict, '{"decision":"maybe","score":1}'),
+      ),
     ).toBe('output_invalid');
   });
 
-  it('reports output_invalid when a schema transform throws, without echoing the model text', () => {
+  it('reports output_invalid when a schema transform throws, without echoing the model text', async () => {
     const secret = 'SENTINEL-MODEL-OUTPUT';
     const echoing = z.string().transform((value) => {
       throw new Error(`bad value ${value}`);
     });
 
-    const error = thrownError(() => parseStructuredOutput(PROVIDER, echoing, `"${secret}"`));
+    const error = await rejectionOf(parseStructuredOutput(PROVIDER, echoing, `"${secret}"`));
 
     expect(error).toBeInstanceOf(ProviderError);
     expect((error as ProviderError).kind).toBe('output_invalid');
@@ -312,22 +379,100 @@ describe('structured output parsing', () => {
     expect(JSON.stringify(error)).not.toContain(secret);
   });
 
-  it('reports output_invalid when a schema refinement throws a non-Error value', () => {
+  it('reports output_invalid when a schema refinement throws a non-Error value', async () => {
     const throwing = z.string().refine(() => {
       throw 'refinement-sentinel';
     });
 
-    expect(thrownKind(() => parseStructuredOutput(PROVIDER, throwing, '"ok"'))).toBe(
+    expect(await rejectionKind(parseStructuredOutput(PROVIDER, throwing, '"ok"'))).toBe(
       'output_invalid',
     );
   });
 
-  it('reports output_invalid for an async schema, which cannot be evaluated synchronously', () => {
-    const asyncSchema = z.string().refine(async () => true);
+  it('accepts an async schema whose refinement resolves', async () => {
+    const asyncSchema = z.string().refine(async (value) => value.length > 0);
 
-    expect(thrownKind(() => parseStructuredOutput(PROVIDER, asyncSchema, '"ok"'))).toBe(
+    await expect(parseStructuredOutput(PROVIDER, asyncSchema, '"ok"')).resolves.toBe('ok');
+  });
+
+  it('reports output_invalid when an async refinement rejects, without echoing the model text', async () => {
+    const secret = 'SENTINEL-ASYNC-OUTPUT';
+    const rejecting = z.string().refine(async (value) => {
+      await Promise.resolve();
+      throw new Error(`rejected ${value}`);
+    });
+
+    const error = await rejectionOf(parseStructuredOutput(PROVIDER, rejecting, `"${secret}"`));
+
+    expect(error).toBeInstanceOf(ProviderError);
+    expect((error as ProviderError).kind).toBe('output_invalid');
+    expect(JSON.stringify(error)).not.toContain(secret);
+  });
+
+  it('reports output_invalid when an async transform rejects, without echoing the model text', async () => {
+    const secret = 'SENTINEL-ASYNC-TRANSFORM';
+    const rejecting = z.string().transform(async (value) => {
+      await Promise.resolve();
+      throw new Error(`transform ${value}`);
+    });
+
+    expect(await rejectionKind(parseStructuredOutput(PROVIDER, rejecting, `"${secret}"`))).toBe(
       'output_invalid',
     );
+  });
+});
+
+describe('async schema rejection in a separate process', () => {
+  it('normalizes sibling async rejections with no unhandled rejection and no raw output on stderr', () => {
+    const sourceUrl = new URL('../src/provider.ts', import.meta.url).href;
+    const packageRoot = fileURLToPath(new URL('..', import.meta.url));
+    const script = `
+      import { z } from 'zod';
+      import { ProviderError, parseStructuredOutput } from ${JSON.stringify(sourceUrl)};
+      const secret = 'SENTINEL-SUBPROCESS-OUTPUT';
+      const schema = z.object({
+        first: z.string().refine(async (value) => {
+          await Promise.resolve();
+          throw new Error('first ' + value);
+        }),
+        second: z.string().transform(async (value) => {
+          await Promise.resolve();
+          throw new Error('second ' + value);
+        }),
+      });
+      let outcome;
+      try {
+        await parseStructuredOutput('fixture', schema, JSON.stringify({ first: secret, second: secret }));
+        outcome = { ok: true };
+      } catch (error) {
+        outcome = {
+          ok: false,
+          isProviderError: error instanceof ProviderError,
+          kind: error && error.kind,
+          message: String(error && error.message),
+        };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      process.stdout.write(JSON.stringify(outcome));
+    `;
+
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: packageRoot,
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0);
+    expect(result.stderr).not.toContain('SENTINEL');
+    expect(result.stderr).not.toContain('first');
+    expect(result.stderr).not.toContain('second');
+    expect(JSON.parse(result.stdout)).toEqual({
+      ok: false,
+      isProviderError: true,
+      kind: 'output_invalid',
+      message: 'fixture call failed: output_invalid',
+    });
   });
 });
 
