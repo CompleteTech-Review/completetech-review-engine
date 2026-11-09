@@ -11,7 +11,7 @@ if (process.env['DB_TESTS_REQUIRED'] && !connectionString) {
   throw new Error('DB_TESTS_REQUIRED requires DATABASE_URL');
 }
 
-// Exercise each prefix so that an inverse cannot hide leftovers behind a later down.
+// Check each inverse in isolation as well as the complete prefix round trip.
 describe.skipIf(!connectionString)('repository migration inverses', () => {
   it('round trips each supported prefix and preserves the shared extension', async () => {
     const pool = new Pool({ connectionString });
@@ -19,6 +19,7 @@ describe.skipIf(!connectionString)('repository migration inverses', () => {
     const source = fileURLToPath(new URL('../migrations/', import.meta.url));
     try {
       const files = readdirSync(source).filter((name) => /^000[1-9]_.*\.sql$/.test(name));
+      let previous: string | undefined;
       for (let version = 1; version <= 9; version++) {
         const prefix = `000${version}_`;
         for (const name of files.filter((file) => file.startsWith(prefix))) {
@@ -35,11 +36,16 @@ describe.skipIf(!connectionString)('repository migration inverses', () => {
             await expect(fixture.down()).rejects.toThrow('contains data');
             await pool.query(`DELETE FROM "${fixture.schema}".tenants`);
           }
+          await fixture.down(1);
+          expect(await fixture.catalog()).toEqual(previous ?? empty);
+          await fixture.up();
+          expect(await fixture.catalog()).toEqual(applied);
           await fixture.down();
           expect(await fixture.catalog()).toEqual(empty);
           await fixture.up();
           expect(await fixture.catalog()).toEqual(applied);
           await fixture.down();
+          previous = applied;
         });
       }
       const extension = await pool.query(

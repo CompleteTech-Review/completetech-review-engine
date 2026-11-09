@@ -134,7 +134,7 @@ schema that owns an extension. Extension SQL and other migration SQL remain trus
 input, not a sandbox.
 
 This is infrastructure for CI fixtures, not a production rollback command. Migrations 0001–0009 have test-only inverses and each prefix is round-tripped in
-CI. Later migrations still need inverses, and there is no committed complete catalog
+CI, including comparisons after reversing each individual migration. Later migrations still need inverses, and there is no committed complete catalog
 baseline, so this does not yet satisfy the migration reversibility or drift CI gate.
 Production remains forward-only: repair deployed schemas with a new migration.
 
