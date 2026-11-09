@@ -236,6 +236,17 @@ class DependabotDockerTests(unittest.TestCase):
         self.assertNotIn("version-update:semver-minor", str(entry["ignore"]))
         self.assertNotIn("version-update:semver-patch", str(entry["ignore"]))
 
+    def test_base_image_updates_are_grouped_across_all_three_directories(self) -> None:
+        # Without group-by, Dependabot opens one pull request per directory, and each one
+        # would leave the other two Dockerfiles on the old base. The docs require all
+        # directories to share one ecosystem and apply to version updates only.
+        entry = self.docker[0]
+        group = entry["groups"]["node-base-image"]
+        self.assertEqual(group["group-by"], "dependency-name")
+        self.assertEqual(group["applies-to"], "version-updates")
+        self.assertEqual(group["patterns"], ["node"])
+        self.assertEqual(len(entry["directories"]), len(DOCKERFILES))
+
     def test_no_broadening_or_auto_merge_keys(self) -> None:
         entry = self.docker[0]
         for key in ("allow", "registries", "versioning-strategy", "target-branch", "auto-merge"):
@@ -331,8 +342,16 @@ class VerificationRunbookTests(unittest.TestCase):
         self.assertIn("gh 2.102.0 or later", self.verify_doc)
 
     def test_source_ref_grammar_is_documented_as_git_check_ref_format(self) -> None:
-        self.assertIn("git check-ref-format", self.verify_doc)
-        self.assertIn("after the images have already been pushed", self.verify_doc)
+        # Compare on normalised whitespace: Markdown wraps lines, so a phrase can span a break.
+        text = " ".join(self.verify_doc.split())
+        self.assertIn("git check-ref-format", text)
+        self.assertIn("after the images have already been pushed", text)
+        # Only some shell metacharacters are valid ref names. The runbook must not say all are.
+        self.assertNotIn("shell metacharacters are valid names", text)
+        self.assertIn("`$`, `;`, `&`, `|`", text)
+        for rejected in ("`*`", "`?`", "`[`"):
+            with self.subTest(rejected=rejected):
+                self.assertIn(rejected, text)
 
     def test_queued_publish_supersession_is_documented(self) -> None:
         self.assertIn("superseded", self.images_doc)

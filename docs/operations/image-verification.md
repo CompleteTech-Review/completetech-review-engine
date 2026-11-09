@@ -30,10 +30,11 @@ The source ref is the ref of the run, not a fixed `main`. A `workflow_dispatch` 
 branch or on a tag records that branch or tag, and the check accepts it because the publish
 job passed it in. The ref must start with `refs/heads/` or `refs/tags/`, and the rest must
 be a valid name under Git's own rules, as checked by `git check-ref-format`. Names with `+`,
-`@`, `%`, `#`, non-ASCII characters or shell metacharacters are valid names, and they are
-passed to `gh` as one argument, never evaluated. Names that Git rejects (for example `..`,
-`~`, `:`, `*`, `?`, `[`, a backslash, a trailing `/`, a `.lock` component, or any control
-character) fail the publish after the images have already been pushed. Their tags remain in
+`@`, `%`, `#` and non-ASCII characters are valid names. So are some shell metacharacters,
+such as `$`, `;`, `&`, `|`, quotes and backticks. Such a name is passed to `gh` as one
+quoted argument and is never evaluated. Names that Git rejects fail the publish after the
+images have already been pushed. These include `..`, `~`, `^`, `:`, `*`, `?`, `[`, a
+backslash, a space, a trailing `/`, a `.lock` component, `@{`, and any control character. Their tags remain in
 GHCR without a verified attestation.
 
 The publish job also requires `gh` 2.102.0 or later and fails before verifying if the

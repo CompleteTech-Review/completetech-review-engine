@@ -29,7 +29,8 @@ The job records the pushed manifest digest in its summary and in a per-image
 
 The three Dockerfiles share one pinned base, `node:24.18.0-bookworm-slim@sha256:…`. Dependabot
 (`.github/dependabot.yml`) may propose a newer Node 24 patch or minor release of that base. It
-ignores major upgrades. A proposed base PR changes only the Dockerfiles.
+ignores major upgrades. Dependabot groups a base update by dependency name across the three
+Dockerfile directories, so one pull request changes all three Dockerfiles to the same base.
 
 `.node-version` (read by CI and the release workflow), `.nvmrc`, and the `node@24.18.0` pins in
 `paseo.json` are not managed by Dependabot. After a base PR changes the Node version, a

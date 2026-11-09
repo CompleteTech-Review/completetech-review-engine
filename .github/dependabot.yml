@@ -41,6 +41,10 @@ updates:
   # publicly and is unverified until Dependabot opens such a pull request.
   # Dependabot does not manage .node-version, .nvmrc or paseo.json. A base PR must be paired
   # with those pins, as documented in docs/operations/container-images.md.
+  # group-by: dependency-name makes one pull request per base update across the three
+  # directories, so the three Dockerfiles always move to the same base together. Without it
+  # Dependabot opens one pull request per directory. The docs require all directories to use
+  # one ecosystem and apply to version updates only, which both hold here.
   - package-ecosystem: docker
     directories:
       - /apps/api
@@ -52,6 +56,7 @@ updates:
     groups:
       node-base-image:
         applies-to: version-updates
+        group-by: dependency-name
         patterns:
           - node
     ignore:
