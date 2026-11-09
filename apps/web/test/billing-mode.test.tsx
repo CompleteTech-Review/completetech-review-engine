@@ -1,6 +1,6 @@
 import { ConfigError } from '@ctr/config';
 import { connection } from 'next/server';
-import type { ReactElement } from 'react';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RootLayout from '../app/layout';
@@ -21,6 +21,23 @@ import {
 vi.mock('next/server', () => ({ connection: vi.fn(async () => undefined) }));
 // `server-only` throws when imported outside the server bundle; it is a no-op here.
 vi.mock('server-only', () => ({}));
+
+/** Visible text of a React element tree, read from the tree rather than parsed HTML. */
+function textOf(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') {
+    return '';
+  }
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(textOf).join('');
+  }
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return textOf(node.props.children);
+  }
+  return '';
+}
 
 const BANNER_LABEL = 'aria-label="Test mode"';
 const ORIGINAL_MODE = process.env['BILLING_MODE'];
@@ -70,8 +87,9 @@ describe('TestModeBanner', () => {
     const html = renderToStaticMarkup(<TestModeBanner />);
     // Without this space, copy/paste, reader mode and CSS-off read "Test modeBilling".
     expect(html).toContain('</strong> <span>Billing is disabled.');
-    const text = html.replace(/<[^>]+>/g, '');
-    expect(text).toContain('Test mode Billing is disabled.');
+    expect(textOf(TestModeBanner())).toBe(
+      'Test mode Billing is disabled. No payment or card details are needed to use this build.',
+    );
   });
 });
 
