@@ -43,13 +43,46 @@ rebuild is needed, but a change does need a restart or redeploy:
 Seeded entitlements and fixtures (#685), real checkout or Marketplace flows, and
 any pricing decision. Those are separate work items.
 
+## Startup validation (web)
+
+The web process checks `BILLING_MODE` before Next.js starts. The check is a Node
+preload, `apps/web/scripts/startup-guard.mjs`, loaded with `node --import` by three
+launch paths:
+
+- `pnpm --filter @ctr/web dev` and `pnpm --filter @ctr/web start`, through the
+  `dev` and `start` scripts in `apps/web/package.json`;
+- the standalone container, through its `CMD` in `apps/web/Dockerfile`.
+
+The guard calls the same `parseBillingMode` as the banner. Blank and unset values
+count as `disabled`; whitespace-only values are invalid, as the parser defines them.
+
+- A value outside the four modes exits the process with status 1 before it binds a
+  port or prints the Next.js ready line. Nothing answers on the port.
+- The message names the allowed modes only. It does not print the rejected value,
+  and no other environment value is printed.
+- Valid values start from the same build artifacts. Only the environment decides the
+  mode.
+
+The guard reads the process environment, which is what Docker `--env-file` and the
+deployment definition set. It does not read `apps/web/.env*`. Next.js loads those
+files after the guard runs, so a bad `BILLING_MODE` set only in a `.env*` file is
+still refused per request with HTTP 500 (see below). Keep `BILLING_MODE` in the
+process environment.
+
+Do not replace this with a Next.js `instrumentation` hook. Next catches an error
+thrown there and keeps the server running.
+
+Process-level tests in `apps/web/test/startup-guard.test.ts` run the real `dev` and
+`start` scripts and the Dockerfile `CMD` against one build. They cover invalid values
+(exit before listening), every valid mode, and the banner per mode.
+
 ## Failure behaviour
 
-- The web process does not validate `BILLING_MODE` at startup. It starts, reports ready
-  and serves pages. The API and worker validate at startup. Startup validation for the
-  web app is tracked in https://github.com/CompleteTech-Review/completetech-review-engine/issues/1032.
-- A value outside the four modes makes every page return HTTP 500 for that process. The
-  response does not include the rejected value. The server log includes a `ConfigError`
-  that names only the allowed values.
-- Nothing in the web app turns this into a readiness signal. An orchestrator that only
-  checks that the port answers will keep the process in rotation.
+- A value outside the four modes stops the web process at startup, as described above.
+- If a bad value still reaches a running process (for example from a `.env*` file),
+  every page returns HTTP 500 for that process. The response does not include the
+  rejected value. The server log includes a `ConfigError` that names only the allowed
+  values.
+- The API and worker validate their whole configuration with `parseConfig` at startup.
+- Readiness: a refused process never listens, so an orchestrator that checks the port
+  does not route to it.
