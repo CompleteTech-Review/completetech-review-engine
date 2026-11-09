@@ -159,9 +159,13 @@ normalized into a `ProviderError`:
 
 - `usage` must be non-negative integer token counts. Otherwise the call throws a
   `TypeError`.
+- `streamFailure` must be an object with `afterChunks` and `rawError`. Otherwise the call
+  throws a `TypeError`.
 - `streamFailure.afterChunks` must be an integer from 0 to the number of deltas. 0 fails
   before the first delta, and the delta count fails after all of them and before
-  `completed`. Any other value throws a `RangeError` when the stream starts.
+  `completed`. A value outside that range throws a `RangeError` when the stream starts.
+  This is the contract for a `respond` hook. A fixture set rejects a negative or
+  fractional `afterChunks` at build time with a `TypeError` instead (see below).
 - `outcome` must be `success` or `error`. A success needs a string `text` and a valid
   `finishReason` (`stop` or `length`) when one is given. Any other shape throws a
   `TypeError`.
@@ -170,11 +174,91 @@ These checks cover runtime values from untyped JavaScript. They are not a genera
 boundary for the fixture type. The `MockProviderFixture` type is the contract for
 typed callers, and the checks above only reject values that break it.
 
+A `MockProviderAdapter` takes exactly one source of responses. `respond` is a caller
+function. `fixtures` is a prompt-hash keyed set, described below. Passing both or neither
+throws a `TypeError`.
+
+## Prompt-hash fixtures
+
+`definePromptFixtures(entries)` in `packages/review/src/prompt-fixtures.ts` builds an
+immutable set that maps one provider request to one fixture. Pass the set as
+`new MockProviderAdapter({ fixtures })`. The adapter accepts only a set that
+`definePromptFixtures` built. A hand-built object, a plain `{}` or a copy of a set is
+rejected with a `TypeError`, so no default answer can be introduced for an unknown prompt.
+
+- The same prompt always returns the same fixture, across adapter instances, copies of
+  the request, `invoke` and `stream`.
+- A prompt with no fixture throws `MissingPromptFixtureError` from `invoke`, or on the
+  first step of `stream`. It is not normalized into a `ProviderError`, and it is never
+  answered by a heuristic, a default or a live call.
+- Two entries with the same prompt are rejected, even when their fixtures are identical.
+- A malformed entry, request or fixture throws a `TypeError` when the set is built. This
+  includes a `streamFailure` whose `afterChunks` is not a non-negative integer. Its upper
+  bound is still checked when the stream starts, because it depends on the chunk size.
+- Each fixture is validated and resolved when the set is built. A raw error is classified
+  then, into an owned, frozen `{ kind, statusCode }`. The caller's error object is not
+  kept. Changing it afterwards cannot change the kind of later failures, and a lookup
+  result is frozen.
+
+### Identity (`ctr-prompt-fixture/v1`)
+
+`promptFixtureKey(request)` returns `sha256:` followed by the SHA-256 of canonical JSON.
+The JSON has these fields in this order:
+
+| Field              | Included as                                                                      |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `identity`         | The version string `ctr-prompt-fixture/v1`                                       |
+| `model`            | The model alias, exactly as written                                              |
+| `messages`         | Each `{ role, content }` in order. Content is compared byte for byte.            |
+| `maxOutputTokens`  | The limit, or `null`                                                             |
+| `structuredOutput` | `null`, or `{ name, schema }` where `schema` is a descriptor of the owned schema |
+
+The schema descriptor records type tags and literal values, which keep their JavaScript
+type, so `'1'` and `1` differ. Enum values follow the `Object.values` order of the enum's
+entries. Integer-like values therefore sort ascending first, and other values keep their
+declared order. For example, `z.enum(['2', '1'])` and `z.enum(['1', '2'])` have the same
+key, and `z.enum(['b', 'a'])` and `z.enum(['a', 'b'])` do not. Object fields follow
+`Object.keys` order. The descriptor is read from the schema that `validateProviderRequest`
+compiles, so raw Zod objects are never hashed. An unknown node throws, so a future Zod
+change cannot silently change keys.
+
+Excluded, because they do not change the response: the abort signal, the provider name
+and the adapter's capabilities. A `stream` and an `invoke` of the same request share a
+key. Whitespace, case, role and message splits all change the key. The regression tests
+cover 30 request variants, each changing one field, and every key in that list is
+distinct.
+
+Changing any rule above changes keys. That is a fixture format break and needs a new
+identity version. The v1 digests are pinned in `prompt-fixtures.test.ts`, so an
+accidental change fails the tests.
+
+### Review bridge
+
+`FixtureReviewGateway` in `packages/review/src/fixture-gateway.ts` runs the review
+pipeline from a provider adapter. It sends `buildReviewRequest(files)`, a prompt made from
+the file paths and contents. It maps the returned structured findings into the same
+`Finding` shape the heuristic produces. Pass it explicitly to `runMockReview`:
+
+```ts
+const adapter = new MockProviderAdapter({
+  fixtures: definePromptFixtures([
+    { request: buildReviewRequest(files), fixture: { outcome: 'success', text, usage } },
+  ]),
+});
+const result = await runMockReview(input, new FixtureReviewGateway(adapter));
+```
+
+The default `runMockReview` still uses `MockModelGateway`, which runs heuristics. It does
+not read fixtures. The bridge is opt-in. The prompt depends on the files and not on the
+head SHA, so the same files reuse one fixture across commits. The review fixture text must
+match `ReviewFindingsSchema`. An out-of-range finding fails through `FindingSchema`. Text
+that is not the declared JSON is `output_invalid`.
+
 ## Not in this change
 
 - No vendor adapter. [ADR 0002](../adr/0002-managed-inference-providers.md) is Proposed,
   and provider terms review (#856) is open. Vendor adapters wait for that decision.
-- No prompt-hash keyed fixture set. That is `CTR-E06-F01-T02`.
+- No switch of the default heuristic gateway to fixtures. The bridge is explicit.
 - No conformance suite across adapters. That is `CTR-E06-F02-T01`.
 - No token or cost accounting per invocation. That is `CTR-E06-F04-T02`.
 
