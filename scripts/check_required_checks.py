@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""Fail when a required status check cannot be produced by a pull-request workflow.
+"""Fail when a required status check cannot reliably be produced on pull requests to main.
 
 The required check names live in the ruleset export (the single source of truth).
 GitHub reports a check under the job's display name, so a workflow rename would
 leave a required check that never reports and blocks every merge. This script
-compares each required context with the job names that the workflows in
-.github/workflows actually produce on pull_request. It is offline: it reads files
-only and never calls the GitHub API.
+compares each required context with the jobs that the workflows in
+.github/workflows produce for pull_request events targeting main. It is offline: it
+reads files only and never calls the GitHub API.
 
-Only one direction is enforced: every required context must be produced. Jobs
-that are not required may exist freely.
+Only required contexts are judged. A required context passes only when exactly one
+job produces it, that job runs for pull requests into main (branch and activity
+filters, no path filter, no job-level `if:`), and every job in its `needs:` chain
+exists, is unconditional and is not part of a cycle. Jobs that are not required may
+use any form this script cannot expand; they are reported as unresolved only when a
+required context is missing.
 """
 
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import itertools
 import json
 import re
@@ -25,6 +30,9 @@ import yaml
 
 DEFAULT_EXPORT = ".github/rulesets/main-protection.json"
 DEFAULT_WORKFLOWS = ".github/workflows"
+PROTECTED_BRANCH = "main"
+# Activity types that every pull request check needs: a new PR, a new push, and a reopen.
+REQUIRED_PR_ACTIVITY = frozenset({"opened", "synchronize", "reopened"})
 
 MATRIX_EXPR = re.compile(r"\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}")
 ANY_EXPR = re.compile(r"\$\{\{.*?\}\}")
@@ -61,19 +69,47 @@ def _workflow_triggers(doc: dict) -> dict:
     raise CheckError(f"unsupported `on:` value: {triggers!r}")
 
 
-def _matrix_combinations(matrix: dict) -> tuple[list[str], list[tuple]]:
+def _as_list(value: object, field: str) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return value
+    raise CheckError(f"{field} must be a string or a list of strings")
+
+
+def render_scalar(value: object) -> str:
+    """Render a matrix value the way GitHub names checks (booleans are lowercase)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, str):
+        if "${{" in value:
+            raise CheckError("a matrix value is an expression; not supported")
+        return value
+    raise CheckError(f"unsupported matrix value {value!r}")
+
+
+def _matrix_combinations(matrix: object) -> tuple[list[str], list[tuple[str, ...]]]:
+    if not isinstance(matrix, dict):
+        raise CheckError("strategy.matrix is an expression or not a mapping; not supported")
     if "include" in matrix or "exclude" in matrix:
         raise CheckError("matrix include/exclude is not supported by this check")
+    if not matrix:
+        raise CheckError("strategy.matrix is empty; not supported")
     keys = list(matrix)
     value_lists = []
     for key in keys:
         values = matrix[key]
-        if not isinstance(values, list) or not all(
-            isinstance(v, (str, int, float, bool)) for v in values
-        ):
-            raise CheckError(f"matrix.{key} must be a list of scalars")
-        value_lists.append(values)
-    return keys, list(itertools.product(*value_lists))
+        if not isinstance(values, list):
+            raise CheckError(f"matrix.{key} is not a literal list")
+        value_lists.append([render_scalar(v) for v in values])
+    combos = list(itertools.product(*value_lists))
+    if not combos:
+        raise CheckError("a matrix dimension has no values")
+    return keys, combos
 
 
 def job_check_names(job_id: str, job: dict) -> list[str]:
@@ -81,12 +117,21 @@ def job_check_names(job_id: str, job: dict) -> list[str]:
 
     Raises CheckError for forms this script cannot expand exactly.
     """
+    if not isinstance(job, dict):
+        raise CheckError(f"job {job_id!r} is not a mapping")
     if "uses" in job:
         raise CheckError(f"job {job_id!r} calls a reusable workflow; not supported")
-    template = str(job.get("name", job_id))
-    matrix = (job.get("strategy") or {}).get("matrix")
-    if not matrix:
-        if ANY_EXPR.search(template) and not MATRIX_EXPR.search(template):
+    template = job.get("name", job_id)
+    if not isinstance(template, str):
+        raise CheckError(f"job {job_id!r} has a non-string name")
+    strategy = job.get("strategy")
+    matrix = None
+    if strategy is not None:
+        if not isinstance(strategy, dict):
+            raise CheckError(f"job {job_id!r} strategy is an expression; not supported")
+        matrix = strategy.get("matrix")
+    if matrix is None:
+        if ANY_EXPR.search(template):
             raise CheckError(f"job {job_id!r} name uses an unsupported expression")
         return [template]
 
@@ -95,69 +140,127 @@ def job_check_names(job_id: str, job: dict) -> list[str]:
     for combo in combos:
         values = dict(zip(keys, combo))
         if MATRIX_EXPR.search(template):
-            name = MATRIX_EXPR.sub(
-                lambda m: str(values[m.group(1)]) if m.group(1) in values else _bad(m),
-                template,
-            )
-            if ANY_EXPR.search(name):
-                raise CheckError(f"job {job_id!r} name uses an unsupported expression")
+            name = MATRIX_EXPR.sub(lambda m: _lookup(values, m), template)
+        elif ANY_EXPR.search(template):
+            raise CheckError(f"job {job_id!r} name uses an unsupported expression")
         else:
-            name = f"{template} ({', '.join(str(v) for v in combo)})"
+            name = f"{template} ({', '.join(combo)})"
+        if ANY_EXPR.search(name):
+            raise CheckError(f"job {job_id!r} name uses an unsupported expression")
         names.append(name)
     return names
 
 
-def _bad(match: re.Match) -> str:
-    raise CheckError(f"job name references unknown matrix key {match.group(1)!r}")
+def _lookup(values: dict, match: re.Match) -> str:
+    if match.group(1) not in values:
+        raise CheckError(f"job name references unknown matrix key {match.group(1)!r}")
+    return values[match.group(1)]
+
+
+def _branch_matches(patterns: list[str], branch: str) -> bool:
+    for pattern in patterns:
+        if pattern.startswith("!"):
+            raise CheckError("negated branch patterns are not supported by this check")
+        if fnmatch.fnmatchcase(branch, pattern):
+            return True
+    return False
+
+
+def pull_request_filter_problems(pr_filter: object) -> list[str]:
+    """Return why a `pull_request` trigger may not run for PRs into main (empty if it does)."""
+    if pr_filter is None:
+        return []
+    if not isinstance(pr_filter, dict):
+        return [f"pull_request trigger has an unsupported form: {pr_filter!r}"]
+    problems = []
+    if pr_filter.get("paths") or pr_filter.get("paths-ignore"):
+        problems.append(
+            "path-filtered: the check would stay pending on pull requests that touch no matching path"
+        )
+    if "branches" in pr_filter and "branches-ignore" in pr_filter:
+        problems.append("pull_request sets both branches and branches-ignore; not supported")
+    try:
+        if "branches" in pr_filter:
+            patterns = _as_list(pr_filter["branches"], "pull_request.branches")
+            if not _branch_matches(patterns, PROTECTED_BRANCH):
+                problems.append(f"branches filter does not include {PROTECTED_BRANCH!r}")
+        if "branches-ignore" in pr_filter:
+            patterns = _as_list(pr_filter["branches-ignore"], "pull_request.branches-ignore")
+            if _branch_matches(patterns, PROTECTED_BRANCH):
+                problems.append(f"branches-ignore excludes {PROTECTED_BRANCH!r}")
+        if "types" in pr_filter:
+            types = set(_as_list(pr_filter["types"], "pull_request.types"))
+            missing = sorted(REQUIRED_PR_ACTIVITY - types)
+            if missing:
+                problems.append(f"types omits {', '.join(missing)}; the check would not run on those activities")
+    except CheckError as exc:
+        problems.append(str(exc))
+    return problems
+
+
+def needs_problems(job_id: str, jobs: dict, stack: frozenset[str]) -> list[str]:
+    """Return problems in the transitive `needs:` chain of one job."""
+    problems: list[str] = []
+    job = jobs[job_id] if isinstance(jobs[job_id], dict) else {}
+    for need in _as_list(job.get("needs"), f"job {job_id!r} needs"):
+        if need not in jobs:
+            problems.append(f"job {job_id!r} needs missing job {need!r}")
+            continue
+        if need in stack:
+            problems.append(f"job {job_id!r} is in a needs cycle through {need!r}")
+            continue
+        dependency = jobs[need] if isinstance(jobs[need], dict) else {}
+        if "if" in dependency:
+            problems.append(f"job {job_id!r} needs {need!r}, which has an `if:` condition")
+        problems += needs_problems(need, jobs, stack | {need})
+    return problems
 
 
 class Producer:
-    """A pull_request job that reports one or more check names."""
+    """A job that reports one check name for pull_request events."""
 
-    def __init__(self, source: str, path_filtered: bool, conditional: bool) -> None:
+    def __init__(self, source: str, problems: list[str]) -> None:
         self.source = source
-        self.path_filtered = path_filtered
-        self.conditional = conditional
+        self.problems = problems
 
     def describe(self) -> str:
-        tags = [t for t, on in (("path-filtered", self.path_filtered), ("conditional", self.conditional)) if on]
-        return f"{self.source} ({', '.join(tags)})" if tags else self.source
+        return f"{self.source} ({'; '.join(self.problems)})" if self.problems else self.source
 
 
-def pull_request_producers(workflows_dir: Path) -> tuple[dict[str, Producer], list[str]]:
-    """Map each check name produced on pull_request to its producer.
+def pull_request_producers(workflows_dir: Path) -> tuple[dict[str, list[Producer]], list[str]]:
+    """Map each check name produced on pull_request to its producers, with problems attached.
 
-    Returns (producers, unresolved). Jobs whose names cannot be expanded exactly are
-    returned as unresolved messages instead of being guessed. Jobs that are not
-    required are allowed to be unusual; only a required name's producer matters.
+    Returns (produced, unresolved). A job whose names cannot be expanded exactly is
+    returned as an unresolved message, not guessed.
     """
-    produced: dict[str, Producer] = {}
+    produced: dict[str, list[Producer]] = {}
     unresolved: list[str] = []
     files = sorted(p for p in workflows_dir.iterdir() if p.suffix in (".yml", ".yaml"))
     if not files:
         raise CheckError(f"no workflow files found in {workflows_dir}")
     for path in files:
         doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        if not isinstance(doc, dict):
+            raise CheckError(f"{path.name} is not a mapping")
         triggers = _workflow_triggers(doc)
         if "pull_request" not in triggers:
             continue
-        pr_filter = triggers.get("pull_request") or {}
-        path_filtered = bool(pr_filter.get("paths") or pr_filter.get("paths-ignore"))
-        for job_id, job in (doc.get("jobs") or {}).items():
-            job = job or {}
+        workflow_problems = pull_request_filter_problems(triggers["pull_request"])
+        jobs = doc.get("jobs") or {}
+        if not isinstance(jobs, dict):
+            raise CheckError(f"{path.name} jobs is not a mapping")
+        for job_id, job in jobs.items():
             try:
                 names = job_check_names(job_id, job)
-            except CheckError as exc:
-                unresolved.append(f"{path.name}: {exc}")
+                problems = list(workflow_problems)
+                if isinstance(job, dict) and "if" in job:
+                    problems.append(f"job {job_id!r} has an `if:` condition")
+                problems += needs_problems(job_id, jobs, frozenset({job_id}))
+            except (CheckError, TypeError, AttributeError, KeyError) as exc:
+                unresolved.append(f"{path.name}: job {job_id!r}: {exc}")
                 continue
-            conditional = "if" in job
             for name in names:
-                if name in produced:
-                    raise CheckError(
-                        f"check name {name!r} is produced by both "
-                        f"{produced[name].source} and {path.name}"
-                    )
-                produced[name] = Producer(path.name, path_filtered, conditional)
+                produced.setdefault(name, []).append(Producer(f"{path.name}:{job_id}", problems))
     return produced, unresolved
 
 
@@ -175,20 +278,21 @@ def compare(export_path: Path, workflows_dir: Path) -> list[str]:
             lines += ["jobs this check could not resolve (they may be the missing names):"]
             lines += [f"  {u}" for u in unresolved]
         lines += ["produced on pull_request:"]
-        lines += [f"  {name} <- {prod.describe()}" for name, prod in sorted(produced.items())]
+        lines += [f"  {name} <- {', '.join(p.describe() for p in prods)}" for name, prods in sorted(produced.items())]
         raise CheckError("\n".join(lines))
 
-    problems = []
-    for c in required:
-        prod = produced[c]
-        if prod.path_filtered:
-            problems.append(f"{c!r} comes from path-filtered {prod.source} and would stay pending")
-        if prod.conditional:
-            problems.append(f"{c!r} comes from {prod.source} which has an `if:`; a required job must always run")
+    problems: list[str] = []
+    for context in required:
+        producers = produced[context]
+        if len(producers) > 1:
+            sources = ", ".join(p.source for p in producers)
+            problems.append(f"{context!r} is produced by more than one job: {sources}")
+        for producer in producers:
+            problems += [f"{context!r} from {producer.source}: {problem}" for problem in producer.problems]
     if problems:
         raise CheckError("\n".join(problems))
 
-    return [f"ok   {c} <- {produced[c].source}" for c in required]
+    return [f"ok   {c} <- {produced[c][0].source}" for c in required]
 
 
 def main(argv: list[str] | None = None) -> int:

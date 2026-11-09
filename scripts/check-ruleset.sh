@@ -89,6 +89,47 @@ if [ "$(jq -c '.target' <<<"$live")" != "$(jq -c '.target' "$RULESET")" ] ||
 fi
 echo "ok   target and conditions match the export"
 
+# Full drift comparison (GET-only). Every field the export declares must equal the live
+# value: top-level target, conditions and bypass_actors; each rule's parameters, except
+# the required check list (compared above by name); and the multiset of rule types.
+# Server-only keys (id, node_id, _links, timestamps, source) are not declared in the
+# export and are therefore ignored. Arrays of scalars are compared order-insensitively.
+drift="$(
+  jq -r --slurpfile exp "$RULESET" '
+    def canon:
+      walk(
+        if type == "object" then to_entries | sort_by(.key) | from_entries
+        elif type == "array" then (if all(.[]; type == "object") then sort_by(tojson) else sort end)
+        else . end
+      );
+    ($exp[0]) as $e
+    | [
+        (if $e.target != .target then "target: export \($e.target) live \(.target)" else empty end),
+        (if ($e.conditions | canon | tojson) != (.conditions | canon | tojson)
+          then "conditions: export \($e.conditions | canon | tojson) live \(.conditions | canon | tojson)" else empty end),
+        (if (($e.bypass_actors // []) | canon | tojson) != ((.bypass_actors // []) | canon | tojson)
+          then "bypass_actors: export \(($e.bypass_actors // []) | canon | tojson) live \((.bypass_actors // []) | canon | tojson)" else empty end),
+        (if ([$e.rules[].type] | sort) != ([.rules[].type] | sort)
+          then "rule types: export \([$e.rules[].type] | sort | join(",")) live \([.rules[].type] | sort | join(","))" else empty end),
+        ( $e.rules[] as $er
+          | (.rules[] | select(.type == $er.type)) as $lr
+          | ($er.parameters // {}) | to_entries[]
+          | select(.key != "required_status_checks")
+          | (($lr.parameters // {})[.key] | canon | tojson) as $live_value
+          | (.value | canon | tojson) as $export_value
+          | select($live_value != $export_value)
+          | "rule \($er.type).\(.key): export \($export_value) live \($live_value)"
+        )
+      ] | .[]
+  ' <<<"$live"
+)"
+if [ -n "$drift" ]; then
+  echo "FAIL: live ruleset differs from the export" >&2
+  printf '%s\n' "$drift" | sed 's/^/  /' >&2
+  exit 1
+fi
+echo "ok   live values match every declared field of the export"
+
 # Effective rules on main must also carry the expected rule types and required checks.
 if ! effective="$(gh api "repos/$REPO/rules/branches/main")"; then
   echo "FAIL: could not read effective rules on main for $REPO" >&2

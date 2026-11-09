@@ -14,13 +14,12 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-
-import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -123,6 +122,14 @@ class RulesetScriptTestCase(unittest.TestCase):
 
     def set_live(self, live: dict, ruleset_id: int = LIVE_ID) -> None:
         (self.state / f"ruleset-{ruleset_id}.json").write_text(json.dumps(live), encoding="utf-8")
+
+    def mutate_live_rule(self, rule_type: str, key: str, value: object) -> None:
+        """Set one parameter of the live rule of `rule_type` and save the live ruleset."""
+        live = self.live_from(load_export())
+        for rule in live["rules"]:
+            if rule["type"] == rule_type:
+                rule["parameters"][key] = value
+        self.set_live(live)
 
     def set_branch_rules(self, rules: list[dict]) -> None:
         (self.state / "branch-rules.json").write_text(json.dumps(rules), encoding="utf-8")
@@ -229,6 +236,7 @@ class CheckRulesetTests(RulesetScriptTestCase):
         result = self.run_script(CHECK_SCRIPT)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("may not apply to main", result.stderr)
+        self.assertIn("target or conditions differ from the export", result.stderr)
 
     def test_fails_when_ruleset_targets_another_branch_type(self) -> None:
         live = self.live_from(load_export())
@@ -237,6 +245,7 @@ class CheckRulesetTests(RulesetScriptTestCase):
         result = self.run_script(CHECK_SCRIPT)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("may not apply to main", result.stderr)
+        self.assertIn('actual   target: "push"', result.stderr)
 
     def test_fails_when_effective_rules_on_main_lack_a_check(self) -> None:
         rules = load_export()["rules"]
@@ -253,6 +262,67 @@ class CheckRulesetTests(RulesetScriptTestCase):
         result = self.run_script(CHECK_SCRIPT)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("could not read effective rules on main", result.stderr)
+
+    # Full drift: every field the export declares must equal the live value.
+    def test_fails_when_a_bypass_actor_is_added(self) -> None:
+        live = self.live_from(load_export())
+        live["bypass_actors"] = [{"actor_id": 5, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}]
+        self.set_live(live)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("bypass_actors: export [] live", result.stderr)
+
+    def test_fails_when_unattributed_changes_flag_flips(self) -> None:
+        self.mutate_live_rule("pull_request", "require_extra_approval_for_unattributed_changes", False)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("rule pull_request.require_extra_approval_for_unattributed_changes: export true live false", result.stderr)
+
+    def test_fails_when_approval_count_changes(self) -> None:
+        self.mutate_live_rule("pull_request", "required_approving_review_count", 3)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("rule pull_request.required_approving_review_count: export 0 live 3", result.stderr)
+
+    def test_fails_when_strict_up_to_date_policy_is_turned_off(self) -> None:
+        live = self.live_from(load_export())
+        for rule in live["rules"]:
+            if rule["type"] == "required_status_checks":
+                rule["parameters"]["strict_required_status_checks_policy"] = False
+        self.set_live(live)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("rule required_status_checks.strict_required_status_checks_policy: export true live false", result.stderr)
+
+    def test_fails_when_merge_methods_are_narrowed(self) -> None:
+        self.mutate_live_rule("pull_request", "allowed_merge_methods", ["squash", "rebase"])
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("rule pull_request.allowed_merge_methods", result.stderr)
+
+    def test_fails_when_required_reviewers_are_added(self) -> None:
+        self.mutate_live_rule("pull_request", "required_reviewers", [{"type": "User"}])
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("rule pull_request.required_reviewers", result.stderr)
+
+    def test_fails_when_an_extra_rule_type_is_added(self) -> None:
+        live = self.live_from(load_export())
+        live["rules"].append({"type": "creation"})
+        self.set_live(live)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("rule types: export", result.stderr)
+
+    def test_passes_when_only_server_keys_and_array_order_differ(self) -> None:
+        live = self.live_from(load_export())
+        live.update({"node_id": "RRS_x", "created_at": "2026-11-03T04:59:22Z", "_links": {"self": {"href": "x"}}})
+        for rule in live["rules"]:
+            if rule["type"] == "pull_request":
+                rule["parameters"]["allowed_merge_methods"] = list(reversed(rule["parameters"]["allowed_merge_methods"]))
+        self.set_live(live)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_expected_checks_are_derived_from_the_export(self) -> None:
         # The export gains a required check the live ruleset does not have. The check
@@ -292,6 +362,7 @@ class ApplyRulesetTests(RulesetScriptTestCase):
         self.set_list([{"id": 1, "name": "main-protection"}, {"id": 2, "name": "main-protection"}])
         result = self.run_script(APPLY_SCRIPT)
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn("resolve manually", result.stderr)
         self.assertEqual(self.writes(), [])
 
     def test_creates_when_absent_with_explicit_empty_bypass_actors(self) -> None:
@@ -300,7 +371,7 @@ class ApplyRulesetTests(RulesetScriptTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         writes = self.writes()
         self.assertEqual(len(writes), 1)
-        self.assertIn(f"POST", writes[0])
+        self.assertIn("POST", writes[0])
         self.assertIn(f"repos/{CURRENT_REPO}/rulesets", writes[0])
         payload = self.payload()
         self.assertIn("bypass_actors", payload)
@@ -362,6 +433,8 @@ class RepositoryExportTests(unittest.TestCase):
         self.assertEqual(params["allowed_merge_methods"], ["merge", "squash", "rebase"])
         self.assertEqual(params["required_approving_review_count"], 0)
         self.assertFalse(params["require_code_owner_review"])
+        self.assertEqual(params["required_reviewers"], [])
+        self.assertEqual(params["dismissal_restriction"], {"enabled": False, "allowed_actors": []})
         self.assertEqual(
             sorted(r["type"] for r in export["rules"]),
             sorted(
@@ -377,7 +450,7 @@ class RepositoryExportTests(unittest.TestCase):
 
 
 class RequiredChecksTests(unittest.TestCase):
-    """check_required_checks.py: export contexts must be produced by workflows."""
+    """check_required_checks.py: required contexts must be produced on PRs into main."""
 
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="required-checks-tests-"))
@@ -387,13 +460,13 @@ class RequiredChecksTests(unittest.TestCase):
         self.export = self.tmp / "export.json"
         shutil.copy(EXPORT, self.export)
 
-    def run_check(self) -> tuple[int, str]:
-        buf = io.StringIO()
-        with redirect_stdout(buf):
+    def run_check(self) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
             code = check_required_checks.main(
                 ["--export", str(self.export), "--workflows", str(self.workflows)]
             )
-        return code, buf.getvalue()
+        return code, out.getvalue(), err.getvalue()
 
     def edit_workflow(self, name: str, old: str, new: str) -> None:
         path = self.workflows / name
@@ -401,38 +474,44 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertIn(old, text, f"fixture edit target missing in {name}")
         path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
+    def ci_verify_name(self) -> str:
+        return "    name: Lint, typecheck, test, build\n"
+
     def test_repository_workflows_produce_every_required_check(self) -> None:
-        buf = io.StringIO()
-        with redirect_stdout(buf):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
             code = check_required_checks.main(["--export", str(EXPORT), "--workflows", str(WORKFLOWS)])
-        self.assertEqual(code, 0, buf.getvalue())
-        self.assertIn("required checks match the workflow job names.", buf.getvalue())
+        self.assertEqual(code, 0, err.getvalue())
+        self.assertIn("required checks match the workflow job names.", out.getvalue())
 
-    def test_renamed_job_fails_the_comparison(self) -> None:
-        self.edit_workflow("ci.yml", "name: Lint, typecheck, test, build", "name: Lint and test")
-        code, out = self.run_check()
+    def test_renamed_job_fails_with_the_missing_context_named(self) -> None:
+        self.edit_workflow("ci.yml", self.ci_verify_name(), "    name: Lint and test\n")
+        code, _, err = self.run_check()
         self.assertEqual(code, 1)
+        self.assertIn("missing: Lint, typecheck, test, build", err)
 
-    def test_path_filtered_pull_request_workflow_fails(self) -> None:
+    def test_path_filtered_pull_request_workflow_fails_for_path_reason(self) -> None:
         self.edit_workflow(
             "ci.yml",
             "  pull_request:\n  push:",
             "  pull_request:\n    paths: ['apps/**']\n  push:",
         )
-        code, _ = self.run_check()
+        code, _, err = self.run_check()
         self.assertEqual(code, 1)
+        self.assertIn("path-filtered", err)
+        self.assertNotIn("missing:", err)
 
-    def test_conditional_producer_fails(self) -> None:
+    def test_job_level_if_on_required_producer_fails_for_if_reason(self) -> None:
         self.edit_workflow(
             "ci.yml",
             "  workflow-lint:\n    name: Workflow lint\n",
             "  workflow-lint:\n    name: Workflow lint\n    if: github.event_name == 'push'\n",
         )
-        code, _ = self.run_check()
+        code, _, err = self.run_check()
         self.assertEqual(code, 1)
+        self.assertIn("'Workflow lint' from ci.yml:workflow-lint: job 'workflow-lint' has an `if:` condition", err)
 
     def test_push_only_workflow_does_not_satisfy_a_required_check(self) -> None:
-        # Only a pull_request-triggered job can satisfy a required check.
         (self.workflows / "ci.yml").write_text(
             textwrap.dedent(
                 """\
@@ -449,17 +528,128 @@ class RequiredChecksTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        code, _ = self.run_check()
+        code, _, err = self.run_check()
         self.assertEqual(code, 1)
+        self.assertIn("missing: Workflow lint", err)
 
-    def test_export_without_required_checks_fails(self) -> None:
+    def test_export_without_required_checks_fails_for_empty_list_reason(self) -> None:
         export = load_export()
         for rule in export["rules"]:
             if rule["type"] == "required_status_checks":
                 rule["parameters"]["required_status_checks"] = []
         self.export.write_text(json.dumps(export), encoding="utf-8")
-        code, _ = self.run_check()
+        code, _, err = self.run_check()
         self.assertEqual(code, 1)
+        self.assertIn("declares no required status checks", err)
+
+    def test_branches_ignore_main_fails_for_branch_reason(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches-ignore: [main]\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("branches-ignore excludes 'main'", err)
+
+    def test_branches_filter_without_main_fails_for_branch_reason(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches: [develop]\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("branches filter does not include 'main'", err)
+
+    def test_branches_filter_with_main_passes(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches: [main, 'release/*']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+
+    def test_types_without_normal_activity_fails_for_activity_reason(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    types: [closed]\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("types omits opened, reopened, synchronize", err)
+
+    def test_types_with_normal_activity_passes(self) -> None:
+        self.edit_workflow(
+            "ci.yml",
+            "  pull_request:\n  push:",
+            "  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]\n  push:",
+        )
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+
+    def test_required_job_needing_a_conditional_job_fails_for_needs_reason(self) -> None:
+        self.edit_workflow("ci.yml", self.ci_verify_name(), self.ci_verify_name() + "    needs: gate\n")
+        (self.workflows / "ci.yml").write_text(
+            (self.workflows / "ci.yml").read_text(encoding="utf-8")
+            + "  gate:\n    runs-on: ubuntu-latest\n    if: github.event_name == 'push'\n    steps: [{run: 'true'}]\n",
+            encoding="utf-8",
+        )
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("job 'verify' needs 'gate', which has an `if:` condition", err)
+
+    def test_required_job_needing_a_missing_job_fails_for_missing_need_reason(self) -> None:
+        self.edit_workflow("ci.yml", self.ci_verify_name(), self.ci_verify_name() + "    needs: ghost\n")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("job 'verify' needs missing job 'ghost'", err)
+
+    def test_needs_cycle_through_a_required_job_fails_for_cycle_reason(self) -> None:
+        self.edit_workflow("ci.yml", self.ci_verify_name(), self.ci_verify_name() + "    needs: workflow-lint\n")
+        self.edit_workflow("ci.yml", "  workflow-lint:\n    name: Workflow lint\n", "  workflow-lint:\n    name: Workflow lint\n    needs: verify\n")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("is in a needs cycle", err)
+
+    def test_unrelated_dynamic_matrix_in_a_non_required_job_passes(self) -> None:
+        self.edit_workflow(
+            "ci.yml",
+            "  policy-examples:\n    name: OPA policy examples\n",
+            "  policy-examples:\n    name: OPA policy examples\n    strategy:\n      matrix: \"${{ fromJSON('[1]') }}\"\n",
+        )
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+
+    def test_unrelated_duplicate_non_required_name_passes(self) -> None:
+        (self.workflows / "extra.yml").write_text(
+            textwrap.dedent(
+                """\
+                name: Extra
+                on: pull_request
+                jobs:
+                  other:
+                    name: OPA policy examples
+                    runs-on: ubuntu-latest
+                    steps: [{run: "true"}]
+                """
+            ),
+            encoding="utf-8",
+        )
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+
+    def test_duplicate_required_name_fails_for_duplicate_reason(self) -> None:
+        (self.workflows / "extra.yml").write_text(
+            textwrap.dedent(
+                """\
+                name: Extra
+                on: pull_request
+                jobs:
+                  other:
+                    name: Workflow lint
+                    runs-on: ubuntu-latest
+                    steps: [{run: "true"}]
+                """
+            ),
+            encoding="utf-8",
+        )
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("'Workflow lint' is produced by more than one job", err)
+
+    def test_required_job_with_computed_matrix_fails_as_unresolved(self) -> None:
+        self.edit_workflow("ci.yml", self.ci_verify_name(), self.ci_verify_name() + "    strategy:\n      matrix: \"${{ fromJSON('[1]') }}\"\n")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("missing: Lint, typecheck, test, build", err)
+        self.assertIn("could not resolve", err)
 
     def test_matrix_job_names_expand_like_github(self) -> None:
         job = {"name": "Analyze TypeScript", "strategy": {"matrix": {"language": ["typescript"]}}}
@@ -473,10 +663,30 @@ class RequiredChecksTests(unittest.TestCase):
             ["Build linux", "Build mac"],
         )
 
-    def test_unsupported_matrix_forms_fail_hard(self) -> None:
-        job = {"name": "X", "strategy": {"matrix": {"include": [{"a": 1}]}}}
-        with self.assertRaises(check_required_checks.CheckError):
-            check_required_checks.job_check_names("x", job)
+    def test_boolean_matrix_values_render_lowercase_like_github(self) -> None:
+        job = {"name": "Probe ${{ matrix.flag }}", "strategy": {"matrix": {"flag": [True, False]}}}
+        self.assertEqual(check_required_checks.job_check_names("probe", job), ["Probe true", "Probe false"])
+        plain = {"name": "Probe", "strategy": {"matrix": {"flag": [True]}}}
+        self.assertEqual(check_required_checks.job_check_names("probe", plain), ["Probe (true)"])
+
+    def test_unsupported_matrix_forms_fail_with_checkerror(self) -> None:
+        cases = {
+            "include": {"name": "X", "strategy": {"matrix": {"include": [{"a": 1}]}}},
+            "computed string": {"name": "X", "strategy": {"matrix": "${{ fromJSON('[1]') }}"}},
+            "expression value": {"name": "X", "strategy": {"matrix": {"os": "${{ fromJSON('[1]') }}"}}},
+            "empty matrix": {"name": "X", "strategy": {"matrix": {}}},
+        }
+        for label, job in cases.items():
+            with self.subTest(form=label):
+                with self.assertRaises(check_required_checks.CheckError):
+                    check_required_checks.job_check_names("x", job)
+
+    def test_pull_request_filter_problems_accepts_bare_and_main_filters(self) -> None:
+        check = check_required_checks.pull_request_filter_problems
+        self.assertEqual(check(None), [])
+        self.assertEqual(check({}), [])
+        self.assertEqual(check({"branches": ["main"], "types": ["opened", "synchronize", "reopened"]}), [])
+        self.assertIn("path-filtered", check({"paths": ["a/**"]})[0])
 
 
 if __name__ == "__main__":
