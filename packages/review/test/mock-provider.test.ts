@@ -111,7 +111,7 @@ describe('MockProviderAdapter invocation', () => {
     ).toBe('output_invalid');
   });
 
-  it('reports output_invalid when the schema throws, without echoing the model text', async () => {
+  it('rejects a schema with a transform without echoing the model text', async () => {
     const secret = 'SENTINEL-MODEL-TEXT';
     const provider = adapter({
       outcome: 'success',
@@ -126,8 +126,25 @@ describe('MockProviderAdapter invocation', () => {
       .invoke({ ...request, structuredOutput: { name: 'value', schema: throwing } })
       .catch((caught: unknown) => caught);
 
-    expect((error as ProviderError).kind).toBe('output_invalid');
+    expect((error as ProviderError).kind).toBe('invalid_request');
     expect(JSON.stringify(error)).not.toContain(secret);
+  });
+
+  it('rejects unsupported schema before consulting the fixture', async () => {
+    const respond = vi.fn(() => {
+      throw new Error('fixture should not run');
+    });
+    const callback = vi.fn(() => true);
+    const provider = new MockProviderAdapter({ respond });
+    const error = await provider
+      .invoke({
+        ...request,
+        structuredOutput: { name: 'value', schema: z.string().refine(callback) },
+      })
+      .catch((caught: unknown) => caught);
+    expect((error as ProviderError).kind).toBe('invalid_request');
+    expect(respond).not.toHaveBeenCalled();
+    expect(callback).not.toHaveBeenCalled();
   });
 
   it('rejects structured output when the adapter does not advertise it', async () => {
@@ -269,7 +286,7 @@ describe('MockProviderAdapter invocation', () => {
     ).toThrow(RangeError);
   });
 
-  it('rejects a rejecting async schema as output_invalid without an unhandled rejection', async () => {
+  it('rejects an async schema without an unhandled rejection', async () => {
     const secret = 'SENTINEL-MOCK-ASYNC-OUTPUT';
     const provider = adapter({
       outcome: 'success',
@@ -285,7 +302,7 @@ describe('MockProviderAdapter invocation', () => {
       .invoke({ ...request, structuredOutput: { name: 'value', schema: rejecting } })
       .catch((caught: unknown) => caught);
 
-    expect((error as ProviderError).kind).toBe('output_invalid');
+    expect((error as ProviderError).kind).toBe('invalid_request');
     expect(JSON.stringify(error)).not.toContain(secret);
   });
 

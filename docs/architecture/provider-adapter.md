@@ -16,7 +16,7 @@ and validation, and performs no I/O. Vendor adapters live outside `packages/core
 
 A request carries a model alias with no surrounding whitespace and a non-empty
 `messages` array. It may carry `maxOutputTokens` and `structuredOutput: { name, schema }`,
-where `schema` is a zod schema, synchronous or asynchronous. The `messages` array and the request are
+where `schema` is a supported declarative zod schema. The `messages` array and the request are
 declared `readonly`, so frozen or shared inputs need no copy. The `options.signal`
 argument is an `AbortSignal` for cancellation.
 
@@ -82,12 +82,18 @@ call and before the mock's `respond` hook. A rejected request fails with
 `output` is the validated value and is typed by the schema. `output` is `undefined` when
 the request did not ask for structured output.
 
-Every failure is `output_invalid`. That covers malformed JSON, a schema mismatch, and a
-schema that throws or rejects while it is evaluated. A transform or refinement that
-throws is included, and so is one that returns a promise which later rejects. Evaluation
-uses `safeParseAsync` and awaits every refinement and transform the schema starts, so a
-rejection is always observed and never escapes as an unhandled rejection. The error keeps
-no message and no cause from the model text or the schema, so neither reaches logs.
+Supported declarations are plain strings, numbers, booleans, null, scalar literals,
+string enums, arrays, objects, optional and nullable wrappers. Objects strip unknown
+keys. Checks (including built-in bounds), refinements, transforms, coercion, defaults,
+lazy schemas, unions, and other forms are rejected with `invalid_request` before the
+fixture or vendor is consulted. Object shape properties must be data properties.
+Declarations are limited to 32 levels and 1,000 nodes, and cycles are rejected.
+
+The adapter compiles the declaration into an owned schema and evaluates that snapshot;
+it never invokes the supplied schema's parsing methods or callbacks. This contract is
+for ordinary programmer-created declarations, not a sandbox for hostile JavaScript
+proxies, whose reflection traps can execute code. Malformed JSON or a mismatch produces
+`output_invalid`, without retaining model text or validation details.
 
 ## Streaming contract
 

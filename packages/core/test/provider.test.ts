@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
   PROVIDER_ERROR_KINDS,
@@ -365,114 +365,99 @@ describe('structured output parsing', () => {
     ).toBe('output_invalid');
   });
 
-  it('reports output_invalid when a schema transform throws, without echoing the model text', async () => {
-    const secret = 'SENTINEL-MODEL-OUTPUT';
-    const echoing = z.string().transform((value) => {
-      throw new Error(`bad value ${value}`);
+  it('validates supported nested declarations and ignores overridden parsing methods', async () => {
+    const schema = z.object({
+      values: z.array(z.string().nullable()).optional(),
+      flag: z.boolean(),
+      tag: z.literal('ok'),
     });
-
-    const error = await rejectionOf(parseStructuredOutput(PROVIDER, echoing, `"${secret}"`));
-
-    expect(error).toBeInstanceOf(ProviderError);
-    expect((error as ProviderError).kind).toBe('output_invalid');
-    expect((error as ProviderError).message).not.toContain(secret);
-    expect(JSON.stringify(error)).not.toContain(secret);
+    schema.safeParse = () => {
+      throw new Error('caller parser ran');
+    };
+    await expect(
+      parseStructuredOutput(
+        PROVIDER,
+        schema,
+        '{"values":[null,"x"],"flag":true,"tag":"ok","extra":1}',
+      ),
+    ).resolves.toEqual({ values: [null, 'x'], flag: true, tag: 'ok' });
+    expect(
+      await rejectionKind(parseStructuredOutput(PROVIDER, schema, '{"flag":1,"tag":"ok"}')),
+    ).toBe('output_invalid');
   });
 
-  it('reports output_invalid when a schema refinement throws a non-Error value', async () => {
-    const throwing = z.string().refine(() => {
-      throw 'refinement-sentinel';
-    });
-
-    expect(await rejectionKind(parseStructuredOutput(PROVIDER, throwing, '"ok"'))).toBe(
-      'output_invalid',
+  it('rejects excessive schema depth and checks', async () => {
+    let schema: z.ZodType = z.string();
+    for (let i = 0; i < 34; i++) schema = schema.optional();
+    expect(await rejectionKind(parseStructuredOutput(PROVIDER, schema, '"ok"'))).toBe(
+      'invalid_request',
+    );
+    expect(await rejectionKind(parseStructuredOutput(PROVIDER, z.string().min(1), '"ok"'))).toBe(
+      'invalid_request',
     );
   });
 
-  it('accepts an async schema whose refinement resolves', async () => {
-    const asyncSchema = z.string().refine(async (value) => value.length > 0);
-
-    await expect(parseStructuredOutput(PROVIDER, asyncSchema, '"ok"')).resolves.toBe('ok');
-  });
-
-  it('reports output_invalid when an async refinement rejects, without echoing the model text', async () => {
-    const secret = 'SENTINEL-ASYNC-OUTPUT';
-    const rejecting = z.string().refine(async (value) => {
-      await Promise.resolve();
-      throw new Error(`rejected ${value}`);
+  it('rejects getter-backed object properties without invoking them', async () => {
+    let calls = 0;
+    const shape = Object.defineProperty({}, 'field', {
+      enumerable: true,
+      get() {
+        calls++;
+        return z.string();
+      },
     });
-
-    const error = await rejectionOf(parseStructuredOutput(PROVIDER, rejecting, `"${secret}"`));
-
-    expect(error).toBeInstanceOf(ProviderError);
-    expect((error as ProviderError).kind).toBe('output_invalid');
-    expect(JSON.stringify(error)).not.toContain(secret);
-  });
-
-  it('reports output_invalid when an async transform rejects, without echoing the model text', async () => {
-    const secret = 'SENTINEL-ASYNC-TRANSFORM';
-    const rejecting = z.string().transform(async (value) => {
-      await Promise.resolve();
-      throw new Error(`transform ${value}`);
-    });
-
-    expect(await rejectionKind(parseStructuredOutput(PROVIDER, rejecting, `"${secret}"`))).toBe(
-      'output_invalid',
+    const schema = z.object(shape);
+    expect(await rejectionKind(parseStructuredOutput(PROVIDER, schema, '{}'))).toBe(
+      'invalid_request',
     );
+    expect(calls).toBe(0);
+  });
+
+  it('rejects callback schemas before evaluating them', async () => {
+    const callback = vi.fn(() => true);
+    expect(
+      await rejectionKind(parseStructuredOutput(PROVIDER, z.string().refine(callback), '"ok"')),
+    ).toBe('invalid_request');
+    expect(callback).not.toHaveBeenCalled();
   });
 });
 
 describe('async schema rejection in a separate process', () => {
-  it('normalizes sibling async rejections with no unhandled rejection and no raw output on stderr', () => {
+  it('rejects unsafe compositions before callbacks run without leaking model text', () => {
     const sourceUrl = new URL('../src/provider.ts', import.meta.url).href;
     const packageRoot = fileURLToPath(new URL('..', import.meta.url));
     const script = `
       import { z } from 'zod';
-      import { ProviderError, parseStructuredOutput } from ${JSON.stringify(sourceUrl)};
+      import { parseStructuredOutput } from ${JSON.stringify(sourceUrl)};
       const secret = 'SENTINEL-SUBPROCESS-OUTPUT';
-      const schema = z.object({
-        first: z.string().refine(async (value) => {
-          await Promise.resolve();
-          throw new Error('first ' + value);
-        }),
-        second: z.string().transform(async (value) => {
-          await Promise.resolve();
-          throw new Error('second ' + value);
-        }),
-      });
-      let outcome;
-      try {
-        await parseStructuredOutput('fixture', schema, JSON.stringify({ first: secret, second: secret }));
-        outcome = { ok: true };
-      } catch (error) {
-        outcome = {
-          ok: false,
-          isProviderError: error instanceof ProviderError,
-          kind: error && error.kind,
-          message: String(error && error.message),
-        };
+      let calls = 0;
+      const asyncReject = async value => { calls++; await Promise.resolve(); throw Error(value); };
+      const syncThrow = value => { calls++; throw Error(value); };
+      const a = () => z.string().refine(asyncReject);
+      const b = () => z.string().refine(syncThrow);
+      const schemas = [
+        a().refine(asyncReject), a().refine(syncThrow),
+        z.object({ first: a(), second: b() }),
+        z.array(a().refine(syncThrow)),
+        z.array(z.union([a(), b()])),
+        z.string().superRefine(asyncReject).superRefine(asyncReject),
+        z.object({ first: a(), second: z.string().transform(syncThrow) }),
+      ];
+      for (const schema of schemas) {
+        try { await parseStructuredOutput('fixture', schema, JSON.stringify({ first: secret, second: secret })); process.exitCode = 2; }
+        catch (error) { if (error.kind !== 'invalid_request') process.exitCode = 3; }
       }
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      process.stdout.write(JSON.stringify(outcome));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      if (calls !== 0) process.exitCode = 4;
     `;
-
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
       cwd: packageRoot,
       encoding: 'utf8',
       timeout: 30_000,
     });
-
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);
     expect(result.stderr).not.toContain('SENTINEL');
-    expect(result.stderr).not.toContain('first');
-    expect(result.stderr).not.toContain('second');
-    expect(JSON.parse(result.stdout)).toEqual({
-      ok: false,
-      isProviderError: true,
-      kind: 'output_invalid',
-      message: 'fixture call failed: output_invalid',
-    });
   });
 });
 

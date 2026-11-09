@@ -91,13 +91,13 @@ export class MockProviderAdapter implements ProviderAdapter {
     options?: ProviderCallOptions,
   ): Promise<ProviderResponse<T>> {
     throwIfAborted(this.provider, options?.signal);
-    validateProviderRequest(this.provider, this.capabilities, request, 'invoke');
+    const schema = validateProviderRequest(this.provider, this.capabilities, request, 'invoke');
     const fixture = this.resolve(request);
 
     const output =
-      request.structuredOutput === undefined
+      schema === undefined
         ? undefined
-        : await parseStructuredOutput(this.provider, request.structuredOutput.schema, fixture.text);
+        : await parseStructuredOutput(this.provider, schema, fixture.text);
 
     return {
       provider: this.provider,

@@ -58,6 +58,7 @@ export const ProviderRequestBaseSchema: z.ZodType<ProviderRequestBase> = z
   })
   .strict();
 
+/** Declarative JSON schemas only; unsupported Zod effects and checks are invalid requests. */
 export interface StructuredOutputRequest<T> {
   readonly name: string;
   readonly schema: z.ZodType<T, unknown>;
@@ -293,12 +294,12 @@ export type ProviderOperation = 'invoke' | 'stream';
  *   `structuredOutput` on every adapter. The stream request type has no such field,
  *   so a runtime value is a caller error and is never silently ignored.
  */
-export function validateProviderRequest(
+export function validateProviderRequest<T>(
   provider: string,
   capabilities: ProviderCapabilities,
-  request: ProviderRequest<unknown>,
+  request: ProviderRequest<T>,
   operation: ProviderOperation,
-): void {
+): z.ZodType<T, unknown> | undefined {
   const base = ProviderRequestBaseSchema.safeParse({
     model: request.model,
     messages: request.messages,
@@ -318,49 +319,149 @@ export function validateProviderRequest(
   if (requestsStructuredOutput && !capabilities.structuredOutput) {
     throw new ProviderError({ kind: 'invalid_request', provider });
   }
+  return request.structuredOutput === undefined
+    ? undefined
+    : compileStructuredSchema(provider, request.structuredOutput.schema);
 }
 
-/**
- * Evaluate a schema to completion without letting it throw or reject.
- *
- * `safeParseAsync` is used for every schema, synchronous or not. It awaits each
- * refinement and transform it starts, so a promise that later rejects is always
- * observed here and never escapes as an unhandled rejection. Any throw or rejection
- * is reported as a failure, and the thrown value is dropped.
- */
-async function evaluateSchema<T>(
+/** Compile a bounded declaration into an owned schema, without invoking schema callbacks. */
+function compileStructuredSchema<T>(
+  provider: string,
   schema: z.ZodType<T, unknown>,
-  value: unknown,
-): Promise<{ readonly ok: true; readonly data: T } | { readonly ok: false }> {
+): z.ZodType<T, unknown> {
+  const active = new Set<object>();
+  let nodes = 0;
+  const data = (object: unknown, key: string): unknown => {
+    if ((typeof object !== 'object' && typeof object !== 'function') || object === null) throw 0;
+    const descriptor = Object.getOwnPropertyDescriptor(object, key);
+    if (!descriptor || !('value' in descriptor)) throw 0;
+    return descriptor.value as unknown;
+  };
+  const compile = (input: unknown, depth: number): z.ZodType => {
+    if (
+      depth > 32 ||
+      ++nodes > 1000 ||
+      typeof input !== 'object' ||
+      input === null ||
+      active.has(input)
+    )
+      throw 0;
+    active.add(input);
+    try {
+      const def = data(data(input, '_zod'), 'def');
+      const type = data(def, 'type');
+      if (typeof type !== 'string') throw 0;
+      const keys: Record<string, string[]> = {
+        string: [],
+        number: ['checks'],
+        boolean: [],
+        null: [],
+        literal: ['values'],
+        enum: ['entries'],
+        array: ['element'],
+        object: ['shape'],
+        optional: ['innerType'],
+        nullable: ['innerType'],
+      };
+      const allowed = keys[type];
+      if (
+        !allowed ||
+        Reflect.ownKeys(def as object).some(
+          (key) => typeof key !== 'string' || (key !== 'type' && !allowed.includes(key)),
+        )
+      )
+        throw 0;
+      if (type === 'number' && Object.hasOwn(def as object, 'checks')) {
+        const checks = data(def, 'checks');
+        if (!Array.isArray(checks) || checks.length !== 0) throw 0;
+      }
+      switch (type) {
+        case 'string':
+          return z.string();
+        case 'number':
+          return z.number();
+        case 'boolean':
+          return z.boolean();
+        case 'null':
+          return z.null();
+        case 'literal': {
+          const values = data(def, 'values');
+          if (!Array.isArray(values) || values.length !== 1) throw 0;
+          const value = data(values, '0');
+          if (
+            value !== null &&
+            typeof value !== 'string' &&
+            typeof value !== 'boolean' &&
+            (typeof value !== 'number' || !Number.isFinite(value))
+          )
+            throw 0;
+          return z.literal(value as string | number | boolean | null);
+        }
+        case 'enum': {
+          const entries = data(def, 'entries');
+          if (typeof entries !== 'object' || entries === null) throw 0;
+          const names = Reflect.ownKeys(entries);
+          if (!names.length || names.some((key) => typeof key !== 'string')) throw 0;
+          const values = names.map((key) => data(entries, key as string));
+          if (values.some((value) => typeof value !== 'string')) throw 0;
+          return z.enum(values as string[]);
+        }
+        case 'array':
+          return z.array(compile(data(def, 'element'), depth + 1));
+        case 'optional':
+          return compile(data(def, 'innerType'), depth + 1).optional();
+        case 'nullable':
+          return compile(data(def, 'innerType'), depth + 1).nullable();
+        case 'object': {
+          const shapeDescriptor = Object.getOwnPropertyDescriptor(def as object, 'shape');
+          if (!shapeDescriptor?.get || shapeDescriptor.set) throw 0;
+          const shape = data(shapeDescriptor.get, 'raw');
+          if (typeof shape !== 'object' || shape === null) throw 0;
+          const result: Record<string, z.ZodType> = Object.create(null) as Record<
+            string,
+            z.ZodType
+          >;
+          for (const key of Reflect.ownKeys(shape)) {
+            if (typeof key !== 'string' || key === '__proto__') throw 0;
+            result[key] = compile(data(shape, key), depth + 1);
+          }
+          return z.object(result);
+        }
+        default:
+          throw 0;
+      }
+    } finally {
+      active.delete(input);
+    }
+  };
   try {
-    const result = await schema.safeParseAsync(value);
-    return result.success ? { ok: true, data: result.data } : { ok: false };
+    return compile(schema, 0) as z.ZodType<T, unknown>;
   } catch {
-    return { ok: false };
+    throw new ProviderError({ kind: 'invalid_request', provider });
   }
 }
 
 /**
  * Parse model text as JSON and validate it against the requested schema.
  *
- * Every failure is `output_invalid`: malformed JSON, a schema mismatch, and a schema
- * that throws or rejects while it is evaluated. The error keeps no message or cause from
- * the model text or the schema, so neither can leak into logs. Schemas may be
- * synchronous or asynchronous, and the evaluation is always awaited.
+ * Unsupported declarations fail with `invalid_request` before evaluating callbacks.
+ * Malformed JSON and validation failures produce `output_invalid` without model text.
+ * The supported declarative subset is compiled into a fresh schema before parsing.
  */
 export async function parseStructuredOutput<T>(
   provider: string,
   schema: z.ZodType<T, unknown>,
   text: string,
 ): Promise<T> {
+  const compiled = compileStructuredSchema(provider, schema);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text) as unknown;
   } catch {
     throw new ProviderError({ kind: 'output_invalid', provider });
   }
-  const evaluated = await evaluateSchema(schema, parsed);
-  if (!evaluated.ok) {
+  const evaluated = compiled.safeParse(parsed);
+  if (!evaluated.success) {
     throw new ProviderError({ kind: 'output_invalid', provider });
   }
   return evaluated.data;
