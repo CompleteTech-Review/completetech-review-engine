@@ -6,6 +6,11 @@ const booleanFromString = z
   .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
   .transform((value) => value === true || value === 'true' || value === '1');
 
+/** Billing channels. `disabled` is the default and needs no payment system. */
+export const BILLING_MODES = ['disabled', 'marketplace', 'stripe', 'invoice'] as const;
+export type BillingMode = (typeof BILLING_MODES)[number];
+const BillingModeSchema = z.enum(BILLING_MODES);
+
 /**
  * Runtime configuration, validated once at process start.
  *
@@ -29,7 +34,7 @@ export const RuntimeConfigSchema = z.object({
   S3_BUCKET: z.string().min(3).default('ctr-evidence'),
   AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
   AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
-  BILLING_MODE: z.enum(['disabled', 'marketplace', 'stripe', 'invoice']).default('disabled'),
+  BILLING_MODE: BillingModeSchema.default('disabled'),
   PLANNER_WRITES: booleanFromString.default(false),
 });
 export type RuntimeConfig = z.infer<typeof RuntimeConfigSchema>;
@@ -53,6 +58,26 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig
       .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
       .join('; ');
     throw new ConfigError(`Invalid configuration: ${issues}`);
+  }
+  return result.data;
+}
+
+/**
+ * Resolve one raw `BILLING_MODE` value. Blank counts as unset and resolves to
+ * `disabled`, matching `parseConfig`. Any other unrecognized value throws, so a
+ * typo can never silently select a live billing channel.
+ *
+ * Call this per request or per process; never freeze the result into a build.
+ */
+export function parseBillingMode(value: string | undefined): BillingMode {
+  if (value === undefined || value === '') {
+    return 'disabled';
+  }
+  const result = BillingModeSchema.safeParse(value);
+  if (!result.success) {
+    throw new ConfigError(
+      `Invalid configuration: BILLING_MODE must be one of ${BILLING_MODES.join(', ')}`,
+    );
   }
   return result.data;
 }
