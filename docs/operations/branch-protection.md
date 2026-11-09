@@ -91,10 +91,18 @@ exactly one producing job that can run for pull requests into `main`:
 
 - the `pull_request` trigger has no `paths`/`paths-ignore` filter, its `branches` (if set)
   includes `main`, its `branches-ignore` (if set) excludes `main`, and its `types` (if
-  set) includes `opened`, `synchronize` and `reopened`. Branch patterns follow GitHub's
-  filter syntax for `*`, `**`, `?` and `+` (`?` and `+` apply to the preceding literal
-  character). Brackets, escapes, grouping and `!` negation are not modelled, so a
-  pattern that uses them fails the check instead of being approximated;
+  set) includes `opened`, `synchronize` and `reopened`. Branch patterns are checked
+  against the supported subset below. Any pattern outside it fails the check with a
+  reason; none is approximated:
+  - literal characters `A-Z a-z 0-9 _ - . /`;
+  - `*`: zero or more characters, never `/`;
+  - `**`: zero or more characters including `/`, only when neither neighbour is `/`
+    (so `**` alone and `a**b` are accepted, but `**/main`, `main/**` and `docs/**/x` are
+    rejected, because GitHub's globstar beside `/` can match zero path segments);
+  - `?` and `+`: directly after a literal character, meaning zero or one, or one or more;
+  - rejected: brackets, escapes, grouping, `!` negation, and any other character.
+    The subset is limited on purpose. A legitimate future filter that needs a rejected form
+    makes the guard fail until the subset is extended and tested.
 - the job has no `if:`, and neither does any job in its transitive `needs:` chain;
 - every `needs:` job exists and is not part of a cycle;
 - the job name is literal or expands from a literal matrix. A computed matrix makes the

@@ -773,12 +773,46 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertIn("negated branch pattern '!main' is not supported", err)
 
     def test_branches_with_wildcards_and_literal_main_passes(self) -> None:
-        for patterns in ("[main, 'release/**']", "['*']", "['**']", "['ma*']", "[main]"):
+        for patterns in ("[main, 'release/*']", "['*']", "['**']", "['ma*']", "[main]"):
             with self.subTest(patterns=patterns):
                 self.setUp()
                 self.edit_workflow("ci.yml", "  pull_request:\n  push:", f"  pull_request:\n    branches: {patterns}\n  push:")
                 code, _, err = self.run_check()
                 self.assertEqual(code, 0, err)
+
+    # Globstar next to "/" can match zero path segments in GitHub; it is rejected, not approximated.
+    def test_branches_ignore_globstar_prefix_fails_for_globstar_reason(self) -> None:
+        # Without this rejection, **/main would be read as .*/main and miss main.
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches-ignore: ['**/main']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("globstar next to '/' in branch pattern '**/main' is not modelled", err)
+        self.assertNotIn("missing:", err)
+
+    def test_branches_globstar_prefix_fails_for_globstar_reason(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches: ['**/main']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("globstar next to '/' in branch pattern '**/main' is not modelled", err)
+
+    def test_branches_ignore_globstar_suffix_fails_for_globstar_reason(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches-ignore: ['main/**']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("globstar next to '/' in branch pattern 'main/**' is not modelled", err)
+
+    def test_branches_globstar_middle_fails_for_globstar_reason(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches: ['docs/**/x']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("globstar next to '/' in branch pattern 'docs/**/x' is not modelled", err)
+
+    def test_mixed_list_with_globstar_fails_even_when_main_is_listed(self) -> None:
+        # Every pattern is compiled, so one unsupported entry fails the whole filter.
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches: [main, 'release/**']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("globstar next to '/' in branch pattern 'release/**' is not modelled", err)
 
     def test_branch_pattern_regex_models_github_semantics(self) -> None:
         cases = [
@@ -796,6 +830,8 @@ class RequiredChecksTests(unittest.TestCase):
             ("**", "release/1", True),
             ("release/*", "release/1", True),
             ("release/*", "release/1/2", False),
+            ("a**b", "ab", True),
+            ("a**b", "a/x/b", True),
         ]
         for pattern, branch, expected in cases:
             with self.subTest(pattern=pattern, branch=branch):
@@ -803,7 +839,22 @@ class RequiredChecksTests(unittest.TestCase):
                 self.assertEqual(regex.fullmatch(branch) is not None, expected)
 
     def test_branch_pattern_regex_rejects_unmodelled_syntax(self) -> None:
-        for pattern in ("?main", "**?", "main??", "ma\\in", "[m]ain", "!main", "ma(in)", ""):
+        for pattern in (
+            "?main",
+            "**?",
+            "main??",
+            "ma\\in",
+            "[m]ain",
+            "!main",
+            "ma(in)",
+            "",
+            "**/main",
+            "main/**",
+            "docs/**/x",
+            "x/**/y",
+            "/**",
+            "**/",
+        ):
             with self.subTest(pattern=pattern):
                 with self.assertRaises(check_required_checks.CheckError):
                     check_required_checks.branch_pattern_regex(pattern)

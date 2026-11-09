@@ -156,18 +156,20 @@ def _lookup(values: dict, match: re.Match) -> str:
     return values[match.group(1)]
 
 
-# GitHub workflow filter-pattern semantics, modelled exactly for the subset accepted here:
+# The implemented subset of GitHub's workflow filter-pattern syntax:
 #   *   zero or more characters, never "/"
-#   **  zero or more characters, including "/"
+#   **  zero or more characters, including "/", but only when neither neighbour is "/"
 #   ?   zero or one of the preceding literal character
 #   +   one or more of the preceding literal character
-# Brackets, escapes, grouping and negation are rejected, not approximated, so a pattern
-# this check cannot model exactly fails closed instead of guessing.
+# GitHub's globstar that sits next to a "/" (for example "**/main" or "docs/**") can match
+# zero path segments, which a plain regex cannot express without approximating, so it is
+# rejected. Brackets, escapes, grouping and negation are rejected too. Every rejected form
+# fails the check closed; nothing is approximated.
 _LITERAL_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./")
 
 
 def branch_pattern_regex(pattern: object) -> re.Pattern:
-    """Compile one GitHub branch filter pattern, or raise CheckError if it is unsupported."""
+    """Compile one branch filter pattern from the supported subset, or raise CheckError."""
     if not isinstance(pattern, str) or not pattern:
         raise CheckError(f"branch pattern {pattern!r} is empty or not a string")
     if pattern.startswith("!"):
@@ -178,6 +180,13 @@ def branch_pattern_regex(pattern: object) -> re.Pattern:
         char = pattern[i]
         if char == "*":
             if pattern[i + 1 : i + 2] == "*":
+                before = pattern[i - 1 : i] if i > 0 else ""
+                after = pattern[i + 2 : i + 3]
+                if before == "/" or after == "/":
+                    raise CheckError(
+                        f"globstar next to '/' in branch pattern {pattern!r} is not modelled; "
+                        "use a literal name or a single-segment '*' pattern"
+                    )
                 atoms.append(("wild", ".*"))
                 i += 2
             else:
