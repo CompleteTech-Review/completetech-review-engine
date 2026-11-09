@@ -28,3 +28,31 @@ updates:
     labels:
       - dependencies
     open-pull-requests-limit: 5
+
+  # Pinned Node base image in apps/*/Dockerfile (node:24.18.0-bookworm-slim@sha256:...).
+  # Dependabot keeps the tag's variant suffix (-bookworm-slim) and only proposes versions
+  # that compare equal on it. The minor and major ignores keep the Node line fixed; patch
+  # releases and digest refreshes of the pinned tag are still proposed.
+  - package-ecosystem: docker
+    directories:
+      - /apps/api
+      - /apps/worker
+      - /apps/web
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      node-base-image:
+        applies-to: version-updates
+        patterns:
+          - node
+    ignore:
+      - dependency-name: node
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
+    commit-message:
+      prefix: chore(deps)
+    labels:
+      - dependencies
+    open-pull-requests-limit: 5

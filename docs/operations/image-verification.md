@@ -3,34 +3,74 @@
 Pushes to `main` (and manual `workflow_dispatch` runs) sign each pushed image with
 GitHub's official [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance)
 action, in addition to the BuildKit-generated SBOM and provenance (see
-[container-images.md](container-images.md)). The attestation is a Sigstore-style,
-keyless signature: the workflow's OIDC identity token is exchanged for a short-lived
-certificate bound to this repository and workflow, so an image can be proven to come
-from this repo's `images.yml` — not from a laptop or a fork. Attestations are stored
-in the repository's artifact-attestation store and attached to the image in GHCR.
+[container-images.md](container-images.md)). Pull requests build the images without
+pushing, so they produce no attestation. The attestation is a Sigstore-style, keyless
+signature: the workflow's OIDC identity token is exchanged for a short-lived certificate
+bound to this repository and its `images.yml` workflow, so an image can be proven to come
+from this repo's publish workflow, not from a laptop or a fork. Attestations are stored in
+the repository's artifact-attestation store and attached to the image in GHCR.
 
-## Verifying with `gh attestation verify`
+## Automatic check in the publish job
 
-The `gh` CLI form (labelled: GitHub artifact attestations, OCI images):
+The publish job runs `scripts/verify-image-attestation.sh` after the attestation is written
+and before the digest is recorded. The job fails unless `gh attestation verify` accepts the
+attestation with all of these pinned values:
+
+| Check            | Expected value                                                                |
+| ---------------- | ----------------------------------------------------------------------------- |
+| Image and digest | `oci://ghcr.io/completetech-review/<image>@<digest pushed by this job>`       |
+| Repository       | `CompleteTech-Review/completetech-review-engine` (`--repo`)                   |
+| Signer workflow  | `CompleteTech-Review/completetech-review-engine/.github/workflows/images.yml` |
+| Source ref       | the run's `github.ref`, for example `refs/heads/main` on a push to `main`     |
+| Source commit    | the run's `github.sha`, the commit the image was built from                   |
+| OIDC issuer      | `https://token.actions.githubusercontent.com`                                 |
+| Predicate type   | `https://slsa.dev/provenance/v1`                                              |
+
+The source ref is the ref of the run, not a fixed `main`. A `workflow_dispatch` started on a
+branch or on a tag records that branch or tag, and the check accepts it because the publish
+job passed it in.
+
+## Verifying by hand
+
+To verify a published image yourself, pass the same values. Use the digest from the
+`digest-<image>` artifact or the job summary (see [container-images.md](container-images.md)):
 
 ```bash
 gh attestation verify \
   oci://ghcr.io/completetech-review/ctr-api@sha256:<digest> \
-  --repo CompleteTech-Review/completetech-review
+  --repo CompleteTech-Review/completetech-review-engine \
+  --signer-workflow CompleteTech-Review/completetech-review-engine/.github/workflows/images.yml \
+  --source-ref refs/heads/main \
+  --source-digest <40-character commit SHA> \
+  --cert-oidc-issuer https://token.actions.githubusercontent.com \
+  --predicate-type https://slsa.dev/provenance/v1
 ```
 
-- Use the digest, not the `main` tag (see [container-images.md](container-images.md)
-  for where the per-image `digest-<image>` artifact and job summary live). The
+- Use the digest, not the `main` tag. The `main` tag moves with each main build. The
   `ctr-worker` and `ctr-web` images verify the same way.
-- `--repo` pins verification to attestations produced by this repository; anything
-  signed elsewhere fails.
-- Run it from a machine signed in to `gh` with access to the repo
-  (`gh auth login`); attestations of a private repository need that read access.
+- `--repo` limits lookup to attestations for this repository. `--signer-workflow`,
+  `--source-ref` and `--source-digest` then fail verification for an attestation that was
+  signed by another workflow, built from another ref, or built from another commit.
+- Registry access: `gh attestation verify oci://…` authenticates to GHCR with your local
+  `gh` token, so the token needs the `read:packages` scope. Add it with
+  `gh auth refresh -s read:packages` if verification fails at registry authentication.
+  The publish job does not use this token; it uses the workflow's `GITHUB_TOKEN` with
+  `packages: write`.
+- Attestations of a private repository also need repository read access (`gh auth login`).
 
-A successful run prints the attestation with its certificate identity. Check that
-the certificate's `openssl` subject alternative name resolves to the repository's
-OIDC issuer and that the predicate type is `https://slsa.dev/provenance/v1`; the
-attestation binds the image digest to this repository's publish workflow
-invocation — the triggering branch ref (e.g. `refs/heads/main` on a push, a tag
-ref when release tagging runs) and the commit SHA the image was built from —
-along with the build parameters.
+## What the certificate binds
+
+The signing certificate records the identity of the workflow run that produced the
+attestation. The fields that matter here are:
+
+- the **Subject Alternative Name (SAN)**: a URI of the form
+  `https://github.com/<owner>/<repo>/.github/workflows/images.yml@<ref>`. This is the
+  workflow identity, and it is what `--signer-workflow` checks against the workflow path.
+- the **OIDC issuer**: stored in the certificate's issuer extension, OID
+  `1.3.6.1.4.1.57264.1.8` (Issuer V2). The older `1.3.6.1.4.1.57264.1.1` is deprecated.
+  For GitHub Actions the issuer is `https://token.actions.githubusercontent.com`. The issuer
+  is not the SAN, and it is not a value that the SAN resolves to.
+
+A successful run prints the verified attestation. The predicate type must be
+`https://slsa.dev/provenance/v1`. The statement's subject digest is the pushed image digest,
+and the certificate's source ref and source commit are the values listed in the table above.

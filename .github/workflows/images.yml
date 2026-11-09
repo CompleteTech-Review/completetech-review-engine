@@ -29,7 +29,9 @@ permissions:
 
 concurrency:
   group: images-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Only pull request runs cancel a superseded build. A main push or a workflow_dispatch
+  # publish is never cancelled, so push, attest, verify and record run to completion.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -79,10 +81,10 @@ jobs:
     # id-token + attestations sign the build provenance via actions/attest-build-provenance;
     # packages: write grants the registry read access the action needs for GHCR subjects.
     permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
+      contents: read # check out the source
+      packages: write # push the images to GHCR with GITHUB_TOKEN
+      id-token: write # OIDC token exchanged for the attestation signing certificate
+      attestations: write # store the build provenance attestation
     strategy:
       fail-fast: false
       matrix:
@@ -133,26 +135,27 @@ jobs:
           subject-name: ghcr.io/completetech-review/${{ matrix.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
 
-      # Self-check: fail the publish if the attestation just written does not verify
-      # against this repo. GH_TOKEN needs registry read; packages: write implies it.
+      # Self-check: fail the publish unless the attestation just written verifies against
+      # this exact run: this workflow file, the run's ref and commit, and the pushed digest.
+      # GH_TOKEN needs registry read; packages: write implies it.
       - name: Verify attestation
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE: ${{ matrix.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
           REPOSITORY: ${{ github.repository }}
-        run: |
-          gh attestation verify \
-            "oci://ghcr.io/completetech-review/${IMAGE}@${DIGEST}" \
-            --repo "$REPOSITORY"
+          SOURCE_REF: ${{ github.ref }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: bash scripts/verify-image-attestation.sh "$IMAGE" "$DIGEST" "$REPOSITORY" "$SOURCE_REF" "$SOURCE_SHA"
 
       - name: Record digest
         env:
+          IMAGE: ${{ matrix.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           echo "$DIGEST" > image-digest.txt
           {
-            echo "### ${{ matrix.image }}"
+            echo "### $IMAGE"
             echo
             echo '```'
             echo "digest: $DIGEST"

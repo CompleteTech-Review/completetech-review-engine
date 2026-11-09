@@ -37,9 +37,9 @@ docker buildx imagetools inspect --format '{{json .Provenance}}' ghcr.io/complet
 docker buildx imagetools inspect --format '{{json .SBOM}}' ghcr.io/completetech-review/ctr-api@<digest>
 ```
 
-If GitHub artifact attestations are enabled, `gh attestation verify
-oci://ghcr.io/completetech-review/ctr-api@<digest> --repo
-CompleteTech-Review/completetech-review` verifies the build provenance.
+Pushed images carry a GitHub artifact attestation of the build provenance. The publish job
+verifies it, and [image-verification.md](image-verification.md) gives the command to verify
+an image by hand, with the signer workflow, source ref and source commit pinned.
 
 ## Running locally
 

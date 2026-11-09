@@ -1,0 +1,266 @@
+"""Offline regression tests for the image publish path's configuration and runbooks.
+
+These read repository files only. They pin the publish job's permissions, concurrency,
+step order and expression placement; the Dependabot Docker entry for the pinned Node
+base image; and the runbook facts about attestation verification.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import sys
+import unittest
+from pathlib import Path
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+IMAGES = REPO_ROOT / ".github/workflows/images.yml"
+IMAGE_POLICY = REPO_ROOT / ".github/workflows/image-policy.yml"
+DEPENDABOT = REPO_ROOT / ".github/dependabot.yml"
+VERIFY_SCRIPT = REPO_ROOT / "scripts/verify-image-attestation.sh"
+VERIFY_DOC = REPO_ROOT / "docs/operations/image-verification.md"
+IMAGES_DOC = REPO_ROOT / "docs/operations/container-images.md"
+REPO = "CompleteTech-Review/completetech-review-engine"
+IMAGE_NAMES = {"ctr-api", "ctr-worker", "ctr-web"}
+DOCKERFILES = {
+    "ctr-api": "apps/api/Dockerfile",
+    "ctr-worker": "apps/worker/Dockerfile",
+    "ctr-web": "apps/web/Dockerfile",
+}
+NODE_BASE = "node:24.18.0-bookworm-slim"
+NODE_BASE_PATTERN = re.compile(r"^FROM node:24\.18\.0-bookworm-slim@sha256:[0-9a-f]{64}\b", re.MULTILINE)
+
+
+def load_yaml(path: Path) -> dict:
+    with path.open(encoding="utf-8") as handle:
+        data = yaml.safe_load(handle)
+    assert isinstance(data, dict), f"{path} is not a mapping"
+    return data
+
+
+def triggers(data: dict) -> dict:
+    # PyYAML parses the bare `on:` key as boolean True (YAML 1.1).
+    return data.get("on", data.get(True, {}))
+
+
+def steps_named(job: dict) -> dict[str, dict]:
+    return {step["name"]: step for step in job["steps"] if "name" in step}
+
+
+class ImagesWorkflowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.data = load_yaml(IMAGES)
+        cls.build = cls.data["jobs"]["build"]
+        cls.publish = cls.data["jobs"]["publish"]
+
+    def test_triggers_are_unchanged_and_no_privileged_trigger_is_added(self) -> None:
+        self.assertEqual(set(triggers(self.data)), {"pull_request", "push", "workflow_dispatch"})
+        self.assertNotIn("pull_request_target", triggers(self.data))
+
+    def test_top_level_permissions_are_read_only(self) -> None:
+        self.assertEqual(self.data["permissions"], {"contents": "read"})
+
+    def test_concurrency_group_is_unchanged_and_cancels_only_pull_requests(self) -> None:
+        concurrency = self.data["concurrency"]
+        self.assertEqual(concurrency["group"], "images-${{ github.workflow }}-${{ github.ref }}")
+        self.assertEqual(concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}")
+
+    def test_build_job_is_unchanged_and_pull_request_only(self) -> None:
+        self.assertEqual(self.build["if"], "github.event_name == 'pull_request'")
+        self.assertNotIn("permissions", self.build)
+        self.assertIs(steps_named(self.build)["Build"]["with"]["push"], False)
+
+    def test_publish_job_permissions_are_exact(self) -> None:
+        self.assertEqual(
+            self.publish["permissions"],
+            {"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"},
+        )
+        self.assertEqual(self.publish["if"], "github.event_name != 'pull_request'")
+
+    def test_publish_matrix_covers_exactly_the_three_images_and_their_dockerfiles(self) -> None:
+        matrix = self.publish["strategy"]["matrix"]["include"]
+        self.assertEqual({item["image"]: item["file"] for item in matrix}, DOCKERFILES)
+        for path in DOCKERFILES.values():
+            self.assertTrue((REPO_ROOT / path).is_file(), path)
+
+    def test_verify_step_runs_after_attest_and_before_record(self) -> None:
+        names = [step.get("name") for step in self.publish["steps"]]
+        attest = names.index("Attest build provenance")
+        verify = names.index("Verify attestation")
+        record = names.index("Record digest")
+        self.assertLess(attest, verify)
+        self.assertLess(verify, record)
+        self.assertLess(names.index("Build and push"), attest)
+
+    def test_verify_step_binds_the_exact_publish_identity(self) -> None:
+        step = steps_named(self.publish)["Verify attestation"]
+        self.assertNotIn("continue-on-error", step)
+        self.assertEqual(
+            step["env"],
+            {
+                "GH_TOKEN": "${{ secrets.GITHUB_TOKEN }}",
+                "IMAGE": "${{ matrix.image }}",
+                "DIGEST": "${{ steps.build.outputs.digest }}",
+                "REPOSITORY": "${{ github.repository }}",
+                "SOURCE_REF": "${{ github.ref }}",
+                "SOURCE_SHA": "${{ github.sha }}",
+            },
+        )
+        self.assertEqual(
+            step["run"],
+            'bash scripts/verify-image-attestation.sh "$IMAGE" "$DIGEST" "$REPOSITORY" "$SOURCE_REF" "$SOURCE_SHA"',
+        )
+        self.assertTrue(VERIFY_SCRIPT.is_file())
+        self.assertTrue(os.access(VERIFY_SCRIPT, os.X_OK), "the verifier must be executable")
+
+    def test_the_digest_verified_is_the_digest_attested_and_pushed(self) -> None:
+        self.assertEqual(steps_named(self.publish)["Build and push"]["id"], "build")
+        self.assertEqual(
+            steps_named(self.publish)["Attest build provenance"]["with"]["subject-digest"],
+            "${{ steps.build.outputs.digest }}",
+        )
+
+    def test_run_blocks_never_interpolate_expressions(self) -> None:
+        for job_name, job in self.data["jobs"].items():
+            for step in job["steps"]:
+                run = step.get("run")
+                if run is None:
+                    continue
+                with self.subTest(job=job_name, step=step.get("name")):
+                    self.assertNotIn("${{", run)
+
+    def test_record_digest_uses_environment_indirection(self) -> None:
+        step = steps_named(self.publish)["Record digest"]
+        self.assertEqual(
+            step["env"],
+            {"IMAGE": "${{ matrix.image }}", "DIGEST": "${{ steps.build.outputs.digest }}"},
+        )
+        self.assertIn('echo "### $IMAGE"', step["run"])
+        self.assertIn('echo "digest: $DIGEST"', step["run"])
+
+    def test_publish_job_keeps_pinned_actions(self) -> None:
+        for step in self.publish["steps"]:
+            uses = step.get("uses")
+            if uses is None:
+                continue
+            with self.subTest(uses=uses):
+                self.assertRegex(uses, r"@[0-9a-f]{40}$")
+
+
+class ImagePolicyWorkflowTests(unittest.TestCase):
+    def test_policy_workflow_is_read_only_and_offline(self) -> None:
+        data = load_yaml(IMAGE_POLICY)
+        self.assertEqual(data["permissions"], {"contents": "read"})
+        self.assertEqual(set(triggers(data)), {"pull_request", "workflow_dispatch"})
+        self.assertNotIn("pull_request_target", triggers(data))
+        text = IMAGE_POLICY.read_text(encoding="utf-8")
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("id-token", text)
+        self.assertNotIn("packages: write", text)
+        job = data["jobs"]["tests"]
+        self.assertEqual(job["name"], "Image policy tests")
+        for step in job["steps"]:
+            uses = step.get("uses")
+            if uses is not None:
+                with self.subTest(uses=uses):
+                    self.assertRegex(uses, r"@[0-9a-f]{40}$")
+
+
+class DependabotDockerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.data = load_yaml(DEPENDABOT)
+        cls.updates = cls.data["updates"]
+        cls.docker = [u for u in cls.updates if u["package-ecosystem"] == "docker"]
+
+    def test_existing_ecosystems_are_preserved(self) -> None:
+        ecosystems = [u["package-ecosystem"] for u in self.updates]
+        self.assertEqual(ecosystems.count("npm"), 1)
+        self.assertEqual(ecosystems.count("github-actions"), 1)
+
+    def test_single_docker_entry_covers_each_pinned_dockerfile_directory(self) -> None:
+        self.assertEqual(len(self.docker), 1)
+        entry = self.docker[0]
+        self.assertEqual(
+            sorted(entry["directories"]),
+            sorted(f"/{Path(path).parent.as_posix()}" for path in DOCKERFILES.values()),
+        )
+        for directory in entry["directories"]:
+            self.assertTrue((REPO_ROOT / directory.lstrip("/") / "Dockerfile").is_file(), directory)
+
+    def test_node_line_is_held_by_ignore_rules(self) -> None:
+        entry = self.docker[0]
+        self.assertEqual(
+            entry["ignore"],
+            [
+                {
+                    "dependency-name": "node",
+                    "update-types": ["version-update:semver-minor", "version-update:semver-major"],
+                }
+            ],
+        )
+
+    def test_no_broadening_or_auto_merge_keys(self) -> None:
+        entry = self.docker[0]
+        for key in ("allow", "registries", "versioning-strategy", "target-branch", "auto-merge"):
+            with self.subTest(key=key):
+                self.assertNotIn(key, entry)
+        self.assertEqual(entry["schedule"], {"interval": "weekly", "day": "monday"})
+        self.assertEqual(entry["groups"]["node-base-image"]["patterns"], ["node"])
+
+    def test_every_dockerfile_base_is_the_pinned_node_digest_the_config_tracks(self) -> None:
+        for image, path in DOCKERFILES.items():
+            text = (REPO_ROOT / path).read_text(encoding="utf-8")
+            froms = [line for line in text.splitlines() if line.startswith("FROM ")]
+            with self.subTest(image=image):
+                self.assertTrue(froms)
+                for line in froms:
+                    reference = line.split()[1]
+                    # Stage references such as `base` or `build` have no tag or digest.
+                    if ":" not in reference and "@" not in reference:
+                        continue
+                    self.assertRegex(line, NODE_BASE_PATTERN, f"{path}: {line}")
+                    self.assertEqual(reference.split("@")[0], NODE_BASE)
+
+
+class VerificationRunbookTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.verify_doc = VERIFY_DOC.read_text(encoding="utf-8")
+        cls.images_doc = IMAGES_DOC.read_text(encoding="utf-8")
+
+    def test_repository_name_matches_the_real_repository_in_every_command(self) -> None:
+        for text in (self.verify_doc, self.images_doc):
+            self.assertNotRegex(text, r"CompleteTech-Review/completetech-review(?![-\w])")
+        self.assertIn(REPO, self.verify_doc)
+
+    def test_runbook_documents_the_pinned_flags(self) -> None:
+        for flag in (
+            "--signer-workflow",
+            "--source-ref",
+            "--source-digest",
+            "--cert-oidc-issuer",
+            "--predicate-type",
+        ):
+            with self.subTest(flag=flag):
+                self.assertIn(flag, self.verify_doc)
+        self.assertIn("scripts/verify-image-attestation.sh", self.verify_doc)
+
+    def test_tag_trigger_caveat_is_removed(self) -> None:
+        self.assertNotIn("tag ref when release tagging", self.verify_doc)
+        self.assertNotIn("tag ref", self.verify_doc)
+
+    def test_registry_scope_is_documented(self) -> None:
+        self.assertIn("read:packages", self.verify_doc)
+
+    def test_certificate_wording_separates_san_from_issuer(self) -> None:
+        self.assertNotIn("subject alternative name resolves to", self.verify_doc)
+        self.assertIn("1.3.6.1.4.1.57264.1.8", self.verify_doc)
+        self.assertIn("https://token.actions.githubusercontent.com", self.verify_doc)
+
+
+if __name__ == "__main__":
+    sys.exit(unittest.main(verbosity=2))

@@ -129,20 +129,22 @@ ruleset change made from this export, revert the export commit and run
 
 ## Remaining work tracked in #914
 
-This pull request is part 1 of #914. It does not close the issue. #914 stays open for the
-items below, which are tracked there and are not covered by this change:
+Part 1 of #914 added the ruleset export and drift checks. The image items of #914 are
+handled in [image-verification.md](image-verification.md) and [container-images.md](container-images.md):
+the publish job pins verification to its signer workflow, source ref and source commit; the
+Dependabot `docker` entry is configured to propose updates to the pinned Node base (its
+behaviour is confirmed only once it opens pull requests); Record-digest reads its values
+from the environment; and main publishes are not cancelled.
 
-- attestation hardening: pin verification to the signer workflow, source ref and source
-  digest; correct the tag-ref docs example; record the `read:packages` scope; correct the
-  docs SAN/issuer wording;
-- optionally validate the publish job via `workflow_dispatch` before relying on the first
-  main push;
-- the `zizmor --pedantic` finding on the Record-digest interpolation in `images.yml`, and
-  the optional env-indirection of `matrix.image` in that summary;
-- Dependabot or Renovate digest bumps for the pinned `node` base image;
-- the `required_linear_history` versus `merge` reconciliation (see the known
-  inconsistency above);
-- `cancel-in-progress: false` for main publishes, so push, attest and verify complete.
+#914 stays open for the items below. They need an owner decision or a live change that this
+work does not make:
+
+- the `required_linear_history` versus `merge` reconciliation (see the known inconsistency
+  above), which changes the live ruleset;
+- the scheduled live drift alarm for the ruleset, which needs a token with write access to
+  the ruleset;
+- optionally validating the publish job via `workflow_dispatch` before relying on the first
+  main push.
 
 ## The review requirement (open human gate)
 
