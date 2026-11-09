@@ -74,8 +74,11 @@ verification in CTR-E04-F01-T02 will consume these bytes.
   logs only the error code and status. The request URL is logged as Fastify logs it, so a
   query string can appear in logs. GitHub does not send one. No body or signature value
   appears in any log line.
-- The logger has no redact list. None would match, because the request serializer does not
-  emit headers. The logging guarantee rests on the trace-level tests, not on redaction.
+- The logger redacts `Authorization`, `Cookie`, `X-Hub-Signature-256` and `X-Hub-Signature` in
+  any log record that carries them. Fastify's default request serializer records no headers,
+  so request logs do not reach that list today. It is defense in depth. The regression test in
+  `apps/api/test/logger-redaction.test.ts` exercises it through a child of the configured
+  logger with a header-preserving serializer, and fails if the list is removed.
 - `buildApp` accepts an optional `logStream` sink. It only receives log lines.
 
 ## Not in this scaffold
@@ -103,10 +106,13 @@ verification in CTR-E04-F01-T02 will consume these bytes.
 - a body shorter than its declared length gets `400`, and a premature client close gets
   a `400` that echoes nothing;
 - an application error gets a fixed `500` with no detail;
-- at trace level, no body or signature marker appears in any log line across every outcome.
+- at trace level, no body or signature marker appears in any log line across every outcome;
+- the configured redaction censors authorization, cookie and both signature headers, in
+  `apps/api/test/logger-redaction.test.ts`.
 
 Mutation checks: re-encoding the body, removing the root guard, logging the body from the
-503 handler, and logging a signature header on the 415 path each fail the matching test.
+503 handler, logging a signature header on the 415 path, and removing the redaction list each
+fail the matching test.
 
 ## Risks and rollback
 

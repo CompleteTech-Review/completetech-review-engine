@@ -28,12 +28,22 @@ export interface BuildAppOptions {
  */
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = Fastify({
-    // No header value is logged: Fastify's request serializer records method,
-    // URL and connection fields only. A redact list would never match, so none is
-    // configured. Tests assert on trace-level output instead.
+    // Defense in depth. Fastify's default request serializer records no headers,
+    // so this list is not exercised by request logs today. It still censors
+    // these fields in any log call, or any serializer, that carries them.
+    // Tests exercise it through a header-preserving child logger.
     logger: {
       level: options.config.LOG_LEVEL,
       ...(options.logStream === undefined ? {} : { stream: options.logStream }),
+      redact: {
+        paths: [
+          'req.headers.authorization',
+          'req.headers.cookie',
+          'req.headers["x-hub-signature-256"]',
+          'req.headers["x-hub-signature"]',
+        ],
+        censor: '[redacted]',
+      },
     },
     trustProxy: options.config.TRUST_PROXY,
   });
