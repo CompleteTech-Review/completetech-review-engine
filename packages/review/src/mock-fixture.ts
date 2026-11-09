@@ -1,6 +1,9 @@
 import {
+  ProviderError,
   ProviderFinishReasonSchema,
   ProviderUsageSchema,
+  normalizeProviderError,
+  type ProviderErrorKind,
   type ProviderFinishReason,
   type ProviderUsage,
 } from '@ctr/core';
@@ -31,12 +34,40 @@ export type MockProviderFixture =
     }
   | { readonly outcome: 'error'; readonly rawError: unknown };
 
-export type SuccessMockFixture = Extract<MockProviderFixture, { outcome: 'success' }>;
+/**
+ * A failure classification the mock owns. It holds the kind and status code only, never
+ * the caller's raw value, so later changes to that value cannot change the outcome.
+ */
+export interface NormalizedFailure {
+  readonly kind: ProviderErrorKind;
+  readonly statusCode?: number | undefined;
+}
 
 /**
- * Check the runtime shape of a fixture and return it unchanged. Throws a `TypeError`
- * for a malformed outcome, text, usage or finish reason. Error outcomes are returned
- * as they are; the caller normalizes their `rawError`.
+ * A fixture after validation and normalization. Every nested object is frozen and no
+ * caller object is referenced. A prompt-keyed set holds this form, so a lookup returns
+ * the same answer however the original fixture is changed afterwards.
+ */
+export type ResolvedMockFixture =
+  | {
+      readonly outcome: 'success';
+      readonly text: string;
+      readonly usage: ProviderUsage;
+      readonly finishReason?: ProviderFinishReason | undefined;
+      readonly streamFailure?:
+        { readonly afterChunks: number; readonly failure: NormalizedFailure } | undefined;
+    }
+  | { readonly outcome: 'error'; readonly failure: NormalizedFailure };
+
+export type ResolvedSuccessMockFixture = Extract<ResolvedMockFixture, { outcome: 'success' }>;
+
+/** The provider name used only while classifying a raw error into its kind. */
+const CLASSIFY_PROVIDER = 'mock';
+
+/**
+ * Check the runtime shape of a fixture. Throws a `TypeError` for a malformed outcome,
+ * text, usage, finish reason or stream failure. Error outcomes are accepted as they
+ * are. The caller classifies their `rawError`.
  *
  * The thrown messages name the field only and never echo its value.
  */
@@ -59,5 +90,64 @@ export function validateMockFixture(fixture: MockProviderFixture): MockProviderF
   ) {
     throw new TypeError("mock fixture finishReason must be 'stop' or 'length'");
   }
+  const failure = fixture.streamFailure as unknown;
+  if (
+    failure !== undefined &&
+    (typeof failure !== 'object' ||
+      failure === null ||
+      !Object.hasOwn(failure, 'afterChunks') ||
+      !Object.hasOwn(failure, 'rawError'))
+  ) {
+    throw new TypeError('mock fixture streamFailure must have afterChunks and rawError');
+  }
   return fixture;
+}
+
+/**
+ * Validate a fixture and return its owned, frozen form. A raw error is classified now,
+ * so a caller who changes that object afterwards cannot change the failure kind.
+ *
+ * `afterChunks` is checked against the number of deltas only when the stream starts,
+ * because that number depends on the adapter's `chunkSize`.
+ */
+export function resolveMockFixture(fixture: MockProviderFixture): ResolvedMockFixture {
+  const checked = validateMockFixture(fixture);
+  if (checked.outcome === 'error') {
+    return Object.freeze({ outcome: 'error', failure: classify(checked.rawError) });
+  }
+  const streamFailure =
+    checked.streamFailure === undefined
+      ? undefined
+      : Object.freeze({
+          afterChunks: checked.streamFailure.afterChunks,
+          failure: classify(checked.streamFailure.rawError),
+        });
+  return Object.freeze({
+    outcome: 'success',
+    text: checked.text,
+    usage: Object.freeze({
+      inputTokens: checked.usage.inputTokens,
+      outputTokens: checked.usage.outputTokens,
+    }),
+    finishReason: checked.finishReason,
+    streamFailure,
+  });
+}
+
+/** Build the error a resolved failure throws, under the adapter's provider name. */
+export function failureError(provider: string, failure: NormalizedFailure): ProviderError {
+  return new ProviderError(
+    failure.statusCode === undefined
+      ? { kind: failure.kind, provider }
+      : { kind: failure.kind, provider, statusCode: failure.statusCode },
+  );
+}
+
+function classify(rawError: unknown): NormalizedFailure {
+  const error = normalizeProviderError(CLASSIFY_PROVIDER, rawError);
+  return Object.freeze(
+    error.statusCode === undefined
+      ? { kind: error.kind }
+      : { kind: error.kind, statusCode: error.statusCode },
+  );
 }

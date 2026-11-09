@@ -25,6 +25,11 @@ const base: ProviderRequest<unknown> = {
   ],
 };
 
+/** The base request with a structured output of the given schema. */
+function withSchemaOf(schema: z.ZodType, name = 'verdict'): ProviderRequest<unknown> {
+  return { ...base, structuredOutput: { name, schema } };
+}
+
 const FIXTURE: MockProviderFixture = {
   outcome: 'success',
   text: 'No blocking issues.',
@@ -88,6 +93,10 @@ describe('prompt identity', () => {
   });
 
   it('gives different keys for every response-affecting difference', () => {
+    const single = (role: 'system' | 'user' | 'assistant', content = 'Is this change safe?') => ({
+      model: base.model,
+      messages: [{ role, content }],
+    });
     const requests: ProviderRequest<unknown>[] = [
       base,
       { ...base, model: 'review-large' },
@@ -96,23 +105,15 @@ describe('prompt identity', () => {
         ...base,
         messages: [base.messages[0]!, { role: 'user', content: 'Is this change safe? ' }],
       },
-      {
-        ...base,
-        messages: [base.messages[0]!, { role: 'user', content: 'is this change safe?' }],
-      },
-      { ...base, messages: [{ role: 'user', content: 'Is this change safe?' }] },
+      { ...base, messages: [base.messages[0]!, { role: 'user', content: 'is this change safe?' }] },
+      { ...base, messages: [base.messages[0]!] },
       { ...base, messages: [...base.messages, { role: 'assistant', content: 'Yes.' }] },
-      {
-        model: base.model,
-        messages: [
-          { role: 'system', content: 'You review diffs.' },
-          { role: 'user', content: 'Is this change safe' },
-        ],
-      },
-      {
-        model: base.model,
-        messages: [{ role: 'user', content: 'ab' }],
-      },
+      // role only: the same single content under each role
+      single('system'),
+      single('user'),
+      single('assistant'),
+      // message boundaries: one message versus two
+      { model: base.model, messages: [{ role: 'user', content: 'ab' }] },
       {
         model: base.model,
         messages: [
@@ -120,64 +121,47 @@ describe('prompt identity', () => {
           { role: 'user', content: 'b' },
         ],
       },
+      // options
       { ...base, maxOutputTokens: 10 },
       { ...base, maxOutputTokens: 20 },
+      // structured output: name, field set, field order, enum set and order, wrappers
       { ...base, structuredOutput: { name: 'verdict', schema: verdictSchema } },
-      { ...base, structuredOutput: { name: 'other', schema: verdictSchema } },
-      {
-        ...base,
-        structuredOutput: { name: 'verdict', schema: z.object({ decision: z.string() }) },
-      },
-      {
-        ...base,
-        structuredOutput: {
-          name: 'verdict',
-          schema: z.object({ score: z.number(), decision: z.enum(['approve', 'block']) }),
-        },
-      },
-      {
-        ...base,
-        structuredOutput: {
-          name: 'verdict',
-          schema: z.object({ decision: z.enum(['block', 'approve']), score: z.number() }),
-        },
-      },
-      {
-        ...base,
-        structuredOutput: {
-          name: 'verdict',
-          schema: z.object({
-            decision: z.enum(['approve', 'block']).nullable(),
-            score: z.number(),
-          }),
-        },
-      },
-      {
-        ...base,
-        structuredOutput: {
-          name: 'verdict',
-          schema: z.object({
-            decision: z.enum(['approve', 'block']).optional(),
-            score: z.number(),
-          }),
-        },
-      },
-      {
-        ...base,
-        structuredOutput: {
-          name: 'verdict',
-          schema: z.object({ decision: z.literal('approve'), score: z.number() }),
-        },
-      },
-      {
-        ...base,
-        structuredOutput: { name: 'verdict', schema: z.array(z.string()) },
-      },
+      withSchemaOf(verdictSchema, 'other'),
+      withSchemaOf(z.object({ decision: z.string() })),
+      withSchemaOf(z.object({ score: z.number(), decision: z.enum(['approve', 'block']) })),
+      withSchemaOf(z.object({ decision: z.enum(['block', 'approve']), score: z.number() })),
+      withSchemaOf(
+        z.object({ decision: z.enum(['approve', 'block']).nullable(), score: z.number() }),
+      ),
+      withSchemaOf(
+        z.object({ decision: z.enum(['approve', 'block']).optional(), score: z.number() }),
+      ),
+      withSchemaOf(z.object({ decision: z.string().nonoptional() })),
+      withSchemaOf(z.object({ decision: z.literal('approve'), score: z.number() })),
+      // scalar types and literal value types
+      withSchemaOf(z.object({ decision: z.boolean() })),
+      withSchemaOf(z.object({ decision: z.null() })),
+      withSchemaOf(z.object({ decision: z.literal(1) })),
+      withSchemaOf(z.object({ decision: z.literal('1') })),
+      withSchemaOf(z.object({ decision: z.literal(true) })),
+      withSchemaOf(z.array(z.string())),
+      withSchemaOf(z.array(z.number())),
     ];
 
     const keys = requests.map((request) => promptFixtureKey(request));
 
+    expect(requests).toHaveLength(30);
     expect(new Set(keys).size).toBe(requests.length);
+  });
+
+  it('keys enum values in Object.values order of the entries', () => {
+    const keyOf = (values: [string, ...string[]]) =>
+      promptFixtureKey(withSchemaOf(z.object({ choice: z.enum(values) })));
+
+    // Integer-like values are ordered ascending by JavaScript object key rules.
+    expect(keyOf(['2', '1'])).toBe(keyOf(['1', '2']));
+    // Other values keep the order they were declared in.
+    expect(keyOf(['b', 'a'])).not.toBe(keyOf(['a', 'b']));
   });
 
   it('rejects an unsupported schema before hashing it', () => {
@@ -194,10 +178,9 @@ describe('prompt identity', () => {
       structuredOutput: { name: 42, schema: verdictSchema },
     } as unknown as ProviderRequest<unknown>;
 
-    expect(kindOf(errorOf(Promise.resolve().then(() => promptFixtureKey(request))))).toBe(
-      'not-provider-error',
-    );
-    expect(() => promptFixtureKey(request)).toThrow(ProviderError);
+    const error = errorOfSync(() => promptFixtureKey(request));
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(kindOf(error)).toBe('invalid_request');
   });
 });
 
@@ -471,6 +454,132 @@ describe('MockProviderAdapter with a fixture set', () => {
     expect(() => new MockProviderAdapter({ respond, fixtures } as unknown as never)).toThrow(
       TypeError,
     );
+  });
+});
+
+describe('owned failures, build-time shape and the fixture-set brand', () => {
+  it('keeps an error outcome kind when the caller changes the raw error afterwards', async () => {
+    const raw: { status: number } = { status: 429 };
+    const provider = new MockProviderAdapter({
+      fixtures: definePromptFixtures([
+        { request: base, fixture: { outcome: 'error', rawError: raw } },
+      ]),
+    });
+
+    raw.status = 401;
+    const first = kindOf(await errorOf(provider.invoke(base)));
+    raw.status = 503;
+    const second = kindOf(await errorOf(provider.invoke(base)));
+
+    expect(first).toBe('rate_limited');
+    expect(second).toBe('rate_limited');
+  });
+
+  it('keeps a stream failure kind when the caller changes its raw error afterwards', async () => {
+    const raw: { status: number } = { status: 429 };
+    const provider = new MockProviderAdapter({
+      fixtures: definePromptFixtures([
+        {
+          request: base,
+          fixture: {
+            outcome: 'success',
+            text: 'abc',
+            usage: { inputTokens: 1, outputTokens: 1 },
+            streamFailure: { afterChunks: 0, rawError: raw },
+          },
+        },
+      ]),
+    });
+
+    raw.status = 401;
+    const result = await collect(provider.stream(base));
+
+    expect(result.events).toEqual([]);
+    expect(kindOf(result.error)).toBe('rate_limited');
+  });
+
+  it('returns frozen failure data that cannot be changed through a lookup result', () => {
+    const set = definePromptFixtures([
+      { request: base, fixture: { outcome: 'error', rawError: { status: 429 } } },
+    ]);
+    const resolved = set.lookup(promptFixtureKey(base)) as unknown as Record<string, unknown>;
+
+    expect(Object.isFrozen(resolved)).toBe(true);
+    expect(() => {
+      resolved.outcome = 'success';
+    }).toThrow(TypeError);
+  });
+
+  it.each<[string, unknown]>([
+    ['a negative afterChunks', { afterChunks: -1, rawError: { status: 503 } }],
+    ['a fractional afterChunks', { afterChunks: 1.5, rawError: { status: 503 } }],
+    ['a string afterChunks', { afterChunks: '1', rawError: { status: 503 } }],
+    ['a NaN afterChunks', { afterChunks: Number.NaN, rawError: { status: 503 } }],
+    ['a missing rawError', { afterChunks: 0 }],
+    ['a non-object streamFailure', 'SENTINEL-STREAM-FAILURE'],
+    ['a null streamFailure', null],
+  ])('rejects %s at build time with a TypeError', (_label, streamFailure) => {
+    const error = errorOfSync(() =>
+      definePromptFixtures([
+        {
+          request: base,
+          fixture: {
+            outcome: 'success',
+            text: 'abc',
+            usage: { inputTokens: 1, outputTokens: 1 },
+            streamFailure,
+          } as unknown as MockProviderFixture,
+        },
+      ]),
+    );
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(ProviderError);
+    expect((error as Error).message).not.toContain('SENTINEL-STREAM-FAILURE');
+  });
+
+  it('leaves the afterChunks upper bound to the stream, where the chunk count is known', async () => {
+    const provider = new MockProviderAdapter({
+      chunkSize: 4,
+      fixtures: definePromptFixtures([
+        {
+          request: base,
+          fixture: {
+            outcome: 'success',
+            text: 'abcdefghij',
+            usage: { inputTokens: 3, outputTokens: 3 },
+            streamFailure: { afterChunks: 9, rawError: { status: 503 } },
+          },
+        },
+      ]),
+    });
+
+    const result = await collect(provider.stream(base));
+
+    expect(result.events).toEqual([]);
+    expect(result.error).toBeInstanceOf(RangeError);
+  });
+
+  it.each<[string, unknown]>([
+    ['an empty object', {}],
+    [
+      'a hand-built lookup that answers every prompt',
+      { size: 0, keys: () => [], lookup: () => FIXTURE },
+    ],
+    ['null', null],
+    ['a copy of a built set', { ...definePromptFixtures([{ request: base, fixture: FIXTURE }]) }],
+  ])('rejects %s as a fixtures value', (_label, fixtures) => {
+    const error = errorOfSync(() => new MockProviderAdapter({ fixtures: fixtures as never }));
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(ProviderError);
+  });
+
+  it('accepts a set made by definePromptFixtures and keeps it frozen', () => {
+    const set = definePromptFixtures([{ request: base, fixture: FIXTURE }]);
+
+    expect(Object.isFrozen(set)).toBe(true);
+    expect(() => new MockProviderAdapter({ fixtures: set })).not.toThrow();
   });
 });
 

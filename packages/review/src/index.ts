@@ -6,6 +6,7 @@ export {
   type ReviewModelGateway,
 } from './mock-gateway.js';
 export { buildRunId, runMockReview } from './pipeline.js';
+export type { NormalizedFailure, ResolvedMockFixture } from './mock-fixture.js';
 export {
   MockProviderAdapter,
   type MockFixtureOptions,

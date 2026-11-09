@@ -12,11 +12,13 @@ import {
   type ProviderStreamRequest,
 } from '@ctr/core';
 import {
-  validateMockFixture,
+  failureError,
+  resolveMockFixture,
   type MockProviderFixture,
-  type SuccessMockFixture,
+  type ResolvedMockFixture,
+  type ResolvedSuccessMockFixture,
 } from './mock-fixture.js';
-import { promptFixtureKey, type PromptFixtureSet } from './prompt-fixtures.js';
+import { isPromptFixtureSet, promptFixtureKey, type PromptFixtureSet } from './prompt-fixtures.js';
 
 export type { MockProviderFixture } from './mock-fixture.js';
 
@@ -34,7 +36,11 @@ export interface MockRespondOptions extends MockProviderBaseOptions {
   readonly fixtures?: undefined;
 }
 
-/** Scripted by a prompt-hash keyed fixture set. See `prompt-fixtures.ts`. */
+/**
+ * Scripted by a prompt-hash keyed fixture set. The set must come from
+ * `definePromptFixtures`. Any other value is rejected, so no hand-built lookup can
+ * answer a prompt that the set does not cover.
+ */
 export interface MockFixtureOptions extends MockProviderBaseOptions {
   readonly fixtures: PromptFixtureSet;
   readonly respond?: undefined;
@@ -75,6 +81,9 @@ export class MockProviderAdapter implements ProviderAdapter {
     const hasFixtures = options.fixtures !== undefined;
     if (hasRespond === hasFixtures) {
       throw new TypeError('MockProviderAdapter needs exactly one of respond or fixtures');
+    }
+    if (options.fixtures !== undefined && !isPromptFixtureSet(options.fixtures)) {
+      throw new TypeError('fixtures must be built with definePromptFixtures');
     }
     this.provider = options.provider ?? 'mock';
     this.capabilities = Object.freeze({
@@ -121,6 +130,8 @@ export class MockProviderAdapter implements ProviderAdapter {
     const fixture = this.resolve(request);
     const chunks = splitIntoChunks(fixture.text, this.chunkSize);
 
+    // The shape was checked when the fixture was resolved. The upper bound depends on
+    // this stream's chunk count, so it is checked here.
     const failure = fixture.streamFailure;
     if (
       failure !== undefined &&
@@ -135,7 +146,7 @@ export class MockProviderAdapter implements ProviderAdapter {
 
     for (let index = 0; index <= chunks.length; index += 1) {
       if (failure !== undefined && failure.afterChunks === index) {
-        throw normalizeProviderError(this.provider, failure.rawError);
+        throw failureError(this.provider, failure.failure);
       }
       throwIfAborted(this.provider, options?.signal);
       const chunk = chunks[index];
@@ -151,29 +162,30 @@ export class MockProviderAdapter implements ProviderAdapter {
     };
   }
 
-  private resolve(request: ProviderRequest<unknown>): SuccessMockFixture {
+  private resolve(request: ProviderRequest<unknown>): ResolvedSuccessMockFixture {
     const fixture = this.lookup(request);
-    const checked = validateMockFixture(fixture);
-    if (checked.outcome === 'error') {
-      throw normalizeProviderError(this.provider, checked.rawError);
+    if (fixture.outcome === 'error') {
+      throw failureError(this.provider, fixture.failure);
     }
-    return checked;
+    return fixture;
   }
 
   /**
    * A `respond` failure is normalized, because the caller's hook stands in for a
    * vendor call. A missing fixture is not: it is a test-authoring error and must
-   * surface as itself.
+   * surface as itself. A set's failures were classified when the set was built.
    */
-  private lookup(request: ProviderRequest<unknown>): MockProviderFixture {
+  private lookup(request: ProviderRequest<unknown>): ResolvedMockFixture {
     if (this.source.kind === 'fixtures') {
       return this.source.fixtures.lookup(promptFixtureKey(request));
     }
+    let fixture: MockProviderFixture;
     try {
-      return this.source.respond(request);
+      fixture = this.source.respond(request);
     } catch (error) {
       throw normalizeProviderError(this.provider, error);
     }
+    return resolveMockFixture(fixture);
   }
 }
 

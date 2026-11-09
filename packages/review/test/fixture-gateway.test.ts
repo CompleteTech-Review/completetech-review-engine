@@ -208,6 +208,9 @@ describe('runMockReview with the fixture bridge', () => {
       vi.spyOn(https, 'request').mockImplementation(refuse('https.request') as never),
       vi.spyOn(tls, 'connect').mockImplementation(refuse('tls.connect') as never),
       vi.spyOn(net, 'connect').mockImplementation(refuse('net.connect') as never),
+      vi
+        .spyOn(net.Socket.prototype, 'connect')
+        .mockImplementation(refuse('net.Socket.connect') as never),
       vi.spyOn(net, 'createConnection').mockImplementation(refuse('net.createConnection') as never),
       vi.spyOn(dns, 'lookup').mockImplementation(refuse('dns.lookup') as never),
     ];
