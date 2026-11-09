@@ -196,4 +196,117 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       await pool.end();
     }
   });
+  it('preserves a preinstalled extension and refuses an absent extension', async () => {
+    const pool = new Pool({ connectionString });
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
+    const file = join(directory, '0001_extension.sql');
+    writeFileSync(file, 'CREATE EXTENSION IF NOT EXISTS plpgsql; CREATE TABLE item (id integer);');
+    writeFileSync(join(directory, '0001_extension.down.sql'), 'DROP TABLE item;');
+    try {
+      const original = await pool.query(
+        "SELECT oid, extnamespace FROM pg_extension WHERE extname = 'plpgsql'",
+      );
+      expect(original.rows).toHaveLength(1);
+      await withMigrationFixture(pool, directory, async (fixture) => {
+        await fixture.up();
+        const baseline = await fixture.catalog();
+        await fixture.down();
+        await fixture.up();
+        expect(await fixture.catalog()).toEqual(baseline);
+      });
+      expect(
+        (await pool.query("SELECT oid, extnamespace FROM pg_extension WHERE extname = 'plpgsql'"))
+          .rows,
+      ).toEqual(original.rows);
+      writeFileSync(file, 'CREATE EXTENSION IF NOT EXISTS ctr_nonexistent_fixture_extension;');
+      await withMigrationFixture(pool, directory, async (fixture) => {
+        await expect(fixture.up()).rejects.toThrow(
+          'extension ctr_nonexistent_fixture_extension must already exist outside the fixture',
+        );
+        expect(
+          (
+            await pool.query(
+              "SELECT 1 FROM pg_extension WHERE extname = 'ctr_nonexistent_fixture_extension'",
+            )
+          ).rowCount,
+        ).toBe(0);
+        expect(
+          (
+            await pool.query('SELECT to_regclass($1) AS name', [
+              `${fixture.schema}.schema_migrations`,
+            ])
+          ).rows[0]?.name,
+        ).toBeNull();
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await pool.end();
+    }
+  });
+
+  it('refuses a fixture-owned extension and leaves it untouched during cleanup', async () => {
+    const pool = new Pool({ connectionString });
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
+    writeFileSync(join(directory, '0001_extension.sql'), 'CREATE EXTENSION IF NOT EXISTS hstore;');
+    let schema = '';
+    try {
+      // Never replace or remove a pre-existing shared installation.
+      const existing = await pool.query("SELECT 1 FROM pg_extension WHERE extname = 'hstore'");
+      expect(existing.rowCount, 'hstore must be absent in the disposable test database').toBe(0);
+      await expect(
+        withMigrationFixture(pool, directory, async (fixture) => {
+          schema = fixture.schema;
+          await pool.query(`CREATE EXTENSION hstore WITH SCHEMA "${schema}"`);
+          await expect(fixture.up()).rejects.toThrow(
+            'extension hstore must already exist outside the fixture',
+          );
+          await expect(fixture.catalog()).rejects.toThrow('fixture owns an extension');
+        }),
+      ).rejects.toThrow('fixture owns extension hstore; refusing cleanup');
+      const result = await pool.query(
+        'SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = $1',
+        ['hstore'],
+      );
+      expect(result.rows[0]?.nspname).toBe(schema);
+    } finally {
+      if (schema) {
+        // Only the extension created by this test in its own generated schema is removed.
+        const owned = await pool.query(
+          'SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = $1 AND n.nspname = $2',
+          ['hstore', schema],
+        );
+        if (owned.rowCount) await pool.query('DROP EXTENSION hstore');
+        await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      }
+      rmSync(directory, { recursive: true, force: true });
+      await pool.end();
+    }
+  });
+
+  it('does not resolve a missing down target in another generated schema', async () => {
+    const pool = new Pool({ connectionString });
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
+    writeFileSync(join(directory, '0001_a.sql'), 'CREATE TABLE fixture_item (id integer);');
+    writeFileSync(join(directory, '0001_a.down.sql'), 'DROP TABLE foreign_item;');
+    try {
+      await withMigrationFixture(pool, directory, async (other) => {
+        await pool.query(`CREATE TABLE "${other.schema}".foreign_item (id integer)`);
+        await withMigrationFixture(pool, directory, async (fixture) => {
+          await fixture.up();
+          await expect(fixture.down()).rejects.toThrow(/foreign_item/);
+          expect(
+            (await pool.query('SELECT to_regclass($1) AS name', [`${other.schema}.foreign_item`]))
+              .rows[0]?.name,
+          ).not.toBeNull();
+          const history = await pool.query(
+            `SELECT version FROM "${fixture.schema}".schema_migrations`,
+          );
+          expect(history.rows).toHaveLength(1);
+        });
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await pool.end();
+    }
+  });
 });
