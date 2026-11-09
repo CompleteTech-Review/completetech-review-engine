@@ -204,6 +204,17 @@ class DependabotDockerTests(unittest.TestCase):
         self.assertEqual(ecosystems.count("npm"), 1)
         self.assertEqual(ecosystems.count("github-actions"), 1)
 
+    def test_every_group_declares_patterns(self) -> None:
+        # GitHub rejects a group that names only applies-to ("did not match one or more of
+        # the required schemas"), so every group states which dependencies it contains.
+        for update in self.updates:
+            for group_name, group in (update.get("groups") or {}).items():
+                with self.subTest(ecosystem=update["package-ecosystem"], group=group_name):
+                    patterns = group.get("patterns")
+                    self.assertIsInstance(patterns, list)
+                    self.assertTrue(patterns, "a group needs at least one pattern")
+                    self.assertTrue(all(isinstance(p, str) and p for p in patterns))
+
     def test_single_docker_entry_covers_each_pinned_dockerfile_directory(self) -> None:
         self.assertEqual(len(self.docker), 1)
         entry = self.docker[0]
