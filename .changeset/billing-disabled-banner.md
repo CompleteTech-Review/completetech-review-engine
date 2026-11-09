@@ -5,4 +5,4 @@
 
 Show a visible, labelled test-mode banner when `BILLING_MODE` is `disabled`, and read
 the billing mode per request in the web app so a changed value is honoured without a
-rebuild. Unrecognized `BILLING_MODE` values are now rejected instead of ignored.
+rebuild. An unrecognized `BILLING_MODE` value now returns an error for each request instead of being ignored.
