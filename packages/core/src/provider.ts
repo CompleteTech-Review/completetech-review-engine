@@ -9,8 +9,6 @@ import { z } from 'zod';
  * package. Nothing here performs I/O.
  */
 
-const NonEmptyString = z.string().trim().min(1);
-
 export const ProviderMessageSchema = z
   .object({
     role: z.enum(['system', 'user', 'assistant']),
@@ -30,15 +28,35 @@ export type ProviderUsage = z.infer<typeof ProviderUsageSchema>;
 export const ProviderFinishReasonSchema = z.enum(['stop', 'length']);
 export type ProviderFinishReason = z.infer<typeof ProviderFinishReasonSchema>;
 
-/** Fields shared by invocation and streaming. `model` is a validated model alias. */
-export const ProviderRequestBaseSchema = z
+/**
+ * A model alias is non-empty and has no surrounding whitespace. The value is checked
+ * as given and never rewritten, so the alias sent to a vendor is exactly the alias the
+ * caller wrote.
+ */
+const ModelAliasSchema = z
+  .string()
+  .min(1)
+  .refine((value) => value === value.trim(), {
+    message: 'model alias must not have surrounding whitespace',
+  });
+
+/**
+ * Fields shared by invocation and streaming. Declared `readonly` so callers can pass
+ * frozen or shared message arrays without copying them.
+ */
+export interface ProviderRequestBase {
+  readonly model: string;
+  readonly messages: readonly ProviderMessage[];
+  readonly maxOutputTokens?: number | undefined;
+}
+
+export const ProviderRequestBaseSchema: z.ZodType<ProviderRequestBase> = z
   .object({
-    model: NonEmptyString,
+    model: ModelAliasSchema,
     messages: z.array(ProviderMessageSchema).min(1),
     maxOutputTokens: z.number().int().positive().optional(),
   })
   .strict();
-export type ProviderRequestBase = z.infer<typeof ProviderRequestBaseSchema>;
 
 export interface StructuredOutputRequest<T> {
   readonly name: string;
@@ -98,6 +116,7 @@ export interface ProviderAdapter {
 
 export const PROVIDER_ERROR_KINDS = [
   'rate_limited',
+  'quota_exhausted',
   'timeout',
   'unavailable',
   'authentication',
@@ -113,6 +132,7 @@ export type ProviderErrorKind = z.infer<typeof ProviderErrorKindSchema>;
 /**
  * Kinds a caller may retry. Retry policy (attempt limits and backoff) is owned by
  * the gateway, not by the adapter. Everything else is final for this request.
+ * `quota_exhausted` is final: a spent quota does not recover on a retry.
  */
 const RETRYABLE_KINDS: ReadonlySet<ProviderErrorKind> = new Set([
   'rate_limited',
@@ -149,8 +169,14 @@ export class ProviderError extends Error {
   }
 }
 
+/**
+ * Error codes checked at every level of a cause chain. The Node 24 fetch and undici
+ * codes are included because native `fetch` reports transport failures as
+ * `TypeError('fetch failed')` with the real code on `cause`.
+ */
 const CODE_KINDS: ReadonlyMap<string, ProviderErrorKind> = new Map([
   ['rate_limit_exceeded', 'rate_limited'],
+  ['insufficient_quota', 'quota_exhausted'],
   ['overloaded_error', 'unavailable'],
   ['invalid_api_key', 'authentication'],
   ['authentication_error', 'authentication'],
@@ -161,11 +187,19 @@ const CODE_KINDS: ReadonlyMap<string, ProviderErrorKind> = new Map([
   ['content_policy_violation', 'content_filtered'],
   ['ETIMEDOUT', 'timeout'],
   ['ESOCKETTIMEDOUT', 'timeout'],
+  ['UND_ERR_CONNECT_TIMEOUT', 'timeout'],
+  ['UND_ERR_HEADERS_TIMEOUT', 'timeout'],
+  ['UND_ERR_BODY_TIMEOUT', 'timeout'],
   ['ECONNRESET', 'unavailable'],
   ['ECONNREFUSED', 'unavailable'],
   ['ENOTFOUND', 'unavailable'],
   ['EAI_AGAIN', 'unavailable'],
+  ['UND_ERR_SOCKET', 'unavailable'],
+  ['UND_ERR_CLOSED', 'unavailable'],
 ]);
+
+/** How many `cause` links below the thrown value are inspected. Bounds the walk. */
+const MAX_CAUSE_DEPTH = 3;
 
 function kindForStatus(status: number): ProviderErrorKind | undefined {
   if (status === 401 || status === 403) return 'authentication';
@@ -178,47 +212,82 @@ function kindForStatus(status: number): ProviderErrorKind | undefined {
   return undefined;
 }
 
-/**
- * Map any thrown value from a provider SDK or transport into the shared taxonomy.
- *
- * Precedence: a known error code, then an HTTP status, then the error name, then
- * `unknown`. A value that is already a `ProviderError` is returned unchanged.
- */
-export function normalizeProviderError(provider: string, error: unknown): ProviderError {
-  if (error instanceof ProviderError) return error;
-  if (typeof error !== 'object' || error === null) {
-    return new ProviderError({ kind: 'unknown', provider });
-  }
+interface LevelClassification {
+  readonly kind: ProviderErrorKind;
+  readonly statusCode: number | undefined;
+}
 
-  const record = error as Record<string, unknown>;
+/** Classify one level of an error. Returns `undefined` when this level says nothing. */
+function classifyLevel(record: Record<string, unknown>): LevelClassification | undefined {
   const statusValue = record.status ?? record.statusCode;
   const status = typeof statusValue === 'number' ? statusValue : undefined;
   const statusCode = status !== undefined && status >= 100 && status <= 599 ? status : undefined;
-  const codeValue = typeof record.code === 'string' ? record.code : undefined;
-  const typeValue = typeof record.type === 'string' ? record.type : undefined;
+  const code = typeof record.code === 'string' ? record.code : undefined;
+  const type = typeof record.type === 'string' ? record.type : undefined;
   const name = typeof record.name === 'string' ? record.name : undefined;
 
   const kind =
-    (codeValue !== undefined ? CODE_KINDS.get(codeValue) : undefined) ??
-    (typeValue !== undefined ? CODE_KINDS.get(typeValue) : undefined) ??
+    (code !== undefined ? CODE_KINDS.get(code) : undefined) ??
+    (type !== undefined ? CODE_KINDS.get(type) : undefined) ??
     (status !== undefined ? kindForStatus(status) : undefined) ??
     (name === 'TimeoutError' ? 'timeout' : undefined) ??
-    (name === 'AbortError' ? 'cancelled' : undefined) ??
-    'unknown';
+    (name === 'AbortError' ? 'cancelled' : undefined);
 
-  return new ProviderError(
-    statusCode === undefined ? { kind, provider } : { kind, provider, statusCode },
-  );
+  return kind === undefined ? undefined : { kind, statusCode };
 }
 
 /**
- * Reject a request that the adapter cannot send. The check runs before any call,
- * so a malformed or unsupported request never reaches a vendor.
+ * Map any thrown value from a provider SDK or transport into the shared taxonomy.
+ *
+ * The thrown value is checked first, then its `cause` chain up to `MAX_CAUSE_DEPTH`
+ * links, and cycles are detected. At each level the precedence is: a known error
+ * code, then an HTTP status, then the error name. If nothing matches, the result is
+ * `unknown`. A `ProviderError` found anywhere in the chain is returned unchanged.
+ * Messages from the thrown value and its causes are never copied.
+ */
+export function normalizeProviderError(provider: string, error: unknown): ProviderError {
+  const seen = new Set<object>();
+  let current: unknown = error;
+
+  for (let depth = 0; depth <= MAX_CAUSE_DEPTH; depth += 1) {
+    if (current instanceof ProviderError) return current;
+    if (typeof current !== 'object' || current === null || seen.has(current)) break;
+    seen.add(current);
+
+    const record = current as Record<string, unknown>;
+    const classified = classifyLevel(record);
+    if (classified !== undefined) {
+      return new ProviderError(
+        classified.statusCode === undefined
+          ? { kind: classified.kind, provider }
+          : { kind: classified.kind, provider, statusCode: classified.statusCode },
+      );
+    }
+    current = record.cause;
+  }
+
+  return new ProviderError({ kind: 'unknown', provider });
+}
+
+/**
+ * The operation a request is about to perform. `stream` applies its own rules.
+ */
+export type ProviderOperation = 'invoke' | 'stream';
+
+/**
+ * Reject a request the adapter cannot send. Runs before any call, so a malformed or
+ * unsupported request never reaches a vendor, and before any fixture or respond hook.
+ *
+ * - `invoke` rejects `structuredOutput` when the adapter lacks that capability.
+ * - `stream` rejects any request when the adapter lacks streaming, and rejects
+ *   `structuredOutput` on every adapter. The stream request type has no such field,
+ *   so a runtime value is a caller error and is never silently ignored.
  */
 export function validateProviderRequest(
   provider: string,
   capabilities: ProviderCapabilities,
   request: ProviderRequest<unknown>,
+  operation: ProviderOperation,
 ): void {
   const base = ProviderRequestBaseSchema.safeParse({
     model: request.model,
@@ -228,14 +297,43 @@ export function validateProviderRequest(
   if (!base.success) {
     throw new ProviderError({ kind: 'invalid_request', provider });
   }
-  if (request.structuredOutput !== undefined && !capabilities.structuredOutput) {
+
+  const requestsStructuredOutput = request.structuredOutput !== undefined;
+  if (operation === 'stream') {
+    if (!capabilities.streaming || requestsStructuredOutput) {
+      throw new ProviderError({ kind: 'invalid_request', provider });
+    }
+    return;
+  }
+  if (requestsStructuredOutput && !capabilities.structuredOutput) {
     throw new ProviderError({ kind: 'invalid_request', provider });
   }
 }
 
 /**
- * Parse model text as JSON and validate it against the requested schema. Failure is
- * `output_invalid`, and the message never includes the model text.
+ * Evaluate a schema without letting it throw. A schema that throws during evaluation
+ * (a transform or refinement that throws, or an async refinement, which cannot run
+ * synchronously) is reported as a failure, not as a raw exception.
+ */
+function evaluateSchema<T>(
+  schema: z.ZodType<T, unknown>,
+  value: unknown,
+): { readonly ok: true; readonly data: T } | { readonly ok: false } {
+  try {
+    const result = schema.safeParse(value);
+    return result.success ? { ok: true, data: result.data } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * Parse model text as JSON and validate it against the requested schema.
+ *
+ * Every failure is `output_invalid`: malformed JSON, a schema mismatch, and a schema
+ * that throws while evaluating. The error keeps no message or cause from the model
+ * text or the schema, so neither can leak into logs. Schemas must be synchronous; an
+ * async schema is reported as `output_invalid`.
  */
 export function parseStructuredOutput<T>(
   provider: string,
@@ -248,9 +346,9 @@ export function parseStructuredOutput<T>(
   } catch {
     throw new ProviderError({ kind: 'output_invalid', provider });
   }
-  const result = schema.safeParse(parsed);
-  if (!result.success) {
+  const evaluated = evaluateSchema(schema, parsed);
+  if (!evaluated.ok) {
     throw new ProviderError({ kind: 'output_invalid', provider });
   }
-  return result.data;
+  return evaluated.data;
 }

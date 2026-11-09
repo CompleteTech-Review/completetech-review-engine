@@ -14,9 +14,11 @@ and validation, and performs no I/O. Vendor adapters live outside `packages/core
 | `invoke<T>(request, options?)` | Returns one `ProviderResponse<T>` with `text`, `output`, `finishReason` and `usage`. |
 | `stream(request, options?)`    | Returns an `AsyncIterable<ProviderStreamEvent>`.                                     |
 
-A request carries a validated model alias and a non-empty `messages` array. It may
-carry `maxOutputTokens` and `structuredOutput: { name, schema }`, where `schema` is a
-zod schema. The `options.signal` argument is an `AbortSignal` for cancellation.
+A request carries a model alias with no surrounding whitespace and a non-empty
+`messages` array. It may carry `maxOutputTokens` and `structuredOutput: { name, schema }`,
+where `schema` is a synchronous zod schema. The `messages` array and the request are
+declared `readonly`, so frozen or shared inputs need no copy. The `options.signal`
+argument is an `AbortSignal` for cancellation.
 
 ### Example
 
@@ -40,7 +42,7 @@ const response = await adapter.invoke({
   messages: [{ role: 'user', content: 'Is this change safe?' }],
   structuredOutput: { name: 'verdict', schema: verdict },
 });
-// response.output is typed as { decision: 'approve' | 'block' }
+// response.output is typed as { decision: 'approve' | 'block' } | undefined
 
 for await (const event of adapter.stream({
   model: 'review-small',
@@ -61,13 +63,30 @@ try {
 }
 ```
 
+## Request validation
+
+`validateProviderRequest(provider, capabilities, request, operation)` runs before any
+call and before the mock's `respond` hook. A rejected request fails with
+`invalid_request` and never reaches a vendor.
+
+- `invoke` rejects `structuredOutput` when the adapter does not advertise that
+  capability.
+- `stream` rejects every request when the adapter does not advertise streaming. It also
+  rejects a runtime `structuredOutput` field on every adapter. The stream request type
+  has no such field, so a value that appears at runtime is a caller error and is never
+  silently ignored.
+
 ## Structured output
 
 `invoke` parses the model text as JSON and validates it with the request's zod schema.
-`output` is the validated value and is typed by the schema. If the text is not JSON, or
-does not match the schema, the call fails with `output_invalid`. The message never
-includes the model text. An adapter that does not advertise `structuredOutput` rejects
-such a request with `invalid_request` before calling the vendor.
+`output` is the validated value and is typed by the schema. `output` is `undefined` when
+the request did not ask for structured output.
+
+Every failure is `output_invalid`. That covers malformed JSON, a schema mismatch, and a
+schema that throws while it is evaluated. A transform or refinement that throws is
+included, and so is an async schema, which cannot run synchronously. The error keeps no
+message and no cause from the model text or the schema, so neither reaches logs. Schemas
+must be synchronous.
 
 ## Streaming contract
 
@@ -76,31 +95,45 @@ event carrying `finishReason` and `usage`. A failure is thrown from the iterator
 `ProviderError`. No `completed` event follows a failure, so a consumer that sees
 `completed` knows the response is whole.
 
+Request validation for a stream runs when iteration starts, before the fixture or
+vendor is consulted. Cancellation is checked before each delta. A caller that aborts
+gets `cancelled` on the next iteration step.
+
 ## Errors
 
 Adapters throw `ProviderError` for every failure. `normalizeProviderError(provider, raw)`
-maps any thrown value into the taxonomy. Precedence is: a known error code, then an HTTP
-status, then the error name, then `unknown`.
+maps any thrown value into the taxonomy. A `ProviderError` found anywhere in the value's
+`cause` chain is returned unchanged.
 
-| Kind               | Typical source                                       | Retryable |
-| ------------------ | ---------------------------------------------------- | --------- |
-| `rate_limited`     | 429, `rate_limit_exceeded`                           | yes       |
-| `timeout`          | 408, 504, `ETIMEDOUT`, `TimeoutError`                | yes       |
-| `unavailable`      | 5xx, `overloaded_error`, connection errors           | yes       |
-| `authentication`   | 401, 403, invalid key or permission codes            | no        |
-| `invalid_request`  | 400, 404, 409, 413, 422, context length, bad request | no        |
-| `content_filtered` | `content_filter`, `content_policy_violation`         | no        |
-| `output_invalid`   | structured output failed parsing or validation       | no        |
-| `cancelled`        | the caller's signal aborted, or `AbortError`         | no        |
-| `unknown`          | anything unrecognized                                | no        |
+The walk checks the thrown value, then its `cause`, up to three links below it, and
+stops on a cycle. At each level the precedence is: a known error code, then an HTTP
+status, then the error name. The first level that classifies wins. If none does, the
+result is `unknown`. The walk exists because Node's native `fetch` reports transport
+failures as `TypeError('fetch failed')` with the real code on `cause`.
 
-Retryability is a property of the kind. Attempt limits and backoff belong to the
-gateway, not to the adapter. The mapping above is a policy choice: a caller may not
-retry `unknown`, which keeps unclassified failures visible.
+| Kind               | Typical source                                                          | Retryable |
+| ------------------ | ----------------------------------------------------------------------- | --------- |
+| `rate_limited`     | 429, `rate_limit_exceeded`                                              | yes       |
+| `quota_exhausted`  | `insufficient_quota` (even on a 429)                                    | no        |
+| `timeout`          | 408, 504, `ETIMEDOUT`, `UND_ERR_CONNECT_TIMEOUT`, `TimeoutError`        | yes       |
+| `unavailable`      | 5xx, `overloaded_error`, `ECONNRESET`, `ECONNREFUSED`, `UND_ERR_SOCKET` | yes       |
+| `authentication`   | 401, 403, invalid key or permission codes                               | no        |
+| `invalid_request`  | 400, 404, 409, 413, 422, context length, bad request                    | no        |
+| `content_filtered` | `content_filter`, `content_policy_violation`                            | no        |
+| `output_invalid`   | structured output failed parsing or validation                          | no        |
+| `cancelled`        | the caller's signal aborted, or `AbortError`                            | no        |
+| `unknown`          | anything unrecognized                                                   | no        |
+
+Retryability is a property of the kind, and only `rate_limited`, `timeout` and
+`unavailable` are retryable. Attempt limits and backoff belong to the gateway, not to the
+adapter. The mapping above is a policy choice: a caller may not retry `unknown`, which
+keeps unclassified failures visible. `quota_exhausted` is final because a spent quota
+does not recover on a retry.
 
 `ProviderError.message` is built from the provider name and kind only. Raw provider
 messages can echo prompts, responses or credentials, and the observability rules forbid
-copying them into logs or spans. The raw value is not kept on the error.
+copying them into logs or spans. Messages from the thrown value and from every cause are
+never copied, and the raw value is not kept on the error.
 
 ## Mock adapter
 
@@ -110,6 +143,15 @@ fixture: a success with text, usage, optional finish reason and optional mid-str
 failure, or an error with a provider-shaped `rawError` that goes through the same
 normalization. It makes no network calls and reads no credentials.
 
+A malformed fixture is a bug in the test, not a provider failure, so it is never
+normalized into a `ProviderError`:
+
+- `usage` must be non-negative integer token counts. Otherwise the call throws a
+  `TypeError`.
+- `streamFailure.afterChunks` must be an integer from 0 to the number of deltas. 0 fails
+  before the first delta, and the delta count fails after all of them and before
+  `completed`. Any other value throws a `RangeError` when the stream starts.
+
 ## Not in this change
 
 - No vendor adapter. [ADR 0002](../adr/0002-managed-inference-providers.md) is Proposed,
@@ -117,3 +159,14 @@ normalization. It makes no network calls and reads no credentials.
 - No prompt-hash keyed fixture set. That is `CTR-E06-F01-T02`.
 - No conformance suite across adapters. That is `CTR-E06-F02-T01`.
 - No token or cost accounting per invocation. That is `CTR-E06-F04-T02`.
+
+## Known limitations
+
+- `ProviderError` is matched by `instanceof`. A second copy of `@ctr/core` in one process
+  produces a `ProviderError` that the normalizer does not recognize, so it becomes
+  `unknown`. A pnpm workspace has one copy, so this does not occur in this repository.
+- The cause walk follows `cause` only. Errors that carry several failures in an
+  `errors` array, such as `AggregateError`, are not inspected. An adapter that receives
+  one should unwrap it before calling `normalizeProviderError`.
+- Classification uses codes and statuses the caller supplies. Vendor-specific codes
+  become part of the mapping when that vendor's adapter lands.

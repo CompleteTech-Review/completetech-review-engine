@@ -279,6 +279,7 @@ export {
   type ProviderErrorKind,
   type ProviderFinishReason,
   type ProviderMessage,
+  type ProviderOperation,
   type ProviderRequest,
   type ProviderRequestBase,
   type ProviderResponse,

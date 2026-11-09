@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
   ProviderError,
+  type ProviderErrorKind,
+  type ProviderMessage,
   type ProviderRequest,
   type ProviderStreamEvent,
-  type ProviderErrorKind,
 } from '@ctr/core';
 import { MockProviderAdapter, type MockProviderFixture } from '../src/index.js';
 
@@ -16,6 +17,12 @@ const request: ProviderRequest<unknown> = {
     { role: 'system', content: 'You review diffs.' },
     { role: 'user', content: 'Is this change safe?' },
   ],
+};
+
+const SUCCESS: MockProviderFixture = {
+  outcome: 'success',
+  text: 'abcdefgh',
+  usage: { inputTokens: 2, outputTokens: 2 },
 };
 
 function adapter(fixture: MockProviderFixture, chunkSize?: number): MockProviderAdapter {
@@ -104,6 +111,25 @@ describe('MockProviderAdapter invocation', () => {
     ).toBe('output_invalid');
   });
 
+  it('reports output_invalid when the schema throws, without echoing the model text', async () => {
+    const secret = 'SENTINEL-MODEL-TEXT';
+    const provider = adapter({
+      outcome: 'success',
+      text: `"${secret}"`,
+      usage: { inputTokens: 5, outputTokens: 5 },
+    });
+    const throwing = z.string().transform((value) => {
+      throw new Error(`rejected ${value}`);
+    });
+
+    const error = await provider
+      .invoke({ ...request, structuredOutput: { name: 'value', schema: throwing } })
+      .catch((caught: unknown) => caught);
+
+    expect((error as ProviderError).kind).toBe('output_invalid');
+    expect(JSON.stringify(error)).not.toContain(secret);
+  });
+
   it('rejects structured output when the adapter does not advertise it', async () => {
     const respond = vi.fn<() => MockProviderFixture>(() => ({
       outcome: 'success',
@@ -145,6 +171,16 @@ describe('MockProviderAdapter invocation', () => {
     }
   });
 
+  it('normalizes a transport failure carried on a cause chain', async () => {
+    const transport = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+    const provider = adapter({
+      outcome: 'error',
+      rawError: new TypeError('fetch failed', { cause: transport }),
+    });
+
+    expect(await kindOf(provider.invoke(request))).toBe('unavailable');
+  });
+
   it('normalizes an exception thrown by the respond function', async () => {
     const provider = new MockProviderAdapter({
       respond: () => {
@@ -156,11 +192,7 @@ describe('MockProviderAdapter invocation', () => {
   });
 
   it('refuses to start when the caller has already aborted', async () => {
-    const respond = vi.fn<() => MockProviderFixture>(() => ({
-      outcome: 'success',
-      text: 'never used',
-      usage: { inputTokens: 1, outputTokens: 1 },
-    }));
+    const respond = vi.fn<() => MockProviderFixture>(() => SUCCESS);
     const provider = new MockProviderAdapter({ respond });
     const controller = new AbortController();
     controller.abort();
@@ -170,15 +202,41 @@ describe('MockProviderAdapter invocation', () => {
   });
 
   it('rejects an invalid request before consulting the fixture', async () => {
-    const respond = vi.fn<() => MockProviderFixture>(() => ({
-      outcome: 'success',
-      text: 'x',
-      usage: { inputTokens: 1, outputTokens: 1 },
-    }));
+    const respond = vi.fn<() => MockProviderFixture>(() => SUCCESS);
     const provider = new MockProviderAdapter({ respond });
 
     expect(await kindOf(provider.invoke({ ...request, messages: [] }))).toBe('invalid_request');
     expect(respond).not.toHaveBeenCalled();
+  });
+
+  it('rejects a model alias with surrounding whitespace before consulting the fixture', async () => {
+    const respond = vi.fn<() => MockProviderFixture>(() => SUCCESS);
+    const provider = new MockProviderAdapter({ respond });
+
+    expect(await kindOf(provider.invoke({ ...request, model: ' review-small' }))).toBe(
+      'invalid_request',
+    );
+    expect(respond).not.toHaveBeenCalled();
+  });
+
+  it('accepts readonly message arrays without copying them', async () => {
+    const messages: readonly ProviderMessage[] = [{ role: 'user', content: 'Frozen input.' }];
+    const readonlyRequest: ProviderRequest<unknown> = { model: 'review-small', messages };
+    const response = await adapter(SUCCESS).invoke(readonlyRequest);
+    expect(response.text).toBe('abcdefgh');
+  });
+
+  it('throws a TypeError, not a ProviderError, for a malformed fixture usage', async () => {
+    const provider = adapter({
+      outcome: 'success',
+      text: 'x',
+      usage: { inputTokens: -5, outputTokens: 1.5 },
+    });
+
+    const error = await provider.invoke(request).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(ProviderError);
   });
 
   it('is deterministic: the same request yields the same response', async () => {
@@ -191,7 +249,7 @@ describe('MockProviderAdapter invocation', () => {
     expect(await provider.invoke(request)).toEqual(await provider.invoke(request));
   });
 
-  it('constructs a mock with the default provider name and streaming enabled', () => {
+  it('constructs a mock with the default provider name and both capabilities enabled', () => {
     const provider = adapter({
       outcome: 'success',
       text: '',
@@ -263,9 +321,7 @@ describe('MockProviderAdapter streaming', () => {
   it('fails mid-stream after the scripted deltas and emits no completed event', async () => {
     const provider = adapter(
       {
-        outcome: 'success',
-        text: 'abcdefgh',
-        usage: { inputTokens: 2, outputTokens: 2 },
+        ...SUCCESS,
         streamFailure: { afterChunks: 1, rawError: { status: 503 } },
       },
       4,
@@ -279,6 +335,50 @@ describe('MockProviderAdapter streaming', () => {
     expect((error as ProviderError).retryable).toBe(true);
   });
 
+  it('fails before the first delta when afterChunks is 0', async () => {
+    const provider = adapter(
+      { ...SUCCESS, streamFailure: { afterChunks: 0, rawError: { status: 503 } } },
+      4,
+    );
+
+    const { events, error } = await collect(provider.stream(request));
+
+    expect(events).toEqual([]);
+    expect((error as ProviderError).kind).toBe('unavailable');
+  });
+
+  it('fails after every delta and before completed when afterChunks equals the delta count', async () => {
+    const provider = adapter(
+      { ...SUCCESS, streamFailure: { afterChunks: 2, rawError: { status: 503 } } },
+      4,
+    );
+
+    const { events, error } = await collect(provider.stream(request));
+
+    expect(events).toEqual([
+      { type: 'text_delta', text: 'abcd' },
+      { type: 'text_delta', text: 'efgh' },
+    ]);
+    expect((error as ProviderError).kind).toBe('unavailable');
+  });
+
+  it.each([
+    ['a negative count', -1],
+    ['a fractional count', 1.5],
+    ['a count past the delta total', 99],
+  ])('throws a RangeError for streamFailure.afterChunks with %s', async (_label, afterChunks) => {
+    const provider = adapter(
+      { ...SUCCESS, streamFailure: { afterChunks, rawError: { status: 503 } } },
+      4,
+    );
+
+    const { events, error } = await collect(provider.stream(request));
+
+    expect(events).toEqual([]);
+    expect(error).toBeInstanceOf(RangeError);
+    expect(error).not.toBeInstanceOf(ProviderError);
+  });
+
   it('normalizes an error-outcome fixture before any delta is yielded', async () => {
     const provider = adapter({ outcome: 'error', rawError: { status: 401 } });
 
@@ -286,6 +386,20 @@ describe('MockProviderAdapter streaming', () => {
 
     expect(events).toEqual([]);
     expect((error as ProviderError).kind).toBe('authentication');
+  });
+
+  it('throws a TypeError, not a ProviderError, for a malformed fixture usage', async () => {
+    const provider = adapter({
+      outcome: 'success',
+      text: 'x',
+      usage: { inputTokens: 1, outputTokens: -1 },
+    });
+
+    const { events, error } = await collect(provider.stream(request));
+
+    expect(events).toEqual([]);
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(ProviderError);
   });
 
   it('stops with cancelled when the caller aborts between deltas', async () => {
@@ -321,6 +435,32 @@ describe('MockProviderAdapter streaming', () => {
 
     expect(events).toEqual([]);
     expect((error as ProviderError).kind).toBe('invalid_request');
+  });
+
+  it('rejects every stream when the adapter does not stream, before consulting the fixture', async () => {
+    const respond = vi.fn<() => MockProviderFixture>(() => SUCCESS);
+    const provider = new MockProviderAdapter({ capabilities: { streaming: false }, respond });
+
+    const { events, error } = await collect(provider.stream(request));
+
+    expect(events).toEqual([]);
+    expect((error as ProviderError).kind).toBe('invalid_request');
+    expect(respond).not.toHaveBeenCalled();
+  });
+
+  it('rejects a runtime structuredOutput field on stream before consulting the fixture', async () => {
+    const respond = vi.fn<() => MockProviderFixture>(() => SUCCESS);
+    const provider = new MockProviderAdapter({ respond });
+    const withStructured: ProviderRequest<unknown> = {
+      ...request,
+      structuredOutput: { name: 'verdict', schema: verdictSchema },
+    };
+
+    const { events, error } = await collect(provider.stream(withStructured));
+
+    expect(events).toEqual([]);
+    expect((error as ProviderError).kind).toBe('invalid_request');
+    expect(respond).not.toHaveBeenCalled();
   });
 });
 

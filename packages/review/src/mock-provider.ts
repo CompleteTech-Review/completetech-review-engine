@@ -1,5 +1,6 @@
 import {
   ProviderError,
+  ProviderUsageSchema,
   normalizeProviderError,
   parseStructuredOutput,
   validateProviderRequest,
@@ -21,6 +22,9 @@ import {
  * `rawError` is a provider-shaped value (for example `{ status: 429 }`). It goes
  * through `normalizeProviderError`, so the mock exercises the same normalization a
  * real adapter applies.
+ *
+ * A malformed fixture is a programming error in the test, not a provider failure. It
+ * throws a `TypeError` or `RangeError` and is never normalized into a `ProviderError`.
  */
 export type MockProviderFixture =
   | {
@@ -28,7 +32,11 @@ export type MockProviderFixture =
       readonly text: string;
       readonly usage: ProviderUsage;
       readonly finishReason?: ProviderFinishReason;
-      /** Fail the stream after this many `text_delta` events have been yielded. */
+      /**
+       * Fail the stream after this many `text_delta` events have been yielded. Must be
+       * an integer from 0 to the number of deltas, so 0 fails before the first delta
+       * and the number of deltas fails after all of them, before `completed`.
+       */
       readonly streamFailure?: { readonly afterChunks: number; readonly rawError: unknown };
     }
   | { readonly outcome: 'error'; readonly rawError: unknown };
@@ -52,6 +60,9 @@ const DEFAULT_CHUNK_SIZE = 16;
  * It makes no network calls and reads no credentials. Responses come only from the
  * `respond` function supplied by the caller. Prompt-hash keyed fixture sets are a
  * separate follow-up, not part of this adapter.
+ *
+ * Request validation runs before `respond` is called, for both invoke and stream, so
+ * a rejected request never reaches the fixture.
  */
 export class MockProviderAdapter implements ProviderAdapter {
   readonly provider: string;
@@ -79,7 +90,7 @@ export class MockProviderAdapter implements ProviderAdapter {
     options?: ProviderCallOptions,
   ): Promise<ProviderResponse<T>> {
     throwIfAborted(this.provider, options?.signal);
-    validateProviderRequest(this.provider, this.capabilities, request);
+    validateProviderRequest(this.provider, this.capabilities, request, 'invoke');
     const fixture = this.resolve(request);
 
     const output =
@@ -102,13 +113,25 @@ export class MockProviderAdapter implements ProviderAdapter {
     options?: ProviderCallOptions,
   ): AsyncGenerator<ProviderStreamEvent> {
     throwIfAborted(this.provider, options?.signal);
-    validateProviderRequest(this.provider, this.capabilities, request);
+    validateProviderRequest(this.provider, this.capabilities, request, 'stream');
     const fixture = this.resolve(request);
     const chunks = splitIntoChunks(fixture.text, this.chunkSize);
 
+    const failure = fixture.streamFailure;
+    if (
+      failure !== undefined &&
+      (!Number.isInteger(failure.afterChunks) ||
+        failure.afterChunks < 0 ||
+        failure.afterChunks > chunks.length)
+    ) {
+      throw new RangeError(
+        `streamFailure.afterChunks must be an integer from 0 to ${chunks.length}`,
+      );
+    }
+
     for (let index = 0; index <= chunks.length; index += 1) {
-      if (fixture.streamFailure?.afterChunks === index) {
-        throw normalizeProviderError(this.provider, fixture.streamFailure.rawError);
+      if (failure !== undefined && failure.afterChunks === index) {
+        throw normalizeProviderError(this.provider, failure.rawError);
       }
       throwIfAborted(this.provider, options?.signal);
       const chunk = chunks[index];
@@ -133,6 +156,9 @@ export class MockProviderAdapter implements ProviderAdapter {
     }
     if (fixture.outcome === 'error') {
       throw normalizeProviderError(this.provider, fixture.rawError);
+    }
+    if (!ProviderUsageSchema.safeParse(fixture.usage).success) {
+      throw new TypeError('mock fixture usage must be non-negative integer token counts');
     }
     return fixture;
   }
