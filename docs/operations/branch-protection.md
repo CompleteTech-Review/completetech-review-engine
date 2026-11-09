@@ -31,16 +31,118 @@ pass the security audit.
 `Database migrations` runs the migration runner against a real Postgres service and
 exercises the tenancy constraints. It is required for every pull request.
 
+The export also pins the values read from the live ruleset, so re-applying it does not
+silently change policy:
+
+- `require_extra_approval_for_unattributed_changes`: `true` (the live value; #914 records
+  the API default as `true`, and the export now writes it explicitly);
+- `allowed_merge_methods`: `["merge", "squash", "rebase"]` (the live value);
+- `required_reviewers`: `[]` and `dismissal_restriction`: `{"enabled": false, "allowed_actors": []}`
+  (the live values GitHub returns for an unconfigured review gate);
+- `strict_required_status_checks_policy`: `true` and `do_not_enforce_on_create`: `true`;
+- `bypass_actors`: `[]` (no actor may bypass the ruleset).
+
+Narrowing `allowed_merge_methods` or changing the unattributed-changes flag is a
+policy decision and is not made by the export.
+
+**Known inconsistency (not changed here; tracked in #914):** `required_linear_history`
+rejects merge commits, but `merge` is in `allowed_merge_methods`. Reconciling the two is
+an owner decision and is tracked in #914, which stays open for the remaining items.
+
 ## Apply and verify
 
 ```bash
-./scripts/apply-ruleset.sh
-./scripts/check-ruleset.sh
+./scripts/check-ruleset.sh     # read-only: GET requests only
+./scripts/apply-ruleset.sh     # writes to GitHub; owner-approved changes only
 ```
 
+Both scripts default to `CompleteTech-Review/completetech-review-engine`; override
+with `REPO=`.
+
+**Token visibility for the bypass comparison.** GitHub returns `bypass_actors` only to
+callers with write access to the ruleset. `check-ruleset.sh` is GET-only, but it needs a
+token that can read the ruleset's bypass actors to pass the bypass comparison. If the
+live response omits `bypass_actors`, or returns it as `null` or a non-array, the check
+fails and prints a message. It never assumes an empty list. The runbook does not request
+or grant any access; the operator's token must already have it. Without that
+visibility, the drift check cannot verify bypass policy, and it must not be reported as
+having done so.
+
 `apply-ruleset.sh` is idempotent: it updates the ruleset with the same name instead
-of creating a duplicate. `check-ruleset.sh` fails if the ruleset is missing, a rule
-is absent, or the required check names differ from the export.
+of creating a duplicate. It fails before any write if the lookup of existing rulesets
+errors or finds more than one match. It always sends `bypass_actors` explicitly.
+
+`check-ruleset.sh` is read-only (GET requests only). It fails if the ruleset is missing or
+ambiguous, if a lookup errors, if `enforcement` is not `active`, if a rule type in the
+export is absent, or if the required check names differ from the export. It then compares
+the live ruleset with the export on every field the export declares: `target`,
+`conditions`, `bypass_actors`, the number and types of rules, and every rule parameter
+except the required check list (compared by name). Server-only keys that the export does
+not declare are ignored, and arrays of scalars are compared order-insensitively. Last, it
+reads the effective rules on `main` to confirm the required checks are enforced there. The
+success line states what was checked. Expectations are read from the export, not
+hardcoded.
+
+## Check names and CI guard
+
+Required check names are the job names GitHub reports. The `Ruleset guard` job in
+`ci.yml` runs `scripts/check_required_checks.py`. For each required context it requires
+exactly one producing job that can run for pull requests into `main`:
+
+- the `pull_request` trigger has no `paths`/`paths-ignore` filter, its `branches` (if set)
+  includes `main`, its `branches-ignore` (if set) excludes `main`, and its `types` (if
+  set) includes `opened`, `synchronize` and `reopened`. Branch patterns are checked
+  against the supported subset below. Any pattern outside it fails the check with a
+  reason; none is approximated:
+  - literal characters `A-Z a-z 0-9 _ - . /`;
+  - `*`: zero or more characters, never `/`;
+  - `**`: zero or more characters including `/`, only when neither neighbour is `/`
+    (so `**` alone and `a**b` are accepted, but `**/main`, `main/**` and `docs/**/x` are
+    rejected, because GitHub's globstar beside `/` can match zero path segments);
+  - `?` and `+`: directly after a literal character, meaning zero or one, or one or more;
+  - rejected: brackets, escapes, grouping, `!` negation, and any other character.
+    The subset is limited on purpose. A legitimate future filter that needs a rejected form
+    makes the guard fail until the subset is extended and tested.
+- the job has no `if:`, and neither does any job in its transitive `needs:` chain;
+- every `needs:` job exists and is not part of a cycle;
+- the job name is literal or expands from a literal matrix. A computed matrix makes the
+  job unresolved, and it fails only if a required context depends on it.
+
+Jobs that are not required may use forms the check cannot expand, and duplicate names
+are rejected only when they affect a required context. A workflow rename therefore
+fails CI instead of leaving a merge blocked with no alarm. The same job runs shellcheck
+over `scripts/` and the offline regression tests in `scripts/tests/test_ruleset_scripts.py`
+(which use a mocked `gh`; they never reach GitHub).
+
+`Ruleset guard` is not a required check: adding a required context is a change to the
+ruleset export and must be made there. A scheduled live drift alarm is not wired; it
+can run `check-ruleset.sh` when a token with write access to the ruleset is available.
+Read-only access is not enough for the bypass comparison (see the token note under
+"Apply and verify").
+
+## Rollback
+
+The export change in #914 mirrors live values, so it changes nothing in GitHub by
+itself. To roll back the repository side, revert the pull request. To revert a live
+ruleset change made from this export, revert the export commit and run
+`apply-ruleset.sh` with owner approval.
+
+## Remaining work tracked in #914
+
+This pull request is part 1 of #914. It does not close the issue. #914 stays open for the
+items below, which are tracked there and are not covered by this change:
+
+- attestation hardening: pin verification to the signer workflow, source ref and source
+  digest; correct the tag-ref docs example; record the `read:packages` scope; correct the
+  docs SAN/issuer wording;
+- optionally validate the publish job via `workflow_dispatch` before relying on the first
+  main push;
+- the `zizmor --pedantic` finding on the Record-digest interpolation in `images.yml`, and
+  the optional env-indirection of `matrix.image` in that summary;
+- Dependabot or Renovate digest bumps for the pinned `node` base image;
+- the `required_linear_history` versus `merge` reconciliation (see the known
+  inconsistency above);
+- `cancel-in-progress: false` for main publishes, so push, attest and verify complete.
 
 ## The review requirement (open human gate)
 
