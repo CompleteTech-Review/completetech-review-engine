@@ -22,17 +22,17 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
         await Promise.all([fixture.up(), fixture.up()]);
         const original = await fixture.catalog();
         await pool.query(`INSERT INTO "${fixture.schema}".item VALUES (1)`);
-        await expect(fixture.down()).rejects.toThrow('contains data');
+        await expect(fixture.down(1)).rejects.toThrow('contains data');
         await pool.query(`DELETE FROM "${fixture.schema}".item`);
         write('0002_other.sql', 'CREATE TABLE other (id integer);');
         write('0002_other.down.sql', 'DROP TABLE other;');
-        await expect(fixture.down()).rejects.toThrow('pending migrations or drift');
+        await expect(fixture.down(1)).rejects.toThrow('pending migrations or drift');
         await fixture.up();
         write('0001_item.sql', 'CREATE TABLE item (id bigint PRIMARY KEY);');
-        await expect(fixture.down()).rejects.toThrow('pending migrations or drift');
+        await expect(fixture.down(1)).rejects.toThrow('pending migrations or drift');
         write('0001_item.sql', 'CREATE TABLE item (id integer PRIMARY KEY);');
         rmSync(join(directory, '0002_other.down.sql'));
-        await expect(fixture.down()).rejects.toThrow(/0002_other\.down\.sql/);
+        await expect(fixture.down(1)).rejects.toThrow(/0002_other\.down\.sql/);
         const history = await pool.query(
           `SELECT version FROM "${fixture.schema}".schema_migrations ORDER BY version`,
         );
@@ -41,6 +41,8 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
           '0002',
         ]);
         write('0002_other.down.sql', 'DROP TABLE other;');
+        await expect(fixture.down(0)).rejects.toThrow('invalid fixture rollback step count');
+        await expect(fixture.down(3)).rejects.toThrow('invalid fixture rollback step count');
         await fixture.down();
         await fixture.up();
         expect(await fixture.catalog()).not.toEqual(original);
@@ -108,11 +110,11 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       CREATE INDEX item_value_idx ON item(value);
       CREATE FUNCTION touch_item() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;
       CREATE TRIGGER item_touch BEFORE INSERT ON item FOR EACH ROW EXECUTE FUNCTION touch_item();
-      CREATE VIEW item_view AS SELECT id FROM item; CREATE SEQUENCE item_seq;`,
+      CREATE VIEW item_view AS SELECT id FROM item; CREATE SEQUENCE item_seq; CREATE TYPE pair AS (a integer);`,
     );
     write(
       '0001_objects.down.sql',
-      'DROP VIEW item_view; DROP SEQUENCE item_seq; DROP TABLE item; DROP FUNCTION touch_item();',
+      'DROP VIEW item_view; DROP SEQUENCE item_seq; DROP TABLE item; DROP FUNCTION touch_item(); DROP TYPE pair;',
     );
     try {
       await withMigrationFixture(pool, directory, async (fixture) => {
@@ -138,6 +140,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
           ],
           ['DROP VIEW item_view', 'CREATE VIEW item_view AS SELECT id FROM item'],
           ['DROP SEQUENCE item_seq', 'CREATE SEQUENCE item_seq'],
+          ['ALTER TYPE pair ADD ATTRIBUTE b text', 'ALTER TYPE pair DROP ATTRIBUTE b'],
         ];
         const client = await pool.connect();
         try {

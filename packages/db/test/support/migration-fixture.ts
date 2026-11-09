@@ -17,7 +17,7 @@ export async function withMigrationFixture<T>(
   use: (fixture: {
     schema: string;
     up: () => Promise<void>;
-    down: () => Promise<void>;
+    down: (steps?: number) => Promise<void>;
     catalog: () => Promise<string>;
   }) => Promise<T>,
 ): Promise<T> {
@@ -88,7 +88,7 @@ export async function withMigrationFixture<T>(
           const adapter = { connect: async () => borrowed } as unknown as Pool;
           await runMigrations(adapter, { directory, schema });
         }),
-      down: async () =>
+      down: async (steps) =>
         locked(async (client) => {
           const migrations = discoverMigrations(directory);
           const rows = await client.query<{ version: string; name: string; checksum: string }>(
@@ -107,6 +107,11 @@ export async function withMigrationFixture<T>(
             })
           )
             throw new MigrationError('fixture migration history has pending migrations or drift');
+          if (
+            steps !== undefined &&
+            (!Number.isInteger(steps) || steps < 1 || steps > migrations.length)
+          )
+            throw new MigrationError('invalid fixture rollback step count');
           const downs = migrations.map((migration) => ({
             migration,
             sql: readFileSync(
@@ -131,7 +136,7 @@ export async function withMigrationFixture<T>(
               if (result.rowCount !== 0)
                 throw new MigrationError(`fixture table ${table.name} contains data`);
             }
-            for (const { migration, sql } of downs.reverse()) {
+            for (const { migration, sql } of downs.reverse().slice(0, steps ?? downs.length)) {
               await client.query(sql);
               await client.query(`DELETE FROM "${schema}".schema_migrations WHERE version = $1`, [
                 migration.version,
@@ -161,7 +166,7 @@ export async function withMigrationFixture<T>(
             format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull::text || ':' || COALESCE(pg_get_expr(d.adbin, d.adrelid), '')
           FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
           JOIN pg_namespace n ON n.oid = c.relnamespace LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
-          WHERE n.nspname = $1 AND c.relname <> 'schema_migrations' AND a.attnum > 0 AND NOT a.attisdropped
+          WHERE n.nspname = $1 AND c.relkind NOT IN ('i','I') AND c.relname <> 'schema_migrations' AND a.attnum > 0 AND NOT a.attisdropped
           UNION ALL
           SELECT 'constraint', c.relname || '.' || x.conname, pg_get_constraintdef(x.oid, true)
           FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
