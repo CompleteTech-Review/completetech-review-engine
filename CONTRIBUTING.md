@@ -18,8 +18,8 @@ endings and Bash scripts.
 ## 2. Quickstart
 
 ```bash
-git clone git@github.com:CompleteTech-Review/completetech-review.git
-cd completetech-review
+git clone git@github.com:CompleteTech-Review/completetech-review-engine.git
+cd completetech-review-engine
 
 pnpm install
 cp .env.example .env
