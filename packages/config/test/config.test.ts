@@ -1,5 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, parseConfig, redactConfig } from '../src/index.js';
+import {
+  BILLING_MODES,
+  ConfigError,
+  parseBillingMode,
+  parseConfig,
+  redactConfig,
+} from '../src/index.js';
+
+describe('parseBillingMode', () => {
+  it('defaults to disabled when the value is unset or blank', () => {
+    expect(parseBillingMode(undefined)).toBe('disabled');
+    expect(parseBillingMode('')).toBe('disabled');
+  });
+
+  it('returns each supported mode unchanged', () => {
+    for (const mode of BILLING_MODES) {
+      expect(parseBillingMode(mode)).toBe(mode);
+    }
+    expect(BILLING_MODES).toEqual(['disabled', 'marketplace', 'stripe', 'invoice']);
+  });
+
+  it('rejects unrecognized values instead of ignoring them', () => {
+    for (const value of ['Disabled', ' disabled', 'DISABLED', 'stripe-live', 'off', 'true']) {
+      expect(() => parseBillingMode(value)).toThrow(ConfigError);
+    }
+  });
+
+  it('names the variable and the allowed values in the error', () => {
+    expect(() => parseBillingMode('bogus')).toThrow(
+      'Invalid configuration: BILLING_MODE must be one of disabled, marketplace, stripe, invoice',
+    );
+  });
+
+  it('agrees with parseConfig on the default and on rejection', () => {
+    expect(parseConfig({}).BILLING_MODE).toBe(parseBillingMode(undefined));
+    expect(parseConfig({ BILLING_MODE: '' }).BILLING_MODE).toBe(parseBillingMode(''));
+    expect(() => parseConfig({ BILLING_MODE: 'bogus' })).toThrow(ConfigError);
+  });
+});
 
 describe('parseConfig', () => {
   it('applies safe development defaults', () => {
