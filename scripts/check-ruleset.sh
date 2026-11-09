@@ -78,4 +78,39 @@ while IFS= read -r required; do
   echo "ok   $required"
 done <<<"$expected_rules"
 
-echo "ruleset $RULESET_NAME is active and matches the export."
+# The ruleset must apply to main: a ruleset that still exists with the right checks but
+# excludes main or targets another branch leaves main unprotected.
+if [ "$(jq -c '.target' <<<"$live")" != "$(jq -c '.target' "$RULESET")" ] ||
+  [ "$(jq -S -c '.conditions' <<<"$live")" != "$(jq -S -c '.conditions' "$RULESET")" ]; then
+  echo "FAIL: target or conditions differ from the export; the ruleset may not apply to main" >&2
+  echo "expected target: $(jq -c '.target' "$RULESET"); conditions: $(jq -S -c '.conditions' "$RULESET")" >&2
+  echo "actual   target: $(jq -c '.target' <<<"$live"); conditions: $(jq -S -c '.conditions' <<<"$live")" >&2
+  exit 1
+fi
+echo "ok   target and conditions match the export"
+
+# Effective rules on main must also carry the expected rule types and required checks.
+if ! effective="$(gh api "repos/$REPO/rules/branches/main")"; then
+  echo "FAIL: could not read effective rules on main for $REPO" >&2
+  exit 1
+fi
+effective_checks="$(
+  jq -r '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' <<<"$effective" |
+    sort -u
+)"
+effective_rules="$(jq -r '.[].type' <<<"$effective" | sort -u)"
+while IFS= read -r check; do
+  if ! grep -qxF "$check" <<<"$effective_checks"; then
+    echo "FAIL: required check '$check' is not enforced on main" >&2
+    exit 1
+  fi
+done <<<"$expected_checks"
+while IFS= read -r required; do
+  if ! grep -qx "$required" <<<"$effective_rules"; then
+    echo "FAIL: rule $required does not apply to main" >&2
+    exit 1
+  fi
+done <<<"$expected_rules"
+echo "ok   effective rules on main enforce the expected checks"
+
+echo "ruleset $RULESET_NAME is active, applies to main, and matches the export."

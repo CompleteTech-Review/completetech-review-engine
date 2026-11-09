@@ -63,6 +63,7 @@ FAKE_GH = textwrap.dedent(
       case "$endpoint" in
         repos/*/rulesets) base="$state/list" ;;
         repos/*/rulesets/*) base="$state/ruleset-${endpoint##*/}" ;;
+        repos/*/rules/branches/main) base="$state/branch-rules" ;;
         *) echo "fake gh: no fixture for $endpoint" >&2; exit 1 ;;
       esac
       if [ -e "$base.error" ]; then
@@ -110,6 +111,7 @@ class RulesetScriptTestCase(unittest.TestCase):
         # Default live state: exactly the export, plus the fields GitHub returns.
         self.set_live(self.live_from(load_export()))
         self.set_list([{"id": LIVE_ID, "name": "main-protection"}])
+        self.set_branch_rules(load_export()["rules"])
 
     # fixture helpers -----------------------------------------------------
     def live_from(self, export: dict) -> dict:
@@ -121,6 +123,9 @@ class RulesetScriptTestCase(unittest.TestCase):
 
     def set_live(self, live: dict, ruleset_id: int = LIVE_ID) -> None:
         (self.state / f"ruleset-{ruleset_id}.json").write_text(json.dumps(live), encoding="utf-8")
+
+    def set_branch_rules(self, rules: list[dict]) -> None:
+        (self.state / "branch-rules.json").write_text(json.dumps(rules), encoding="utf-8")
 
     def set_list(self, entries: list[dict]) -> None:
         (self.state / "list.json").write_text(json.dumps(entries), encoding="utf-8")
@@ -159,7 +164,7 @@ class CheckRulesetTests(RulesetScriptTestCase):
     def test_passes_when_live_matches_export(self) -> None:
         result = self.run_script(CHECK_SCRIPT)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("ruleset main-protection is active and matches the export.", result.stdout)
+        self.assertIn("ruleset main-protection is active, applies to main, and matches the export.", result.stdout)
         self.assertIn("ok   required_linear_history", result.stdout)
 
     def test_fails_when_enforcement_is_not_active(self) -> None:
@@ -215,6 +220,39 @@ class CheckRulesetTests(RulesetScriptTestCase):
         result = self.run_script(CHECK_SCRIPT)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("rule required_linear_history is not active", result.stderr)
+
+    def test_fails_when_ruleset_excludes_main(self) -> None:
+        # Enforcement, checks and rule types all still match, but main is excluded.
+        live = self.live_from(load_export())
+        live["conditions"] = {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": ["refs/heads/main"]}}
+        self.set_live(live)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("may not apply to main", result.stderr)
+
+    def test_fails_when_ruleset_targets_another_branch_type(self) -> None:
+        live = self.live_from(load_export())
+        live["target"] = "push"
+        self.set_live(live)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("may not apply to main", result.stderr)
+
+    def test_fails_when_effective_rules_on_main_lack_a_check(self) -> None:
+        rules = load_export()["rules"]
+        for rule in rules:
+            if rule["type"] == "required_status_checks":
+                rule["parameters"]["required_status_checks"] = rule["parameters"]["required_status_checks"][1:]
+        self.set_branch_rules(rules)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("is not enforced on main", result.stderr)
+
+    def test_fails_when_effective_rules_on_main_are_unreadable(self) -> None:
+        self.set_error("branch-rules")
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("could not read effective rules on main", result.stderr)
 
     def test_expected_checks_are_derived_from_the_export(self) -> None:
         # The export gains a required check the live ruleset does not have. The check
