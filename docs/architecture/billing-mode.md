@@ -46,8 +46,8 @@ any pricing decision. Those are separate work items.
 ## Failure behaviour
 
 - The web process does not validate `BILLING_MODE` at startup. It starts, reports ready
-  and serves pages. This differs from the API and worker, which validate at startup.
-  Whether the web app should fail at startup is an open scope question for review.
+  and serves pages. The API and worker validate at startup. Startup validation for the
+  web app is tracked in https://github.com/CompleteTech-Review/completetech-review-engine/issues/1032.
 - A value outside the four modes makes every page return HTTP 500 for that process. The
   response does not include the rejected value. The server log includes a `ConfigError`
   that names only the allowed values.
