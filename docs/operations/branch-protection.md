@@ -59,6 +59,15 @@ an owner decision and is tracked in #914, which stays open for the remaining ite
 Both scripts default to `CompleteTech-Review/completetech-review-engine`; override
 with `REPO=`.
 
+**Token visibility for the bypass comparison.** GitHub returns `bypass_actors` only to
+callers with write access to the ruleset. `check-ruleset.sh` is GET-only, but it needs a
+token that can read the ruleset's bypass actors to pass the bypass comparison. If the
+live response omits `bypass_actors`, or returns it as `null` or a non-array, the check
+fails and prints a message. It never assumes an empty list. The runbook does not request
+or grant any access; the operator's token must already have it. Without that
+visibility, the drift check cannot verify bypass policy, and it must not be reported as
+having done so.
+
 `apply-ruleset.sh` is idempotent: it updates the ruleset with the same name instead
 of creating a duplicate. It fails before any write if the lookup of existing rulesets
 errors or finds more than one match. It always sends `bypass_actors` explicitly.
@@ -82,7 +91,10 @@ exactly one producing job that can run for pull requests into `main`:
 
 - the `pull_request` trigger has no `paths`/`paths-ignore` filter, its `branches` (if set)
   includes `main`, its `branches-ignore` (if set) excludes `main`, and its `types` (if
-  set) includes `opened`, `synchronize` and `reopened`;
+  set) includes `opened`, `synchronize` and `reopened`. Branch patterns follow GitHub's
+  filter syntax for `*`, `**`, `?` and `+` (`?` and `+` apply to the preceding literal
+  character). Brackets, escapes, grouping and `!` negation are not modelled, so a
+  pattern that uses them fails the check instead of being approximated;
 - the job has no `if:`, and neither does any job in its transitive `needs:` chain;
 - every `needs:` job exists and is not part of a cycle;
 - the job name is literal or expands from a literal matrix. A computed matrix makes the
@@ -96,7 +108,9 @@ over `scripts/` and the offline regression tests in `scripts/tests/test_ruleset_
 
 `Ruleset guard` is not a required check: adding a required context is a change to the
 ruleset export and must be made there. A scheduled live drift alarm is not wired; it
-can run `check-ruleset.sh` when a token with ruleset read access is available.
+can run `check-ruleset.sh` when a token with write access to the ruleset is available.
+Read-only access is not enough for the bypass comparison (see the token note under
+"Apply and verify").
 
 ## Rollback
 

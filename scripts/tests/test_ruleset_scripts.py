@@ -272,6 +272,59 @@ class CheckRulesetTests(RulesetScriptTestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("bypass_actors: export [] live", result.stderr)
 
+    # Live bypass_actors must be an array. GitHub omits or nulls it for callers without
+    # write access, so an absent, null or malformed value must fail, never read as [].
+    def test_fails_when_live_bypass_actors_is_absent(self) -> None:
+        live = self.live_from(load_export())
+        del live["bypass_actors"]
+        self.set_live(live)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no bypass_actors array", result.stderr)
+        self.assertIn('"<absent>"', result.stderr)
+        self.assertNotIn("matches the export", result.stdout)
+
+    def test_fails_when_live_bypass_actors_is_null(self) -> None:
+        live = self.live_from(load_export())
+        live["bypass_actors"] = None
+        self.set_live(live)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no bypass_actors array", result.stderr)
+        self.assertIn("null", result.stderr)
+
+    def test_fails_when_live_bypass_actors_is_malformed(self) -> None:
+        for malformed in ("none", {"actor_id": 5}, 0):
+            with self.subTest(value=malformed):
+                live = self.live_from(load_export())
+                live["bypass_actors"] = malformed
+                self.set_live(live)
+                result = self.run_script(CHECK_SCRIPT)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("no bypass_actors array", result.stderr)
+
+    def test_passes_with_explicit_empty_live_bypass_actors(self) -> None:
+        live = self.live_from(load_export())
+        live["bypass_actors"] = []
+        self.set_live(live)
+        result = self.run_script(CHECK_SCRIPT)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_export_without_bypass_key_defaults_to_empty_and_still_compares_live(self) -> None:
+        export = load_export()
+        del export["bypass_actors"]
+        export_path = self.write_export(export)
+        # Live [] matches the defaulted expectation.
+        result = self.run_script(CHECK_SCRIPT, str(export_path))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # A live bypass actor still fails against the defaulted expectation.
+        live = self.live_from(load_export())
+        live["bypass_actors"] = [{"actor_id": 5, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}]
+        self.set_live(live)
+        result = self.run_script(CHECK_SCRIPT, str(export_path))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("bypass_actors: export [] live", result.stderr)
+
     def test_fails_when_unattributed_changes_flag_flips(self) -> None:
         self.mutate_live_rule("pull_request", "require_extra_approval_for_unattributed_changes", False)
         result = self.run_script(CHECK_SCRIPT)
@@ -680,6 +733,80 @@ class RequiredChecksTests(unittest.TestCase):
             with self.subTest(form=label):
                 with self.assertRaises(check_required_checks.CheckError):
                     check_required_checks.job_check_names("x", job)
+
+    # GitHub filter-pattern semantics (+ and ? are not glob characters).
+    def test_branches_pattern_mai_question_does_not_include_main(self) -> None:
+        # mai? matches "ma" or "mai", never "main".
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches: ['mai?']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("branches filter does not include 'main'", err)
+
+    def test_branches_ignore_main_plus_excludes_main(self) -> None:
+        # main+ matches "main" and "mainn", so it excludes main.
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches-ignore: ['main+']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("branches-ignore excludes 'main'", err)
+
+    def test_branches_ignore_mai_question_does_not_exclude_main(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches-ignore: ['mai?']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+
+    def test_branches_question_within_name_includes_main(self) -> None:
+        # ma?in matches "min" and "main"; main is included.
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches: ['ma?in']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+
+    def test_branches_with_unsupported_bracket_syntax_fails_for_unsupported_reason(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches: ['[m]ain']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("uses unsupported character '['", err)
+
+    def test_branches_ignore_negated_pattern_fails_for_negation_reason(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches-ignore: ['!main']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("negated branch pattern '!main' is not supported", err)
+
+    def test_branches_with_wildcards_and_literal_main_passes(self) -> None:
+        for patterns in ("[main, 'release/**']", "['*']", "['**']", "['ma*']", "[main]"):
+            with self.subTest(patterns=patterns):
+                self.setUp()
+                self.edit_workflow("ci.yml", "  pull_request:\n  push:", f"  pull_request:\n    branches: {patterns}\n  push:")
+                code, _, err = self.run_check()
+                self.assertEqual(code, 0, err)
+
+    def test_branch_pattern_regex_models_github_semantics(self) -> None:
+        cases = [
+            ("main", "main", True),
+            ("mai?", "ma", True),
+            ("mai?", "mai", True),
+            ("mai?", "main", False),
+            ("main+", "main", True),
+            ("main+", "mainn", True),
+            ("main+", "mai", False),
+            ("ma?in", "min", True),
+            ("ma?in", "main", True),
+            ("*", "main", True),
+            ("*", "release/1", False),
+            ("**", "release/1", True),
+            ("release/*", "release/1", True),
+            ("release/*", "release/1/2", False),
+        ]
+        for pattern, branch, expected in cases:
+            with self.subTest(pattern=pattern, branch=branch):
+                regex = check_required_checks.branch_pattern_regex(pattern)
+                self.assertEqual(regex.fullmatch(branch) is not None, expected)
+
+    def test_branch_pattern_regex_rejects_unmodelled_syntax(self) -> None:
+        for pattern in ("?main", "**?", "main??", "ma\\in", "[m]ain", "!main", "ma(in)", ""):
+            with self.subTest(pattern=pattern):
+                with self.assertRaises(check_required_checks.CheckError):
+                    check_required_checks.branch_pattern_regex(pattern)
 
     def test_pull_request_filter_problems_accepts_bare_and_main_filters(self) -> None:
         check = check_required_checks.pull_request_filter_problems

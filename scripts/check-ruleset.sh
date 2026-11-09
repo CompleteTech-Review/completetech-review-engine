@@ -50,6 +50,18 @@ if ! live="$(gh api "repos/$REPO/rulesets/$ruleset_id")"; then
 fi
 
 enforcement="$(jq -r '.enforcement' <<<"$live")"
+
+# The live response must carry bypass_actors as an array. GitHub omits or nulls it for a
+# caller without write access to the ruleset; that must fail, never read as "no bypass".
+# The export side may default to [] when the export omits the key (see drift below).
+if ! jq -e 'has("rules") and (.rules | type) == "array" and has("bypass_actors") and (.bypass_actors | type) == "array"' \
+  <<<"$live" >/dev/null; then
+  echo "FAIL: live ruleset response has no bypass_actors array (or no rules array); it is not assumed to be empty" >&2
+  echo "      got: $(jq -c '{rules_type: (.rules | type), bypass_actors: (if has("bypass_actors") then .bypass_actors else "<absent>" end)}' <<<"$live")" >&2
+  echo "      GitHub returns bypass_actors only to callers with write access to the ruleset;" >&2
+  echo "      run this check with a token that has that access." >&2
+  exit 1
+fi
 echo "ruleset: $ruleset_id $enforcement"
 if [ "$enforcement" != "active" ]; then
   echo "FAIL: enforcement is '$enforcement', expected 'active'" >&2
@@ -107,8 +119,8 @@ drift="$(
         (if $e.target != .target then "target: export \($e.target) live \(.target)" else empty end),
         (if ($e.conditions | canon | tojson) != (.conditions | canon | tojson)
           then "conditions: export \($e.conditions | canon | tojson) live \(.conditions | canon | tojson)" else empty end),
-        (if (($e.bypass_actors // []) | canon | tojson) != ((.bypass_actors // []) | canon | tojson)
-          then "bypass_actors: export \(($e.bypass_actors // []) | canon | tojson) live \((.bypass_actors // []) | canon | tojson)" else empty end),
+        (if (($e.bypass_actors // []) | canon | tojson) != (.bypass_actors | canon | tojson)
+          then "bypass_actors: export \(($e.bypass_actors // []) | canon | tojson) live \(.bypass_actors | canon | tojson)" else empty end),
         (if ([$e.rules[].type] | sort) != ([.rules[].type] | sort)
           then "rule types: export \([$e.rules[].type] | sort | join(",")) live \([.rules[].type] | sort | join(","))" else empty end),
         ( $e.rules[] as $er

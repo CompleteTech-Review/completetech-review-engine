@@ -19,7 +19,6 @@ required context is missing.
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import itertools
 import json
 import re
@@ -157,13 +156,55 @@ def _lookup(values: dict, match: re.Match) -> str:
     return values[match.group(1)]
 
 
+# GitHub workflow filter-pattern semantics, modelled exactly for the subset accepted here:
+#   *   zero or more characters, never "/"
+#   **  zero or more characters, including "/"
+#   ?   zero or one of the preceding literal character
+#   +   one or more of the preceding literal character
+# Brackets, escapes, grouping and negation are rejected, not approximated, so a pattern
+# this check cannot model exactly fails closed instead of guessing.
+_LITERAL_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./")
+
+
+def branch_pattern_regex(pattern: object) -> re.Pattern:
+    """Compile one GitHub branch filter pattern, or raise CheckError if it is unsupported."""
+    if not isinstance(pattern, str) or not pattern:
+        raise CheckError(f"branch pattern {pattern!r} is empty or not a string")
+    if pattern.startswith("!"):
+        raise CheckError(f"negated branch pattern {pattern!r} is not supported by this check")
+    atoms: list[tuple[str, str]] = []  # (kind, regex); kind is literal, quantified or wild
+    i = 0
+    while i < len(pattern):
+        char = pattern[i]
+        if char == "*":
+            if pattern[i + 1 : i + 2] == "*":
+                atoms.append(("wild", ".*"))
+                i += 2
+            else:
+                atoms.append(("wild", "[^/]*"))
+                i += 1
+            continue
+        if char in "?+":
+            if not atoms or atoms[-1][0] != "literal":
+                raise CheckError(
+                    f"quantifier {char!r} in branch pattern {pattern!r} must follow a literal character"
+                )
+            _, previous = atoms.pop()
+            atoms.append(("quantified", f"(?:{previous}){'?' if char == '?' else '+'}"))
+            i += 1
+            continue
+        if char in _LITERAL_CHARS:
+            atoms.append(("literal", re.escape(char)))
+            i += 1
+            continue
+        raise CheckError(f"branch pattern {pattern!r} uses unsupported character {char!r}")
+    return re.compile("".join(regex for _, regex in atoms))
+
+
 def _branch_matches(patterns: list[str], branch: str) -> bool:
-    for pattern in patterns:
-        if pattern.startswith("!"):
-            raise CheckError("negated branch patterns are not supported by this check")
-        if fnmatch.fnmatchcase(branch, pattern):
-            return True
-    return False
+    # Compile every pattern first so an unsupported one is reported even after a match.
+    compiled = [branch_pattern_regex(pattern) for pattern in patterns]
+    return any(regex.fullmatch(branch) is not None for regex in compiled)
 
 
 def pull_request_filter_problems(pr_filter: object) -> list[str]:
