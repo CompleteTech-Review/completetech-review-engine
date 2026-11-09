@@ -2,7 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
-import { discoverMigrations, MigrationError, runMigrations } from '../../src/migrations.js';
+import {
+  discoverMigrations,
+  MigrationError,
+  MIGRATION_LOCK,
+  runMigrations,
+} from '../../src/migrations.js';
 
 // This helper belongs to tests, not the production migration API. Its target is
 // created here and never supplied by the caller. SQL files are trusted test input.
@@ -22,14 +27,14 @@ export async function withMigrationFixture<T>(
     const client = await pool.connect();
     let acquired = false;
     try {
-      await client.query('SELECT pg_advisory_lock($1::bigint)', [8_675_309]);
+      await client.query('SELECT pg_advisory_lock($1::bigint)', [MIGRATION_LOCK]);
       acquired = true;
       await client.query(`SET search_path TO "${schema}", public`);
       return await fn(client);
     } finally {
       try {
         await client.query('RESET search_path');
-        if (acquired) await client.query('SELECT pg_advisory_unlock($1::bigint)', [8_675_309]);
+        if (acquired) await client.query('SELECT pg_advisory_unlock($1::bigint)', [MIGRATION_LOCK]);
         client.release();
       } catch {
         // Discard a connection whose session could not be reset or unlocked.
@@ -41,6 +46,21 @@ export async function withMigrationFixture<T>(
     return await use({
       schema,
       up: async () => {
+        // Extensions are database-wide and must already exist outside the fixture.
+        for (const migration of discoverMigrations(directory)) {
+          for (const match of migration.sql.matchAll(
+            /\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-zA-Z0-9_]+)"?/gi,
+          )) {
+            const extension = await pool.query<{ safe: boolean }>(
+              `SELECT EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = $1 AND n.nspname <> $2) AS safe`,
+              [match[1], schema],
+            );
+            if (!extension.rows[0]?.safe)
+              throw new MigrationError(
+                `extension ${match[1]} must already exist outside the fixture`,
+              );
+          }
+        }
         await runMigrations(pool, { directory, schema });
       },
       down: async () =>
@@ -77,6 +97,8 @@ export async function withMigrationFixture<T>(
           );
           await client.query('BEGIN');
           try {
+            await client.query(`SET LOCAL search_path TO "${schema}", pg_catalog`);
+            await client.query('SET LOCAL row_security = off');
             for (const table of tables.rows) {
               const name = `"${table.name.replaceAll('"', '""')}"`;
               await client.query(`LOCK TABLE "${schema}".${name} IN ACCESS EXCLUSIVE MODE`);
@@ -98,6 +120,11 @@ export async function withMigrationFixture<T>(
         }),
       catalog: async () =>
         locked(async (client) => {
+          const extensions = await client.query(
+            'SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE n.nspname = $1',
+            [schema],
+          );
+          if (extensions.rowCount) throw new MigrationError('fixture owns an extension');
           const result = await client.query<{ kind: string; name: string; definition: string }>(
             `
           SELECT 'relation' AS kind, c.relname AS name,
@@ -121,7 +148,8 @@ export async function withMigrationFixture<T>(
           WHERE n.nspname = $1 AND t.relname <> 'schema_migrations'
           UNION ALL
           SELECT 'function', p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', pg_get_functiondef(p.oid)
-          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1
+          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.prokind <> 'a'
+            AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
           UNION ALL
           SELECT 'trigger', c.relname || '.' || t.tgname, pg_get_triggerdef(t.oid, true)
           FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -133,6 +161,21 @@ export async function withMigrationFixture<T>(
         }),
     });
   } finally {
-    await pool.query(`DROP SCHEMA "${schema}" CASCADE`);
+    const owned = await pool.query<{ name: string }>(
+      'SELECT extname AS name FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE n.nspname = $1',
+      [schema],
+    );
+    await cleanupFixture(pool, schema, owned.rows[0]?.name);
   }
+}
+
+async function cleanupFixture(
+  pool: Pool,
+  schema: string,
+  extension: string | undefined,
+): Promise<void> {
+  if (extension !== undefined) {
+    throw new MigrationError(`fixture owns extension ${extension}; refusing cleanup`);
+  }
+  await pool.query(`DROP SCHEMA "${schema}" CASCADE`);
 }

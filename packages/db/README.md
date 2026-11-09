@@ -121,6 +121,12 @@ migration history and normalize the generated schema name. The comparison covers
 relations, columns, constraints, indexes, functions and triggers; additional catalog
 object kinds need explicit coverage before using a snapshot as a complete drift gate.
 Down SQL is trusted test input and must not alter shared or database-wide objects.
+Down statements use the fixture schema and `pg_catalog` as their search path, and
+row-security filtering is disabled for the empty-table probes. Required extensions
+must already exist outside the fixture schema before applying migrations. Extension
+functions are omitted from catalog snapshots; fixture teardown refuses to drop a
+schema that owns an extension. Extension SQL and other migration SQL remain trusted
+input, not a sandbox.
 
 This is infrastructure for CI fixtures, not a production rollback command. The
 existing migrations do not yet have down files or a committed catalog baseline, so
