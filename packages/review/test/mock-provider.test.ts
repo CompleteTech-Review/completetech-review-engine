@@ -130,6 +130,19 @@ describe('MockProviderAdapter invocation', () => {
     expect(JSON.stringify(error)).not.toContain(secret);
   });
 
+  it('accepts an object schema parsed before invocation', async () => {
+    const schema = z.object({ value: z.string() });
+    schema.parse({ value: 'x' });
+    const provider = adapter({
+      outcome: 'success',
+      text: '{"value":"x"}',
+      usage: { inputTokens: 1, outputTokens: 1 },
+    });
+    await expect(
+      provider.invoke({ ...request, structuredOutput: { name: 'value', schema } }),
+    ).resolves.toMatchObject({ output: { value: 'x' } });
+  });
+
   it('rejects unsupported schema before consulting the fixture', async () => {
     const respond = vi.fn(() => {
       throw new Error('fixture should not run');

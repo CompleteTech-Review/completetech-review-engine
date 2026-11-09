@@ -386,6 +386,67 @@ describe('structured output parsing', () => {
     ).toBe('output_invalid');
   });
 
+  it('accepts object shapes materialized by ordinary Zod use', async () => {
+    const parsed = z.object({ value: z.string() });
+    parsed.parse({ value: 'x' });
+    const inspected = z.object({ value: z.string() });
+    void inspected.shape;
+    const converted = z.object({ value: z.string() });
+    z.toJSONSchema(converted);
+    const inner = z.object({ value: z.string() });
+    inner.parse({ value: 'x' });
+    const nested = z.object({ first: inner, second: inner });
+    for (const schema of [parsed, inspected, converted]) {
+      await expect(parseStructuredOutput(PROVIDER, schema, '{"value":"x"}')).resolves.toEqual({
+        value: 'x',
+      });
+      expect(await rejectionKind(parseStructuredOutput(PROVIDER, schema, '{"value":1}'))).toBe(
+        'output_invalid',
+      );
+    }
+    await expect(
+      parseStructuredOutput(PROVIDER, nested, '{"first":{"value":"x"},"second":{"value":"y"}}'),
+    ).resolves.toEqual({ first: { value: 'x' }, second: { value: 'y' } });
+  });
+
+  it('accepts an owned schema after JSON Schema conversion', async () => {
+    const schema = z.object({ value: z.string() });
+    const compiled = validateProviderRequest(
+      PROVIDER,
+      FULL,
+      {
+        model: 'm',
+        messages: [{ role: 'user', content: 'x' }],
+        structuredOutput: { name: 'value', schema },
+      },
+      'invoke',
+    );
+    expect(compiled).toBeDefined();
+    if (!compiled) throw new Error('missing compiled schema');
+    z.toJSONSchema(compiled);
+    await expect(parseStructuredOutput(PROVIDER, compiled, '{"value":"x"}')).resolves.toEqual({
+      value: 'x',
+    });
+  });
+
+  it('accepts declarative object helpers with empty checks', async () => {
+    const base = z.object({ value: z.string(), flag: z.boolean() });
+    const cases = [
+      [base.pick({ value: true }), '{"value":"x"}', { value: 'x' }],
+      [base.omit({ flag: true }), '{"value":"x"}', { value: 'x' }],
+      [base.partial(), '{}', {}],
+      [base.partial().required(), '{"value":"x","flag":true}', { value: 'x', flag: true }],
+    ] as const;
+    for (const [schema, text, expected] of cases) {
+      await expect(parseStructuredOutput<unknown>(PROVIDER, schema, text)).resolves.toEqual(
+        expected,
+      );
+    }
+    expect(
+      await rejectionKind(parseStructuredOutput(PROVIDER, base.partial().required(), '{}')),
+    ).toBe('output_invalid');
+  });
+
   it('rejects excessive schema depth and checks', async () => {
     let schema: z.ZodType = z.string();
     for (let i = 0; i < 34; i++) schema = schema.optional();

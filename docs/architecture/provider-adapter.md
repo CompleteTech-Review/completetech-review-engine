@@ -83,7 +83,7 @@ call and before the mock's `respond` hook. A rejected request fails with
 the request did not ask for structured output.
 
 Supported declarations are plain strings, numbers, booleans, null, scalar literals,
-string enums, arrays, objects, optional and nullable wrappers. Objects strip unknown
+string enums, arrays, objects, optional, nullable and nonoptional wrappers. Objects strip unknown
 keys. Checks (including built-in bounds), refinements, transforms, coercion, defaults,
 lazy schemas, unions, and other forms are rejected with `invalid_request` before the
 fixture or vendor is consulted. Object shape properties must be data properties.

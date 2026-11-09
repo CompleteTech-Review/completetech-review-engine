@@ -353,7 +353,7 @@ function compileStructuredSchema<T>(
       if (typeof type !== 'string') throw 0;
       const keys: Record<string, string[]> = {
         string: [],
-        number: ['checks'],
+        number: [],
         boolean: [],
         null: [],
         literal: ['values'],
@@ -362,18 +362,21 @@ function compileStructuredSchema<T>(
         object: ['shape'],
         optional: ['innerType'],
         nullable: ['innerType'],
+        nonoptional: ['innerType'],
       };
       const allowed = keys[type];
       if (
         !allowed ||
         Reflect.ownKeys(def as object).some(
-          (key) => typeof key !== 'string' || (key !== 'type' && !allowed.includes(key)),
+          (key) =>
+            typeof key !== 'string' ||
+            (key !== 'type' && key !== 'checks' && !allowed.includes(key)),
         )
       )
         throw 0;
-      if (type === 'number' && Object.hasOwn(def as object, 'checks')) {
+      if (Object.hasOwn(def as object, 'checks')) {
         const checks = data(def, 'checks');
-        if (!Array.isArray(checks) || checks.length !== 0) throw 0;
+        if (!Array.isArray(checks) || data(checks, 'length') !== 0) throw 0;
       }
       switch (type) {
         case 'string':
@@ -412,11 +415,20 @@ function compileStructuredSchema<T>(
           return compile(data(def, 'innerType'), depth + 1).optional();
         case 'nullable':
           return compile(data(def, 'innerType'), depth + 1).nullable();
+        case 'nonoptional':
+          return compile(data(def, 'innerType'), depth + 1).nonoptional();
         case 'object': {
           const shapeDescriptor = Object.getOwnPropertyDescriptor(def as object, 'shape');
-          if (!shapeDescriptor?.get || shapeDescriptor.set) throw 0;
-          const shape = data(shapeDescriptor.get, 'raw');
+          if (!shapeDescriptor) throw 0;
+          const shape: unknown =
+            'value' in shapeDescriptor
+              ? shapeDescriptor.value
+              : shapeDescriptor.get && !shapeDescriptor.set
+                ? data(shapeDescriptor.get, 'raw')
+                : undefined;
           if (typeof shape !== 'object' || shape === null) throw 0;
+          const prototype = Object.getPrototypeOf(shape) as unknown;
+          if (prototype !== Object.prototype && prototype !== null) throw 0;
           const result: Record<string, z.ZodType> = Object.create(null) as Record<
             string,
             z.ZodType
