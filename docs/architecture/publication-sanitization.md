@@ -44,9 +44,10 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   scan removes multiline HTML block tags, comments, declarations, processing instructions
   and CDATA with markers. Unfinished tags recover only at a delimiter inside the still-open
   quoted value, or are removed through the end of the block; surrounding evidence is retained
-  where possible. In inline prose, recognizable unfinished `img`, `iframe`, processing
-  instruction and CDATA constructs are removed across adjacent text and line breaks; code
-  tokens and ordinary comparisons remain separate. Parsed prose link destinations are removed even when
+  where possible. In inline prose, unfinished tags and processing instructions with
+  attribute assignments, external declarations, and CDATA are removed across text,
+  line breaks and emphasis. Bare mentions and code tokens remain separate; ordinary prose
+  after an attribute run is retained where possible. Parsed prose link destinations are removed even when
   adjacent to text; use code spans or fences for code that resembles a link.
 - Neutralizes mentions, email-like GFM references, GitHub issue and commit shorthand,
   and policy separator text. Numeric agent-version display remains readable.

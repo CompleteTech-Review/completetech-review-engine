@@ -246,11 +246,54 @@ describe('published text sanitizer', () => {
       '<iframe src="//evil.example/path"',
       '<?pi href="//evil.example/path"',
       '<![CDATA[//evil.example/path',
+      '<IMG\nSRC="//evil.example/path"',
+      '<IfRaMe\nSrC="//evil.example/path"',
+      '<img alt="**description**"\nsrc="//evil.example/path"',
+      '<iframe title="*description*"\nsrc="//evil.example/path"',
+      '<img alt=x *src="//evil.example/path"*',
+      '<video src="//evil.example/path"',
+      '<embed src="//evil.example/path"',
+      '<object data="//evil.example/path"',
+      '<source srcset="//evil.example/path"',
+      '<a href="//evil.example/path"',
+      '<link href="//evil.example/path"',
+      '<input type=image src="//evil.example/path"',
+      '<image href="//evil.example/path"',
+      '<!DOCTYPE html SYSTEM "//evil.example/path"',
     ]) {
       expect(sanitizePublishedText('Path ' + suffix)).toBe('Path \\[html removed\\]');
       expect(sanitizePublishedText('src/' + suffix)).toBe('src/\\[html removed\\]');
     }
     expect(sanitizePublishedText('a <b and `x <img src=y`')).toBe('a &lt;b and x &lt;img src=y');
+    expect(sanitizePublishedText('Path <svg><image href="//evil.example/path"')).toBe(
+      'Path \\[html removed\\]\\[html removed\\]',
+    );
+    expect(sanitizePublishedText('Path <img\nsrc=x is left.\nImportant tail.')).toBe(
+      'Path \\[html removed\\] is left.\nImportant tail.',
+    );
+    for (const prose of [
+      'Replace <img with <Image from next/image to optimize loading.\nThe fix also adds alt text.',
+      'The <iframe element here is unsandboxed\nso scripts can run; add sandbox.',
+      'The file must start with <?php\ndeclare(strict_types=1); is missing.',
+      'Is the result <? The second line explains the real impact.',
+    ]) {
+      const out = sanitizePublishedText(prose);
+      expect(out).toContain(
+        prose.includes('<img') ? '&lt;img' : prose.includes('<iframe') ? '&lt;iframe' : '&lt;?',
+      );
+      expect(out).toContain(
+        prose.includes('alt text')
+          ? 'alt text'
+          : prose.includes('sandbox.')
+            ? 'add sandbox.'
+            : prose.includes('declare')
+              ? 'is missing.'
+              : 'real impact.',
+      );
+    }
+    expect(
+      sanitizePublishedText('Use `<img>` here; then <img\nsrc=x is left.\nImportant tail.'),
+    ).toContain('Important tail.');
   });
 
   it('marks only real nesting overflow', () => {

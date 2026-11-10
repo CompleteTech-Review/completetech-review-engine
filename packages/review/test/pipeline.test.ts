@@ -764,8 +764,17 @@ describe('publisher dry run', () => {
       'Path <iframe src="//evil.example/frame"',
       'Path <?pi href="//evil.example/pi"',
       'Path <![CDATA[//evil.example/data',
-      '<div>\n<iframe title="x>y"\nsrc="//evil.example/closed"',
+      'The file starts with <?php. Final evidence follows.',
       "<div>\n<img alt='>' src=\"//evil.example/open\" title='unfinished\n</div>",
+      'Path <IMG\nSRC="//evil.example/upper"',
+      'Path <IfRaMe title="*description*"\nSrC="//evil.example/mixed"',
+      'Path <img alt="**description**"\nsrc="//evil.example/strong"',
+      'Path <video src="//evil.example/video"',
+      'Path <embed src="//evil.example/embed"',
+      'Path <a href="//evil.example/link"',
+      'Path <!DOCTYPE html SYSTEM "//evil.example/doctype"',
+      'Replace <img with an Image. Important evidence follows.',
+      'The <iframe element is unsandboxed. More evidence follows.',
     ];
     for (const maxInlineComments of [0, 10]) {
       const base = await runMockReview(
@@ -790,6 +799,9 @@ describe('publisher dry run', () => {
       expect(text).toContain('Path');
       expect(text).toContain('src/');
       expect(text).toContain('html removed');
+      expect(text).toContain('Important evidence follows.');
+      expect(text).toContain('More evidence follows.');
+      expect(text).toContain('Final evidence follows.');
       expect(payload.summary.findings).toEqual({
         total: 15,
         inline: maxInlineComments,

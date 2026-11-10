@@ -354,6 +354,53 @@ function removeBlockHtml(input: string): string {
   return result;
 }
 
+// Inspect prose without formatting delimiters, but keep their original positions
+// so removal can span emphasis while unrelated text retains its formatting.
+function removeInlineUnfinished(plain: string, raw: string, positions: number[]): string {
+  const opener = /<(?:[a-z][\w:-]*|\?[a-z][\w:-]*|![a-z][\w:-]*|!\[CDATA\[)/gi;
+  let output = '';
+  let consumed = 0;
+  let match: RegExpExecArray | null;
+  while ((match = opener.exec(plain))) {
+    const start = match.index;
+    let end = opener.lastIndex;
+    let recognized = false;
+    if (/^<!\[CDATA\[$/i.test(match[0])) {
+      end = plain.length;
+      recognized = true;
+    } else if (/^<![a-z]/i.test(match[0])) {
+      const declaration = /^\s+[a-z][\w:-]*\s+(?:SYSTEM|PUBLIC)\s+["']/i.exec(plain.slice(end));
+      if (declaration) {
+        const quote = declaration[0].at(-1)!;
+        const close = plain.indexOf(quote, end + declaration[0].length);
+        end = close < 0 ? plain.length : close + 1;
+        recognized = true;
+      }
+    } else {
+      while (end < plain.length) {
+        const attribute = /^\s+[a-z_:][\w:.-]*\s*=\s*/i.exec(plain.slice(end));
+        if (!attribute) break;
+        recognized = true;
+        end += attribute[0].length;
+        const quote = plain.charAt(end);
+        if (quote === '"' || quote === "'") {
+          const close = plain.indexOf(quote, end + 1);
+          end = close < 0 ? plain.length : close + 1;
+        } else {
+          while (end < plain.length && !/\s/.test(plain.charAt(end))) end++;
+        }
+      }
+    }
+    if (!recognized) continue;
+    const rawStart = positions[start]!;
+    const rawEnd = end < plain.length ? positions[end]! : raw.length;
+    output += raw.slice(consumed, rawStart) + '[html removed]';
+    consumed = rawEnd;
+    opener.lastIndex = end;
+  }
+  return output + raw.slice(consumed);
+}
+
 // Plain text bypasses the parser, preserving long Unicode while bounding parser work.
 // Complex oversized markup is explicitly omitted rather than parsed without a bound.
 function removeMarkup(input: string): string {
@@ -392,21 +439,24 @@ function removeMarkup(input: string): string {
             output.push(token.content);
           else output.push('[html removed]');
         } else if (token.type === 'text') {
-          // Join adjacent prose and line breaks so an unfinished image cannot
-          // leave its attributes behind in a later text token. Code stays separate.
-          let prose = token.content;
+          let prose = '';
+          let plain = '';
+          const positions: number[] = [];
+          const appendText = (value: string): void => {
+            for (let j = 0; j < value.length; j++) positions.push(prose.length + j);
+            prose += value;
+            plain += value;
+          };
+          appendText(token.content);
           while (i + 1 < block.children.length) {
             const next = block.children[i + 1]!;
-            if (next.type === 'text') prose += next.content;
-            else if (next.type === 'softbreak' || next.type === 'hardbreak') prose += '\n';
+            if (next.type === 'text') appendText(next.content);
+            else if (next.type === 'softbreak' || next.type === 'hardbreak') appendText('\n');
+            else if (/^(?:em|strong|s)_(?:open|close)$/.test(next.type)) prose += next.markup;
             else break;
             i++;
           }
-          const unfinished = /<(?:img|iframe)\b|<\?|<!\[CDATA\[/i.exec(prose);
-          if (unfinished) {
-            prose =
-              prose.slice(0, unfinished.index) + removeBlockHtml(prose.slice(unfinished.index));
-          }
+          prose = removeInlineUnfinished(plain, prose, positions);
           output.push(
             prose.replace(
               /(!?)\[([^\]\n]*)\]\(\s*(?:[a-z][a-z0-9+.-]{0,63}:|\/\/)[^\n)]*(?:\)|$)/gi,
