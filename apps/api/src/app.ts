@@ -99,7 +99,18 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     documentation: 'https://github.com/CompleteTech-Review/completetech-review',
   }));
 
-  registerWebhookIngress(app);
+  registerWebhookIngress(app, {
+    secrets: {
+      review: {
+        current: options.config.GITHUB_WEBHOOK_SECRET,
+        previous: options.config.GITHUB_WEBHOOK_SECRET_PREVIOUS,
+      },
+      planner: {
+        current: options.config.GITHUB_PLANNER_WEBHOOK_SECRET,
+        previous: options.config.GITHUB_PLANNER_WEBHOOK_SECRET_PREVIOUS,
+      },
+    },
+  });
 
   app.setNotFoundHandler(async (request, reply) => {
     await reply.status(404).send({
