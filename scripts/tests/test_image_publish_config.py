@@ -370,18 +370,39 @@ class VerificationRunbookTests(unittest.TestCase):
                 self.assertIn(pin, self.images_doc)
         self.assertIn("not managed by Dependabot", self.images_doc)
 
-    def test_remaining_914_list_includes_live_evidence_and_the_guard_limitation(self) -> None:
-        section = self.branch_doc.split("## Remaining work tracked in #914", 1)[1].split("\n## ", 1)[0]
-        for item in (
-            "first post-merge",
-            "Dependabot",
-            "digest-only",
-            "triple-star",
-            "required_linear_history",
-            "drift alarm",
+    def test_completion_record_links_the_observed_live_evidence(self) -> None:
+        section = self.branch_doc.split("## Completion record for #914", 1)[1].split("\n## ", 1)[0]
+        required, _, optional = section.partition("Optional, not part of #914 completion")
+        self.assertTrue(required and optional, "required and optional parts must both exist")
+        for link in (
+            "actions/runs/42725244176)",
+            "actions/runs/42725244176/job/129529081776)",
+            "actions/runs/42725244176/job/129529082075)",
+            "actions/runs/42725244176/job/129529082096)",
+            "actions/runs/42725251253)",
+            "pull/1037)",
+            "2666367c551b0742a0c3c2e55f162788c512f490",
+            "ea3c20303b0adbd75f477695f4e52f5ea98da403",
         ):
+            with self.subTest(link=link):
+                self.assertIn(link, required)
+        for tag_and_digest in ("node:24.18.0-bookworm-slim@sha256:6f7b03f7", "node:24.22.2-bookworm-slim@sha256:01d566e8"):
+            with self.subTest(tag_and_digest=tag_and_digest):
+                self.assertIn(tag_and_digest, required)
+        self.assertIn("Not observed, and not claimed", required)
+        self.assertIn("unchanged tag", required)
+
+    def test_optional_items_are_separate_from_required_completion(self) -> None:
+        section = self.branch_doc.split("## Completion record for #914", 1)[1].split("\n## ", 1)[0]
+        required, _, optional = section.partition("Optional, not part of #914 completion")
+        for item in ("merge-method", "drift alarm", "Manual dispatch", "Bot pull request merge"):
             with self.subTest(item=item):
-                self.assertIn(item.lower(), section.lower())
+                self.assertIn(item, optional)
+                self.assertNotIn(item, required)
+
+    def test_star_run_rule_is_documented_as_a_guard_subset_limit(self) -> None:
+        self.assertIn("three or more consecutive `*`", self.branch_doc)
+        self.assertNotIn("triple-star guard limitation", self.branch_doc)
 
 
 if __name__ == "__main__":
