@@ -38,10 +38,19 @@ rebuild is needed, but a change does need a restart or redeploy:
   the banner.
 - No outbound request to a payment provider.
 
+## Synthetic fixtures
+
+`pnpm seed` and CI load synthetic paid, free, trial, pending-change and cancelled
+scenarios with disabled-channel billing accounts, subscriptions, entitlements and usage-ledger
+records. The contract, targeting rules and commands are in
+[`packages/db/README.md`](../../packages/db/README.md#billing-fixtures). The fixture
+plan names, limits and balances are test data, not prices or entitlement policy. The
+runtime does not consume these entitlements yet: the review pipeline does not read them,
+so loading the fixtures does not change what a review is allowed to do.
+
 ## Not covered here
 
-Seeded entitlements and fixtures (#685), real checkout or Marketplace flows, and
-any pricing decision. Those are separate work items.
+Real checkout or Marketplace flows, and any pricing decision. Those are separate work items.
 
 ## Startup validation (web)
 

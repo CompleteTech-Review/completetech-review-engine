@@ -24,7 +24,8 @@ cd completetech-review-engine
 pnpm install
 cp .env.example .env
 
-pnpm seed          # starts Postgres, Temporal, Temporal UI and S3, then seeds the bucket
+pnpm seed          # starts Postgres, Temporal, Temporal UI and S3, migrates the database,
+                   # loads the synthetic billing fixtures and seeds the bucket
 pnpm dev           # API :3000, web :3001, worker
 ```
 
@@ -91,6 +92,7 @@ pnpm format:check   # verify formatting
 pnpm planning:validate  # validate planning/manifest.yaml
 pnpm planning:test      # test the manifest validator
 pnpm review:mock        # run the mock review fixture and write a dry-run payload
+DATABASE_URL=postgres://ctr:ctr@localhost:5432/ctr pnpm db:fixtures --target development  # reload billing fixtures (idempotent)
 pnpm verify         # the full CI gate
 ```
 

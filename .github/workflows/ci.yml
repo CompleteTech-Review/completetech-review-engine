@@ -192,3 +192,16 @@ jobs:
         run: pnpm db:migrate
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+      - name: Load billing fixtures
+        run: pnpm db:fixtures --target ci
+        env:
+          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+      - name: Confirm billing fixtures are idempotent
+        run: |
+          pnpm db:fixtures --target ci > "$RUNNER_TEMP/billing-fixtures-rerun.log"
+          cat "$RUNNER_TEMP/billing-fixtures-rerun.log"
+          grep -q 'already present' "$RUNNER_TEMP/billing-fixtures-rerun.log"
+        env:
+          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr

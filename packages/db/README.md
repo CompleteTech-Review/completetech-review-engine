@@ -31,6 +31,54 @@ The test suite creates a random schema, applies the migrations, exercises the un
 and composite foreign-key invariants, verifies idempotency and checksum protection,
 then drops the schema. It never touches another schema.
 
+## Billing fixtures
+
+`pnpm db:fixtures --target <development|ci> [--schema <name>]` loads synthetic billing
+scenarios into an already migrated database. `pnpm seed` runs it with `development`
+after migrating the local Compose database; CI runs it with `ci` and then runs it again to
+confirm that a re-run changes nothing. Both paths use the same loader
+(`src/fixtures/billing-loader.ts`), and the scenario definitions live in
+`src/fixtures/billing-scenarios.ts`.
+
+| Scenario         | Tenant slug                  | What it exercises                                                    |
+| ---------------- | ---------------------------- | -------------------------------------------------------------------- |
+| `paid`           | `ctr-fixture-paid`           | Active paid plan; settled usage plus one in-flight reservation       |
+| `free`           | `ctr-fixture-free`           | Active free plan; settled usage                                      |
+| `trial`          | `ctr-fixture-trial`          | Trialing paid plan whose entitlements end at the trial end           |
+| `pending-change` | `ctr-fixture-pending-change` | Active free plan with a paid plan pending from the next period       |
+| `cancelled`      | `ctr-fixture-cancelled`      | Paid plan cancelled mid-period; entitlements end at the cancellation |
+
+Each tenant has one open, authoritative `disabled` billing channel, a billing account, a
+usage-ledger account, and reservation, event and settlement rows. Plans are
+`ctr-fixture-free` and `ctr-fixture-paid`, both private (`is_public = false`) with a zero
+price placeholder. Names, limits and balances are synthetic. They are not prices or
+production entitlement policy.
+
+Targeting and safety:
+
+- `--target` is required. It records which environment the caller intends and has no
+  default. A missing or unknown value fails before any connection is opened.
+- The connection must be loopback: `localhost`, `127.0.0.1` or `::1`, or a Unix socket
+  path. The host can also come from `host`, `hostaddr`, `PGHOST` or `PGHOSTADDR`, and
+  every source is checked. The loader refuses when `NODE_ENV` is `production`. The
+  diagnostics never print the connection string.
+- Every row has a deterministic identifier derived from the fixture namespace, and every
+  natural key carries the `ctr-fixture` prefix or the `ctr-fixture:v1` idempotency-key
+  prefix.
+- The whole load runs in one transaction under an advisory lock. Before any write, the
+  loader refuses if a nonfixture row holds a fixture slug or plan code, or if a
+  nonfixture row sits under a fixture tenant. After the writes, each owned row must match
+  its definition. Any failure rolls the whole load back.
+- Nothing is updated or deleted. A re-run inserts nothing and reports `already present`.
+  Drifted fixture data fails the load and is left as it is. To reset the local database,
+  use `pnpm dev:infra:reset`, which deletes the volumes.
+- Usage events and settlements are append-only in the schema, so the loader has no
+  cleanup path, and it does not need one.
+
+Not covered: the review runtime does not read `entitlements`, `subscriptions` or the
+usage ledger yet, so these fixtures do not change review behaviour. They prepare data
+for the work that will consume them.
+
 ## Adding a migration
 
 1. Add the next `NNNN_name.sql` file. Never edit an applied file.

@@ -53,6 +53,14 @@ for _ in $(seq 1 "$RETRIES"); do
 done
 curl -sf http://localhost:8080 >/dev/null
 
+# Migrate and load the synthetic billing fixtures into the local Postgres only. The URL
+# is fixed here rather than read from the environment, so this step cannot reach another
+# database. The loader is the same one CI runs (`pnpm db:fixtures --target ci`).
+LOCAL_DATABASE_URL="postgres://ctr:ctr@localhost:5432/ctr"
+echo "applying migrations and loading billing fixtures (development target)..."
+DATABASE_URL="$LOCAL_DATABASE_URL" pnpm db:migrate
+DATABASE_URL="$LOCAL_DATABASE_URL" pnpm db:fixtures --target development
+
 cat <<'EOF'
 
 Local stack ready.
@@ -62,6 +70,7 @@ Local stack ready.
   Temporal UI     http://localhost:8080
   S3 (LocalStack) http://localhost:4566   bucket: ctr-evidence
   S3 credentials  test / test (LocalStack defaults, local only)
+  Billing         synthetic fixtures loaded (ctr-fixture-* tenants, test data only)
 
 Next: pnpm dev
 EOF
