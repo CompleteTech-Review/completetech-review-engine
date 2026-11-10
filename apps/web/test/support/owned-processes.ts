@@ -20,11 +20,13 @@ import path from 'node:path';
  * same user, start time, token and group must still match the scan, so an identity that cannot be
  * read in full is never signalled.
  *
- * A process that has once been positively verified stays remembered, per reader, until it exits or
- * its pid names a different process. If it later becomes unreadable (for example after it is
- * reparented), it counts as unknown. Waiting continues on it within the bounds, and a stop that cannot
- * verify it fails. A process that was never verified and cannot be read is ignored, unless it is a
- * launch leader or a descendant of one.
+ * A process that has once been positively verified stays remembered, per reader, until it exits, until
+ * its pid names a different process, or until its pid leaves the process list. If it later becomes
+ * unreadable (for example after it is reparented), it counts as unknown only for the stop of the launch
+ * whose token it carries, and for the run-wide sweep. A stop of a sibling launch ignores it, so a
+ * sibling's unreadable child never holds up another launch. Waiting continues within the bounds, and a
+ * stop that cannot verify its own remembered process fails. A process that was never verified and cannot
+ * be read is ignored, unless it is a launch leader or a descendant of one.
  *
  * Neither the working directory nor an open file proves ownership. A process under a fixture path
  * without a matching token is reported and left untouched. Messages carry only pid, state and
@@ -120,8 +122,10 @@ export interface Identity {
 export interface ProcIo {
   /**
    * Live processes of this user that carry a token matching `match`, plus the count of processes that
-   * are unknown at this moment: a verified identity that cannot be read, or a launch leader (or its
-   * descendant) that cannot be read. An unknown process is not known to be gone.
+   * are unknown at this moment. A remembered identity is unknown only when its token matches `match`,
+   * which is the stop of its own launch or the run-wide sweep; a sibling launch's stop ignores it. A launch
+   * leader, or a descendant of one, that cannot be read is also unknown. An unknown process is not known
+   * to be gone.
    */
   survey(match: (token: string) => boolean, leaders: readonly number[]): Survey;
   /** The current identity of `pid`, or undefined when it cannot be read in full. */
@@ -726,10 +730,12 @@ interface Context {
 
 /**
  * Classifies one pid. A process is `ignore` when it is gone, a zombie, another user's, or carries no
- * token of this run's kind. It is `unknown` when it cannot be read in full and either it was verified
- * earlier (and has neither exited nor been replaced), or it is a launch leader or a descendant of one.
- * Otherwise a process that cannot be read is ignored. A readable process of this user with a token of
- * this run is verified, and that identity is remembered, so a later unreadable read cannot erase it.
+ * token of this run's kind. It is `unknown` when it cannot be read in full and either its remembered
+ * identity matches the stop being run (its own launch, or the run-wide sweep), or it is a launch leader
+ * or a descendant of one. A remembered identity of a sibling launch is ignored by this stop. Otherwise a
+ * process that cannot be read is ignored. A readable process of this user with a token of this run is
+ * verified, and that identity is remembered, so a later unreadable read cannot erase it. Fresh signal
+ * authority is separate: every signal still requires a fresh read of user, start time, token and group.
  */
 function classify(context: Context, pid: number): Verdict {
   const { proc, registry, myUid } = context;
