@@ -14,15 +14,18 @@ is installed. The code lives in `apps/api/src/webhook-ingress.ts` and
 
 ## Routes
 
-| Request                                                              | Response                                                                                                                                                                                |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /github/webhooks/review`                                       | `503` `webhook_unavailable` with no current review secret, or with a valid signature. `401` `invalid_signature` for a missing, malformed or wrong signature. Never a success response.  |
-| `POST /github/webhooks/planner`                                      | `503` `webhook_unavailable` with no current planner secret, or with a valid signature. `401` `invalid_signature` for a missing, malformed or wrong signature. Never a success response. |
-| `POST` on any other path under `/github/webhooks/`                   | `404` `not_found`, `Unknown webhook app`. The body is not read.                                                                                                                         |
-| Any method other than `POST` on a known app                          | `405` with `Allow: POST`. The body is not read.                                                                                                                                         |
-| Any method on an unknown or near-miss path under `/github/webhooks/` | `404` `not_found`, `Unknown webhook app`. The body is not read.                                                                                                                         |
+| Request                                                               | Response                                                                                                                                                                                |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /github/webhooks/{review,planner}` from a client over its limit | `429` `rate_limited`, answered before the body is read. Limit: 60 a minute per app and client.                                                                                          |
+| `POST /github/webhooks/review`                                        | `503` `webhook_unavailable` with no current review secret, or with a valid signature. `401` `invalid_signature` for a missing, malformed or wrong signature. Never a success response.  |
+| `POST /github/webhooks/planner`                                       | `503` `webhook_unavailable` with no current planner secret, or with a valid signature. `401` `invalid_signature` for a missing, malformed or wrong signature. Never a success response. |
+| `POST` on any other path under `/github/webhooks/`                    | `404` `not_found`, `Unknown webhook app`. The body is not read.                                                                                                                         |
+| Any method other than `POST` on a known app                           | `405` with `Allow: POST`. The body is not read.                                                                                                                                         |
+| Any method on an unknown or near-miss path under `/github/webhooks/`  | `404` `not_found`, `Unknown webhook app`. The body is not read.                                                                                                                         |
 
-Rejections on this path send `Connection: close`, because the body is left unread.
+The `404`, `405`, `415` and `429` rejections, and the `413` limit, send `Connection: close`,
+because the body is left unread. The `401` and `503` responses are sent after the body is
+read and keep the connection open.
 
 The app identifiers are the fixed values `review` and `planner`. They are matched exactly
 against the raw path segment, with no query string. `Review`, `review2`, `%72eview`,
@@ -137,15 +140,19 @@ fail the matching test.
 
 ## Risks and rollback
 
-- Risk: a known route buffers up to 25 MB per request before it answers `503` or `401`, so concurrent
-  large requests use memory. Mitigation for now is the ceiling. A per-IP concurrency limit or
-  an earlier rejection is a follow-up.
+- Risk: a known route buffers up to 25 MB per request before it answers `503`, `401` or
+  `429`, so concurrent large requests use memory. The per-client rate limit (60 POSTs a minute
+  per app and client, checked before the body is read) bounds requests per client within one
+  process. It does not bound total volume, a distributed source, or concurrency. The 25 MB
+  ceiling is still the per-request cap. Request deadlines and concurrency limits are tracked
+  by [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292).
 - Risk: Fastify currently sets the request timeout to zero; slow admitted bodies have no
-  configured application deadline. Early
-  rejects (404, 405, 415) send \`Connection: close\`, so their sockets close after the
-  response instead of waiting for the client to finish an unread body.
+  configured application deadline. Early rejects (404, 405, 415, 429) send `Connection: close`,
+  so their sockets close after the response instead of waiting for the client to finish an
+  unread body.
 - Rollback: revert the signature gate and its wiring (`apps/api/src/webhook-signature.ts`, the
   `preHandler` in `webhook-ingress.ts`, the secret mapping in `apps/api/src/app.ts`, and the
-  secret keys in `packages/config/src/index.ts`), and the additive route registration in
-  `apps/api/src/app.ts` with the module `webhook-ingress.ts`. No data is persisted and no
-  external system is touched.
+  secret keys in `packages/config/src/index.ts`), the rate limiter in `webhook-ingress.ts`, and
+  the `@fastify/rate-limit` dependency in `apps/api/package.json` and `pnpm-lock.yaml`, along
+  with the additive route registration in `apps/api/src/app.ts` and the module
+  `webhook-ingress.ts`. No data is persisted and no external system is touched.

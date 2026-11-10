@@ -2,9 +2,10 @@ import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { createHmac } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import { parseConfig, type RuntimeConfig } from '@ctr/config';
 import { buildApp } from '../src/app.js';
+import { registerWebhookIngress } from '../src/webhook-ingress.js';
 
 /**
  * Route-level signature checks for both webhook apps. Requests run through the real
@@ -256,6 +257,28 @@ describe('secret configuration at the route', () => {
     const replaced = build({ GITHUB_WEBHOOK_SECRET: REVIEW_PREVIOUS });
     expect((await post(replaced, REVIEW, BODY, sign(REVIEW_PREVIOUS))).statusCode).toBe(503);
     expect((await post(replaced, REVIEW, BODY, sign(REVIEW_CURRENT))).statusCode).toBe(401);
+  });
+});
+
+describe('ingress invariant without parseConfig', () => {
+  /**
+   * `parseConfig` already refuses a previous secret without a current one. This calls the
+   * exported registration directly, so the ingress must enforce the same rule on its own.
+   */
+  it('stays unavailable when only a previous review secret is passed', async () => {
+    const app = Fastify({ logger: false });
+    apps.push(app);
+    registerWebhookIngress(app, {
+      secrets: {
+        review: { current: undefined, previous: REVIEW_PREVIOUS },
+        planner: { current: undefined, previous: undefined },
+      },
+    });
+    // A wrong signature must be 503, not 401: the previous key must not make the route verifiable.
+    // An implementation that verifies with the previous key alone would answer 401 here.
+    expect((await post(app, REVIEW, BODY, sign(RETIRED))).statusCode).toBe(503);
+    expect((await post(app, REVIEW, BODY, undefined)).statusCode).toBe(503);
+    expect((await post(app, REVIEW, BODY, sign(REVIEW_PREVIOUS))).statusCode).toBe(503);
   });
 });
 
