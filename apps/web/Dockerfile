@@ -19,6 +19,9 @@ COPY packages/core packages/core
 COPY packages/config packages/config
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @ctr/core build && pnpm --filter @ctr/config build && pnpm --filter @ctr/web build
+# Production-only copy of @ctr/config (dist plus its zod dependency) for the startup
+# guard. The standalone output bundles @ctr/config into the server, so it is not there.
+RUN pnpm --filter @ctr/config deploy --prod --legacy /deploy/config
 
 FROM node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS runtime
 ENV NODE_ENV=production
@@ -27,6 +30,10 @@ ENV HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
+COPY --from=build --chown=node:node /repo/apps/web/scripts/startup-guard.mjs ./apps/web/scripts/startup-guard.mjs
+COPY --from=build --chown=node:node /deploy/config ./node_modules/@ctr/config
 USER node
 EXPOSE 3001
-CMD ["node", "apps/web/server.js"]
+# The guard runs before server.js and exits non-zero on an invalid BILLING_MODE, so the
+# container never listens. It is the same preload the local dev and start scripts use.
+CMD ["node", "--import", "./apps/web/scripts/startup-guard.mjs", "apps/web/server.js"]
