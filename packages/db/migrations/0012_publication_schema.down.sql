@@ -1,0 +1,10 @@
+DROP TABLE overrides;
+DROP TABLE suppressions;
+DROP TABLE feedback_signals;
+DROP TABLE review_checks;
+DROP TABLE github_publications;
+DROP FUNCTION freeze_suppression();
+DROP FUNCTION prevent_suppression_removal();
+DROP FUNCTION prevent_feedback_signal_mutation();
+DROP FUNCTION prevent_override_mutation();
+ALTER TABLE review_runs DROP CONSTRAINT review_runs_id_repo_pr_head_tenant_key;
