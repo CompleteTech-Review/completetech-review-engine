@@ -158,7 +158,7 @@ export async function withMigrationFixture<T>(
           const unsupported = await client.query<{ kind: string; name: string }>(
             `SELECT 'type' AS kind, t.typname AS name FROM pg_type t
              JOIN pg_namespace n ON n.oid = t.typnamespace
-             WHERE n.nspname = $1 AND (t.typtype NOT IN ('c', 'b') OR (t.typtype = 'b' AND t.typelem = 0))
+             WHERE n.nspname = $1 AND (t.typtype NOT IN ('c', 'b') OR (t.typtype = 'b' AND NOT EXISTS (SELECT 1 FROM pg_type elem WHERE elem.oid = t.typelem AND elem.typtype = 'c' AND elem.typarray = t.oid AND elem.typnamespace = n.oid)))
              UNION ALL
              SELECT 'aggregate', p.proname FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace

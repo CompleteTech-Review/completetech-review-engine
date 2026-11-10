@@ -339,6 +339,12 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
           );
           await client.query('DROP TYPE unsupported_enum');
           expect(await fixture.catalog()).toEqual(baseline);
+          await client.query('CREATE DOMAIN unsupported_domain AS integer');
+          await expect(fixture.catalog()).rejects.toThrow(
+            /unsupported fixture catalog objects.*unsupported_domain/,
+          );
+          await client.query('DROP DOMAIN unsupported_domain');
+          expect(await fixture.catalog()).toEqual(baseline);
           await client.query(
             "CREATE AGGREGATE custom_sum(integer) (SFUNC = int4pl, STYPE = integer, INITCOND = '0')",
           );
