@@ -163,8 +163,10 @@ def _lookup(values: dict, match: re.Match) -> str:
 #   +   one or more of the preceding literal character
 # GitHub's globstar that sits next to a "/" (for example "**/main" or "docs/**") can match
 # zero path segments, which a plain regex cannot express without approximating, so it is
-# rejected. Brackets, escapes, grouping and negation are rejected too. Every rejected form
-# fails the check closed; nothing is approximated.
+# rejected. A run of three or more "*" is rejected too: its meaning is not part of the subset
+# (a plain "***/main" would otherwise be read as ".*[^/]*/main"). Brackets, escapes, grouping
+# and negation are rejected too. Every rejected form fails the check closed; nothing is
+# approximated.
 _LITERAL_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./")
 
 
@@ -179,7 +181,13 @@ def branch_pattern_regex(pattern: object) -> re.Pattern:
     while i < len(pattern):
         char = pattern[i]
         if char == "*":
-            if pattern[i + 1 : i + 2] == "*":
+            run = len(pattern[i:]) - len(pattern[i:].lstrip("*"))
+            if run >= 3:
+                raise CheckError(
+                    f"branch pattern {pattern!r} has {run} consecutive '*' characters; runs of "
+                    "three or more are not supported (use '*' or '**')"
+                )
+            if run == 2:
                 before = pattern[i - 1 : i] if i > 0 else ""
                 after = pattern[i + 2 : i + 3]
                 if before == "/" or after == "/":
