@@ -76,9 +76,16 @@ the banner reads. It calls Next's own env loader (`@next/env`) on the app direct
   `.env*` file there has the same effect. The image contains none: `.dockerignore`
   excludes `.env` and `.env.*`. The deployment definition or `docker run --env-file`
   sets the mode.
-- Next forks its dev server and its workers with this preload inherited. Those children
-  are marked by Next (`NEXT_PRIVATE_WORKER` or `IS_NEXT_WORKER`), so the guard checks
-  only in the process the launcher started.
+- The loader runs in an isolated instance, and `process.env` is restored to exactly what
+  the process started with. Next's own loader therefore runs later with the environment
+  its CLI gives it, so the dev server keeps the values the CLI sets (`NODE_ENV`,
+  `NEXT_RUNTIME`).
+- Every process the guard runs in validates the `BILLING_MODE` it starts with, so a
+  process-environment value is always refused when it is invalid. Next forks its dev
+  server and workers with this preload inherited. A real fork has Next's marker
+  (`NEXT_PRIVATE_WORKER` or `IS_NEXT_WORKER`) and an IPC channel from its parent. Only that
+  fork skips the app's `.env*` files, because its launcher already read them. The markers
+  alone never skip anything, so setting them from outside does not weaken the check.
 
 Do not replace this with a Next.js `instrumentation` hook. Next catches an error
 thrown there and keeps the server running.
@@ -88,8 +95,10 @@ Process-level tests in `apps/web/test/startup-guard.test.ts` run the real `dev` 
 `.env*` files into a temp fixture under the gitignored `.artifacts/` directory, never into
 the checkout. The tests cover invalid values in each file (exit before listening),
 precedence, the mode split between dev and production, every valid process-env mode,
-and the banner per mode. They also check that the checkout's own `.env*` files are
-unchanged.
+and the banner per mode. They also cover the Next worker markers set from outside on
+`start`, `dev` and the container, and check that the dev server's child keeps `NODE_ENV`
+and `NEXT_RUNTIME` when `NODE_ENV` is unset. They also check that the checkout's own
+`.env*` files are unchanged.
 
 ## Failure behaviour
 

@@ -2,6 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import {
   copyFileSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -631,6 +632,91 @@ describe('local start script', () => {
   );
 });
 
+// Next sets these markers on the children it forks. Set from outside, they must not change
+// the outcome on any supported launcher: validation must still run and refuse.
+const EXTERNAL_MARKERS = [
+  { name: 'NEXT_PRIVATE_WORKER=1', env: { NEXT_PRIVATE_WORKER: '1' } },
+  { name: 'IS_NEXT_WORKER=true', env: { IS_NEXT_WORKER: 'true' } },
+];
+
+describe('externally set Next worker markers (start and container)', () => {
+  it.each(EXTERNAL_MARKERS)(
+    'local start refuses an invalid process-env mode with $name',
+    async ({ env }) => {
+      setEnvFiles(appFixture, {});
+      const port = await freePort();
+      const command = loopbackScript(packageScript('start'), port);
+      const running = launch(['sh', '-c', command], {
+        cwd: appFixture,
+        env: runEnv({ NODE_ENV: 'production', ...env }, REJECTED),
+      });
+      await expectRefusedBeforeListening(running, port, [REJECTED]);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it.each(EXTERNAL_MARKERS)(
+    'local start refuses an invalid .env.production with $name',
+    async ({ env }) => {
+      setEnvFiles(appFixture, { '.env.production': `BILLING_MODE=${REJECTED}\n` });
+      const port = await freePort();
+      const command = loopbackScript(packageScript('start'), port);
+      const running = launch(['sh', '-c', command], {
+        cwd: appFixture,
+        env: runEnv({ NODE_ENV: 'production', ...env }),
+      });
+      await expectRefusedBeforeListening(running, port, [REJECTED]);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it.each(EXTERNAL_MARKERS)(
+    'local start still serves a valid mode with $name',
+    async ({ env }) => {
+      setEnvFiles(appFixture, {});
+      const port = await freePort();
+      const command = loopbackScript(packageScript('start'), port);
+      const running = launch(['sh', '-c', command], {
+        cwd: appFixture,
+        env: runEnv({ NODE_ENV: 'production', ...env }, 'stripe'),
+      });
+      await expectServing(running, port, false);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it.each(EXTERNAL_MARKERS)(
+    'container CMD refuses an invalid process-env mode with $name',
+    async ({ env }) => {
+      setEnvFiles(runtimeApp, {});
+      const port = await freePort();
+      const running = launch(dockerCmd(dockerfile), {
+        cwd: path.dirname(path.dirname(runtimeApp)),
+        env: runEnv(
+          { NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1', ...env },
+          REJECTED,
+        ),
+      });
+      await expectRefusedBeforeListening(running, port, [REJECTED]);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it.each(EXTERNAL_MARKERS)(
+    'container CMD refuses an invalid apps/web/.env with $name',
+    async ({ env }) => {
+      setEnvFiles(runtimeApp, { '.env': `BILLING_MODE=${REJECTED}\n` });
+      const port = await freePort();
+      const running = launch(dockerCmd(dockerfile), {
+        cwd: path.dirname(path.dirname(runtimeApp)),
+        env: runEnv({ NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1', ...env }),
+      });
+      await expectRefusedBeforeListening(running, port, [REJECTED]);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+});
+
 // Dev runs last: `next dev` writes into the fixture's .next and would replace the
 // production build that the cases above serve from.
 describe('local dev script', () => {
@@ -678,6 +764,88 @@ describe('local dev script', () => {
       const command = loopbackScript(packageScript('dev'), port);
       const running = launch(['sh', '-c', command], { cwd: appFixture, env: runEnv({}, value) });
       await expectServing(running, port, banner);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+});
+
+describe('externally set Next worker markers (dev)', () => {
+  it.each(EXTERNAL_MARKERS)(
+    'dev refuses an invalid process-env mode with $name',
+    async ({ env }) => {
+      setEnvFiles(appFixture, {});
+      const port = await freePort();
+      const command = loopbackScript(packageScript('dev'), port);
+      const running = launch(['sh', '-c', command], {
+        cwd: appFixture,
+        env: runEnv(env, REJECTED),
+      });
+      await expectRefusedBeforeListening(running, port, [REJECTED]);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it.each(EXTERNAL_MARKERS)(
+    'dev refuses an invalid .env.development.local with $name',
+    async ({ env }) => {
+      setEnvFiles(appFixture, { '.env.development.local': `BILLING_MODE=${REJECTED}\n` });
+      const port = await freePort();
+      const command = loopbackScript(packageScript('dev'), port);
+      const running = launch(['sh', '-c', command], { cwd: appFixture, env: runEnv(env) });
+      await expectRefusedBeforeListening(running, port, [REJECTED]);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+});
+
+/** Environment of the dev server process Next forks (titled `next-server`), read from /proc (Linux). */
+function nextForkedChildEnvironments(running: Running): Array<Record<string, string>> {
+  const rows = execFileSync('ps', ['-eo', 'pid=,pgid=,args='], { encoding: 'utf8' }).split('\n');
+  const children: Array<Record<string, string>> = [];
+  for (const row of rows) {
+    const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(row);
+    if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined) {
+      continue;
+    }
+    if (Number(match[2]) !== running.child.pid || !match[3].startsWith('next-server')) {
+      continue;
+    }
+    const environ = readFileSync(`/proc/${match[1]}/environ`, 'utf8');
+    const entries = Object.fromEntries(
+      environ
+        .split('\0')
+        .filter((entry) => entry.includes('='))
+        .map((entry) => {
+          const at = entry.indexOf('=');
+          return [entry.slice(0, at), entry.slice(at + 1)];
+        }),
+    );
+    children.push(entries);
+  }
+  return children;
+}
+
+describe('dev server child environment with NODE_ENV unset', () => {
+  // Next's CLI sets NODE_ENV and NEXT_RUNTIME before it forks the dev server, which takes its
+  // environment from the values captured at that point. A preload that changed Next's env
+  // loader state would lose them.
+  it.skipIf(!existsSync('/proc/self/environ'))(
+    'the forked dev server keeps NODE_ENV and NEXT_RUNTIME that Next CLI sets',
+    async () => {
+      setEnvFiles(appFixture, {});
+      const port = await freePort();
+      const command = loopbackScript(packageScript('dev'), port);
+      const env = { ...childEnv({}) };
+      Reflect.deleteProperty(env, 'NODE_ENV');
+      const running = launch(['sh', '-c', command], { cwd: appFixture, env });
+      await expectServing(running, port, true);
+
+      const children = nextForkedChildEnvironments(running);
+      expect(children.length).toBeGreaterThan(0);
+      for (const child of children) {
+        expect(child['NODE_ENV']).toBe('development');
+        expect(child['NEXT_RUNTIME']).toBe('nodejs');
+      }
     },
     SPAWN_TIMEOUT_MS,
   );
