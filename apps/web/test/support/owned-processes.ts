@@ -107,7 +107,7 @@ export interface ProcIo {
    * Live processes of this user that carry a token matching `match`, plus the count of same-user
    * processes that could not be read at this moment. An unreadable process is not known to be gone.
    */
-  survey(match: (token: string) => boolean): Survey;
+  survey(match: (token: string) => boolean, leaders: readonly number[]): Survey;
   /** The current identity of `pid`, or undefined when it cannot be read. */
   identity(pid: number): Identity | undefined;
   /** Sends one signal on behalf of `record`. Only called after `identity` has matched. */
@@ -173,7 +173,10 @@ export function launchOwned(
  */
 export async function stopOwned(launch: OwnedLaunch, options: StopOptions = {}): Promise<void> {
   const io = options.io ?? defaultIo();
-  await terminate(io, (token) => token === launch.token, options);
+  await terminate(io, (token) => token === launch.token, {
+    ...options,
+    leaders: launch.child.pid === undefined ? [] : [launch.child.pid],
+  });
   const observed = await Promise.race([
     launch.exit.then(() => true),
     sleep(EXIT_OBSERVE_MS).then(() => false),
@@ -216,7 +219,10 @@ export async function sweepOwned(
   options: { readonly io?: ProcIo; readonly fixtureRoots?: readonly string[] } = {},
 ): Promise<string[]> {
   const io = options.io ?? defaultIo();
-  await terminate(io, (token) => token.startsWith(`${RUN_ID}:`), {});
+  const leaders = [...active.values()]
+    .filter((launch) => launch.token.startsWith(`${RUN_ID}:`) && launch.child.pid !== undefined)
+    .map((launch) => launch.child.pid as number);
+  await terminate(io, (token) => token.startsWith(`${RUN_ID}:`), { leaders });
   for (const token of [...active.keys()]) {
     if (token.startsWith(`${RUN_ID}:`)) {
       active.delete(token);
@@ -360,11 +366,11 @@ export function defaultIo(): ProcIo {
 export function linuxIo(): ProcIo {
   const myUid = process.getuid?.() ?? -1;
   return {
-    survey(match) {
+    survey(match, leaders) {
       const records: OwnedRecord[] = [];
       let unknown = 0;
       for (const pid of listPids()) {
-        const verdict = classify(pid, myUid, match);
+        const verdict = classify(pid, myUid, match, leaders);
         if (verdict === 'unknown') {
           unknown += 1;
         } else if (verdict !== 'ignore') {
@@ -512,20 +518,25 @@ function sendNew(
 async function terminate(
   io: ProcIo,
   match: (token: string) => boolean,
-  options: { readonly graceMs?: number; readonly killMs?: number },
+  options: {
+    readonly graceMs?: number;
+    readonly killMs?: number;
+    readonly leaders?: readonly number[];
+  },
 ): Promise<void> {
+  const leaders = options.leaders ?? [];
   const grace = options.graceMs ?? DEFAULT_GRACE_MS;
   const kill = options.killMs ?? DEFAULT_KILL_MS;
   const termed = new Set<string>();
   const killed = new Set<string>();
-  sendNew(io, io.survey(match).records, 'SIGTERM', termed);
-  let left = await waitForQuiet(io, match, grace, (records) =>
+  sendNew(io, io.survey(match, leaders).records, 'SIGTERM', termed);
+  let left = await waitForQuiet(io, match, grace, leaders, (records) =>
     sendNew(io, records, 'SIGTERM', termed),
   );
   if (left.records.length > 0) {
     // Every survivor, and any owned process that appears while escalating, receives SIGKILL.
     sendNew(io, left.records, 'SIGKILL', killed);
-    left = await waitForQuiet(io, match, kill, (records) =>
+    left = await waitForQuiet(io, match, kill, leaders, (records) =>
       sendNew(io, records, 'SIGKILL', killed),
     );
   }
@@ -551,12 +562,13 @@ async function waitForQuiet(
   io: ProcIo,
   match: (token: string) => boolean,
   ms: number,
+  leaders: readonly number[],
   onFound: (records: readonly OwnedRecord[]) => void,
 ): Promise<Survey> {
   const deadline = Date.now() + ms;
   let quiet = 0;
   for (;;) {
-    const survey = io.survey(match);
+    const survey = io.survey(match, leaders);
     onFound(survey.records);
     if (survey.records.length === 0 && survey.unknown === 0) {
       quiet += 1;
@@ -608,17 +620,22 @@ type Verdict = OwnedRecord | 'ignore' | 'unknown';
  * right after a signal or an exec the table can be briefly unreadable. Only a readable, same-user,
  * token-matching process is a record.
  */
-function classify(pid: number, myUid: number, match: (token: string) => boolean): Verdict {
+function classify(
+  pid: number,
+  myUid: number,
+  match: (token: string) => boolean,
+  leaders: readonly number[],
+): Verdict {
   const status = readText(`/proc/${pid}/status`);
   if (status.kind === 'gone') {
     return 'ignore';
   }
   if (status.kind === 'failed') {
-    return 'unknown';
+    return unverifiable(pid, leaders);
   }
   const uid = parseUid(status.text);
   if (uid === undefined) {
-    return 'unknown';
+    return unverifiable(pid, leaders);
   }
   if (uid !== myUid) {
     return 'ignore';
@@ -628,11 +645,11 @@ function classify(pid: number, myUid: number, match: (token: string) => boolean)
     return 'ignore';
   }
   if (stat.kind === 'failed') {
-    return 'unknown';
+    return unverifiable(pid, leaders);
   }
   const parsed = parseStat(stat.text);
   if (parsed === undefined) {
-    return 'unknown';
+    return unverifiable(pid, leaders);
   }
   if (parsed.state === 'Z' || parsed.state === 'X') {
     return 'ignore';
@@ -642,7 +659,7 @@ function classify(pid: number, myUid: number, match: (token: string) => boolean)
     return 'ignore';
   }
   if (environ.kind === 'failed' || environ.text === '') {
-    return 'unknown';
+    return unverifiable(pid, leaders);
   }
   const token = tokenFromEnviron(environ.text);
   if (token === undefined || !match(token)) {
@@ -672,14 +689,50 @@ function parseUid(status: string): number | undefined {
 
 function parseStat(
   stat: string,
-): { readonly state: string; readonly startTime: string; readonly group: number } | undefined {
+):
+  | {
+      readonly state: string;
+      readonly ppid: number;
+      readonly startTime: string;
+      readonly group: number;
+    }
+  | undefined {
   const close = stat.lastIndexOf(')');
   if (close < 0) {
     return undefined;
   }
   // Fields after the command name: state (3), ppid (4), pgrp (5) ... starttime (22).
   const fields = stat.slice(close + 2).split(' ');
-  return { state: fields[0] ?? '', startTime: fields[19] ?? '', group: Number(fields[2]) };
+  return {
+    state: fields[0] ?? '',
+    ppid: Number(fields[1]),
+    startTime: fields[19] ?? '',
+    group: Number(fields[2]),
+  };
+}
+
+/**
+ * An unreadable process is unknown only when it is plausibly ours: a launch leader, or a descendant of
+ * one. Anything else that cannot be read is ignored. It is never signalled, and it does not hold up a
+ * stop. Without this rule an unrelated same-user process that cannot be read would block every stop.
+ */
+function unverifiable(pid: number, leaders: readonly number[]): Verdict {
+  let current = pid;
+  for (let hop = 0; hop < 16; hop += 1) {
+    if (leaders.includes(current)) {
+      return 'unknown';
+    }
+    const stat = readText(`/proc/${current}/stat`);
+    if (stat.kind !== 'ok') {
+      return 'ignore';
+    }
+    const parsed = parseStat(stat.text);
+    if (parsed === undefined || parsed.ppid <= 1) {
+      return 'ignore';
+    }
+    current = parsed.ppid;
+  }
+  return 'ignore';
 }
 
 /** The owner token from an environment block. Only the token value is returned, never other entries. */

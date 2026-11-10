@@ -86,7 +86,7 @@ class FakeTable implements ProcIo {
     this.exitHandlers.get(pid)?.();
   }
 
-  survey(match: (token: string) => boolean): Survey {
+  survey(match: (token: string) => boolean, leaders: readonly number[] = []): Survey {
     this.scans += 1;
     this.onScan?.(this.scans, this);
     for (const proc of [...this.procs.values()]) {
@@ -102,7 +102,9 @@ class FakeTable implements ProcIo {
     for (const proc of this.procs.values()) {
       if (proc.unreadableSurveys !== undefined && proc.unreadableSurveys > 0) {
         proc.unreadableSurveys -= 1;
-        unknown += 1;
+        if (leaders.includes(proc.pid)) {
+          unknown += 1;
+        }
         continue;
       }
       if (
@@ -367,6 +369,18 @@ describe('stopOwned with a controlled process table', () => {
   });
 });
 
+describe('an unreadable process that is not ours does not hold up a stop', () => {
+  it('ignores an unrelated unreadable same-user process and signals nothing to it', async () => {
+    const table = new FakeTable();
+    const launch = fakeLaunch(table);
+    table.add({ pid: 5000, token: undefined, unreadableSurveys: 1_000_000 });
+    const started = Date.now();
+    await stopOwned(launch, { io: table, ...FAST });
+    expect(Date.now() - started, 'the stop waited on an unrelated process').toBeLessThan(1_000);
+    expect(table.signalsTo(5000)).toEqual([]);
+  });
+});
+
 describe('an unreadable owned process is unknown, not gone', () => {
   it('keeps waiting while the leader is unreadable, then signals a child it spawns when it dies', async () => {
     const table = new FakeTable();
@@ -408,7 +422,7 @@ describe('group fallback without /proc', () => {
         kills.push([group, signal]);
       },
     );
-    const { records } = io.survey((token) => token === TOKEN);
+    const { records } = io.survey((token) => token === TOKEN, []);
     expect(records.map((r) => r.pid).sort()).toEqual([101, 102]);
     for (const record of records) {
       io.deliver(record, 'SIGTERM');
@@ -433,7 +447,7 @@ describe('group fallback without /proc', () => {
         kills.push([group, signal]);
       },
     );
-    expect(io.survey((token) => token === TOKEN).records).toEqual([]);
+    expect(io.survey((token) => token === TOKEN, []).records).toEqual([]);
     expect(io.identity(102)).toBeUndefined();
     await stopOwned(
       {
