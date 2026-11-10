@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildBillingFixtureRows,
+  deriveFixtureId,
   FIXTURE_KEY_PREFIX,
   FIXTURE_PLANS,
   FIXTURE_SCENARIOS,
@@ -102,11 +103,40 @@ describe('billing fixture definitions', () => {
     expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
   });
 
-  it('uses version-5 identifiers scoped to the fixture namespace', () => {
-    expect(fixtureId('tenant:paid')).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-    );
+  it('derives UUID-shaped version-8 identifiers (SHA-256, not RFC 4122 v5)', () => {
+    for (const row of rows) {
+      expect(row.id, row.table).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+    }
     expect(fixtureId('tenant:paid')).not.toBe(fixtureId('tenant:free'));
+  });
+
+  it('matches golden identifier vectors, so any change to the derivation is caught', () => {
+    expect(fixtureId('tenant:paid')).toBe('805a081d-2fa0-8912-9868-b41ae69185ee');
+    expect(fixtureId('plan:ctr-fixture-paid')).toBe('d1b02d1f-e1dc-834c-944d-d31cbcc22fcb');
+    expect(fixtureId('subscription:pending-change:pending')).toBe(
+      '13bd0ee3-8584-81da-82ea-3ce73b23471c',
+    );
+    expect(fixtureId('settlement:trial:review-1')).toBe('2bcb9769-de8f-89e6-bdc3-f5c83809fb1b');
+  });
+
+  it('is deterministic and separates distinct namespaces and names', () => {
+    expect(deriveFixtureId('ctr-billing-fixtures', 'tenant:paid')).toBe(fixtureId('tenant:paid'));
+    expect(deriveFixtureId('ctr-billing-fixtures-other', 'tenant:paid')).toBe(
+      'b8052259-5767-8b7f-ab11-636b1ac94531',
+    );
+    expect(deriveFixtureId('ctr-billing-fixtures-other', 'tenant:paid')).not.toBe(
+      fixtureId('tenant:paid'),
+    );
+    // The NUL separator stops (namespace, name) pairs that concatenate alike from colliding.
+    expect(deriveFixtureId('a', 'b:c')).not.toBe(deriveFixtureId('a:b', 'c'));
+    expect(deriveFixtureId('a', 'b:c')).toBe('d6cd6656-a3a6-8adf-96ab-f24695202fbe');
+    expect(deriveFixtureId('a:b', 'c')).toBe('bfd73f35-ad61-8db5-974a-0881c3da6fa7');
+  });
+
+  it('keeps the fixture version in its idempotency-key prefix', () => {
+    expect(FIXTURE_KEY_PREFIX).toBe('ctr-fixture:v2');
   });
 
   it('covers all five required scenarios', () => {

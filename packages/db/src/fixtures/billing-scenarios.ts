@@ -11,11 +11,12 @@ import { createHash } from 'node:crypto';
  */
 
 export const FIXTURE_NAMESPACE = 'ctr-billing-fixtures';
-export const FIXTURE_VERSION = 'v1';
+export const FIXTURE_VERSION = 'v2';
 export const FIXTURE_KEY_PREFIX = `ctr-fixture:${FIXTURE_VERSION}`;
 export const FIXTURE_SLUG_PREFIX = 'ctr-fixture-';
 export const FIXTURE_CURRENCY = 'USD';
-const FIXTURE_UUID_NAMESPACE = '6f1c2b1e-7d4a-4c3e-9b8f-2a5d0c7e1f63';
+// Domain-separation tag for identifier derivation. Bump it with FIXTURE_VERSION.
+const FIXTURE_ID_TAG = `${FIXTURE_NAMESPACE}/id/${FIXTURE_VERSION}`;
 
 // Fixed instants so that a re-run produces identical rows and tests can evaluate
 // entitlements at a known reference time. None of these are wall-clock values.
@@ -227,14 +228,19 @@ export const FIXTURE_SCENARIOS: readonly ScenarioSpec[] = [
   },
 ];
 
-/** Deterministic UUIDv5-style identifier for a fixture row, named by its role. */
-export function fixtureId(name: string): string {
-  const digest = createHash('sha1')
-    .update(Buffer.from(FIXTURE_UUID_NAMESPACE.replaceAll('-', ''), 'hex'))
-    .update(`${FIXTURE_NAMESPACE}:${name}`, 'utf8')
+/**
+ * Deterministic, UUID-shaped identifier for a fixture row. The 128 bits are the first
+ * half of a SHA-256 digest over a tagged, NUL-separated input, so distinct (namespace,
+ * name) pairs cannot collide by concatenation. The layout follows RFC 9562 version 8
+ * (custom): version nibble 8 and the RFC variant bits. It is not an RFC 4122 version 5
+ * UUID, which is SHA-1 based.
+ */
+export function deriveFixtureId(namespace: string, name: string): string {
+  const digest = createHash('sha256')
+    .update(`${FIXTURE_ID_TAG}\0${namespace}\0${name}`, 'utf8')
     .digest();
   const bytes = Buffer.from(digest.subarray(0, 16));
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x50;
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x80;
   bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
   const hex = bytes.toString('hex');
   return [
@@ -244,6 +250,11 @@ export function fixtureId(name: string): string {
     hex.slice(16, 20),
     hex.slice(20, 32),
   ].join('-');
+}
+
+/** Identifier for a fixture row in this fixture namespace, named by its role. */
+export function fixtureId(name: string): string {
+  return deriveFixtureId(FIXTURE_NAMESPACE, name);
 }
 
 export function fixtureSlug(scenario: FixtureScenarioKey): string {

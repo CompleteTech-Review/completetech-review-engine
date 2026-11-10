@@ -62,16 +62,19 @@ Targeting and safety:
   path. The host can also come from `host`, `hostaddr`, `PGHOST` or `PGHOSTADDR`, and
   every source is checked. The loader refuses when `NODE_ENV` is `production`. The
   diagnostics never print the connection string.
-- Every row has a deterministic identifier derived from the fixture namespace, and every
-  natural key carries the `ctr-fixture` prefix or the `ctr-fixture:v1` idempotency-key
-  prefix.
+- Every row has a deterministic, UUID-shaped identifier: a SHA-256 digest of the fixture
+  namespace and the row's role, laid out as RFC 9562 version 8. It is not an RFC 4122
+  version 5 UUID. Every natural key carries the `ctr-fixture` prefix or the
+  `ctr-fixture:v2` idempotency-key prefix.
 - The whole load runs in one transaction under an advisory lock. Before any write, the
   loader refuses if a nonfixture row holds a fixture slug or plan code, or if a
   nonfixture row sits under a fixture tenant. After the writes, each owned row must match
   its definition. Any failure rolls the whole load back.
 - Nothing is updated or deleted. A re-run inserts nothing and reports `already present`.
   Drifted fixture data fails the load and is left as it is. To reset the local database,
-  use `pnpm dev:infra:reset`, which deletes the volumes.
+  use `pnpm dev:infra:reset`, which deletes the volumes. A local database loaded before
+  the `v2` identifier change holds `v1` rows under the same slugs, so the loader refuses it
+  as nonfixture data until it is reset this way.
 - Usage events and settlements are append-only in the schema, so the loader has no
   cleanup path, and it does not need one.
 
