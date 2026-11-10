@@ -188,6 +188,12 @@ export async function withMigrationFixture<T>(
                (l.classoid = 'pg_class'::regclass AND l.objoid IN (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)) OR
                (l.classoid = 'pg_proc'::regclass AND l.objoid IN (SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1)) OR
                (l.classoid = 'pg_type'::regclass AND l.objoid IN (SELECT t.oid FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = $1))
+             UNION ALL SELECT 'ambiguous relation name', c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND strpos(c.relname, '.') > 0
+             UNION ALL SELECT 'ambiguous column name', a.attname FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND a.attnum > 0 AND NOT a.attisdropped AND strpos(a.attname, '.') > 0
+             UNION ALL SELECT 'ambiguous constraint name', x.conname FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND strpos(x.conname, '.') > 0
+             UNION ALL SELECT 'ambiguous trigger name', t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND strpos(t.tgname, '.') > 0
+             UNION ALL SELECT 'ambiguous policy name', p.polname FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND strpos(p.polname, '.') > 0
+             UNION ALL SELECT 'ambiguous routine name', p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND (strpos(p.proname, '(') > 0 OR strpos(p.proname, ')') > 0)
              UNION ALL SELECT 'schema default privileges', n.nspname FROM pg_default_acl a JOIN pg_namespace n ON n.oid = a.defaclnamespace WHERE n.nspname = $1
              UNION ALL SELECT 'cast', format('%s -> %s', ca.castsource::regtype, ca.casttarget::regtype) FROM pg_cast ca JOIN pg_type src ON src.oid = ca.castsource JOIN pg_type dst ON dst.oid = ca.casttarget WHERE src.typnamespace = (SELECT oid FROM pg_namespace WHERE nspname = $1) OR dst.typnamespace = (SELECT oid FROM pg_namespace WHERE nspname = $1)
              UNION ALL SELECT 'type transform', t.typname FROM pg_transform tr JOIN pg_type t ON t.oid = tr.trftype JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = $1
@@ -205,6 +211,10 @@ export async function withMigrationFixture<T>(
           // could erase meaningful changes rather than just schema qualification.
           const ambiguous = await client.query(
             `SELECT 1 FROM pg_roles WHERE strpos(rolname, $1) > 0
+             UNION ALL SELECT 1 FROM pg_namespace n WHERE n.nspname <> $1 AND strpos(n.nspname, $1) > 0
+             UNION ALL SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname <> $1 AND strpos(t.typname, $1) > 0
+             UNION ALL SELECT 1 FROM pg_collation c WHERE strpos(c.collname, $1) > 0
+             UNION ALL SELECT 1 FROM pg_tablespace t WHERE strpos(t.spcname, $1) > 0
              UNION ALL SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND (strpos(c.relname, $1) > 0 OR strpos(COALESCE(array_to_string(c.reloptions, ','), ''), $1) > 0)
              UNION ALL SELECT 1 FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND (strpos(a.attname, $1) > 0 OR strpos(COALESCE(array_to_string(a.attoptions, ','), ''), $1) > 0 OR strpos(COALESCE(a.attmissingval::text, ''), $1) > 0)
              UNION ALL SELECT 1 FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND strpos(x.conname, $1) > 0

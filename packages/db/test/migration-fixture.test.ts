@@ -327,6 +327,12 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
         const client = await pool.connect();
         try {
           await client.query(`SET search_path TO "${fixture.schema}", pg_catalog`);
+          await client.query('CREATE TABLE "item.extra" (id integer)');
+          await expect(fixture.catalog()).rejects.toThrow(
+            /unsupported fixture catalog objects.*ambiguous relation name/,
+          );
+          await client.query('DROP TABLE "item.extra"');
+          expect(await fixture.catalog()).toEqual(baseline);
           await client.query("CREATE TYPE unsupported_enum AS ENUM ('one')");
           await expect(fixture.catalog()).rejects.toThrow(
             /unsupported fixture catalog objects.*unsupported_enum/,

@@ -127,8 +127,8 @@ ACLs and comments; tables and views, ordered column metadata, constraints, index
 routines and their settings, triggers (including internal trigger state), sequences and
 ownership, composite types, RLS and policies. Unhandled fixture-owned classes and
 features, including domains, enums, aggregates, foreign tables, partitioning, custom
-rules, security labels, schema default privileges and publication membership, fail
-closed. If the random fixture schema identifier appears in user-authored catalog text,
+rules, security labels, schema default privileges, publication membership and names
+that make catalog keys ambiguous, fail closed. If the random fixture schema identifier appears in user-authored catalog text,
 the snapshot refuses it rather than normalizing away meaningful text. Shared database
 objects and external extension state are outside this fixture comparison.
 Down SQL is trusted test input and must not alter shared or database-wide objects.
