@@ -6,9 +6,10 @@
   security approval, and not a security policy. Nothing in it grants a mitigation.
 - **Tracking:** #706 (`Refs #706`, not a closing reference). The external penetration test is
   #707 (`CTR-E21-F02-T02`).
-- **Baseline:** `main` at `50f222d5abf697071ef14494fd9a2a1cbb5eb7c1` (2026-11-10). Every
-  "implemented" statement describes that commit. Open pull requests are not counted as
-  implemented.
+- **Baseline:** analysed at `main` `50f222d5abf697071ef14494fd9a2a1cbb5eb7c1` (2026-11-10). Re-checked on
+  2026-11-10 against current `main` `2ae8459fa05c985eb6d9a31534b61dcd7e7a2c5c`, which includes PR #1050. Between
+  the two commits only web test files under `apps/web/test/` changed. None of them is cited here. Every
+  "implemented" statement describes `2ae8459`. Open pull requests are not counted as implemented.
 - **Review record:** pending. Section 11 lists the required human security review, which
   has not happened.
 
@@ -98,8 +99,8 @@ Solid arrows are present at the baseline. Dotted arrows are planned or not built
 | 6    | Valid signature reaches the handler, which returns **503** `webhook_unavailable`. Nothing is persisted, queued or acknowledged.                        | `sendUnavailable` (line 158)                                  |
 
 Consequence: the route never reports success at the baseline. GitHub deliveries are refused
-with 503 or 401, not accepted. Durable acceptance is `CTR-E04-F01-T03` (#292), and the
-deduplication step is `CTR-E04-F02` (#244, umbrella receiver).
+with 503 or 401, not accepted. Durable acceptance is `CTR-E04-F01-T03` (#292). Deduplication is
+tracked by the receiver issue #244 and by feature `CTR-E04-F02`.
 
 ### F2. Review run (mock)
 
@@ -187,17 +188,17 @@ issue. Issue states are as reported by GitHub when this draft was prepared, and 
 | S-05 | B9       | Cross-tenant read through a query that omits the tenant filter          | `tenant_id` on tenant tables; composite foreign keys stop cross-tenant references, not reads (`0001_tenancy.sql`)                                                                                                                                                | RLS on every tenant table (ADR 0007, Proposed); CI check that fails on a table without `tenant_id` or policy                                                                                                                                                                                          | #310 open; #311 open; #708 open; #925 closed (ADR still Proposed)                             |
 | S-06 | B4       | Long-lived or over-scoped GitHub tokens                                 | None in code                                                                                                                                                                                                                                                     | Minting with per-installation cache and least-privilege scopes; dual-key rotation runbook                                                                                                                                                                                                             | #279 open; #280 open                                                                          |
 | S-07 | B10      | Planner writes beyond an approved draft; unauthorized approval          | `PLANNER_WRITES` defaults to `false`; no write code                                                                                                                                                                                                              | Approval bound to draft version; idempotent writes; read-back verification (CTR-REQ-038, -039)                                                                                                                                                                                                        | E19-F09, F10, F11 (M4). Proposed: reject unauthorized approvals and audit them (CTR-REQ-038). |
-| S-08 | B9       | Fixture or migration tooling run against a non-local database           | `load-billing-fixtures.ts:11` runs `assertLocalFixtureDatabase`, which refuses non-local hosts and `NODE_ENV=production` (`load-args.ts:10,76-81`). **Only the CLI does this.** `loadBillingFixtures` trusts the `Pool` it is given (`billing-loader.ts:72-73`). | Keep programmatic callers responsible for targeting, or add the same guard at the loader. Migration fixture isolation is in PR #1044 (draft, not merged).                                                                                                                                             | #1044 (unmerged). #685 reopened, see S-18.                                                    |
+| S-08 | B9       | Fixture or migration tooling run against a non-local database           | `load-billing-fixtures.ts:11` runs `assertLocalFixtureDatabase`, which refuses non-local hosts and `NODE_ENV=production` (`load-args.ts:10,76-81`). **Only the CLI does this.** `loadBillingFixtures` trusts the `Pool` it is given (`billing-loader.ts:72-73`). | Keep programmatic callers responsible for targeting, or add the same guard at the loader. Migration fixture isolation is in PR #1044 (draft, not merged).                                                                                                                                             | #1044 (unmerged). #685 closed; see section 10.                                                |
 | S-09 | B1, B2   | Repudiation of accepted deliveries                                      | Ingress logs status and code only. Nothing is accepted yet.                                                                                                                                                                                                      | Durable record before 2xx (CTR-E04-F01-T03). Audit of decisions (E17-F07, M4).                                                                                                                                                                                                                        | #292 open                                                                                     |
 | S-10 | B1       | Repudiation or refusal of GitHub traffic (false 429)                    | Per-process limit with 60 per minute (`webhook-ingress.ts:67`)                                                                                                                                                                                                   | Shared GitHub sender addresses can be refused. Limit and key need sizing against peak. Recorded as a known risk in `docs/architecture/webhook-signatures.md`.                                                                                                                                         | #292 (named in doc)                                                                           |
-| S-11 | B13      | Unreviewed change reaches `main`; PR code runs with publish credentials | `pull_request` triggers; `contents: read` default; publish job only on non-PR events (`images.yml:80-85`); linear history and no force-push in ruleset                                                                                                           | **Known risk:** ruleset has `required_approving_review_count` 0, `require_code_owner_review` false, `bypass_actors` empty. CODEOWNERS has one identity (`*  @CompleteDotTech`) and says a second identity is needed before required approvals can be enabled. This draft does not change the ruleset. | #252 open; #751 open. Note: #241 is manifest change control, not this gap.                    |
+| S-11 | B13      | Unreviewed change reaches `main`; PR code runs with publish credentials | `pull_request` triggers; `contents: read` default; publish job only on non-PR events (`images.yml:80-85`); linear history and no force-push in ruleset                                                                                                           | **Known risk:** ruleset has `required_approving_review_count` 0, `require_code_owner_review` false, `bypass_actors` empty. CODEOWNERS has one identity (`*  @CompleteDotTech`) and says a second identity is needed before required approvals can be enabled. This draft does not change the ruleset. | #252 open; #751 open.                                                                         |
 
 ### 7.2 Information disclosure
 
 | ID   | Boundary | Threat                                                      | Implemented control (evidence)                                                                                                 | Planned gap or proposal                                                                                    | Tracking                               |
 | ---- | -------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | I-01 | B1, B2   | Secrets or payloads in logs or error bodies                 | Fixed error bodies with no URL echo (`webhook-ingress.ts:328-365`); logger redact list (`app.ts:35-46`); logger-redaction test | Fastify's default serializer records no headers, so the redact list is defence in depth only               | E21-F06 (M6)                           |
-| I-02 | B14      | Prompt or response bodies sent to third-party observability | DoD requires no default. No exporter in code reviewed here.                                                                    | Verify when observability is built (`docs/architecture/observability.md`, not re-verified in this draft)   | E21-F06                                |
+| I-02 | B14      | Prompt or response bodies sent to third-party observability | The DoD requires that telemetry not add prompt or response bodies by default. No exporter in the code reviewed here.           | Verify when observability is built (`docs/architecture/observability.md`, not re-verified in this draft)   | E21-F06                                |
 | I-03 | B6       | Customer code or prompts sent to an unapproved provider     | Mock gateway only. No outbound model call. ADR 0002 Proposed.                                                                  | Provider-terms records; no subscription connectors (CTR-REQ-031)                                           | #856 open; E06-F05-T01                 |
 | I-04 | B6, B8   | BYOK keys mounted into a sandbox or readable across tenants | None. BYOK not present.                                                                                                        | Vault references, tenant match, no sandbox mount (proposal: test in `CTR-E21-F03-T02`)                     | #339 open; #852 open                   |
 | I-05 | B9       | Cross-tenant data disclosure                                | See S-05                                                                                                                       | See S-05                                                                                                   | #310, #311, #708                       |
@@ -262,46 +263,51 @@ by this draft.
 - No hosting or network ADR exists. Production trust boundaries (ingress topology, TLS
   termination, sandbox host placement) cannot be stated.
 - No authorization matrix exists. Role keys are recorded, not enforced.
-- The web test cleanup defect on main is under #1049 and PR #1050. It does not change this document.
-- Published-text remediation (#1047) and fixture isolation (#1044) are unmerged. They are context, not controls.
+- PR #1050 (web startup test harness) is merged as `2ae8459`, and #1049 is closed. The cause of the
+  original `ENOTEMPTY` cleanup failure in post-merge CI run 42779318892 is not established here. This draft
+  makes no causation claim. PR #1050 is test infrastructure, not a security control, so no mitigation status
+  in this draft depends on it.
+- PRs #1044 (fixture isolation), #1047 (published-text remediation) and #1048 (versioned fingerprints) are
+  unmerged. They are context, not controls.
 - The ADR statuses in section 2 must be re-read before any merge that cites them.
 
 ## 10. Mapping to planning items
 
-| Planning key                | Issue        | State at baseline        | Relation                                 |
-| --------------------------- | ------------ | ------------------------ | ---------------------------------------- |
-| CTR-E21-F02-T01             | #706         | Open                     | This document                            |
-| CTR-E21-F02-T02             | #707         | Open                     | External penetration test                |
-| CTR-E21-F03-T01             | #708         | Open                     | Tenancy suite                            |
-| CTR-E21-F04-T01             | #853         | Open                     | Prompt-injection corpus                  |
-| CTR-E05-F07-T01             | #310         | Open                     | RLS policies                             |
-| CTR-E05-F07-T02             | #311         | Open                     | RLS CI check                             |
-| CTR-E04-F01-T02             | #291         | Closed, merged via #1042 | Signature verification                   |
-| CTR-E04-F01-T03             | #292         | Open                     | Persist then acknowledge                 |
-| CTR-E03-F03-T01             | #279         | Open                     | Token minting                            |
-| CTR-E03-F03-T02             | #280         | Open                     | Rotation runbook                         |
-| CTR-E03-F02-T03             | #278         | Open                     | Planner permission test                  |
-| CTR-E03-F01-T03             | #756         | Open                     | Review permission test                   |
-| CTR-E06-F11-T02             | #339         | Open                     | BYOK vault references                    |
-| CTR-E08-F01-T01             | #364         | Open                     | Sandbox runner                           |
-| CTR-E08-F01-T03             | #776         | Open                     | Isolation suite                          |
-| CTR-E08-F02-T01             | #365         | Open                     | Egress allowlist                         |
-| CTR-E08-F03-T01             | #367         | Open                     | Fork-PR tool configuration               |
-| CTR-E21-F09-T01             | #856         | Open                     | Provider-terms records                   |
-| CTR-E21-F07-T02             | #714         | Open                     | Secrets recovery drill                   |
-| CTR-E21-F10-T01             | #717         | Open                     | Incident tooling                         |
-| CTR-E21-F12-T01             | #722         | Open                     | Fairness and concurrency                 |
-| CTR-E21-F05-T02             | #710         | Open                     | Chaos tests                              |
-| (ADR 0007 tracking)         | #925         | Closed                   | ADR 0007 remains Proposed                |
-| Fixture loader              | #685         | Open; reopened           | See S-08 and the note below              |
-| Web test cleanup            | #1049, #1050 | Open                     | Main CI hold, unrelated to this document |
-| Source-input task           | #236         | Open                     | Spec v1.2 import                         |
-| Second identity and ruleset | #252, #751   | Open                     | Known risk S-11                          |
+| Planning key                | Issue        | State when checked         | Relation                                    |
+| --------------------------- | ------------ | -------------------------- | ------------------------------------------- |
+| CTR-E21-F02-T01             | #706         | Open                       | This document                               |
+| CTR-E21-F02-T02             | #707         | Open                       | External penetration test                   |
+| CTR-E21-F03-T01             | #708         | Open                       | Tenancy suite                               |
+| CTR-E21-F04-T01             | #853         | Open                       | Prompt-injection corpus                     |
+| CTR-E05-F07-T01             | #310         | Open                       | RLS policies                                |
+| CTR-E05-F07-T02             | #311         | Open                       | RLS CI check                                |
+| CTR-E04-F01-T02             | #291         | Closed, merged via #1042   | Signature verification                      |
+| CTR-E04-F01-T03             | #292         | Open                       | Persist then acknowledge                    |
+| CTR-E03-F03-T01             | #279         | Open                       | Token minting                               |
+| CTR-E03-F03-T02             | #280         | Open                       | Rotation runbook                            |
+| CTR-E03-F02-T03             | #278         | Open                       | Planner permission test                     |
+| CTR-E03-F01-T03             | #756         | Open                       | Review permission test                      |
+| CTR-E06-F11-T02             | #339         | Open                       | BYOK vault references                       |
+| CTR-E08-F01-T01             | #364         | Open                       | Sandbox runner                              |
+| CTR-E08-F01-T03             | #776         | Open                       | Isolation suite                             |
+| CTR-E08-F02-T01             | #365         | Open                       | Egress allowlist                            |
+| CTR-E08-F03-T01             | #367         | Open                       | Fork-PR tool configuration                  |
+| CTR-E21-F09-T01             | #856         | Open                       | Provider-terms records                      |
+| CTR-E21-F07-T02             | #714         | Open                       | Secrets recovery drill                      |
+| CTR-E21-F10-T01             | #717         | Open                       | Incident tooling                            |
+| CTR-E21-F12-T01             | #722         | Open                       | Fairness and concurrency                    |
+| CTR-E21-F05-T02             | #710         | Open                       | Chaos tests                                 |
+| (ADR 0007 tracking)         | #925         | Closed                     | ADR 0007 remains Proposed                   |
+| Fixture loader              | #685         | Closed                     | See S-08 and the note below                 |
+| Web test harness            | #1049, #1050 | #1049 closed; #1050 merged | Test infrastructure, not a security control |
+| Source-input task           | #236         | Open                       | Spec v1.2 import                            |
+| Second identity and ruleset | #252, #751   | Open                       | Known risk S-11                             |
 
-Note on #685. The loader was merged to `main` in `50f222d` through PR #1045. The issue was
-reopened because the post-merge CI run (42779318892) failed during cleanup of a web startup
-test. That failure is tracked by #1049 and PR #1050. This is a known post-merge hold, not an
-ownership question. The issue is not closed.
+Note on #685. PR #1045 merged to `main` as `50f222d`. The issue was reopened while the post-merge CI hold
+was open. The post-merge CI run (42779318892) had failed during cleanup of a web startup test, with an
+`ENOTEMPTY` error reported at `apps/web/test/startup-guard.test.ts:423` (line number at `50f222d`). PR #1050 merged as `2ae8459`. The main CI,
+CodeQL and Images runs on `2ae8459` succeeded (42818745214, 42818745265, 42818745199). #685 and #1049 are
+now closed. The cause of the original `ENOTEMPTY` failure is not established in this draft.
 
 ## 11. Review record and human security gate
 
@@ -329,8 +335,8 @@ Rules for completion:
 
 ## 12. Verification of this document
 
-- Source references were checked by reading the cited files at the baseline. Line numbers
-  refer to `50f222d`.
+- Source references were checked by reading the cited files. Line numbers refer to `50f222d`. The cited
+  non-test source files are identical at `2ae8459` (`git diff` between the two commits).
 - Markdown format: Prettier check on this file (see the pull request for the exact command and output).
 - Links: the repository has no link checker. Internal references are to files in this
   repository. Issue and PR numbers were checked against GitHub.
