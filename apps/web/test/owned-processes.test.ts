@@ -18,6 +18,7 @@ import {
   linuxIo,
   OWNER_ENV,
   removeOwnedFixture,
+  SUITE_TEARDOWN_TIMEOUT_MS,
   stopOwned,
   sweepOwned,
   type OwnedLaunch,
@@ -148,7 +149,7 @@ afterAll(async () => {
   }
   await sweepOwned();
   removeOwnedFixture(base, tmpdir(), TEMP_PREFIX);
-});
+}, SUITE_TEARDOWN_TIMEOUT_MS);
 
 // These use /proc, so they run on Linux only. Elsewhere the group fallback has no
 // per-process identity to test against, and the containment checks below still run.

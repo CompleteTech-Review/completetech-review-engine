@@ -16,16 +16,23 @@ import path from 'node:path';
  *
  * Every process this module launches carries an owner token in its environment, and children
  * inherit it. On Linux a process counts as owned only when its token was minted by this module
- * instance and it runs as the same user. Before each signal the pid is re-read and must still have
- * the same user, start time, token and group as when it was scanned.
+ * instance and it runs as the same user. Every signal is preceded by a fresh read of the pid: the
+ * same user, start time, token and group must still match the scan, so an identity that cannot be
+ * read in full is never signalled.
+ *
+ * A process that has once been positively verified stays remembered, per reader, until it exits or
+ * its pid names a different process. If it later becomes unreadable (for example after it is
+ * reparented), it counts as unknown. Waiting continues on it within the bounds, and a stop that cannot
+ * verify it fails. A process that was never verified and cannot be read is ignored, unless it is a
+ * launch leader or a descendant of one.
  *
  * Neither the working directory nor an open file proves ownership. A process under a fixture path
  * without a matching token is reported and left untouched. Messages carry only pid, state and
  * process name. Command lines and environment values are never read into messages.
  *
- * Off Linux there is no /proc. Ownership then falls back to the process group a launch created,
- * and a group is signalled only while its leader is still alive. Members of a group whose leader
- * has exited cannot be verified, so they are never signalled and the fallback cannot wait for them.
+ * Off Linux there is no /proc. Ownership then falls back to the process group a launch created, and a
+ * group is signalled only while its leader is still alive. Members of a group whose leader has exited
+ * cannot be verified, so they are never signalled and the fallback cannot wait for them.
  *
  * This module bounds and attributes the teardown of the suite's own processes. It does not establish
  * the cause of the CI `ENOTEMPTY` (issue #1049), which remains unproven.
@@ -40,6 +47,8 @@ const EXIT_OBSERVE_MS = 1_000;
 const POLL_MS = 25;
 /** Consecutive clean scans required before the table counts as quiet. */
 const QUIET_SCANS = 2;
+/** How far up the parent chain an unverified unreadable process is followed to find a launch leader. */
+const MAX_ANCESTRY_HOPS = 16;
 
 /** Worst case for one launch: the grace wait, the final wait and the leader-exit observation. */
 export function worstCaseStopMs(grace = DEFAULT_GRACE_MS, kill = DEFAULT_KILL_MS): number {
@@ -55,9 +64,15 @@ export const TEARDOWN_HOOK_TIMEOUT_MS = 60_000;
 export const SUITE_TEARDOWN_TIMEOUT_MS = 120_000;
 
 const RUN_ID = randomUUID();
+const RUN_TOKEN_PREFIX = `${RUN_ID}:`;
 let launchCount = 0;
 const active = new Map<string, OwnedLaunch>();
 const HAS_PROC = process.platform === 'linux' && existsSync('/proc/self/environ');
+
+/** The prefix of every owner token this module instance mints. */
+export function runTokenPrefix(): string {
+  return RUN_TOKEN_PREFIX;
+}
 
 export interface LaunchHandle {
   readonly child: {
@@ -99,16 +114,17 @@ export interface Identity {
 
 /**
  * The process table the lifecycle code reads and signals through. The default adapters read /proc
- * (Linux) or ps and process groups (elsewhere). Tests substitute a mocked table, so identity checks
- * can be exercised without touching the host.
+ * (Linux) or ps and process groups (elsewhere). Tests substitute a recorded /proc, or a mocked table,
+ * so identity checks can be exercised without touching the host.
  */
 export interface ProcIo {
   /**
-   * Live processes of this user that carry a token matching `match`, plus the count of same-user
-   * processes that could not be read at this moment. An unreadable process is not known to be gone.
+   * Live processes of this user that carry a token matching `match`, plus the count of processes that
+   * are unknown at this moment: a verified identity that cannot be read, or a launch leader (or its
+   * descendant) that cannot be read. An unknown process is not known to be gone.
    */
   survey(match: (token: string) => boolean, leaders: readonly number[]): Survey;
-  /** The current identity of `pid`, or undefined when it cannot be read. */
+  /** The current identity of `pid`, or undefined when it cannot be read in full. */
   identity(pid: number): Identity | undefined;
   /** Sends one signal on behalf of `record`. Only called after `identity` has matched. */
   deliver(record: OwnedRecord, signal: NodeJS.Signals): void;
@@ -131,6 +147,49 @@ export interface StopOptions {
   readonly io?: ProcIo;
 }
 
+/** A read of a /proc file. */
+export type ProcRead =
+  | { readonly kind: 'ok'; readonly text: string }
+  | { readonly kind: 'gone' }
+  | { readonly kind: 'failed' };
+
+/**
+ * The /proc reader the Linux table uses. It is injectable, so the real classification can run against
+ * recorded processes; the default reads the host.
+ */
+export interface ProcFs {
+  /** Every pid to consider. */
+  pids(): number[];
+  /** Reads one file, such as `/proc/<pid>/stat`. */
+  read(file: string): ProcRead;
+  /** Cwd and open-file link targets of a pid, for diagnostics only. */
+  links(pid: number): string[];
+}
+
+/** A raw signal sender. Injectable so the signalling path can be exercised without signalling. */
+export type RawKill = (target: number, signal: NodeJS.Signals) => void;
+
+export const realProcFs: ProcFs = {
+  pids: listPidsOnHost,
+  read: readFileOnHost,
+  links: (pid) => [cwdOf(pid) ?? '', ...openFilesOf(pid)],
+};
+
+export const realKill: RawKill = (target, signal) => {
+  process.kill(target, signal);
+};
+
+/** Sends one signal. A target that has already gone counts as sent; any other error is raised. */
+export function signalTolerant(kill: RawKill, target: number, signal: NodeJS.Signals): void {
+  try {
+    kill(target, signal);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+      throw error;
+    }
+  }
+}
+
 /** Spawns a process as its own group leader, carrying a fresh owner token. */
 export function launchOwned(
   argv: readonly string[],
@@ -138,7 +197,7 @@ export function launchOwned(
 ): OwnedLaunch {
   const [command = '', ...args] = argv;
   launchCount += 1;
-  const token = `${RUN_ID}:${launchCount}`;
+  const token = `${RUN_TOKEN_PREFIX}${launchCount}`;
   // detached: the leader leads its own group, so the fallback can attribute members to this launch.
   const child = spawn(command, args, {
     cwd: options.cwd,
@@ -220,11 +279,11 @@ export async function sweepOwned(
 ): Promise<string[]> {
   const io = options.io ?? defaultIo();
   const leaders = [...active.values()]
-    .filter((launch) => launch.token.startsWith(`${RUN_ID}:`) && launch.child.pid !== undefined)
+    .filter((launch) => launch.token.startsWith(RUN_TOKEN_PREFIX) && launch.child.pid !== undefined)
     .map((launch) => launch.child.pid as number);
-  await terminate(io, (token) => token.startsWith(`${RUN_ID}:`), { leaders });
+  await terminate(io, (token) => token.startsWith(RUN_TOKEN_PREFIX), { leaders });
   for (const token of [...active.keys()]) {
-    if (token.startsWith(`${RUN_ID}:`)) {
+    if (token.startsWith(RUN_TOKEN_PREFIX)) {
       active.delete(token);
     }
   }
@@ -346,7 +405,7 @@ export function diagnoseFixture(dir: string, io: ProcIo = defaultIo()): string[]
       continue;
     }
     const token = io.tokenOf(pid);
-    const owned = token !== undefined && token.startsWith(`${RUN_ID}:`);
+    const owned = token !== undefined && token.startsWith(RUN_TOKEN_PREFIX);
     lines.push(
       `pid ${pid} ${owned ? 'owned' : 'NOT owned, left untouched'} state ${info.state} ${info.comm}`,
     );
@@ -362,15 +421,20 @@ export function defaultIo(): ProcIo {
   return groupIo(() => [...active.values()]);
 }
 
-/** The Linux process table, read from /proc. Scans only same-user processes. */
-export function linuxIo(): ProcIo {
+/**
+ * The Linux process table. It reads through `proc` and signals through `rawKill`; the defaults read the
+ * host. Only same-user processes are considered.
+ */
+export function linuxIo(proc: ProcFs = realProcFs, rawKill: RawKill = realKill): ProcIo {
   const myUid = process.getuid?.() ?? -1;
+  const registry = registryFor(proc);
   return {
     survey(match, leaders) {
       const records: OwnedRecord[] = [];
       let unknown = 0;
-      for (const pid of listPids()) {
-        const verdict = classify(pid, myUid, match, leaders);
+      const context: Context = { proc, registry, myUid, match, leaders };
+      for (const pid of proc.pids()) {
+        const verdict = classify(context, pid);
         if (verdict === 'unknown') {
           unknown += 1;
         } else if (verdict !== 'ignore') {
@@ -380,40 +444,59 @@ export function linuxIo(): ProcIo {
       return { records, unknown };
     },
     identity(pid) {
-      const stat = readStat(pid);
-      if (stat === undefined || stat.state === 'Z' || stat.state === 'X') {
+      const status = proc.read(`/proc/${pid}/status`);
+      const stat = proc.read(`/proc/${pid}/stat`);
+      if (status.kind !== 'ok' || stat.kind !== 'ok') {
         return undefined;
       }
-      const uid = uidOf(pid);
-      if (uid === undefined) {
+      const uid = parseUid(status.text);
+      const parsed = parseStat(stat.text);
+      if (
+        uid === undefined ||
+        parsed === undefined ||
+        parsed.state === 'Z' ||
+        parsed.state === 'X'
+      ) {
         return undefined;
       }
-      return { uid, startTime: stat.startTime, token: tokenOf(pid), group: stat.group };
+      // A fresh identity needs a readable token: without one nothing may be signalled.
+      const token = tokenOf(proc, pid);
+      if (token === undefined) {
+        return undefined;
+      }
+      return { uid, startTime: parsed.startTime, token, group: parsed.group };
     },
     deliver(record, signal) {
-      signalOne(record.pid, signal);
+      signalTolerant(rawKill, record.pid, signal);
     },
     list() {
-      return listPids();
+      return proc.pids();
     },
     describe(pid) {
-      const stat = readStat(pid);
-      return stat === undefined ? undefined : { state: stat.state, comm: stat.comm };
+      const stat = proc.read(`/proc/${pid}/stat`);
+      if (stat.kind !== 'ok') {
+        return undefined;
+      }
+      const parsed = parseStat(stat.text);
+      return parsed === undefined ? undefined : { state: parsed.state, comm: parsed.comm };
     },
     paths(pid) {
-      return linkPaths([cwdOf(pid) ?? '', ...openFilesOf(pid)]);
+      return linkPaths(proc.links(pid));
     },
-    tokenOf,
+    tokenOf(pid) {
+      return tokenOf(proc, pid);
+    },
   };
 }
 
-/** A group-based table for platforms without /proc. A group is signalled only while its leader lives. */
+/**
+ * A group-based table for platforms without /proc. A group is signalled only while its leader lives,
+ * and every signal goes through `rawKill`, where a group that has already gone counts as sent.
+ */
 export function groupIo(
   getLeaders: () => readonly LaunchHandle[],
   readPs: () => string = psRows,
-  killGroup: (group: number, signal: NodeJS.Signals) => void = (group, signal) => {
-    process.kill(-group, signal);
-  },
+  rawKill: RawKill = realKill,
 ): ProcIo {
   const myUid = process.getuid?.() ?? -1;
   const leaderOf = (group: number): LaunchHandle | undefined =>
@@ -456,7 +539,7 @@ export function groupIo(
       return { uid: myUid, startTime: '', token: leader.token, group: row.pgid };
     },
     deliver(record, signal) {
-      killGroup(record.group, signal);
+      signalTolerant(rawKill, -record.group, signal);
     },
     list() {
       return parsePs(readPs()).map((row) => row.pid);
@@ -533,9 +616,12 @@ async function terminate(
   let left = await waitForQuiet(io, match, grace, leaders, (records) =>
     sendNew(io, records, 'SIGTERM', termed),
   );
+  // Survivors receive SIGKILL. With only unknowns left nothing is signalled, but the bounded final wait
+  // still runs, so a process that disappears within the window is seen to be gone.
   if (left.records.length > 0) {
-    // Every survivor, and any owned process that appears while escalating, receives SIGKILL.
     sendNew(io, left.records, 'SIGKILL', killed);
+  }
+  if (left.records.length > 0 || left.unknown > 0) {
     left = await waitForQuiet(io, match, kill, leaders, (records) =>
       sendNew(io, records, 'SIGKILL', killed),
     );
@@ -551,12 +637,12 @@ function survivorMessage(io: ProcIo, left: Survey): string {
     const unverified = left.unknown > 0 ? `; ${left.unknown} more could not be read` : '';
     return `owned processes still running after SIGKILL: ${named}${unverified}`;
   }
-  return `owned processes could not be verified after SIGKILL: ${left.unknown} process(es) could not be read`;
+  return `owned processes could not be verified within the stop bounds: ${left.unknown} process(es) could not be read; none was signalled`;
 }
 
 /**
- * Polls until the table is quiet: no owned process and nothing unreadable, on `QUIET_SCANS` scans in
- * a row. Stops at the deadline, returning whatever is left. `onFound` sees every scan's records.
+ * Polls until the table is quiet: no owned process and nothing unknown, on `QUIET_SCANS` scans in a
+ * row. Stops at the deadline, returning whatever is left. `onFound` sees every scan's records.
  */
 async function waitForQuiet(
   io: ProcIo,
@@ -592,94 +678,120 @@ function describeRecord(io: ProcIo, record: OwnedRecord): string {
     : `pid ${record.pid} state ${info.state} ${info.comm}`;
 }
 
-function signalOne(target: number, signal: NodeJS.Signals): void {
-  try {
-    process.kill(target, signal);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
-      throw error;
-    }
-  }
-}
-
-function listPids(): number[] {
-  const pids: number[] = [];
-  for (const name of readdirSync('/proc')) {
-    if (/^\d+$/.test(name) && Number(name) !== process.pid) {
-      pids.push(Number(name));
-    }
-  }
-  return pids;
-}
+// The Linux classification.
 
 type Verdict = OwnedRecord | 'ignore' | 'unknown';
 
+interface VerifiedIdentity {
+  readonly startTime: string;
+  readonly token: string;
+}
+
+/** Positively verified identities, per reader, so stops and sweeps share what has been proven. */
+const registries = new WeakMap<ProcFs, Map<number, VerifiedIdentity>>();
+
+function registryFor(proc: ProcFs): Map<number, VerifiedIdentity> {
+  let registry = registries.get(proc);
+  if (registry === undefined) {
+    registry = new Map();
+    registries.set(proc, registry);
+  }
+  return registry;
+}
+
+interface Context {
+  readonly proc: ProcFs;
+  readonly registry: Map<number, VerifiedIdentity>;
+  readonly myUid: number;
+  readonly match: (token: string) => boolean;
+  readonly leaders: readonly number[];
+}
+
 /**
  * Classifies one pid. A process is `ignore` when it is gone, a zombie, another user's, or carries no
- * matching token. It is `unknown` when it is present but a read failed or came back empty, because
- * right after a signal or an exec the table can be briefly unreadable. Only a readable, same-user,
- * token-matching process is a record.
+ * token of this run's kind. It is `unknown` when it cannot be read in full and either it was verified
+ * earlier (and has neither exited nor been replaced), or it is a launch leader or a descendant of one.
+ * Otherwise a process that cannot be read is ignored. A readable process of this user with a token of
+ * this run is verified, and that identity is remembered, so a later unreadable read cannot erase it.
  */
-function classify(
-  pid: number,
-  myUid: number,
-  match: (token: string) => boolean,
-  leaders: readonly number[],
-): Verdict {
-  const status = readText(`/proc/${pid}/status`);
+function classify(context: Context, pid: number): Verdict {
+  const { proc, registry, myUid } = context;
+  const status = proc.read(`/proc/${pid}/status`);
   if (status.kind === 'gone') {
+    registry.delete(pid);
     return 'ignore';
   }
-  if (status.kind === 'failed') {
-    return unverifiable(pid, leaders);
+  const stat = proc.read(`/proc/${pid}/stat`);
+  if (stat.kind === 'gone') {
+    registry.delete(pid);
+    return 'ignore';
+  }
+  const parsed = stat.kind === 'ok' ? parseStat(stat.text) : undefined;
+  let known = registry.get(pid);
+  if (known !== undefined && parsed !== undefined && parsed.startTime !== known.startTime) {
+    // The pid names a different process now: the remembered identity has gone.
+    registry.delete(pid);
+    known = undefined;
+  }
+  const unreadable = (): Verdict => (known !== undefined ? 'unknown' : unverifiable(context, pid));
+  if (status.kind === 'failed' || parsed === undefined) {
+    return unreadable();
   }
   const uid = parseUid(status.text);
   if (uid === undefined) {
-    return unverifiable(pid, leaders);
+    return unreadable();
   }
   if (uid !== myUid) {
+    registry.delete(pid);
     return 'ignore';
-  }
-  const stat = readText(`/proc/${pid}/stat`);
-  if (stat.kind === 'gone') {
-    return 'ignore';
-  }
-  if (stat.kind === 'failed') {
-    return unverifiable(pid, leaders);
-  }
-  const parsed = parseStat(stat.text);
-  if (parsed === undefined) {
-    return unverifiable(pid, leaders);
   }
   if (parsed.state === 'Z' || parsed.state === 'X') {
+    registry.delete(pid);
     return 'ignore';
   }
-  const environ = readText(`/proc/${pid}/environ`);
+  const environ = proc.read(`/proc/${pid}/environ`);
   if (environ.kind === 'gone') {
+    registry.delete(pid);
     return 'ignore';
   }
   if (environ.kind === 'failed' || environ.text === '') {
-    return unverifiable(pid, leaders);
+    return unreadable();
   }
   const token = tokenFromEnviron(environ.text);
-  if (token === undefined || !match(token)) {
+  if (token === undefined || !token.startsWith(RUN_TOKEN_PREFIX)) {
+    registry.delete(pid);
+    return 'ignore';
+  }
+  registry.set(pid, { startTime: parsed.startTime, token });
+  if (!context.match(token)) {
     return 'ignore';
   }
   return { pid, uid, startTime: parsed.startTime, token, group: parsed.group };
 }
 
-type Read =
-  | { readonly kind: 'ok'; readonly text: string }
-  | { readonly kind: 'gone' }
-  | { readonly kind: 'failed' };
-
-function readText(file: string): Read {
-  try {
-    return { kind: 'ok', text: readFileSync(file, 'utf8') };
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    return code === 'ENOENT' || code === 'ESRCH' ? { kind: 'gone' } : { kind: 'failed' };
+/**
+ * A process that was never verified and cannot be read is unknown only when it is plausibly ours: a
+ * launch leader, or a descendant of one reached through the parent chain. Anything else that cannot be
+ * read is ignored. It is never signalled, and it does not hold up a stop. Without this rule an
+ * unrelated same-user process that cannot be read would block every stop.
+ */
+function unverifiable(context: Context, pid: number): Verdict {
+  let current = pid;
+  for (let hop = 0; hop < MAX_ANCESTRY_HOPS; hop += 1) {
+    if (context.leaders.includes(current)) {
+      return 'unknown';
+    }
+    const stat = context.proc.read(`/proc/${current}/stat`);
+    if (stat.kind !== 'ok') {
+      return 'ignore';
+    }
+    const parsed = parseStat(stat.text);
+    if (parsed === undefined || parsed.ppid <= 1) {
+      return 'ignore';
+    }
+    current = parsed.ppid;
   }
+  return 'ignore';
 }
 
 function parseUid(status: string): number | undefined {
@@ -693,10 +805,12 @@ function parseStat(stat: string):
       readonly ppid: number;
       readonly startTime: string;
       readonly group: number;
+      readonly comm: string;
     }
   | undefined {
+  const open = stat.indexOf('(');
   const close = stat.lastIndexOf(')');
-  if (close < 0) {
+  if (open < 0 || close < open) {
     return undefined;
   }
   // Fields after the command name: state (3), ppid (4), pgrp (5) ... starttime (22).
@@ -706,31 +820,8 @@ function parseStat(stat: string):
     ppid: Number(fields[1]),
     startTime: fields[19] ?? '',
     group: Number(fields[2]),
+    comm: stat.slice(open + 1, close),
   };
-}
-
-/**
- * An unreadable process is unknown only when it is plausibly ours: a launch leader, or a descendant of
- * one. Anything else that cannot be read is ignored. It is never signalled, and it does not hold up a
- * stop. Without this rule an unrelated same-user process that cannot be read would block every stop.
- */
-function unverifiable(pid: number, leaders: readonly number[]): Verdict {
-  let current = pid;
-  for (let hop = 0; hop < 16; hop += 1) {
-    if (leaders.includes(current)) {
-      return 'unknown';
-    }
-    const stat = readText(`/proc/${current}/stat`);
-    if (stat.kind !== 'ok') {
-      return 'ignore';
-    }
-    const parsed = parseStat(stat.text);
-    if (parsed === undefined || parsed.ppid <= 1) {
-      return 'ignore';
-    }
-    current = parsed.ppid;
-  }
-  return 'ignore';
 }
 
 /** The owner token from an environment block. Only the token value is returned, never other entries. */
@@ -743,53 +834,10 @@ function tokenFromEnviron(environ: string): string | undefined {
   return undefined;
 }
 
-interface StatInfo {
-  readonly state: string;
-  readonly startTime: string;
-  readonly group: number;
-  readonly comm: string;
-}
-
-function readStat(pid: number): StatInfo | undefined {
-  try {
-    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
-    const open = stat.indexOf('(');
-    const close = stat.lastIndexOf(')');
-    const fields = stat.slice(close + 2).split(' ');
-    // Fields after the command name: state (3), ppid (4), pgrp (5) ... starttime (22).
-    return {
-      state: fields[0] ?? '',
-      startTime: fields[19] ?? '',
-      group: Number(fields[2]),
-      comm: stat.slice(open + 1, close),
-    };
-  } catch {
-    return undefined;
-  }
-}
-
-function uidOf(pid: number): number | undefined {
-  try {
-    const match = /^Uid:\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/status`, 'utf8'));
-    return match?.[1] === undefined ? undefined : Number(match[1]);
-  } catch {
-    return undefined;
-  }
-}
-
-/** The owner token in a process's environment, or undefined. Only the token is kept; values are never printed. */
-function tokenOf(pid: number): string | undefined {
-  try {
-    const env = readFileSync(`/proc/${pid}/environ`, 'utf8');
-    for (const entry of env.split('\0')) {
-      if (entry.startsWith(`${OWNER_ENV}=`)) {
-        return entry.slice(OWNER_ENV.length + 1);
-      }
-    }
-    return undefined;
-  } catch {
-    return undefined;
-  }
+/** The owner token of a pid, read fresh. Undefined when the environment cannot be read. */
+function tokenOf(proc: ProcFs, pid: number): string | undefined {
+  const environ = proc.read(`/proc/${pid}/environ`);
+  return environ.kind === 'ok' ? tokenFromEnviron(environ.text) : undefined;
 }
 
 /**
@@ -800,6 +848,27 @@ export function linkPaths(links: readonly string[]): string[] {
   return links
     .filter((link) => link.startsWith('/'))
     .map((link) => link.replace(/ \(deleted\)$/, ''));
+}
+
+// The host reader.
+
+function readFileOnHost(file: string): ProcRead {
+  try {
+    return { kind: 'ok', text: readFileSync(file, 'utf8') };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' || code === 'ESRCH' ? { kind: 'gone' } : { kind: 'failed' };
+  }
+}
+
+function listPidsOnHost(): number[] {
+  const pids: number[] = [];
+  for (const name of readdirSync('/proc')) {
+    if (/^\d+$/.test(name) && Number(name) !== process.pid) {
+      pids.push(Number(name));
+    }
+  }
+  return pids;
 }
 
 function cwdOf(pid: number): string | undefined {
@@ -814,7 +883,7 @@ function openFilesOf(pid: number): string[] {
   try {
     return readdirSync(`/proc/${pid}/fd`).flatMap((fd) => {
       try {
-        return [readlinkSync(`/proc/${pid}/fd/${fd}`).replace(/ \(deleted\)$/, '')];
+        return [readlinkSync(`/proc/${pid}/fd/${fd}`)];
       } catch {
         return [];
       }

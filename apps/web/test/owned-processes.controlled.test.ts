@@ -1,11 +1,17 @@
 import type { ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   diagnoseFixture,
   groupIo,
   linkPaths,
+  linuxIo,
+  OWNER_ENV,
+  type ProcFs,
+  type ProcRead,
+  type RawKill,
+  runTokenPrefix,
   removeFixtureDiagnosed,
   type OwnedLaunch,
   type OwnedRecord,
@@ -86,7 +92,7 @@ class FakeTable implements ProcIo {
     this.exitHandlers.get(pid)?.();
   }
 
-  survey(match: (token: string) => boolean, leaders: readonly number[] = []): Survey {
+  survey(match: (token: string) => boolean, _leaders: readonly number[] = []): Survey {
     this.scans += 1;
     this.onScan?.(this.scans, this);
     for (const proc of [...this.procs.values()]) {
@@ -102,9 +108,7 @@ class FakeTable implements ProcIo {
     for (const proc of this.procs.values()) {
       if (proc.unreadableSurveys !== undefined && proc.unreadableSurveys > 0) {
         proc.unreadableSurveys -= 1;
-        if (leaders.includes(proc.pid)) {
-          unknown += 1;
-        }
+        unknown += 1;
         continue;
       }
       if (
@@ -369,15 +373,296 @@ describe('stopOwned with a controlled process table', () => {
   });
 });
 
-describe('an unreadable process that is not ours does not hold up a stop', () => {
-  it('ignores an unrelated unreadable same-user process and signals nothing to it', async () => {
+// A recorded /proc: entries are plain data and every read is recorded. The real Linux classification in
+// the helper reads through it, so these tests exercise that classification, not a copy of it.
+const ME = process.getuid?.() ?? 0;
+const OWN = `${runTokenPrefix()}1`;
+const MATCH = (token: string): boolean => token === OWN;
+
+interface RecordedProcess {
+  uid: number;
+  state: string;
+  ppid: number;
+  start: string;
+  comm: string;
+  /** The owner token in the environment, or null for an environment without one. */
+  token: string | null;
+  statusFails: boolean;
+  statFails: boolean;
+  environFails: boolean;
+  environEmpty: boolean;
+  present: boolean;
+}
+
+class RecordedProc implements ProcFs {
+  readonly entries = new Map<number, RecordedProcess>();
+  readonly reads: string[] = [];
+
+  add(pid: number, init: Partial<RecordedProcess> = {}): RecordedProcess {
+    const entry: RecordedProcess = {
+      uid: ME,
+      state: 'S',
+      ppid: 1,
+      start: '100',
+      comm: 'node',
+      token: OWN,
+      statusFails: false,
+      statFails: false,
+      environFails: false,
+      environEmpty: false,
+      present: true,
+      ...init,
+    };
+    this.entries.set(pid, entry);
+    return entry;
+  }
+
+  pids(): number[] {
+    return [...this.entries.keys()].filter((pid) => this.entries.get(pid)?.present === true);
+  }
+
+  read(file: string): ProcRead {
+    this.reads.push(file);
+    const match = /^\/proc\/(\d+)\/(status|stat|environ)$/.exec(file);
+    if (match?.[1] === undefined || match[2] === undefined) {
+      return { kind: 'gone' };
+    }
+    const pid = Number(match[1]);
+    const entry = this.entries.get(pid);
+    if (entry === undefined || !entry.present) {
+      return { kind: 'gone' };
+    }
+    if (match[2] === 'status') {
+      return entry.statusFails
+        ? { kind: 'failed' }
+        : {
+            kind: 'ok',
+            text: `Name:\tx\nUid:\t${entry.uid}\t${entry.uid}\t${entry.uid}\t${entry.uid}\n`,
+          };
+    }
+    if (match[2] === 'stat') {
+      if (entry.statFails) {
+        return { kind: 'failed' };
+      }
+      // Fields after the command name: state, ppid, pgrp, 16 fields, starttime (the 20th).
+      const after = [
+        entry.state,
+        String(entry.ppid),
+        String(pid),
+        ...Array(16).fill('0'),
+        entry.start,
+      ];
+      return { kind: 'ok', text: `${pid} (${entry.comm}) ${after.join(' ')} 0 0\n` };
+    }
+    if (entry.environFails) {
+      return { kind: 'failed' };
+    }
+    if (entry.environEmpty) {
+      return { kind: 'ok', text: '' };
+    }
+    const environ =
+      entry.token === null ? 'PATH=/bin\0' : `PATH=/bin\0${OWNER_ENV}=${entry.token}\0`;
+    return { kind: 'ok', text: environ };
+  }
+
+  links(): string[] {
+    return [];
+  }
+
+  readsOf(pid: number): string[] {
+    return this.reads.filter((file) => file.startsWith(`/proc/${pid}/`));
+  }
+}
+
+function recordedKill(): {
+  readonly kills: Array<[number, NodeJS.Signals]>;
+  readonly kill: RawKill;
+} {
+  const kills: Array<[number, NodeJS.Signals]> = [];
+  return {
+    kills,
+    kill: (target, signal) => {
+      kills.push([target, signal]);
+    },
+  };
+}
+
+/** A launch whose leader is already gone. Its members still carry the owner token. */
+function goneLeader(pid: number): OwnedLaunch {
+  return {
+    child: { pid, exitCode: 0, signalCode: null } as unknown as ChildProcess,
+    exit: Promise.resolve(0),
+    token: OWN,
+    output: () => '',
+  };
+}
+
+describe('real Linux classification over a recorded /proc', () => {
+  it('ignores another user’s process and never reads its environment', () => {
+    const proc = new RecordedProc();
+    proc.add(4001, { uid: ME + 1 });
+    const { records, unknown } = linuxIo(proc, recordedKill().kill).survey(MATCH, []);
+    expect(records).toEqual([]);
+    expect(unknown).toBe(0);
+    expect(proc.readsOf(4001).some((file) => file.endsWith('/environ'))).toBe(false);
+  });
+
+  it('counts an unreadable launch leader as unknown', () => {
+    const proc = new RecordedProc();
+    proc.add(4002, { statusFails: true });
+    expect(linuxIo(proc, recordedKill().kill).survey(MATCH, [4002])).toEqual({
+      records: [],
+      unknown: 1,
+    });
+  });
+
+  it('counts an unreadable descendant of a launch leader as unknown', () => {
+    const proc = new RecordedProc();
+    proc.add(4010, { ppid: 1 });
+    proc.add(4011, { ppid: 4010, statusFails: true });
+    expect(linuxIo(proc, recordedKill().kill).survey(MATCH, [4010]).unknown).toBe(1);
+  });
+
+  it('ignores an unreadable process that is neither a leader nor a descendant of one', () => {
+    const proc = new RecordedProc();
+    proc.add(4020, { ppid: 1, statusFails: true });
+    expect(linuxIo(proc, recordedKill().kill).survey(MATCH, [4010])).toEqual({
+      records: [],
+      unknown: 0,
+    });
+  });
+
+  it('ignores an unrelated process with an empty environment, and counts a leader with one as unknown', () => {
+    const proc = new RecordedProc();
+    proc.add(4030, { ppid: 1, environEmpty: true });
+    proc.add(4031, { ppid: 1, environEmpty: true });
+    const io = linuxIo(proc, recordedKill().kill);
+    expect(io.survey(MATCH, []).unknown).toBe(0);
+    expect(io.survey(MATCH, [4031]).unknown).toBe(1);
+  });
+
+  it('ignores zombies without reading their environment', () => {
+    const proc = new RecordedProc();
+    proc.add(4040, { state: 'Z' });
+    expect(linuxIo(proc, recordedKill().kill).survey(MATCH, [])).toEqual({
+      records: [],
+      unknown: 0,
+    });
+    expect(proc.readsOf(4040).some((file) => file.endsWith('/environ'))).toBe(false);
+  });
+
+  it('keeps a verified detached child as unknown when its environment later becomes unreadable', () => {
+    const proc = new RecordedProc();
+    const entry = proc.add(4050, { ppid: 1 });
+    const io = linuxIo(proc, recordedKill().kill);
+    expect(io.survey(MATCH, []).records.map((record) => record.pid)).toEqual([4050]);
+    entry.environFails = true;
+    expect(io.survey(MATCH, [])).toEqual({ records: [], unknown: 1 });
+  });
+
+  it('forgets a verified identity once its pid names a different process', () => {
+    const proc = new RecordedProc();
+    const entry = proc.add(4060, { ppid: 1 });
+    const io = linuxIo(proc, recordedKill().kill);
+    expect(io.survey(MATCH, []).records).toHaveLength(1);
+    entry.start = '999';
+    entry.environFails = true;
+    expect(io.survey(MATCH, [])).toEqual({ records: [], unknown: 0 });
+  });
+
+  it('never offers an unreadable identity for a signal', () => {
+    const proc = new RecordedProc();
+    const entry = proc.add(4070, { ppid: 1 });
+    const io = linuxIo(proc, recordedKill().kill);
+    expect(io.identity(4070)?.token).toBe(OWN);
+    entry.environFails = true;
+    expect(io.identity(4070)).toBeUndefined();
+  });
+});
+
+describe('a verified child whose leader has gone stays accounted for', () => {
+  it('keeps waiting on it, and sends it nothing after SIGTERM, while its environment is unreadable', async () => {
+    const proc = new RecordedProc();
+    proc.add(4101, { ppid: 1 });
+    const { kills, kill } = recordedKill();
+    const onKill = kill;
+    const io = linuxIo(proc, (target, signal) => {
+      onKill(target, signal);
+      if (target === 4101 && signal === 'SIGTERM') {
+        proc.entries.get(4101)!.environFails = true;
+      }
+    });
+    await expect(stopOwned(goneLeader(4100), { io, graceMs: 80, killMs: 80 })).rejects.toThrow(
+      /could not be verified/,
+    );
+    expect(kills).toEqual([[4101, 'SIGTERM']]);
+  });
+
+  it('finishes when the child exits after SIGTERM', async () => {
+    const proc = new RecordedProc();
+    proc.add(4102, { ppid: 1 });
+    const { kills, kill } = recordedKill();
+    const io = linuxIo(proc, (target, signal) => {
+      kill(target, signal);
+      if (target === 4102 && signal === 'SIGTERM') {
+        proc.entries.get(4102)!.present = false;
+      }
+    });
+    await stopOwned(goneLeader(4100), { io, graceMs: 200, killMs: 200 });
+    expect(kills).toEqual([[4102, 'SIGTERM']]);
+  });
+
+  it('finishes when the pid is reused by another process after SIGTERM', async () => {
+    const proc = new RecordedProc();
+    proc.add(4103, { ppid: 1 });
+    const { kills, kill } = recordedKill();
+    const io = linuxIo(proc, (target, signal) => {
+      kill(target, signal);
+      if (target === 4103 && signal === 'SIGTERM') {
+        const entry = proc.entries.get(4103)!;
+        entry.start = '999';
+        entry.environFails = true;
+      }
+    });
+    await stopOwned(goneLeader(4100), { io, graceMs: 200, killMs: 200 });
+    expect(kills).toEqual([[4103, 'SIGTERM']]);
+  });
+});
+
+describe('the final window after only unknowns', () => {
+  it('sends no SIGKILL when a process unknown at the grace deadline disappears within the window', async () => {
     const table = new FakeTable();
     const launch = fakeLaunch(table);
-    table.add({ pid: 5000, token: undefined, unreadableSurveys: 1_000_000 });
-    const started = Date.now();
-    await stopOwned(launch, { io: table, ...FAST });
-    expect(Date.now() - started, 'the stop waited on an unrelated process').toBeLessThan(1_000);
-    expect(table.signalsTo(5000)).toEqual([]);
+    table.procs.get(LEADER)!.unreadableSurveys = 6;
+    table.onScan = (count, t) => {
+      if (count === 7) {
+        t.remove(LEADER);
+      }
+    };
+    await stopOwned(launch, { io: table, graceMs: 60, killMs: 2_000 });
+    expect(table.signalsTo(LEADER)).not.toContain('SIGKILL');
+  });
+
+  it('reports a process that stays unknown without claiming that a signal was sent', async () => {
+    const table = new FakeTable();
+    const launch = fakeLaunch(table);
+    table.procs.get(LEADER)!.unreadableSurveys = 1_000_000;
+    const error = await rejectionOf(stopOwned(launch, { io: table, graceMs: 60, killMs: 60 }));
+    expect(error.message).toMatch(/could not be verified within the stop bounds/);
+    expect(table.signalsTo(LEADER)).toEqual([]);
+  });
+});
+
+describe('hook budgets are registered in the suite files', () => {
+  it('the host lifecycle suite tears down with the suite budget', () => {
+    const source = readFileSync(new URL('./owned-processes.test.ts', import.meta.url), 'utf8');
+    expect(source).toMatch(/afterAll\(async \(\) => \{[\s\S]*?\n\}, SUITE_TEARDOWN_TIMEOUT_MS\);/);
+  });
+
+  it('the startup suite stops each test within the hook budget and tears down within the suite budget', () => {
+    const source = readFileSync(new URL('./startup-guard.test.ts', import.meta.url), 'utf8');
+    expect(source).toMatch(/afterEach\(async \(\) => \{[\s\S]*?\n\}, TEARDOWN_HOOK_TIMEOUT_MS\);/);
+    expect(source).toMatch(/afterAll\(async \(\) => \{[\s\S]*?\n\}, SUITE_TEARDOWN_TIMEOUT_MS\);/);
   });
 });
 
@@ -428,10 +713,10 @@ describe('group fallback without /proc', () => {
       io.deliver(record, 'SIGTERM');
     }
     expect(kills).toEqual([
-      [101, 'SIGTERM'],
-      [101, 'SIGTERM'],
+      [-101, 'SIGTERM'],
+      [-101, 'SIGTERM'],
     ]);
-    expect(kills.some(([group]) => group === 300)).toBe(false);
+    expect(kills.some(([target]) => target === -300)).toBe(false);
   });
 
   it('never signals members of a group whose leader has exited, even when the number still matches', async () => {
@@ -459,6 +744,30 @@ describe('group fallback without /proc', () => {
       { io, ...FAST },
     );
     expect(kills).toEqual([]);
+  });
+});
+
+describe('group signalling tolerates a group that has already gone', () => {
+  it('counts a group that has already gone as signalled, and raises any other signal error', () => {
+    const leader = { child: { pid: 101, exitCode: null, signalCode: null }, token: TOKEN };
+    const gone = groupIo(
+      () => [leader],
+      () => '101 101 S sh',
+      () => {
+        throw Object.assign(new Error('no such group'), { code: 'ESRCH' });
+      },
+    );
+    const denied = groupIo(
+      () => [leader],
+      () => '101 101 S sh',
+      () => {
+        throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+      },
+    );
+    const record = gone.survey((token) => token === TOKEN, []).records[0];
+    expect(record).toBeDefined();
+    expect(() => gone.deliver(record!, 'SIGTERM')).not.toThrow();
+    expect(() => denied.deliver(record!, 'SIGTERM')).toThrow('operation not permitted');
   });
 });
 
