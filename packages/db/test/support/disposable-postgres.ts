@@ -26,8 +26,11 @@ export interface DisposablePostgres {
 
 export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   const script = fileURLToPath(new URL('./disposable-postgres-supervisor.mjs', import.meta.url));
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) if (key.startsWith('PG')) delete env[key];
   const child: ChildProcess = fork(script, [], {
     execArgv: [],
+    env,
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
   let diagnostic = '';

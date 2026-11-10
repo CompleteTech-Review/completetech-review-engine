@@ -103,6 +103,11 @@ try {
     database: 'postgres',
     user: 'ctr_admin',
     password,
+    port: 5432,
+    ssl: false,
+    client_encoding: 'UTF8',
+    options:
+      '-c TimeZone=UTC -c DateStyle=ISO,MDY -c IntervalStyle=postgres -c extra_float_digits=1 -c bytea_output=hex',
     serverPid: server.pid,
   });
   initializing = false;

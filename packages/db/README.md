@@ -122,15 +122,28 @@ PostgreSQL cluster for each fixture and creates a randomly named schema. A watch
 directly owns the postmaster and stops it on fixture completion or supervisor death.
 On Linux, `setpriv` supplies a parent-death signal for the postmaster if the watchdog
 is killed after startup; the supervisor then removes its exact owned cluster directory.
+If both supervisor and watchdog are forcibly killed after startup, the parent-death
+signal stops the postmaster but the owned temporary directory can remain. To clean up, identify the exact
+fixture root you own and inspect its `data/postmaster.pid`; verify any recorded live
+process belongs to your user and that exact data directory before stopping it with the
+matching `pg_ctl -D <exact-root>/data -m fast -w stop`. Once it is stopped and the path
+and ownership are verified, remove only that exact root. Do not use wildcard cleanup or
+signal a process based on a pidfile alone.
+An interruption during startup can also leave an incomplete root; verify it the same way.
 Migrations use a separately authenticated restricted role with no database or public
 schema creation privilege, role membership, or elevated role attributes. Preflight
 refuses reachable privileged security-definer routines, and role settings and default
 privileges are checked after operations. The cluster, including any role state left by
 a terminated client, is discarded as a unit. This is a database isolation boundary,
 not an operating-system sandbox for arbitrary SQL or an interface for customer data.
-Fixture SQL refuses explicit transaction-control statements before execution, and
+PostgreSQL executes fixture SQL in an atomic server context, and
 database-wide large objects are detected as unsupported state. Fresh operation sessions,
 UTF-8/C locale and UTC timezone keep catalog capture independent of previous SQL.
+Some future SQL may be valid as a top-level transaction but unsupported in this
+server context; fixture execution then fails rather than falling back to direct SQL.
+Harness queries resolve names through `pg_catalog` and `pg_temp`; protected helper
+functions call qualified PostgreSQL deparsers with the fixture visible only to preserve
+canonical output. Migration and inverse SQL retain their documented fixture paths.
 It checks the complete migration history and matching
 up checksums, requires every corresponding `.down.sql` file, and refuses rollback
 when fixture tables contain data. It serializes with the forward runner and executes

@@ -1,14 +1,28 @@
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
 import { startDisposablePostgres } from './disposable-postgres.js';
-import { assertAtomicSql } from './fixture-sql.js';
 import {
   discoverMigrations,
   MigrationError,
   MIGRATION_LOCK,
   runMigrations,
 } from '../../src/migrations.js';
+
+// PostgreSQL enforces atomic execution inside DO invoked in a transaction.
+// Use distinct collision-checked delimiters: migration bytes are never parsed as wrapper syntax.
+function atomicBlock(sql: string): string {
+  let tag: string;
+  do {
+    tag = `$ctr_${randomBytes(16).toString('hex')}$`;
+  } while (sql.includes(tag));
+  let outer: string;
+  do {
+    outer = `$ctr_${randomBytes(16).toString('hex')}$`;
+  } while (sql.includes(outer) || outer === tag);
+  return `DO ${outer} BEGIN EXECUTE ${tag}${sql}${tag}; END ${outer}`;
+}
 
 // This helper belongs to tests, not the production migration API. Its target is
 // created here and never supplied by the caller. SQL files are trusted test input.
@@ -28,6 +42,25 @@ export async function withMigrationFixture<T>(
   // Each fixture owns a separate cluster, supervised independently of its client.
   const cluster = await startDisposablePostgres();
   const { schema, admin, worker, operations } = cluster;
+  try {
+    await admin.query(
+      'CREATE SCHEMA ctr_catalog_helpers; GRANT USAGE ON SCHEMA ctr_catalog_helpers TO ctr',
+    );
+    for (const [name, args] of [
+      ['pg_get_expr', 'pg_catalog.pg_node_tree, pg_catalog.oid'],
+      ['pg_get_constraintdef', 'pg_catalog.oid, pg_catalog.bool'],
+      ['pg_get_triggerdef', 'pg_catalog.oid, pg_catalog.bool'],
+      ['pg_get_viewdef', 'pg_catalog.oid, pg_catalog.bool'],
+      ['format_type', 'pg_catalog.oid, pg_catalog.int4'],
+    ]) {
+      await admin.query(`CREATE FUNCTION ctr_catalog_helpers.${name}(${args}) RETURNS pg_catalog.text
+        LANGUAGE sql STABLE SET search_path TO "${schema}", public, pg_temp
+        AS 'SELECT pg_catalog.${name}($1, $2)'`);
+    }
+  } catch (error) {
+    await cluster.close();
+    throw error;
+  }
   const roleState = async () => {
     const result = await admin.query(`SELECT row_to_json(r)::text AS role,
       shobj_description(r.oid, 'pg_authid') AS role_comment,
@@ -82,7 +115,7 @@ export async function withMigrationFixture<T>(
         ?.search_path;
       await client.query('SELECT pg_advisory_lock($1::bigint)', [MIGRATION_LOCK]);
       acquired = true;
-      await client.query(`SET search_path TO "${schema}", public`);
+      await client.query('SET search_path TO pg_catalog, pg_temp');
       let result!: R;
       let actionError: unknown;
       let actionFailed = false;
@@ -129,7 +162,6 @@ export async function withMigrationFixture<T>(
           // Extensions are database-wide and must already exist outside the fixture.
           const migrations = discoverMigrations(directory);
           for (const migration of migrations) {
-            assertAtomicSql(migration.sql);
             for (const match of migration.sql.matchAll(
               /\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-zA-Z0-9_]+)"?/gi,
             )) {
@@ -145,21 +177,53 @@ export async function withMigrationFixture<T>(
           }
           // The runner re-enters the session lock on this same client. Do not let
           // its release return the client before this outer lock is released.
+          let awaitingFile = false;
           const borrowed = new Proxy(client, {
             get(target, property) {
               if (property === 'release') return () => {};
               if (property === 'query')
                 return (...args: unknown[]) => {
+                  const text = args[0];
                   const execute = () =>
                     Reflect.apply(target.query, target, args) as Promise<unknown>;
-                  if (typeof args[0] === 'string' && migrations.some((m) => m.sql === args[0]))
-                    return target
-                      .query('SET LOCAL standard_conforming_strings = on')
-                      .then(async () => {
-                        const result = await execute();
-                        await rejectLargeObjects(target);
-                        return result;
-                      });
+                  if (awaitingFile) {
+                    awaitingFile = false;
+                    if (
+                      typeof text !== 'string' ||
+                      !migrations.some((migration) => migration.sql === text)
+                    )
+                      throw new MigrationError('unexpected migration runner query');
+                    return (async () => {
+                      await target.query(`SET LOCAL search_path TO "${schema}", public`);
+                      await target.query('SET LOCAL client_encoding = UTF8');
+                      await target.query(atomicBlock(text));
+                      await target.query('SET LOCAL search_path TO pg_catalog, pg_temp');
+                      await rejectLargeObjects(target);
+                    })();
+                  }
+                  if (text === 'BEGIN') awaitingFile = true;
+                  if (text === 'COMMIT')
+                    return (async () => {
+                      await target.query('SET client_encoding TO UTF8');
+                      await target.query('SET search_path TO pg_catalog, pg_temp');
+                      return execute();
+                    })();
+                  if (typeof text === 'string') {
+                    if (text === `SET search_path TO "${schema}", public`)
+                      args[0] = 'SET search_path TO pg_catalog, pg_temp';
+                    else if (text.includes('CREATE TABLE IF NOT EXISTS schema_migrations'))
+                      args[0] = text.replace(
+                        'CREATE TABLE IF NOT EXISTS schema_migrations',
+                        `CREATE TABLE IF NOT EXISTS "${schema}".schema_migrations`,
+                      );
+                    else if (text === 'SELECT version, checksum FROM schema_migrations')
+                      args[0] = `SELECT version, checksum FROM "${schema}".schema_migrations`;
+                    else if (text.startsWith('INSERT INTO schema_migrations '))
+                      args[0] = text.replace(
+                        'INSERT INTO schema_migrations',
+                        `INSERT INTO "${schema}".schema_migrations`,
+                      );
+                  }
                   return execute();
                 };
               const value: unknown = Reflect.get(target, property, target);
@@ -201,7 +265,6 @@ export async function withMigrationFixture<T>(
               'utf8',
             ),
           }));
-          for (const down of downs) assertAtomicSql(down.sql);
           // Refuse all data-bearing fixtures. Do not rely on estimated row counts.
           const tables = await client.query<{ name: string }>(
             `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -210,7 +273,7 @@ export async function withMigrationFixture<T>(
           );
           await client.query('BEGIN');
           try {
-            await client.query(`SET LOCAL search_path TO "${schema}", pg_catalog`);
+            await client.query('SET LOCAL search_path TO pg_catalog, pg_temp');
             await client.query('SET LOCAL row_security = off');
             for (const table of tables.rows) {
               const name = `"${table.name.replaceAll('"', '""')}"`;
@@ -220,13 +283,17 @@ export async function withMigrationFixture<T>(
                 throw new MigrationError(`fixture table ${table.name} contains data`);
             }
             for (const { migration, sql } of downs.reverse().slice(0, steps ?? downs.length)) {
-              await client.query('SET LOCAL standard_conforming_strings = on');
-              await client.query(sql);
+              await client.query(`SET LOCAL search_path TO "${schema}", pg_catalog`);
+              await client.query('SET LOCAL client_encoding = UTF8');
+              await client.query(atomicBlock(sql));
+              await client.query('SET LOCAL search_path TO pg_catalog, pg_temp');
               await rejectLargeObjects(client);
               await client.query(`DELETE FROM "${schema}".schema_migrations WHERE version = $1`, [
                 migration.version,
               ]);
             }
+            await client.query('SET client_encoding TO UTF8');
+            await client.query('SET search_path TO pg_catalog, pg_temp');
             await client.query('COMMIT');
           } catch (error) {
             await client.query('ROLLBACK');
@@ -235,7 +302,7 @@ export async function withMigrationFixture<T>(
         }),
       catalog: async () =>
         locked(async (client) => {
-          await client.query(`SET search_path TO pg_catalog, "${schema}", public, pg_temp`);
+          await client.query('SET search_path TO pg_catalog, pg_temp');
           const extensions = await client.query(
             'SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE n.nspname = $1',
             [schema],
@@ -362,13 +429,13 @@ export async function withMigrationFixture<T>(
              UNION ALL SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND strpos(p.polname, $1) > 0
              UNION ALL SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = $1 AND strpos(t.typname, $1) > 0
              UNION ALL SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-             WHERE n.nspname = $1 AND (strpos(p.proname, $1) > 0 OR strpos(p.prosrc, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(p.proargdefaults, 0), '') ELSE '' END, $1) > 0 OR EXISTS (
+             WHERE n.nspname = $1 AND (strpos(p.proname, $1) > 0 OR strpos(p.prosrc, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(ctr_catalog_helpers.pg_get_expr(p.proargdefaults, 0), '') ELSE '' END, $1) > 0 OR EXISTS (
                SELECT 1 FROM unnest(COALESCE(p.proconfig, ARRAY[]::text[])) AS setting
                WHERE strpos(setting, $1) > 0 AND setting NOT IN ('search_path=' || $1, 'search_path=' || $1 || ', public')))
              UNION ALL
              SELECT 1 FROM pg_attrdef d JOIN pg_class c ON c.oid = d.adrelid
              JOIN pg_namespace n ON n.oid = c.relnamespace
-             WHERE n.nspname = $1 AND strpos(CASE WHEN n.nspname = $1 THEN pg_get_expr(d.adbin, d.adrelid) ELSE '' END, $1) > 0
+             WHERE n.nspname = $1 AND strpos(CASE WHEN n.nspname = $1 THEN ctr_catalog_helpers.pg_get_expr(d.adbin, d.adrelid) ELSE '' END, $1) > 0
              UNION ALL
              SELECT 1 FROM pg_description d
              WHERE strpos(d.description, $1) > 0 AND (
@@ -382,18 +449,18 @@ export async function withMigrationFixture<T>(
                (d.classoid = 'pg_rewrite'::regclass AND d.objoid IN (SELECT r.oid FROM pg_rewrite r JOIN pg_class c ON c.oid = r.ev_class JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)))
              UNION ALL
              SELECT 1 FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-             WHERE n.nspname = $1 AND strpos(CASE WHEN n.nspname = $1 THEN pg_get_constraintdef(x.oid, true) ELSE '' END, $1) > 0
+             WHERE n.nspname = $1 AND strpos(CASE WHEN n.nspname = $1 THEN ctr_catalog_helpers.pg_get_constraintdef(x.oid, true) ELSE '' END, $1) > 0
              UNION ALL
              SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-             WHERE n.nspname = $1 AND (strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(p.polqual, p.polrelid), '') ELSE '' END, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(p.polwithcheck, p.polrelid), '') ELSE '' END, $1) > 0)
+             WHERE n.nspname = $1 AND (strpos(CASE WHEN n.nspname = $1 THEN COALESCE(ctr_catalog_helpers.pg_get_expr(p.polqual, p.polrelid), '') ELSE '' END, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(ctr_catalog_helpers.pg_get_expr(p.polwithcheck, p.polrelid), '') ELSE '' END, $1) > 0)
              UNION ALL
              SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-             WHERE n.nspname = $1 AND (strpos(encode(t.tgargs, 'escape'), $1) > 0 OR strpos(CASE WHEN n.nspname = $1 AND NOT t.tgisinternal THEN pg_get_triggerdef(t.oid, true) ELSE '' END, $1) > 0)
+             WHERE n.nspname = $1 AND (strpos(encode(t.tgargs, 'escape'), $1) > 0 OR strpos(CASE WHEN n.nspname = $1 AND NOT t.tgisinternal THEN ctr_catalog_helpers.pg_get_triggerdef(t.oid, true) ELSE '' END, $1) > 0)
              UNION ALL
              SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-             WHERE n.nspname = $1 AND (strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(i.indexprs, i.indrelid), '') ELSE '' END, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(i.indpred, i.indrelid), '') ELSE '' END, $1) > 0)
+             WHERE n.nspname = $1 AND (strpos(CASE WHEN n.nspname = $1 THEN COALESCE(ctr_catalog_helpers.pg_get_expr(i.indexprs, i.indrelid), '') ELSE '' END, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(ctr_catalog_helpers.pg_get_expr(i.indpred, i.indrelid), '') ELSE '' END, $1) > 0)
              UNION ALL
-             SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relkind = 'v' AND strpos(CASE WHEN n.nspname = $1 AND c.relkind = 'v' THEN pg_get_viewdef(c.oid, true) ELSE '' END, $1) > 0
+             SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relkind = 'v' AND strpos(CASE WHEN n.nspname = $1 AND c.relkind = 'v' THEN ctr_catalog_helpers.pg_get_viewdef(c.oid, true) ELSE '' END, $1) > 0
              LIMIT 1`,
             [schema],
           );
@@ -409,12 +476,12 @@ export async function withMigrationFixture<T>(
           WHERE n.nspname = $1 AND c.relkind IN ('r','p','v','m','S') AND c.relname <> 'schema_migrations'
           UNION ALL
           SELECT 'column', c.relname || '.' || a.attname,
-            json_build_array(row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum), format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END, a.attacl, a.attndims, a.attstattarget, a.attstorage, a.attcompression, a.attoptions, a.attislocal, a.atthasmissing, a.attmissingval::text, col_description(c.oid, a.attnum))::text
+            json_build_array(row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum), ctr_catalog_helpers.format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END, a.attacl, a.attndims, a.attstattarget, a.attstorage, a.attcompression, a.attoptions, a.attislocal, a.atthasmissing, a.attmissingval::text, col_description(c.oid, a.attnum))::text
           FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
           JOIN pg_namespace n ON n.oid = c.relnamespace LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
           WHERE n.nspname = $1 AND c.relkind NOT IN ('i','I') AND c.relname <> 'schema_migrations' AND a.attnum > 0 AND NOT a.attisdropped
           UNION ALL
-          SELECT 'constraint', c.relname || '.' || x.conname, json_build_array(pg_get_constraintdef(x.oid, true), x.condeferrable, x.condeferred, x.convalidated, obj_description(x.oid, 'pg_constraint'))::text
+          SELECT 'constraint', c.relname || '.' || x.conname, json_build_array(ctr_catalog_helpers.pg_get_constraintdef(x.oid, true), x.condeferrable, x.condeferred, x.convalidated, obj_description(x.oid, 'pg_constraint'))::text
           FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = $1 AND c.relname <> 'schema_migrations'
           UNION ALL
@@ -424,7 +491,7 @@ export async function withMigrationFixture<T>(
           WHERE n.nspname = $1 AND t.relname <> 'schema_migrations'
           UNION ALL
           SELECT 'index_column', c.relname || '.' || a.attnum::text,
-            json_build_array(a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END, a.attacl, a.attndims, a.attstattarget, a.attstorage, a.attcompression, a.attoptions, a.attislocal, a.atthasmissing, a.attmissingval::text, a.atthasdef, col_description(c.oid, a.attnum))::text
+            json_build_array(a.attname, ctr_catalog_helpers.format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END, a.attacl, a.attndims, a.attstattarget, a.attstorage, a.attcompression, a.attoptions, a.attislocal, a.atthasmissing, a.attmissingval::text, a.atthasdef, col_description(c.oid, a.attnum))::text
           FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
           JOIN pg_index i ON i.indexrelid = c.oid JOIN pg_class t ON t.oid = i.indrelid
           JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -434,7 +501,7 @@ export async function withMigrationFixture<T>(
           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.prokind <> 'a'
             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
           UNION ALL
-          SELECT 'trigger', c.relname || '.' || t.tgname, json_build_array(pg_get_triggerdef(t.oid, true), t.tgenabled, obj_description(t.oid, 'pg_trigger'))::text
+          SELECT 'trigger', c.relname || '.' || t.tgname, json_build_array(ctr_catalog_helpers.pg_get_triggerdef(t.oid, true), t.tgenabled, obj_description(t.oid, 'pg_trigger'))::text
           FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = $1 AND NOT t.tgisinternal
           UNION ALL

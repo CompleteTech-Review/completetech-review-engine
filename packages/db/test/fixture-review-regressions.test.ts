@@ -5,23 +5,8 @@ import type { PoolClient } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { startDisposablePostgres } from './support/disposable-postgres.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
-import { assertAtomicSql } from './support/fixture-sql.js';
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
-it('recognizes transaction control outside nested comments and quoted bodies', () => {
-  for (const sql of [
-    'COMMIT',
-    '/* nested /* c */ */ END',
-    "SELECT E'escaped\\' text'; -- x\nROLLBACK",
-    'START TRANSACTION',
-    "PREPARE TRANSACTION 'x'",
-  ])
-    expect(() => assertAtomicSql(sql)).toThrow('transaction-control');
-  expect(() =>
-    assertAtomicSql("SELECT 'COMMIT;'; DO $$ BEGIN PERFORM 1; END $$; /* END */ SELECT 1"),
-  ).not.toThrow();
-});
-
 describe.skipIf(!enabled)('fixture review regressions', () => {
   it('refuses explicit transaction escape in both directions before any DDL', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ctr-atomic-'));
@@ -31,7 +16,7 @@ describe.skipIf(!enabled)('fixture review regressions', () => {
       writeFileSync(up, 'CREATE TABLE item(id int); COMMIT; SELECT 1/0');
       writeFileSync(down, 'DROP TABLE item');
       await withMigrationFixture(dir, async (fixture) => {
-        await expect(fixture.up()).rejects.toThrow('transaction-control');
+        await expect(fixture.up()).rejects.toThrow('EXECUTE of transaction commands');
         expect(
           (await fixture.admin.query('SELECT to_regclass($1) AS t', [`${fixture.schema}.item`]))
             .rows[0]?.t,
@@ -40,7 +25,7 @@ describe.skipIf(!enabled)('fixture review regressions', () => {
         await fixture.up();
         const before = await fixture.catalog();
         writeFileSync(down, 'DROP TABLE item; COMMIT; SELECT 1/0');
-        await expect(fixture.down()).rejects.toThrow('transaction-control');
+        await expect(fixture.down()).rejects.toThrow('EXECUTE of transaction commands');
         expect(await fixture.catalog()).toEqual(before);
       });
     } finally {
