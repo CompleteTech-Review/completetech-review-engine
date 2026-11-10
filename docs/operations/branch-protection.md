@@ -45,9 +45,10 @@ silently change policy:
 Narrowing `allowed_merge_methods` or changing the unattributed-changes flag is a
 policy decision and is not made by the export.
 
-**Known inconsistency (not changed here; tracked in #914):** `required_linear_history`
-rejects merge commits, but `merge` is in `allowed_merge_methods`. Reconciling the two is
-an owner decision and is tracked in #914, which stays open for the remaining items.
+**Known inconsistency (not changed here; optional, outside #914's required completion):**
+`required_linear_history` rejects merge commits, but `merge` is in `allowed_merge_methods`.
+Reconciling the two is an owner decision and a live ruleset change. See
+[Completion record for #914](#completion-record-for-914).
 
 ## Apply and verify
 
@@ -99,6 +100,8 @@ exactly one producing job that can run for pull requests into `main`:
   - `**`: zero or more characters including `/`, only when neither neighbour is `/`
     (so `**` alone and `a**b` are accepted, but `**/main`, `main/**` and `docs/**/x` are
     rejected, because GitHub's globstar beside `/` can match zero path segments);
+  - a run of three or more consecutive `*` (for example `***/main` or `a***b`) is rejected,
+    because its meaning is outside the subset;
   - `?` and `+`: directly after a literal character, meaning zero or one, or one or more;
   - rejected: brackets, escapes, grouping, `!` negation, and any other character.
     The subset is limited on purpose. A legitimate future filter that needs a rejected form
@@ -127,34 +130,88 @@ itself. To roll back the repository side, revert the pull request. To revert a l
 ruleset change made from this export, revert the export commit and run
 `apply-ruleset.sh` with owner approval.
 
-## Remaining work tracked in #914
+## Completion record for #914
 
-Part 1 of #914 added the ruleset export and drift checks. The image items of #914 are
-handled in [image-verification.md](image-verification.md) and [container-images.md](container-images.md):
-the publish job pins verification to its signer workflow, source ref and source commit,
-requires gh 2.102.0 or later, and checks the source ref against Git's ref grammar; the
-Dependabot `docker` entry is configured to propose Node 24 patch and minor updates of the
-pinned base, with major upgrades ignored; Record-digest reads its values from the
-environment; and a running publish is never cancelled. A queued publish can be superseded by a
-newer queued run, so a superseded commit may have no `sha-` tag or attestation.
+The required criteria of #914 are complete and evidenced below. The additional source hardening
+and the optional items after it are not part of the required criteria; none of the optional items
+was performed or authorized for this work.
 
-#914 stays open for the items below. The first two need live evidence that this repository
-cannot produce, and the others need an owner decision or a live change this work does not make:
+Required criteria:
 
-- first post-merge: the first normal Images publish on `main` passes the pinned Verify
-  attestation for ctr-api, ctr-worker and ctr-web (link the run). It is the first live
-  exercise of the pinned flags;
-- Dependabot: a `docker` pull request for the Node base is observed. Digest-only refresh of an
-  unchanged tag is not documented publicly, so it stays unverified until Dependabot is seen to
-  propose it;
-- the `required_linear_history` versus `merge` reconciliation (see the known inconsistency
-  above), which changes the live ruleset;
-- the scheduled live drift alarm for the ruleset, which needs a token with write access to
-  the ruleset;
-- the triple-star guard limitation in the ruleset subset, deferred from the ruleset guard and
-  not addressed in the image phase;
-- optionally validating the publish job via `workflow_dispatch` before relying on the first
-  main push.
+- **Ruleset export, guards and bot eligibility** (#1028, merged at `ea3c20303b0adbd75f477695f4e52f5ea98da403`):
+  the export pins the live values, including `require_extra_approval_for_unattributed_changes: true`,
+  `required_approving_review_count: 0`, `allowed_merge_methods` and `bypass_actors: []`. The live
+  ruleset `main-protection` (id 26424543) matches these values and is `active`, and its
+  `updated_at` is still 2026-11-03, so the flag was not changed. Active enforcement is asserted,
+  required contexts are derived from the export and checked against the workflow jobs, apply fails
+  before any write on a lookup error or ambiguous match, and shellcheck runs in CI.
+  - **Agent and bot eligibility under the pinned `true` flag:** the protected merge path worked
+    under the unchanged live value. Normal pull requests merged with 0 required approvals:
+    [#1028](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1028),
+    [#1034](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1034),
+    [#1035](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1035) and
+    [#1041](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1041).
+    The bot pull request [#1037](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1037)
+    (`app/dependabot`) was observed `CLEAN` on its original base `2666367c…`, as recorded in
+    [comment 6756362099](https://github.com/CompleteTech-Review/completetech-review-engine/issues/914#issuecomment-6756362099).
+    Its head `22636d583dfb7557c2db272988bcb52c0ca72997` reports success for the four required
+    checks (Lint, typecheck, test, build; Analyze TypeScript; Workflow lint; Database migrations)
+    and for the non-required `Ruleset guard`, with no approving review. It is `BEHIND` only
+    because `main` has advanced, and strict policy requires it to be updated before merging.
+- **Image verification and digest recording** (#1034, merged at `2666367c551b0742a0c3c2e55f162788c512f490`):
+  the publish job pins verification to its signer workflow, source ref, source commit, issuer and
+  predicate, and requires gh 2.102.0 or later. Record-digest reads its values from the environment,
+  and a running non-PR publish is never cancelled. A queued publish can still be superseded by a newer
+  queued run, so a superseded commit may have no `sha-` tag or attestation.
+- **Runbook corrections:** the image runbooks describe the publish job as running on pushes to
+  `main` and on `workflow_dispatch`, never on pull requests, and do not describe a tag trigger. They
+  state that local verification needs the `read:packages` scope, that the certificate SAN is the
+  workflow identity while the OIDC issuer is in extension `1.3.6.1.4.1.57264.1.8`, and that the source
+  ref is the run's ref.
+- **First strict attestation verification:** the normal push run
+  [Images 42725244176](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/42725244176)
+  on `main` at `2666367c551b0742a0c3c2e55f162788c512f490` completed the `Verify attestation` step
+  successfully in all three publish jobs: [ctr-web](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/42725244176/job/129529081776),
+  [ctr-worker](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/42725244176/job/129529082075)
+  and [ctr-api](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/42725244176/job/129529082096).
+  It was not a manual dispatch.
+- **Automated Node base updates:** the Dependabot Updates run
+  [42725251253](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/42725251253)
+  opened the grouped pull request [#1037](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1037).
+  It changes the `node` base tag and digest in all three Dockerfiles together, from
+  `node:24.18.0-bookworm-slim@sha256:6f7b03f7…` to `node:24.22.2-bookworm-slim@sha256:01d566e8…`.
+  That is the automated tag-and-digest update the acceptance criterion asks for. This record does
+  not merge or review #1037. Its companion pins (`.node-version`, `.nvmrc` and `paseo.json`) are
+  not changed by it, as [container-images.md](container-images.md) describes.
+
+Not observed, and not claimed: a digest-only refresh of an unchanged tag. No such Dependabot pull
+request has been seen in this repository. The written criterion asks for automated digest bumps so
+base security releases propagate, and the grouped tag-and-digest update above meets that. A
+same-tag refresh is not a stated requirement, so it is not a completion gate.
+
+The image runbooks are [image-verification.md](image-verification.md) and
+[container-images.md](container-images.md).
+
+Additional source hardening (delivered in this PR; optional in the readiness comment
+[6756617014](https://github.com/CompleteTech-Review/completetech-review-engine/issues/914#issuecomment-6756617014),
+so not one of the required criteria above):
+
+- **Triple-star guard:** the ruleset guard rejects runs of three or more `*` in `pull_request`
+  branch filters with a reason, and still accepts the supported subset. Before this, `***/main`
+  and `a***b` were accepted.
+
+Optional, not part of #914 completion (not implemented or authorized by this work). This record
+links no tracking issue for these items:
+
+- **Live merge-method policy:** reconciling `required_linear_history` with `merge` in
+  `allowed_merge_methods` (see the known inconsistency above). This changes the live ruleset and
+  is an owner decision.
+- **Scheduled drift alarm:** a cron run of `check-ruleset.sh`. It is not wired. It needs a token
+  with write access to the ruleset to read `bypass_actors`.
+- **Manual dispatch:** a `workflow_dispatch` run of the publish job. The first normal push run
+  above already exercised the pinned verification.
+- **Bot pull request merge:** merging or reviewing #1037. Its companion pin change (`.node-version`,
+  `.nvmrc` and `paseo.json`) is a separate maintainer step.
 
 ## The review requirement (open human gate)
 
