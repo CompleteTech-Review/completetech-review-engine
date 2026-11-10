@@ -87,13 +87,26 @@ async function guardWebhookPaths(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<FastifyReply | undefined> {
-  const path = request.url.split('?', 1)[0] ?? '';
+  // Extract absolute-form paths without resolving dot segments.
+  const target = request.url;
+  const origin = target.startsWith('/') ? target : target.replace(/^[^:]+:\/\/[^/]+/, '');
+  const rawPath = origin.split(/[?#]/, 1)[0] ?? '';
+  let path: string;
+  try {
+    path = decodeURI(rawPath.replace(/%25/gi, '%2525'));
+  } catch {
+    return reply.code(400).header('connection', 'close').send({
+      error: 'bad_request',
+      message: 'Malformed webhook request',
+    });
+  }
   if (!path.startsWith(WEBHOOK_PREFIX)) {
     return undefined;
   }
 
   const segment = path.slice(WEBHOOK_PREFIX.length);
-  if (!isWebhookApp(segment)) {
+  const rawSegment = rawPath.slice(rawPath.lastIndexOf('/') + 1);
+  if (!isWebhookApp(segment) || rawSegment !== segment) {
     return reply.code(404).header('connection', 'close').send({
       error: 'not_found',
       message: 'Unknown webhook app',
@@ -131,6 +144,12 @@ async function admitWebhookRequest(
   request: FastifyRequest<WebhookParams>,
   reply: FastifyReply,
 ): Promise<FastifyReply | undefined> {
+  if (!isWebhookApp(request.params.app)) {
+    return reply.code(404).header('connection', 'close').send({
+      error: 'not_found',
+      message: 'Unknown webhook app',
+    });
+  }
   const encoding = request.headers['content-encoding'];
   if (encoding !== undefined && encoding.trim().toLowerCase() !== 'identity') {
     return reply.code(415).header('connection', 'close').send({

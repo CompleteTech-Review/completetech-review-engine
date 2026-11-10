@@ -27,6 +27,12 @@ against the raw path segment, with no query string. `Review`, `review2`, `%72evi
 `review/` and `review;x` are all unknown. A query string on a known POST is ignored
 for routing.
 
+Origin-form and HTTP(S) absolute-form targets are supported. The static prefix is
+percent-decoded once as by the router; the app segment must remain literal. Dot segments,
+encoded slashes, extra segments, and double-encoded app names do not become trusted apps.
+Malformed router encodings receive a fixed 400 without reflecting the target. The POST
+route independently checks its parsed app before reading a body.
+
 Method handling does not depend on a route list. A root guard covers every method Node
 accepts, including TRACE, SEARCH and PROPFIND, which Fastify has no route for. No response
 echoes the URL or query string.
@@ -106,7 +112,7 @@ verification in CTR-E04-F01-T02 will consume these bytes.
 - a body shorter than its declared length gets `400`, and a premature client close gets
   a `400` that echoes nothing;
 - an application error gets a fixed `500` with no detail;
-- at trace level, no body or signature marker appears in any log line across every outcome;
+- at trace level, captured ordinary rejection, mapped 400, synthetic 500, transport, and unavailable outcomes contain no body or signature marker;
 - the configured redaction censors authorization, cookie and both signature headers, in
   `apps/api/test/logger-redaction.test.ts`.
 

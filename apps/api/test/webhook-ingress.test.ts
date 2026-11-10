@@ -587,6 +587,82 @@ describe('webhook ingress streamed bodies (loopback)', () => {
   });
 });
 
+describe('normalized webhook targets', () => {
+  it.each([
+    '/github/%77ebhooks/unknown',
+    '/%67ithub/webhooks/unknown',
+    'http://localhost/github/webhooks/unknown',
+  ])('rejects unknown apps before parsing %s', async (url) => {
+    const response = await createApp().inject({
+      method: 'POST',
+      url,
+      headers: { 'content-type': JSON_TYPE, 'content-length': '25000001' },
+    });
+    expect(response.statusCode).toBe(404);
+  });
+
+  it.each(['/github/%77ebhooks/review', 'http://localhost/github/webhooks/review'])(
+    'rejects other methods on %s',
+    async (url) => {
+      const response = await createApp().inject({ method: 'PUT', url, payload: '{' });
+      expect(response.statusCode).toBe(405);
+      expect(response.headers.allow).toBe('POST');
+    },
+  );
+});
+
+describe('request target admission over HTTP', () => {
+  it.each([
+    '/github/%77ebhooks/unknown',
+    '/%67ithub/webhooks/unknown',
+    'http://localhost/github/webhooks/unknown',
+    'http://localhost/github/%77ebhooks/unknown',
+    '/github/webhooks/%72eview',
+    '/github/webhooks/../review',
+    '/github/webhooks/%2e%2e/review',
+    '/github/webhooks/review/extra',
+    '/github/webhooks/review%2Fextra',
+    '/github/webhooks/%2572eview',
+  ])('rejects %s before receiving a declared oversized body', async (target) => {
+    const port = await listen(createApp());
+    const response = await sendRawBytes(
+      port,
+      `POST ${target} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 25000001\r\n\r\n`,
+    );
+    expect(response).toMatch(/^HTTP\/1\.1 404 /);
+    expect(response).not.toContain(target);
+  });
+  it.each([
+    '/github/webhooks/%zz',
+    '/github/%77ebhooks/%E0%A4%A',
+    'http://localhost/github/webhooks/%zz',
+  ])('fails closed on malformed target %s', async (target) => {
+    const app = createApp();
+    const response = await app.inject({ method: 'POST', url: target, ...json() });
+    expect(response.statusCode).toBe(400);
+    expect(response.body).not.toContain(target);
+    const port = await listen(app);
+    const raw = await sendRaw(port, 'POST', target);
+    expect(raw.statusCode).toBe(400);
+    expect(raw.body).not.toContain(target);
+  });
+  it.each(['PUT', 'TRACE', 'SEARCH'])(
+    'rejects %s on encoded and absolute known targets',
+    async (method) => {
+      const port = await listen(createApp());
+      for (const target of [
+        '/github/%77ebhooks/review',
+        'http://localhost/github/webhooks/review',
+      ]) {
+        const response = await sendRaw(port, method, `${target}?${QUERY_MARKER}=1`);
+        expect(response.statusCode).toBe(405);
+        expect(response.headers.allow).toBe('POST');
+        expect(response.body).not.toContain(QUERY_MARKER);
+      }
+    },
+  );
+});
+
 describe('webhook ingress malformed framing', () => {
   it('maps a body shorter than its declared Content-Length to a fixed 400', async () => {
     // Fastify's parser raises the length mismatch only for a complete request
@@ -611,7 +687,7 @@ describe('webhook ingress malformed framing', () => {
     const port = await listen(server);
     const raw = await sendRawBytes(
       port,
-      `POST /github/webhooks/review?${QUERY_MARKER}=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n${BODY_MARKER}`,
+      `POST /github/webhooks/review?${QUERY_MARKER}=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 200\r\n\r\n${BODY_MARKER}`,
     );
     expect(raw.startsWith('HTTP/1.1 400 ')).toBe(true);
     expect(raw).not.toContain(BODY_MARKER);
@@ -689,7 +765,7 @@ describe('webhook ingress logs', () => {
     await sendRaw(port, 'TRACE', '/github/webhooks/review');
     await sendRawBytes(
       port,
-      `POST /github/webhooks/review HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 10\r\nX-Hub-Signature-256: sha256=${SIG_MARKER}\r\n\r\n${BODY_MARKER}`,
+      `POST /github/webhooks/review HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 200\r\nX-Hub-Signature-256: sha256=${SIG_MARKER}\r\n\r\n${BODY_MARKER}`,
     );
 
     const logged = lines();
@@ -699,6 +775,37 @@ describe('webhook ingress logs', () => {
     expect(logged).not.toContain(BODY_MARKER);
     expect(logged).not.toContain(SIG_MARKER);
     expect(logged).not.toContain(LEGACY_SIG_MARKER);
+  });
+
+  it('captures mapped 400 and synthetic 500 without request markers', async () => {
+    const { app, lines } = createLoggedApp();
+    app.addHook('preHandler', async () => {
+      throw new Error('synthetic failure');
+    });
+    const headers = {
+      'content-type': JSON_TYPE,
+      'x-hub-signature-256': SIG_MARKER,
+      'x-hub-signature': LEGACY_SIG_MARKER,
+    };
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/github/webhooks/review',
+      headers: { ...headers, 'content-length': '200' },
+      payload: BODY_MARKER,
+    });
+    expect(bad.statusCode).toBe(400);
+    const failure = await app.inject({
+      method: 'POST',
+      url: '/github/webhooks/review',
+      headers,
+      payload: BODY_MARKER,
+    });
+    expect(failure.statusCode).toBe(500);
+    expect(lines()).toContain('webhook request rejected');
+    expect(lines()).toContain('webhook ingress failed');
+    expect(lines()).not.toContain(BODY_MARKER);
+    expect(lines()).not.toContain(SIG_MARKER);
+    expect(lines()).not.toContain(LEGACY_SIG_MARKER);
   });
 
   it('logs rejection events with only the error code and status code', async () => {

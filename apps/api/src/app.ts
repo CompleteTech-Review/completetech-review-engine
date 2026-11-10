@@ -45,6 +45,14 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         censor: '[redacted]',
       },
     },
+    routerOptions: {
+      // Router decoding can fail before onRequest runs; never reflect the target.
+      onBadUrl: (_path, _request, response) => {
+        const body = JSON.stringify({ error: 'bad_request', message: 'Malformed request target' });
+        response.writeHead(400, { 'content-type': 'application/json', connection: 'close' });
+        response.end(body);
+      },
+    },
     trustProxy: options.config.TRUST_PROXY,
   });
 
