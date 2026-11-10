@@ -3,21 +3,60 @@ import { sanitizePublishedText } from '../src/index.js';
 import { sliceCodeUnits } from '../src/sanitize.js';
 
 describe('published text sanitizer', () => {
-  it('escapes HTML, images, links and Markdown', () => {
+  it('removes HTML, images and links and escapes Markdown', () => {
     const result = sanitizePublishedText(
       '<img src=x onerror=alert(1)> **bold** [x](https://evil.example) | pipe',
     );
     expect(result).not.toContain('<img');
     expect(result).not.toContain('https://evil.example');
-    expect(result).toContain('&lt;img');
+    expect(result).not.toContain('&lt;img');
     expect(result).toContain('\\*\\*bold\\*\\*');
     expect(result).toContain('\\| pipe');
+  });
+
+  it('removes image, link and HTML markup including non-http destinations', () => {
+    for (const input of [
+      '![pixel](//evil.example/pixel)',
+      '[visit](ftp://evil.example/track)',
+      '![pixel][ref]\n\n[ref]: //evil.example/pixel',
+      '<img src=x>',
+      '<https://evil.example/a>',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toMatch(/evil\.example|pixel|<img|&lt;img|ftp:/);
+    }
+  });
+
+  it('handles nested, malformed and rejected destinations conservatively', () => {
+    for (const input of [
+      '[outer [inner]](javascript:alert(1))',
+      '![nested [image]](data:image/png;base64,AAAA)',
+      '![unterminated',
+      '`<img src=x>`',
+      '<img src="unfinished',
+      '[x](//evil.example/path)',
+      '[x](mailto:user@example.com)',
+      '9https://evil.example/a _www.evil.example/b',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toMatch(
+        /evil\.example|data:image|javascript:|mailto:|<img|&lt;img|unterminated/,
+      );
+    }
+    expect(sanitizePublishedText('safe #123 owner/repo#5 GH-7 @octocat')).toContain('GH-\u200B7');
+    expect(sanitizePublishedText('safe #123 owner/repo#5 GH-7 @octocat')).toContain('#\u200B123');
+    expect(sanitizePublishedText('safe @octocat')).toContain('@\u200Boctocat');
+    expect(sanitizePublishedText('a'.repeat(5000))).toHaveLength(4000);
   });
 
   it('neutralizes mentions', () => {
     const result = sanitizePublishedText('@octocat @org/team');
     expect(result).toContain('@\u200Boctocat');
     expect(result).toContain('@\u200Borg/team');
+  });
+
+  it('redacts credentials revealed by Markdown entity decoding', () => {
+    expect(sanitizePublishedText('password&#61;hunter2')).not.toContain('hunter2');
   });
 
   it('redacts common secrets', () => {

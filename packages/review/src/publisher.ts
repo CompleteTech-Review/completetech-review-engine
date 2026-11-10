@@ -259,7 +259,7 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
     `## CompleteTech Review — mock run`,
     '',
     `Reviewed \`${result.headSha}\` in ${repository}#${result.pullRequestNumber}.`,
-    `Run: \`${result.runId}\` · agent \`${agent}\``,
+    `Run: \`${result.runId}\` · agent ${agent}`,
     `Policy: ${policy}`,
     '',
     `**Workflow state: ${result.workflowState.state}.**`,

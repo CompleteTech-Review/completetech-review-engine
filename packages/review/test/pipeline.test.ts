@@ -137,8 +137,8 @@ class MaliciousGateway extends MockModelGateway {
           id: 'malicious',
           fingerprint: 'malicious',
           agentId: MOCK_AGENT.key,
-          title: '<img src=x onerror=alert(1)> @octocat',
-          body: `[click](https://evil.example) ghp_${'a'.repeat(36)} password=hunter2 | pipe`,
+          title: '<img src=x onerror=alert(1)> @octocat 1https://evil.example/title\nsecond line',
+          body: `[click](https://evil.example) _www.evil.example/body ghp_${'a'.repeat(36)} password=hunter2 | pipe`,
           severity: 'blocker' as const,
           evidenceLevel: 'static_tool' as const,
           confidence: 0.99,
@@ -596,7 +596,7 @@ describe('publisher dry run', () => {
       input({
         repository: 'evil/<img>@octocat',
         files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
-        policyLayers: [{ scope: 'request', version: '<script>', values: {} }],
+        policyLayers: [{ scope: 'request', version: '1https://evil.example/version', values: {} }],
       }),
       new MaliciousGateway(),
     );
@@ -609,15 +609,38 @@ describe('publisher dry run', () => {
     expect(publishedText).not.toContain('<img');
     expect(publishedText).not.toContain('<script>');
     expect(publishedText).not.toContain('https://evil.example');
+    expect(publishedText).not.toContain('www.evil.example');
+    expect(payload.check.output.text).toBe(payload.review.body);
+    expect(payload.review.body).toMatch(/^\| blocker \| static_tool \| [^\n]*second line \|$/m);
     expect(publishedText).not.toContain('ghp_');
     expect(publishedText).not.toContain('hunter2');
     expect(publishedText).not.toContain('@octocat');
-    expect(publishedText).toContain('&lt;img');
+    expect(publishedText).not.toContain('&lt;img');
     expect(publishedText).toContain('REDACTED');
     expect(publishedText).toContain('\\| pipe');
     expect(payload.review.comments[0]?.path).toBe('src/<script>.ts');
-    expect(payload.review.body).toContain('src/&lt;script&gt;.ts');
+    expect(payload.review.body).toContain('src/.ts');
     expect(payload.review.body).not.toContain('`src/');
+  });
+
+  it('removes untrusted markup from summary-only output', async () => {
+    const result = await runMockReview(
+      input({
+        policyLayers: [
+          {
+            scope: 'request',
+            version: '_www.evil.example/policy',
+            values: { maxInlineComments: 0 },
+          },
+        ],
+      }),
+      new MaliciousGateway(),
+    );
+    const payload = renderDryRunPayload(result);
+    expect(payload.review.comments).toEqual([]);
+    expect(payload.review.body).not.toMatch(/evil\.example|&lt;img|<img/);
+    expect(payload.check.output.text).toBe(payload.review.body);
+    expect(payload.review.body).toMatch(/^\| blocker \| static_tool \| [^\n]*second line \|$/m);
   });
 
   it('fails closed when the composed review body exceeds the publication bound', async () => {

@@ -1,3 +1,5 @@
+import MarkdownIt from 'markdown-it';
+
 export const DEFAULT_PUBLISHED_TEXT_LIMIT = 4000;
 export const MAX_PUBLISHED_TEXT_LIMIT = 65535;
 
@@ -283,13 +285,110 @@ function escapeHtml(text: string): string {
   });
 }
 
+function redactCredentials(input: string): string {
+  let text = input;
+  for (const [pattern, replacement] of PRE_PATTERNS) text = text.replace(pattern, replacement);
+  text = redactCompositeValues(text);
+  const quoted = redactQuotedKeyAssignments(text);
+  return quoted.restore(quoted.text.replace(ASSIGNMENT_PATTERN[0], ASSIGNMENT_PATTERN[1]));
+}
+
+// Parse only bounded, already-redacted text. Never render parser output as HTML.
+const markdown = new MarkdownIt({ html: true, linkify: false, typographer: false, maxNesting: 20 });
+
+// Remove tag-shaped text even when it came from a code span or malformed HTML.
+function stripRawTags(input: string): string {
+  let result = '';
+  let inside = false;
+  let quote = '';
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charAt(i);
+    if (!inside) {
+      if (c === '<' && /[A-Za-z/!?]/.test(input.charAt(i + 1))) inside = true;
+      else result += c;
+    } else if (quote) {
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '>') inside = false;
+  }
+  return result;
+}
+
+// Remove link-shaped leftovers, including schemes rejected by the Markdown parser.
+// A single pairing pass keeps malformed and deeply nested input bounded.
+function removeLinkShapes(input: string): string {
+  const ends = new Map<number, number>();
+  const stack: Array<{ char: string; index: number }> = [];
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (c === '[' || c === '(') stack.push({ char: c, index: i });
+    else if (c === ']' || c === ')') {
+      const top = stack[stack.length - 1];
+      if (top && ((top.char === '[' && c === ']') || (top.char === '(' && c === ')'))) {
+        ends.set(top.index, i);
+        stack.pop();
+      }
+    }
+  }
+  let result = '';
+  for (let i = 0; i < input.length; i++) {
+    const image = input[i] === '!' && input[i + 1] === '[';
+    const start = image ? i + 1 : i;
+    if (input[start] === '[') {
+      const close = ends.get(start);
+      if (close === undefined && image) break;
+      if (close !== undefined) {
+        const next = input[close + 1];
+        if (image || next === '(' || next === '[') {
+          i = close;
+          if (next === '(' || next === '[') i = ends.get(close + 1) ?? input.length;
+          continue;
+        }
+      }
+    }
+    result += input[i];
+  }
+  return result;
+}
+
+function removeMarkup(input: string): string {
+  // A fixed ceiling limits parser work. The redacted prefix is still useful display text.
+  const bounded = input.length > 4096 ? `${sliceCodeUnits(input, 4095)}…` : input;
+  const tokens = markdown.parse(bounded, {});
+  const output: string[] = [];
+  for (const block of tokens) {
+    if (block.type === 'html_block') continue;
+    if (block.type === 'inline' && block.children) {
+      let linkDepth = 0;
+      for (const token of block.children) {
+        if (token.type === 'link_open') {
+          linkDepth++;
+          continue;
+        }
+        if (token.type === 'link_close') {
+          linkDepth--;
+          continue;
+        }
+        if (linkDepth > 0 || token.type === 'image' || token.type === 'html_inline') continue;
+        if (token.type === 'text' || token.type === 'code_inline') output.push(token.content);
+        else if (token.type === 'softbreak' || token.type === 'hardbreak') output.push('\n');
+        else if (token.markup) output.push(token.markup);
+      }
+      output.push('\n');
+    } else if (block.type === 'fence' || block.type === 'code_block') {
+      output.push(block.content, '\n');
+    }
+  }
+  return removeLinkShapes(stripRawTags(output.join('').replace(/\n$/, '')));
+}
+
 /**
  * Sanitize model- or tool-derived text before it is interpolated into a customer-facing
  * review comment or check output.
  *
- * The sanitizer redacts common credential shapes, removes external URLs, neutralizes
- * mentions, escapes HTML and Markdown, and bounds the result. It is deliberately
- * conservative: no external link or image allowlist exists, so all render as inert text.
+ * The sanitizer redacts common credential shapes, removes links, images and raw HTML,
+ * neutralizes mentions, escapes remaining Markdown, and bounds the result. No link
+ * allowlist exists; parsing and truncation are deliberately conservative.
  * Do not call it twice; escaped text is not idempotent.
  */
 export function sanitizePublishedText(
@@ -309,17 +408,13 @@ export function sanitizePublishedText(
   text = stripControlCharacters(text.replace(/\r\n?/g, '\n'));
   text = truncate(text, rawLimit);
 
-  for (const [pattern, replacement] of PRE_PATTERNS) {
-    text = text.replace(pattern, replacement);
-  }
-
-  text = redactCompositeValues(text);
-  const quoted = redactQuotedKeyAssignments(text);
-  text = quoted.text;
-  text = text.replace(ASSIGNMENT_PATTERN[0], ASSIGNMENT_PATTERN[1]);
-  text = quoted.restore(text);
-
-  text = text.replace(/\b(?:https?:\/\/|www\.)[^\s<>()]+/gi, '[link removed]');
+  text = redactCredentials(text);
+  // Markdown parsing decodes entities and escapes, which can reveal credential shapes.
+  text = redactCredentials(removeMarkup(text));
+  text = text.replace(/(?:[a-z][a-z0-9+.-]*:\/\/|www\.|\/\/)[^\s<>()]+/gi, '[link removed]');
+  text = text.replace(/(?:mailto:|ftp:|data:|javascript:)[^\s<>()]+/gi, '[link removed]');
+  text = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[link removed]');
+  text = text.replace(/#(?=\d)/g, '#\u200B').replace(/\bGH-(?=\d)/gi, 'GH-\u200B');
   text = text.replace(/@(?=[A-Za-z0-9][A-Za-z0-9_-]*)/g, '@\u200B');
   text = escapeHtml(text);
 

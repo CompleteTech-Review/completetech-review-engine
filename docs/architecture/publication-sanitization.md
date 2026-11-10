@@ -32,12 +32,15 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   U+2060-U+206F, U+180B-U+180E, U+034F, U+3164, U+FE00-U+FE0F, U+2028/U+2029,
   U+FEFF, U+00AD, U+E000-U+F8FF, U+F0000-U+FFFFD and U+100000-U+10FFFD). Existing zero-width
   characters are removed before pattern matching; U+200B is inserted only after
-  redaction to neutralize mentions.
-- Removes external URLs. There is currently no link allowlist, so every link and image
-  stays inert; adding an allowlist requires a security review.
-- Neutralizes `@user` and `@team` mentions with a zero-width space.
-- Escapes raw HTML and Markdown metacharacters, including table pipes, image/link syntax
-  and code fences.
+  redaction to neutralize mentions and GitHub shorthand references.
+- Removes Markdown images and links, reference definitions, raw HTML, bare URLs and
+  email addresses. No link allowlist is approved. A bounded Markdown token pass discards
+  links and HTML; conservative fallback passes remove malformed link and tag shapes.
+  No link or image content is fetched. Parser input is capped at 4,096 UTF-16 units,
+  with a surrogate-safe prefix and ellipsis; oversized fragments may lose trailing text.
+  Credential redaction runs both before and after parsing because parsing decodes entities.
+- Neutralizes `@user`, `@team`, `#123` and `GH-123` references with a zero-width space.
+- Escapes remaining Markdown metacharacters, including table pipes and code fences.
 - Bounds the result. The publisher uses 500 units for titles/locations and 4,000 for
   finding bodies; the database additionally bounds publication body to 65,535 characters
   and payload to 1 MiB.
@@ -51,8 +54,13 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
 - Never interpolate a finding title/body/file directly into Markdown.
 - The GitHub file `path` field is an API path, not rendered Markdown; leave it exact and
   let the API validate it.
-- The finding table renders the sanitized location as plain text, not a code span, so
+- The finding table and agent name render sanitized text outside code spans, so
   escaped underscores and other Markdown characters render correctly.
 - Do not call the sanitizer twice; escaped text is not idempotent.
 - Treat sanitized text as display text, not as trusted data for further parsing.
 - Add tests for any future allowlist or new interpolation point.
+
+The token parser is pinned to [markdown-it 15.0.3](https://markdown-it.github.io/markdown-it/).
+Its maintainer [advisory GHSA-vfgh-jcmw-g37q](https://github.com/markdown-it/markdown-it/security/advisories/GHSA-vfgh-jcmw-g37q)
+identifies 15.0.3 as patched for the HTML parsing resource issue. The sanitizer never
+renders parser HTML and additionally limits parser input and nesting.
