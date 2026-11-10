@@ -204,3 +204,20 @@ jobs:
         run: pnpm db:migrate
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+      - name: Load billing fixtures (proves insertion)
+        run: |
+          pnpm db:fixtures --target ci > "$RUNNER_TEMP/billing-fixtures-load.log"
+          cat "$RUNNER_TEMP/billing-fixtures-load.log"
+          # Matches only a positive insert count, so the first load must insert rows.
+          grep -E 'billing fixtures loaded in schema public \(ci target\): [1-9][0-9]* row\(s\) inserted' "$RUNNER_TEMP/billing-fixtures-load.log"
+        env:
+          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+      - name: Confirm billing fixtures are idempotent
+        run: |
+          pnpm db:fixtures --target ci > "$RUNNER_TEMP/billing-fixtures-rerun.log"
+          cat "$RUNNER_TEMP/billing-fixtures-rerun.log"
+          grep -q 'billing fixtures already present in schema public (ci target): 0 row(s) inserted' "$RUNNER_TEMP/billing-fixtures-rerun.log"
+        env:
+          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr

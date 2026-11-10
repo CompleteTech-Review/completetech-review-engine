@@ -31,6 +31,126 @@ The test suite creates a random schema, applies the migrations, exercises the un
 and composite foreign-key invariants, verifies idempotency and checksum protection,
 then drops the schema. It never touches another schema.
 
+## Billing fixtures
+
+`pnpm db:fixtures --target <development|ci> [--schema <name>]` loads synthetic billing
+scenarios into an already migrated database. `pnpm seed` runs the loader with `development`
+after migrating the local Compose database. CI runs it with `ci`: the first load must insert
+rows, and a second run must insert none. Both paths use the same loader
+(`src/fixtures/billing-loader.ts`). The scenario definitions are in
+`src/fixtures/billing-scenarios.ts`.
+
+The named states hold at the reference instant `FIXTURE_TIMELINE.asOf` (2026-11-10 00:00
+UTC). The fixture periods are fixed in time, so a wall-clock read after 2026-12-01 sees the
+same rows with their periods ended. Consumers must evaluate entitlements as of an instant.
+
+| Scenario         | Tenant slug                  | State at the reference instant                                                                                                        |
+| ---------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `paid`           | `ctr-fixture-paid`           | Active paid plan; one settled and one in-flight reservation                                                                           |
+| `free`           | `ctr-fixture-free`           | Active free plan; one settled reservation                                                                                             |
+| `trial`          | `ctr-fixture-trial`          | Trialing paid plan, terminal at the trial end (2026-11-15); no subscription is in force after it                                      |
+| `pending-change` | `ctr-fixture-pending-change` | Paid plan with status `pending_change`: a scheduled downgrade to free at 2026-12-01; the free successor is `active` from that instant |
+| `cancelled`      | `ctr-fixture-cancelled`      | Paid plan cancelled 2026-11-05; entitlements end at the cancellation                                                                  |
+
+Each tenant has one open, authoritative `disabled` billing channel, a billing account, a
+usage-ledger account, and reservation, event and settlement rows. The plans
+`ctr-fixture-free` and `ctr-fixture-paid` are private (`is_public = false`) with zero
+prices. Names, limits and balances are synthetic. They are not prices or production
+entitlement policy.
+
+Identifiers and timestamps:
+
+- Row identifiers are UUID-shaped, version 8. Each is the first 128 bits of a SHA-256 digest
+  over three length-prefixed fields: the domain tag, the namespace and the role name. Distinct
+  tuples produce distinct hash inputs, even when a field contains a NUL byte. The version and
+  variant bits are fixed by the layout, so an identifier carries 122 digest bits. It is a
+  truncated SHA-256 value, not a collision-free identifier, and it is not RFC 4122 version 5,
+  which is SHA-1 based. Idempotency keys carry the prefix `ctr-fixture:v3`.
+- Reservation `created_at`, usage event `occurred_at` and settlement `settled_at` are all the
+  fixture usage instant, 2026-11-03 12:00 UTC. The settlement trigger sets `closed_at` to the
+  database clock at load time. The loader does not check `closed_at`. The test suite asserts
+  that it is not earlier than `created_at` for the freshly loaded fixture, which holds whenever
+  the server clock is past 2026-11-03. That is a property of this generation, not a loader
+  invariant.
+
+Targeting. `--target` is required and has no default. It declares the environment the caller
+expects. It is validated and echoed, but not stored, and it does not change behaviour.
+
+The loopback and `NODE_ENV` checks run in the CLI (`src/load-billing-fixtures.ts`), before any
+connection is opened. `loadBillingFixtures` itself does not check hosts or `NODE_ENV`. It
+trusts the Pool it is given, so programmatic callers own their targeting. For the CLI, the
+guard mirrors node-postgres 8.23 host resolution for URLs it parses without rewriting:
+
+- A URL that contains a space, or a `%` that is not followed by two hex digits, is refused.
+  node-postgres rewrites strings that contain a space, or a `%` followed by a non-hex character
+  (or one hex digit and then a non-hex character), before parsing. After that rewrite a query
+  name or value can resolve to a different host. The guard fails closed rather than reproducing
+  the rewrite. Its refusal is a deliberate superset: a trailing `%` or `%X` is refused too, even
+  though the driver does not rewrite it, because such input is not unambiguously parseable.
+  Percent-encode the value to make the URL acceptable.
+- Only `postgres:` and `postgresql:` URLs are accepted.
+- The effective host is, in order: the last `host` query parameter if it is non-empty; the URL
+  hostname, percent-decoded, if non-empty; `PGHOST` if set; otherwise `localhost`.
+- Each effective host must be exactly `localhost`, `127.0.0.1` or `::1`, or an absolute path
+  (a Unix socket directory). A comma-separated list is accepted only if every entry is local.
+- `hostaddr` (the last URL parameter value) and `PGHOSTADDR` must also be local. node-postgres
+  8.23 ignores both, so this is defense in depth against a driver that honours them, not current
+  target resolution.
+- `NODE_ENV=production` is refused.
+- Refusals never print the URL.
+- Accepted socket forms include `postgres:///db?host=/socket/dir` and
+  `postgresql://%2Fsocket%2Fdir/db`. Refused forms include `socket:` URLs, libpq key/value
+  strings, uppercase `LOCALHOST` and other 127.x addresses. A refusal is never a guess.
+
+The guard checks the address a connection would use. It does not check the identity of the
+listener. The seed's fixed URL, `localhost:5432`, is loopback. It reaches the Compose
+`postgres` service only if `docker compose up` has bound that port for the service first.
+Docker normally refuses a port another process already holds, but whether it does depends on
+Docker's port publishing and on the listener's address family. This repository has not verified
+that behaviour, and the seed has not been run against a live Docker daemon.
+
+Ownership. The guard covers these tables and no others:
+
+- Configuration: `plans` (matched by code) and `tenants` (matched by slug). Under a fixture
+  tenant, `billing_accounts`, `billing_channels`, `subscriptions`, `entitlements` and
+  `usage_ledger_accounts` must hold only fixture rows. A nonfixture row there is refused, and
+  nothing is written.
+- Usage: under a fixture tenant, `usage_reservations`, `usage_events` and `usage_settlements`
+  may hold runtime rows. A nonfixture usage row that carries a `ctr-fixture:` key is refused.
+- Other tables, such as `organizations` and review runs, are outside the guard. A row there
+  under a fixture tenant does not stop a load.
+
+Runtime consumption. Runtime reservations, events and settlements under a fixture tenant are
+accepted, so a reseed still succeeds after consumption. Runtime rows are preserved, and no
+balance is reset. The loader checks invariants, not exact values, for the mutable state:
+
+- Each owned ledger account's review-unit and monetary balances equal its grant less every
+  settlement recorded against that account. Runtime settlements are included, so a runtime
+  settlement moves both balances.
+- Each owned fixture reservation is `settled` if and only if a settlement row exists. This
+  check covers only the fixture's own reservations. Runtime reservations are preserved but not
+  individually audited, so a runtime reservation whose status disagrees with its settlement
+  does not stop a reseed. A released or expired fixture reservation with no settlement is
+  accepted.
+- The fixture's own configuration rows, events and settlements must match exactly.
+
+No balance is reset and no runtime row is changed or deleted. A tampered balance, or a status
+that disagrees with its settlement, fails the load as drift.
+
+Concurrency and atomicity. The load is one transaction at an explicit `READ COMMITTED`
+isolation level, under an advisory lock. Concurrent loaders converge even when the server or
+role defaults to `REPEATABLE READ`. Any failure rolls the whole load back, and nothing is
+updated or deleted.
+
+Stale fixture versions. Rows written by an earlier fixture version, whose keys do not carry
+`ctr-fixture:v3`, are refused with a message that names the reset. The loader does not
+delete them. To clear a local database, run `pnpm dev:infra:reset` (this deletes its volumes),
+then `pnpm seed`.
+
+Not covered. The review runtime does not read `entitlements`, `subscriptions` or the usage
+ledger yet, so these fixtures do not change review behaviour. They prepare data for the work
+that will consume them.
+
 ## Adding a migration
 
 1. Add the next `NNNN_name.sql` file. Never edit an applied file.

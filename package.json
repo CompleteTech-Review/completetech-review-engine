@@ -35,6 +35,7 @@
     "release": "changeset publish",
     "review:mock": "pnpm --filter @ctr/core build && pnpm --filter @ctr/review mock",
     "db:migrate": "pnpm --filter @ctr/db migrate",
+    "db:fixtures": "pnpm --filter @ctr/db fixtures:billing",
     "idempotency:audit": "pnpm --filter @ctr/db audit:idempotency",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
