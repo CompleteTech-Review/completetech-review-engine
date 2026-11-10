@@ -82,7 +82,7 @@ describe('billing fixture CLI refusals (no database needed)', () => {
       DATABASE_URL: `postgres://ctr:${SECRET}@db.example.com/ctr?h%6Fst=localhost&application_name=a b`,
     });
     expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/percent-encode/);
+    expect(result.stderr).toMatch(/refused as ambiguous/);
     expect(output(result)).not.toContain(SECRET);
     expect(output(result)).not.toContain('db.example.com');
   });

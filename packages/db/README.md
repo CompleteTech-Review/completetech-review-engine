@@ -82,16 +82,20 @@ trusts the Pool it is given, so programmatic callers own their targeting. For th
 guard mirrors node-postgres 8.23 host resolution for URLs it parses without rewriting:
 
 - A URL that contains a space, or a `%` that is not followed by two hex digits, is refused.
-  node-postgres rewrites such strings before parsing, and after the rewrite a query name or
-  value can resolve to a different host. The guard fails closed rather than reproducing the
-  rewrite. Percent-encode the value to make the URL acceptable.
+  node-postgres rewrites strings that contain a space, or a `%` followed by a non-hex character
+  (or one hex digit and then a non-hex character), before parsing. After that rewrite a query
+  name or value can resolve to a different host. The guard fails closed rather than reproducing
+  the rewrite. Its refusal is a deliberate superset: a trailing `%` or `%X` is refused too, even
+  though the driver does not rewrite it, because such input is not unambiguously parseable.
+  Percent-encode the value to make the URL acceptable.
 - Only `postgres:` and `postgresql:` URLs are accepted.
 - The effective host is, in order: the last `host` query parameter if it is non-empty; the URL
   hostname, percent-decoded, if non-empty; `PGHOST` if set; otherwise `localhost`.
 - Each effective host must be exactly `localhost`, `127.0.0.1` or `::1`, or an absolute path
   (a Unix socket directory). A comma-separated list is accepted only if every entry is local.
-- `hostaddr` (URL parameter) and `PGHOSTADDR` must also be local, although node-postgres does
-  not use them.
+- `hostaddr` (the last URL parameter value) and `PGHOSTADDR` must also be local. node-postgres
+  8.23 ignores both, so this is defense in depth against a driver that honours them, not current
+  target resolution.
 - `NODE_ENV=production` is refused.
 - Refusals never print the URL.
 - Accepted socket forms include `postgres:///db?host=/socket/dir` and

@@ -8,10 +8,14 @@ export interface LoadArguments {
 const USAGE = 'usage: load-billing-fixtures --target <development|ci> [--schema <name>]';
 // Exact, lowercase addresses. Anything else, including other loopback addresses, is refused.
 const LOCAL_ADDRESSES: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1']);
-// node-postgres (pg-connection-string) re-encodes a whole connection string when it contains a
-// space or a percent sign that is not followed by two hex digits. After that rewrite, query
-// names and values can resolve to different hosts than a direct URL parse. The guard therefore
-// refuses those strings instead of mirroring the rewrite. Percent-encoding fixes the input.
+// node-postgres (pg-connection-string 2.x) re-encodes a whole connection string when it contains
+// a space, or a `%` followed by a non-hex character, or a `%` followed by one hex digit and then a
+// non-hex character. After that rewrite, query names and values can resolve to different hosts
+// than a direct URL parse. The guard refuses every such string rather than mirroring the rewrite.
+// This regex is a deliberate strict superset of the driver's rewrite: it also refuses a trailing
+// `%` or `%X`, which the driver does not rewrite, because those inputs are not unambiguously
+// parseable either. The guard is not narrowed to the driver's exact regex. Percent-encode the
+// value to make the connection string acceptable.
 const DRIVER_REWRITE_TRIGGER = /[ ]|%(?![0-9a-f]{2})/i;
 
 /**
@@ -62,9 +66,9 @@ export function parseLoadArguments(argv: readonly string[]): LoadArguments {
  *   3. otherwise `PGHOST`, if set;
  *   4. otherwise node-postgres connects to `localhost`.
  * Each host must be exactly `localhost`, `127.0.0.1` or `::1`, or an absolute path (a Unix socket
- * directory). A comma-separated list is local only if every entry is local. `hostaddr` (URL
- * parameter, last value) and `PGHOSTADDR` must also be local, although node-postgres does not
- * use them.
+ * directory). A comma-separated list is local only if every entry is local. `hostaddr` (the last
+ * URL parameter value) and `PGHOSTADDR` must also be local. node-postgres 8.23 ignores both, so
+ * this is defense in depth against a driver that honours them, not current target resolution.
  *
  * Only `postgres:` and `postgresql:` URLs are accepted. Diagnostics never include the URL,
  * because it carries credentials.
@@ -81,8 +85,9 @@ export function assertLocalFixtureDatabase(
   }
   if (DRIVER_REWRITE_TRIGGER.test(connectionString)) {
     throw new Error(
-      'DATABASE_URL contains a space or a malformed percent-escape; percent-encode it. ' +
-        'Refusing this target because the driver would rewrite it.',
+      'DATABASE_URL contains a space or a percent sign not followed by two hex digits. ' +
+        'node-postgres rewrites some such strings before parsing, so this target is refused ' +
+        'as ambiguous. Percent-encode the value.',
     );
   }
 

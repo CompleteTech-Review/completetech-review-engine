@@ -620,7 +620,7 @@ describe.skipIf(!hasDatabase)('billing fixtures against PostgreSQL', () => {
       [freeTenant],
     );
     expect(balance.rows[0]?.balance).toBe('5.0000');
-    // The monetary budget follows the same rule: 5000 granted, less 3000 fixture and 2000 runtime.
+    // The monetary budget follows the same rule: 10000 granted, less 3000 fixture and 2000 runtime, leaves 5000.
     const micros = await pool.query<{ micros: string }>(
       `SELECT monetary_balance_micros::text AS micros FROM "${schema}".usage_ledger_accounts WHERE tenant_id = $1`,
       [freeTenant],
