@@ -288,9 +288,12 @@ export async function withMigrationFixture<T>(
               await client.query(atomicBlock(sql));
               await client.query('SET LOCAL search_path TO pg_catalog, pg_temp');
               await rejectLargeObjects(client);
-              await client.query(`DELETE FROM "${schema}".schema_migrations WHERE version = $1`, [
-                migration.version,
-              ]);
+              const deleted = await client.query(
+                `DELETE FROM "${schema}".schema_migrations WHERE version = $1`,
+                [migration.version],
+              );
+              if (deleted.rowCount !== 1)
+                throw new MigrationError('fixture history bookkeeping failed');
             }
             await client.query('SET client_encoding TO UTF8');
             await client.query('SET search_path TO pg_catalog, pg_temp');

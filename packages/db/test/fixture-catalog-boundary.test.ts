@@ -219,27 +219,31 @@ describe.skipIf(!enabled)('server-enforced migration atomicity', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-  it('uses the pinned encoding for the reported case in an inverse', async () => {
+  it('pins encoding between consecutive inverse files', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ctr-server-encoding-down-'));
     try {
-      writeFileSync(join(dir, '0001_enc.sql'), "SET client_encoding = 'SJIS'");
-      writeFileSync(join(dir, '0001_enc.down.sql'), 'SELECT 1');
-      writeFileSync(join(dir, '0002_item.sql'), 'CREATE TABLE item(id int)');
       writeFileSync(
-        join(dir, '0002_item.down.sql'),
-        "DROP TABLE item; SELECT E'ā\\'; COMMIT; SELECT 1/0; --'",
+        join(dir, '0001_item.sql'),
+        "CREATE TABLE item(id int); COMMENT ON TABLE item IS 'ā'",
+      );
+      writeFileSync(
+        join(dir, '0001_item.down.sql'),
+        "DO $$ BEGIN IF obj_description('item'::regclass, 'pg_class') IS DISTINCT FROM 'ā' THEN RAISE EXCEPTION 'inverse encoding mismatch'; END IF; END $$; DROP TABLE item",
+      );
+      writeFileSync(join(dir, '0002_other.sql'), 'CREATE TABLE other(id int)');
+      writeFileSync(
+        join(dir, '0002_other.down.sql'),
+        "DROP TABLE other; SET client_encoding TO 'SJIS'",
       );
       await withMigrationFixture(dir, async (fixture) => {
+        const empty = await fixture.catalog();
         await fixture.up();
-        await expect(fixture.down(1)).resolves.toBeUndefined();
+        await expect(fixture.down()).resolves.toBeUndefined();
+        expect(await fixture.catalog()).toEqual(empty);
         const history = await fixture.admin.query(
           `SELECT version FROM "${fixture.schema}".schema_migrations`,
         );
-        expect(history.rows.map((row: { version: string }) => row.version)).toEqual(['0001']);
-        expect(
-          (await fixture.admin.query('SELECT to_regclass($1) AS item', [`${fixture.schema}.item`]))
-            .rows[0]?.item,
-        ).toBeNull();
+        expect(history.rows).toHaveLength(0);
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });

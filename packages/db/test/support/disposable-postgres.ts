@@ -21,6 +21,7 @@ export interface DisposablePostgres {
   supervisorPid: number;
   watchdogPid: number;
   serverPid: number;
+  supervisorExited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
   close(): Promise<void>;
 }
 
@@ -33,6 +34,9 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     env,
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
+  const supervisorExited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
+    (resolve) => child.once('exit', (code, signal) => resolve({ code, signal })),
+  );
   let diagnostic = '';
   child.stderr?.on('data', (chunk: Buffer) => {
     diagnostic = (diagnostic + chunk.toString()).slice(-1000);
@@ -76,6 +80,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     supervisorPid: startup.supervisorPid,
     watchdogPid: startup.watchdogPid,
     serverPid: startup.serverPid,
+    supervisorExited,
     close: async () => {
       closing = true;
       const drained = Promise.allSettled([admin.end(), worker.end(), operations.end()]);

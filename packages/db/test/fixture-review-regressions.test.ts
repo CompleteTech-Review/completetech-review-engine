@@ -8,6 +8,33 @@ import { withMigrationFixture } from './support/migration-fixture.js';
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
 describe.skipIf(!enabled)('fixture review regressions', () => {
+  it('rolls back the inverse when a history deletion is suppressed', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ctr-history-delete-'));
+    try {
+      writeFileSync(join(dir, '0001_item.sql'), 'CREATE TABLE item(id integer)');
+      writeFileSync(join(dir, '0001_item.down.sql'), 'DROP TABLE item');
+      await withMigrationFixture(dir, async (fixture) => {
+        await fixture.up();
+        await fixture.worker.query(
+          `CREATE FUNCTION "${fixture.schema}".suppress_history_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$`,
+        );
+        await fixture.worker.query(
+          `CREATE TRIGGER suppress_history_delete BEFORE DELETE ON "${fixture.schema}".schema_migrations FOR EACH ROW EXECUTE FUNCTION "${fixture.schema}".suppress_history_delete()`,
+        );
+        await expect(fixture.down()).rejects.toThrow('fixture history bookkeeping failed');
+        const item = await fixture.admin.query('SELECT to_regclass($1) AS item', [
+          `${fixture.schema}.item`,
+        ]);
+        expect(item.rows[0]?.item).not.toBeNull();
+        const history = await fixture.admin.query(
+          `SELECT version FROM "${fixture.schema}".schema_migrations`,
+        );
+        expect(history.rows.map((row: { version: string }) => row.version)).toEqual(['0001']);
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it('refuses explicit transaction escape in both directions before any DDL', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ctr-atomic-'));
     const up = join(dir, '0001_item.sql');
@@ -163,6 +190,7 @@ describe.skipIf(!enabled)('fixture review regressions', () => {
     expect(existsSync(root)).toBe(false);
     const proc = `/proc/${cluster.serverPid}/stat`;
     expect(!existsSync(proc) || /^\d+ \(.*\) Z /.test(readFileSync(proc, 'utf8'))).toBe(true);
+    await expect(cluster.supervisorExited).resolves.toEqual({ code: null, signal: 'SIGKILL' });
     await expect(cluster.close()).rejects.toThrow('supervisor exited early');
   });
 
@@ -177,6 +205,7 @@ describe.skipIf(!enabled)('fixture review regressions', () => {
     expect(existsSync(root)).toBe(false);
     const proc = `/proc/${cluster.serverPid}/stat`;
     expect(!existsSync(proc) || /^\d+ \(.*\) Z /.test(readFileSync(proc, 'utf8'))).toBe(true);
+    await expect(cluster.supervisorExited).resolves.toEqual({ code: 1, signal: null });
     await expect(cluster.close()).rejects.toThrow('supervisor exited early');
   });
 

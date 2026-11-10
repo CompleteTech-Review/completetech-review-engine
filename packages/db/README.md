@@ -267,7 +267,9 @@ canonical output. Migration and inverse SQL retain their documented fixture path
 It checks the complete migration history and matching
 up checksums, requires every corresponding `.down.sql` file, and refuses rollback
 when fixture tables contain data. It serializes with the forward runner and executes
-all down statements and history updates in one transaction. Catalog snapshots omit
+all down statements and history updates in one transaction. Each history deletion must
+affect exactly one row or the transaction rolls back, and UTF-8 client encoding is reset
+before every inverse file. Catalog snapshots omit
 migration history and shared extension objects. They include fixture schema ownership,
 ACLs and comments; tables and views, ordered column metadata, constraints, indexes,
 routines and their settings, triggers (including internal trigger state), sequences and
