@@ -97,6 +97,7 @@ export interface ConsolidatedReviewSummary {
 
 export interface DryRunPayload {
   readonly dryRun: true;
+  readonly fingerprintIdentity: MockReviewResult['fingerprintIdentity'] | null;
   readonly runId: string;
   readonly headSha: string;
   readonly repository: string;
@@ -383,6 +384,7 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
 
   return {
     dryRun: true,
+    fingerprintIdentity: result.fingerprintIdentity ?? null,
     runId: result.runId,
     headSha: result.headSha,
     repository: result.repository,

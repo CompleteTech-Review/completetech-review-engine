@@ -13,6 +13,7 @@ import {
   buildReviewRequest,
   definePromptFixtures,
   promptFixtureKey,
+  renderDryRunPayload,
   runMockReview,
   type MockProviderFixture,
   type ReviewInput,
@@ -88,6 +89,70 @@ describe('FixtureReviewGateway', () => {
 
     expect(heuristic.findings).toHaveLength(2);
     expect(bridged.findings).toEqual(heuristic.findings);
+  });
+
+  it('keeps moved source identity across both actual pipelines', async () => {
+    const after = FILES.map((file, index) =>
+      index === 0 ? { ...file, content: `// unrelated\n\n${file.content}` } : file,
+    );
+    const beforeFixture = JSON.parse(REVIEW_FIXTURE_TEXT) as { findings: Array<{ line: number }> };
+    const afterFixture = structuredClone(beforeFixture);
+    afterFixture.findings[0]!.line = 3;
+    const gateway = bridgeFor(
+      definePromptFixtures([
+        {
+          request: buildReviewRequest(FILES),
+          fixture: { outcome: 'success', text: JSON.stringify(beforeFixture), usage: REVIEW_USAGE },
+        },
+        {
+          request: buildReviewRequest(after),
+          fixture: { outcome: 'success', text: JSON.stringify(afterFixture), usage: REVIEW_USAGE },
+        },
+      ]),
+    );
+    const before = await runMockReview(reviewInput(FILES), gateway);
+    const moved = await runMockReview({ ...reviewInput(after), headSha: 'b'.repeat(40) }, gateway);
+    const defaultBefore = await runMockReview(reviewInput(FILES));
+    const defaultAfter = await runMockReview({ ...reviewInput(after), headSha: 'b'.repeat(40) });
+    expect(moved.findings.map((f) => f.fingerprint)).toEqual(
+      before.findings.map((f) => f.fingerprint),
+    );
+    expect(defaultAfter.findings.map((f) => f.fingerprint)).toEqual(
+      defaultBefore.findings.map((f) => f.fingerprint),
+    );
+    expect(defaultAfter.findings).toEqual(moved.findings);
+    expect(defaultAfter.findings[0]?.line).toBe(3);
+    expect(moved.fingerprintIdentity?.algorithm).toBe('ctr-finding/v2');
+    expect(JSON.parse(JSON.stringify(renderDryRunPayload(moved))).fingerprintIdentity).toEqual(
+      moved.fingerprintIdentity,
+    );
+  });
+
+  it('distinguishes a changed eval expression through both pipelines', async () => {
+    const changed = FILES.map((file, index) =>
+      index === 0
+        ? { ...file, content: file.content.replace('eval(code)', 'eval("different")') }
+        : file,
+    );
+    const gateway = bridgeFor(
+      definePromptFixtures([
+        {
+          request: buildReviewRequest(FILES),
+          fixture: { outcome: 'success', text: REVIEW_FIXTURE_TEXT, usage: REVIEW_USAGE },
+        },
+        {
+          request: buildReviewRequest(changed),
+          fixture: { outcome: 'success', text: REVIEW_FIXTURE_TEXT, usage: REVIEW_USAGE },
+        },
+      ]),
+    );
+    const original = await runMockReview(reviewInput(FILES), gateway);
+    const modified = await runMockReview(reviewInput(changed), gateway);
+    const mockOriginal = await runMockReview(reviewInput(FILES));
+    const mockModified = await runMockReview(reviewInput(changed));
+    expect(original.findings[0]?.fingerprint).not.toBe(modified.findings[0]?.fingerprint);
+    expect(mockOriginal.findings[0]?.fingerprint).not.toBe(mockModified.findings[0]?.fingerprint);
+    expect(modified.findings).toEqual(mockModified.findings);
   });
 
   it('passes the fixture usage through to the review response', async () => {

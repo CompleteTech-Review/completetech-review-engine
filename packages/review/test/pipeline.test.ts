@@ -440,6 +440,8 @@ describe('mock review pipeline', () => {
       new StaticToolGateway(),
     );
 
+    expect(result.fingerprintIdentity).toBeNull();
+    expect(renderDryRunPayload(result).fingerprintIdentity).toBeNull();
     expect(result.workflowState.state).toBe('disputed');
     expect(result.lifecycles[0]?.state).toBe('disputed');
     expect(renderDryRunPayload(result).lifecycleEvents).toEqual([]);
@@ -713,8 +715,8 @@ describe('publisher dry run', () => {
       repository: 'CompleteTech-Review/sandbox',
       pullRequestNumber: 7,
       headSha: oversizedHeadSha,
-      files: Array.from({ length: 2_000 }, (_, index) => ({
-        path: `src/generated-${index}.ts`,
+      files: Array.from({ length: 100 }, (_, index) => ({
+        path: `src/generated-${index}-${'x'.repeat(800)}.ts`,
         content: `export function run${index}(input: string) { return eval(input); }\n`,
       })),
     };
@@ -899,11 +901,19 @@ describe('publisher dry run', () => {
       path: 'src/eval.ts',
       content: 'export const run = (value: string) => eval(value);\n',
     };
+    const mock = new MockModelGateway();
+    const duplicateGateway = {
+      async complete(request: Parameters<MockModelGateway['complete']>[0]) {
+        const response = await mock.complete(request);
+        return { ...response, findings: [...response.findings, ...response.findings] };
+      },
+    };
     const result = await runMockReview(
       input({
-        files: [file, file],
+        files: [file],
         policyLayers: [{ scope: 'request', version: 'dup-1', values: { maxInlineComments: 1 } }],
       }),
+      duplicateGateway,
     );
     const payload = composeConsolidatedReview(result);
 
@@ -1227,7 +1237,9 @@ describe('publisher dry run', () => {
 
       const stored = JSON.parse(readFileSync(summary.artifact, 'utf8')) as {
         summary: { reviewKey: string };
+        fingerprintIdentity: { algorithm: string };
       };
+      expect(stored.fingerprintIdentity.algorithm).toBe('ctr-finding/v2');
       expect(stored.summary.reviewKey).toBe(`run:${summary.runId}`);
 
       const incompleteFixture = join(directory, 'incomplete.json');

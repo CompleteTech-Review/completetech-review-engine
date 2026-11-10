@@ -59,6 +59,10 @@ export interface FindingEvaluation {
 }
 
 export interface MockReviewResult {
+  readonly fingerprintIdentity?: {
+    readonly algorithm: string;
+    readonly anchorCodec: string;
+  } | null;
   readonly runId: string;
   readonly tenantId: string;
   readonly repository: string;
