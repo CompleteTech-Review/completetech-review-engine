@@ -788,11 +788,17 @@ describe('publisher dry run', () => {
     expect(payload.review.body).not.toMatch(/^Inline comments:/m);
   });
 
-  it('states completion truthfully for human-review, incomplete and failed runs', async () => {
-    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+  // Each scenario starts up to two workers, each bounded to five seconds.
+  const completionFiles = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+
+  it('reports human review completion', async () => {
+    const files = completionFiles;
     const human = await runMockReview(input({ files, humanReviewRequested: true }));
     expect(renderDryRunPayload(human).summary.completion).toBe('awaiting_human');
+  }, 15_000);
 
+  it('reports incomplete completion', async () => {
+    const files = completionFiles;
     const incomplete = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'missing' }] }),
     );
@@ -800,14 +806,20 @@ describe('publisher dry run', () => {
     expect(incompletePayload.summary.completion).toBe('incomplete');
     expect(incompletePayload.check.output.summary).toContain('Incomplete run');
     expect(incompletePayload.review.body).toContain('Decision: incomplete');
+  }, 15_000);
 
+  it('reports failed completion', async () => {
+    const files = completionFiles;
     const failed = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'failed' }] }),
     );
     const failedPayload = renderDryRunPayload(failed);
     expect(failedPayload.summary.completion).toBe('failed');
     expect(failedPayload.check.output.summary).toContain('completion failed');
+  }, 15_000);
 
+  it('reports incomplete completion under fail-open', async () => {
+    const files = completionFiles;
     const failOpenIncomplete = await runMockReview(
       input({
         files,
@@ -819,7 +831,10 @@ describe('publisher dry run', () => {
     expect(failOpenIncompletePayload.summary.completion).toBe('incomplete');
     expect(failOpenIncompletePayload.check.conclusion).toBe('success');
     expect(failOpenIncompletePayload.check.output.summary).toContain('completion incomplete');
+  }, 15_000);
 
+  it('reports failed completion under fail-open', async () => {
+    const files = completionFiles;
     const failOpenFailed = await runMockReview(
       input({
         files,
@@ -830,34 +845,47 @@ describe('publisher dry run', () => {
     const failOpenFailedPayload = renderDryRunPayload(failOpenFailed);
     expect(failOpenFailedPayload.summary.completion).toBe('failed');
     expect(failOpenFailedPayload.check.output.summary).toContain('completion failed');
+  }, 15_000);
 
+  it('reports complete with notes', async () => {
+    const files = completionFiles;
     const notes = await runMockReview(input({ files }));
     expect(renderDryRunPayload(notes).summary.completion).toBe('complete');
+  }, 15_000);
 
+  it('reports disputed completion', async () => {
+    const files = completionFiles;
     const baseline = await runMockReview(input({ files }));
     const findingId = baseline.findings[0]?.id ?? '';
     const disputed = await runMockReview(
       input({ files, votes: [{ agentId: 'verifier', findingId, vote: 'disagree' }] }),
     );
     expect(renderDryRunPayload(disputed).summary.completion).toBe('awaiting_human');
+  }, 15_000);
 
+  it('reports complete with blocking changes', async () => {
     const changes = await runMockReview(input());
     expect(renderDryRunPayload(changes).summary.completion).toBe('complete');
+  }, 15_000);
 
+  it('reports complete without findings', async () => {
     const clean = await runMockReview(
       input({ files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }] }),
     );
     expect(renderDryRunPayload(clean).summary.completion).toBe('complete');
-  });
+  }, 15_000);
 
-  it('labels human-review, disputed and incomplete outcomes truthfully', async () => {
-    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+  it('labels human-review outcome truthfully', async () => {
+    const files = completionFiles;
 
     const human = await runMockReview(input({ files, humanReviewRequested: true }));
     const humanPayload = renderDryRunPayload(human);
     expect(humanPayload.review.body).toContain('Decision: human review required');
     expect(humanPayload.check.output.summary).toContain('Human review required');
+  }, 15_000);
 
+  it('labels disputed outcome truthfully', async () => {
+    const files = completionFiles;
     const baseline = await runMockReview(input({ files }));
     const disputed = await runMockReview(
       input({
@@ -870,7 +898,10 @@ describe('publisher dry run', () => {
     const disputedPayload = renderDryRunPayload(disputed);
     expect(disputedPayload.review.body).toContain('Decision: disputed');
     expect(disputedPayload.check.output.summary).toContain('Disputed');
+  }, 15_000);
 
+  it('labels incomplete outcome truthfully', async () => {
+    const files = completionFiles;
     const incomplete = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'missing' }] }),
     );
@@ -878,7 +909,7 @@ describe('publisher dry run', () => {
     expect(incompletePayload.review.body).toContain('Decision: incomplete');
     expect(incompletePayload.review.body).toContain('missing, skipped, or inconsistent');
     expect(incompletePayload.check.output.summary).toContain('missing, skipped, or inconsistent');
-  });
+  }, 15_000);
 
   it('states when a specialist-driven failed run passes under fail-open', async () => {
     const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
