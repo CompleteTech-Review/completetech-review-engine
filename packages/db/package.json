@@ -17,6 +17,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "migrate": "tsx src/migrate.ts",
+    "fixtures:billing": "tsx src/load-billing-fixtures.ts",
     "lint": "eslint src test",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
