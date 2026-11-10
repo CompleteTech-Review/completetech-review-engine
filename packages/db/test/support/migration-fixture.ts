@@ -155,35 +155,162 @@ export async function withMigrationFixture<T>(
             [schema],
           );
           if (extensions.rowCount) throw new MigrationError('fixture owns an extension');
+          const unsupported = await client.query<{ kind: string; name: string }>(
+            `SELECT 'type' AS kind, t.typname AS name FROM pg_type t
+             JOIN pg_namespace n ON n.oid = t.typnamespace
+             WHERE n.nspname = $1 AND (t.typtype NOT IN ('c', 'b') OR (t.typtype = 'b' AND t.typelem = 0))
+             UNION ALL
+             SELECT 'aggregate', p.proname FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE n.nspname = $1 AND p.prokind = 'a'
+             UNION ALL
+             SELECT 'relation', c.relname FROM pg_class c
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = $1 AND c.relkind NOT IN ('r','v','S','c','i')
+             UNION ALL SELECT 'schema object', pg_describe_object(d.classid, d.objid, d.objsubid)
+             FROM pg_depend d JOIN pg_namespace n ON n.oid = d.refobjid
+             WHERE d.refclassid = 'pg_namespace'::regclass AND n.nspname = $1
+               AND d.classid NOT IN ('pg_class'::regclass, 'pg_proc'::regclass, 'pg_type'::regclass)
+             UNION ALL SELECT 'operator', x.oprname FROM pg_operator x JOIN pg_namespace n ON n.oid = x.oprnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'collation', x.collname FROM pg_collation x JOIN pg_namespace n ON n.oid = x.collnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'conversion', x.conname FROM pg_conversion x JOIN pg_namespace n ON n.oid = x.connamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'operator class', x.opcname FROM pg_opclass x JOIN pg_namespace n ON n.oid = x.opcnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'operator family', x.opfname FROM pg_opfamily x JOIN pg_namespace n ON n.oid = x.opfnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'text search config', x.cfgname FROM pg_ts_config x JOIN pg_namespace n ON n.oid = x.cfgnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'text search dictionary', x.dictname FROM pg_ts_dict x JOIN pg_namespace n ON n.oid = x.dictnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'text search parser', x.prsname FROM pg_ts_parser x JOIN pg_namespace n ON n.oid = x.prsnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'text search template', x.tmplname FROM pg_ts_template x JOIN pg_namespace n ON n.oid = x.tmplnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'window function', p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND (p.prokind = 'w' OR p.prosqlbody IS NOT NULL)
+             UNION ALL SELECT 'inheritance', c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'rule', r.rulename FROM pg_rewrite r JOIN pg_class c ON c.oid = r.ev_class JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND NOT (c.relkind = 'v' AND r.rulename = '_RETURN')
+             UNION ALL SELECT 'security label', l.objoid::text FROM pg_seclabel l WHERE
+               (l.classoid = 'pg_namespace'::regclass AND l.objoid = (SELECT oid FROM pg_namespace WHERE nspname = $1)) OR
+               (l.classoid = 'pg_class'::regclass AND l.objoid IN (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)) OR
+               (l.classoid = 'pg_proc'::regclass AND l.objoid IN (SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1)) OR
+               (l.classoid = 'pg_type'::regclass AND l.objoid IN (SELECT t.oid FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = $1))
+             UNION ALL SELECT 'schema default privileges', n.nspname FROM pg_default_acl a JOIN pg_namespace n ON n.oid = a.defaclnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'cast', format('%s -> %s', ca.castsource::regtype, ca.casttarget::regtype) FROM pg_cast ca JOIN pg_type src ON src.oid = ca.castsource JOIN pg_type dst ON dst.oid = ca.casttarget WHERE src.typnamespace = (SELECT oid FROM pg_namespace WHERE nspname = $1) OR dst.typnamespace = (SELECT oid FROM pg_namespace WHERE nspname = $1)
+             UNION ALL SELECT 'type transform', t.typname FROM pg_transform tr JOIN pg_type t ON t.oid = tr.trftype JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'publication membership', c.relname FROM pg_publication_rel pr JOIN pg_class c ON c.oid = pr.prrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1
+             UNION ALL SELECT 'publication schema membership', n.nspname FROM pg_publication_namespace pn JOIN pg_namespace n ON n.oid = pn.pnnspid WHERE n.nspname = $1
+             ORDER BY 1, 2`,
+            [schema],
+          );
+          if (unsupported.rows.length)
+            throw new MigrationError(
+              `unsupported fixture catalog objects: ${JSON.stringify(unsupported.rows)}`,
+            );
+          // Normalization below substitutes the random schema identifier. Reject cases
+          // where that token occurs in user-authored SQL or comments: replacing it there
+          // could erase meaningful changes rather than just schema qualification.
+          const ambiguous = await client.query(
+            `SELECT 1 FROM pg_roles WHERE strpos(rolname, $1) > 0
+             UNION ALL SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND (strpos(c.relname, $1) > 0 OR strpos(COALESCE(array_to_string(c.reloptions, ','), ''), $1) > 0)
+             UNION ALL SELECT 1 FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND (strpos(a.attname, $1) > 0 OR strpos(COALESCE(array_to_string(a.attoptions, ','), ''), $1) > 0 OR strpos(COALESCE(a.attmissingval::text, ''), $1) > 0)
+             UNION ALL SELECT 1 FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND strpos(x.conname, $1) > 0
+             UNION ALL SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND NOT t.tgisinternal AND strpos(t.tgname, $1) > 0
+             UNION ALL SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND strpos(p.polname, $1) > 0
+             UNION ALL SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = $1 AND strpos(t.typname, $1) > 0
+             UNION ALL SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE n.nspname = $1 AND (strpos(p.proname, $1) > 0 OR strpos(p.prosrc, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(p.proargdefaults, 0), '') ELSE '' END, $1) > 0 OR EXISTS (
+               SELECT 1 FROM unnest(COALESCE(p.proconfig, ARRAY[]::text[])) AS setting
+               WHERE setting NOT LIKE 'search_path=%' AND strpos(setting, $1) > 0))
+             UNION ALL
+             SELECT 1 FROM pg_attrdef d JOIN pg_class c ON c.oid = d.adrelid
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = $1 AND strpos(CASE WHEN n.nspname = $1 THEN pg_get_expr(d.adbin, d.adrelid) ELSE '' END, $1) > 0
+             UNION ALL
+             SELECT 1 FROM pg_description d
+             WHERE strpos(d.description, $1) > 0 AND (
+               (d.classoid = 'pg_namespace'::regclass AND d.objoid = (SELECT oid FROM pg_namespace WHERE nspname = $1)) OR
+               (d.classoid = 'pg_class'::regclass AND d.objoid IN (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)) OR
+               (d.classoid = 'pg_proc'::regclass AND d.objoid IN (SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1)) OR
+               (d.classoid = 'pg_type'::regclass AND d.objoid IN (SELECT t.oid FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = $1)) OR
+               (d.classoid = 'pg_constraint'::regclass AND d.objoid IN (SELECT x.oid FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)) OR
+               (d.classoid = 'pg_trigger'::regclass AND d.objoid IN (SELECT t.oid FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)) OR
+               (d.classoid = 'pg_policy'::regclass AND d.objoid IN (SELECT p.oid FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)) OR
+               (d.classoid = 'pg_rewrite'::regclass AND d.objoid IN (SELECT r.oid FROM pg_rewrite r JOIN pg_class c ON c.oid = r.ev_class JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)))
+             UNION ALL
+             SELECT 1 FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = $1 AND strpos(CASE WHEN n.nspname = $1 THEN pg_get_constraintdef(x.oid, true) ELSE '' END, $1) > 0
+             UNION ALL
+             SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = $1 AND (strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(p.polqual, p.polrelid), '') ELSE '' END, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(p.polwithcheck, p.polrelid), '') ELSE '' END, $1) > 0)
+             UNION ALL
+             SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = $1 AND (strpos(encode(t.tgargs, 'escape'), $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(t.tgqual, t.tgrelid), '') ELSE '' END, $1) > 0)
+             UNION ALL
+             SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = $1 AND (strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(i.indexprs, i.indrelid), '') ELSE '' END, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(i.indpred, i.indrelid), '') ELSE '' END, $1) > 0)
+             UNION ALL
+             SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relkind = 'v' AND strpos(CASE WHEN n.nspname = $1 AND c.relkind = 'v' THEN pg_get_viewdef(c.oid, true) ELSE '' END, $1) > 0
+             LIMIT 1`,
+            [schema],
+          );
+          if (ambiguous.rowCount)
+            throw new MigrationError(
+              'fixture schema identifier occurs in user-authored catalog text',
+            );
           const result = await client.query<{ kind: string; name: string; definition: string }>(
             `
-          SELECT 'relation' AS kind, c.relname AS name,
-            c.relkind::text || ':' || COALESCE(pg_get_viewdef(c.oid, true), '') AS definition
+          SELECT 'relation' AS kind, c.relname::text AS name,
+            json_build_array(c.relkind, pg_get_viewdef(c.oid, true), pg_get_userbyid(c.relowner), c.relacl, c.reloptions, c.relrowsecurity, c.relforcerowsecurity, c.relpersistence, c.relreplident, (SELECT spcname FROM pg_tablespace WHERE oid = c.reltablespace), (SELECT amname FROM pg_am WHERE oid = c.relam), (SELECT reloptions FROM pg_class WHERE oid = c.reltoastrelid), (SELECT obj_description(r.oid, 'pg_rewrite') FROM pg_rewrite r WHERE r.ev_class = c.oid AND r.rulename = '_RETURN'), obj_description(c.oid, 'pg_class'))::text AS definition
           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = $1 AND c.relkind IN ('r','p','v','m','S') AND c.relname <> 'schema_migrations'
           UNION ALL
           SELECT 'column', c.relname || '.' || a.attname,
-            json_build_array(row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum), format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END)::text
+            json_build_array(row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum), format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END, a.attacl, a.attndims, a.attstattarget, a.attstorage, a.attcompression, a.attoptions, a.attislocal, a.atthasmissing, a.attmissingval::text, col_description(c.oid, a.attnum))::text
           FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
           JOIN pg_namespace n ON n.oid = c.relnamespace LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
           WHERE n.nspname = $1 AND c.relkind NOT IN ('i','I') AND c.relname <> 'schema_migrations' AND a.attnum > 0 AND NOT a.attisdropped
           UNION ALL
-          SELECT 'constraint', c.relname || '.' || x.conname, json_build_array(pg_get_constraintdef(x.oid, true), x.condeferrable, x.condeferred, x.convalidated)::text
+          SELECT 'constraint', c.relname || '.' || x.conname, json_build_array(pg_get_constraintdef(x.oid, true), x.condeferrable, x.condeferred, x.convalidated, obj_description(x.oid, 'pg_constraint'))::text
           FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = $1 AND c.relname <> 'schema_migrations'
           UNION ALL
-          SELECT 'index', c.relname, pg_get_indexdef(c.oid)
+          SELECT 'index', c.relname, json_build_array(pg_get_indexdef(c.oid), i.indisvalid, i.indisready, i.indislive, i.indisreplident, i.indisclustered, c.reloptions, (SELECT spcname FROM pg_tablespace WHERE oid = c.reltablespace), obj_description(c.oid, 'pg_class'))::text
           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
           JOIN pg_index i ON i.indexrelid = c.oid JOIN pg_class t ON t.oid = i.indrelid
           WHERE n.nspname = $1 AND t.relname <> 'schema_migrations'
           UNION ALL
-          SELECT 'function', p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', pg_get_functiondef(p.oid)
+          SELECT 'function', p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', json_build_array(pg_get_functiondef(p.oid), pg_get_userbyid(p.proowner), p.proacl, obj_description(p.oid, 'pg_proc'))::text
           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.prokind <> 'a'
             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
           UNION ALL
-          SELECT 'trigger', c.relname || '.' || t.tgname, json_build_array(pg_get_triggerdef(t.oid, true), t.tgenabled)::text
+          SELECT 'trigger', c.relname || '.' || t.tgname, json_build_array(pg_get_triggerdef(t.oid, true), t.tgenabled, obj_description(t.oid, 'pg_trigger'))::text
           FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = $1 AND NOT t.tgisinternal
+          UNION ALL
+          SELECT 'internal_trigger', c.relname || '.' || COALESCE(con.conname, '') || '.' || t.tgtype::text,
+            json_build_array(t.tgenabled, t.tgdeferrable, t.tginitdeferred, t.tgfoid::regprocedure::text, encode(t.tgargs, 'escape'), obj_description(t.oid, 'pg_trigger'))::text
+          FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+          LEFT JOIN pg_constraint con ON con.oid = t.tgconstraint
+          WHERE n.nspname = $1 AND t.tgisinternal
+          UNION ALL
+          SELECT 'schema', n.nspname, json_build_array(pg_get_userbyid(n.nspowner), n.nspacl, obj_description(n.oid, 'pg_namespace'))::text
+          FROM pg_namespace n WHERE n.nspname = $1
+          UNION ALL
+          SELECT 'sequence', c.relname, json_build_array(s.seqtypid::regtype::text, s.seqstart, s.seqincrement, s.seqmax, s.seqmin, s.seqcache, s.seqcycle,
+            (SELECT format('%I.%I.%I', owner_nsp.nspname, owner.relname, a.attname) FROM pg_depend d
+              JOIN pg_class owner ON owner.oid = d.refobjid JOIN pg_namespace owner_nsp ON owner_nsp.oid = owner.relnamespace JOIN pg_attribute a ON a.attrelid = owner.oid AND a.attnum = d.refobjsubid
+              WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.refclassid = 'pg_class'::regclass AND d.deptype IN ('a', 'i') LIMIT 1))::text
+          FROM pg_sequence s JOIN pg_class c ON c.oid = s.seqrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = $1
+          UNION ALL
+          SELECT 'policy', c.relname || '.' || pol.polname,
+            json_build_array(pol.polcmd, pol.polpermissive, ARRAY(SELECT CASE WHEN role_oid = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(role_oid) END FROM unnest(pol.polroles) AS role_oid ORDER BY 1),
+              pg_get_expr(pol.polqual, pol.polrelid), pg_get_expr(pol.polwithcheck, pol.polrelid), obj_description(pol.oid, 'pg_policy'))::text
+          FROM pg_policy pol JOIN pg_class c ON c.oid = pol.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = $1
+          UNION ALL
+          SELECT 'composite_type', t.typname, json_build_array(pg_get_userbyid(t.typowner), t.typacl, obj_description(t.oid, 'pg_type'))::text
+          FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace JOIN pg_class c ON c.oid = t.typrelid
+          WHERE n.nspname = $1 AND c.relkind IN ('r','v','c') AND c.relname <> 'schema_migrations'
+          UNION ALL
+          SELECT 'array_type', t.typname, json_build_array(elem.typname, pg_get_userbyid(t.typowner), t.typacl, obj_description(t.oid, 'pg_type'))::text
+          FROM pg_type t JOIN pg_type elem ON elem.oid = t.typelem JOIN pg_namespace n ON n.oid = t.typnamespace
+          LEFT JOIN pg_class c ON c.oid = elem.typrelid
+          WHERE n.nspname = $1 AND t.typtype = 'b' AND elem.typtype = 'c' AND COALESCE(c.relname, '') <> 'schema_migrations'
           ORDER BY 1, 2, 3`,
             [schema],
           );

@@ -2,4 +2,4 @@
 '@ctr/db': patch
 ---
 
-Expand disposable migration catalog snapshots with column ordering and attributes, constraint state, and trigger enabled state.
+Expand disposable migration catalog coverage and enforce a reviewed PostgreSQL 16 catalog baseline in CI.

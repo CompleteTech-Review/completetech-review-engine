@@ -122,11 +122,15 @@ schema and owns its lifetime. It checks the complete migration history and match
 up checksums, requires every corresponding `.down.sql` file, and refuses rollback
 when fixture tables contain data. It serializes with the forward runner and executes
 all down statements and history updates in one transaction. Catalog snapshots omit
-migration history and normalize the generated schema name. The comparison covers
-relations, columns, constraints, indexes, functions and triggers. Column snapshots
-include order, identity, generated status and collation; constraints include validation
-and deferrability, and triggers include enabled state. Additional catalog object kinds
-and properties need coverage before using a snapshot as a complete drift gate.
+migration history and shared extension objects. They include fixture schema ownership,
+ACLs and comments; tables and views, ordered column metadata, constraints, indexes,
+routines and their settings, triggers (including internal trigger state), sequences and
+ownership, composite types, RLS and policies. Unhandled fixture-owned classes and
+features, including domains, enums, aggregates, foreign tables, partitioning, custom
+rules, security labels, schema default privileges and publication membership, fail
+closed. If the random fixture schema identifier appears in user-authored catalog text,
+the snapshot refuses it rather than normalizing away meaningful text. Shared database
+objects and external extension state are outside this fixture comparison.
 Down SQL is trusted test input and must not alter shared or database-wide objects.
 Down statements use the fixture schema and `pg_catalog` as their search path, and
 row-security filtering is disabled for the empty-table probes. Required extensions
@@ -138,9 +142,25 @@ input, not a sandbox.
 This is infrastructure for CI fixtures, not a production rollback command. All current migrations have test-only inverses. CI round-trips the actual migration
 directory and each discovered prefix, including comparisons after reversing each
 individual migration. CI also requires a one-to-one match between forward files and
-inverse filenames. There is no committed complete catalog baseline yet, so the
-drift CI gate remains outstanding.
-Production remains forward-only: repair deployed schemas with a new migration.
+inverse filenames. The required database CI job separately applies the actual migration
+directory in a fresh PostgreSQL 16 fixture and compares its catalog and up-file
+checksums with `test/fixtures/migration-catalog-pg16.json`. A missing or stale baseline,
+unsupported object, or catalog mismatch fails the job. This gate checks a disposable
+fixture at build time; it does not monitor deployed databases. Production remains
+forward-only: repair deployed schemas with a new migration.
+
+To update the baseline intentionally, use a disposable PostgreSQL 16 database with
+`btree_gist` in `public` and the same `ctr` role used by CI. After reviewing the
+migration and its inverse, generate a candidate explicitly, format it, inspect the diff
+(including owners, privileges and function bodies) and independently compare a
+schema-only `pg_dump` of the migrated fixture. Never update the baseline automatically
+in CI:
+
+```bash
+DATABASE_URL=<disposable-postgres-16-url> pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --print > packages/db/test/fixtures/migration-catalog-pg16.json
+pnpm exec prettier --write packages/db/test/fixtures/migration-catalog-pg16.json
+DATABASE_URL=<disposable-postgres-16-url> pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
+```
 
 `runMigrations` restores the connection's incoming search path on success or failure;
 callers must set their own path for later unqualified queries. Fixture operations
@@ -150,7 +170,5 @@ lock, but unrelated sessions can still change shared extensions. The disposable
 integration database must not already contain `hstore`, which the ownership test
 installs in its generated fixture schema and removes afterward.
 
-Catalog snapshots omit aggregates as well as extension members. Up and down use
-different search paths, so inverse definitions using `SET search_path FROM CURRENT`
-must explicitly restore the original setting. The catalog is not yet a complete
-schema representation or a committed drift baseline.
+Up and down use different search paths, so inverse definitions using `SET search_path
+FROM CURRENT` must explicitly restore the original setting.
