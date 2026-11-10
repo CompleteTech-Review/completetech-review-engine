@@ -54,9 +54,11 @@ done
 curl -sf http://localhost:8080 >/dev/null
 
 # Migrate and load the synthetic billing fixtures. The URL is fixed here, not read from the
-# environment, and the loader accepts only loopback hosts. That guarantees loopback only.
-# It does not prove the listener is the Compose postgres service: the `docker compose up`
-# above binds 5432 for that service, and a conflicting listener makes that step fail first.
+# environment, and the CLI accepts only loopback addresses. That guarantees loopback only.
+# It does not prove the listener is the Compose postgres service. The `docker compose up` above
+# is expected to bind 5432 for that service, and Docker normally refuses a port another process
+# holds. Whether it does depends on Docker's port publishing and the listener's address family,
+# which this repository has not verified. No live Docker daemon has been used to check it.
 # The loader is the same one CI runs (`pnpm db:fixtures --target ci`).
 LOCAL_DATABASE_URL="postgres://ctr:ctr@localhost:5432/ctr"
 echo "applying migrations and loading billing fixtures (development target)..."

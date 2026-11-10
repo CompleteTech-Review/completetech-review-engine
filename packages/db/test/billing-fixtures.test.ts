@@ -620,6 +620,12 @@ describe.skipIf(!hasDatabase)('billing fixtures against PostgreSQL', () => {
       [freeTenant],
     );
     expect(balance.rows[0]?.balance).toBe('5.0000');
+    // The monetary budget follows the same rule: 5000 granted, less 3000 fixture and 2000 runtime.
+    const micros = await pool.query<{ micros: string }>(
+      `SELECT monetary_balance_micros::text AS micros FROM "${schema}".usage_ledger_accounts WHERE tenant_id = $1`,
+      [freeTenant],
+    );
+    expect(micros.rows[0]?.micros).toBe('5000');
     expect(await tenantRows(schema, freeTenant)).toBe(runtimeBefore);
 
     // Releasing the open runtime reservation is legitimate consumption too.
@@ -648,6 +654,26 @@ describe.skipIf(!hasDatabase)('billing fixtures against PostgreSQL', () => {
       [paid],
     );
     expect(balance.rows[0]?.balance).toBe('1.0000');
+  });
+
+  it('refuses a tampered monetary balance on its own, and leaves the monetary budget untouched', async () => {
+    const schema = await migratedSchema();
+    await loadBillingFixtures(pool, { target, schema });
+    const free = await accountId(schema, fixtureSlug('free'));
+    // Only the monetary column changes; the review-unit balance stays correct.
+    await pool.query(
+      `UPDATE "${schema}".usage_ledger_accounts SET monetary_balance_micros = monetary_balance_micros - 1 WHERE id = $1`,
+      [free],
+    );
+    await expect(loadBillingFixtures(pool, { target, schema })).rejects.toThrow(
+      /balance does not equal the grant less recorded settlements/,
+    );
+    const row = await pool.query<{ units: string; micros: string }>(
+      `SELECT review_unit_balance::text AS units, monetary_balance_micros::text AS micros
+         FROM "${schema}".usage_ledger_accounts WHERE id = $1`,
+      [free],
+    );
+    expect(row.rows[0]).toEqual({ units: '7.0000', micros: '6999' });
   });
 
   it('refuses a status that disagrees with its settlement record', async () => {

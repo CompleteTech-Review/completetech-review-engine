@@ -281,11 +281,12 @@ function assertCanonicalField(label: string, value: string): void {
 }
 
 /**
- * Deterministic, UUID-shaped identifier for a fixture row. The input is exactly three
+ * Deterministic, UUID-shaped identifier for a fixture row. The hash input is exactly three
  * length-prefixed UTF-8 fields (the domain tag, the namespace and the name), so distinct
- * tuples encode to distinct inputs even when a value contains NUL. The 128 bits are the
- * first half of the SHA-256 digest, laid out as RFC 9562 version 8 (custom) with the RFC
- * variant bits. This is not an RFC 4122 version 5 UUID, which is SHA-1 based.
+ * tuples produce distinct hash inputs, even when a value contains NUL. The identifier is the
+ * first 128 bits of the SHA-256 digest with the RFC 9562 version-8 (custom) and variant bits
+ * fixed by the layout. That leaves 122 digest bits, so it is a truncated SHA-256 value, not a
+ * collision-free identifier. It is not an RFC 4122 version 5 UUID, which is SHA-1 based.
  */
 export function deriveFixtureId(namespace: string, name: string): string {
   assertCanonicalField('namespace', namespace);

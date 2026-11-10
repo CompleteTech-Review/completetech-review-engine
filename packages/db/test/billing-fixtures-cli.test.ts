@@ -75,8 +75,20 @@ describe('billing fixture CLI refusals (no database needed)', () => {
     expect(output(result)).not.toContain(SECRET);
   });
 
+  it('exits 1 for a URL the driver would rewrite, before any connection is attempted', () => {
+    // Without the refusal, the driver would connect to db.example.com although the hostname is
+    // local-looking. The refusal names the cause and never prints the URL.
+    const result = runCli(['--target', 'ci'], {
+      DATABASE_URL: `postgres://ctr:${SECRET}@db.example.com/ctr?h%6Fst=localhost&application_name=a b`,
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/percent-encode/);
+    expect(output(result)).not.toContain(SECRET);
+    expect(output(result)).not.toContain('db.example.com');
+  });
+
   it('exits 1 for a malformed URL without echoing it', () => {
-    const result = runCli(['--target', 'ci'], { DATABASE_URL: `not a url ${SECRET}` });
+    const result = runCli(['--target', 'ci'], { DATABASE_URL: `not-a-url-${SECRET}` });
     expect(result.status).toBe(1);
     expect(result.stderr).toMatch(/not a valid PostgreSQL connection URL/);
     expect(output(result)).not.toContain(SECRET);

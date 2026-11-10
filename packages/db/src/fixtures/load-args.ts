@@ -8,6 +8,11 @@ export interface LoadArguments {
 const USAGE = 'usage: load-billing-fixtures --target <development|ci> [--schema <name>]';
 // Exact, lowercase addresses. Anything else, including other loopback addresses, is refused.
 const LOCAL_ADDRESSES: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1']);
+// node-postgres (pg-connection-string) re-encodes a whole connection string when it contains a
+// space or a percent sign that is not followed by two hex digits. After that rewrite, query
+// names and values can resolve to different hosts than a direct URL parse. The guard therefore
+// refuses those strings instead of mirroring the rewrite. Percent-encoding fixes the input.
+const DRIVER_REWRITE_TRIGGER = /[ ]|%(?![0-9a-f]{2})/i;
 
 /**
  * Parse the fixture CLI arguments. `--target` is mandatory, so a bare invocation cannot
@@ -46,17 +51,20 @@ export function parseLoadArguments(argv: readonly string[]): LoadArguments {
 }
 
 /**
- * Refuse to load fixtures unless every address node-postgres would connect to is local.
+ * CLI-only guard. Refuse to load fixtures unless every address node-postgres would connect to
+ * is local. `src/load-billing-fixtures.ts` is the only caller. `loadBillingFixtures` trusts the
+ * Pool it is given, so programmatic callers own their targeting.
  *
- * The check mirrors node-postgres (pg 8.23, with pg-connection-string) rather than guessing:
+ * Host resolution follows node-postgres 8.23 with pg-connection-string 2.x, for URLs the driver
+ * parses without rewriting (see DRIVER_REWRITE_TRIGGER):
  *   1. the last `host` query parameter, if non-empty, is the host;
- *   2. otherwise the URL hostname, percent-decoded, is the host, if non-empty;
- *   3. otherwise `PGHOST`, if set, is the host;
+ *   2. otherwise the URL hostname, percent-decoded, if non-empty;
+ *   3. otherwise `PGHOST`, if set;
  *   4. otherwise node-postgres connects to `localhost`.
- * A host is local when it is `localhost`, `127.0.0.1` or `::1` exactly, or an absolute path
- * (a Unix socket directory). A comma-separated list is local only if every entry is local.
- * `hostaddr` (URL parameter or `PGHOSTADDR`) is also required to be local, even though
- * node-postgres does not use it, so that a future driver change cannot widen the target.
+ * Each host must be exactly `localhost`, `127.0.0.1` or `::1`, or an absolute path (a Unix socket
+ * directory). A comma-separated list is local only if every entry is local. `hostaddr` (URL
+ * parameter, last value) and `PGHOSTADDR` must also be local, although node-postgres does not
+ * use them.
  *
  * Only `postgres:` and `postgresql:` URLs are accepted. Diagnostics never include the URL,
  * because it carries credentials.
@@ -71,6 +79,12 @@ export function assertLocalFixtureDatabase(
   if (connectionString.length === 0) {
     throw new Error('DATABASE_URL is required to load billing fixtures');
   }
+  if (DRIVER_REWRITE_TRIGGER.test(connectionString)) {
+    throw new Error(
+      'DATABASE_URL contains a space or a malformed percent-escape; percent-encode it. ' +
+        'Refusing this target because the driver would rewrite it.',
+    );
+  }
 
   let url: URL;
   try {
@@ -84,7 +98,7 @@ export function assertLocalFixtureDatabase(
 
   let addresses: string[];
   try {
-    addresses = [...resolveHosts(url, env), ...resolveHostAddresses(url, env)];
+    addresses = [...resolveConnectionHosts(url, env), ...resolveHostAddresses(url, env)];
   } catch {
     throw new Error('DATABASE_URL host could not be decoded; refusing this target');
   }
@@ -95,8 +109,14 @@ export function assertLocalFixtureDatabase(
   }
 }
 
-/** The hosts node-postgres will try, in its precedence order. */
-function resolveHosts(url: URL, env: Readonly<Record<string, string | undefined>>): string[] {
+/**
+ * The hosts node-postgres will try, in its precedence order, for a URL it parses without
+ * rewriting. Exported so tests can compare it with the driver's own resolution.
+ */
+export function resolveConnectionHosts(
+  url: URL,
+  env: Readonly<Record<string, string | undefined>>,
+): string[] {
   const hostParam = lastParam(url, 'host');
   if (hostParam !== undefined && hostParam.length > 0) {
     return hostParam.split(',');

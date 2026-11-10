@@ -62,16 +62,29 @@ Identifiers and timestamps:
 
 - Row identifiers are UUID-shaped, version 8. Each is the first 128 bits of a SHA-256 digest
   over three length-prefixed fields: the domain tag, the namespace and the role name. Distinct
-  inputs give distinct identifiers even when a field contains a NUL byte. The layout is not
-  RFC 4122 version 5, which is SHA-1 based. Idempotency keys carry the prefix `ctr-fixture:v3`.
+  tuples produce distinct hash inputs, even when a field contains a NUL byte. The version and
+  variant bits are fixed by the layout, so an identifier carries 122 digest bits. It is a
+  truncated SHA-256 value, not a collision-free identifier, and it is not RFC 4122 version 5,
+  which is SHA-1 based. Idempotency keys carry the prefix `ctr-fixture:v3`.
 - Reservation `created_at`, usage event `occurred_at` and settlement `settled_at` are all the
-  fixture usage instant, 2026-11-03 12:00 UTC. The settlement trigger sets `closed_at` at load
-  time. That value is not checked, except that it is not earlier than `created_at`.
+  fixture usage instant, 2026-11-03 12:00 UTC. The settlement trigger sets `closed_at` to the
+  database clock at load time. The loader does not check `closed_at`. The test suite asserts
+  that it is not earlier than `created_at` for the freshly loaded fixture, which holds whenever
+  the server clock is past 2026-11-03. That is a property of this generation, not a loader
+  invariant.
 
 Targeting. `--target` is required and has no default. It declares the environment the caller
 expects. It is validated and echoed, but not stored, and it does not change behaviour.
-The guard runs in the CLI before any connection is opened, and it mirrors node-postgres 8.23:
 
+The loopback and `NODE_ENV` checks run in the CLI (`src/load-billing-fixtures.ts`), before any
+connection is opened. `loadBillingFixtures` itself does not check hosts or `NODE_ENV`. It
+trusts the Pool it is given, so programmatic callers own their targeting. For the CLI, the
+guard mirrors node-postgres 8.23 host resolution for URLs it parses without rewriting:
+
+- A URL that contains a space, or a `%` that is not followed by two hex digits, is refused.
+  node-postgres rewrites such strings before parsing, and after the rewrite a query name or
+  value can resolve to a different host. The guard fails closed rather than reproducing the
+  rewrite. Percent-encode the value to make the URL acceptable.
 - Only `postgres:` and `postgresql:` URLs are accepted.
 - The effective host is, in order: the last `host` query parameter if it is non-empty; the URL
   hostname, percent-decoded, if non-empty; `PGHOST` if set; otherwise `localhost`.
@@ -86,9 +99,11 @@ The guard runs in the CLI before any connection is opened, and it mirrors node-p
   strings, uppercase `LOCALHOST` and other 127.x addresses. A refusal is never a guess.
 
 The guard checks the address a connection would use. It does not check the identity of the
-listener. The seed's fixed URL, `localhost:5432`, reaches the Compose `postgres` service only
-because `docker compose up` has already bound that port for it, and a conflicting listener
-makes that step fail first. The seed has not been run against a live Docker daemon.
+listener. The seed's fixed URL, `localhost:5432`, is loopback. It reaches the Compose
+`postgres` service only if `docker compose up` has bound that port for the service first.
+Docker normally refuses a port another process already holds, but whether it does depends on
+Docker's port publishing and on the listener's address family. This repository has not verified
+that behaviour, and the seed has not been run against a live Docker daemon.
 
 Ownership. The guard covers these tables and no others:
 
@@ -102,12 +117,17 @@ Ownership. The guard covers these tables and no others:
   under a fixture tenant does not stop a load.
 
 Runtime consumption. Runtime reservations, events and settlements under a fixture tenant are
-accepted, so a reseed still succeeds after consumption. The loader checks invariants, not
-exact values, for the mutable state:
+accepted, so a reseed still succeeds after consumption. Runtime rows are preserved, and no
+balance is reset. The loader checks invariants, not exact values, for the mutable state:
 
-- Each ledger balance equals its grant less every settlement recorded against that account.
-- Each reservation is `settled` if and only if a settlement row exists. A released or expired
-  reservation with no settlement is accepted.
+- Each owned ledger account's review-unit and monetary balances equal its grant less every
+  settlement recorded against that account. Runtime settlements are included, so a runtime
+  settlement moves both balances.
+- Each owned fixture reservation is `settled` if and only if a settlement row exists. This
+  check covers only the fixture's own reservations. Runtime reservations are preserved but not
+  individually audited, so a runtime reservation whose status disagrees with its settlement
+  does not stop a reseed. A released or expired fixture reservation with no settlement is
+  accepted.
 - The fixture's own configuration rows, events and settlements must match exactly.
 
 No balance is reset and no runtime row is changed or deleted. A tampered balance, or a status

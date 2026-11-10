@@ -62,10 +62,15 @@ export interface LoadBillingFixturesResult {
  * row carries a fixture idempotency key. Runtime usage activity under a fixture tenant is
  * accepted: runtime reservations, events and settlements are consumption, not conflicts.
  *
- * After the writes, each owned row must keep its identity and terms, and each ledger
- * account's balance must equal its grant less every settlement recorded against it.
- * Each reservation's status must agree with whether it has a settlement. Any mismatch
- * rolls the whole load back. Nothing is updated or deleted.
+ * After the writes, each owned row must keep its identity and terms, and each owned ledger
+ * account's balance must equal its grant less every settlement recorded against it, runtime
+ * settlements included. Each owned fixture reservation's status must agree with whether a
+ * settlement exists. Runtime reservations are preserved but not individually audited, and
+ * `closed_at` is trigger-assigned and not checked. Any mismatch rolls the whole load back.
+ * Nothing is updated or deleted.
+ *
+ * Targeting (loopback hosts, NODE_ENV) is enforced by the CLI only (`load-args.ts`). This
+ * function trusts the Pool it is given, so programmatic callers own their targeting.
  */
 export async function loadBillingFixtures(
   pool: Pool,

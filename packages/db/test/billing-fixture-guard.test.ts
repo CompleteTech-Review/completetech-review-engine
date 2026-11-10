@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { assertLocalFixtureDatabase } from '../src/fixtures/load-args.js';
+import { assertLocalFixtureDatabase, resolveConnectionHosts } from '../src/fixtures/load-args.js';
 
 // Pure guard checks. Each refused URL carries a password marker; no refusal may print it.
 const SECRET = 'do-not-print-this-password';
@@ -10,12 +10,12 @@ const ConnectionParameters = require('pg/lib/connection-parameters.js') as new (
   host: string;
 };
 
-const LOCAL_ENV = {} as Readonly<Record<string, string | undefined>>;
+// The driver rewrites any string with a space or a malformed percent-escape (see load-args.ts).
+const DRIVER_REWRITE_TRIGGER = /[ ]|%(?![0-9a-f]{2})/i;
 
-function accepts(
-  url: string,
-  env: Readonly<Record<string, string | undefined>> = LOCAL_ENV,
-): boolean {
+const NO_ENV = {} as Readonly<Record<string, string | undefined>>;
+
+function accepts(url: string, env: Readonly<Record<string, string | undefined>> = NO_ENV): boolean {
   try {
     assertLocalFixtureDatabase(url, env);
     return true;
@@ -26,7 +26,7 @@ function accepts(
 
 function refusalMessage(
   url: string,
-  env: Readonly<Record<string, string | undefined>> = LOCAL_ENV,
+  env: Readonly<Record<string, string | undefined>> = NO_ENV,
 ): string {
   try {
     assertLocalFixtureDatabase(url, env);
@@ -45,10 +45,15 @@ const LOCAL_URLS = [
   'postgres://ctr@localhost/ctr?host=/tmp/sock',
   // The socket directory percent-encoded as the URL hostname.
   'postgresql://%2Fvar%2Frun%2Fpostgresql/ctr',
-  // An empty host parameter falls through to the URL hostname, as node-postgres does.
+  // An empty last host parameter falls back to the URL hostname, as node-postgres does.
   'postgres://ctr@localhost/ctr?host=',
+  'postgres://ctr@localhost/ctr?host=db.example.com&host=',
+  // Repeated host parameters: the last value wins, in both parsers.
+  'postgres://ctr@db.example.com/ctr?host=db.example.com&host=localhost',
   // No host at all: node-postgres connects to localhost.
   'postgres:///ctr',
+  // Percent-escapes that are well formed do not trigger the driver's rewrite.
+  'postgres://ctr@localhost/ctr?application_name=%41b',
 ];
 
 const REMOTE_URLS = [
@@ -60,6 +65,14 @@ const REMOTE_URLS = [
   `postgres://ctr:${SECRET}@127.0.0.2/ctr`,
   `postgres://ctr:${SECRET}@localhost.example.com/ctr`,
   `postgres://ctr:${SECRET}@%ZZ/ctr`,
+  // Repeated host parameters: the last value is what node-postgres connects to.
+  `postgres://ctr:${SECRET}@localhost/ctr?host=localhost&host=db.example.com`,
+  // An empty last value falls back to the remote URL hostname.
+  `postgres://ctr:${SECRET}@db.example.com/ctr?host=localhost&host=`,
+  // The driver rewrites these strings and would connect to db.example.com.
+  `postgres://ctr:${SECRET}@db.example.com/ctr?h%6Fst=localhost&application_name=a b`,
+  `postgres://ctr:${SECRET}@db.example.com/ctr?h%6Fst=localhost&x=%zz`,
+  `postgres://ctr:${SECRET}@db.example.com/ctr?host=localhost&application_name=a b`,
 ];
 
 describe('billing fixture connection guard', () => {
@@ -81,9 +94,22 @@ describe('billing fixture connection guard', () => {
     }
   });
 
+  it('refuses a space or malformed percent-escape even when the driver would resolve it locally', () => {
+    // Fail closed: the rewrite is refused, not reproduced, so a local host is refused too.
+    for (const url of [
+      'postgres://ctr@localhost/ctr?application_name=a b',
+      'postgres://ctr@localhost/ctr?x=%zz',
+      'postgres://ctr@localhost/ctr?x=100%',
+      'postgres://ctr@localhost/ctr?x=%4',
+    ]) {
+      expect(accepts(url), url).toBe(false);
+      expect(refusalMessage(url)).toMatch(/percent-encode/);
+    }
+  });
+
   it('refuses a remote PGHOST or PGHOSTADDR that node-postgres would use', () => {
     expect(accepts('postgres:///ctr', { PGHOST: 'db.example.com' })).toBe(false);
-    expect(accepts('postgres:///ctr', { PGHOST: `/var/run/postgresql,db.example.com` })).toBe(
+    expect(accepts('postgres:///ctr', { PGHOST: '/var/run/postgresql,db.example.com' })).toBe(
       false,
     );
     expect(accepts('postgres://ctr@localhost/ctr', { PGHOSTADDR: '10.0.0.5' })).toBe(false);
@@ -91,9 +117,7 @@ describe('billing fixture connection guard', () => {
     expect(accepts(`postgres://ctr:${SECRET}@localhost/ctr`, { PGHOST: 'db.example.com' })).toBe(
       true,
     );
-    const message = refusalMessage(`postgres://ctr:${SECRET}@/ctr`, {
-      PGHOST: 'db.example.com',
-    });
+    const message = refusalMessage(`postgres://ctr:${SECRET}@/ctr`, { PGHOST: 'db.example.com' });
     expect(message).not.toContain('db.example.com');
     expect(message).not.toContain(SECRET);
   });
@@ -103,13 +127,15 @@ describe('billing fixture connection guard', () => {
       /NODE_ENV is production/,
     );
     expect(refusalMessage('')).toMatch(/DATABASE_URL is required/);
-    expect(refusalMessage(`not a url ${SECRET}`)).toMatch(/not a valid PostgreSQL connection URL/);
+    expect(refusalMessage(`not-a-url-${SECRET}`)).toMatch(/not a valid PostgreSQL connection URL/);
+    expect(refusalMessage(`not-a-url-${SECRET}`)).not.toContain(SECRET);
+    // A spaced string is refused by the rewrite check, and its message never echoes it either.
     expect(refusalMessage(`not a url ${SECRET}`)).not.toContain(SECRET);
     expect(refusalMessage('mysql://ctr@localhost/ctr')).toMatch(/scheme/);
     expect(refusalMessage('socket://localhost/ctr')).toMatch(/scheme/);
   });
 
-  it('agrees with node-postgres on which hosts it would connect to, across the corpus', () => {
+  it('resolves exactly the hosts node-postgres connects to, for every URL it parses without rewriting', () => {
     const corpus: [string, Record<string, string>][] = [
       ...LOCAL_URLS.map((url): [string, Record<string, string>] => [url, {}]),
       ...REMOTE_URLS.map((url): [string, Record<string, string>] => [url, {}]),
@@ -118,11 +144,11 @@ describe('billing fixture connection guard', () => {
       ['postgres:///ctr', { PGHOST: '' }],
       ['postgres://ctr@localhost/ctr?host=db.example.com', { PGHOST: '/tmp' }],
       ['postgres://ctr@db.example.com/ctr?host=localhost', { PGHOST: 'db.example.com' }],
+      ['postgres://ctr@db.example.com/ctr?host=localhost&host=db.example.com', {}],
+      ['postgres://ctr@db.example.com/ctr?h%6Fst=localhost', {}],
     ];
     for (const [url, env] of corpus) {
-      // `hostaddr` is refused even though the driver ignores it, a deliberate extra margin
-      // that is covered by the refusal tests above, not by this equivalence.
-      if (url.includes('hostaddr')) {
+      if (url.includes('hostaddr') || DRIVER_REWRITE_TRIGGER.test(url)) {
         continue;
       }
       let driverHosts: string[];
@@ -133,16 +159,39 @@ describe('billing fixture connection guard', () => {
         expect(accepts(url, env), `${url} (driver rejects it)`).toBe(false);
         continue;
       }
-      const driverIsLocal = driverHosts.every(isExactLocal);
+      const ours = resolveConnectionHosts(new URL(url), processEnv(env));
+      expect(ours, `${url} ${JSON.stringify(env)}`).toEqual(driverHosts);
       expect(accepts(url, env), `${url} ${JSON.stringify(env)} -> ${driverHosts.join('|')}`).toBe(
-        driverIsLocal,
+        driverHosts.every(isExactLocal),
       );
+    }
+  });
+
+  it('never accepts a URL unless the driver would connect only to a local host', () => {
+    // The safety property, independent of the exact resolver above: whenever the guard accepts,
+    // the driver's own resolution must be local. Rewriting strings are refused outright.
+    const urls = [...LOCAL_URLS, ...REMOTE_URLS];
+    for (const url of urls) {
+      if (!accepts(url)) {
+        continue;
+      }
+      let driverHosts: string[];
+      try {
+        driverHosts = resolveWithDriver(url, {});
+      } catch {
+        throw new Error(`guard accepted a URL the driver rejects: ${url}`);
+      }
+      expect(driverHosts.every(isExactLocal), url).toBe(true);
     }
   });
 });
 
 function isExactLocal(host: string): boolean {
   return ['localhost', '127.0.0.1', '::1'].includes(host) || host.startsWith('/');
+}
+
+function processEnv(env: Record<string, string>): Readonly<Record<string, string | undefined>> {
+  return { PGHOST: env['PGHOST'] };
 }
 
 function resolveWithDriver(url: string, env: Record<string, string>): string[] {
@@ -153,8 +202,6 @@ function resolveWithDriver(url: string, env: Record<string, string>): string[] {
     } else {
       process.env['PGHOST'] = env['PGHOST'];
     }
-    // A remote hostaddr is refused by the guard even though the driver ignores it, so the
-    // comparison covers only the host node-postgres actually uses.
     return new ConnectionParameters(url).host.split(',');
   } finally {
     if (saved === undefined) {
