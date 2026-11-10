@@ -97,9 +97,18 @@ describe('reading a served page', () => {
       // The body is never ended: each attempt stalls until its own timer runs out.
     });
     const started = Date.now();
-    await expect(
-      readServingPage(origin, { deadlineAt: Date.now() + 1_500, attemptMs: 500 }),
-    ).rejects.toThrow();
+    // The rejection must be the last attempt's own timeout, not a wrapper or an unrelated error.
+    const failure = await readServingPage(origin, {
+      deadlineAt: Date.now() + 1_500,
+      attemptMs: 500,
+    }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(
+      (failure as { name?: string } | undefined)?.name,
+      'the last attempt did not end by its own timeout',
+    ).toBe('TimeoutError');
     expect(requests, 'a stalled body was not retried').toBeGreaterThan(1);
     expect(Date.now() - started).toBeLessThan(4_000);
   }, 15_000);

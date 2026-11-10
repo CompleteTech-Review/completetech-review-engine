@@ -275,13 +275,22 @@ export async function stopAllOwned(
  * working directory or open file lies under `fixtureRoots`. Unowned processes are reported only.
  */
 export async function sweepOwned(
-  options: { readonly io?: ProcIo; readonly fixtureRoots?: readonly string[] } = {},
+  options: {
+    readonly io?: ProcIo;
+    readonly fixtureRoots?: readonly string[];
+    readonly graceMs?: number;
+    readonly killMs?: number;
+  } = {},
 ): Promise<string[]> {
   const io = options.io ?? defaultIo();
   const leaders = [...active.values()]
     .filter((launch) => launch.token.startsWith(RUN_TOKEN_PREFIX) && launch.child.pid !== undefined)
     .map((launch) => launch.child.pid as number);
-  await terminate(io, (token) => token.startsWith(RUN_TOKEN_PREFIX), { leaders });
+  await terminate(io, (token) => token.startsWith(RUN_TOKEN_PREFIX), {
+    leaders,
+    graceMs: options.graceMs ?? DEFAULT_GRACE_MS,
+    killMs: options.killMs ?? DEFAULT_KILL_MS,
+  });
   for (const token of [...active.keys()]) {
     if (token.startsWith(RUN_TOKEN_PREFIX)) {
       active.delete(token);
@@ -433,7 +442,15 @@ export function linuxIo(proc: ProcFs = realProcFs, rawKill: RawKill = realKill):
       const records: OwnedRecord[] = [];
       let unknown = 0;
       const context: Context = { proc, registry, myUid, match, leaders };
-      for (const pid of proc.pids()) {
+      const listed = proc.pids();
+      // A pid that has left the process list no longer has a remembered identity.
+      const present = new Set(listed);
+      for (const pid of [...registry.keys()]) {
+        if (!present.has(pid)) {
+          registry.delete(pid);
+        }
+      }
+      for (const pid of listed) {
         const verdict = classify(context, pid);
         if (verdict === 'unknown') {
           unknown += 1;
@@ -637,7 +654,7 @@ function survivorMessage(io: ProcIo, left: Survey): string {
     const unverified = left.unknown > 0 ? `; ${left.unknown} more could not be read` : '';
     return `owned processes still running after SIGKILL: ${named}${unverified}`;
   }
-  return `owned processes could not be verified within the stop bounds: ${left.unknown} process(es) could not be read; none was signalled`;
+  return `owned processes could not be verified within the stop bounds: ${left.unknown} process(es) could not be read; further signals need a fresh read of their identity`;
 }
 
 /**
@@ -733,7 +750,14 @@ function classify(context: Context, pid: number): Verdict {
     registry.delete(pid);
     known = undefined;
   }
-  const unreadable = (): Verdict => (known !== undefined ? 'unknown' : unverifiable(context, pid));
+  const unreadable = (): Verdict => {
+    if (known === undefined) {
+      return unverifiable(context, pid);
+    }
+    // A remembered identity counts only for the launch that owns its token. A sibling's child stays out of
+    // this stop; its own stop and the run-wide sweep still fail closed on it.
+    return context.match(known.token) ? 'unknown' : 'ignore';
+  };
   if (status.kind === 'failed' || parsed === undefined) {
     return unreadable();
   }

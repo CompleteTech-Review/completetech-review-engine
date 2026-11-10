@@ -19,6 +19,7 @@ import {
   type Survey,
   stopAllOwned,
   stopOwned,
+  sweepOwned,
   SUITE_TEARDOWN_TIMEOUT_MS,
   TEARDOWN_HOOK_TIMEOUT_MS,
   teardownSuite,
@@ -593,7 +594,7 @@ describe('a verified child whose leader has gone stays accounted for', () => {
       }
     });
     await expect(stopOwned(goneLeader(4100), { io, graceMs: 80, killMs: 80 })).rejects.toThrow(
-      /could not be verified/,
+      'owned processes could not be verified within the stop bounds: 1 process(es) could not be read; further signals need a fresh read of their identity',
     );
     expect(kills).toEqual([[4101, 'SIGTERM']]);
   });
@@ -650,6 +651,79 @@ describe('the final window after only unknowns', () => {
     const error = await rejectionOf(stopOwned(launch, { io: table, graceMs: 60, killMs: 60 }));
     expect(error.message).toMatch(/could not be verified within the stop bounds/);
     expect(table.signalsTo(LEADER)).toEqual([]);
+  });
+});
+
+// A remembered identity counts as unknown only for the launch whose token it carries.
+const OWN_B = `${runTokenPrefix()}2`;
+
+/** A launch whose leader is already gone, for a given owner token. */
+function goneLaunch(pid: number, token: string): OwnedLaunch {
+  return {
+    child: { pid, exitCode: 0, signalCode: null } as unknown as ChildProcess,
+    exit: Promise.resolve(0),
+    token,
+    output: () => '',
+  };
+}
+
+describe('a remembered identity counts only for the launch that owns it', () => {
+  /** Launch B's member is remembered by an earlier pass, then becomes unreadable. */
+  function siblingSetup(): {
+    readonly proc: RecordedProc;
+    readonly io: ProcIo;
+    readonly kills: Array<[number, NodeJS.Signals]>;
+  } {
+    const proc = new RecordedProc();
+    proc.add(4201, { ppid: 1, token: OWN_B });
+    const { kills, kill } = recordedKill();
+    const io = linuxIo(proc, kill);
+    io.survey((token) => token === OWN_B, []);
+    proc.entries.get(4201)!.environFails = true;
+    return { proc, io, kills };
+  }
+
+  it('a sibling launch’s unreadable child does not hold up another launch’s stop', async () => {
+    const { io, kills } = siblingSetup();
+    await stopOwned(goneLaunch(4200, OWN), { io, graceMs: 80, killMs: 80 });
+    expect(kills).toEqual([]);
+  });
+
+  it('the stop of the launch that owns the unreadable child still fails closed on it', async () => {
+    const { io, kills } = siblingSetup();
+    await expect(
+      stopOwned(goneLaunch(4200, OWN_B), { io, graceMs: 80, killMs: 80 }),
+    ).rejects.toThrow(/could not be verified within the stop bounds/);
+    expect(kills).toEqual([]);
+  });
+
+  it('the run-wide sweep still fails closed on the unreadable child', async () => {
+    const { io, kills } = siblingSetup();
+    await expect(sweepOwned({ io, fixtureRoots: [], graceMs: 80, killMs: 80 })).rejects.toThrow(
+      /could not be verified within the stop bounds/,
+    );
+    expect(kills).toEqual([]);
+  });
+
+  it('forgets a remembered identity whose pid has left the process list, so a reused unreadable pid is ignored', () => {
+    const proc = new RecordedProc();
+    proc.add(4301, { ppid: 1 });
+    const io = linuxIo(proc, recordedKill().kill);
+    expect(io.survey(MATCH, []).records.map((record) => record.pid)).toEqual([4301]);
+    proc.entries.get(4301)!.present = false;
+    io.survey(MATCH, []);
+    // An unrelated process takes the pid and cannot be read.
+    proc.add(4301, { ppid: 1, token: null, statusFails: true });
+    expect(io.survey(MATCH, [])).toEqual({ records: [], unknown: 0 });
+  });
+
+  it('keeps a remembered identity unknown while it is still listed and unreadable', () => {
+    const proc = new RecordedProc();
+    proc.add(4302, { ppid: 1 });
+    const io = linuxIo(proc, recordedKill().kill);
+    io.survey(MATCH, []);
+    proc.entries.get(4302)!.environFails = true;
+    expect(io.survey(MATCH, [])).toEqual({ records: [], unknown: 1 });
   });
 });
 
