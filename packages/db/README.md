@@ -135,7 +135,8 @@ input, not a sandbox.
 
 This is infrastructure for CI fixtures, not a production rollback command. All current migrations have test-only inverses. CI round-trips the actual migration
 directory and each discovered prefix, including comparisons after reversing each
-individual migration. There is no committed complete catalog baseline yet, so the
+individual migration. CI also requires a one-to-one match between forward files and
+inverse filenames. There is no committed complete catalog baseline yet, so the
 drift CI gate remains outstanding.
 Production remains forward-only: repair deployed schemas with a new migration.
 

@@ -1,10 +1,11 @@
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { discoverMigrations } from '../src/migrations.js';
+import { validateInverseFiles } from './support/inverse-files.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
 
 const connectionString = process.env['DATABASE_URL'];
@@ -14,6 +15,25 @@ if (process.env['DB_TESTS_REQUIRED'] && !connectionString) {
 
 const source = fileURLToPath(new URL('../migrations/', import.meta.url));
 const migrations = discoverMigrations(source);
+
+it('requires exactly one inverse for each discovered migration', () => {
+  validateInverseFiles(source);
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-inverse-inventory-'));
+  const write = (name: string) => writeFileSync(join(directory, name), '-- fixture');
+  try {
+    write('0001_first.sql');
+    write('0001_first.down.sql');
+    expect(() => validateInverseFiles(directory)).not.toThrow();
+    write('0021_future.sql');
+    expect(() => validateInverseFiles(directory)).toThrow('missing [0021_future.down.sql]');
+    write('0021_future.down.sql');
+    expect(() => validateInverseFiles(directory)).not.toThrow();
+    write('0019_old.down.sql');
+    expect(() => validateInverseFiles(directory)).toThrow('orphan [0019_old.down.sql]');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 // Each case builds its own preceding catalog and checks both one-step and full rollback.
 describe.skipIf(!connectionString)('repository migration inverses', () => {
