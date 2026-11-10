@@ -169,6 +169,10 @@ function createLoggedApp(): { app: FastifyInstance; lines: () => string } {
   return { app, lines: () => chunks.join('') };
 }
 
+it('has no configured request timeout', () => {
+  expect(createApp().server.requestTimeout).toBe(0);
+});
+
 describe('webhook ingress routes', () => {
   it.each(['review', 'planner'])(
     'answers a valid POST to the %s app with 503 and no success',
@@ -806,6 +810,55 @@ describe('webhook ingress logs', () => {
     expect(lines()).not.toContain(BODY_MARKER);
     expect(lines()).not.toContain(SIG_MARKER);
     expect(lines()).not.toContain(LEGACY_SIG_MARKER);
+  });
+
+  it.each([
+    [
+      'invalid chunk',
+      `Transfer-Encoding: chunked\r\n\r\n10\r\n${BODY_MARKER}\r\nZZ\r\n`,
+      400,
+      'bad_request',
+    ],
+    [
+      'conflicting framing',
+      `Content-Length: 16\r\nTransfer-Encoding: chunked\r\n\r\n${BODY_MARKER}`,
+      400,
+      'bad_request',
+    ],
+    [
+      'oversized headers',
+      `X-Padding: ${'x'.repeat(20000)}\r\n\r\n${BODY_MARKER}`,
+      431,
+      'header_overflow',
+    ],
+  ])('does not log raw packets for %s', async (_name, framing, status, classification) => {
+    const { app, lines } = createLoggedApp();
+    const port = await listen(app);
+    const response = await sendRawBytes(
+      port,
+      `POST /github/webhooks/review HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nX-Hub-Signature-256: ${SIG_MARKER}\r\nX-Hub-Signature: ${LEGACY_SIG_MARKER}\r\n${framing}`,
+    );
+    expect(response.startsWith(`HTTP/1.1 ${status} `)).toBe(true);
+    const entries = lines()
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(JSON.stringify(entries)).not.toContain('rawPacket');
+    const transport = entries.filter((entry) => entry.msg === 'client transport error');
+    expect(transport).toHaveLength(1);
+    expect(transport[0]?.classification).toBe(classification);
+    expect(Object.keys(transport[0] ?? {}).sort()).toEqual(
+      ['classification', 'level', 'msg', 'pid', 'hostname', 'time'].sort(),
+    );
+    const serialized = JSON.stringify(entries);
+    for (const marker of [BODY_MARKER, SIG_MARKER, LEGACY_SIG_MARKER]) {
+      expect(serialized).not.toContain(marker);
+      expect(serialized).not.toContain(Buffer.from(marker).toString('base64'));
+      expect(serialized.replace(/\s/g, '')).not.toContain(
+        Array.from(Buffer.from(marker)).join(','),
+      );
+    }
+    expect(serialized).not.toContain('rawPacket');
   });
 
   it('logs rejection events with only the error code and status code', async () => {

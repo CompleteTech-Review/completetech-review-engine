@@ -12,13 +12,13 @@ are installed. The code lives in `apps/api/src/webhook-ingress.ts`.
 
 ## Routes
 
-| Request                                            | Response                                                                   |
-| -------------------------------------------------- | -------------------------------------------------------------------------- |
-| `POST /github/webhooks/review`                     | `503` `webhook_unavailable` for a valid request. Never a success response. |
-| `POST /github/webhooks/planner`                    | `503` `webhook_unavailable` for a valid request. Never a success response. |
-| `POST` on any other path under `/github/webhooks/` | `404` `not_found`, `Unknown webhook app`. The body is not read.            |
-| Any method other than `POST` on a known app        | `405` with `Allow: POST`. The body is not read.                            |
-| Any method on an unknown or near-miss path         | `404` `not_found`, `Unknown webhook app`. The body is not read.            |
+| Request                                                              | Response                                                                   |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `POST /github/webhooks/review`                                       | `503` `webhook_unavailable` for a valid request. Never a success response. |
+| `POST /github/webhooks/planner`                                      | `503` `webhook_unavailable` for a valid request. Never a success response. |
+| `POST` on any other path under `/github/webhooks/`                   | `404` `not_found`, `Unknown webhook app`. The body is not read.            |
+| Any method other than `POST` on a known app                          | `405` with `Allow: POST`. The body is not read.                            |
+| Any method on an unknown or near-miss path under `/github/webhooks/` | `404` `not_found`, `Unknown webhook app`. The body is not read.            |
 
 Rejections on this path send `Connection: close`, because the body is left unread.
 
@@ -34,8 +34,9 @@ Malformed router encodings receive a fixed 400 without reflecting the target. Th
 route independently checks its parsed app before reading a body.
 
 Method handling does not depend on a route list. A root guard covers every method Node
-accepts, including TRACE, SEARCH and PROPFIND, which Fastify has no route for. No response
-echoes the URL or query string.
+accepts, including TRACE, SEARCH and PROPFIND, which Fastify has no route for. For targets
+whose router-decoded path starts with `/github/webhooks/`, responses do not echo the URL or
+query string. Other near misses use the existing app-wide routing and body parsing behavior.
 
 ## Admission
 
@@ -73,7 +74,7 @@ verification in CTR-E04-F01-T02 will consume these bytes.
 
 ## Responses and logs
 
-- Error responses use fixed messages. They never echo the request body, a header value
+- Webhook-scoped error responses use fixed messages. They do not echo the request body, a header value
   (including `X-Hub-Signature-256`), or the requested URL.
 - Request logs carry Fastify's standard request fields (method, URL, remote address). Fastify's
   request serializer records no headers, so no header value is logged. The rejection path
@@ -85,6 +86,7 @@ verification in CTR-E04-F01-T02 will consume these bytes.
   so request logs do not reach that list today. It is defense in depth. The regression test in
   `apps/api/test/logger-redaction.test.ts` exercises it through a child of the configured
   logger with a header-preserving serializer, and fails if the list is removed.
+- Parser-level client errors log only a fixed classification, never the error or raw packet.
 - `buildApp` accepts an optional `logStream` sink. It only receives log lines.
 
 ## Not in this scaffold
@@ -99,7 +101,7 @@ verification in CTR-E04-F01-T02 will consume these bytes.
 `apps/api/test/webhook-ingress.test.ts` covers:
 
 - both known apps return `503` and never success; empty bodies and query strings on a known POST return `503`;
-- unknown apps and near-miss paths return `404`, including when the body is oversized;
+- unknown apps and near-miss paths under the decoded webhook prefix return `404`, including when the body is oversized;
 - every non-POST method on a known app returns `405` with `Allow`, and a body sent with the wrong method is not read;
 - TRACE, SEARCH and PROPFIND over loopback return a fixed `405` or `404` with no URL echo;
 - accepted and rejected content types and encodings;
@@ -113,6 +115,7 @@ verification in CTR-E04-F01-T02 will consume these bytes.
   a `400` that echoes nothing;
 - an application error gets a fixed `500` with no detail;
 - at trace level, captured ordinary rejection, mapped 400, synthetic 500, transport, and unavailable outcomes contain no body or signature marker;
+- malformed chunk, conflicting framing and oversized header parser errors log only a safe classification;
 - the configured redaction censors authorization, cookie and both signature headers, in
   `apps/api/test/logger-redaction.test.ts`.
 
@@ -125,7 +128,8 @@ fail the matching test.
 - Risk: a known route buffers up to 25 MB per request before it answers `503`, so concurrent
   large requests use memory. Mitigation for now is the ceiling. A per-IP concurrency limit or
   an earlier rejection is a follow-up.
-- Risk: slow clients are not bounded by time. Node's default request timeout applies. Early
+- Risk: Fastify currently sets the request timeout to zero; slow admitted bodies have no
+  configured application deadline. Early
   rejects (404, 405, 415) send \`Connection: close\`, so their sockets close after the
   response instead of waiting for the client to finish an unread body.
 - Rollback: revert the additive route registration in `apps/api/src/app.ts` and the module

@@ -45,6 +45,30 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         censor: '[redacted]',
       },
     },
+    clientErrorHandler(error, socket) {
+      if (error.code === 'ECONNRESET' || socket.destroyed) return;
+      const classification =
+        error.code === 'ERR_HTTP_REQUEST_TIMEOUT'
+          ? 'timeout'
+          : error.code === 'HPE_HEADER_OVERFLOW'
+            ? 'header_overflow'
+            : 'bad_request';
+      const [status, reason, message] =
+        classification === 'timeout'
+          ? [408, 'Request Timeout', 'Client Timeout']
+          : classification === 'header_overflow'
+            ? [431, 'Request Header Fields Too Large', 'Exceeded maximum allowed HTTP header size']
+            : [400, 'Bad Request', 'Client Error'];
+      // Node parser errors may contain the entire wire packet. Log only a fixed category.
+      app.log.trace({ classification }, 'client transport error');
+      const body = JSON.stringify({ error: reason, message, statusCode: status });
+      if (socket.writable) {
+        socket.write(
+          `HTTP/1.1 ${status} ${reason}\r\nContent-Length: ${Buffer.byteLength(body)}\r\nContent-Type: application/json\r\n\r\n${body}`,
+        );
+      }
+      socket.destroy(error);
+    },
     routerOptions: {
       // Router decoding can fail before onRequest runs; never reflect the target.
       onBadUrl: (_path, _request, response) => {
