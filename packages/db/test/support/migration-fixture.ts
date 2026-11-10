@@ -1,7 +1,7 @@
-import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
+import { startDisposablePostgres } from './disposable-postgres.js';
 import {
   discoverMigrations,
   MigrationError,
@@ -16,29 +16,84 @@ export async function withMigrationFixture<T>(
   directory: string,
   use: (fixture: {
     schema: string;
+    pool: Pool;
+    admin: Pool;
+    worker: Pool;
     up: () => Promise<void>;
     down: (steps?: number) => Promise<void>;
     catalog: () => Promise<string>;
   }) => Promise<T>,
 ): Promise<T> {
-  const schema = `ctr_fixture_${randomBytes(16).toString('hex')}`;
-  await pool.query(`CREATE SCHEMA "${schema}"`);
+  // The caller's pool is never used to execute migration SQL. Each fixture owns
+  // a separate cluster whose supervisor survives a terminated fixture client.
+  void pool;
+  const cluster = await startDisposablePostgres();
+  const { schema, admin, worker } = cluster;
+  const roleState = async () => {
+    const result = await admin.query(`SELECT row_to_json(r)::text AS role,
+      (SELECT json_agg(s ORDER BY s.setdatabase) FROM pg_db_role_setting s WHERE s.setrole = r.oid)::text AS settings,
+      (SELECT json_agg(d ORDER BY d.defaclnamespace, d.defaclobjtype) FROM pg_default_acl d WHERE d.defaclrole = r.oid)::text AS defaults,
+      (SELECT json_agg(m ORDER BY m.roleid, m.member) FROM pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid)::text AS memberships
+      FROM pg_authid r WHERE r.rolname = 'ctr'`);
+    return JSON.stringify(result.rows);
+  };
+  const initialRoleState = await roleState().catch(async (error: unknown) => {
+    await cluster.close();
+    throw error;
+  });
   const locked = async <R>(
     fn: (client: PoolClient, invalidate: () => void) => Promise<R>,
   ): Promise<R> => {
-    const client = await pool.connect();
+    const client = await worker.connect();
     let acquired = false;
     let originalSearchPath: string | undefined;
     let discard = false;
     try {
+      const identity = await client.query<{ safe: boolean }>(
+        `SELECT
+        session_user = 'ctr' AND current_user = session_user
+        AND NOT (r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls)
+        AND NOT has_database_privilege(current_user, current_database(), 'CREATE')
+        AND NOT has_schema_privilege(current_user, 'public', 'CREATE')
+        AND NOT EXISTS (SELECT 1 FROM pg_namespace n WHERE n.nspname <> $1
+          AND n.oid <> pg_my_temp_schema() AND NOT pg_is_other_temp_schema(n.oid)
+          AND has_schema_privilege(current_user, n.oid, 'CREATE'))
+        AND NOT EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member = r.oid)
+        AND EXISTS (SELECT 1 FROM pg_namespace n WHERE n.nspname = $1 AND n.nspowner = r.oid)
+        AND NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE p.prosecdef AND p.proowner <> r.oid AND has_schema_privilege(current_user, n.oid, 'USAGE')
+            AND has_function_privilege(current_user, p.oid, 'EXECUTE')) AS safe
+        FROM pg_roles r WHERE r.rolname = current_user`,
+        [schema],
+      );
+      if (!identity.rows[0]?.safe || (await roleState()) !== initialRoleState)
+        throw new MigrationError('disposable migration role failed isolation preflight');
       originalSearchPath = (await client.query<{ search_path: string }>('SHOW search_path')).rows[0]
         ?.search_path;
       await client.query('SELECT pg_advisory_lock($1::bigint)', [MIGRATION_LOCK]);
       acquired = true;
       await client.query(`SET search_path TO "${schema}", public`);
-      return await fn(client, () => {
-        discard = true;
-      });
+      let result!: R;
+      let actionError: unknown;
+      let actionFailed = false;
+      try {
+        result = await fn(client, () => {
+          discard = true;
+        });
+      } catch (error) {
+        actionFailed = true;
+        actionError = error;
+      }
+      try {
+        if ((await roleState()) !== initialRoleState)
+          throw new MigrationError('disposable migration role state changed');
+      } catch (error) {
+        if (actionFailed)
+          throw new AggregateError([actionError, error], 'migration and isolation checks failed');
+        throw error;
+      }
+      if (actionFailed) throw actionError;
+      return result;
     } finally {
       try {
         if (originalSearchPath !== undefined)
@@ -57,6 +112,9 @@ export async function withMigrationFixture<T>(
   try {
     return await use({
       schema,
+      pool: worker,
+      admin,
+      worker,
       up: async () =>
         locked(async (client, invalidate) => {
           // Extensions are database-wide and must already exist outside the fixture.
@@ -398,12 +456,36 @@ export async function withMigrationFixture<T>(
     callbackError = error;
     throw error;
   } finally {
-    await cleanupFixture(pool, schema).catch((error: unknown) => {
-      if (callbackFailed)
-        throw new AggregateError([callbackError, error], 'fixture callback and cleanup failed');
-      throw error;
-    });
+    await finishFixture(
+      callbackFailed,
+      callbackError,
+      () => cleanupFixture(admin, schema),
+      () => cluster.close(),
+    );
   }
+}
+
+export async function finishFixture(
+  callbackFailed: boolean,
+  callbackError: unknown,
+  cleanup: () => Promise<void>,
+  close: () => Promise<void>,
+): Promise<void> {
+  const failures: unknown[] = [];
+  try {
+    await cleanup();
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await close();
+  } catch (error) {
+    failures.push(error);
+  }
+  if (failures.length && callbackFailed) failures.unshift(callbackError);
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1)
+    throw new AggregateError(failures, 'fixture callback and cleanup failed');
 }
 
 async function cleanupFixture(pool: Pool, schema: string): Promise<void> {

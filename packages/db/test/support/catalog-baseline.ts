@@ -72,15 +72,17 @@ export function checkMigrationInventory(directory: string, filename: string): vo
 }
 
 export async function captureBaseline(pool: Pool, directory = source): Promise<string> {
-  const version = await pool.query<{ server_version_num: string }>('SHOW server_version_num');
-  const major = Math.floor(Number(version.rows[0]?.server_version_num) / 10000);
-  if (major !== 16) throw new Error(`catalog baseline requires PostgreSQL 16; got ${major}`);
   const migrations = discoverMigrations(directory).map(({ version, name, checksum }) => ({
     version,
     name,
     checksum,
   }));
   return withMigrationFixture(pool, directory, async (fixture) => {
+    const version = await fixture.pool.query<{ server_version_num: string }>(
+      'SHOW server_version_num',
+    );
+    const major = Math.floor(Number(version.rows[0]?.server_version_num) / 10000);
+    if (major !== 16) throw new Error(`catalog baseline requires PostgreSQL 16; got ${major}`);
     await fixture.up();
     const records = JSON.parse(await fixture.catalog()) as {
       kind: string;

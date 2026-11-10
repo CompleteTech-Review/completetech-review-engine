@@ -194,6 +194,7 @@ describe.skipIf(!connectionString)('catalog baseline command', () => {
       });
     try {
       await withMigrationFixture(pool, directory, async (fixture) => {
+        const pool = fixture.pool;
         await fixture.up();
         const clean = await fixture.catalog();
         writeFileSync(expected, clean);

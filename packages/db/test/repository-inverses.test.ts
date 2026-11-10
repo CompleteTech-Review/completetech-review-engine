@@ -48,6 +48,7 @@ describe.skipIf(!connectionString)('repository migration inverses', () => {
         };
         for (const earlier of migrations.slice(0, index)) copyMigration(earlier.name);
         await withMigrationFixture(pool, directory, async (fixture) => {
+          const pool = fixture.pool;
           const empty = await fixture.catalog();
           if (index > 0) await fixture.up();
           const previous = await fixture.catalog();
