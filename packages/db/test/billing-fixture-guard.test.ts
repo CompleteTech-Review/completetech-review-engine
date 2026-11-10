@@ -10,9 +10,11 @@ const ConnectionParameters = require('pg/lib/connection-parameters.js') as new (
   host: string;
 };
 
-// The guard's refusal regex (see load-args.ts). It is a strict superset of the strings the driver
-// rewrites: any space, and any `%` not followed by two hex digits. The driver rewrites the first
-// two kinds; a trailing `%` or `%X` is refused by the guard but not rewritten by the driver.
+// The guard's refusal regex (see load-args.ts) is a strict superset of the strings the driver
+// rewrites. The guard refuses every string the driver rewrites, and also some strings the driver
+// does not rewrite, such as otherwise-valid URLs ending in `%` or `%4`. The guard refuses any
+// space and any `%` not followed by two hex digits. The driver rewrites a space, a `%` followed by
+// a non-hex character, and a `%` followed by one hex digit and then a non-hex character.
 const DRIVER_REWRITE_TRIGGER = /[ ]|%(?![0-9a-f]{2})/i;
 
 const NO_ENV = {} as Readonly<Record<string, string | undefined>>;
@@ -73,7 +75,9 @@ const REMOTE_URLS = [
   `postgres://ctr:${SECRET}@localhost/ctr?host=localhost&host=db.example.com`,
   // An empty last value falls back to the remote URL hostname.
   `postgres://ctr:${SECRET}@db.example.com/ctr?host=localhost&host=`,
-  // The driver rewrites these strings and would connect to db.example.com.
+  // The driver rewrites these strings. After the rewrite, the two `h%6Fst` and `%zz` strings
+  // resolve to db.example.com, and the `host=localhost` string resolves to localhost. The guard
+  // refuses all three because they are rewritten, whatever the driver resolves them to.
   `postgres://ctr:${SECRET}@db.example.com/ctr?h%6Fst=localhost&application_name=a b`,
   `postgres://ctr:${SECRET}@db.example.com/ctr?h%6Fst=localhost&x=%zz`,
   `postgres://ctr:${SECRET}@db.example.com/ctr?host=localhost&application_name=a b`,
@@ -99,9 +103,10 @@ describe('billing fixture connection guard', () => {
   });
 
   it('refuses a space or malformed percent-escape even when the driver would resolve it locally', () => {
-    // Fail closed. The first two are rewritten by the driver, so a local host is refused too. The
-    // last two (trailing `%`, `%X`) are not rewritten, but they are refused as not unambiguously
-    // parseable. That is a deliberate superset, and the guard is not narrowed to the driver's regex.
+    // Fail closed. A space, or a `%` followed by a non-hex character, is rewritten by the driver,
+    // so a local host is refused too. A URL ending in `%` or `%4` is not rewritten, but the guard
+    // refuses it as not unambiguously parseable. That is a deliberate superset, and the guard is
+    // not narrowed to the driver's regex.
     for (const url of [
       'postgres://ctr@localhost/ctr?application_name=a b',
       'postgres://ctr@localhost/ctr?x=%zz',
@@ -113,7 +118,7 @@ describe('billing fixture connection guard', () => {
     }
   });
 
-  it('refuses a remote PGHOST or PGHOSTADDR that node-postgres would use', () => {
+  it('refuses a remote PGHOST that a host-less URL inherits, and a remote PGHOSTADDR (defense in depth)', () => {
     expect(accepts('postgres:///ctr', { PGHOST: 'db.example.com' })).toBe(false);
     expect(accepts('postgres:///ctr', { PGHOST: '/var/run/postgresql,db.example.com' })).toBe(
       false,
@@ -135,7 +140,7 @@ describe('billing fixture connection guard', () => {
     expect(refusalMessage('')).toMatch(/DATABASE_URL is required/);
     expect(refusalMessage(`not-a-url-${SECRET}`)).toMatch(/not a valid PostgreSQL connection URL/);
     expect(refusalMessage(`not-a-url-${SECRET}`)).not.toContain(SECRET);
-    // A spaced string is refused by the rewrite check, and its message never echoes it either.
+    // A string containing a space is refused by the guard, and its message never echoes it either.
     expect(refusalMessage(`not a url ${SECRET}`)).not.toContain(SECRET);
     expect(refusalMessage('mysql://ctr@localhost/ctr')).toMatch(/scheme/);
     expect(refusalMessage('socket://localhost/ctr')).toMatch(/scheme/);
@@ -155,8 +160,9 @@ describe('billing fixture connection guard', () => {
     ];
     for (const [url, env] of corpus) {
       // Skipped here, and covered by refusal tests instead: `hostaddr` inputs (the guard also
-      // requires them to be local, which the driver does not model) and rewrite-trigger inputs
-      // (the driver rewrites them, so there is no unrewritten resolution to compare).
+      // requires them to be local, which the driver does not model) and inputs the guard refuses
+      // as rewrite triggers (some the driver rewrites, others it does not, and the guard refuses
+      // both kinds, so there is no accepted resolution to compare).
       if (url.includes('hostaddr') || DRIVER_REWRITE_TRIGGER.test(url)) {
         continue;
       }
