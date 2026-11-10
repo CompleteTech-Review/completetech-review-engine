@@ -296,6 +296,41 @@ function redactCredentials(input: string): string {
 // Parse only bounded, already-redacted text. Never render parser output as HTML.
 const markdown = new MarkdownIt({ html: true, linkify: false, typographer: false, maxNesting: 20 });
 
+// HTML block input is already bounded. Scan once, respecting quotes inside tags.
+function removeBlockHtml(input: string): string {
+  let result = '';
+  let cursor = 0;
+  while (cursor < input.length) {
+    const start = input.indexOf('<', cursor);
+    if (start < 0) return result + input.slice(cursor);
+    result += input.slice(cursor, start);
+    if (input.startsWith('<!--', start)) {
+      const end = input.indexOf('-->', start + 4);
+      result += '[html removed]';
+      cursor = end < 0 ? input.length : end + 3;
+      continue;
+    }
+    if (!/^<\/?[A-Za-z]/.test(input.slice(start, start + 3))) {
+      result += '<';
+      cursor = start + 1;
+      continue;
+    }
+    let quote = '';
+    let end = start + 1;
+    for (; end < input.length; end++) {
+      const c = input.charAt(end);
+      if (quote) {
+        if (c === quote) quote = '';
+      } else if (c === '"' || c === "'") quote = c;
+      else if (c === '>') break;
+    }
+    if (end === input.length) return result + input.slice(start);
+    result += '[html removed]';
+    cursor = end + 1;
+  }
+  return result;
+}
+
 // Plain text bypasses the parser, preserving long Unicode while bounding parser work.
 // Complex oversized markup is explicitly omitted rather than parsed without a bound.
 function removeMarkup(input: string): string {
@@ -305,18 +340,18 @@ function removeMarkup(input: string): string {
   const tokens = markdown.parse(bounded, {});
   const output: string[] = [];
   // markdown-it silently drops blocks beyond maxNesting; signal that loss.
-  if (tokens.some((token) => token.nesting === 1 && token.level >= 19)) {
+  if (
+    tokens.some(
+      (token) =>
+        (token.type === 'blockquote_open' || token.type === 'list_item_open') && token.level >= 19,
+    )
+  ) {
     output.push('[content omitted]\n');
   }
   const lists: Array<number | null> = [];
   for (const block of tokens) {
     if (block.type === 'html_block') {
-      output.push(
-        block.content
-          .replace(/<!--[\s\S]*?(?:-->|$)/g, '[html removed]')
-          .replace(/<\/?[A-Za-z][^<>\n]*>/g, '[html removed]')
-          .replace(/<img\b[^\n]*/gi, '[html removed]'),
-      );
+      output.push(removeBlockHtml(block.content));
     } else if (block.type === 'inline' && block.children) {
       for (const token of block.children) {
         if (token.type === 'link_open') continue;
@@ -404,7 +439,7 @@ export function sanitizePublishedText(
   if (text.includes('@')) {
     text = text.replace(/[A-Z0-9._%+-]{1,256}@[_A-Z0-9.-]{1,253}\.[A-Z0-9_-]+/gi, (value) => {
       const domain = value.slice(value.lastIndexOf('@') + 1, value.lastIndexOf('.'));
-      return /[a-z_]/i.test(domain) ? '[link removed]' : value;
+      return /[a-z_-]/i.test(domain) ? '[link removed]' : value;
     });
   }
   text = text.replace(
@@ -412,7 +447,7 @@ export function sanitizePublishedText(
     (value) => `${value.slice(0, 6)}\u200B${value.slice(6)}`,
   );
   text = text.replace(/#(?=\d)/g, '#\u200B').replace(/\bGH-(?=\d)/gi, 'GH-\u200B');
-  text = text.replace(/@(?=[A-Za-z0-9][A-Za-z0-9_-]*)/g, '@\u200B');
+  text = text.replace(/@(?=[A-Za-z0-9_.-])/g, '@\u200B');
   // Fullwidth dollar remains readable but cannot form GitHub math delimiters.
   text = escapeHtml(text.replace(/\$/g, '＄'));
 

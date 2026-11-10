@@ -158,6 +158,86 @@ describe('published text sanitizer', () => {
     expect(list).toContain('2\\. Second');
   });
 
+  it('removes GFM punctuation-led email destinations', () => {
+    for (const value of [
+      'x@-.b',
+      'x@.b',
+      'x@-1.b',
+      'x@.1b',
+      'a.b@--.c',
+      'mailto:(x@-.b)',
+      'xmpp:(a@.1b)',
+    ]) {
+      const out = sanitizePublishedText(value);
+      expect(out).not.toMatch(/@[-.]/);
+      expect(out).toMatch(/link removed|@\u200B/);
+    }
+    expect(sanitizePublishedText('agent@2.0.0.rc')).toContain('agent@\u200B2.0.0.rc');
+  });
+
+  it('removes multiline HTML attributes while retaining evidence and code', () => {
+    for (const tag of ['iframe', 'div', 'img']) {
+      const out = sanitizePublishedText(
+        `<${tag}\nsrc="//evil.example/path" title="a > b">\nExplanation\n</${tag}>`,
+      );
+      expect(out).not.toContain('evil.example');
+      expect(out).not.toContain('&lt;' + tag);
+      expect(out).toContain('html removed');
+      expect(out).toContain('Explanation');
+    }
+    expect(sanitizePublishedText('```html\n<img src=x>\n```')).toContain('&lt;img src=x&gt;');
+    const nestedImg = sanitizePublishedText(
+      '<div>\n<img\nsrc="//evil.example/path">\nNested explanation\n</div>',
+    );
+    expect(nestedImg).not.toContain('evil.example');
+    expect(nestedImg).toContain('Nested explanation');
+    expect(nestedImg).toContain('html removed');
+  });
+
+  it('marks only real nesting overflow', () => {
+    for (const content of ['*kept nineteen*', '# heading']) {
+      const out = sanitizePublishedText('> '.repeat(19) + content);
+      expect(out).not.toContain('content omitted');
+      expect(out).toContain(content.includes('heading') ? 'heading' : 'kept nineteen');
+    }
+    expect(sanitizePublishedText('Before\n\n' + '> '.repeat(40) + 'hidden\n\nAfter')).toContain(
+      'content omitted',
+    );
+    const prefix = '> '.repeat(17);
+    const table = [prefix + '| A | B |', prefix + '| --- | --- |', prefix + '| one | two |'].join(
+      '\n',
+    );
+    const tableOut = sanitizePublishedText(table);
+    expect(tableOut).toContain('one');
+    expect(tableOut).not.toContain('content omitted');
+    const list = Array.from({ length: 15 }, (_, i) => '  '.repeat(i) + '- **item ' + i + '**').join(
+      '\n',
+    );
+    expect(sanitizePublishedText(list)).toContain('content omitted');
+  });
+
+  it('bounds work on long multiline tags and keeps unicode limits', () => {
+    const start = performance.now();
+    const out = sanitizePublishedText('<div\n' + 'a="x" '.repeat(30_000), { maxLength: 65535 });
+    expect(performance.now() - start).toBeLessThan(3000);
+    expect(Array.from(out).length).toBeLessThanOrEqual(65535);
+    expect(sanitizePublishedText('😀'.repeat(10_000), { maxLength: 10_000 })).toHaveLength(20_000);
+  });
+
+  it('pins preserved code and marker forms', () => {
+    const fence = sanitizePublishedText('Fix:\n```ts\nconst limit = arr.length;\n```\nDone');
+    expect(fence).toContain('const limit = arr.length;');
+    expect(sanitizePublishedText('Intro **x**\n\n    const value = 42;\n')).toContain(
+      'const value = 42;',
+    );
+    const list = sanitizePublishedText('5. **step five**\n6. step six');
+    expect(list).toContain('5\\.');
+    expect(list).toContain('6\\.');
+    expect(sanitizePublishedText('- **bullet**')).toContain('\\- ');
+    expect(sanitizePublishedText('![alt](javascript:y) tail')).toBe('\\[image removed\\] tail');
+    expect(sanitizePublishedText('$$\\href{//evil.example}{safe label}$$')).toContain('safe label');
+  });
+
   it('neutralizes mentions', () => {
     const result = sanitizePublishedText('@octocat @org/team');
     expect(result).toContain('@\u200Boctocat');

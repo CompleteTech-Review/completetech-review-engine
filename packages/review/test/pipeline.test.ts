@@ -688,6 +688,56 @@ describe('publisher dry run', () => {
     }
   });
 
+  it('removes multiline HTML and neutralizes punctuation-led email in composed text', async () => {
+    for (const maxInlineComments of [0, 1]) {
+      const base = await runMockReview(
+        input({
+          policyLayers: [{ scope: 'request', version: 'x@.b', values: { maxInlineComments } }],
+        }),
+        new MaliciousGateway(),
+      );
+      const result = {
+        ...base,
+        findings: base.findings.map((finding) => ({
+          ...finding,
+          title: '<iframe\nsrc="//evil.example/path">\nExplanation x@-1.b\n</iframe>',
+          body: '<div\nclass="safe">\nBody explanation x@-.b\n</div>',
+          file: 'src/<img\nsrc="//evil.example/path">.ts',
+        })),
+      };
+      const payload = renderDryRunPayload(result);
+      const text = [
+        payload.review.body,
+        ...payload.review.comments.map((comment) => comment.body),
+      ].join('\n');
+      expect(text).not.toContain('evil.example');
+      expect(text).not.toMatch(/@[-.]/);
+      expect(text).toContain('html removed');
+      expect(text).toContain('Explanation');
+      expect(payload.check.output.text).toBe(payload.review.body);
+      if (maxInlineComments) {
+        expect(payload.review.comments[0]?.path).toBe('src/<img\nsrc="//evil.example/path">.ts');
+        expect(text).toContain('Body explanation');
+      }
+    }
+  });
+
+  it('keeps depth-19 evidence without claiming omission', async () => {
+    const base = await runMockReview(input(), new MaliciousGateway());
+    const result = {
+      ...base,
+      findings: base.findings.map((finding) => ({
+        ...finding,
+        title: '> '.repeat(19) + '# heading',
+        body: '> '.repeat(19) + '*kept nineteen*',
+      })),
+    };
+    const payload = renderDryRunPayload(result);
+    expect(payload.review.body).not.toContain('content omitted');
+    expect(payload.review.body).toContain('heading');
+    expect(payload.review.comments[0]?.body).toContain('kept nineteen');
+  });
+
   it('removes untrusted markup from summary-only output', async () => {
     const result = await runMockReview(
       input({
