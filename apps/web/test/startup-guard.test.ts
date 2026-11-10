@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   cpSync,
@@ -18,6 +18,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  diagnoseFixture,
+  launchOwned,
+  type OwnedLaunch,
+  removeOwnedFixture,
+  stopOwned,
+  sweepOwned,
+} from './support/owned-processes';
 
 // Process-level proof of the startup guard. These tests launch the real `dev` and
 // `start` scripts from package.json and the real container CMD from the Dockerfile
@@ -72,11 +80,7 @@ const ENV_FILE_NAMES = [
   '.env.test.local',
 ];
 
-interface Running {
-  readonly child: ChildProcess;
-  readonly exit: Promise<number | null>;
-  output(): string;
-}
+type Running = OwnedLaunch;
 
 const live = new Set<Running>();
 
@@ -96,56 +100,22 @@ function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   };
 }
 
+/** Launches one process under owner control. It stays tracked until it is stopped. */
 function launch(
   argv: readonly string[],
   options: { cwd: string; env: NodeJS.ProcessEnv },
 ): Running {
-  const [command = '', ...args] = argv;
-  // detached: the child leads its own process group, so stop() can end everything it started.
-  const child = spawn(command, args, {
-    cwd: options.cwd,
-    env: options.env,
-    detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let captured = '';
-  child.stdout?.on('data', (chunk: Buffer) => {
-    captured += chunk.toString('utf8');
-  });
-  child.stderr?.on('data', (chunk: Buffer) => {
-    captured += chunk.toString('utf8');
-  });
-  const exit = new Promise<number | null>((resolve) => {
-    child.once('exit', (code) => resolve(code));
-  });
-  const running: Running = { child, exit, output: () => captured };
+  const running = launchOwned(argv, options);
   live.add(running);
   return running;
 }
 
-function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
-  if (child.pid === undefined) {
-    return;
-  }
-  try {
-    process.kill(-child.pid, signal);
-  } catch {
-    // The group has already exited.
-  }
-}
-
+/**
+ * Stops every process of one launch. The wait is bounded: SIGTERM, then SIGKILL, and the
+ * survivors are reported if any remain. A leader that already exited does not end the wait.
+ */
 async function stop(running: Running): Promise<void> {
-  if (running.child.exitCode === null && running.child.signalCode === null) {
-    signalGroup(running.child, 'SIGTERM');
-    const exited = await Promise.race([
-      running.exit.then(() => true),
-      sleep(5_000).then(() => false),
-    ]);
-    if (!exited) {
-      signalGroup(running.child, 'SIGKILL');
-    }
-  }
-  await running.exit;
+  await stopOwned(running);
   live.delete(running);
 }
 
@@ -412,23 +382,45 @@ beforeAll(() => {
   runtimeApp = path.join(runtimeRoot, 'apps', 'web');
 }, 600_000);
 
-afterAll(() => {
+/**
+ * Removes one fixture the suite created. A removal failure is rethrown with the processes that
+ * still have a path under the fixture, for diagnosis only: none of them is signalled.
+ */
+function removeFixture(target: string, root: string, prefix: string): void {
   try {
-    // The checkout's own env files must be exactly as they were before the suite ran.
-    expect(envSnapshot(WEB_DIR)).toEqual(checkoutEnvBefore);
+    removeOwnedFixture(target, root, prefix);
+  } catch (error) {
+    const holders = existsSync(target) ? diagnoseFixture(target) : [];
+    const detail =
+      holders.length > 0 ? `\nprocesses with a path under the fixture:\n${holders.join('\n')}` : '';
+    throw new Error(`fixture removal failed: ${(error as Error).message}${detail}`, {
+      cause: error,
+    });
+  }
+}
+
+afterAll(async () => {
+  try {
+    // Every process this suite launched must be stopped before the fixture is removed.
+    await sweepOwned();
   } finally {
-    // Remove only what this suite created: its own fixture, its own temp dir, and the
-    // .artifacts directory if it is now empty.
-    if (appFixture !== '') {
-      rmSync(appFixture, { recursive: true, force: true });
-      try {
-        rmdirSync(path.dirname(appFixture));
-      } catch {
-        // Not empty: something else lives there, so leave it alone.
+    try {
+      // The checkout's own env files must be exactly as they were before the suite ran.
+      expect(envSnapshot(WEB_DIR)).toEqual(checkoutEnvBefore);
+    } finally {
+      // Remove only what this suite created: its own fixture, its own temp dir, and the
+      // .artifacts directory if it is now empty. Removal errors stay visible.
+      if (appFixture !== '') {
+        removeFixture(appFixture, path.join(REPO_ROOT, '.artifacts'), 'web-startup-');
+        try {
+          rmdirSync(path.dirname(appFixture));
+        } catch {
+          // Not empty: something else lives there, so leave it alone.
+        }
       }
-    }
-    if (tmpRoot !== '') {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      if (tmpRoot !== '') {
+        removeFixture(tmpRoot, tmpdir(), 'ctr-web-startup-');
+      }
     }
   }
 });
