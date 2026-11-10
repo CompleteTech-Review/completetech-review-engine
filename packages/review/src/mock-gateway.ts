@@ -7,11 +7,7 @@ import {
   type FindingIdentityV2,
 } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
-import {
-  extractAnchors,
-  validateAnchorFiles,
-  FingerprintAnchorError,
-} from './fingerprint-anchor.js';
+import { extractAnchors, validateAnchorFiles } from './fingerprint-anchor.js';
 import type { ReviewFile } from './types.js';
 
 export interface MockGatewayRequest {
@@ -49,8 +45,7 @@ export class MockModelGateway implements ReviewModelGateway {
   async complete(request: MockGatewayRequest): Promise<MockGatewayResponse> {
     const findings: Finding[] = [];
     validateAnchorFiles(request.files);
-    const sources = request.files.filter((file) => /\.[jt]s$/.test(file.path));
-    if (sources.length !== request.files.length) throw new FingerprintAnchorError('UNANCHORABLE');
+    const sources = request.files.filter((file) => /\.(?:[cm]?[jt]s|[jt]sx)$/.test(file.path));
     const anchors = await extractAnchors(
       sources,
       sources.map((file) => ({ file: file.path, rule: 'security/no-eval' })),

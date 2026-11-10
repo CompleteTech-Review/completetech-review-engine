@@ -31,6 +31,7 @@ export function validateAnchorFiles(files: readonly ReviewFile[]): void {
     if (
       typeof file?.path !== 'string' ||
       !file.path ||
+      file.path.length > 65536 ||
       typeof file.content !== 'string' ||
       paths.has(file.path)
     ) {
@@ -66,6 +67,9 @@ export async function extractAnchors(
     )
   )
     throw new FingerprintAnchorError('INVALID_INPUT');
+  const lineCounts = new Map(
+    files.map((file) => [file.path, 1 + (file.content.match(/\n/g)?.length ?? 0)]),
+  );
   if (admitted >= MAX_ADMITTED) throw new FingerprintAnchorError('RESOURCE_LIMIT');
   admitted++;
   try {
@@ -92,7 +96,8 @@ export async function extractAnchors(
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        worker.removeAllListeners();
+        // Keep the error listener installed until termination has completed.
+        worker.on('error', () => {});
         void worker.terminate().then(
           () => {
             if (error) reject(error);
@@ -103,7 +108,27 @@ export async function extractAnchors(
       };
       const timer = setTimeout(() => finish(new FingerprintAnchorError('RESOURCE_LIMIT')), 5000);
       worker.once('message', (message: { result?: (SourceAnchor | null)[]; error?: string }) => {
-        if (!Array.isArray(message?.result) || message.result.length !== specs.length)
+        if (message?.error === 'RESOURCE_LIMIT')
+          finish(new FingerprintAnchorError('RESOURCE_LIMIT'));
+        else if (
+          !Array.isArray(message?.result) ||
+          message.result.length !== specs.length ||
+          Array.from(message.result).some((item, index) =>
+            item === null
+              ? !mock
+              : !item ||
+                typeof item !== 'object' ||
+                !Number.isSafeInteger(item.line) ||
+                item.line < 1 ||
+                item.line > (lineCounts.get(specs[index]?.file ?? '') ?? 0) ||
+                typeof item.anchor !== 'string' ||
+                !item.anchor ||
+                item.anchor.length > 65536 ||
+                typeof item.discriminator !== 'string' ||
+                !item.discriminator ||
+                item.discriminator.length > 65536,
+          )
+        )
           finish(new FingerprintAnchorError('UNANCHORABLE'));
         else finish(undefined, message.result);
       });

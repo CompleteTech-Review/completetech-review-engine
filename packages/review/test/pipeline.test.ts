@@ -747,6 +747,30 @@ describe('publisher dry run', () => {
     }
   }, 40_000);
 
+  it('reports an oversized source anchor without a stack in the source CLI', () => {
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+    const fixtureDirectory = mkdtempSync(join(tmpdir(), 'ctr-anchor-cli-'));
+    const fixturePath = join(fixtureDirectory, 'input.json');
+    const fixture = {
+      ...input(),
+      files: [{ path: 'src/a.js', content: `eval([${'1,'.repeat(40000)}1])` }],
+    };
+    writeFileSync(fixturePath, JSON.stringify(fixture), 'utf8');
+    try {
+      const child = spawnSync(
+        process.execPath,
+        ['--import', 'tsx', join(root, 'packages/review/src/cli.ts'), fixturePath],
+        { cwd: join(root, 'packages/review'), encoding: 'utf8', timeout: 30000 },
+      );
+      expect(child.error).toBeUndefined();
+      expect(child.status).toBe(1);
+      expect(child.stdout).toBe('');
+      expect(child.stderr.trim()).toBe('ctr review: Fingerprint anchor error: RESOURCE_LIMIT');
+    } finally {
+      rmSync(fixtureDirectory, { recursive: true, force: true });
+    }
+  }, 40000);
+
   it('renders a COMMENT review and an aggregate check bound to the head SHA', async () => {
     const result = await runMockReview(input());
     const payload = renderDryRunPayload(result);

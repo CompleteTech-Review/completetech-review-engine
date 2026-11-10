@@ -9,7 +9,7 @@ export interface FingerprintInput {
 
 /**
  * Legacy v1 finding identity. Its line-based encoding is retained for compatibility.
-
+ *
  * Line numbers are part of this identity, so moving a finding changes it.
  * Use v2 with a stable producer-supplied anchor for supported inputs.
  */

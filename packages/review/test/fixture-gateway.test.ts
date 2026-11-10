@@ -91,6 +91,42 @@ describe('FixtureReviewGateway', () => {
     expect(bridged.findings).toEqual(heuristic.findings);
   });
 
+  it('rejects duplicate producer findings through the fixture adapter', async () => {
+    const parsed = JSON.parse(REVIEW_FIXTURE_TEXT) as { findings: unknown[] };
+    parsed.findings.push(parsed.findings[0]);
+    const gateway = bridgeFor(
+      reviewFixtures(FILES, {
+        outcome: 'success',
+        text: JSON.stringify(parsed),
+        usage: REVIEW_USAGE,
+      }),
+    );
+    await expect(gateway.complete({ headSha: HEAD_SHA, files: FILES })).rejects.toThrow(
+      'UNANCHORABLE',
+    );
+  });
+
+  it('handles mixed repository files and JS-family extensions', async () => {
+    const files = [
+      { path: 'README.md', content: '# Readme' },
+      { path: 'package.json', content: '{}' },
+      ...['js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx'].map((ext) => ({
+        path: `src/a.${ext}`,
+        content: 'eval(1);',
+      })),
+    ];
+    const response = await new MockModelGateway().complete({ headSha: HEAD_SHA, files });
+    expect(
+      response.findings.filter((finding) => finding.title.startsWith('Avoid eval')),
+    ).toHaveLength(8);
+    await expect(
+      new MockModelGateway().complete({
+        headSha: HEAD_SHA,
+        files: [{ path: 'src/b.js', content: 'function (' }],
+      }),
+    ).rejects.toThrow('UNANCHORABLE');
+  });
+
   it('keeps moved source identity across both actual pipelines', async () => {
     const after = FILES.map((file, index) =>
       index === 0 ? { ...file, content: `// unrelated\n\n${file.content}` } : file,

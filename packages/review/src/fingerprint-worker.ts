@@ -84,21 +84,45 @@ function isEval(n: ts.Node): n is ts.CallExpression {
   return ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'eval';
 }
 function run() {
+  if (ts.version !== '5.9.3') fail();
   const indexes = new Map<
     string,
-    { candidates: Candidate[]; source: ts.SourceFile; scopes: Map<string, number> }
+    {
+      candidates: Candidate[];
+      source: ts.SourceFile;
+      scopes: Map<string, number>;
+      starts: number[];
+    }
   >();
   for (const file of input.files) {
-    if (!/\.[jt]s$/.test(file.path)) continue;
+    if (!/\.(?:[cm]?[jt]s|[jt]sx)$/.test(file.path)) continue;
     const sf = ts.createSourceFile(
       file.path,
       file.content,
       ts.ScriptTarget.Latest,
       true,
-      file.path.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS,
+      /\.tsx$/.test(file.path)
+        ? ts.ScriptKind.TSX
+        : /\.jsx$/.test(file.path)
+          ? ts.ScriptKind.JSX
+          : /\.[cm]?ts$/.test(file.path)
+            ? ts.ScriptKind.TS
+            : ts.ScriptKind.JS,
     );
     if ((sf as ts.SourceFile & { parseDiagnostics: readonly unknown[] }).parseDiagnostics.length)
       fail();
+    const starts = [0];
+    for (let i = 0; i < file.content.length; i++) if (file.content[i] === '\n') starts.push(i + 1);
+    const lineAt = (position: number) => {
+      let low = 0,
+        high = starts.length;
+      while (low + 1 < high) {
+        const mid = (low + high) >>> 1;
+        if (starts[mid]! <= position) low = mid;
+        else high = mid;
+      }
+      return low + 1;
+    };
     const candidates: Candidate[] = [];
     const scopes = new Map<string, number>();
     let count = 0;
@@ -140,7 +164,7 @@ function run() {
           node,
           scope: JSON.stringify(next),
           identity,
-          line: sf.getLineAndCharacterOfPosition(start).line + 1,
+          line: lineAt(start),
           start,
           end,
         });
@@ -148,7 +172,7 @@ function run() {
       ts.forEachChild(node, (child) => visit(child, next, depth + 1));
     }
     visit(sf, [], 0);
-    indexes.set(file.path, { candidates, source: sf, scopes });
+    indexes.set(file.path, { candidates, source: sf, scopes, starts });
   }
   const result = [];
   for (const spec of input.specs) {
@@ -159,13 +183,9 @@ function run() {
     );
     if (input.mock) candidates = candidates.sort((a, b) => a.start - b.start).slice(0, 1);
     else {
-      if (
-        !Number.isSafeInteger(spec.line) ||
-        !spec.line ||
-        spec.line > index.source.getLineAndCharacterOfPosition(index.source.end).line + 1
-      )
+      if (!Number.isSafeInteger(spec.line) || !spec.line || spec.line > index.starts.length)
         return fail();
-      const starts = index.source.getLineStarts();
+      const starts = index.starts;
       const start = starts[spec.line - 1]!;
       const end = starts[spec.line] ?? index.source.end;
       if (spec.column !== undefined) {
@@ -196,9 +216,11 @@ function run() {
       (other) => other.scope === c.scope && other.identity === c.identity,
     );
     if (duplicates.length > 1 && !spec.discriminator) return fail();
+    const anchor = JSON.stringify([c.scope, c.identity]);
+    if (anchor.length > 65536) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
     result.push({
       line: c.line,
-      anchor: JSON.stringify([c.scope, c.identity]),
+      anchor,
       discriminator: JSON.stringify(spec.discriminator ?? null),
     });
   }
@@ -206,6 +228,11 @@ function run() {
 }
 try {
   parentPort!.postMessage({ result: run() });
-} catch {
-  parentPort!.postMessage({ error: 'FINGERPRINT_UNANCHORABLE' });
+} catch (error) {
+  parentPort!.postMessage({
+    error:
+      error instanceof Error && error.message === 'FINGERPRINT_RESOURCE_LIMIT'
+        ? 'RESOURCE_LIMIT'
+        : 'UNANCHORABLE',
+  });
 }

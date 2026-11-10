@@ -7,6 +7,73 @@ import {
 
 describe('source anchors', () => {
   const path = 'src/a.ts';
+  it('counts only LF for locations while preserving lexical parsing', async () => {
+    for (const separator of ['\r', '\u2028', '\u2029']) {
+      const files = [{ path, content: `/* ${separator} */ foo();\nbar();` }];
+      const [selected] = await extractAnchors(files, [{ file: path, rule: 'generic', line: 2 }]);
+      const [expected] = await extractAnchors(
+        [{ path, content: 'bar();' }],
+        [{ file: path, rule: 'generic', line: 1 }],
+      );
+      expect(selected?.anchor).toBe(expected?.anchor);
+      expect(selected?.line).toBe(2);
+    }
+  }, 20000);
+  it('rejects an oversized canonical anchor with a typed content-free error', async () => {
+    const error = await extractAnchors(
+      [{ path, content: `eval([${'1,'.repeat(40000)}1])` }],
+      [{ file: path, rule: 'security/no-eval', line: 1 }],
+    ).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(FingerprintAnchorError);
+    expect(String(error)).toContain('RESOURCE_LIMIT');
+  });
+  it('distinguishes scope and literal independently', async () => {
+    const files = [
+      { path, content: 'function a() { eval(1); eval(2); }\nfunction b() { eval(1); }' },
+    ];
+    const anchors = await extractAnchors(files, [
+      { file: path, rule: 'security/no-eval', line: 1, column: 16 },
+      { file: path, rule: 'security/no-eval', line: 1, column: 25 },
+      { file: path, rule: 'security/no-eval', line: 2 },
+    ]);
+    expect(anchors[0]?.anchor).not.toBe(anchors[1]?.anchor);
+    expect(anchors[0]?.anchor).not.toBe(anchors[2]?.anchor);
+  });
+  it('rejects anonymous and duplicate named scopes and parse diagnostics', async () => {
+    for (const content of [
+      'const f = () => { [1].map(() => eval(1)); };',
+      'function f() { eval(1); }\nfunction f() { eval(2); }',
+      'function f() { eval(1); }\nconst broken = ;',
+    ]) {
+      await expect(
+        extractAnchors([{ path, content }], [{ file: path, rule: 'security/no-eval', line: 1 }]),
+      ).rejects.toThrow('UNANCHORABLE');
+    }
+  });
+  it('rejects excessive AST node counts and depth', async () => {
+    for (const content of [
+      `const x = [${'1,'.repeat(100001)}1];`,
+      `eval(${'('.repeat(300)}1${')'.repeat(300)});`,
+    ]) {
+      await expect(
+        extractAnchors([{ path, content }], [{ file: path, rule: 'security/no-eval' }], true),
+      ).rejects.toThrow('UNANCHORABLE');
+    }
+  }, 20000);
+  it('detects bare and optional eval, but not parenthesized eval', async () => {
+    for (const [content, found] of [
+      ['eval(1)', true],
+      ['eval?.(1)', true],
+      ['(eval)(1)', false],
+    ] as const) {
+      const [anchor] = await extractAnchors(
+        [{ path, content }],
+        [{ file: path, rule: 'security/no-eval' }],
+        true,
+      );
+      expect(Boolean(anchor)).toBe(found);
+    }
+  });
   it('preserves an eval anchor when a comment moves the call', async () => {
     const before = [{ path, content: 'export const run = (x: string) => eval(x);\n' }];
     const after = [
