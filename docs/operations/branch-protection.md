@@ -132,20 +132,42 @@ ruleset change made from this export, revert the export commit and run
 
 ## Completion record for #914
 
-The required criteria of #914 are complete and evidenced below. The optional items at the end
-are not part of that completion; none of them was performed or authorized for this work.
+The required criteria of #914 are complete and evidenced below. The additional source hardening
+and the optional items after it are not part of the required criteria; none of the optional items
+was performed or authorized for this work.
 
 Required criteria:
 
-- **Ruleset export and guards** (#1028, merged at `ea3c20303b0adbd75f477695f4e52f5ea98da403`):
-  the export pins the live values, active enforcement is asserted, required contexts are
-  derived from the export and checked against the workflow jobs, apply fails before any write on
-  a lookup error or ambiguous match, and shellcheck runs in CI.
+- **Ruleset export, guards and bot eligibility** (#1028, merged at `ea3c20303b0adbd75f477695f4e52f5ea98da403`):
+  the export pins the live values, including `require_extra_approval_for_unattributed_changes: true`,
+  `required_approving_review_count: 0`, `allowed_merge_methods` and `bypass_actors: []`. The live
+  ruleset `main-protection` (id 26424543) matches these values and is `active`, and its
+  `updated_at` is still 2026-11-03, so the flag was not changed. Active enforcement is asserted,
+  required contexts are derived from the export and checked against the workflow jobs, apply fails
+  before any write on a lookup error or ambiguous match, and shellcheck runs in CI.
+  - **Agent and bot eligibility under the pinned `true` flag:** the protected merge path worked
+    under the unchanged live value. Normal pull requests merged with 0 required approvals:
+    [#1028](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1028),
+    [#1034](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1034),
+    [#1035](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1035) and
+    [#1041](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1041).
+    The bot pull request [#1037](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1037)
+    (`app/dependabot`) was observed `CLEAN` on its original base `2666367c…`, as recorded in
+    [comment 6756362099](https://github.com/CompleteTech-Review/completetech-review-engine/issues/914#issuecomment-6756362099).
+    Its head `22636d583dfb7557c2db272988bcb52c0ca72997` reports success for the required checks
+    (Lint, typecheck, test, build; Analyze TypeScript; Workflow lint; Ruleset guard; Database
+    migrations) with no approving review. It is `BEHIND` only because `main` has advanced, and
+    strict policy requires it to be updated before merging.
 - **Image verification and digest recording** (#1034, merged at `2666367c551b0742a0c3c2e55f162788c512f490`):
   the publish job pins verification to its signer workflow, source ref, source commit, issuer and
   predicate, and requires gh 2.102.0 or later. Record-digest reads its values from the environment,
-  and a running publish is never cancelled. A queued publish can still be superseded by a newer
+  and a running non-PR publish is never cancelled. A queued publish can still be superseded by a newer
   queued run, so a superseded commit may have no `sha-` tag or attestation.
+- **Runbook corrections:** the image runbooks describe the publish job as running on pushes to
+  `main` and on `workflow_dispatch`, never on pull requests, and do not describe a tag trigger. They
+  state that local verification needs the `read:packages` scope, that the certificate SAN is the
+  workflow identity while the OIDC issuer is in extension `1.3.6.1.4.1.57264.1.8`, and that the source
+  ref is the run's ref.
 - **First strict attestation verification:** the normal push run
   [Images 42725244176](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/42725244176)
   on `main` at `2666367c551b0742a0c3c2e55f162788c512f490` completed the `Verify attestation` step
@@ -161,8 +183,6 @@ Required criteria:
   That is the automated tag-and-digest update the acceptance criterion asks for. This record does
   not merge or review #1037. Its companion pins (`.node-version`, `.nvmrc` and `paseo.json`) are
   not changed by it, as [container-images.md](container-images.md) describes.
-- **Triple-star guard:** the ruleset guard rejects runs of three or more `*` in `pull_request`
-  branch filters with a reason, and still accepts the supported subset.
 
 Not observed, and not claimed: a digest-only refresh of an unchanged tag. No such Dependabot pull
 request has been seen in this repository. The written criterion asks for automated digest bumps so
@@ -172,7 +192,16 @@ same-tag refresh is not a stated requirement, so it is not a completion gate.
 The image runbooks are [image-verification.md](image-verification.md) and
 [container-images.md](container-images.md).
 
-Optional, not part of #914 completion (not implemented or authorized by this work):
+Additional source hardening (delivered in this PR; optional in the readiness comment
+[6756617014](https://github.com/CompleteTech-Review/completetech-review-engine/issues/914#issuecomment-6756617014),
+so not one of the required criteria above):
+
+- **Triple-star guard:** the ruleset guard rejects runs of three or more `*` in `pull_request`
+  branch filters with a reason, and still accepts the supported subset. Before this, `***/main`
+  and `a***b` were accepted.
+
+Optional, not part of #914 completion (not implemented or authorized by this work). This record
+links no tracking issue for these items:
 
 - **Live merge-method policy:** reconciling `required_linear_history` with `merge` in
   `allowed_merge_methods` (see the known inconsistency above). This changes the live ruleset and
