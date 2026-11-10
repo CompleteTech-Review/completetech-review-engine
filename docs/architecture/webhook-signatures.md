@@ -93,6 +93,22 @@ Each app's POST route is limited before the body is read, admitted, or hashed:
   which does not waive this limit.
 - Dependency: `@fastify/rate-limit` `^11.2.2`. Versions below 11.2.0 are affected by
   advisory GHSA-grpc-p53c-r64v (IPv6 key bypass), so the range excludes them.
+- Shared senders: GitHub sends deliveries from its published `hooks` address ranges
+  ([GitHub Meta API](https://docs.github.com/en/rest/meta/meta#get-github-meta-information)).
+  Deliveries for different installations, and redeliveries, come from those same shared
+  addresses, so the bucket is not a per-installation allowance. The 60-a-minute limit per
+  address therefore caps legitimate throughput per GitHub sender address per app. A `429` to
+  GitHub is a delivery that is not accepted. GitHub documents that failed deliveries are not
+  automatically redelivered
+  ([handling failed webhook deliveries](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries)),
+  so this limit must not be relied on to preserve deliveries.
+- Precondition for the success path: before [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292)
+  enables persistence or acknowledgement, the limit and its key must be sized against an
+  explicit expected-peak model that includes shared GitHub senders and the 10x-peak scenario,
+  with a load test. Recorded on #292 at
+  [issuecomment-6757297198](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292#issuecomment-6757297198).
+  This change makes no tuning, exemption or allowlist decision. The current limit is the
+  conservative bounded mitigation and is not evidence of capacity.
 
 ## Rotation
 
@@ -175,6 +191,11 @@ apps are independent: rotating one does not change how the other verifies.
 - Risk: the rate limit is per process and per client address. Behind a proxy with
   `TRUST_PROXY=true`, a client that controls `X-Forwarded-For` can choose its own bucket, so
   the proxy must overwrite that header. A distributed source is not limited.
+- Risk: because GitHub's shared sender addresses carry all deliveries for every installation
+  and every redelivery, the per-address limit can refuse legitimate GitHub traffic with `429`.
+  A refused delivery is not accepted and not redelivered automatically. Sizing the limit or
+  its key against expected peak, including shared senders and 10x-peak load, is a
+  precondition for #292's success path. The current values are not a capacity claim.
 - Rollback: revert `apps/api/src/webhook-signature.ts`, the verification hook and the
   rate limiter in `apps/api/src/webhook-ingress.ts`, the secret wiring in `apps/api/src/app.ts`,
   the configuration keys in `packages/config/src/index.ts`, and the `@fastify/rate-limit`

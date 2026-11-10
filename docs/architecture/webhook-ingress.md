@@ -143,9 +143,12 @@ fail the matching test.
 - Risk: a known route buffers up to 25 MB per request before it answers `503`, `401` or
   `429`, so concurrent large requests use memory. The per-client rate limit (60 POSTs a minute
   per app and client, checked before the body is read) bounds requests per client within one
-  process. It does not bound total volume, a distributed source, or concurrency. The 25 MB
-  ceiling is still the per-request cap. Request deadlines and concurrency limits are tracked
-  by [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292).
+  process. It does not bound total volume, a distributed source, or concurrency. GitHub's
+  deliveries and redeliveries share published sender addresses, so the per-address limit can
+  refuse legitimate traffic with `429`; see [webhook-signatures.md](webhook-signatures.md#rate-limit).
+  The 25 MB ceiling is still the per-request cap. Request deadlines and concurrency limits are
+  tracked by [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292),
+  whose success path requires sizing this limit against expected peak first.
 - Risk: Fastify currently sets the request timeout to zero; slow admitted bodies have no
   configured application deadline. Early rejects (404, 405, 415, 429) send `Connection: close`,
   so their sockets close after the response instead of waiting for the client to finish an
