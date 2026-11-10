@@ -3,4 +3,4 @@
 '@ctr/review': patch
 ---
 
-Remove untrusted links, images and HTML from published text and neutralize GitHub references.
+Remove untrusted links, images and HTML, normalize decoded controls, and preserve safe code and labels in published text.

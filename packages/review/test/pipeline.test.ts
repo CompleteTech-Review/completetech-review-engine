@@ -619,8 +619,38 @@ describe('publisher dry run', () => {
     expect(publishedText).toContain('REDACTED');
     expect(publishedText).toContain('\\| pipe');
     expect(payload.review.comments[0]?.path).toBe('src/<script>.ts');
-    expect(payload.review.body).toContain('src/.ts');
+    expect(payload.review.body).toContain('src/\\[html removed\\].ts');
     expect(payload.review.body).not.toContain('`src/');
+  });
+
+  it('protects composed text after decoding and preserves agent display', async () => {
+    const base = await runMockReview(
+      input({ policyLayers: [{ scope: 'request', version: 'evil.example', values: {} }] }),
+      new MaliciousGateway(),
+    );
+    const result = {
+      ...base,
+      execution: { ...base.execution, agent: { ...base.execution.agent, key: 'agent_name' } },
+      findings: base.findings.map((finding) => ({
+        ...finding,
+        title: 'c742728 www.(evil.example',
+        body: 'pass&#x200b;word=hunter2 x@_evil.example `for (i=0;i<n;i++)`',
+      })),
+    };
+    const payload = renderDryRunPayload(result);
+    const text = [
+      payload.review.body,
+      ...payload.review.comments.map((comment) => comment.body),
+    ].join('\n');
+    expect(text).not.toContain('hunter2');
+    expect(text).not.toContain('www.(evil.example');
+    expect(text).not.toContain('x@_evil.example');
+    expect(text).not.toContain('c742728');
+    expect(text).toContain('request@\u200Bevil.example');
+    expect(text).toContain('i&lt;n');
+    expect(payload.review.body).toContain('agent agent\\_name');
+    expect(payload.review.body).not.toContain('agent `agent');
+    expect(payload.check.output.text).toBe(payload.review.body);
   });
 
   it('removes untrusted markup from summary-only output', async () => {

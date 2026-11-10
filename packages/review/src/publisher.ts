@@ -252,7 +252,7 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
     result.policy.layers
       .map(
         (layer) =>
-          `${layer.scope}@${sanitizePublishedText(layer.version, { maxLength: 50, singleLine: true })}`,
+          `${layer.scope}@\u200B${sanitizePublishedText(layer.version, { maxLength: 50, singleLine: true })}`,
       )
       .join(' → ') || 'default';
   const lines = [

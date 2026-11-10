@@ -31,22 +31,72 @@ describe('published text sanitizer', () => {
     for (const input of [
       '[outer [inner]](javascript:alert(1))',
       '![nested [image]](data:image/png;base64,AAAA)',
-      '![unterminated',
-      '`<img src=x>`',
       '<img src="unfinished',
       '[x](//evil.example/path)',
       '[x](mailto:user@example.com)',
       '9https://evil.example/a _www.evil.example/b',
     ]) {
       const result = sanitizePublishedText(input);
-      expect(result).not.toMatch(
-        /evil\.example|data:image|javascript:|mailto:|<img|&lt;img|unterminated/,
-      );
+      expect(result).not.toMatch(/evil\.example|data:image|javascript:|mailto:|<img|&lt;img/);
     }
+    expect(sanitizePublishedText('`<img src=x>`')).toContain('&lt;img src=x&gt;');
     expect(sanitizePublishedText('safe #123 owner/repo#5 GH-7 @octocat')).toContain('GH-\u200B7');
     expect(sanitizePublishedText('safe #123 owner/repo#5 GH-7 @octocat')).toContain('#\u200B123');
     expect(sanitizePublishedText('safe @octocat')).toContain('@\u200Boctocat');
     expect(sanitizePublishedText('a'.repeat(5000))).toHaveLength(4000);
+  });
+
+  it('normalizes decoded invisibles before redacting credentials', () => {
+    for (const input of [
+      'pass&#x200b;word=hunter2',
+      `gh&shy;p_${'a'.repeat(36)}`,
+      'abc&#x202e;def',
+      '&#xE000;CTRQK0&#xE001;',
+    ]) {
+      expect(sanitizePublishedText(input)).not.toMatch(/hunter2|a{20}|\u202e|CTRQK/);
+    }
+  });
+
+  it('preserves ordinary code while removing active markup and links', () => {
+    const result = sanitizePublishedText(
+      '`for (let i=0;i<n;i++)` Promise<void> matrix[i][j] handlers[type](event) //TODO a//b',
+    );
+    for (const part of [
+      'i&lt;n',
+      'Promise&lt;void&gt;',
+      'matrix',
+      'handlers',
+      'event',
+      '//TODO',
+      'a//b',
+    ])
+      expect(result).toContain(part);
+    expect(sanitizePublishedText('see [docs](https://evil.example) done')).toContain(
+      'link removed',
+    );
+  });
+
+  it('neutralizes autolink shapes and preserves a long Unicode limit', () => {
+    for (const value of ['www.(evil.example', 'x@_evil.example', 'xmpp:a@_b.example', 'c742728']) {
+      expect(sanitizePublishedText(value)).not.toContain(value);
+    }
+    expect(
+      Array.from(sanitizePublishedText('😀'.repeat(10000), { maxLength: 10000 })),
+    ).toHaveLength(10000);
+  });
+
+  it('preserves code-shaped text and marks omitted complex input', () => {
+    const result = sanitizePublishedText(
+      '`![]` x![ and the rest; a <b and the rest; 1. First step',
+    );
+    expect(result).toContain('and the rest');
+    expect(sanitizePublishedText('agent@2.0.0.rc')).toContain('agent@');
+    expect(sanitizePublishedText('prefix ' + '*'.repeat(5000), { maxLength: 4000 })).toContain(
+      'content omitted',
+    );
+    expect(sanitizePublishedText('see [documentation](https://evil.example/docs) now')).toContain(
+      'documentation',
+    );
   });
 
   it('neutralizes mentions', () => {
