@@ -1,0 +1,136 @@
+# Webhook ingress: bounded raw transport
+
+<!-- ctr-key: CTR-E04-F01-T01 -->
+
+GitHub App deliveries for each app arrive at `POST /github/webhooks/{app}`. This scaffold
+owns only the routing and the bounded raw request transport. It does not accept a
+delivery. Known app routes answer `503` until signature verification
+([CTR-E04-F01-T02](https://github.com/CompleteTech-Review/completetech-review-engine/issues/291))
+and durable acceptance
+([CTR-E04-F01-T03](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292))
+are installed. The code lives in `apps/api/src/webhook-ingress.ts`.
+
+## Routes
+
+| Request                                                              | Response                                                                   |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `POST /github/webhooks/review`                                       | `503` `webhook_unavailable` for a valid request. Never a success response. |
+| `POST /github/webhooks/planner`                                      | `503` `webhook_unavailable` for a valid request. Never a success response. |
+| `POST` on any other path under `/github/webhooks/`                   | `404` `not_found`, `Unknown webhook app`. The body is not read.            |
+| Any method other than `POST` on a known app                          | `405` with `Allow: POST`. The body is not read.                            |
+| Any method on an unknown or near-miss path under `/github/webhooks/` | `404` `not_found`, `Unknown webhook app`. The body is not read.            |
+
+Rejections on this path send `Connection: close`, because the body is left unread.
+
+The app identifiers are the fixed values `review` and `planner`. They are matched exactly
+against the raw path segment, with no query string. `Review`, `review2`, `%72eview`,
+`review/` and `review;x` are all unknown. A query string on a known POST is ignored
+for routing.
+
+Origin-form and HTTP(S) absolute-form targets are supported. The static prefix is
+percent-decoded once as by the router; the app segment must remain literal. Dot segments,
+encoded slashes, extra segments, and double-encoded app names do not become trusted apps.
+Malformed router encodings receive a fixed 400 without reflecting the target. The POST
+route independently checks its parsed app before reading a body.
+
+Method handling does not depend on a route list. A root guard covers every method Node
+accepts, including TRACE, SEARCH and PROPFIND, which Fastify has no route for. For targets
+whose router-decoded path starts with `/github/webhooks/`, responses do not echo the URL or
+query string. Other near misses use the existing app-wide routing and body parsing behavior.
+
+## Admission
+
+Admission runs in `onRequest` on the POST route, before Fastify reads the body. The root guard has already rejected unknown apps by then:
+
+1. `Content-Encoding` other than absent or `identity`: `415` `unsupported_content_encoding`.
+   The signature covers the wire bytes. A decoded body would not be the bytes that were signed,
+   so encoded bodies are refused, not decompressed.
+2. `Content-Type` media type (parameters ignored, case-insensitive) must be
+   `application/json` or `application/x-www-form-urlencoded`. Anything else, including a
+   missing header, is `415` `unsupported_media_type`.
+
+## Body bounds
+
+- Ceiling: **25,000,000 bytes**, enforced by `MAX_WEBHOOK_PAYLOAD_BYTES`. This is an explicit
+  engineering cap, informed by GitHub's documented 25 MB webhook payload cap. It is not a copy
+  of that limit.
+- The ceiling is inclusive: exactly 25,000,000 bytes is accepted; 25,000,001 bytes is `413`
+  `payload_too_large`.
+- A declared `Content-Length` over the ceiling is refused before any body byte is read.
+- With no `Content-Length` (chunked or streamed), the byte count is enforced as the body
+  arrives. Counting is in bytes, not characters, so multi-byte UTF-8 bodies are bounded by
+  their encoded size.
+- A `413` response closes the connection.
+- A body shorter than its declared `Content-Length` is `400` `bad_request`. A client that
+  closes before finishing its body gets Node's default `400`, which carries no request data.
+
+## Raw bytes
+
+The two accepted content types use a Fastify parser with `parseAs: 'buffer'`. The body is
+kept as the exact bytes received. It is not JSON-parsed, decoded or re-serialized. The
+parsers are scoped to the webhook plugin, so the default JSON parser is removed there.
+Bodies that are not valid JSON or UTF-8 are not rejected at this layer. Signature
+verification in CTR-E04-F01-T02 will consume these bytes.
+
+## Responses and logs
+
+- Webhook-scoped error responses use fixed messages. They do not echo the request body, a header value
+  (including `X-Hub-Signature-256`), or the requested URL.
+- Request logs carry Fastify's standard request fields (method, URL, remote address). Fastify's
+  request serializer records no headers, so no header value is logged. The rejection path
+  logs only the error code and status. The request URL is logged as Fastify logs it, so a
+  query string can appear in logs. GitHub does not send one. No body or signature value
+  appears in any log line.
+- The logger redacts `Authorization`, `Cookie`, `X-Hub-Signature-256` and `X-Hub-Signature` in
+  any log record that carries them. Fastify's default request serializer records no headers,
+  so request logs do not reach that list today. It is defense in depth. The regression test in
+  `apps/api/test/logger-redaction.test.ts` exercises it through a child of the configured
+  logger with a header-preserving serializer, and fails if the list is removed.
+- Parser-level client errors log only a fixed classification, never the error or raw packet.
+- `buildApp` accepts an optional `logStream` sink. It only receives log lines.
+
+## Not in this scaffold
+
+- No signature check, no persistence, no queue, no delivery processing, no vendor or GitHub
+  call, and no credentials or secrets.
+- No injection point for a success handler. A known route cannot report success until
+  CTR-E04-F01-T02 and CTR-E04-F01-T03 replace the handler.
+
+## Verification
+
+`apps/api/test/webhook-ingress.test.ts` covers:
+
+- both known apps return `503` and never success; empty bodies and query strings on a known POST return `503`;
+- unknown apps and near-miss paths under the decoded webhook prefix return `404`, including when the body is oversized;
+- every non-POST method on a known app returns `405` with `Allow`, and a body sent with the wrong method is not read;
+- TRACE, SEARCH and PROPFIND over loopback return a fixed `405` or `404` with no URL echo;
+- accepted and rejected content types and encodings;
+- the exact ceiling and one byte over, with a declared length, by byte count for multi-byte
+  bodies, and the pinned ceiling value;
+- chunked streams with no `Content-Length` at the exact ceiling and one byte over, over a
+  real loopback server;
+- exact bytes: invalid UTF-8, a BOM, CRLF, a form-urlencoded body, and exactly the ceiling
+  reach the handler byte-for-byte (test-only capture of `request.body`);
+- a body shorter than its declared length gets `400`, and a premature client close gets
+  a `400` that echoes nothing;
+- an application error gets a fixed `500` with no detail;
+- at trace level, captured ordinary rejection, mapped 400, synthetic 500, transport, and unavailable outcomes contain no body or signature marker;
+- malformed chunk, conflicting framing and oversized header parser errors log only a safe classification;
+- the configured redaction censors authorization, cookie and both signature headers, in
+  `apps/api/test/logger-redaction.test.ts`.
+
+Mutation checks: re-encoding the body, removing the root guard, logging the body from the
+503 handler, logging a signature header on the 415 path, and removing the redaction list each
+fail the matching test.
+
+## Risks and rollback
+
+- Risk: a known route buffers up to 25 MB per request before it answers `503`, so concurrent
+  large requests use memory. Mitigation for now is the ceiling. A per-IP concurrency limit or
+  an earlier rejection is a follow-up.
+- Risk: Fastify currently sets the request timeout to zero; slow admitted bodies have no
+  configured application deadline. Early
+  rejects (404, 405, 415) send \`Connection: close\`, so their sockets close after the
+  response instead of waiting for the client to finish an unread body.
+- Rollback: revert the additive route registration in `apps/api/src/app.ts` and the module
+  `webhook-ingress.ts`. No data is persisted and no external system is touched.

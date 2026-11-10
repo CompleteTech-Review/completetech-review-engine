@@ -1,11 +1,23 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { RuntimeConfig } from '@ctr/config';
+import { registerWebhookIngress } from './webhook-ingress.js';
 
 const SERVICE_NAME = 'completetech-review-api';
 const SERVICE_VERSION = '0.0.0';
 
+/** A log sink that receives serialized JSON lines. Used by tests to capture output. */
+export interface LogSink {
+  write(chunk: string): void;
+}
+
 export interface BuildAppOptions {
   readonly config: RuntimeConfig;
+  /**
+   * Optional log destination. When omitted, Fastify writes to its default
+   * destination. The sink receives log output only and cannot change request
+   * handling.
+   */
+  readonly logStream?: LogSink;
 }
 
 /**
@@ -16,15 +28,53 @@ export interface BuildAppOptions {
  */
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = Fastify({
+    // Defense in depth. Fastify's default request serializer records no headers,
+    // so this list is not exercised by request logs today. It still censors
+    // these fields in any log call, or any serializer, that carries them.
+    // Tests exercise it through a header-preserving child logger.
     logger: {
       level: options.config.LOG_LEVEL,
+      ...(options.logStream === undefined ? {} : { stream: options.logStream }),
       redact: {
         paths: [
           'req.headers.authorization',
           'req.headers.cookie',
           'req.headers["x-hub-signature-256"]',
+          'req.headers["x-hub-signature"]',
         ],
         censor: '[redacted]',
+      },
+    },
+    clientErrorHandler(error, socket) {
+      if (error.code === 'ECONNRESET' || socket.destroyed) return;
+      const classification =
+        error.code === 'ERR_HTTP_REQUEST_TIMEOUT'
+          ? 'timeout'
+          : error.code === 'HPE_HEADER_OVERFLOW'
+            ? 'header_overflow'
+            : 'bad_request';
+      const [status, reason, message] =
+        classification === 'timeout'
+          ? [408, 'Request Timeout', 'Client Timeout']
+          : classification === 'header_overflow'
+            ? [431, 'Request Header Fields Too Large', 'Exceeded maximum allowed HTTP header size']
+            : [400, 'Bad Request', 'Client Error'];
+      // Node parser errors may contain the entire wire packet. Log only a fixed category.
+      app.log.trace({ classification }, 'client transport error');
+      const body = JSON.stringify({ error: reason, message, statusCode: status });
+      if (socket.writable) {
+        socket.write(
+          `HTTP/1.1 ${status} ${reason}\r\nContent-Length: ${Buffer.byteLength(body)}\r\nContent-Type: application/json\r\n\r\n${body}`,
+        );
+      }
+      socket.destroy(error);
+    },
+    routerOptions: {
+      // Router decoding can fail before onRequest runs; never reflect the target.
+      onBadUrl: (_path, _request, response) => {
+        const body = JSON.stringify({ error: 'bad_request', message: 'Malformed request target' });
+        response.writeHead(400, { 'content-type': 'application/json', connection: 'close' });
+        response.end(body);
       },
     },
     trustProxy: options.config.TRUST_PROXY,
@@ -48,6 +98,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     version: SERVICE_VERSION,
     documentation: 'https://github.com/CompleteTech-Review/completetech-review',
   }));
+
+  registerWebhookIngress(app);
 
   app.setNotFoundHandler(async (request, reply) => {
     await reply.status(404).send({
