@@ -1,13 +1,15 @@
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import rateLimit, { normalizeIP } from '@fastify/rate-limit';
+import { SIGNATURE_256_HEADER, verifyWebhookSignature } from './webhook-signature.js';
 
 /**
- * Bounded raw transport for GitHub App webhook deliveries.
+ * Bounded raw transport, admission rate limiting and signature verification for GitHub App
+ * webhook deliveries.
  *
- * This module only admits and bounds requests. It never verifies signatures,
- * persists, enqueues or acknowledges a delivery. Known app routes therefore
- * answer 503 until signature verification (CTR-E04-F01-T02) and durable
- * acceptance (CTR-E04-F01-T03) are installed. Do not add a success response or
- * any side effect here; the next tasks replace the handler.
+ * This module admits, rate-limits, bounds and verifies requests. It never persists,
+ * enqueues or acknowledges a delivery. A valid signature still answers 503 until durable
+ * acceptance (CTR-E04-F01-T03) is installed. Do not add a success response or any side
+ * effect here; that task replaces the handler.
  */
 
 /** Fixed app identifiers. Any other `:app` value is rejected with 404. */
@@ -34,19 +36,94 @@ interface WebhookParams {
 }
 
 /**
+ * Webhook secrets for one app. Both values are used byte-for-byte. `previous` is honoured
+ * only while `current` is set; with no `current`, the route stays unavailable.
+ */
+export interface WebhookAppSecrets {
+  readonly current: string | undefined;
+  readonly previous: string | undefined;
+}
+
+/**
+ * Admission rate limit for the POST route, applied before the body is read or hashed.
+ *
+ * Counted per app and per client. The client is the request IP as Fastify derives it
+ * (honouring `TRUST_PROXY`), normalized for IPv6 with a /64 mask and IPv4-mapped
+ * addresses folded to IPv4. The state is in process memory, bounded by `cacheEntries`
+ * least-recently-used clients. It is a per-process limit, not a distributed one.
+ */
+export interface WebhookRateLimit {
+  readonly max: number;
+  readonly timeWindowMs: number;
+  readonly cacheEntries: number;
+}
+
+/**
+ * Conservative defaults. Per app and client: at most 60 POSTs a minute. Each admitted
+ * body with two configured keys costs roughly 50 ms of synchronous HMAC at the 25 MB
+ * ceiling, so this bounds that work per client. Tune these values here, with the evidence
+ * from `docs/architecture/webhook-signatures.md`.
+ */
+export const WEBHOOK_RATE_LIMIT: WebhookRateLimit = {
+  max: 60,
+  timeWindowMs: 60_000,
+  cacheEntries: 10_000,
+};
+
+export interface WebhookIngressOptions {
+  readonly secrets: Readonly<Record<WebhookApp, WebhookAppSecrets>>;
+  /** Defaults to `WEBHOOK_RATE_LIMIT`. Tests pass a small window to exercise resets. */
+  readonly rateLimit?: WebhookRateLimit;
+}
+
+const NO_SECRETS: WebhookAppSecrets = { current: undefined, previous: undefined };
+
+/** Default for callers that register the routes without configuration: every route is unavailable. */
+const UNCONFIGURED: WebhookIngressOptions = {
+  secrets: { review: NO_SECRETS, planner: NO_SECRETS },
+};
+
+/** Fixed 429 body. It names no client, key, header or limit value. */
+const RATE_LIMITED_STATUS = 429;
+
+/**
  * Register the webhook ingress on the root instance.
  *
  * A root `onRequest` guard covers every method and every path under
  * `/github/webhooks/`, including methods Fastify has no route for (TRACE, SEARCH,
  * PROPFIND) and near-miss paths. It answers with fixed bodies and never reads the
  * request body. Content-type parsers are scoped to this plugin, so the default
- * JSON parser never reads these bodies. Each accepted body reaches the handler as
- * the exact bytes received, in `request.body`, as a Buffer.
+ * JSON parser never reads these bodies. Each accepted body reaches the verifier and
+ * the handler as the exact bytes received, in `request.body`, as a Buffer.
+ *
+ * Verification runs in `preHandler`, after the body is read. Without a configured
+ * current secret, the route answers 503. With one, a missing, malformed or wrong
+ * signature answers 401, and a valid signature reaches the 503 handler.
  */
-export function registerWebhookIngress(app: FastifyInstance): void {
+export function registerWebhookIngress(
+  app: FastifyInstance,
+  options: WebhookIngressOptions = UNCONFIGURED,
+): void {
   app.addHook('onRequest', guardWebhookPaths);
 
+  const keysByApp: Readonly<Record<WebhookApp, readonly string[]>> = {
+    review: signingKeys(options.secrets.review),
+    planner: signingKeys(options.secrets.planner),
+  };
+
+  const limits = options.rateLimit ?? WEBHOOK_RATE_LIMIT;
+
   void app.register(async (scope) => {
+    // `global: false` attaches no limiter to any route. Only the POST route below uses it.
+    await scope.register(rateLimit, { global: false });
+    const admissionLimit = scope.rateLimit({
+      max: limits.max,
+      timeWindow: limits.timeWindowMs,
+      cache: limits.cacheEntries,
+      keyGenerator: webhookClientKey,
+      errorResponseBuilder: rateLimitedError,
+    });
+
     scope.removeAllContentTypeParsers();
     for (const contentType of ACCEPTED_WEBHOOK_CONTENT_TYPES) {
       scope.addContentTypeParser(
@@ -64,15 +141,85 @@ export function registerWebhookIngress(app: FastifyInstance): void {
       method: 'POST',
       url: WEBHOOK_URL,
       bodyLimit: MAX_WEBHOOK_PAYLOAD_BYTES,
-      onRequest: [admitWebhookRequest],
+      // Order matters: the limiter runs first, so a limited client is refused before the
+      // body is read, hashed or admitted. Then the cheap admission checks run.
+      onRequest: [admissionLimit, admitWebhookRequest],
+      preHandler: [
+        async (request: FastifyRequest<WebhookParams>, reply: FastifyReply) =>
+          verifyWebhookRequest(request, reply, keysByApp),
+      ],
       handler: async (_request, reply) => {
-        return reply.code(503).send({
-          error: 'webhook_unavailable',
-          message: 'Webhook acceptance is not available yet',
-        });
+        return sendUnavailable(reply);
       },
     });
   });
+}
+
+function sendUnavailable(reply: FastifyReply): FastifyReply {
+  return reply.code(503).send({
+    error: 'webhook_unavailable',
+    message: 'Webhook acceptance is not available yet',
+  });
+}
+
+/**
+ * The limiter key: app name and the normalized client address. The app is part of the key so
+ * a flood against one app does not spend the other app's budget. An unknown app name shares
+ * one bucket. The key lives only in process memory and is never returned.
+ */
+function webhookClientKey(request: FastifyRequest): string {
+  const app = (request.params as { app?: unknown }).app;
+  const label = typeof app === 'string' && isWebhookApp(app) ? app : 'unknown-app';
+  return `${label}|${normalizeIP(request.ip, 64)}`;
+}
+
+/** The error the limiter throws. The status is mapped to a fixed body by `sendIngressError`. */
+function rateLimitedError(): Error {
+  return Object.assign(new Error('Webhook rate limit exceeded'), {
+    statusCode: RATE_LIMITED_STATUS,
+  });
+}
+
+/** Current first, then previous, and only when the current secret exists. */
+function signingKeys(secrets: WebhookAppSecrets): readonly string[] {
+  if (secrets.current === undefined) {
+    return [];
+  }
+  return secrets.previous === undefined ? [secrets.current] : [secrets.current, secrets.previous];
+}
+
+/**
+ * Verify `X-Hub-Signature-256` over the exact body bytes with the app's own keys.
+ *
+ * An app without a current secret answers 503 without inspecting the signature, so no
+ * other app's key and no default key can make it verifiable. A failed check answers a
+ * fixed 401 that echoes neither the header nor the body, and is logged without either.
+ */
+async function verifyWebhookRequest(
+  request: FastifyRequest<WebhookParams>,
+  reply: FastifyReply,
+  keysByApp: Readonly<Record<WebhookApp, readonly string[]>>,
+): Promise<FastifyReply | undefined> {
+  const app = request.params.app;
+  const keys = isWebhookApp(app) ? keysByApp[app] : [];
+  if (keys.length === 0) {
+    return sendUnavailable(reply);
+  }
+
+  // Admission guarantees a Content-Type, so the buffer parser always runs and leaves a Buffer,
+  // even for an empty body. Anything else fails closed rather than being hashed as bytes.
+  const body: unknown = request.body;
+  const verified =
+    Buffer.isBuffer(body) &&
+    verifyWebhookSignature(keys, body, request.headers[SIGNATURE_256_HEADER]);
+  if (!verified) {
+    request.log.warn({ statusCode: 401 }, 'webhook signature rejected');
+    return reply.code(401).send({
+      error: 'invalid_signature',
+      message: 'Webhook signature is missing or invalid',
+    });
+  }
+  return undefined;
 }
 
 /**
@@ -198,6 +345,13 @@ function sendIngressError(
 
   request.log.warn({ code: details.code, statusCode }, 'webhook request rejected');
 
+  if (statusCode === RATE_LIMITED_STATUS) {
+    // Refused before the body was read, so the unread body makes this a closing response.
+    return reply.code(429).header('connection', 'close').send({
+      error: 'rate_limited',
+      message: 'Too many webhook requests',
+    });
+  }
   if (statusCode === 413) {
     return reply.code(413).send({
       error: 'payload_too_large',

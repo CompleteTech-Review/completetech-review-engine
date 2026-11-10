@@ -2,25 +2,30 @@
 
 <!-- ctr-key: CTR-E04-F01-T01 -->
 
-GitHub App deliveries for each app arrive at `POST /github/webhooks/{app}`. This scaffold
-owns only the routing and the bounded raw request transport. It does not accept a
-delivery. Known app routes answer `503` until signature verification
-([CTR-E04-F01-T02](https://github.com/CompleteTech-Review/completetech-review-engine/issues/291))
-and durable acceptance
+GitHub App deliveries for each app arrive at `POST /github/webhooks/{app}`. This layer owns
+the routing, the bounded raw request transport, and the `X-Hub-Signature-256` check. The check
+is described in [webhook-signatures.md](webhook-signatures.md) (CTR-E04-F01-T02, issue
+[#291](https://github.com/CompleteTech-Review/completetech-review-engine/issues/291)).
+It does not accept a delivery. A request with a valid signature still answers `503` until
+durable acceptance
 ([CTR-E04-F01-T03](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292))
-are installed. The code lives in `apps/api/src/webhook-ingress.ts`.
+is installed. The code lives in `apps/api/src/webhook-ingress.ts` and
+`apps/api/src/webhook-signature.ts`.
 
 ## Routes
 
-| Request                                                              | Response                                                                   |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `POST /github/webhooks/review`                                       | `503` `webhook_unavailable` for a valid request. Never a success response. |
-| `POST /github/webhooks/planner`                                      | `503` `webhook_unavailable` for a valid request. Never a success response. |
-| `POST` on any other path under `/github/webhooks/`                   | `404` `not_found`, `Unknown webhook app`. The body is not read.            |
-| Any method other than `POST` on a known app                          | `405` with `Allow: POST`. The body is not read.                            |
-| Any method on an unknown or near-miss path under `/github/webhooks/` | `404` `not_found`, `Unknown webhook app`. The body is not read.            |
+| Request                                                               | Response                                                                                                                                                                                |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /github/webhooks/{review,planner}` from a client over its limit | `429` `rate_limited`, answered before the body is read. Limit: 60 a minute per app and client.                                                                                          |
+| `POST /github/webhooks/review`                                        | `503` `webhook_unavailable` with no current review secret, or with a valid signature. `401` `invalid_signature` for a missing, malformed or wrong signature. Never a success response.  |
+| `POST /github/webhooks/planner`                                       | `503` `webhook_unavailable` with no current planner secret, or with a valid signature. `401` `invalid_signature` for a missing, malformed or wrong signature. Never a success response. |
+| `POST` on any other path under `/github/webhooks/`                    | `404` `not_found`, `Unknown webhook app`. The body is not read.                                                                                                                         |
+| Any method other than `POST` on a known app                           | `405` with `Allow: POST`. The body is not read.                                                                                                                                         |
+| Any method on an unknown or near-miss path under `/github/webhooks/`  | `404` `not_found`, `Unknown webhook app`. The body is not read.                                                                                                                         |
 
-Rejections on this path send `Connection: close`, because the body is left unread.
+The `404`, `405`, `415` and `429` rejections, and the `413` limit, send `Connection: close`,
+because the body is left unread. The `401` and `503` responses are sent after the body is
+read and keep the connection open.
 
 The app identifiers are the fixed values `review` and `planner`. They are matched exactly
 against the raw path segment, with no query string. `Review`, `review2`, `%72eview`,
@@ -69,13 +74,15 @@ Admission runs in `onRequest` on the POST route, before Fastify reads the body. 
 The two accepted content types use a Fastify parser with `parseAs: 'buffer'`. The body is
 kept as the exact bytes received. It is not JSON-parsed, decoded or re-serialized. The
 parsers are scoped to the webhook plugin, so the default JSON parser is removed there.
-Bodies that are not valid JSON or UTF-8 are not rejected at this layer. Signature
-verification in CTR-E04-F01-T02 will consume these bytes.
+Bodies that are not valid JSON or UTF-8 are not rejected at this layer. The signature check
+verifies these same bytes, unchanged, in `preHandler`; see
+[webhook-signatures.md](webhook-signatures.md).
 
 ## Responses and logs
 
 - Webhook-scoped error responses use fixed messages. They do not echo the request body, a header value
-  (including `X-Hub-Signature-256`), or the requested URL.
+  (including `X-Hub-Signature-256`), a digest, a secret, or the requested URL. The `401` body is
+  the fixed `invalid_signature` message.
 - Request logs carry Fastify's standard request fields (method, URL, remote address). Fastify's
   request serializer records no headers, so no header value is logged. The rejection path
   logs only the error code and status. The request URL is logged as Fastify logs it, so a
@@ -89,15 +96,23 @@ verification in CTR-E04-F01-T02 will consume these bytes.
 - Parser-level client errors log only a fixed classification, never the error or raw packet.
 - `buildApp` accepts an optional `logStream` sink. It only receives log lines.
 
-## Not in this scaffold
+## Signature gate
 
-- No signature check, no persistence, no queue, no delivery processing, no vendor or GitHub
-  call, and no credentials or secrets.
-- No injection point for a success handler. A known route cannot report success until
-  CTR-E04-F01-T02 and CTR-E04-F01-T03 replace the handler.
+Signature verification runs in `preHandler`, after the body is read within its ceiling.
+A missing, malformed, duplicated or wrong `X-Hub-Signature-256` answers `401`. A route with no
+current secret answers `503`. The rules, secrets, rotation, and tests are in
+[webhook-signatures.md](webhook-signatures.md).
+
+## Not yet in this layer
+
+- No persistence, no queue, no delivery processing, no success acknowledgement, no vendor or
+  GitHub call, and no new permission.
+- No success response. A valid signature still answers `503`. A known route cannot report
+  success until CTR-E04-F01-T03 replaces the handler.
 
 ## Verification
 
+Signature checks are covered in [webhook-signatures.md](webhook-signatures.md#verification).
 `apps/api/test/webhook-ingress.test.ts` covers:
 
 - both known apps return `503` and never success; empty bodies and query strings on a known POST return `503`;
@@ -125,12 +140,22 @@ fail the matching test.
 
 ## Risks and rollback
 
-- Risk: a known route buffers up to 25 MB per request before it answers `503`, so concurrent
-  large requests use memory. Mitigation for now is the ceiling. A per-IP concurrency limit or
-  an earlier rejection is a follow-up.
+- Risk: a known route buffers up to 25 MB per request before it answers `503`, `401` or
+  `429`, so concurrent large requests use memory. The per-client rate limit (60 POSTs a minute
+  per app and client, checked before the body is read) bounds requests per client within one
+  process. It does not bound total volume, a distributed source, or concurrency. GitHub's
+  deliveries and redeliveries share published sender addresses, so the per-address limit can
+  refuse legitimate traffic with `429`; see [webhook-signatures.md](webhook-signatures.md#rate-limit).
+  The 25 MB ceiling is still the per-request cap. Request deadlines and concurrency limits are
+  tracked by [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292),
+  whose success path requires sizing this limit against expected peak first.
 - Risk: Fastify currently sets the request timeout to zero; slow admitted bodies have no
-  configured application deadline. Early
-  rejects (404, 405, 415) send \`Connection: close\`, so their sockets close after the
-  response instead of waiting for the client to finish an unread body.
-- Rollback: revert the additive route registration in `apps/api/src/app.ts` and the module
+  configured application deadline. Early rejects (404, 405, 415, 429) send `Connection: close`,
+  so their sockets close after the response instead of waiting for the client to finish an
+  unread body.
+- Rollback: revert the signature gate and its wiring (`apps/api/src/webhook-signature.ts`, the
+  `preHandler` in `webhook-ingress.ts`, the secret mapping in `apps/api/src/app.ts`, and the
+  secret keys in `packages/config/src/index.ts`), the rate limiter in `webhook-ingress.ts`, and
+  the `@fastify/rate-limit` dependency in `apps/api/package.json` and `pnpm-lock.yaml`, along
+  with the additive route registration in `apps/api/src/app.ts` and the module
   `webhook-ingress.ts`. No data is persisted and no external system is touched.
