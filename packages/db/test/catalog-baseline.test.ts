@@ -20,6 +20,7 @@ it('rejects missing, altered and stale baseline files', () => {
     writeFileSync(file, original);
     expect(() => checkBaseline(original, file)).not.toThrow();
     expect(() => checkBaseline(original.replace('original', 'changed'), file)).toThrow('differs');
+    expect(() => checkBaseline(original + ' ', file)).toThrow('differs');
     writeFileSync(file, original.replace('original', 'stale'));
     expect(() => checkBaseline(original, file)).toThrow('differs');
   } finally {

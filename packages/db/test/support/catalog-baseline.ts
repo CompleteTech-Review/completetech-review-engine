@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { Pool } from 'pg';
+import { format } from 'prettier';
 import { discoverMigrations } from '../../src/migrations.js';
 import { withMigrationFixture } from './migration-fixture.js';
 
@@ -10,8 +11,7 @@ const baseline = fileURLToPath(new URL('../fixtures/migration-catalog-pg16.json'
 
 export function checkBaseline(actual: string, filename: string): void {
   const expected = readFileSync(filename, 'utf8');
-  if (JSON.stringify(JSON.parse(actual)) !== JSON.stringify(JSON.parse(expected)))
-    throw new Error(`migration catalog differs from ${filename}`);
+  if (actual !== expected) throw new Error(`migration catalog differs from ${filename}`);
 }
 
 export async function captureBaseline(pool: Pool, directory = source): Promise<string> {
@@ -34,7 +34,10 @@ export async function captureBaseline(pool: Pool, directory = source): Promise<s
       ...record,
       definition: JSON.parse(definition) as unknown,
     }));
-    return `${JSON.stringify({ postgresMajor: major, migrations, catalog }, null, 2)}\n`;
+    return format(JSON.stringify({ postgresMajor: major, migrations, catalog }, null, 2), {
+      parser: 'json',
+      printWidth: 100,
+    });
   });
 }
 
