@@ -72,10 +72,15 @@ the banner reads. It calls Next's own env loader (`@next/env`) on the app direct
   hides a lower one that is invalid, as it does for Next.
 - An invalid value in any of those files stops startup the same way an invalid process
   environment value does, before the port is bound.
-- The container runs the same loader on the same directory (`/app/apps/web`), so a
-  `.env*` file there has the same effect. The image contains none: `.dockerignore`
-  excludes `.env` and `.env.*`. The deployment definition or `docker run --env-file`
-  sets the mode.
+- The container (standalone `server.js`) always resolves production-mode files. Its
+  `server.js` sets `NODE_ENV=production` after the preload, so the guard loads
+  `.env.production.local`, `.env.local`, `.env.production` and `.env` in `/app/apps/web`,
+  whatever `NODE_ENV` the container was started with. A `NODE_ENV=test` container still
+  refuses an invalid `.env.production` or `.env.local`, and it ignores `.env.test`, which
+  it never reads. Local `next start` keeps the `NODE_ENV` it runs with, so under
+  `NODE_ENV=test` it reads the test files instead. The image contains no `.env*` files:
+  `.dockerignore` excludes `.env` and `.env.*`. The deployment definition or
+  `docker run --env-file` sets the mode.
 - The loader runs in an isolated instance, and `process.env` is restored to exactly what
   the process started with. Next's own loader therefore runs later with the environment
   its CLI gives it, so the dev server keeps the values the CLI sets (`NODE_ENV`,
@@ -97,7 +102,8 @@ the checkout. The tests cover invalid values in each file (exit before listening
 precedence, the mode split between dev and production, every valid process-env mode,
 and the banner per mode. They also cover the Next worker markers set from outside on
 `start`, `dev` and the container, and check that the dev server's child keeps `NODE_ENV`
-and `NEXT_RUNTIME` when `NODE_ENV` is unset. They also check that the checkout's own
+and `NEXT_RUNTIME` when `NODE_ENV` is unset. They also cover the container's production
+file mode under `NODE_ENV=test`, and the local `start` control with `NODE_ENV=test`. They also check that the checkout's own
 `.env*` files are unchanged.
 
 ## Failure behaviour

@@ -39,6 +39,11 @@ const requireFromNext = createRequire(import.meta.resolve('next/package.json'));
 // is started without a subcommand and runs in production mode.
 const dev = process.argv[2] === 'dev';
 
+// The standalone server.js sets NODE_ENV=production after this preload, so the files it
+// loads are the production ones whatever NODE_ENV the container was started with. The Next
+// CLI keeps the NODE_ENV it runs with, so the CLI path is left as it is.
+const isNextCli = /[\\/]next[\\/]dist[\\/]bin[\\/]next$/.test(process.argv[1] ?? '');
+
 const isNextChild =
   (process.env['NEXT_PRIVATE_WORKER'] === '1' || process.env['IS_NEXT_WORKER'] === 'true') &&
   typeof process.send === 'function';
@@ -88,6 +93,9 @@ function restoreProcessEnv(before) {
 function billingModeFromAppEnvFiles() {
   const before = { ...process.env };
   try {
+    if (!isNextCli) {
+      process.env['NODE_ENV'] = 'production';
+    }
     const { loadEnvConfig } = loadIsolatedNextEnv();
     loadEnvConfig(appDir, dev, envLog, false);
     return process.env['BILLING_MODE'];

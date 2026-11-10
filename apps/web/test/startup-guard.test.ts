@@ -717,6 +717,74 @@ describe('externally set Next worker markers (start and container)', () => {
   );
 });
 
+// The standalone server.js sets NODE_ENV=production after the preload, so the container reads
+// the production env files whatever NODE_ENV it was started with. Local `next start` keeps the
+// NODE_ENV it runs with. Both behaviours are pinned here.
+describe('NODE_ENV selects the env files each entrypoint reads', () => {
+  const containerEnv = (nodeEnv: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv =>
+    runEnv({ NODE_ENV: nodeEnv, PORT: '0', HOSTNAME: '127.0.0.1', ...extra });
+
+  it.each([{ file: '.env.production' }, { file: '.env.local' }])(
+    'container refuses an invalid $file when started with NODE_ENV=test',
+    async ({ file }) => {
+      setEnvFiles(runtimeApp, { [file]: `BILLING_MODE=${REJECTED}\n` });
+      const port = await freePort();
+      const running = launch(dockerCmd(dockerfile), {
+        cwd: path.dirname(path.dirname(runtimeApp)),
+        env: containerEnv('test', { PORT: String(port) }),
+      });
+      await expectRefusedBeforeListening(running, port, [REJECTED]);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it(
+    'container serves when an invalid .env.test is present, because the container never reads it',
+    async () => {
+      setEnvFiles(runtimeApp, { '.env.test': `BILLING_MODE=${REJECTED}\n` });
+      const port = await freePort();
+      const running = launch(dockerCmd(dockerfile), {
+        cwd: path.dirname(path.dirname(runtimeApp)),
+        env: containerEnv('test', { PORT: String(port) }),
+      });
+      await expectServing(running, port, true);
+      expect(running.output()).not.toContain(REJECTED);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it(
+    'local start under NODE_ENV=test still refuses an invalid .env.test',
+    async () => {
+      setEnvFiles(appFixture, { '.env.test': `BILLING_MODE=${REJECTED}\n` });
+      const port = await freePort();
+      const command = loopbackScript(packageScript('start'), port);
+      const running = launch(['sh', '-c', command], {
+        cwd: appFixture,
+        env: runEnv({ NODE_ENV: 'test' }),
+      });
+      await expectRefusedBeforeListening(running, port, [REJECTED]);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it(
+    'local start under NODE_ENV=test ignores an invalid .env.production',
+    async () => {
+      setEnvFiles(appFixture, { '.env.production': `BILLING_MODE=${REJECTED}\n` });
+      const port = await freePort();
+      const command = loopbackScript(packageScript('start'), port);
+      const running = launch(['sh', '-c', command], {
+        cwd: appFixture,
+        env: runEnv({ NODE_ENV: 'test' }),
+      });
+      await expectServing(running, port, true);
+      expect(running.output()).not.toContain(REJECTED);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+});
+
 // Dev runs last: `next dev` writes into the fixture's .next and would replace the
 // production build that the cases above serve from.
 describe('local dev script', () => {
