@@ -1,13 +1,13 @@
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { SIGNATURE_256_HEADER, verifyWebhookSignature } from './webhook-signature.js';
 
 /**
- * Bounded raw transport for GitHub App webhook deliveries.
+ * Bounded raw transport and signature verification for GitHub App webhook deliveries.
  *
- * This module only admits and bounds requests. It never verifies signatures,
- * persists, enqueues or acknowledges a delivery. Known app routes therefore
- * answer 503 until signature verification (CTR-E04-F01-T02) and durable
- * acceptance (CTR-E04-F01-T03) are installed. Do not add a success response or
- * any side effect here; the next tasks replace the handler.
+ * This module admits, bounds and verifies requests. It never persists, enqueues or
+ * acknowledges a delivery. A valid signature still answers 503 until durable
+ * acceptance (CTR-E04-F01-T03) is installed. Do not add a success response or any
+ * side effect here; that task replaces the handler.
  */
 
 /** Fixed app identifiers. Any other `:app` value is rejected with 404. */
@@ -34,17 +34,51 @@ interface WebhookParams {
 }
 
 /**
+ * Webhook secrets for one app. Both values are used byte-for-byte. `previous` is honoured
+ * only while `current` is set; with no `current`, the route stays unavailable.
+ */
+export interface WebhookAppSecrets {
+  readonly current: string | undefined;
+  readonly previous: string | undefined;
+}
+
+export interface WebhookIngressOptions {
+  readonly secrets: Readonly<Record<WebhookApp, WebhookAppSecrets>>;
+}
+
+const NO_SECRETS: WebhookAppSecrets = { current: undefined, previous: undefined };
+
+/** Default for callers that register the routes without configuration: every route is unavailable. */
+const UNCONFIGURED: WebhookIngressOptions = {
+  secrets: { review: NO_SECRETS, planner: NO_SECRETS },
+};
+
+const EMPTY_BODY = Buffer.alloc(0);
+
+/**
  * Register the webhook ingress on the root instance.
  *
  * A root `onRequest` guard covers every method and every path under
  * `/github/webhooks/`, including methods Fastify has no route for (TRACE, SEARCH,
  * PROPFIND) and near-miss paths. It answers with fixed bodies and never reads the
  * request body. Content-type parsers are scoped to this plugin, so the default
- * JSON parser never reads these bodies. Each accepted body reaches the handler as
- * the exact bytes received, in `request.body`, as a Buffer.
+ * JSON parser never reads these bodies. Each accepted body reaches the verifier and
+ * the handler as the exact bytes received, in `request.body`, as a Buffer.
+ *
+ * Verification runs in `preHandler`, after the body is read. Without a configured
+ * current secret, the route answers 503. With one, a missing, malformed or wrong
+ * signature answers 401, and a valid signature reaches the 503 handler.
  */
-export function registerWebhookIngress(app: FastifyInstance): void {
+export function registerWebhookIngress(
+  app: FastifyInstance,
+  options: WebhookIngressOptions = UNCONFIGURED,
+): void {
   app.addHook('onRequest', guardWebhookPaths);
+
+  const keysByApp: Readonly<Record<WebhookApp, readonly string[]>> = {
+    review: signingKeys(options.secrets.review),
+    planner: signingKeys(options.secrets.planner),
+  };
 
   void app.register(async (scope) => {
     scope.removeAllContentTypeParsers();
@@ -65,14 +99,65 @@ export function registerWebhookIngress(app: FastifyInstance): void {
       url: WEBHOOK_URL,
       bodyLimit: MAX_WEBHOOK_PAYLOAD_BYTES,
       onRequest: [admitWebhookRequest],
+      preHandler: [
+        async (request: FastifyRequest<WebhookParams>, reply: FastifyReply) =>
+          verifyWebhookRequest(request, reply, keysByApp),
+      ],
       handler: async (_request, reply) => {
-        return reply.code(503).send({
-          error: 'webhook_unavailable',
-          message: 'Webhook acceptance is not available yet',
-        });
+        return sendUnavailable(reply);
       },
     });
   });
+}
+
+function sendUnavailable(reply: FastifyReply): FastifyReply {
+  return reply.code(503).send({
+    error: 'webhook_unavailable',
+    message: 'Webhook acceptance is not available yet',
+  });
+}
+
+/** Current first, then previous, and only when the current secret exists. */
+function signingKeys(secrets: WebhookAppSecrets): readonly string[] {
+  if (secrets.current === undefined) {
+    return [];
+  }
+  return secrets.previous === undefined ? [secrets.current] : [secrets.current, secrets.previous];
+}
+
+/**
+ * Verify `X-Hub-Signature-256` over the exact body bytes with the app's own keys.
+ *
+ * An app without a current secret answers 503 without inspecting the signature, so no
+ * other app's key and no default key can make it verifiable. A failed check answers a
+ * fixed 401 that echoes neither the header nor the body, and is logged without either.
+ */
+async function verifyWebhookRequest(
+  request: FastifyRequest<WebhookParams>,
+  reply: FastifyReply,
+  keysByApp: Readonly<Record<WebhookApp, readonly string[]>>,
+): Promise<FastifyReply | undefined> {
+  const app = request.params.app;
+  const keys = isWebhookApp(app) ? keysByApp[app] : [];
+  if (keys.length === 0) {
+    return sendUnavailable(reply);
+  }
+
+  // Fastify leaves the body undefined when the request carries no body bytes; the
+  // signature of an empty body is then the HMAC of zero bytes.
+  const raw: unknown = request.body;
+  const body: unknown = raw === undefined ? EMPTY_BODY : raw;
+  const verified =
+    Buffer.isBuffer(body) &&
+    verifyWebhookSignature(keys, body, request.headers[SIGNATURE_256_HEADER]);
+  if (!verified) {
+    request.log.warn({ statusCode: 401 }, 'webhook signature rejected');
+    return reply.code(401).send({
+      error: 'invalid_signature',
+      message: 'Webhook signature is missing or invalid',
+    });
+  }
+  return undefined;
 }
 
 /**
