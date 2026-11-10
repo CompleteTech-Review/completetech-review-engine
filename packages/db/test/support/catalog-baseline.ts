@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { Pool } from 'pg';
 import { format } from 'prettier';
 import { discoverMigrations } from '../../src/migrations.js';
 import { withMigrationFixture } from './migration-fixture.js';
@@ -71,13 +70,13 @@ export function checkMigrationInventory(directory: string, filename: string): vo
   }
 }
 
-export async function captureBaseline(pool: Pool, directory = source): Promise<string> {
+export async function captureBaseline(directory = source): Promise<string> {
   const migrations = discoverMigrations(directory).map(({ version, name, checksum }) => ({
     version,
     name,
     checksum,
   }));
-  return withMigrationFixture(pool, directory, async (fixture) => {
+  return withMigrationFixture(directory, async (fixture) => {
     const version = await fixture.pool.query<{ server_version_num: string }>(
       'SHOW server_version_num',
     );
@@ -120,21 +119,14 @@ async function main(): Promise<void> {
   }
   if (mode !== '--print' && mode !== '--check')
     throw new Error('expected --print, --check or --inventory');
-  const connectionString = process.env['DATABASE_URL'];
-  if (!connectionString) throw new Error('DATABASE_URL is required');
-  const pool = new Pool({ connectionString });
-  try {
-    const directory = mode === '--check' && process.argv[3] ? resolve(process.argv[3]) : source;
-    const expected = mode === '--check' && process.argv[4] ? resolve(process.argv[4]) : baseline;
-    if (mode === '--check') checkMigrationInventory(directory, expected);
-    const actual = await captureBaseline(pool, directory);
-    if (mode === '--print') process.stdout.write(actual);
-    else {
-      checkBaseline(actual, expected);
-      process.stdout.write('Migration catalog matches committed baseline.\n');
-    }
-  } finally {
-    await pool.end();
+  const directory = mode === '--check' && process.argv[3] ? resolve(process.argv[3]) : source;
+  const expected = mode === '--check' && process.argv[4] ? resolve(process.argv[4]) : baseline;
+  if (mode === '--check') checkMigrationInventory(directory, expected);
+  const actual = await captureBaseline(directory);
+  if (mode === '--print') process.stdout.write(actual);
+  else {
+    checkBaseline(actual, expected);
+    process.stdout.write('Migration catalog matches committed baseline.\n');
   }
 }
 

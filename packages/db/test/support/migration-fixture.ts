@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
 import { startDisposablePostgres } from './disposable-postgres.js';
+import { assertAtomicSql } from './fixture-sql.js';
 import {
   discoverMigrations,
   MigrationError,
@@ -12,43 +13,52 @@ import {
 // This helper belongs to tests, not the production migration API. Its target is
 // created here and never supplied by the caller. SQL files are trusted test input.
 export async function withMigrationFixture<T>(
-  pool: Pool,
   directory: string,
   use: (fixture: {
     schema: string;
     pool: Pool;
     admin: Pool;
     worker: Pool;
+    operations: Pool;
     up: () => Promise<void>;
     down: (steps?: number) => Promise<void>;
     catalog: () => Promise<string>;
   }) => Promise<T>,
 ): Promise<T> {
-  // The caller's pool is never used to execute migration SQL. Each fixture owns
-  // a separate cluster whose supervisor survives a terminated fixture client.
-  void pool;
+  // Each fixture owns a separate cluster, supervised independently of its client.
   const cluster = await startDisposablePostgres();
-  const { schema, admin, worker } = cluster;
+  const { schema, admin, worker, operations } = cluster;
   const roleState = async () => {
     const result = await admin.query(`SELECT row_to_json(r)::text AS role,
-      (SELECT json_agg(s ORDER BY s.setdatabase) FROM pg_db_role_setting s WHERE s.setrole = r.oid)::text AS settings,
-      (SELECT json_agg(d ORDER BY d.defaclnamespace, d.defaclobjtype) FROM pg_default_acl d WHERE d.defaclrole = r.oid)::text AS defaults,
-      (SELECT json_agg(m ORDER BY m.roleid, m.member) FROM pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid)::text AS memberships
-      FROM pg_authid r WHERE r.rolname = 'ctr'`);
+      shobj_description(r.oid, 'pg_authid') AS role_comment,
+      (SELECT count(*) FROM pg_catalog.pg_largeobject_metadata) AS large_objects,
+      (SELECT json_agg(s ORDER BY s.setdatabase) FROM pg_catalog.pg_db_role_setting s WHERE s.setrole = r.oid)::text AS settings,
+      (SELECT json_agg(d ORDER BY d.defaclnamespace, d.defaclobjtype) FROM pg_catalog.pg_default_acl d WHERE d.defaclrole = r.oid)::text AS defaults,
+      (SELECT json_agg(m ORDER BY m.roleid, m.member) FROM pg_catalog.pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid)::text AS memberships
+      FROM pg_catalog.pg_authid r WHERE r.rolname = 'ctr'`);
     return JSON.stringify(result.rows);
   };
   const initialRoleState = await roleState().catch(async (error: unknown) => {
     await cluster.close();
     throw error;
   });
-  const locked = async <R>(
-    fn: (client: PoolClient, invalidate: () => void) => Promise<R>,
-  ): Promise<R> => {
-    const client = await worker.connect();
+  const rejectLargeObjects = async (client: PoolClient) => {
+    const result = await client.query<{ present: boolean }>(
+      'SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_largeobject_metadata) AS present',
+    );
+    if (result.rows[0]?.present)
+      throw new MigrationError('fixture created unsupported large objects');
+  };
+  const locked = async <R>(fn: (client: PoolClient) => Promise<R>): Promise<R> => {
+    if ((await roleState()) !== initialRoleState)
+      throw new MigrationError('disposable migration role failed isolation preflight');
+    const client = await operations.connect();
     let acquired = false;
     let originalSearchPath: string | undefined;
-    let discard = false;
     try {
+      // A callback may have returned a contaminated pooled connection.
+      // DISCARD also removes temp relations that could shadow pg_catalog.
+      await client.query('DISCARD ALL');
       const identity = await client.query<{ safe: boolean }>(
         `SELECT
         session_user = 'ctr' AND current_user = session_user
@@ -77,9 +87,7 @@ export async function withMigrationFixture<T>(
       let actionError: unknown;
       let actionFailed = false;
       try {
-        result = await fn(client, () => {
-          discard = true;
-        });
+        result = await fn(client);
       } catch (error) {
         actionFailed = true;
         actionError = error;
@@ -99,7 +107,7 @@ export async function withMigrationFixture<T>(
         if (originalSearchPath !== undefined)
           await client.query("SELECT set_config('search_path', $1, false)", [originalSearchPath]);
         if (acquired) await client.query('SELECT pg_advisory_unlock($1::bigint)', [MIGRATION_LOCK]);
-        client.release(discard);
+        client.release(true);
       } catch {
         // Discard a connection whose session could not be reset or unlocked.
         client.release(true);
@@ -115,10 +123,13 @@ export async function withMigrationFixture<T>(
       pool: worker,
       admin,
       worker,
+      operations,
       up: async () =>
-        locked(async (client, invalidate) => {
+        locked(async (client) => {
           // Extensions are database-wide and must already exist outside the fixture.
-          for (const migration of discoverMigrations(directory)) {
+          const migrations = discoverMigrations(directory);
+          for (const migration of migrations) {
+            assertAtomicSql(migration.sql);
             for (const match of migration.sql.matchAll(
               /\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-zA-Z0-9_]+)"?/gi,
             )) {
@@ -136,9 +147,20 @@ export async function withMigrationFixture<T>(
           // its release return the client before this outer lock is released.
           const borrowed = new Proxy(client, {
             get(target, property) {
-              if (property === 'release')
-                return (destroy?: boolean) => {
-                  if (destroy) invalidate();
+              if (property === 'release') return () => {};
+              if (property === 'query')
+                return (...args: unknown[]) => {
+                  const execute = () =>
+                    Reflect.apply(target.query, target, args) as Promise<unknown>;
+                  if (typeof args[0] === 'string' && migrations.some((m) => m.sql === args[0]))
+                    return target
+                      .query('SET LOCAL standard_conforming_strings = on')
+                      .then(async () => {
+                        const result = await execute();
+                        await rejectLargeObjects(target);
+                        return result;
+                      });
+                  return execute();
                 };
               const value: unknown = Reflect.get(target, property, target);
               return typeof value === 'function' ? value.bind(target) : value;
@@ -179,6 +201,7 @@ export async function withMigrationFixture<T>(
               'utf8',
             ),
           }));
+          for (const down of downs) assertAtomicSql(down.sql);
           // Refuse all data-bearing fixtures. Do not rely on estimated row counts.
           const tables = await client.query<{ name: string }>(
             `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -197,7 +220,9 @@ export async function withMigrationFixture<T>(
                 throw new MigrationError(`fixture table ${table.name} contains data`);
             }
             for (const { migration, sql } of downs.reverse().slice(0, steps ?? downs.length)) {
+              await client.query('SET LOCAL standard_conforming_strings = on');
               await client.query(sql);
+              await rejectLargeObjects(client);
               await client.query(`DELETE FROM "${schema}".schema_migrations WHERE version = $1`, [
                 migration.version,
               ]);
@@ -210,6 +235,7 @@ export async function withMigrationFixture<T>(
         }),
       catalog: async () =>
         locked(async (client) => {
+          await client.query(`SET search_path TO pg_catalog, "${schema}", public, pg_temp`);
           const extensions = await client.query(
             'SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE n.nspname = $1',
             [schema],
@@ -489,13 +515,19 @@ export async function finishFixture(
 }
 
 async function cleanupFixture(pool: Pool, schema: string): Promise<void> {
-  const owned = await pool.query<{ name: string }>(
-    'SELECT extname AS name FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE n.nspname = $1',
-    [schema],
-  );
-  const extension = owned.rows[0]?.name;
-  if (extension !== undefined) {
-    throw new MigrationError(`fixture owns extension ${extension}; refusing cleanup`);
+  const client = await pool.connect();
+  try {
+    await client.query("SET lock_timeout = '1s'");
+    const owned = await client.query<{ name: string }>(
+      'SELECT extname AS name FROM pg_catalog.pg_extension e JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace WHERE n.nspname = $1',
+      [schema],
+    );
+    const extension = owned.rows[0]?.name;
+    if (extension !== undefined) {
+      throw new MigrationError(`fixture owns extension ${extension}; refusing cleanup`);
+    }
+    await client.query(`DROP SCHEMA "${schema}" CASCADE`);
+  } finally {
+    client.release(true);
   }
-  await pool.query(`DROP SCHEMA "${schema}" CASCADE`);
 }

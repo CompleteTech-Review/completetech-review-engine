@@ -4,27 +4,26 @@ import { copyFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { checkBaseline } from './support/catalog-baseline.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
 
-const connectionString = process.env['DATABASE_URL'];
+const fixtureTestsEnabled = Boolean(
+  process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS'],
+);
 const command = fileURLToPath(new URL('./support/catalog-baseline.ts', import.meta.url));
 const source = fileURLToPath(new URL('../migrations/', import.meta.url));
 const committed = fileURLToPath(new URL('./fixtures/migration-catalog-pg16.json', import.meta.url));
 
-it('requires a database URL for the actual CI check', () => {
-  const env = { ...process.env };
-  delete env['DATABASE_URL'];
-  const result = spawnSync(process.execPath, ['--import', 'tsx', command, '--check'], {
-    env,
-    encoding: 'utf8',
-  });
-  expect(result.status).not.toBe(0);
-  expect(result.error).toBeUndefined();
-  expect(result.stderr).toContain('DATABASE_URL is required');
-});
+function fixtureMajor(): number {
+  const bin =
+    process.env['CTR_TEST_PG_BINDIR'] ??
+    execFileSync('pg_config', ['--bindir'], { encoding: 'utf8' }).trim();
+  const output = execFileSync(join(bin, 'postgres'), ['--version'], { encoding: 'utf8' });
+  const major = /PostgreSQL\)?\s+(\d+)/.exec(output)?.[1];
+  if (!major) throw new Error('cannot determine fixture PostgreSQL major');
+  return Number(major);
+}
 
 it('rejects missing, altered and stale baseline files', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-baseline-check-'));
@@ -60,56 +59,44 @@ it('rejects missing, altered and stale baseline files', () => {
   }
 });
 
-describe.skipIf(!connectionString)('catalog baseline command', () => {
+describe.skipIf(!fixtureTestsEnabled)('catalog baseline command', () => {
   it('runs the actual CI check, or rejects the wrong PostgreSQL major', async () => {
-    const pool = new Pool({ connectionString });
-    try {
-      const version = await pool.query<{ server_version_num: string }>('SHOW server_version_num');
-      const result = spawnSync(process.execPath, ['--import', 'tsx', command, '--check'], {
-        encoding: 'utf8',
-      });
-      if (
-        Number(version.rows[0]?.server_version_num) >= 160000 &&
-        Number(version.rows[0]?.server_version_num) < 170000
-      ) {
-        expect(result.status).toBe(0);
-        expect(result.stdout).toContain('Migration catalog matches committed baseline');
-      } else {
-        expect(result.status).not.toBe(0);
-        expect(result.stderr).toContain('catalog baseline requires PostgreSQL 16');
-      }
-    } finally {
-      await pool.end();
+    const major = fixtureMajor();
+    const env = { ...process.env };
+    delete env['DATABASE_URL'];
+    const result = spawnSync(process.execPath, ['--import', 'tsx', command, '--check'], {
+      encoding: 'utf8',
+      env,
+    });
+    if (major === 16) {
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('Migration catalog matches committed baseline');
+    } else {
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('catalog baseline requires PostgreSQL 16');
     }
   });
 
   it('rejects an altered committed artifact through the actual CI command', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-baseline-altered-'));
     const altered = join(directory, 'altered.json');
     try {
       writeFileSync(altered, `${readFileSync(committed, 'utf8')} `);
-      const version = await pool.query<{ server_version_num: string }>('SHOW server_version_num');
+      const major = fixtureMajor();
       const result = spawnSync(
         process.execPath,
         ['--import', 'tsx', command, '--check', source, altered],
         { encoding: 'utf8' },
       );
       expect(result.status).not.toBe(0);
-      if (
-        Number(version.rows[0]?.server_version_num) >= 160000 &&
-        Number(version.rows[0]?.server_version_num) < 170000
-      )
-        expect(result.stderr).toContain('migration catalog differs');
+      if (major === 16) expect(result.stderr).toContain('migration catalog differs');
       else expect(result.stderr).toContain('catalog baseline requires PostgreSQL 16');
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('rejects missing and stale files before applying changed migration SQL', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-baseline-cli-'));
     const copy = join(directory, 'migrations');
     const baseline = join(directory, 'baseline.json');
@@ -117,12 +104,14 @@ describe.skipIf(!connectionString)('catalog baseline command', () => {
     const invoke = () =>
       spawnSync(process.execPath, ['--import', 'tsx', command, '--check', copy, baseline], {
         encoding: 'utf8',
+        env: { ...process.env, CTR_TEST_PG_BINDIR: join(directory, 'missing-binaries') },
       });
     try {
       cpSync(source, copy, { recursive: true });
       const missing = invoke();
       expect(missing.status).not.toBe(0);
       expect(missing.stderr).toContain('ENOENT');
+      expect(missing.stderr).toContain(baseline);
       copyFileSync(committed, baseline);
       const migration = join(copy, '0020_role_model.sql');
       writeFileSync(migration, `${readFileSync(migration, 'utf8')}\nCREATE SCHEMA "${escaped}";\n`);
@@ -136,22 +125,17 @@ describe.skipIf(!connectionString)('catalog baseline command', () => {
       const stale = invoke();
       expect(stale.status).not.toBe(0);
       expect(stale.stderr).toContain('migration inventory');
-      const found = await pool.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [escaped]);
-      expect(found.rowCount).toBe(0);
     } finally {
-      await pool.query(`DROP SCHEMA IF EXISTS "${escaped}"`);
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('rejects unsupported objects through the actual CI command', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-baseline-unsupported-'));
     const copy = join(directory, 'migrations');
     const baseline = join(directory, 'baseline.json');
     try {
-      const version = await pool.query<{ server_version_num: string }>('SHOW server_version_num');
+      const major = fixtureMajor();
       cpSync(source, copy, { recursive: true });
       const migration = join(copy, '0020_role_model.sql');
       const sql = `${readFileSync(migration, 'utf8')}\nCREATE DOMAIN unsupported_review_probe AS integer;\n`;
@@ -169,20 +153,46 @@ describe.skipIf(!connectionString)('catalog baseline command', () => {
         { encoding: 'utf8' },
       );
       expect(result.status).not.toBe(0);
-      if (
-        Number(version.rows[0]?.server_version_num) >= 160000 &&
-        Number(version.rows[0]?.server_version_num) < 170000
-      )
-        expect(result.stderr).toContain('unsupported fixture catalog objects');
+      if (major === 16) expect(result.stderr).toContain('unsupported fixture catalog objects');
       else expect(result.stderr).toContain('catalog baseline requires PostgreSQL 16');
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
+    }
+  });
+
+  it('rejects a large object through the actual baseline command', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-baseline-large-object-'));
+    const copy = join(directory, 'migrations');
+    const baseline = join(directory, 'baseline.json');
+    try {
+      cpSync(source, copy, { recursive: true });
+      const migration = join(copy, '0020_role_model.sql');
+      const sql = `${readFileSync(migration, 'utf8')}\nSELECT lo_create(0);\n`;
+      writeFileSync(migration, sql);
+      const expected = JSON.parse(readFileSync(committed, 'utf8')) as {
+        migrations: { name: string; checksum: string }[];
+      };
+      const entry = expected.migrations.find((item) => item.name === '0020_role_model.sql');
+      if (!entry) throw new Error('expected migration missing');
+      entry.checksum = createHash('sha256').update(sql).digest('hex');
+      writeFileSync(baseline, JSON.stringify(expected));
+      const result = spawnSync(
+        process.execPath,
+        ['--import', 'tsx', command, '--check', copy, baseline],
+        { encoding: 'utf8' },
+      );
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(
+        fixtureMajor() === 16
+          ? 'unsupported large objects'
+          : 'catalog baseline requires PostgreSQL 16',
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 
   it('succeeds on clean state and exits nonzero for actual database drift', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-baseline-drift-'));
     const expected = join(directory, 'expected.json');
     const actual = join(directory, 'actual.json');
@@ -193,7 +203,7 @@ describe.skipIf(!connectionString)('catalog baseline command', () => {
         stdio: 'pipe',
       });
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await fixture.up();
         const clean = await fixture.catalog();
@@ -209,7 +219,6 @@ describe.skipIf(!connectionString)('catalog baseline command', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 });

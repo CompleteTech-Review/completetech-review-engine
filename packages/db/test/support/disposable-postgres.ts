@@ -2,12 +2,25 @@ import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Pool, type PoolConfig } from 'pg';
 
-type Startup = { admin: PoolConfig; worker: PoolConfig; schema: string } | { error: string };
+type Startup =
+  | {
+      admin: PoolConfig;
+      worker: PoolConfig;
+      schema: string;
+      supervisorPid: number;
+      watchdogPid: number;
+      serverPid: number;
+    }
+  | { error: string };
 
 export interface DisposablePostgres {
   admin: Pool;
   worker: Pool;
+  operations: Pool;
   schema: string;
+  supervisorPid: number;
+  watchdogPid: number;
+  serverPid: number;
   close(): Promise<void>;
 }
 
@@ -37,11 +50,12 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     await exited;
     throw new Error(startup.error);
   }
-  const admin = new Pool(startup.admin);
+  const admin = new Pool({ ...startup.admin, connectionTimeoutMillis: 1000 });
   const worker = new Pool(startup.worker);
+  const operations = new Pool(startup.worker);
   let closing = false;
   let connectionFailed = false;
-  for (const pool of [admin, worker]) {
+  for (const pool of [admin, worker, operations]) {
     pool.on('error', () => {
       if (!closing) connectionFailed = true;
     });
@@ -54,10 +68,14 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   return {
     admin,
     worker,
+    operations,
     schema: startup.schema,
+    supervisorPid: startup.supervisorPid,
+    watchdogPid: startup.watchdogPid,
+    serverPid: startup.serverPid,
     close: async () => {
       closing = true;
-      const drained = Promise.allSettled([admin.end(), worker.end()]);
+      const drained = Promise.allSettled([admin.end(), worker.end(), operations.end()]);
       if (child.exitCode !== null || child.signalCode !== null || !child.connected)
         throw new Error('disposable PostgreSQL supervisor exited early');
       const exited = new Promise<void>((resolve, reject) => {

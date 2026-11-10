@@ -1,24 +1,21 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { withMigrationFixture } from './support/migration-fixture.js';
 
-const connectionString = process.env['DATABASE_URL'];
-if (process.env['DB_TESTS_REQUIRED'] && !connectionString) {
-  throw new Error('DB_TESTS_REQUIRED requires DATABASE_URL');
-}
+const fixtureTestsEnabled = Boolean(
+  process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS'],
+);
 
-describe.skipIf(!connectionString)('disposable migration fixture', () => {
+describe.skipIf(!fixtureTestsEnabled)('disposable migration fixture', () => {
   it('round trips the catalog and refuses data, pending migrations and checksum drift', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
     const write = (name: string, sql: string) => writeFileSync(join(directory, name), sql);
     write('0001_item.sql', 'CREATE TABLE item (id integer PRIMARY KEY);');
     write('0001_item.down.sql', 'DROP TABLE item;');
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await Promise.all([fixture.up(), fixture.up()]);
         const original = await fixture.catalog();
@@ -55,19 +52,17 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('rolls back all down statements atomically when one fails', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
     writeFileSync(join(directory, '0001_a.sql'), 'CREATE TABLE a (id integer);');
     writeFileSync(join(directory, '0001_a.down.sql'), 'SELECT missing_function();');
     writeFileSync(join(directory, '0002_b.sql'), 'CREATE TABLE b (id integer);');
     writeFileSync(join(directory, '0002_b.down.sql'), 'DROP TABLE b;');
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         await fixture.up();
         const before = await fixture.catalog();
         await expect(fixture.down()).rejects.toThrow();
@@ -76,18 +71,16 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
   it('restores the shared pool search path after successful and failed forward migrations', async () => {
-    const pool = new Pool({ connectionString, max: 1 });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
     const file = join(directory, '0001_a.sql');
     writeFileSync(file, 'CREATE TABLE a (id integer);');
     try {
-      const before = (await pool.query('SHOW search_path')).rows[0];
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
+        const before = (await pool.query('SHOW search_path')).rows[0];
         await fixture.up();
         expect((await pool.query('SHOW search_path')).rows[0]).toEqual(before);
         writeFileSync(join(directory, '0002_bad.sql'), 'SELECT missing_function();');
@@ -98,12 +91,10 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('detects changes to individual catalog object kinds and an imperfect inverse', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
     const write = (name: string, sql: string) => writeFileSync(join(directory, name), sql);
     write(
@@ -123,7 +114,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       'DROP VIEW item_view; DROP SEQUENCE item_seq; DROP TABLE item; DROP FUNCTION touch_item(); DROP TYPE pair;',
     );
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await fixture.up();
         const baseline = await fixture.catalog();
@@ -241,12 +232,10 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('tracks column order, identity, generated expressions, collations and constraint validation', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-column-catalog-'));
     writeFileSync(
       join(directory, '0001_columns.sql'),
@@ -268,7 +257,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       'DROP TABLE attributes; DROP TABLE parent; DROP TABLE ordered; DROP TABLE generated_flag; DROP TABLE dimensions;',
     );
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await fixture.up();
         const baseline = await fixture.catalog();
@@ -336,17 +325,15 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('refuses unsupported fixture-owned types and aggregates', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-unsupported-catalog-'));
     writeFileSync(join(directory, '0001_item.sql'), 'CREATE TABLE item (id integer);');
     writeFileSync(join(directory, '0001_item.down.sql'), 'DROP TABLE item;');
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await fixture.up();
         const baseline = await fixture.catalog();
@@ -422,12 +409,10 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('detects an inverse that leaves expression-index statistics changed', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-index-inverse-'));
     writeFileSync(
       join(directory, '0001_item.sql'),
@@ -435,7 +420,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
     );
     writeFileSync(join(directory, '0001_item.down.sql'), 'DROP TABLE item;');
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await fixture.up();
         const previous = await fixture.catalog();
@@ -462,12 +447,10 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('handles trigger WHEN expressions using NEW and OLD', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-trigger-when-'));
     writeFileSync(
       join(directory, '0001_item.sql'),
@@ -481,7 +464,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       'DROP TABLE item; DROP FUNCTION keep_item();',
     );
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await fixture.up();
         const baseline = await fixture.catalog();
@@ -505,12 +488,10 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('rejects a literal normalization sentinel in function search_path', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-path-collision-'));
     writeFileSync(
       join(directory, '0001_item.sql'),
@@ -521,7 +502,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       'DROP FUNCTION count_item(); DROP TABLE item;',
     );
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await fixture.up();
         const client = await pool.connect();
@@ -553,12 +534,10 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('refuses typed tables and explicit extension dependencies', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-catalog-dependencies-'));
     writeFileSync(
       join(directory, '0001_item.sql'),
@@ -569,7 +548,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       'DROP FUNCTION test_dependency(); DROP TABLE item; DROP FUNCTION test_trigger(); DROP TYPE pair;',
     );
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await fixture.up();
         const baseline = await fixture.catalog();
@@ -595,69 +574,62 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
-  it('refuses history metadata changes even though history rows are excluded', async () => {
-    const pool = new Pool({ connectionString });
+  it.each([
+    'GRANT SELECT ON schema_migrations TO PUBLIC',
+    'REVOKE USAGE ON TYPE schema_migrations FROM PUBLIC',
+    'ALTER TABLE schema_migrations ADD COLUMN extra text',
+    'ALTER TABLE schema_migrations ALTER COLUMN name TYPE text COLLATE "C"',
+    'CREATE INDEX history_extra ON schema_migrations (name)',
+    'ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY',
+  ])('refuses history metadata change: %s', async (statement) => {
     const directory = mkdtempSync(join(tmpdir(), 'ctr-history-metadata-'));
     writeFileSync(join(directory, '0001_item.sql'), 'CREATE TABLE item (id integer);');
     writeFileSync(join(directory, '0001_item.down.sql'), 'DROP TABLE item;');
     try {
-      for (const statement of [
-        'GRANT SELECT ON schema_migrations TO PUBLIC',
-        'REVOKE USAGE ON TYPE schema_migrations FROM PUBLIC',
-        'ALTER TABLE schema_migrations ADD COLUMN extra text',
-        'ALTER TABLE schema_migrations ALTER COLUMN name TYPE text COLLATE "C"',
-        'CREATE INDEX history_extra ON schema_migrations (name)',
-        'ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY',
-      ]) {
-        await withMigrationFixture(pool, directory, async (fixture) => {
-          const pool = fixture.pool;
-          await fixture.up();
-          const baseline = await fixture.catalog();
-          const client = await pool.connect();
-          try {
-            await client.query(`SET search_path TO "${fixture.schema}", pg_catalog`);
-            await client.query(statement);
-            await expect(fixture.catalog()).rejects.toThrow(
-              'fixture migration history metadata differs',
-            );
-            if (statement.startsWith('CREATE INDEX')) {
-              await client.query('DROP INDEX history_extra');
-              expect(await fixture.catalog()).toEqual(baseline);
-            }
-            if (statement.endsWith('ENABLE ROW LEVEL SECURITY')) {
-              await client.query('ALTER TABLE schema_migrations DISABLE ROW LEVEL SECURITY');
-              expect(await fixture.catalog()).toEqual(baseline);
-            }
-          } finally {
-            await client.query('RESET search_path');
-            client.release();
+      await withMigrationFixture(directory, async (fixture) => {
+        await fixture.up();
+        const baseline = await fixture.catalog();
+        const client = await fixture.pool.connect();
+        try {
+          await client.query(`SET search_path TO "${fixture.schema}", pg_catalog`);
+          await client.query(statement);
+          await expect(fixture.catalog()).rejects.toThrow(
+            'fixture migration history metadata differs',
+          );
+          if (statement.startsWith('CREATE INDEX')) {
+            await client.query('DROP INDEX history_extra');
+            expect(await fixture.catalog()).toEqual(baseline);
           }
-        });
-      }
+          if (statement.endsWith('ENABLE ROW LEVEL SECURITY')) {
+            await client.query('ALTER TABLE schema_migrations DISABLE ROW LEVEL SECURITY');
+            expect(await fixture.catalog()).toEqual(baseline);
+          }
+        } finally {
+          await client.query('RESET search_path');
+          client.release();
+        }
+      });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('serializes down and catalog with the forward runner lock', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
     writeFileSync(join(directory, '0001_a.sql'), 'CREATE TABLE a (id integer);');
     writeFileSync(join(directory, '0001_a.down.sql'), 'DROP TABLE a;');
     try {
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await fixture.up();
         const blocker = await pool.connect();
         await blocker.query('SELECT pg_advisory_lock($1::bigint)', [8_675_309]);
         const nextPid = () =>
           new Promise<number>((resolve) => {
-            pool.once('acquire', (client) => resolve(client.processID));
+            fixture.operations.once('acquire', (client) => resolve(client.processID));
           });
         const downPid = nextPid();
         const work = fixture.down();
@@ -687,33 +659,34 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
   it('preserves a preinstalled extension and refuses an absent extension', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
     const file = join(directory, '0001_extension.sql');
     writeFileSync(file, 'CREATE EXTENSION IF NOT EXISTS plpgsql; CREATE TABLE item (id integer);');
     writeFileSync(join(directory, '0001_extension.down.sql'), 'DROP TABLE item;');
     try {
-      const original = await pool.query(
-        "SELECT oid, extnamespace FROM pg_extension WHERE extname = 'plpgsql'",
-      );
-      expect(original.rows).toHaveLength(1);
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
+        const original = await fixture.admin.query(
+          "SELECT oid, extnamespace FROM pg_extension WHERE extname = 'btree_gist'",
+        );
+        expect(original.rows).toHaveLength(1);
         await fixture.up();
         const baseline = await fixture.catalog();
         await fixture.down();
         await fixture.up();
         expect(await fixture.catalog()).toEqual(baseline);
+        expect(
+          (
+            await fixture.admin.query(
+              "SELECT oid, extnamespace FROM pg_extension WHERE extname = 'btree_gist'",
+            )
+          ).rows,
+        ).toEqual(original.rows);
       });
-      expect(
-        (await pool.query("SELECT oid, extnamespace FROM pg_extension WHERE extname = 'plpgsql'"))
-          .rows,
-      ).toEqual(original.rows);
       writeFileSync(file, 'CREATE EXTENSION IF NOT EXISTS ctr_nonexistent_fixture_extension;');
-      await withMigrationFixture(pool, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         const pool = fixture.pool;
         await expect(fixture.up()).rejects.toThrow(
           'extension ctr_nonexistent_fixture_extension must already exist in public or pg_catalog',
@@ -735,17 +708,15 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('refuses a fixture-owned extension before disposing its owned cluster', async () => {
-    const pool = new Pool({ connectionString, max: 1 });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
     writeFileSync(join(directory, '0001_extension.sql'), 'CREATE EXTENSION IF NOT EXISTS hstore;');
     try {
       await expect(
-        withMigrationFixture(pool, directory, async (fixture) => {
+        withMigrationFixture(directory, async (fixture) => {
           const pool = fixture.pool;
           const schema = fixture.schema;
           await fixture.admin.query(`CREATE EXTENSION hstore WITH SCHEMA "${schema}"`);
@@ -766,19 +737,17 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       ).rejects.toThrow('fixture owns extension hstore; refusing cleanup');
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 
   it('does not resolve a missing down target in another generated schema', async () => {
-    const pool = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
     writeFileSync(join(directory, '0001_a.sql'), 'CREATE TABLE fixture_item (id integer);');
     writeFileSync(join(directory, '0001_a.down.sql'), 'DROP TABLE foreign_item;');
     try {
-      await withMigrationFixture(pool, directory, async (other) => {
+      await withMigrationFixture(directory, async (other) => {
         await other.pool.query(`CREATE TABLE "${other.schema}".foreign_item (id integer)`);
-        await withMigrationFixture(pool, directory, async (fixture) => {
+        await withMigrationFixture(directory, async (fixture) => {
           const pool = fixture.pool;
           await fixture.up();
           await expect(fixture.down()).rejects.toThrow(/foreign_item/);
@@ -797,18 +766,16 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
   it('preserves a custom caller path and enforces down transaction settings', async () => {
-    const pool = new Pool({ connectionString, max: 1 });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-migration-fixture-'));
     const up = join(directory, '0001_a.sql');
     const down = join(directory, '0001_a.down.sql');
     writeFileSync(up, 'CREATE TABLE item (id integer);');
     writeFileSync(down, 'SELECT missing_function();');
     try {
-      await withMigrationFixture(pool, directory, async (caller) => {
+      await withMigrationFixture(directory, async (caller) => {
         await caller.pool.query(`SET search_path TO "${caller.schema}", public`);
         const before = (await caller.pool.query('SHOW search_path')).rows[0];
         const check = async () => {
@@ -817,7 +784,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
             caller.schema,
           );
         };
-        await withMigrationFixture(pool, directory, async (fixture) => {
+        await withMigrationFixture(directory, async (fixture) => {
           await fixture.up();
           await check();
           await fixture.catalog();
@@ -838,7 +805,6 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       });
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      await pool.end();
     }
   });
 });

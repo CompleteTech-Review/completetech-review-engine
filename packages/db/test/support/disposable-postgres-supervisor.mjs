@@ -1,110 +1,102 @@
-import { spawn, execFile } from 'node:child_process';
+import { fork } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, mkdir, rm, writeFile, unlink } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
 import process from 'node:process';
-import { clearTimeout, setTimeout } from 'node:timers';
-import { promisify } from 'node:util';
+import { setTimeout } from 'node:timers';
 import pg from 'pg';
 
-// This process owns this entire cluster. The IPC channel is its lease: an
-// unexpected controller exit closes the channel and triggers fast shutdown.
-const execute = promisify(execFile);
-const root = await mkdtemp(join(tmpdir(), 'ctrpg-'));
-const data = join(root, 'data');
-const socket = join(root, 'socket');
-const passwordFile = join(root, 'password');
-const adminPassword = randomBytes(32).toString('hex');
+const watchdog = fork(
+  fileURLToPath(new URL('./disposable-postgres-watchdog.mjs', import.meta.url)),
+  [],
+  { execArgv: [], stdio: ['ignore', 'ignore', 'pipe', 'ipc'] },
+);
 const workerPassword = randomBytes(32).toString('hex');
 const schema = `ctr_fixture_${randomBytes(16).toString('hex')}`;
-let server;
 let pool;
 let closing = false;
 let initializing = true;
 let stopRequested = false;
-
+let ownedRoot;
+let serverPid;
+async function recoverKilledWatchdog() {
+  if (!ownedRoot || !serverPid) return;
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    let command;
+    try {
+      command = await readFile(`/proc/${serverPid}/cmdline`, 'utf8');
+    } catch {
+      break;
+    }
+    if (!command.includes(`\0${join(ownedRoot, 'data')}\0`)) break;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  let command = '';
+  try {
+    command = await readFile(`/proc/${serverPid}/cmdline`, 'utf8');
+  } catch {
+    // A missing process is already stopped.
+  }
+  if (command.includes(`\0${join(ownedRoot, 'data')}\0`))
+    throw new Error('owned postmaster did not stop after watchdog termination');
+  await rm(ownedRoot, { recursive: true, force: true });
+}
 async function shutdown() {
   if (closing) return;
   closing = true;
   if (pool) await pool.end().catch(() => {});
-  if (server?.pid && server.exitCode === null && server.signalCode === null) {
-    server.kill('SIGINT'); // Fast shutdown terminates clients and rolls back their transactions.
-    await new Promise((resolve) => {
-      const timer = setTimeout(() => server.kill('SIGKILL'), 10000);
-      server.once('exit', () => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
+  if (watchdog.exitCode === null && watchdog.signalCode === null) {
+    const exited = new Promise((resolve) => watchdog.once('exit', resolve));
+    if (watchdog.connected) watchdog.disconnect();
+    await exited;
   }
-  await rm(root, { recursive: true, force: true });
+  if (watchdog.signalCode) await recoverKilledWatchdog();
   if (process.connected) process.disconnect();
 }
-
-function requestStop() {
+function stop() {
   stopRequested = true;
   if (!initializing) void shutdown();
 }
-process.on('disconnect', requestStop);
-process.on('SIGTERM', requestStop);
-process.on('SIGINT', requestStop);
-process.on('uncaughtException', (error) => {
-  process.stderr.write(`supervisor exception: ${error.name} ${error.code ?? ''}\n`);
-  process.exitCode = 1;
-  void shutdown();
-});
-
+process.on('disconnect', stop);
+process.on('SIGTERM', stop);
+process.on('SIGINT', stop);
 try {
-  const bin =
-    process.env.CTR_TEST_PG_BINDIR || (await execute('pg_config', ['--bindir'])).stdout.trim();
-  if (!bin.startsWith('/')) throw new Error('PostgreSQL binary directory must be absolute');
-  await mkdir(socket, { mode: 0o700 });
-  await writeFile(passwordFile, `${adminPassword}\n`, { mode: 0o600 });
-  await execute(
-    join(bin, 'initdb'),
-    [
-      '-D',
-      data,
-      '-U',
-      'ctr_admin',
-      '--pwfile',
-      passwordFile,
-      '--auth-local=scram-sha-256',
-      '--auth-host=scram-sha-256',
-      '--no-sync',
-    ],
-    { timeout: 30000 },
-  );
-  await unlink(passwordFile);
-  if (stopRequested) throw new Error('fixture controller disconnected');
-  server = spawn(
-    join(bin, 'postgres'),
-    ['-D', data, '-k', socket, '-c', 'listen_addresses=', '-c', 'unix_socket_permissions=0700'],
-    { stdio: 'ignore' },
-  );
-  server.on('error', () => {
-    process.exitCode = 1;
-    requestStop();
+  const startup = await new Promise((resolve, reject) => {
+    watchdog.once('message', (message) =>
+      message.error ? reject(new Error(message.error)) : resolve(message),
+    );
+    watchdog.once('error', reject);
+    watchdog.once('exit', (code) => reject(new Error(`PostgreSQL watchdog exited (${code})`)));
   });
-  server.on('exit', () => {
+  const { serverPid: pid, ...admin } = startup;
+  const root = dirname(admin.host);
+  if (
+    dirname(root) !== tmpdir() ||
+    !/^ctrpg-[A-Za-z0-9]+$/.test(root.slice(dirname(root).length + 1))
+  )
+    throw new Error('invalid owned PostgreSQL root');
+  ownedRoot = root;
+  serverPid = pid;
+  watchdog.on('exit', () => {
     if (!closing) {
       process.exitCode = 1;
-      requestStop();
+      stop();
     }
   });
-  const admin = { host: socket, database: 'postgres', user: 'ctr_admin', password: adminPassword };
+  if (stopRequested || !process.connected) throw new Error('fixture controller disconnected');
   pool = new pg.Pool(admin);
-  pool.on('error', (error) => {
+  pool.on('error', () => {
     if (!closing) {
-      process.stderr.write(`supervisor database error: ${error.name} ${error.code ?? ''}\n`);
       process.exitCode = 1;
-      void shutdown();
+      stop();
     }
   });
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
-    if (stopRequested || server.exitCode !== null)
+    if (stopRequested || watchdog.exitCode !== null)
       throw new Error('disposable PostgreSQL exited during startup');
     try {
       await pool.query('SELECT 1');
@@ -115,14 +107,20 @@ try {
     }
   }
   if (!ready) throw new Error('disposable PostgreSQL did not start');
-  // Password and schema are generated here using a restricted alphabet.
   await pool.query(`CREATE ROLE ctr LOGIN PASSWORD '${workerPassword}'`);
   await pool.query('REVOKE CREATE ON DATABASE postgres FROM PUBLIC');
   await pool.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
   await pool.query('CREATE EXTENSION btree_gist WITH SCHEMA public');
   await pool.query(`CREATE SCHEMA "${schema}" AUTHORIZATION ctr`);
   if (!process.connected || stopRequested) throw new Error('fixture controller disconnected');
-  process.send({ admin, worker: { ...admin, user: 'ctr', password: workerPassword }, schema });
+  process.send({
+    admin,
+    worker: { ...admin, user: 'ctr', password: workerPassword },
+    schema,
+    supervisorPid: process.pid,
+    watchdogPid: watchdog.pid,
+    serverPid,
+  });
   initializing = false;
   if (stopRequested) await shutdown();
 } catch (error) {

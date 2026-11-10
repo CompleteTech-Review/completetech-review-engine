@@ -118,14 +118,19 @@ as for any other migration. A later foreign key follows the same flow, with the
 ## Disposable rollback fixtures
 
 The test-only helper in `test/support/migration-fixture.ts` starts an owned disposable
-PostgreSQL cluster for each fixture and creates a randomly named schema. A supervising
-process owns the cluster and stops it on fixture completion or controller disconnect.
+PostgreSQL cluster for each fixture and creates a randomly named schema. A watchdog
+directly owns the postmaster and stops it on fixture completion or supervisor death.
+On Linux, `setpriv` supplies a parent-death signal for the postmaster if the watchdog
+is killed after startup; the supervisor then removes its exact owned cluster directory.
 Migrations use a separately authenticated restricted role with no database or public
 schema creation privilege, role membership, or elevated role attributes. Preflight
 refuses reachable privileged security-definer routines, and role settings and default
 privileges are checked after operations. The cluster, including any role state left by
 a terminated client, is discarded as a unit. This is a database isolation boundary,
 not an operating-system sandbox for arbitrary SQL or an interface for customer data.
+Fixture SQL refuses explicit transaction-control statements before execution, and
+database-wide large objects are detected as unsupported state. Fresh operation sessions,
+UTF-8/C locale and UTC timezone keep catalog capture independent of previous SQL.
 It checks the complete migration history and matching
 up checksums, requires every corresponding `.down.sql` file, and refuses rollback
 when fixture tables contain data. It serializes with the forward runner and executes
@@ -161,11 +166,13 @@ unsupported object, or catalog mismatch fails the job. This gate checks a dispos
 fixture at build time; it does not monitor deployed databases. Production remains
 forward-only: repair deployed schemas with a new migration.
 
-Install PostgreSQL server binaries and extension files locally. Set `CTR_TEST_PG_BINDIR`
+Install PostgreSQL server binaries, extension files and Linux `setpriv` locally. Set `CTR_TEST_PG_BINDIR`
 to their absolute binary directory if `pg_config --bindir` does not identify the
 intended version. The database job installs PostgreSQL 16 binaries explicitly; missing
 binaries fail configured fixture tests. The fixture provisions `btree_gist` in its own
 cluster before migrations and never drops it separately.
+Set `CTR_FIXTURE_TESTS=1` to run the fixture suites locally without a caller database;
+`DB_TESTS_REQUIRED=1` also enables them and fails if their binaries are unavailable.
 
 To update the baseline intentionally, use PostgreSQL 16 binaries. After reviewing the
 migration and its inverse, generate a candidate explicitly, format it, inspect the diff
@@ -175,14 +182,13 @@ in CI. The Ubuntu 24.04 database job installs PostgreSQL 16 from its package rep
 baseline was generated with PostgreSQL 16.15. A minor version update may change
 PostgreSQL deparsing and fail the exact comparison. Review the new server version,
 independent dump and baseline diff before intentionally regenerating; never rebless
-only to silence a failure. Set `DISPOSABLE_DATABASE_URL` to a disposable integration
-database before running these commands. The CLI retains its `DATABASE_URL` requirement;
-fixture migration SQL runs only in the supervised cluster, not at that URL.
+only to silence a failure. The catalog command creates its own supervised cluster and
+does not use `DATABASE_URL`:
 
 ```bash
-DATABASE_URL="$DISPOSABLE_DATABASE_URL" pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --print > packages/db/test/fixtures/migration-catalog-pg16.json
+pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --print > packages/db/test/fixtures/migration-catalog-pg16.json
 pnpm exec prettier --write packages/db/test/fixtures/migration-catalog-pg16.json
-DATABASE_URL="$DISPOSABLE_DATABASE_URL" pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
+pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
 ```
 
 `runMigrations` restores the connection's incoming search path on success or failure;

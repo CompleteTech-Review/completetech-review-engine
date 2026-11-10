@@ -4,20 +4,20 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { withMigrationFixture } from './support/migration-fixture.js';
 import { startDisposablePostgres } from './support/disposable-postgres.js';
 
-const connectionString = process.env['DATABASE_URL'];
-if (process.env['DB_TESTS_REQUIRED'] && !connectionString)
-  throw new Error('DB_TESTS_REQUIRED requires DATABASE_URL');
+const fixtureTestsEnabled = Boolean(
+  process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS'],
+);
 
-describe.skipIf(!connectionString)('disposable migration isolation', () => {
+describe.skipIf(!fixtureTestsEnabled)('disposable migration isolation', () => {
   it.each([
     ['public schema', 'CREATE TABLE public.escaped (id integer)'],
     ['another schema', 'CREATE SCHEMA escaped'],
     ['roles', 'CREATE ROLE escaped'],
+    ['role comments', "COMMENT ON ROLE ctr IS 'fixture comment'"],
     [
       'event triggers',
       'CREATE EVENT TRIGGER escaped ON ddl_command_start EXECUTE FUNCTION public.missing()',
@@ -26,12 +26,11 @@ describe.skipIf(!connectionString)('disposable migration isolation', () => {
     ['database settings', 'ALTER DATABASE postgres SET statement_timeout = 100'],
     ['dynamic SQL', "DO $$ BEGIN EXECUTE 'CREATE TABLE public.escaped (id integer)'; END $$"],
   ])('refuses %s outside the fixture', async (_name, sql) => {
-    const caller = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-isolation-migration-'));
     writeFileSync(join(directory, '0001_escape.sql'), sql);
     writeFileSync(join(directory, '0001_escape.down.sql'), 'SELECT 1');
     try {
-      await withMigrationFixture(caller, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         await expect(fixture.up()).rejects.toMatchObject({ cause: { code: '42501' } });
         expect(
           (await fixture.admin.query("SELECT to_regclass('public.escaped') AS object")).rows[0]
@@ -43,7 +42,6 @@ describe.skipIf(!connectionString)('disposable migration isolation', () => {
         ).toBe(0);
       });
     } finally {
-      await caller.end();
       rmSync(directory, { recursive: true, force: true });
     }
   });
@@ -53,27 +51,24 @@ describe.skipIf(!connectionString)('disposable migration isolation', () => {
     ['role password', "ALTER ROLE CURRENT_USER PASSWORD 'fixture_only_password'"],
     ['default privileges', 'ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO PUBLIC'],
   ])('rejects changed %s and disposes its cluster', async (_name, sql) => {
-    const caller = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-isolation-state-'));
     writeFileSync(join(directory, '0001_state.sql'), sql);
     writeFileSync(join(directory, '0001_state.down.sql'), 'SELECT 1');
     try {
-      await withMigrationFixture(caller, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         await expect(fixture.up()).rejects.toThrow('disposable migration role state changed');
         await expect(fixture.catalog()).rejects.toThrow('isolation preflight');
       });
     } finally {
-      await caller.end();
       rmSync(directory, { recursive: true, force: true });
     }
   });
 
   it('refuses reachable privileged security definer routines before running SQL', async () => {
-    const caller = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-isolation-definer-'));
     writeFileSync(join(directory, '0001_escape.sql'), 'SELECT public.escape()');
     try {
-      await withMigrationFixture(caller, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         await fixture.admin.query(
           'CREATE FUNCTION public.escape() RETURNS void LANGUAGE sql SECURITY DEFINER AS $$ CREATE TABLE public.escaped (id integer) $$',
         );
@@ -84,17 +79,15 @@ describe.skipIf(!connectionString)('disposable migration isolation', () => {
         ).toBeNull();
       });
     } finally {
-      await caller.end();
       rmSync(directory, { recursive: true, force: true });
     }
   });
 
   it('refuses unexpected privileges on another schema before running SQL', async () => {
-    const caller = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-isolation-grant-'));
     writeFileSync(join(directory, '0001_escape.sql'), 'CREATE TABLE outside.escaped (id integer)');
     try {
-      await withMigrationFixture(caller, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         await fixture.admin.query('CREATE SCHEMA outside; GRANT CREATE ON SCHEMA outside TO ctr');
         await expect(fixture.up()).rejects.toThrow('isolation preflight');
         expect(
@@ -103,13 +96,11 @@ describe.skipIf(!connectionString)('disposable migration isolation', () => {
         ).toBeNull();
       });
     } finally {
-      await caller.end();
       rmSync(directory, { recursive: true, force: true });
     }
   });
 
   it('rejects outside DDL in an inverse and preserves the applied catalog', async () => {
-    const caller = new Pool({ connectionString });
     const directory = mkdtempSync(join(tmpdir(), 'ctr-isolation-down-'));
     writeFileSync(join(directory, '0001_item.sql'), 'CREATE TABLE item (id integer)');
     writeFileSync(
@@ -117,7 +108,7 @@ describe.skipIf(!connectionString)('disposable migration isolation', () => {
       'CREATE TABLE public.escaped (id integer)',
     );
     try {
-      await withMigrationFixture(caller, directory, async (fixture) => {
+      await withMigrationFixture(directory, async (fixture) => {
         await fixture.up();
         const before = await fixture.catalog();
         await expect(fixture.down()).rejects.toThrow();
@@ -128,7 +119,6 @@ describe.skipIf(!connectionString)('disposable migration isolation', () => {
         ).toBeNull();
       });
     } finally {
-      await caller.end();
       rmSync(directory, { recursive: true, force: true });
     }
   });
