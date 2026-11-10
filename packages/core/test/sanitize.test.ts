@@ -59,7 +59,7 @@ describe('published text sanitizer', () => {
 
   it('preserves ordinary code while removing active markup and links', () => {
     const result = sanitizePublishedText(
-      '`for (let i=0;i<n;i++)` Promise<void> matrix[i][j] handlers[type](event) //TODO a//b',
+      '`for (let i=0;i<n;i++)` Promise<void> matrix[i][j] `handlers[type](event)` //TODO a//b',
     );
     for (const part of [
       'i&lt;n',
@@ -97,6 +97,65 @@ describe('published text sanitizer', () => {
     expect(sanitizePublishedText('see [documentation](https://evil.example/docs) now')).toContain(
       'documentation',
     );
+  });
+
+  it('marks nesting loss and removes adjacent relative destinations', () => {
+    const nested = sanitizePublishedText(
+      'Before\n\n' + '> '.repeat(40) + 'Important explanation\n\nAfter',
+    );
+    expect(nested).toContain('content omitted');
+    expect(nested).toContain('After');
+    const link = sanitizePublishedText('See[guide](confidentialroute)');
+    expect(link).toContain('guide');
+    expect(link).toContain('link removed');
+    expect(link).not.toContain('confidentialroute');
+  });
+
+  it('neutralizes dollar math within output bounds', () => {
+    expect(sanitizePublishedText('$x$')).toBe('＄x＄');
+    for (let n = 1; n < 50; n++) {
+      const out = sanitizePublishedText('aa$x$bb', { maxLength: n });
+      expect(out).not.toContain('$');
+      expect(Array.from(out).length).toBeLessThanOrEqual(n);
+    }
+  });
+
+  it('removes GFM email and www destinations despite escaping', () => {
+    for (const value of [
+      'x@_a.b',
+      'x@_123.b',
+      'x@_a.1b',
+      'x+y@_a.b',
+      'www.(evil.example',
+      'www.)evil.example',
+    ]) {
+      const out = sanitizePublishedText(value);
+      expect(out).toContain('link removed');
+      expect(out).not.toMatch(/_a|evil\.example/);
+    }
+  });
+
+  it('preserves explicit removal markers and surrounding evidence', () => {
+    expect(sanitizePublishedText('www.(evil.example')).toContain('link removed');
+    expect(sanitizePublishedText('x@_a.b')).toContain('link removed');
+    expect(sanitizePublishedText('x@_evil.example')).toContain('link removed');
+    expect(sanitizePublishedText('custom://evil.example/path')).not.toContain('evil.example');
+    const fallback = sanitizePublishedText('[label](javascript:evil)');
+    expect(fallback).toBe('label \\[link removed\\]');
+    expect(fallback).toContain('label');
+    expect(fallback).toContain('link removed');
+    expect(fallback).not.toContain('evil');
+    expect(sanitizePublishedText('![label](//evil.example/x)')).toContain('image removed');
+    const html = sanitizePublishedText(
+      '<details>\nVisible first\n<!-- secret comment -->\nVisible second\n</details>',
+    );
+    expect(html).toContain('html removed');
+    expect(html).not.toContain('secret comment');
+    expect(html).toContain('Visible first');
+    expect(html).toContain('Visible second');
+    const list = sanitizePublishedText('1. **First**\n2. Second');
+    expect(list).toContain('1\\. \\*\\*First\\*\\*');
+    expect(list).toContain('2\\. Second');
   });
 
   it('neutralizes mentions', () => {

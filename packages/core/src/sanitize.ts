@@ -304,6 +304,10 @@ function removeMarkup(input: string): string {
   const bounded = oversized ? sliceCodeUnits(input, 4096) : input;
   const tokens = markdown.parse(bounded, {});
   const output: string[] = [];
+  // markdown-it silently drops blocks beyond maxNesting; signal that loss.
+  if (tokens.some((token) => token.nesting === 1 && token.level >= 19)) {
+    output.push('[content omitted]\n');
+  }
   const lists: Array<number | null> = [];
   for (const block of tokens) {
     if (block.type === 'html_block') {
@@ -314,20 +318,10 @@ function removeMarkup(input: string): string {
           .replace(/<img\b[^\n]*/gi, '[html removed]'),
       );
     } else if (block.type === 'inline' && block.children) {
-      let indexedCall: string | undefined;
       for (const token of block.children) {
-        if (token.type === 'link_open') {
-          const href = String(token.attrGet('href') ?? '');
-          indexedCall =
-            /[A-Za-z0-9_]$/.test(output.at(-1) ?? '') && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(href)
-              ? href
-              : undefined;
-          if (indexedCall !== undefined) output.push('[');
-          continue;
-        }
+        if (token.type === 'link_open') continue;
         if (token.type === 'link_close') {
-          output.push(indexedCall === undefined ? ' [link removed]' : `](${indexedCall})`);
-          indexedCall = undefined;
+          output.push(' [link removed]');
           continue;
         }
         if (token.type === 'image') output.push('[image removed]');
@@ -403,11 +397,12 @@ export function sanitizePublishedText(
   text = removeMarkup(text);
   text = text.replace(/\uE000CTRQK\d*\uE001/g, '');
   text = redactCredentials(stripControlCharacters(text));
+  text = text.replace(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, '$1 [link removed]');
   text = text.replace(/(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi, '[link removed]');
   text = text.replace(/www\.[^\s<>]*/gi, '[link removed]');
   text = text.replace(/(?:mailto:|xmpp:|ftp:|data:|javascript:)[^\s<>()]+/gi, '[link removed]');
   if (text.includes('@')) {
-    text = text.replace(/[A-Z0-9._%+-]{1,256}@[_A-Z0-9.-]{1,253}\.[A-Z]{2,}/gi, (value) => {
+    text = text.replace(/[A-Z0-9._%+-]{1,256}@[_A-Z0-9.-]{1,253}\.[A-Z0-9_-]+/gi, (value) => {
       const domain = value.slice(value.lastIndexOf('@') + 1, value.lastIndexOf('.'));
       return /[a-z_]/i.test(domain) ? '[link removed]' : value;
     });
@@ -418,7 +413,8 @@ export function sanitizePublishedText(
   );
   text = text.replace(/#(?=\d)/g, '#\u200B').replace(/\bGH-(?=\d)/gi, 'GH-\u200B');
   text = text.replace(/@(?=[A-Za-z0-9][A-Za-z0-9_-]*)/g, '@\u200B');
-  text = escapeHtml(text);
+  // Fullwidth dollar remains readable but cannot form GitHub math delimiters.
+  text = escapeHtml(text.replace(/\$/g, '＄'));
 
   text = text.replace(/([\\`*_{}[\]()#!|~])/g, '\\$1');
   text = text.replace(/^([ \t]*)([-+])/gm, '$1\\$2');

@@ -653,6 +653,41 @@ describe('publisher dry run', () => {
     expect(payload.check.output.text).toBe(payload.review.body);
   });
 
+  it('marks deep omission and neutralizes math and links on composed surfaces', async () => {
+    for (const maxInlineComments of [0, 1]) {
+      const base = await runMockReview(
+        input({
+          policyLayers: [{ scope: 'request', version: 'x@_a.b', values: { maxInlineComments } }],
+        }),
+        new MaliciousGateway(),
+      );
+      const result = {
+        ...base,
+        findings: base.findings.map((finding) => ({
+          ...finding,
+          title: '> '.repeat(40) + 'Important',
+          body: 'See[guide](confidentialroute) x@_a.1b $$\\href{//evil.example}{x}$$',
+        })),
+      };
+      const payload = renderDryRunPayload(result);
+      const text = [
+        payload.review.body,
+        ...payload.review.comments.map((comment) => comment.body),
+      ].join('\n');
+      expect(payload.review.body).toContain('content omitted');
+      expect(text).toContain('link removed');
+      expect(text).not.toContain('_a.b');
+      expect(text).not.toContain('_a.1b');
+      expect(text).not.toContain('$');
+      expect(payload.check.output.text).toBe(payload.review.body);
+      if (maxInlineComments > 0) {
+        expect(text).not.toContain('confidentialroute');
+        expect(text).toContain('＄＄');
+        expect(text).not.toContain('evil.example');
+      }
+    }
+  });
+
   it('removes untrusted markup from summary-only output', async () => {
     const result = await runMockReview(
       input({

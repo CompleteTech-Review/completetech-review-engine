@@ -39,9 +39,14 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   text bypasses parsing; for markup exceeding 4,096 UTF-16 units, a surrogate-safe
   prefix is parsed and an explicit omission marker is included within the output bound.
   Credential redaction runs before and after parsing, with controls and internal markers
-  stripped again after entity decoding.
+  stripped again after entity decoding. Content that reaches the parser nesting limit
+  receives an omission marker. Parsed prose link destinations are removed even when
+  adjacent to text; use code spans or fences for code that resembles a link.
 - Neutralizes mentions, GitHub issue and commit shorthand, and policy separator text.
 - Escapes remaining Markdown metacharacters, including table pipes and code fences.
+  ASCII dollar signs in untrusted text become fullwidth dollar signs (＄), so GitHub
+  cannot interpret them as inline or display math delimiters. This changes copied text;
+  no trusted HTML is introduced for this purpose.
 - Bounds the result. The publisher uses 500 units for titles/locations and 4,000 for
   finding bodies; the database additionally bounds publication body to 65,535 characters
   and payload to 1 MiB.
