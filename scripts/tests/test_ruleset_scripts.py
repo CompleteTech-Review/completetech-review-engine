@@ -814,6 +814,28 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("globstar next to '/' in branch pattern 'release/**' is not modelled", err)
 
+    # A run of three or more "*" has no modelled meaning. Before this rejection, ***/main was
+    # read as .*[^/]*/main and accepted, so these fail on the prior source as well.
+    def test_branches_ignore_triple_star_prefix_fails_for_star_run_reason(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches-ignore: ['***/main']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("branch pattern '***/main' has 3 consecutive '*' characters", err)
+        self.assertIn("runs of three or more are not supported", err)
+        self.assertNotIn("missing:", err)
+
+    def test_branches_include_mixed_list_with_triple_star_fails_even_when_main_is_listed(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches: [main, '***']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("branch pattern '***' has 3 consecutive '*' characters", err)
+
+    def test_branches_ignore_mixed_list_with_inline_triple_star_fails(self) -> None:
+        self.edit_workflow("ci.yml", "  pull_request:\n  push:", "  pull_request:\n    branches-ignore: ['develop', 'a***b']\n  push:")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("branch pattern 'a***b' has 3 consecutive '*' characters", err)
+
     def test_branch_pattern_regex_models_github_semantics(self) -> None:
         cases = [
             ("main", "main", True),
@@ -858,6 +880,18 @@ class RequiredChecksTests(unittest.TestCase):
             with self.subTest(pattern=pattern):
                 with self.assertRaises(check_required_checks.CheckError):
                     check_required_checks.branch_pattern_regex(pattern)
+
+    def test_branch_pattern_regex_rejects_runs_of_three_or_more_stars(self) -> None:
+        for pattern in ("***", "****", "***main", "main***", "a***b", "***/main", "main/***", "x/***/y"):
+            with self.subTest(pattern=pattern):
+                with self.assertRaisesRegex(check_required_checks.CheckError, r"consecutive '\*' characters; runs of three or more are not supported"):
+                    check_required_checks.branch_pattern_regex(pattern)
+
+    def test_branch_pattern_regex_keeps_single_and_double_star_forms(self) -> None:
+        # Runs of one and two stars keep their meaning; only longer runs are rejected.
+        for pattern, branch, expected in (("*", "main", True), ("**", "a/b", True), ("a**b", "a/x/b", True), ("ma*", "main", True)):
+            with self.subTest(pattern=pattern, branch=branch):
+                self.assertEqual(check_required_checks.branch_pattern_regex(pattern).fullmatch(branch) is not None, expected)
 
     def test_pull_request_filter_problems_accepts_bare_and_main_filters(self) -> None:
         check = check_required_checks.pull_request_filter_problems
