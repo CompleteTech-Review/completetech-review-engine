@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { readServingPage } from './support/serving';
 import {
   launchOwned,
   type OwnedLaunch,
@@ -148,36 +149,27 @@ function freePort(): Promise<number> {
   });
 }
 
-async function waitForResponse(port: number, running: Running): Promise<Response> {
-  const deadline = Date.now() + SPAWN_TIMEOUT_MS;
-  for (;;) {
-    if (running.child.exitCode !== null) {
-      // Secrets are redacted: the fake values must never reach a failure message either.
-      const tail = redactSecrets(running.output()).slice(-1_500);
-      throw new Error(
-        `process exited with code ${running.child.exitCode} before it responded:\n${tail}`,
-      );
-    }
-    try {
-      return await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2_000) });
-    } catch (error) {
-      if (Date.now() > deadline) {
-        throw error;
-      }
-      await sleep(250);
-    }
-  }
-}
-
 function redactSecrets(text: string): string {
   return FAKE_SECRETS.reduce((clean, secret) => clean.split(secret).join('[redacted]'), text);
 }
 
 /** A valid mode: the process serves the home page, and the banner appears only for disabled. */
 async function expectServing(running: Running, port: number, banner: boolean): Promise<void> {
-  const response = await waitForResponse(port, running);
-  const body = await response.text();
-  expect(response.status).toBe(200);
+  // The body is read inside each attempt, so a stalled body is retried within the same deadline.
+  const page = await readServingPage(`http://127.0.0.1:${port}/`, {
+    deadlineAt: Date.now() + SPAWN_TIMEOUT_MS,
+    beforeAttempt: () => {
+      if (running.child.exitCode !== null) {
+        // Secrets are redacted: the fake values must never reach a failure message either.
+        const tail = redactSecrets(running.output()).slice(-1_500);
+        throw new Error(
+          `process exited with code ${running.child.exitCode} before it responded:\n${tail}`,
+        );
+      }
+    },
+  });
+  const body = page.body;
+  expect(page.status).toBe(200);
   expect(body).toContain('Reviews that show their evidence.');
   expect(body.includes('aria-label="Test mode"')).toBe(banner);
   for (const secret of FAKE_SECRETS) {
