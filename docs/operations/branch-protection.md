@@ -154,10 +154,10 @@ Required criteria:
     The bot pull request [#1037](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1037)
     (`app/dependabot`) was observed `CLEAN` on its original base `2666367c…`, as recorded in
     [comment 6756362099](https://github.com/CompleteTech-Review/completetech-review-engine/issues/914#issuecomment-6756362099).
-    Its head `22636d583dfb7557c2db272988bcb52c0ca72997` reports success for the required checks
-    (Lint, typecheck, test, build; Analyze TypeScript; Workflow lint; Ruleset guard; Database
-    migrations) with no approving review. It is `BEHIND` only because `main` has advanced, and
-    strict policy requires it to be updated before merging.
+    Its head `22636d583dfb7557c2db272988bcb52c0ca72997` reports success for the four required
+    checks (Lint, typecheck, test, build; Analyze TypeScript; Workflow lint; Database migrations)
+    and for the non-required `Ruleset guard`, with no approving review. It is `BEHIND` only
+    because `main` has advanced, and strict policy requires it to be updated before merging.
 - **Image verification and digest recording** (#1034, merged at `2666367c551b0742a0c3c2e55f162788c512f490`):
   the publish job pins verification to its signer workflow, source ref, source commit, issuer and
   predicate, and requires gh 2.102.0 or later. Record-digest reads its values from the environment,
