@@ -95,17 +95,17 @@ function run() {
     }
   >();
   for (const file of input.files) {
-    if (!/\.(?:[cm]?[jt]s|[jt]sx)$/.test(file.path)) continue;
+    if (!/\.(?:[cm]?[jt]s|[jt]sx)$/i.test(file.path)) continue;
     const sf = ts.createSourceFile(
       file.path,
       file.content,
       ts.ScriptTarget.Latest,
       true,
-      /\.tsx$/.test(file.path)
+      /\.tsx$/i.test(file.path)
         ? ts.ScriptKind.TSX
-        : /\.jsx$/.test(file.path)
+        : /\.jsx$/i.test(file.path)
           ? ts.ScriptKind.JSX
-          : /\.[cm]?ts$/.test(file.path)
+          : /\.[cm]?ts$/i.test(file.path)
             ? ts.ScriptKind.TS
             : ts.ScriptKind.JS,
     );
@@ -127,7 +127,7 @@ function run() {
     const scopes = new Map<string, number>();
     let count = 0;
     function visit(node: ts.Node, scope: string[], depth: number) {
-      if (++count > 100000 || depth > 256) fail();
+      if (++count > 100000 || depth > 256) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
       let next = scope;
       if (ts.isClassLike(node)) {
         next = [...scope, node.name ? `class:${node.name.text}` : '<anonymous>'];
@@ -189,7 +189,16 @@ function run() {
       const start = starts[spec.line - 1]!;
       const end = starts[spec.line] ?? index.source.end;
       if (spec.column !== undefined) {
-        if (!Number.isSafeInteger(spec.column) || spec.column < 1 || start + spec.column - 1 >= end)
+        let columnEnd = end;
+        if (columnEnd > start && index.source.text[columnEnd - 1] === '\n') {
+          columnEnd--;
+          if (columnEnd > start && index.source.text[columnEnd - 1] === '\r') columnEnd--;
+        }
+        if (
+          !Number.isSafeInteger(spec.column) ||
+          spec.column < 1 ||
+          start + spec.column - 1 >= columnEnd
+        )
           return fail();
         const offset = start + spec.column - 1;
         candidates = candidates

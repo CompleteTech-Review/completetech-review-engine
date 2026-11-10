@@ -57,7 +57,7 @@ describe('source anchors', () => {
     ]) {
       await expect(
         extractAnchors([{ path, content }], [{ file: path, rule: 'security/no-eval' }], true),
-      ).rejects.toThrow('UNANCHORABLE');
+      ).rejects.toThrow('RESOURCE_LIMIT');
     }
   }, 20000);
   it('detects bare and optional eval, but not parenthesized eval', async () => {
@@ -74,6 +74,31 @@ describe('source anchors', () => {
       expect(Boolean(anchor)).toBe(found);
     }
   });
+  it('rejects 101 files before starting a worker', () => {
+    expect(() =>
+      validateAnchorFiles(
+        Array.from({ length: 101 }, (_, i) => ({ path: `${i}.js`, content: '' })),
+      ),
+    ).toThrow('RESOURCE_LIMIT');
+  });
+  it('selects generic expression statements rather than nested eval calls', async () => {
+    const content = 'foo(eval(1));';
+    const [anchor] = await extractAnchors(
+      [{ path, content }],
+      [{ file: path, rule: 'generic', line: 1, column: 5 }],
+    );
+    expect(JSON.parse(anchor!.anchor)[1]).toContain('expression');
+  });
+  it('excludes LF and CRLF from UTF-16 column ranges', async () => {
+    for (const newline of ['\n', '\r\n']) {
+      const files = [{ path, content: `foo("😀"${newline});` }];
+      const spec = { file: path, rule: 'generic', line: 1 };
+      await expect(extractAnchors(files, [{ ...spec, column: 8 }])).resolves.toHaveLength(1);
+      for (let column = 9; column < 9 + newline.length; column++) {
+        await expect(extractAnchors(files, [{ ...spec, column }])).rejects.toThrow('UNANCHORABLE');
+      }
+    }
+  }, 20000);
   it('preserves an eval anchor when a comment moves the call', async () => {
     const before = [{ path, content: 'export const run = (x: string) => eval(x);\n' }];
     const after = [

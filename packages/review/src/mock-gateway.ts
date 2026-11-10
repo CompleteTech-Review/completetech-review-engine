@@ -45,7 +45,7 @@ export class MockModelGateway implements ReviewModelGateway {
   async complete(request: MockGatewayRequest): Promise<MockGatewayResponse> {
     const findings: Finding[] = [];
     validateAnchorFiles(request.files);
-    const sources = request.files.filter((file) => /\.(?:[cm]?[jt]s|[jt]sx)$/.test(file.path));
+    const sources = request.files.filter((file) => /\.(?:[cm]?[jt]s|[jt]sx)$/i.test(file.path));
     const anchors = await extractAnchors(
       sources,
       sources.map((file) => ({ file: file.path, rule: 'security/no-eval' })),

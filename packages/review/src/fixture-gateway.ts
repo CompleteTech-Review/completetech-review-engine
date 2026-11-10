@@ -108,6 +108,7 @@ export class FixtureReviewGateway implements ReviewModelGateway {
       if (
         !paths.has(spec.file) ||
         !spec.rule ||
+        spec.rule.length > 1024 ||
         (spec.discriminator !== undefined &&
           (!spec.discriminator || spec.discriminator.length > 1024))
       )

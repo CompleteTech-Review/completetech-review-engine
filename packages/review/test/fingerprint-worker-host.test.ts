@@ -3,17 +3,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   worker: undefined as unknown as EventEmitter & { terminate: ReturnType<typeof vi.fn> },
+  workerData: undefined as unknown,
 }));
 vi.mock('node:worker_threads', async () => {
   const { EventEmitter } = await import('node:events');
   return {
     Worker: class extends EventEmitter {
-      terminate = vi.fn(async () => {
+      terminate = vi.fn(() => {
         this.emit('error', new Error('late error'));
-        return 0;
+        return Promise.resolve(0);
       });
-      constructor() {
+      constructor(_entry: URL, options: { workerData: unknown }) {
         super();
+        state.workerData = options.workerData;
         state.worker = this;
       }
     },
@@ -25,6 +27,24 @@ const files = [{ path: 'a.js', content: 'eval(1);' }];
 const specs = [{ file: 'a.js', rule: 'security/no-eval', line: 1 }];
 afterEach(() => vi.useRealTimers());
 describe('worker host protocol', () => {
+  it('sends only bounded identity fields and source fields to the worker', async () => {
+    const file = { ...files[0]!, unused: 'private file data' };
+    const spec = { ...specs[0]!, title: 'private title', body: 'private body' };
+    const promise = extractAnchors([file], [spec]);
+    expect(state.workerData).toEqual({
+      files,
+      specs: [{ ...specs[0], column: undefined, discriminator: undefined }],
+      mock: false,
+    });
+    state.worker.emit('message', { result: [{ line: 1, anchor: 'a', discriminator: 'd' }] });
+    await expect(promise).resolves.toHaveLength(1);
+  });
+  it('absorbs a second synchronous error after the once listener is consumed', async () => {
+    const promise = extractAnchors(files, specs);
+    expect(() => state.worker.emit('error', new Error('first'))).not.toThrow();
+    await expect(promise).rejects.toThrow('RESOURCE_LIMIT');
+    expect(state.worker.terminate).toHaveBeenCalledOnce();
+  });
   it.each([
     ['missing result', {}],
     ['non-array', { result: {} }],

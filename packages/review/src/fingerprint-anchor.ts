@@ -59,9 +59,15 @@ export async function extractAnchors(
   if (
     specs.some(
       (spec) =>
+        !spec ||
         typeof spec.file !== 'string' ||
+        !spec.file ||
+        spec.file.length > 65536 ||
         typeof spec.rule !== 'string' ||
+        !spec.rule ||
         spec.rule.length > 1024 ||
+        (spec.line !== undefined && (!Number.isSafeInteger(spec.line) || spec.line < 1)) ||
+        (spec.column !== undefined && (!Number.isSafeInteger(spec.column) || spec.column < 1)) ||
         (spec.discriminator !== undefined &&
           (typeof spec.discriminator !== 'string' || spec.discriminator.length > 1024)),
     )
@@ -80,7 +86,17 @@ export async function extractAnchors(
       let worker: Worker;
       try {
         worker = new Worker(new URL(entry, import.meta.url), {
-          workerData: { files, specs, mock },
+          workerData: {
+            files: files.map(({ path, content }) => ({ path, content })),
+            specs: specs.map(({ file, rule, line, column, discriminator }) => ({
+              file,
+              rule,
+              line,
+              column,
+              discriminator,
+            })),
+            mock,
+          },
           execArgv: [],
           resourceLimits: { maxOldGenerationSizeMb: 128 },
         });

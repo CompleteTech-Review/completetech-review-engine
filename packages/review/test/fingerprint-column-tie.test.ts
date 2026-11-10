@@ -45,3 +45,30 @@ it('rejects equal-sized overlapping candidates at a column', async () => {
     rmSync(directory, { recursive: true, force: true });
   }
 }, 20000);
+
+it('fails closed when the loaded parser does not match the declared version', async () => {
+  expect(ts.version).toBe('5.9.3');
+  const source = readFileSync(new URL('../src/fingerprint-worker.ts', import.meta.url), 'utf8');
+  const marker = "ts.version !== '5.9.3'";
+  expect(source.split(marker)).toHaveLength(2);
+  const javascript = ts.transpileModule(source.replace(marker, "ts.version !== '0.0.0'"), {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const directory = mkdtempSync(join(dirname(fileURLToPath(import.meta.url)), '../.version-test-'));
+  try {
+    const entry = join(directory, 'worker.mjs');
+    writeFileSync(entry, javascript);
+    const worker = new Worker(entry, { workerData: { files: [], specs: [], mock: false } });
+    try {
+      const message = await new Promise<unknown>((resolve, reject) => {
+        worker.once('message', resolve);
+        worker.once('error', reject);
+      });
+      expect(message).toEqual({ error: 'UNANCHORABLE' });
+    } finally {
+      await worker.terminate();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 20000);
