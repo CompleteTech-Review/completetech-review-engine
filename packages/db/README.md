@@ -154,12 +154,12 @@ To update the baseline intentionally, use a disposable PostgreSQL 16 database wi
 migration and its inverse, generate a candidate explicitly, format it, inspect the diff
 (including owners, privileges and function bodies) and independently compare a
 schema-only `pg_dump` of the migrated fixture. Never update the baseline automatically
-in CI:
+in CI. Set `DISPOSABLE_DATABASE_URL` to that database before running:
 
 ```bash
-DATABASE_URL=<disposable-postgres-16-url> pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --print > packages/db/test/fixtures/migration-catalog-pg16.json
+DATABASE_URL="$DISPOSABLE_DATABASE_URL" pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --print > packages/db/test/fixtures/migration-catalog-pg16.json
 pnpm exec prettier --write packages/db/test/fixtures/migration-catalog-pg16.json
-DATABASE_URL=<disposable-postgres-16-url> pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
+DATABASE_URL="$DISPOSABLE_DATABASE_URL" pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
 ```
 
 `runMigrations` restores the connection's incoming search path on success or failure;
