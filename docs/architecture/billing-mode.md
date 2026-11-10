@@ -40,13 +40,15 @@ rebuild is needed, but a change does need a restart or redeploy:
 
 ## Synthetic fixtures
 
-`pnpm seed` and CI load synthetic paid, free, trial, pending-change and cancelled
-scenarios with disabled-channel billing accounts, subscriptions, entitlements and usage-ledger
-records. The contract, targeting rules and commands are in
-[`packages/db/README.md`](../../packages/db/README.md#billing-fixtures). The fixture
-plan names, limits and balances are test data, not prices or entitlement policy. The
-runtime does not consume these entitlements yet: the review pipeline does not read them,
-so loading the fixtures does not change what a review is allowed to do.
+`pnpm seed` and CI load synthetic paid, free, trial, pending-change (a scheduled downgrade
+to free) and cancelled scenarios with disabled-channel billing accounts, subscriptions,
+entitlements and usage-ledger records. The named states hold at the fixed reference instant
+2026-11-10, so consumers must evaluate as of an instant. The contract, targeting rules,
+ownership and runtime-consumption rules are in
+[`packages/db/README.md`](../../packages/db/README.md#billing-fixtures). The fixture plan
+names, limits and balances are test data, not prices or entitlement policy. The runtime does
+not consume these entitlements yet: the review pipeline does not read them, so loading the
+fixtures does not change what a review is allowed to do.
 
 ## Not covered here
 

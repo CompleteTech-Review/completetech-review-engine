@@ -53,9 +53,11 @@ for _ in $(seq 1 "$RETRIES"); do
 done
 curl -sf http://localhost:8080 >/dev/null
 
-# Migrate and load the synthetic billing fixtures into the local Postgres only. The URL
-# is fixed here rather than read from the environment, so this step cannot reach another
-# database. The loader is the same one CI runs (`pnpm db:fixtures --target ci`).
+# Migrate and load the synthetic billing fixtures. The URL is fixed here, not read from the
+# environment, and the loader accepts only loopback hosts. That guarantees loopback only.
+# It does not prove the listener is the Compose postgres service: the `docker compose up`
+# above binds 5432 for that service, and a conflicting listener makes that step fail first.
+# The loader is the same one CI runs (`pnpm db:fixtures --target ci`).
 LOCAL_DATABASE_URL="postgres://ctr:ctr@localhost:5432/ctr"
 echo "applying migrations and loading billing fixtures (development target)..."
 DATABASE_URL="$LOCAL_DATABASE_URL" pnpm db:migrate

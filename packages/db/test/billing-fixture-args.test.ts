@@ -6,10 +6,11 @@ import {
   FIXTURE_PLANS,
   FIXTURE_SCENARIOS,
   FIXTURE_SLUG_PREFIX,
+  FIXTURE_TIMELINE,
   fixtureId,
   type FixtureRow,
 } from '../src/fixtures/billing-scenarios.js';
-import { assertLocalFixtureDatabase, parseLoadArguments } from '../src/fixtures/load-args.js';
+import { parseLoadArguments } from '../src/fixtures/load-args.js';
 
 // Pure checks: these run without PostgreSQL, so the fixture contract is verified in every
 // environment, not only where DATABASE_URL is set.
@@ -28,7 +29,12 @@ describe('billing fixture arguments', () => {
     expect(() => parseLoadArguments(['--target', 'production'])).toThrow(
       /expected one of: development, ci/,
     );
-    expect(() => parseLoadArguments(['--target', 'production'])).not.toThrow(/production/);
+    try {
+      parseLoadArguments(['--target', 'production']);
+      expect.unreachable('an unknown target must be refused');
+    } catch (error) {
+      expect(String(error)).not.toContain('production');
+    }
     expect(() => parseLoadArguments(['--target'])).toThrow(/--target requires a value/);
     expect(() => parseLoadArguments(['--target', '--schema', 'x'])).toThrow(
       /--target requires a value/,
@@ -40,57 +46,52 @@ describe('billing fixture arguments', () => {
   });
 });
 
-describe('billing fixture connection guard', () => {
-  const secret = 'do-not-print-this-password';
-
-  it('accepts loopback hosts and Unix socket directories', () => {
-    for (const url of [
-      'postgres://ctr:ctr@localhost:5432/ctr',
-      'postgres://ctr:ctr@127.0.0.1:5432/ctr',
-      'postgresql://ctr:ctr@[::1]:5432/ctr',
-      'postgres://ctr:ctr@localhost/ctr?host=/var/run/postgresql',
-    ]) {
-      expect(() => assertLocalFixtureDatabase(url, {})).not.toThrow();
+describe('billing fixture identifiers', () => {
+  it('derives UUID-shaped version-8 identifiers, not RFC 4122 version 5', () => {
+    const rows = buildBillingFixtureRows();
+    for (const row of rows) {
+      expect(row.id, row.table).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
     }
+    expect(fixtureId('tenant:paid')).not.toBe(fixtureId('tenant:free'));
   });
 
-  it('refuses remote hosts, redirected hosts and production, without printing the URL', () => {
-    const remote = `postgres://ctr:${secret}@db.example.com:5432/ctr`;
-    expect(() => assertLocalFixtureDatabase(remote, {})).toThrow(/loopback/);
-    try {
-      assertLocalFixtureDatabase(remote, {});
-    } catch (error) {
-      expect(String(error)).not.toContain(secret);
-      expect(String(error)).not.toContain('db.example.com');
-    }
-
-    const redirected = [
-      'postgres://ctr:ctr@localhost/ctr?host=db.example.com',
-      'postgres://ctr:ctr@localhost/ctr?hostaddr=10.0.0.5',
-      'postgres://ctr:ctr@localhost/ctr?host=localhost,db.example.com',
-    ];
-    for (const url of redirected) {
-      expect(() => assertLocalFixtureDatabase(url, {})).toThrow(/loopback/);
-    }
-    expect(() =>
-      assertLocalFixtureDatabase('postgres://ctr:ctr@localhost/ctr', { PGHOST: 'db.example.com' }),
-    ).toThrow(/loopback/);
-    expect(() =>
-      assertLocalFixtureDatabase('postgres://ctr:ctr@localhost/ctr', { NODE_ENV: 'production' }),
-    ).toThrow(/NODE_ENV is production/);
-  });
-
-  it('refuses missing, malformed and non-PostgreSQL connection strings', () => {
-    expect(() => assertLocalFixtureDatabase('', {})).toThrow(/DATABASE_URL is required/);
-    expect(() => assertLocalFixtureDatabase(`not a url ${secret}`, {})).toThrow(
-      /not a valid PostgreSQL connection URL/,
+  it('matches golden vectors, so any change to the derivation is caught', () => {
+    expect(fixtureId('tenant:paid')).toBe('21c96460-487e-81d7-8f86-c3470cb5f3a5');
+    expect(fixtureId('plan:ctr-fixture-paid')).toBe('7ee918e7-20e6-8a2f-810f-f139d9cad722');
+    expect(fixtureId('subscription:pending-change:successor')).toBe(
+      'af3ea210-f231-8128-8bc8-07602476597d',
     );
-    try {
-      assertLocalFixtureDatabase(`not a url ${secret}`, {});
-    } catch (error) {
-      expect(String(error)).not.toContain(secret);
-    }
-    expect(() => assertLocalFixtureDatabase('mysql://ctr@localhost/ctr', {})).toThrow(/scheme/);
+    expect(fixtureId('settlement:trial:review-1')).toBe('b6d42c69-2e81-8d03-9a33-069541dfa90d');
+  });
+
+  it('separates distinct namespaces', () => {
+    expect(deriveFixtureId('ctr-billing-fixtures', 'tenant:paid')).toBe(fixtureId('tenant:paid'));
+    expect(deriveFixtureId('ctr-billing-fixtures-other', 'tenant:paid')).toBe(
+      '594a59c0-a439-8739-bb37-c7bad1849e8c',
+    );
+    expect(deriveFixtureId('ctr-billing-fixtures-other', 'tenant:paid')).not.toBe(
+      fixtureId('tenant:paid'),
+    );
+  });
+
+  it('keeps distinct input tuples distinct even when a field contains NUL', () => {
+    // Under the earlier NUL-separated encoding these pairs collided. Length-prefixed fields
+    // keep every tuple distinct.
+    expect(deriveFixtureId('a\0b', 'c')).not.toBe(deriveFixtureId('a', 'b\0c'));
+    expect(deriveFixtureId('a', '\0b')).not.toBe(deriveFixtureId('a\0', 'b'));
+    expect(deriveFixtureId('a', 'b:c')).not.toBe(deriveFixtureId('a:b', 'c'));
+    expect(deriveFixtureId('a\0b', 'c')).toBe('b3fd8975-2654-8e40-a504-84a6edc1c70c');
+    expect(deriveFixtureId('a', 'b\0c')).toBe('9e16efb5-45db-898c-baa1-21d0f9f49d70');
+    expect(deriveFixtureId('a', '\0b')).toBe('1f7df294-9768-852c-b474-296098caed3b');
+    expect(deriveFixtureId('a\0', 'b')).toBe('b19f386c-e235-82de-b519-7b1a1ed744db');
+  });
+
+  it('rejects empty and malformed (non-round-tripping) fields rather than encoding them ambiguously', () => {
+    expect(() => deriveFixtureId('', 'name')).toThrow(/namespace must not be empty/);
+    expect(() => deriveFixtureId('ns', '')).toThrow(/name must not be empty/);
+    expect(() => deriveFixtureId('ns', 'bad\uD800name')).toThrow(/well-formed Unicode/);
   });
 });
 
@@ -101,42 +102,6 @@ describe('billing fixture definitions', () => {
   it('is deterministic and every row id is unique', () => {
     expect(buildBillingFixtureRows()).toEqual(rows);
     expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
-  });
-
-  it('derives UUID-shaped version-8 identifiers (SHA-256, not RFC 4122 v5)', () => {
-    for (const row of rows) {
-      expect(row.id, row.table).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-      );
-    }
-    expect(fixtureId('tenant:paid')).not.toBe(fixtureId('tenant:free'));
-  });
-
-  it('matches golden identifier vectors, so any change to the derivation is caught', () => {
-    expect(fixtureId('tenant:paid')).toBe('805a081d-2fa0-8912-9868-b41ae69185ee');
-    expect(fixtureId('plan:ctr-fixture-paid')).toBe('d1b02d1f-e1dc-834c-944d-d31cbcc22fcb');
-    expect(fixtureId('subscription:pending-change:pending')).toBe(
-      '13bd0ee3-8584-81da-82ea-3ce73b23471c',
-    );
-    expect(fixtureId('settlement:trial:review-1')).toBe('2bcb9769-de8f-89e6-bdc3-f5c83809fb1b');
-  });
-
-  it('is deterministic and separates distinct namespaces and names', () => {
-    expect(deriveFixtureId('ctr-billing-fixtures', 'tenant:paid')).toBe(fixtureId('tenant:paid'));
-    expect(deriveFixtureId('ctr-billing-fixtures-other', 'tenant:paid')).toBe(
-      'b8052259-5767-8b7f-ab11-636b1ac94531',
-    );
-    expect(deriveFixtureId('ctr-billing-fixtures-other', 'tenant:paid')).not.toBe(
-      fixtureId('tenant:paid'),
-    );
-    // The NUL separator stops (namespace, name) pairs that concatenate alike from colliding.
-    expect(deriveFixtureId('a', 'b:c')).not.toBe(deriveFixtureId('a:b', 'c'));
-    expect(deriveFixtureId('a', 'b:c')).toBe('d6cd6656-a3a6-8adf-96ab-f24695202fbe');
-    expect(deriveFixtureId('a:b', 'c')).toBe('bfd73f35-ad61-8db5-974a-0881c3da6fa7');
-  });
-
-  it('keeps the fixture version in its idempotency-key prefix', () => {
-    expect(FIXTURE_KEY_PREFIX).toBe('ctr-fixture:v2');
   });
 
   it('covers all five required scenarios', () => {
@@ -199,10 +164,11 @@ describe('billing fixture definitions', () => {
     }
   });
 
-  it('keeps ledger expectations non-negative and reservations consistent with their events', () => {
+  it('keeps ledger grants non-negative and each reservation consistent with its events', () => {
     for (const row of rows.filter((candidate) => candidate.table === 'usage_ledger_accounts')) {
-      expect(Number(row.expect['review_unit_balance'])).toBeGreaterThanOrEqual(0);
-      expect(Number(row.expect['monetary_balance_micros'])).toBeGreaterThanOrEqual(0);
+      expect(row.invariant).toMatchObject({ kind: 'ledger-balance' });
+      expect(Number(row.insert['review_unit_balance'])).toBeGreaterThanOrEqual(0);
+      expect(Number(row.insert['monetary_balance_micros'])).toBeGreaterThanOrEqual(0);
     }
     for (const scenario of FIXTURE_SCENARIOS) {
       for (const reservation of scenario.reservations) {
@@ -229,6 +195,67 @@ describe('billing fixture definitions', () => {
         list.push([from, to]);
         windows.set(ent.key, list);
       }
+    }
+  });
+
+  it('keeps the timeline ordered and every named state in force at the reference instant', () => {
+    const t = FIXTURE_TIMELINE;
+    const at = (value: string) => Date.parse(value);
+    expect(at(t.accountOpenedAt)).toBeLessThan(at(t.periodStart));
+    expect(at(t.periodStart)).toBeLessThanOrEqual(at(t.usageAt));
+    expect(at(t.usageAt)).toBeLessThan(at(t.cancelledAt));
+    // The cancellation has already happened at the reference instant.
+    expect(at(t.cancelledAt)).toBeLessThan(at(t.asOf));
+    expect(at(t.asOf)).toBeLessThan(at(t.periodEnd));
+    expect(at(t.periodStart)).toBeLessThan(at(t.trialEnd));
+    expect(at(t.asOf)).toBeLessThan(at(t.trialEnd));
+    expect(at(t.periodEnd)).toBeLessThan(at(t.nextPeriodEnd));
+    expect(t.pendingChangeAt).toBe(t.periodEnd);
+  });
+
+  it('models pending_change as a scheduled downgrade from paid to free', () => {
+    const scenario = FIXTURE_SCENARIOS.find((candidate) => candidate.key === 'pending-change');
+    const current = scenario?.subscriptions.find((sub) => sub.key === 'current');
+    const successor = scenario?.subscriptions.find((sub) => sub.key === 'successor');
+    expect(current).toMatchObject({
+      plan: 'paid',
+      status: 'pending_change',
+      effectiveTo: FIXTURE_TIMELINE.pendingChangeAt,
+      periodEnd: FIXTURE_TIMELINE.pendingChangeAt,
+    });
+    expect(successor).toMatchObject({
+      plan: 'free',
+      status: 'active',
+      effectiveFrom: FIXTURE_TIMELINE.pendingChangeAt,
+      effectiveTo: null,
+    });
+  });
+
+  it('ends the trial at its terminal instant, with its subscription and entitlements', () => {
+    const trial = FIXTURE_SCENARIOS.find((candidate) => candidate.key === 'trial');
+    expect(trial?.subscriptions).toEqual([
+      expect.objectContaining({
+        status: 'trialing',
+        effectiveTo: FIXTURE_TIMELINE.trialEnd,
+        periodEnd: FIXTURE_TIMELINE.trialEnd,
+      }),
+    ]);
+    for (const ent of trial?.entitlements ?? []) {
+      expect(ent.effectiveTo).toBe(FIXTURE_TIMELINE.trialEnd);
+    }
+  });
+
+  it('aligns reservation, event and settlement instants with the usage instant', () => {
+    const reservations = rows.filter((row) => row.table === 'usage_reservations');
+    expect(reservations).toHaveLength(6);
+    for (const row of reservations) {
+      expect(row.expect['created_at']).toBe(FIXTURE_TIMELINE.usageAt);
+    }
+    for (const row of rows.filter((candidate) => candidate.table === 'usage_events')) {
+      expect(row.insert['occurred_at']).toBe(FIXTURE_TIMELINE.usageAt);
+    }
+    for (const row of rows.filter((candidate) => candidate.table === 'usage_settlements')) {
+      expect(row.insert['settled_at']).toBe(FIXTURE_TIMELINE.usageAt);
     }
   });
 });

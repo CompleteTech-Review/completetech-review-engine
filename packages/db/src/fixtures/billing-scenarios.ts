@@ -5,30 +5,37 @@ import { createHash } from 'node:crypto';
  *
  * Every value here is test data. Plan names, balances, limits and monetary budgets are
  * not prices or production entitlement policy, and plan prices are zero placeholders.
- * The fixture namespace is owned by this module: each row has a deterministic id derived
- * from `FIXTURE_NAMESPACE`, and each natural key carries the `ctr-fixture` prefix. The
- * loader never writes over a row it cannot match to this definition.
+ * The fixture namespace is owned by this module: each row has a deterministic identifier
+ * derived from `FIXTURE_NAMESPACE`, and each natural key carries the `ctr-fixture` prefix.
+ * The loader never overwrites a configuration row it cannot match to this definition.
  */
 
 export const FIXTURE_NAMESPACE = 'ctr-billing-fixtures';
-export const FIXTURE_VERSION = 'v2';
+export const FIXTURE_VERSION = 'v3';
 export const FIXTURE_KEY_PREFIX = `ctr-fixture:${FIXTURE_VERSION}`;
 export const FIXTURE_SLUG_PREFIX = 'ctr-fixture-';
 export const FIXTURE_CURRENCY = 'USD';
 // Domain-separation tag for identifier derivation. Bump it with FIXTURE_VERSION.
 const FIXTURE_ID_TAG = `${FIXTURE_NAMESPACE}/id/${FIXTURE_VERSION}`;
 
-// Fixed instants so that a re-run produces identical rows and tests can evaluate
-// entitlements at a known reference time. None of these are wall-clock values.
+/**
+ * Fixed instants, so a re-run produces identical rows and tests can evaluate entitlements
+ * at known times. None of them is a wall-clock value. The named states hold at `asOf`;
+ * later wall-clock reads see the same rows with their periods already ended.
+ */
+const periodEnd = '2026-12-01T00:00:00.000Z';
 export const FIXTURE_TIMELINE = {
   accountOpenedAt: '2026-10-01T00:00:00.000Z',
   periodStart: '2026-11-01T00:00:00.000Z',
-  periodEnd: '2026-12-01T00:00:00.000Z',
-  nextPeriodEnd: '2027-01-01T00:00:00.000Z',
-  trialEnd: '2026-11-15T00:00:00.000Z',
-  cancelledAt: '2026-11-05T00:00:00.000Z',
-  pendingChangeAt: '2026-12-01T00:00:00.000Z',
   usageAt: '2026-11-03T12:00:00.000Z',
+  cancelledAt: '2026-11-05T00:00:00.000Z',
+  trialEnd: '2026-11-15T00:00:00.000Z',
+  periodEnd,
+  /** When the scheduled downgrade takes effect: the end of the current period. */
+  pendingChangeAt: periodEnd,
+  nextPeriodEnd: '2027-01-01T00:00:00.000Z',
+  /** Reference instant at which every scenario's named state is evaluated. */
+  asOf: '2026-11-10T00:00:00.000Z',
 } as const;
 
 export const FIXTURE_TABLES = [
@@ -48,15 +55,30 @@ export type FixtureTable = (typeof FIXTURE_TABLES)[number];
 export type FixtureValue = string | number | boolean | null | Record<string, unknown>;
 
 /**
- * One owned row. `insert` holds the values written by the loader. `expect` holds the
- * values the row must have once the whole load has run; they differ only where a
- * database trigger changes the row (ledger balances and reservation status).
+ * A ledger account's balances are checked against the grant less actual settlements, not
+ * against a constant, because runtime settlements legitimately reduce them. A reservation's
+ * status is checked against its settlement: a settlement row exists if and only if the
+ * reservation is settled.
+ */
+export type FixtureInvariant =
+  | {
+      readonly kind: 'ledger-balance';
+      readonly grantedUnits: number;
+      readonly grantedMicros: number;
+    }
+  | { readonly kind: 'settlement-matches-status' };
+
+/**
+ * One owned row. `insert` holds the values the loader writes. `expect` holds the values the
+ * row must keep: its identity and terms. Triggers and runtime activity may change only what
+ * `invariant` describes, so `expect` never includes those columns.
  */
 export interface FixtureRow {
   readonly table: FixtureTable;
   readonly id: string;
   readonly insert: Readonly<Record<string, FixtureValue>>;
   readonly expect: Readonly<Record<string, FixtureValue>>;
+  readonly invariant?: FixtureInvariant | undefined;
 }
 
 export const FIXTURE_PLANS = {
@@ -68,11 +90,11 @@ export type FixturePlanKey = keyof typeof FIXTURE_PLANS;
 export type FixtureScenarioKey = 'paid' | 'free' | 'trial' | 'pending-change' | 'cancelled';
 
 /**
- * A subscription period starts at its `effectiveFrom`; every fixture period is anchored
- * that way, so the start is not stored separately.
+ * A subscription period starts at its `effectiveFrom`; every fixture period is anchored that
+ * way, so the start is not stored separately.
  */
 export interface SubscriptionSpec {
-  readonly key: 'current' | 'pending';
+  readonly key: 'current' | 'successor';
   readonly plan: FixturePlanKey;
   readonly status: 'trialing' | 'active' | 'pending_change' | 'cancelled';
   readonly effectiveFrom: string;
@@ -101,6 +123,7 @@ export interface ReservationSpec {
   readonly requestedCostMicros: number;
   /** A settled reservation has a settlement row; an unsettled one is still in flight. */
   readonly settled: boolean;
+  /** Instant of the reservation, its usage events and its settlement (`created_at`, `occurred_at`, `settled_at`). */
   readonly occurredAt: string;
   readonly events: readonly UsageEventSpec[];
 }
@@ -109,7 +132,7 @@ export interface ScenarioSpec {
   readonly key: FixtureScenarioKey;
   readonly subscriptions: readonly SubscriptionSpec[];
   readonly entitlements: readonly EntitlementSpec[];
-  /** Opening review-unit and monetary budget. Settlements reduce it to the final balance. */
+  /** Opening review-unit and monetary budget for the current period. */
   readonly grantedUnits: number;
   readonly grantedMicros: number;
   readonly reservations: readonly ReservationSpec[];
@@ -123,9 +146,17 @@ const sub = (
   status: SubscriptionSpec['status'],
   effectiveFrom: string,
   effectiveTo: string | null,
-  periodEnd: string | null,
+  periodEndAt: string | null,
   cancelAt: string | null = null,
-): SubscriptionSpec => ({ key, plan, status, effectiveFrom, effectiveTo, periodEnd, cancelAt });
+): SubscriptionSpec => ({
+  key,
+  plan,
+  status,
+  effectiveFrom,
+  effectiveTo,
+  periodEnd: periodEndAt,
+  cancelAt,
+});
 
 const ent = (
   subscription: SubscriptionSpec['key'],
@@ -188,7 +219,8 @@ export const FIXTURE_SCENARIOS: readonly ScenarioSpec[] = [
   },
   {
     key: 'trial',
-    subscriptions: [sub('current', 'paid', 'trialing', T.periodStart, null, T.trialEnd)],
+    // The trial is terminal at `trialEnd`: the row ends there and its entitlements end with it.
+    subscriptions: [sub('current', 'paid', 'trialing', T.periodStart, T.trialEnd, T.trialEnd)],
     entitlements: [
       ent('current', 'review_units_per_period', 50, T.periodStart, T.trialEnd),
       ent('current', 'repository_limit', 3, T.periodStart, T.trialEnd),
@@ -198,19 +230,21 @@ export const FIXTURE_SCENARIOS: readonly ScenarioSpec[] = [
     reservations: [reservation('review-1', 10, 10_000, [event('review', 8, 8_000)])],
   },
   {
+    // A scheduled downgrade: the paid current period carries `pending_change` and ends at
+    // `pendingChangeAt`; the free successor is active from that instant.
     key: 'pending-change',
     subscriptions: [
-      sub('current', 'free', 'active', T.periodStart, T.pendingChangeAt, T.periodEnd),
-      sub('pending', 'paid', 'pending_change', T.pendingChangeAt, null, T.nextPeriodEnd),
+      sub('current', 'paid', 'pending_change', T.periodStart, T.pendingChangeAt, T.pendingChangeAt),
+      sub('successor', 'free', 'active', T.pendingChangeAt, null, T.nextPeriodEnd),
     ],
     entitlements: [
-      ent('current', 'review_units_per_period', 10, T.periodStart, T.pendingChangeAt),
-      ent('current', 'repository_limit', 1, T.periodStart, T.pendingChangeAt),
-      ent('pending', 'review_units_per_period', 500, T.pendingChangeAt),
-      ent('pending', 'repository_limit', 25, T.pendingChangeAt),
+      ent('current', 'review_units_per_period', 500, T.periodStart, T.pendingChangeAt),
+      ent('current', 'repository_limit', 25, T.periodStart, T.pendingChangeAt),
+      ent('successor', 'review_units_per_period', 10, T.pendingChangeAt),
+      ent('successor', 'repository_limit', 1, T.pendingChangeAt),
     ],
-    grantedUnits: 10,
-    grantedMicros: 10_000,
+    grantedUnits: 500,
+    grantedMicros: 5_000_000,
     reservations: [reservation('review-1', 2, 2_000, [event('model', 2, 2_000)])],
   },
   {
@@ -228,16 +262,38 @@ export const FIXTURE_SCENARIOS: readonly ScenarioSpec[] = [
   },
 ];
 
+/** Length-prefixed UTF-8 field. Fixed arity plus length prefixes make the encoding injective. */
+function encodeField(value: string): Buffer {
+  const bytes = Buffer.from(value, 'utf8');
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(bytes.length);
+  return Buffer.concat([length, bytes]);
+}
+
+function assertCanonicalField(label: string, value: string): void {
+  if (value.length === 0) {
+    throw new Error(`fixture identifier ${label} must not be empty`);
+  }
+  // Lone surrogates do not survive a UTF-8 round trip, so they would encode ambiguously.
+  if (Buffer.from(value, 'utf8').toString('utf8') !== value) {
+    throw new Error(`fixture identifier ${label} must be well-formed Unicode`);
+  }
+}
+
 /**
- * Deterministic, UUID-shaped identifier for a fixture row. The 128 bits are the first
- * half of a SHA-256 digest over a tagged, NUL-separated input, so distinct (namespace,
- * name) pairs cannot collide by concatenation. The layout follows RFC 9562 version 8
- * (custom): version nibble 8 and the RFC variant bits. It is not an RFC 4122 version 5
- * UUID, which is SHA-1 based.
+ * Deterministic, UUID-shaped identifier for a fixture row. The input is exactly three
+ * length-prefixed UTF-8 fields (the domain tag, the namespace and the name), so distinct
+ * tuples encode to distinct inputs even when a value contains NUL. The 128 bits are the
+ * first half of the SHA-256 digest, laid out as RFC 9562 version 8 (custom) with the RFC
+ * variant bits. This is not an RFC 4122 version 5 UUID, which is SHA-1 based.
  */
 export function deriveFixtureId(namespace: string, name: string): string {
+  assertCanonicalField('namespace', namespace);
+  assertCanonicalField('name', name);
   const digest = createHash('sha256')
-    .update(`${FIXTURE_ID_TAG}\0${namespace}\0${name}`, 'utf8')
+    .update(encodeField(FIXTURE_ID_TAG))
+    .update(encodeField(namespace))
+    .update(encodeField(name))
     .digest();
   const bytes = Buffer.from(digest.subarray(0, 16));
   bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x80;
@@ -271,7 +327,7 @@ function keyFor(name: string): string {
 
 /**
  * Build every owned row in dependency order. Pure: the same definitions always yield the
- * same ids, values and ordering, so the loader and its tests share one source of truth.
+ * same identifiers, values and ordering, so the loader and its tests share one source.
  */
 export function buildBillingFixtureRows(): readonly FixtureRow[] {
   const rows: FixtureRow[] = [];
@@ -280,8 +336,9 @@ export function buildBillingFixtureRows(): readonly FixtureRow[] {
     id: string,
     insert: Record<string, FixtureValue>,
     expect: Record<string, FixtureValue> = insert,
+    invariant?: FixtureInvariant,
   ): void => {
-    rows.push({ table, id, insert, expect });
+    rows.push({ table, id, insert, expect, invariant });
   };
 
   for (const plan of Object.values(FIXTURE_PLANS)) {
@@ -346,12 +403,7 @@ export function buildBillingFixtureRows(): readonly FixtureRow[] {
       });
     }
 
-    const settledEvents = scenario.reservations
-      .filter((reservation) => reservation.settled)
-      .flatMap((reservation) => reservation.events);
-    const settledUnits = settledEvents.reduce((sum, usage) => sum + usage.units, 0);
-    const settledMicros = settledEvents.reduce((sum, usage) => sum + usage.costMicros, 0);
-    const ledgerBase = {
+    const ledgerTerms = {
       tenant_id: tenantId,
       billing_account_id: accountId,
       currency: FIXTURE_CURRENCY,
@@ -362,14 +414,15 @@ export function buildBillingFixtureRows(): readonly FixtureRow[] {
       'usage_ledger_accounts',
       ledgerId,
       {
-        ...ledgerBase,
+        ...ledgerTerms,
         review_unit_balance: scenario.grantedUnits,
         monetary_balance_micros: scenario.grantedMicros,
       },
+      ledgerTerms,
       {
-        ...ledgerBase,
-        review_unit_balance: scenario.grantedUnits - settledUnits,
-        monetary_balance_micros: scenario.grantedMicros - settledMicros,
+        kind: 'ledger-balance',
+        grantedUnits: scenario.grantedUnits,
+        grantedMicros: scenario.grantedMicros,
       },
     );
 
@@ -382,6 +435,7 @@ export function buildBillingFixtureRows(): readonly FixtureRow[] {
         idempotency_key: keyFor(`${scenario.key}:reservation:${reservation.key}`),
         requested_units: reservation.requestedUnits,
         requested_cost_micros: reservation.requestedCostMicros,
+        created_at: reservation.occurredAt,
       };
       add(
         'usage_reservations',
@@ -391,8 +445,8 @@ export function buildBillingFixtureRows(): readonly FixtureRow[] {
           ...base,
           reserved_units: reservation.requestedUnits,
           reserved_cost_micros: reservation.requestedCostMicros,
-          status: reservation.settled ? 'settled' : 'reserved',
         },
+        { kind: 'settlement-matches-status' },
       );
       for (const usage of reservation.events) {
         add('usage_events', fixtureId(`event:${scenario.key}:${reservation.key}:${usage.kind}`), {

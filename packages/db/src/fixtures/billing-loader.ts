@@ -1,10 +1,12 @@
 import type { Pool, PoolClient } from 'pg';
 import {
   buildBillingFixtureRows,
+  FIXTURE_KEY_PREFIX,
   FIXTURE_SCENARIOS,
   FIXTURE_TABLES,
   type FixtureRow,
   type FixtureTable,
+  fixtureSlug,
 } from './billing-scenarios.js';
 
 export const FIXTURE_TARGETS = ['development', 'ci'] as const;
@@ -13,6 +15,15 @@ export type FixtureTarget = (typeof FIXTURE_TARGETS)[number];
 // Serializes fixture loads with each other. The migration runner uses 8675309.
 const FIXTURE_LOCK = 8_675_310;
 const SCHEMA_PATTERN = /^[a-z_][a-z0-9_]*$/;
+const FIXTURE_KEY_SCHEME = 'ctr-fixture:';
+
+// Tables whose rows carry fixture idempotency keys. Only the keys are probed here.
+const KEYED_TABLES: readonly FixtureTable[] = [
+  'billing_channels',
+  'subscriptions',
+  'usage_reservations',
+  'usage_events',
+];
 
 export class BillingFixtureError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -22,7 +33,7 @@ export class BillingFixtureError extends Error {
 }
 
 export interface LoadBillingFixturesOptions {
-  /** Declares the environment the caller believes it is loading. Required; no default. */
+  /** Declares the environment the caller expects. Required; there is no default. */
   readonly target: FixtureTarget;
   /** Schema that already holds the migrated tables. Defaults to `public`. */
   readonly schema?: string;
@@ -34,20 +45,27 @@ export interface LoadBillingFixturesResult {
   readonly scenarios: number;
   /** Rows written by this call. Zero means every owned row was already present. */
   readonly rowsInserted: number;
-  /** Owned rows checked against their definition after the writes. */
+  /** Owned rows checked after the writes. */
   readonly rowsVerified: number;
 }
 
 /**
  * Load the synthetic billing scenarios into a migrated database.
  *
- * All rows are written in one transaction under a transaction-scoped advisory lock, so
- * concurrent loaders serialize and the second one finds the rows already present. Before
- * any write, the loader refuses if a nonfixture row already holds a fixture slug, plan
- * code or fixture tenant. After the writes, every owned row must match its definition.
- * Any mismatch rolls the whole load back. Nothing is updated or deleted, so a re-run is a
- * no-op and drift is reported rather than overwritten. Usage events and settlements are
- * append-only in the schema, so no cleanup path exists or is needed.
+ * The load runs in one `READ COMMITTED` transaction under a transaction-scoped advisory
+ * lock. Explicit isolation keeps concurrent loaders correct even when the server or role
+ * defaults to a stricter level: each statement after the lock sees the winner's commit.
+ *
+ * Before any write, the loader refuses if another fixture version occupies the namespace,
+ * if a nonfixture configuration row (plan, tenant, account, channel, subscription or
+ * entitlement) holds a fixture key or sits under a fixture tenant, or if a nonfixture usage
+ * row carries a fixture idempotency key. Runtime usage activity under a fixture tenant is
+ * accepted: runtime reservations, events and settlements are consumption, not conflicts.
+ *
+ * After the writes, each owned row must keep its identity and terms, and each ledger
+ * account's balance must equal its grant less every settlement recorded against it.
+ * Each reservation's status must agree with whether it has a settlement. Any mismatch
+ * rolls the whole load back. Nothing is updated or deleted.
  */
 export async function loadBillingFixtures(
   pool: Pool,
@@ -67,7 +85,7 @@ export async function loadBillingFixtures(
   try {
     let counts: { rowsInserted: number; rowsVerified: number };
     try {
-      await client.query('BEGIN');
+      await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
       counts = await writeFixtureRows(client, schema, rows);
       await client.query('COMMIT');
     } catch (error) {
@@ -101,7 +119,8 @@ async function writeFixtureRows(
 ): Promise<{ rowsInserted: number; rowsVerified: number }> {
   await client.query('SELECT pg_advisory_xact_lock($1::bigint)', [FIXTURE_LOCK]);
   await assertMigratedSchema(client, schema);
-  await assertNoForeignRows(client, schema, rows);
+  await assertNoOtherFixtureVersion(client, schema, rows);
+  await assertNoForeignConfiguration(client, schema, rows);
 
   let rowsInserted = 0;
   for (const row of rows) {
@@ -137,10 +156,47 @@ async function assertMigratedSchema(client: PoolClient, schema: string): Promise
 }
 
 /**
- * Preflight: nothing nonfixture may occupy a fixture natural key or sit under a fixture
- * tenant. Runs after the advisory lock, before any write.
+ * Refuse a namespace that holds rows from another fixture version. Those rows keep their
+ * old identifiers and keys, so the loader cannot adopt them. It also cannot delete them:
+ * the message names the reset that clears a local database.
  */
-async function assertNoForeignRows(
+async function assertNoOtherFixtureVersion(
+  client: PoolClient,
+  schema: string,
+  rows: readonly FixtureRow[],
+): Promise<void> {
+  const tenantIds = rows.filter((row) => row.table === 'tenants').map((row) => row.id);
+  const slugs = FIXTURE_SCENARIOS.map((scenario) => fixtureSlug(scenario.key));
+  for (const table of KEYED_TABLES) {
+    const result = await client.query<{ n: number }>(
+      `SELECT count(*)::int AS n
+         FROM ${qualify(schema, table)} x
+        WHERE starts_with(x.idempotency_key, $1)
+          AND NOT starts_with(x.idempotency_key, $2)
+          AND (
+            x.tenant_id = ANY($3::uuid[])
+            OR x.tenant_id IN (SELECT t.id FROM ${qualify(schema, 'tenants')} t WHERE t.slug = ANY($4::text[]))
+          )`,
+      [FIXTURE_KEY_SCHEME, FIXTURE_KEY_PREFIX, tenantIds, slugs],
+    );
+    if ((result.rows[0]?.n ?? 0) > 0) {
+      throw new BillingFixtureError(
+        `${table} holds fixture rows from another fixture version (not ${FIXTURE_KEY_PREFIX}). ` +
+          'The loader does not delete or overwrite them. To clear a local database, run ' +
+          'pnpm dev:infra:reset (this deletes its volumes), then rerun pnpm seed.',
+      );
+    }
+  }
+}
+
+/**
+ * Preflight for configuration. Plans and tenants are matched on their natural keys. Billing
+ * accounts, channels, subscriptions, entitlements and the ledger account are matched by
+ * tenant: any row under a fixture tenant that the fixture does not own is a conflict. Usage
+ * rows are not matched by tenant, since runtime activity legitimately lands there. A
+ * nonfixture usage row that carries a fixture idempotency key is still refused.
+ */
+async function assertNoForeignConfiguration(
   client: PoolClient,
   schema: string,
   rows: readonly FixtureRow[],
@@ -171,7 +227,15 @@ async function assertNoForeignRows(
         .map((row) => String(row.insert['slug'])),
       ids: tenantIds,
     },
-    ...FIXTURE_TABLES.filter((table) => table !== 'plans' && table !== 'tenants').map((table) => ({
+    ...(
+      [
+        'billing_accounts',
+        'billing_channels',
+        'subscriptions',
+        'entitlements',
+        'usage_ledger_accounts',
+      ] as const
+    ).map((table) => ({
       table,
       column: 'tenant_id',
       cast: 'uuid' as const,
@@ -194,6 +258,21 @@ async function assertNoForeignRows(
       );
     }
   }
+
+  for (const table of ['usage_reservations', 'usage_events'] as const) {
+    const result = await client.query<{ n: number }>(
+      `SELECT count(*)::int AS n
+         FROM ${qualify(schema, table)}
+        WHERE starts_with(idempotency_key, $1)
+          AND NOT (id = ANY($2::uuid[]))`,
+      [FIXTURE_KEY_PREFIX, idsOf(table)],
+    );
+    if ((result.rows[0]?.n ?? 0) > 0) {
+      throw new BillingFixtureError(
+        `${table} uses fixture idempotency keys for rows the fixture does not own; refusing to overwrite it`,
+      );
+    }
+  }
 }
 
 async function insertRow(client: PoolClient, schema: string, row: FixtureRow): Promise<void> {
@@ -206,6 +285,10 @@ async function insertRow(client: PoolClient, schema: string, row: FixtureRow): P
   );
 }
 
+/**
+ * Verify one owned row: its identity and terms exactly, then its invariant. A missing row
+ * or any difference is a conflict, so drift is reported and never overwritten.
+ */
 async function verifyRow(client: PoolClient, schema: string, row: FixtureRow): Promise<void> {
   const columns = Object.keys(row.expect);
   const predicate = columns
@@ -216,10 +299,51 @@ async function verifyRow(client: PoolClient, schema: string, row: FixtureRow): P
     [row.id, ...columns.map((column) => row.expect[column] ?? null)],
   );
   if (result.rows[0]?.ok !== true) {
-    throw new BillingFixtureError(
-      `owned fixture row in ${row.table} is missing or differs from its definition; refusing to overwrite it`,
-    );
+    throw drift(row);
   }
+
+  const invariant = row.invariant;
+  if (invariant?.kind === 'ledger-balance') {
+    const balance = await client.query<{ ok: boolean | null }>(
+      `SELECT (a.review_unit_balance = $2::numeric - COALESCE(s.units, 0)
+               AND a.monetary_balance_micros = $3::numeric - COALESCE(s.micros, 0)) AS ok
+         FROM ${qualify(schema, 'usage_ledger_accounts')} a
+         LEFT JOIN (
+           SELECT r.account_id,
+                  sum(st.settled_units) AS units,
+                  sum(st.settled_cost_micros) AS micros
+             FROM ${qualify(schema, 'usage_settlements')} st
+             JOIN ${qualify(schema, 'usage_reservations')} r
+               ON r.id = st.reservation_id AND r.tenant_id = st.tenant_id
+            GROUP BY r.account_id
+         ) s ON s.account_id = a.id
+        WHERE a.id = $1`,
+      [row.id, invariant.grantedUnits, invariant.grantedMicros],
+    );
+    if (balance.rows[0]?.ok !== true) {
+      throw drift(row, 'balance does not equal the grant less recorded settlements');
+    }
+  }
+  if (invariant?.kind === 'settlement-matches-status') {
+    const status = await client.query<{ ok: boolean | null }>(
+      `SELECT ((r.status = 'settled') = EXISTS (
+                SELECT 1 FROM ${qualify(schema, 'usage_settlements')} st WHERE st.reservation_id = r.id
+              )) AS ok
+         FROM ${qualify(schema, 'usage_reservations')} r
+        WHERE r.id = $1`,
+      [row.id],
+    );
+    if (status.rows[0]?.ok !== true) {
+      throw drift(row, 'status does not agree with the settlement record');
+    }
+  }
+}
+
+function drift(row: FixtureRow, detail?: string): BillingFixtureError {
+  const reason = detail === undefined ? 'is missing or differs from its definition' : detail;
+  return new BillingFixtureError(
+    `owned fixture row in ${row.table} ${reason}; refusing to overwrite it`,
+  );
 }
 
 function quote(identifier: string): string {

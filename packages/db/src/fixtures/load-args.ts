@@ -6,7 +6,8 @@ export interface LoadArguments {
 }
 
 const USAGE = 'usage: load-billing-fixtures --target <development|ci> [--schema <name>]';
-const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+// Exact, lowercase addresses. Anything else, including other loopback addresses, is refused.
+const LOCAL_ADDRESSES: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1']);
 
 /**
  * Parse the fixture CLI arguments. `--target` is mandatory, so a bare invocation cannot
@@ -45,9 +46,19 @@ export function parseLoadArguments(argv: readonly string[]): LoadArguments {
 }
 
 /**
- * Refuse to load fixtures unless the connection is provably local. The check reads every
- * place a host can come from: the URL host, `host` and `hostaddr` query parameters, and
- * the PGHOST and PGHOSTADDR environment variables. Diagnostics never include the URL,
+ * Refuse to load fixtures unless every address node-postgres would connect to is local.
+ *
+ * The check mirrors node-postgres (pg 8.23, with pg-connection-string) rather than guessing:
+ *   1. the last `host` query parameter, if non-empty, is the host;
+ *   2. otherwise the URL hostname, percent-decoded, is the host, if non-empty;
+ *   3. otherwise `PGHOST`, if set, is the host;
+ *   4. otherwise node-postgres connects to `localhost`.
+ * A host is local when it is `localhost`, `127.0.0.1` or `::1` exactly, or an absolute path
+ * (a Unix socket directory). A comma-separated list is local only if every entry is local.
+ * `hostaddr` (URL parameter or `PGHOSTADDR`) is also required to be local, even though
+ * node-postgres does not use it, so that a future driver change cannot widen the target.
+ *
+ * Only `postgres:` and `postgresql:` URLs are accepted. Diagnostics never include the URL,
  * because it carries credentials.
  */
 export function assertLocalFixtureDatabase(
@@ -71,22 +82,51 @@ export function assertLocalFixtureDatabase(
     throw new Error('DATABASE_URL must use the postgres:// or postgresql:// scheme');
   }
 
-  const hostSources: (string | undefined)[] = [
-    url.hostname,
-    ...url.searchParams.getAll('host'),
-    ...url.searchParams.getAll('hostaddr'),
-    env['PGHOST'],
-    env['PGHOSTADDR'],
-  ];
-  const hosts = hostSources.flatMap((source) => (source === undefined ? [] : source.split(',')));
-  if (!hosts.every(isLocalHost)) {
+  let addresses: string[];
+  try {
+    addresses = [...resolveHosts(url, env), ...resolveHostAddresses(url, env)];
+  } catch {
+    throw new Error('DATABASE_URL host could not be decoded; refusing this target');
+  }
+  if (!addresses.every(isLocalAddress)) {
     throw new Error(
       'billing fixtures load only into a loopback PostgreSQL database; refusing this target',
     );
   }
 }
 
-function isLocalHost(host: string): boolean {
-  // A leading slash is a Unix socket directory, which is local by definition.
-  return LOOPBACK_HOSTS.has(host) || host.startsWith('/');
+/** The hosts node-postgres will try, in its precedence order. */
+function resolveHosts(url: URL, env: Readonly<Record<string, string | undefined>>): string[] {
+  const hostParam = lastParam(url, 'host');
+  if (hostParam !== undefined && hostParam.length > 0) {
+    return hostParam.split(',');
+  }
+  const hostname = decodeURIComponent(url.hostname.replace(/^\[(.+)\]$/, '$1'));
+  if (hostname.length > 0) {
+    return hostname.split(',');
+  }
+  if (env['PGHOST'] !== undefined && env['PGHOST'].length > 0) {
+    return env['PGHOST'].split(',');
+  }
+  return ['localhost'];
+}
+
+function resolveHostAddresses(
+  url: URL,
+  env: Readonly<Record<string, string | undefined>>,
+): string[] {
+  const values = [lastParam(url, 'hostaddr'), env['PGHOSTADDR']];
+  return values.flatMap((value) =>
+    value === undefined || value.length === 0 ? [] : value.split(','),
+  );
+}
+
+/** node-postgres keeps the last value of a repeated query parameter. */
+function lastParam(url: URL, name: string): string | undefined {
+  const values = url.searchParams.getAll(name);
+  return values.length === 0 ? undefined : values[values.length - 1];
+}
+
+function isLocalAddress(address: string): boolean {
+  return LOCAL_ADDRESSES.has(address) || address.startsWith('/');
 }
