@@ -1,0 +1,15 @@
+DROP TRIGGER member_roles_audit ON member_roles;
+DROP TRIGGER tenants_seed_roles ON tenants;
+DROP TRIGGER roles_key_immutable ON roles;
+DROP TRIGGER member_roles_prevent_truncate ON member_roles;
+DROP TRIGGER member_roles_prevent_update ON member_roles;
+DROP TRIGGER member_roles_set_key ON member_roles;
+DROP FUNCTION audit_member_role_change();
+DROP FUNCTION seed_tenant_roles();
+DROP FUNCTION prevent_role_key_change();
+DROP FUNCTION prevent_member_role_truncate();
+DROP FUNCTION prevent_member_role_update();
+DROP FUNCTION set_member_role_key();
+ALTER TABLE member_roles DROP COLUMN role_key;
+ALTER TABLE roles DROP CONSTRAINT roles_key_check;
+ALTER TABLE roles ADD CONSTRAINT roles_key_check CHECK (key IN ('owner', 'admin', 'member'));

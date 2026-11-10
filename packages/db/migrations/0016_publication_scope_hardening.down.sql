@@ -1,0 +1,3 @@
+DROP INDEX overrides_tenant_run_idx;
+ALTER TABLE suppressions DROP CONSTRAINT suppressions_scope_targets_null_check;
+ALTER TABLE overrides DROP CONSTRAINT overrides_scope_targets_null_check;
