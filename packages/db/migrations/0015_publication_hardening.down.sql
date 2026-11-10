@@ -1,0 +1,4 @@
+ALTER TABLE overrides ALTER COLUMN audit_event_id DROP NOT NULL;
+ALTER TABLE review_checks DROP CONSTRAINT review_checks_conclusion_only_when_completed_check;
+ALTER TABLE github_publications DROP CONSTRAINT github_publications_body_length_check,
+  DROP CONSTRAINT github_publications_payload_size_check;
