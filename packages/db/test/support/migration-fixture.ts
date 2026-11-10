@@ -163,12 +163,12 @@ export async function withMigrationFixture<T>(
           WHERE n.nspname = $1 AND c.relkind IN ('r','p','v','m','S') AND c.relname <> 'schema_migrations'
           UNION ALL
           SELECT 'column', c.relname || '.' || a.attname,
-            format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull::text || ':' || COALESCE(pg_get_expr(d.adbin, d.adrelid), '')
+            json_build_array(row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum), format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END)::text
           FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
           JOIN pg_namespace n ON n.oid = c.relnamespace LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
           WHERE n.nspname = $1 AND c.relkind NOT IN ('i','I') AND c.relname <> 'schema_migrations' AND a.attnum > 0 AND NOT a.attisdropped
           UNION ALL
-          SELECT 'constraint', c.relname || '.' || x.conname, pg_get_constraintdef(x.oid, true)
+          SELECT 'constraint', c.relname || '.' || x.conname, json_build_array(pg_get_constraintdef(x.oid, true), x.condeferrable, x.condeferred, x.convalidated)::text
           FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = $1 AND c.relname <> 'schema_migrations'
           UNION ALL
@@ -181,7 +181,7 @@ export async function withMigrationFixture<T>(
           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.prokind <> 'a'
             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
           UNION ALL
-          SELECT 'trigger', c.relname || '.' || t.tgname, pg_get_triggerdef(t.oid, true)
+          SELECT 'trigger', c.relname || '.' || t.tgname, json_build_array(pg_get_triggerdef(t.oid, true), t.tgenabled)::text
           FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = $1 AND NOT t.tgisinternal
           ORDER BY 1, 2, 3`,

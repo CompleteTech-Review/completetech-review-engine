@@ -123,8 +123,10 @@ up checksums, requires every corresponding `.down.sql` file, and refuses rollbac
 when fixture tables contain data. It serializes with the forward runner and executes
 all down statements and history updates in one transaction. Catalog snapshots omit
 migration history and normalize the generated schema name. The comparison covers
-relations, columns, constraints, indexes, functions and triggers; additional catalog
-object kinds need explicit coverage before using a snapshot as a complete drift gate.
+relations, columns, constraints, indexes, functions and triggers. Column snapshots
+include order, identity, generated status and collation; constraints include validation
+and deferrability, and triggers include enabled state. Additional catalog object kinds
+and properties need coverage before using a snapshot as a complete drift gate.
 Down SQL is trusted test input and must not alter shared or database-wide objects.
 Down statements use the fixture schema and `pg_catalog` as their search path, and
 row-security filtering is disabled for the empty-table probes. Required extensions
