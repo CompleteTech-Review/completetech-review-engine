@@ -240,7 +240,8 @@ try {
 } catch (error) {
   parentPort!.postMessage({
     error:
-      error instanceof Error && error.message === 'FINGERPRINT_RESOURCE_LIMIT'
+      error instanceof RangeError ||
+      (error instanceof Error && error.message === 'FINGERPRINT_RESOURCE_LIMIT')
         ? 'RESOURCE_LIMIT'
         : 'UNANCHORABLE',
   });

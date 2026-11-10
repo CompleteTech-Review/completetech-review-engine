@@ -74,6 +74,25 @@ describe('source anchors', () => {
       expect(Boolean(anchor)).toBe(found);
     }
   });
+  it.each([
+    ['rule length', { file: path, rule: 'r'.repeat(1025), line: 1 }],
+    ['zero line', { file: path, rule: 'generic', line: 0 }],
+    ['fractional line', { file: path, rule: 'generic', line: 1.5 }],
+    ['zero column', { file: path, rule: 'generic', line: 1, column: 0 }],
+    ['fractional column', { file: path, rule: 'generic', line: 1, column: 1.5 }],
+  ])('rejects invalid host %s before worker admission', async (_name, spec) => {
+    const error = await extractAnchors([{ path, content: 'foo();' }], [spec]).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(FingerprintAnchorError);
+    expect((error as FingerprintAnchorError).code).toBe('INVALID_INPUT');
+  });
+  it('classifies bounded parser call-stack exhaustion as a resource limit', async () => {
+    const content = `eval(${'('.repeat(12000)}1${')'.repeat(12000)});`;
+    await expect(
+      extractAnchors([{ path, content }], [{ file: path, rule: 'security/no-eval', line: 1 }]),
+    ).rejects.toMatchObject({ code: 'RESOURCE_LIMIT' });
+  }, 20000);
   it('rejects 101 files before starting a worker', () => {
     expect(() =>
       validateAnchorFiles(

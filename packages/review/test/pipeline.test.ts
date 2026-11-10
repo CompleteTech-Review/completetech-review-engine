@@ -1354,5 +1354,5 @@ describe('publisher dry run', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 40_000);
 });

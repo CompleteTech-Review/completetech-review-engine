@@ -189,13 +189,15 @@ describe('FixtureReviewGateway', () => {
     const files = [
       { path: 'src/A.JS', content: 'eval(1);' },
       { path: 'src/B.TsX', content: 'const x = <div/>; eval(2);' },
+      { path: 'src/C.TS', content: 'declare const x: unknown; const y = <string>x; eval(3);' },
+      { path: 'src/D.MtS', content: 'declare const x: unknown; const y = <string>x; eval(4);' },
     ];
     const response = await new MockModelGateway().complete({ headSha: HEAD_SHA, files });
     expect(
       response.findings
         .filter((finding) => finding.title.startsWith('Avoid eval'))
         .map((finding) => finding.file),
-    ).toEqual(['src/A.JS', 'src/B.TsX']);
+    ).toEqual(['src/A.JS', 'src/B.TsX', 'src/C.TS', 'src/D.MtS']);
   });
 
   it('keeps moved source identity across both actual pipelines', async () => {
