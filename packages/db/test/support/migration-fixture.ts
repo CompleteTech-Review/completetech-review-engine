@@ -51,6 +51,7 @@ export async function withMigrationFixture<T>(
       }
     }
   };
+  let historyInitialized = false;
   let callbackError: unknown;
   let callbackFailed = false;
   try {
@@ -87,6 +88,7 @@ export async function withMigrationFixture<T>(
           });
           const adapter = { connect: async () => borrowed } as unknown as Pool;
           await runMigrations(adapter, { directory, schema });
+          historyInitialized = true;
         }),
       down: async (steps) =>
         locked(async (client) => {
@@ -155,6 +157,57 @@ export async function withMigrationFixture<T>(
             [schema],
           );
           if (extensions.rowCount) throw new MigrationError('fixture owns an extension');
+          const history = await client.query<{ present: boolean; valid: boolean }>(
+            `WITH target AS (
+               SELECT c.*, n.nspowner FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+               WHERE n.nspname = $1 AND c.relname = 'schema_migrations'
+             )
+             SELECT EXISTS (SELECT 1 FROM target) AS present,
+               COALESCE((SELECT
+                 c.relkind = 'r' AND c.relowner = c.nspowner AND c.relacl IS NULL AND c.reloptions IS NULL
+                 AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity AND c.relpersistence = 'p'
+                 AND c.relreplident = 'd' AND c.reloftype = 0 AND c.reltablespace = 0
+                 AND c.relam = (SELECT oid FROM pg_am WHERE amname = 'heap')
+                 AND obj_description(c.oid, 'pg_class') IS NULL
+                 AND (SELECT t.typowner = c.relowner AND t.typacl IS NULL AND obj_description(t.oid, 'pg_type') IS NULL
+                   AND arr.typowner = c.relowner AND arr.typacl IS NULL AND obj_description(arr.oid, 'pg_type') IS NULL
+                   FROM pg_type t JOIN pg_type arr ON arr.oid = t.typarray WHERE t.typrelid = c.oid)
+                 AND (SELECT reloptions IS NULL FROM pg_class WHERE oid = c.reltoastrelid)
+                 AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND a.attisdropped)
+                 AND (SELECT jsonb_agg(jsonb_build_array(a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,
+                     pg_get_expr(d.adbin, d.adrelid), a.attidentity, a.attgenerated, CASE WHEN a.atttypid = 'text'::regtype THEN a.attcollation = 'pg_catalog.default'::regcollation ELSE a.attcollation = 0 END, a.attacl, a.attndims,
+                     a.attstattarget, a.attstorage, a.attcompression, a.attoptions, a.attislocal, a.atthasmissing,
+                     a.attmissingval::text, col_description(c.oid, a.attnum)) ORDER BY a.attnum)
+                   FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+                   WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped) =
+                   '[ ["version","text",true,null,"","",true,null,0,-1,"x","",null,true,false,null,null],
+                      ["name","text",true,null,"","",true,null,0,-1,"x","",null,true,false,null,null],
+                      ["checksum","text",true,null,"","",true,null,0,-1,"x","",null,true,false,null,null],
+                      ["applied_at","timestamp with time zone",true,"now()","","",true,null,0,-1,"p","",null,true,false,null,null] ]'::jsonb
+                 AND (SELECT count(*) = 1 AND bool_and(x.conname = 'schema_migrations_pkey'
+                   AND pg_get_constraintdef(x.oid, true) = 'PRIMARY KEY (version)' AND NOT x.condeferrable
+                   AND NOT x.condeferred AND x.convalidated AND obj_description(x.oid, 'pg_constraint') IS NULL)
+                   FROM pg_constraint x WHERE x.conrelid = c.oid)
+                 AND (SELECT count(*) = 1 AND bool_and(idx.relname = 'schema_migrations_pkey' AND i.indisprimary
+                   AND i.indisunique AND i.indisvalid AND i.indisready AND i.indislive AND NOT i.indisclustered
+                   AND NOT i.indisreplident AND idx.reloptions IS NULL AND idx.reltablespace = 0 AND idx.relowner = c.relowner
+                   AND pg_get_indexdef(idx.oid) = format('CREATE UNIQUE INDEX schema_migrations_pkey ON %I.schema_migrations USING btree (version)', $1)
+                   AND obj_description(idx.oid, 'pg_class') IS NULL AND i.indkey::text = '1'
+                   AND NOT EXISTS (SELECT 1 FROM pg_attribute ia WHERE ia.attrelid = idx.oid AND ia.attnum > 0
+                     AND (ia.attstattarget <> -1 OR ia.attoptions IS NOT NULL OR col_description(idx.oid, ia.attnum) IS NOT NULL)))
+                   FROM pg_index i JOIN pg_class idx ON idx.oid = i.indexrelid WHERE i.indrelid = c.oid)
+                 AND NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND NOT t.tgisinternal)
+                 AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid)
+               FROM target c), false) AS valid`,
+            [schema],
+          );
+          if (
+            (historyInitialized && !history.rows[0]?.present) ||
+            (history.rows[0]?.present && !history.rows[0]?.valid)
+          )
+            throw new MigrationError(
+              'fixture migration history metadata differs from the runner definition',
+            );
           const unsupported = await client.query<{ kind: string; name: string }>(
             `SELECT 'type' AS kind, t.typname AS name FROM pg_type t
              JOIN pg_namespace n ON n.oid = t.typnamespace
@@ -180,7 +233,10 @@ export async function withMigrationFixture<T>(
              UNION ALL SELECT 'text search dictionary', x.dictname FROM pg_ts_dict x JOIN pg_namespace n ON n.oid = x.dictnamespace WHERE n.nspname = $1
              UNION ALL SELECT 'text search parser', x.prsname FROM pg_ts_parser x JOIN pg_namespace n ON n.oid = x.prsnamespace WHERE n.nspname = $1
              UNION ALL SELECT 'text search template', x.tmplname FROM pg_ts_template x JOIN pg_namespace n ON n.oid = x.tmplnamespace WHERE n.nspname = $1
-             UNION ALL SELECT 'window function', p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND (p.prokind = 'w' OR p.prosqlbody IS NOT NULL)
+             UNION ALL SELECT 'window function', p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.prokind = 'w'
+             UNION ALL SELECT 'SQL-standard routine body', p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.prosqlbody IS NOT NULL
+             UNION ALL SELECT 'typed table', c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.reloftype <> 0
+             UNION ALL SELECT 'extension dependency', pg_describe_object(d.classid, d.objid, d.objsubid) FROM pg_depend d WHERE d.deptype = 'x' AND ((d.classid = 'pg_proc'::regclass AND d.objid IN (SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1)) OR (d.classid = 'pg_class'::regclass AND d.objid IN (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)) OR (d.classid = 'pg_type'::regclass AND d.objid IN (SELECT t.oid FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = $1)) OR (d.classid = 'pg_trigger'::regclass AND d.objid IN (SELECT t.oid FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)))
              UNION ALL SELECT 'inheritance', c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1
              UNION ALL SELECT 'rule', r.rulename FROM pg_rewrite r JOIN pg_class c ON c.oid = r.ev_class JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND NOT (c.relkind = 'v' AND r.rulename = '_RETURN')
              UNION ALL SELECT 'security label', l.objoid::text FROM pg_seclabel l WHERE
@@ -224,7 +280,7 @@ export async function withMigrationFixture<T>(
              UNION ALL SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE n.nspname = $1 AND (strpos(p.proname, $1) > 0 OR strpos(p.prosrc, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(p.proargdefaults, 0), '') ELSE '' END, $1) > 0 OR EXISTS (
                SELECT 1 FROM unnest(COALESCE(p.proconfig, ARRAY[]::text[])) AS setting
-               WHERE setting NOT LIKE 'search_path=%' AND strpos(setting, $1) > 0))
+               WHERE strpos(setting, $1) > 0 AND setting NOT IN ('search_path=' || $1, 'search_path=' || $1 || ', public')))
              UNION ALL
              SELECT 1 FROM pg_attrdef d JOIN pg_class c ON c.oid = d.adrelid
              JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -248,7 +304,7 @@ export async function withMigrationFixture<T>(
              WHERE n.nspname = $1 AND (strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(p.polqual, p.polrelid), '') ELSE '' END, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(p.polwithcheck, p.polrelid), '') ELSE '' END, $1) > 0)
              UNION ALL
              SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-             WHERE n.nspname = $1 AND (strpos(encode(t.tgargs, 'escape'), $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(t.tgqual, t.tgrelid), '') ELSE '' END, $1) > 0)
+             WHERE n.nspname = $1 AND (strpos(encode(t.tgargs, 'escape'), $1) > 0 OR strpos(CASE WHEN n.nspname = $1 AND NOT t.tgisinternal THEN pg_get_triggerdef(t.oid, true) ELSE '' END, $1) > 0)
              UNION ALL
              SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid JOIN pg_namespace n ON n.oid = c.relnamespace
              WHERE n.nspname = $1 AND (strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(i.indexprs, i.indrelid), '') ELSE '' END, $1) > 0 OR strpos(CASE WHEN n.nspname = $1 THEN COALESCE(pg_get_expr(i.indpred, i.indrelid), '') ELSE '' END, $1) > 0)
@@ -282,6 +338,13 @@ export async function withMigrationFixture<T>(
           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
           JOIN pg_index i ON i.indexrelid = c.oid JOIN pg_class t ON t.oid = i.indrelid
           WHERE n.nspname = $1 AND t.relname <> 'schema_migrations'
+          UNION ALL
+          SELECT 'index_column', c.relname || '.' || a.attnum::text,
+            json_build_array(a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END, a.attacl, a.attndims, a.attstattarget, a.attstorage, a.attcompression, a.attoptions, a.attislocal, a.atthasmissing, a.attmissingval::text, a.atthasdef, col_description(c.oid, a.attnum))::text
+          FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+          JOIN pg_index i ON i.indexrelid = c.oid JOIN pg_class t ON t.oid = i.indrelid
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = $1 AND t.relname <> 'schema_migrations' AND a.attnum > 0 AND NOT a.attisdropped
           UNION ALL
           SELECT 'function', p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', json_build_array(pg_get_functiondef(p.oid), pg_get_userbyid(p.proowner), p.proacl, obj_description(p.oid, 'pg_proc'))::text
           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.prokind <> 'a'
@@ -324,7 +387,10 @@ export async function withMigrationFixture<T>(
           ORDER BY 1, 2, 3`,
             [schema],
           );
-          return JSON.stringify(result.rows).replaceAll(schema, '<fixture_schema>');
+          const raw = JSON.stringify(result.rows);
+          if (raw.includes('<fixture_schema>'))
+            throw new MigrationError('reserved fixture schema placeholder occurs in catalog text');
+          return raw.replaceAll(schema, '<fixture_schema>');
         }),
     });
   } catch (error) {

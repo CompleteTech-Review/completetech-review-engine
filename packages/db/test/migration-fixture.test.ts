@@ -109,6 +109,7 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
       `CREATE TABLE item (id integer PRIMARY KEY, value integer DEFAULT 1 CHECK (value > 0));
       ALTER TABLE item ADD CONSTRAINT long_constraint_name_that_exceeds_the_combined_pg_name_limit CHECK (id > 0);
       CREATE INDEX item_value_idx ON item(value);
+      CREATE INDEX item_expr_idx ON item ((id + 1));
       CREATE FUNCTION touch_item() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;
       CREATE TRIGGER item_touch BEFORE INSERT ON item FOR EACH ROW EXECUTE FUNCTION touch_item();
       CREATE VIEW item_view AS SELECT id FROM item; CREATE SEQUENCE item_seq; CREATE TYPE pair AS (a integer);
@@ -133,6 +134,10 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
             'ALTER TABLE item ADD CONSTRAINT item_value_check CHECK (value > 0)',
           ],
           ['DROP INDEX item_value_idx', 'CREATE INDEX item_value_idx ON item(value)'],
+          [
+            'ALTER INDEX item_expr_idx ALTER COLUMN 1 SET STATISTICS 99',
+            'ALTER INDEX item_expr_idx ALTER COLUMN 1 SET STATISTICS -1',
+          ],
           ['ALTER TABLE item CLUSTER ON item_value_idx', 'ALTER TABLE item SET WITHOUT CLUSTER'],
           [
             'CREATE OR REPLACE FUNCTION touch_item() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$',
@@ -354,6 +359,14 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
           await client.query('DROP AGGREGATE custom_sum(integer)');
           expect(await fixture.catalog()).toEqual(baseline);
           await client.query(
+            'CREATE FUNCTION standard_body() RETURNS integer LANGUAGE sql RETURN 1',
+          );
+          await expect(fixture.catalog()).rejects.toThrow(
+            /SQL-standard routine body.*standard_body/,
+          );
+          await client.query('DROP FUNCTION standard_body()');
+          expect(await fixture.catalog()).toEqual(baseline);
+          await client.query(
             'ALTER DEFAULT PRIVILEGES IN SCHEMA "' +
               fixture.schema +
               '" GRANT SELECT ON TABLES TO PUBLIC',
@@ -386,6 +399,219 @@ describe.skipIf(!connectionString)('disposable migration fixture', () => {
           client.release();
         }
       });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await pool.end();
+    }
+  });
+
+  it('detects an inverse that leaves expression-index statistics changed', async () => {
+    const pool = new Pool({ connectionString });
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-index-inverse-'));
+    writeFileSync(
+      join(directory, '0001_item.sql'),
+      'CREATE TABLE item (id integer); CREATE INDEX item_expr ON item ((id + 1));',
+    );
+    writeFileSync(join(directory, '0001_item.down.sql'), 'DROP TABLE item;');
+    try {
+      await withMigrationFixture(pool, directory, async (fixture) => {
+        await fixture.up();
+        const previous = await fixture.catalog();
+        writeFileSync(
+          join(directory, '0002_statistics.sql'),
+          'ALTER INDEX item_expr ALTER COLUMN 1 SET STATISTICS 99;',
+        );
+        writeFileSync(join(directory, '0002_statistics.down.sql'), 'SELECT 1;');
+        await fixture.up();
+        await fixture.down(1);
+        const broken = await fixture.catalog();
+        expect(() => expect(broken).toEqual(previous)).toThrow();
+        await pool.query(
+          `ALTER INDEX "${fixture.schema}".item_expr ALTER COLUMN 1 SET STATISTICS -1`,
+        );
+        expect(await fixture.catalog()).toEqual(previous);
+        writeFileSync(
+          join(directory, '0002_statistics.down.sql'),
+          'ALTER INDEX item_expr ALTER COLUMN 1 SET STATISTICS -1;',
+        );
+        await fixture.up();
+        await fixture.down(1);
+        expect(await fixture.catalog()).toEqual(previous);
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await pool.end();
+    }
+  });
+
+  it('handles trigger WHEN expressions using NEW and OLD', async () => {
+    const pool = new Pool({ connectionString });
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-trigger-when-'));
+    writeFileSync(
+      join(directory, '0001_item.sql'),
+      `
+      CREATE TABLE item (id integer);
+      CREATE FUNCTION keep_item() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;
+    `,
+    );
+    writeFileSync(
+      join(directory, '0001_item.down.sql'),
+      'DROP TABLE item; DROP FUNCTION keep_item();',
+    );
+    try {
+      await withMigrationFixture(pool, directory, async (fixture) => {
+        await fixture.up();
+        const baseline = await fixture.catalog();
+        const client = await pool.connect();
+        try {
+          await client.query(`SET search_path TO "${fixture.schema}", pg_catalog`);
+          for (const statement of [
+            'CREATE TRIGGER item_new BEFORE INSERT ON item FOR EACH ROW WHEN (NEW.id > 0) EXECUTE FUNCTION keep_item()',
+            'CREATE TRIGGER item_old_new BEFORE UPDATE ON item FOR EACH ROW WHEN (OLD.id IS DISTINCT FROM NEW.id) EXECUTE FUNCTION keep_item()',
+          ]) {
+            await client.query(statement);
+            expect(await fixture.catalog()).not.toEqual(baseline);
+            const name = statement.includes('item_old_new') ? 'item_old_new' : 'item_new';
+            await client.query(`DROP TRIGGER ${name} ON item`);
+            expect(await fixture.catalog()).toEqual(baseline);
+          }
+        } finally {
+          await client.query('RESET search_path');
+          client.release();
+        }
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await pool.end();
+    }
+  });
+
+  it('rejects a literal normalization sentinel in function search_path', async () => {
+    const pool = new Pool({ connectionString });
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-path-collision-'));
+    writeFileSync(
+      join(directory, '0001_item.sql'),
+      "CREATE TABLE item (id integer); CREATE FUNCTION count_item() RETURNS integer LANGUAGE sql AS 'SELECT count(*)::integer FROM item';",
+    );
+    writeFileSync(
+      join(directory, '0001_item.down.sql'),
+      'DROP FUNCTION count_item(); DROP TABLE item;',
+    );
+    try {
+      await withMigrationFixture(pool, directory, async (fixture) => {
+        await fixture.up();
+        const client = await pool.connect();
+        try {
+          await client.query(`SET search_path TO "${fixture.schema}", pg_catalog`);
+          await client.query(`ALTER FUNCTION count_item() SET search_path TO '${fixture.schema}'`);
+          const before = await fixture.catalog();
+          expect((await client.query('SELECT count_item() AS count')).rows[0]?.count).toBe(0);
+          await client.query("ALTER FUNCTION count_item() SET search_path TO '<fixture_schema>'");
+          await expect(client.query('SELECT count_item()')).rejects.toThrow();
+          await expect(fixture.catalog()).rejects.toThrow('reserved fixture schema placeholder');
+          await client.query(
+            `ALTER FUNCTION count_item() SET search_path TO 'prefix_${fixture.schema}'`,
+          );
+          await expect(fixture.catalog()).rejects.toThrow(
+            'fixture schema identifier occurs in user-authored catalog text',
+          );
+          await client.query(`ALTER FUNCTION count_item() SET search_path TO '${fixture.schema}'`);
+          expect(await fixture.catalog()).toEqual(before);
+          expect((await client.query('SELECT count_item() AS count')).rows[0]?.count).toBe(0);
+          await client.query('ALTER FUNCTION count_item() RESET search_path');
+          await client.query("COMMENT ON TABLE item IS '<fixture_schema>'");
+          await expect(fixture.catalog()).rejects.toThrow('reserved fixture schema placeholder');
+          await client.query('COMMENT ON TABLE item IS NULL');
+        } finally {
+          await client.query('RESET search_path');
+          client.release();
+        }
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await pool.end();
+    }
+  });
+
+  it('refuses typed tables and explicit extension dependencies', async () => {
+    const pool = new Pool({ connectionString });
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-catalog-dependencies-'));
+    writeFileSync(
+      join(directory, '0001_item.sql'),
+      'CREATE TYPE pair AS (x integer); CREATE TABLE item (x integer); CREATE FUNCTION test_dependency() RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$; CREATE FUNCTION test_trigger() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE TRIGGER item_dep BEFORE INSERT ON item FOR EACH ROW EXECUTE FUNCTION test_trigger();',
+    );
+    writeFileSync(
+      join(directory, '0001_item.down.sql'),
+      'DROP FUNCTION test_dependency(); DROP TABLE item; DROP FUNCTION test_trigger(); DROP TYPE pair;',
+    );
+    try {
+      await withMigrationFixture(pool, directory, async (fixture) => {
+        await fixture.up();
+        const baseline = await fixture.catalog();
+        const client = await pool.connect();
+        try {
+          await client.query(`SET search_path TO "${fixture.schema}", pg_catalog`);
+          await client.query('ALTER TABLE item OF pair');
+          await expect(fixture.catalog()).rejects.toThrow(/typed table/);
+          await client.query('ALTER TABLE item NOT OF');
+          expect(await fixture.catalog()).toEqual(baseline);
+          await client.query('ALTER FUNCTION test_dependency() DEPENDS ON EXTENSION btree_gist');
+          await expect(fixture.catalog()).rejects.toThrow(/extension dependency/);
+          await client.query('ALTER FUNCTION test_dependency() NO DEPENDS ON EXTENSION btree_gist');
+          expect(await fixture.catalog()).toEqual(baseline);
+          await client.query('ALTER TRIGGER item_dep ON item DEPENDS ON EXTENSION btree_gist');
+          await expect(fixture.catalog()).rejects.toThrow(/extension dependency/);
+          await client.query('ALTER TRIGGER item_dep ON item NO DEPENDS ON EXTENSION btree_gist');
+          expect(await fixture.catalog()).toEqual(baseline);
+        } finally {
+          await client.query('RESET search_path');
+          client.release();
+        }
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await pool.end();
+    }
+  });
+
+  it('refuses history metadata changes even though history rows are excluded', async () => {
+    const pool = new Pool({ connectionString });
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-history-metadata-'));
+    writeFileSync(join(directory, '0001_item.sql'), 'CREATE TABLE item (id integer);');
+    writeFileSync(join(directory, '0001_item.down.sql'), 'DROP TABLE item;');
+    try {
+      for (const statement of [
+        'GRANT SELECT ON schema_migrations TO PUBLIC',
+        'REVOKE USAGE ON TYPE schema_migrations FROM PUBLIC',
+        'ALTER TABLE schema_migrations ADD COLUMN extra text',
+        'ALTER TABLE schema_migrations ALTER COLUMN name TYPE text COLLATE "C"',
+        'CREATE INDEX history_extra ON schema_migrations (name)',
+        'ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY',
+      ]) {
+        await withMigrationFixture(pool, directory, async (fixture) => {
+          await fixture.up();
+          const baseline = await fixture.catalog();
+          const client = await pool.connect();
+          try {
+            await client.query(`SET search_path TO "${fixture.schema}", pg_catalog`);
+            await client.query(statement);
+            await expect(fixture.catalog()).rejects.toThrow(
+              'fixture migration history metadata differs',
+            );
+            if (statement.startsWith('CREATE INDEX')) {
+              await client.query('DROP INDEX history_extra');
+              expect(await fixture.catalog()).toEqual(baseline);
+            }
+            if (statement.endsWith('ENABLE ROW LEVEL SECURITY')) {
+              await client.query('ALTER TABLE schema_migrations DISABLE ROW LEVEL SECURITY');
+              expect(await fixture.catalog()).toEqual(baseline);
+            }
+          } finally {
+            await client.query('RESET search_path');
+            client.release();
+          }
+        });
+      }
     } finally {
       rmSync(directory, { recursive: true, force: true });
       await pool.end();

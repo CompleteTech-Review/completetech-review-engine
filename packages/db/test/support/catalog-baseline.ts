@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -11,7 +12,63 @@ const baseline = fileURLToPath(new URL('../fixtures/migration-catalog-pg16.json'
 
 export function checkBaseline(actual: string, filename: string): void {
   const expected = readFileSync(filename, 'utf8');
-  if (actual !== expected) throw new Error(`migration catalog differs from ${filename}`);
+  if (actual === expected) return;
+  // Report only a bounded location and a one-way key digest, never SQL or names.
+  let location = 'baseline formatting or metadata';
+  try {
+    const a = JSON.parse(actual) as {
+      migrations?: unknown[];
+      catalog?: { kind?: unknown; name?: unknown }[];
+    };
+    const b = JSON.parse(expected) as typeof a;
+    for (const section of ['migrations', 'catalog'] as const) {
+      const left = a[section] ?? [];
+      const right = b[section] ?? [];
+      const index = Array.from({ length: Math.max(left.length, right.length) }, (_, i) => i).find(
+        (i) => JSON.stringify(left[i]) !== JSON.stringify(right[i]),
+      );
+      if (index !== undefined) {
+        location = `${section} entry ${index + 1}`;
+        if (section === 'catalog') {
+          const entry = (a.catalog?.[index] ?? b.catalog?.[index]) as
+            { kind?: unknown; name?: unknown } | undefined;
+          const key = JSON.stringify([entry?.kind, entry?.name]);
+          location += ` (key sha256:${createHash('sha256').update(key).digest('hex').slice(0, 12)})`;
+        }
+        break;
+      }
+    }
+  } catch {
+    location = 'unparseable baseline or catalog';
+  }
+  throw new Error(`migration catalog differs: ${location}`);
+}
+
+export function checkMigrationInventory(directory: string, filename: string): void {
+  const contents = readFileSync(filename, 'utf8');
+  let expected: { migrations?: unknown };
+  try {
+    expected = JSON.parse(contents) as { migrations?: unknown };
+  } catch {
+    throw new Error('migration catalog baseline is not valid JSON');
+  }
+  const actual = discoverMigrations(directory).map(({ version, name, checksum }) => ({
+    version,
+    name,
+    checksum,
+  }));
+  if (JSON.stringify(actual) !== JSON.stringify(expected.migrations)) {
+    const prior = Array.isArray(expected.migrations) ? expected.migrations : [];
+    const index = Array.from({ length: Math.max(actual.length, prior.length) }, (_, i) => i).find(
+      (i) => JSON.stringify(actual[i]) !== JSON.stringify(prior[i]),
+    );
+    const version = index === undefined ? undefined : actual[index]?.version;
+    const detail =
+      index === undefined
+        ? ''
+        : ` entry ${index + 1}${version && /^\d{4}$/.test(version) ? ` (version ${version})` : ''}`;
+    throw new Error(`migration catalog differs: migration inventory${detail}`);
+  }
 }
 
 export async function captureBaseline(pool: Pool, directory = source): Promise<string> {
@@ -51,15 +108,27 @@ async function main(): Promise<void> {
     checkBaseline(readFileSync(actualFile, 'utf8'), expectedFile);
     return;
   }
-  if (mode !== '--print' && mode !== '--check') throw new Error('expected --print or --check');
+  if (mode === '--inventory') {
+    checkMigrationInventory(
+      process.argv[3] ? resolve(process.argv[3]) : source,
+      process.argv[4] ? resolve(process.argv[4]) : baseline,
+    );
+    process.stdout.write('Migration inventory matches committed baseline.\n');
+    return;
+  }
+  if (mode !== '--print' && mode !== '--check')
+    throw new Error('expected --print, --check or --inventory');
   const connectionString = process.env['DATABASE_URL'];
   if (!connectionString) throw new Error('DATABASE_URL is required');
   const pool = new Pool({ connectionString });
   try {
-    const actual = await captureBaseline(pool);
+    const directory = mode === '--check' && process.argv[3] ? resolve(process.argv[3]) : source;
+    const expected = mode === '--check' && process.argv[4] ? resolve(process.argv[4]) : baseline;
+    if (mode === '--check') checkMigrationInventory(directory, expected);
+    const actual = await captureBaseline(pool, directory);
     if (mode === '--print') process.stdout.write(actual);
     else {
-      checkBaseline(actual, baseline);
+      checkBaseline(actual, expected);
       process.stdout.write('Migration catalog matches committed baseline.\n');
     }
   } finally {

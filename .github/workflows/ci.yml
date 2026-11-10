@@ -176,6 +176,9 @@ jobs:
       - name: Provision shared database extension
         run: psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public'
 
+      - name: Check migration inventory before tests
+        run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --inventory
+
       - name: Run migration tests
         run: pnpm --filter @ctr/db test
         env:
@@ -186,7 +189,6 @@ jobs:
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
-          DB_TESTS_REQUIRED: '1'
 
       - name: Idempotency audit
         run: pnpm idempotency:audit

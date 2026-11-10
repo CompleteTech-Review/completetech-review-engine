@@ -128,10 +128,20 @@ routines and their settings, triggers (including internal trigger state), sequen
 ownership, composite types, RLS and policies. Unhandled fixture-owned classes and
 features, including domains, enums, aggregates, foreign tables, partitioning, custom
 rules, security labels, schema default privileges, publication membership and names
-that make catalog keys ambiguous, fail closed. If the random fixture schema identifier appears in user-authored catalog text,
-the snapshot refuses it rather than normalizing away meaningful text. Shared database
+that make catalog keys ambiguous, typed tables, and explicit extension dependencies
+fail closed. A literal normalization placeholder or a random fixture identifier in
+user-authored catalog text is refused rather than normalized away. The fixture
+validates migration-history table metadata separately while excluding its rows. Shared database
 objects and external extension state are outside this fixture comparison.
-Down SQL is trusted test input and must not alter shared or database-wide objects.
+Both up and down SQL are trusted test input and must not alter objects outside the
+fixture schema or database-wide state. The connection can execute schema-qualified or
+global DDL; this helper does not contain it or roll it back after a committed forward
+migration. The inventory check runs before CI migration tests and rejects unreviewed
+up-file checksum changes before executing them, but an intentionally updated baseline
+is not a sandbox. Review both migration SQL and baseline changes for external effects.
+A separate isolation design is needed to prevent arbitrary global DDL: it must cover
+roles, database settings, event triggers and shared objects, define privilege and
+transaction boundaries, and handle concurrent sessions and cleanup after failures.
 Down statements use the fixture schema and `pg_catalog` as their search path, and
 row-security filtering is disabled for the empty-table probes. Required extensions
 must already exist outside the fixture schema before applying migrations. Extension
@@ -142,7 +152,8 @@ input, not a sandbox.
 This is infrastructure for CI fixtures, not a production rollback command. All current migrations have test-only inverses. CI round-trips the actual migration
 directory and each discovered prefix, including comparisons after reversing each
 individual migration. CI also requires a one-to-one match between forward files and
-inverse filenames. The required database CI job separately applies the actual migration
+inverse filenames. The required database CI job checks the committed up-file inventory before executing
+its database tests, then separately applies the actual migration
 directory in a fresh PostgreSQL 16 fixture and compares its catalog and up-file
 checksums with `test/fixtures/migration-catalog-pg16.json`. A missing or stale baseline,
 unsupported object, or catalog mismatch fails the job. This gate checks a disposable
@@ -154,7 +165,11 @@ To update the baseline intentionally, use a disposable PostgreSQL 16 database wi
 migration and its inverse, generate a candidate explicitly, format it, inspect the diff
 (including owners, privileges and function bodies) and independently compare a
 schema-only `pg_dump` of the migrated fixture. Never update the baseline automatically
-in CI. Set `DISPOSABLE_DATABASE_URL` to that database before running:
+in CI. The CI service uses the floating `postgres:16-alpine` tag; the current
+baseline was generated with PostgreSQL 16.15. A minor image update may change
+PostgreSQL deparsing and fail the exact comparison. Review the new server version,
+independent dump and baseline diff before intentionally regenerating; never rebless
+only to silence a failure. Set `DISPOSABLE_DATABASE_URL` to that database before running:
 
 ```bash
 DATABASE_URL="$DISPOSABLE_DATABASE_URL" pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --print > packages/db/test/fixtures/migration-catalog-pg16.json
