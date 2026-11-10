@@ -758,6 +758,53 @@ describe('publisher dry run', () => {
     }
   });
 
+  it('removes unfinished constructs from inline and file display while keeping routing exact', async () => {
+    const forms = [
+      'Path <img\nsrc="//evil.example/image"',
+      'Path <iframe src="//evil.example/frame"',
+      'Path <?pi href="//evil.example/pi"',
+      'Path <![CDATA[//evil.example/data',
+      '<div>\n<iframe title="x>y"\nsrc="//evil.example/closed"',
+      "<div>\n<img alt='>' src=\"//evil.example/open\" title='unfinished\n</div>",
+    ];
+    for (const maxInlineComments of [0, 10]) {
+      const base = await runMockReview(
+        input({
+          policyLayers: [{ scope: 'request', version: 'v1', values: { maxInlineComments } }],
+        }),
+        new MaliciousGateway(),
+      );
+      const findings = Array.from({ length: 15 }, (_, i) => {
+        const form = forms[i % forms.length]!;
+        return {
+          ...base.findings[0]!,
+          id: `synthetic-${i}`,
+          title: form,
+          body: form,
+          file: `src/${form}.ts`,
+        };
+      });
+      const payload = renderDryRunPayload({ ...base, findings });
+      const text = [payload.review.body, ...payload.review.comments.map((c) => c.body)].join('\n');
+      expect(text).not.toContain('evil.example');
+      expect(text).toContain('Path');
+      expect(text).toContain('src/');
+      expect(text).toContain('html removed');
+      expect(payload.summary.findings).toEqual({
+        total: 15,
+        inline: maxInlineComments,
+        summaryOnly: 15 - maxInlineComments,
+      });
+      expect(payload.review.comments).toHaveLength(maxInlineComments);
+      for (const comment of payload.review.comments) {
+        expect(findings.some((finding) => finding.file === comment.path)).toBe(true);
+      }
+      expect(payload.review.commit_id).toBe(headSha);
+      expect(payload.check.head_sha).toBe(headSha);
+      expect(payload.check.output.text).toBe(payload.review.body);
+    }
+  });
+
   it('keeps depth-19 evidence without claiming omission', async () => {
     const base = await runMockReview(input(), new MaliciousGateway());
     const result = {

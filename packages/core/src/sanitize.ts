@@ -329,22 +329,23 @@ function removeBlockHtml(input: string): string {
       continue;
     }
     let quote = '';
+    let quotedDelimiter = -1;
     let previous = '';
     let end = start + 1;
     for (; end < input.length; end++) {
       const c = input.charAt(end);
       if (quote) {
-        if (c === quote) quote = '';
+        if (c === quote) {
+          quote = '';
+          quotedDelimiter = -1;
+        } else if (c === '>' && quotedDelimiter < 0) quotedDelimiter = end;
       } else if ((c === '"' || c === "'") && previous === '=') quote = c;
       else if (c === '>') break;
       if (!/\s/.test(c)) previous = c;
     }
     if (end === input.length) {
-      // An unfinished construct cannot safely expose its attributes. Recover at
-      // the first delimiter when possible so later evidence can still be scanned.
-      const fallback = input.indexOf('>', start + 1);
       result += '[html removed]';
-      cursor = fallback < 0 ? input.length : fallback + 1;
+      cursor = quotedDelimiter < 0 ? input.length : quotedDelimiter + 1;
       continue;
     }
     result += '[html removed]';
@@ -375,7 +376,8 @@ function removeMarkup(input: string): string {
     if (block.type === 'html_block') {
       output.push(removeBlockHtml(block.content));
     } else if (block.type === 'inline' && block.children) {
-      for (const token of block.children) {
+      for (let i = 0; i < block.children.length; i++) {
+        const token = block.children[i]!;
         if (token.type === 'link_open') continue;
         if (token.type === 'link_close') {
           output.push(' [link removed]');
@@ -389,17 +391,30 @@ function removeMarkup(input: string): string {
           )
             output.push(token.content);
           else output.push('[html removed]');
-        } else if (token.type === 'text')
+        } else if (token.type === 'text') {
+          // Join adjacent prose and line breaks so an unfinished image cannot
+          // leave its attributes behind in a later text token. Code stays separate.
+          let prose = token.content;
+          while (i + 1 < block.children.length) {
+            const next = block.children[i + 1]!;
+            if (next.type === 'text') prose += next.content;
+            else if (next.type === 'softbreak' || next.type === 'hardbreak') prose += '\n';
+            else break;
+            i++;
+          }
+          const unfinished = /<(?:img|iframe)\b|<\?|<!\[CDATA\[/i.exec(prose);
+          if (unfinished) {
+            prose =
+              prose.slice(0, unfinished.index) + removeBlockHtml(prose.slice(unfinished.index));
+          }
           output.push(
-            token.content
-              .replace(/<img\b[^\n]*/gi, '[html removed]')
-              .replace(
-                /(!?)\[([^\]\n]*)\]\(\s*(?:[a-z][a-z0-9+.-]{0,63}:|\/\/)[^\n)]*(?:\)|$)/gi,
-                (_match, image: string, label: string) =>
-                  image ? '[image removed]' : `${label} [link removed]`,
-              ),
+            prose.replace(
+              /(!?)\[([^\]\n]*)\]\(\s*(?:[a-z][a-z0-9+.-]{0,63}:|\/\/)[^\n)]*(?:\)|$)/gi,
+              (_match, image: string, label: string) =>
+                image ? '[image removed]' : `${label} [link removed]`,
+            ),
           );
-        else if (token.type === 'code_inline') output.push(token.content);
+        } else if (token.type === 'code_inline') output.push(token.content);
         else if (token.type === 'softbreak' || token.type === 'hardbreak') output.push('\n');
         else if (token.markup) output.push(token.markup);
       }

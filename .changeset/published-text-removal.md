@@ -3,4 +3,4 @@
 '@ctr/review': patch
 ---
 
-Remove untrusted links, images and HTML (including malformed block tags and special HTML constructs), normalize decoded controls, neutralize GitHub math and email autolinks, and preserve safe code and labels in published text where possible.
+Remove untrusted links, images and HTML (including unfinished recognizable inline constructs and malformed block tags), normalize decoded controls, neutralize GitHub math and email autolinks, and preserve safe code and labels in published text where possible.

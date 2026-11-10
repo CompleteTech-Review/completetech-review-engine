@@ -205,21 +205,52 @@ describe('published text sanitizer', () => {
         '[html removed]\nEvidence\n[html removed]\n[html removed]',
       ],
       [
+        "<div data-x=it's>\nDon't drop this evidence\n</div>",
+        "[html removed]\nDon't drop this evidence\n[html removed]",
+      ],
+      [
         '<div title=\'unfinished>\nEvidence\n<iframe src="//evil.example"></iframe>\n</div>',
         '[html removed]\nEvidence\n[html removed][html removed]\n[html removed]',
       ],
       ['<div>\n<img\nsrc="//evil.example/x"', '[html removed]\n[html removed]'],
+      [
+        '<div>\n<iframe title="x>y"\nsrc="//evil.example/x"\nExplanation after',
+        '[html removed]\n[html removed]',
+      ],
+      [
+        "<div>\n<img alt='>' src=\"//evil.example/x\" title='unfinished\n</div>",
+        '[html removed]\n[html removed]',
+      ],
+      ['<div>\n<img alt=\'>\' src="//evil.example/x"', '[html removed]\n[html removed]'],
       ['<!-- comment -->\nEvidence', '[html removed]\nEvidence'],
       ['<!-->important evidence', '[html removed]important evidence'],
       ['<!--->important evidence', '[html removed]important evidence'],
       ['<?pi href="//evil.example"?>\nEvidence', '[html removed]\nEvidence'],
       ['<!DOCTYPE html SYSTEM "//evil.example">\nEvidence', '[html removed]\nEvidence'],
       ['<![CDATA[//evil.example]]>\nEvidence', '[html removed]\nEvidence'],
+      ['<div>\n<?pi href="//evil.example/x"', '[html removed]\n[html removed]'],
+      ['<div>\n<!DOCTYPE html SYSTEM "//evil.example/x"', '[html removed]\n[html removed]'],
+      ['<div>\n<![CDATA[//evil.example/x', '[html removed]\n[html removed]'],
+      ['<![CDATA[a>b //evil.example]]>\nEvidence', '[html removed]\nEvidence'],
+      ['<?pi a>b href="//evil.example"?>\nEvidence', '[html removed]\nEvidence'],
     ] as const) {
       expect(sanitizePublishedText(input)).toBe(
         expected.replaceAll('[html removed]', '\\[html removed\\]'),
       );
     }
+  });
+
+  it('removes recognizable unfinished constructs in inline prose and preserves code', () => {
+    for (const suffix of [
+      '<img\nsrc="//evil.example/path"\nalt="y"',
+      '<iframe src="//evil.example/path"',
+      '<?pi href="//evil.example/path"',
+      '<![CDATA[//evil.example/path',
+    ]) {
+      expect(sanitizePublishedText('Path ' + suffix)).toBe('Path \\[html removed\\]');
+      expect(sanitizePublishedText('src/' + suffix)).toBe('src/\\[html removed\\]');
+    }
+    expect(sanitizePublishedText('a <b and `x <img src=y`')).toBe('a &lt;b and x &lt;img src=y');
   });
 
   it('marks only real nesting overflow', () => {
