@@ -1,0 +1,345 @@
+# Threat model (STRIDE): review app, planner app, sandbox, gateway and billing
+
+<!-- ctr-key: CTR-E21-F02-T01 -->
+
+- **Status: DRAFT.** This document is not an accepted architecture decision, not a
+  security approval, and not a security policy. Nothing in it grants a mitigation.
+- **Tracking:** #706 (`Refs #706`, not a closing reference). The external penetration test is
+  #707 (`CTR-E21-F02-T02`).
+- **Baseline:** `main` at `50f222d5abf697071ef14494fd9a2a1cbb5eb7c1` (2026-11-10). Every
+  "implemented" statement describes that commit. Open pull requests are not counted as
+  implemented.
+- **Review record:** pending. Section 11 lists the required human security review, which
+  has not happened.
+
+## 1. Scope and vocabulary
+
+**In scope:** the review app and planner app webhook ingress, the API and web surfaces, the
+worker and Temporal, the review pipeline, the model gateway (mock and planned), the planned
+sandbox and egress path, the planner write path, tenant data in Postgres, the billing
+channel and ledger, publication of model text to GitHub, and CI and supply-chain controls.
+
+**Out of scope:** the external penetration test (#707), hosting and infrastructure choices
+(ADR for `CTR-E02-F03-T01` is open), security policy decisions, and any change to rulesets,
+permissions or CODEOWNERS.
+
+Status labels used below:
+
+| Label       | Meaning                                                               |
+| ----------- | --------------------------------------------------------------------- |
+| Implemented | Present in tracked source or docs at the baseline. Evidence is cited. |
+| Partial     | Some of the mitigation exists. The gap is stated.                     |
+| Planned     | Tracked by an issue in `planning/manifest.yaml`. Not in code.         |
+| Proposed    | A recommendation in this draft. Not accepted.                         |
+| Unverified  | Depends on an input that is not in the repository.                    |
+
+## 2. Inputs and their limits
+
+- **Requirements:** `CTR-REQ-018` (cross-tenant leaks, prompt-injection privilege escalation,
+  unsafe execution), `CTR-REQ-019` (phased rollout tests), `CTR-REQ-033` (untrusted code only
+  in microVM or gVisor class isolation, without secrets), `CTR-REQ-034` (review and planner
+  apps are separate GitHub Apps). Source: `planning/requirements.md`.
+- **Specification sections 30 and 31:** not in this repository. Only references exist, in
+  `planning/manifest.yaml` and in issue bodies. This draft does not quote or paraphrase them.
+  The missing input is tracked by #236, "Import spec v1.2 and figures into docs/ with change
+  control" (open). Anything this draft would map to §30 or §31 is **Unverified**.
+- **ADRs:** 0002 (managed inference providers), 0003 (approve capability) and 0007 (row level
+  security) are all **Proposed**. Issue #925 is closed, but that closure does not change ADR
+  status. No ADR here is accepted.
+- **Role model:** `docs/architecture/role-model.md` states that the permission matrix is
+  intentionally empty. `packages/core/src/roles.ts` says the same.
+
+## 3. System overview at the baseline
+
+| Component              | Path                                         | What it does at the baseline                                                                                       | Status           |
+| ---------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| API                    | `apps/api/src/app.ts`, `webhook-ingress.ts`  | Serves `/healthz`, `/readyz` and `/`. Registers webhook routes for `review` and `planner`.                         | Partial          |
+| Worker                 | `apps/worker/src/worker.ts`, `activities.ts` | Connects to Temporal with `TEMPORAL_ADDRESS`. Defines prepare and complete review activities.                      | Partial          |
+| Web                    | `apps/web/app/`                              | Static pages and a billing-mode banner. Startup guard validates `BILLING_MODE`. No login.                          | Partial          |
+| Review pipeline        | `packages/review/src/`                       | Runs a mock pipeline. `MockModelGateway` is heuristic. The dry-run publisher writes payloads to a local directory. | Partial (mock)   |
+| Core                   | `packages/core/src/`                         | Domain types, sanitizer (`sanitize.ts`), role vocabulary.                                                          | Implemented      |
+| Database               | `packages/db/`                               | Migrations `0001` to `0020`, fixture loader, catalog tests.                                                        | Partial (no RLS) |
+| Config                 | `packages/config/src/index.ts`               | Validates environment at start, redacts secret keys, parses `BILLING_MODE`.                                        | Implemented      |
+| Temporal, Postgres, S3 | `docker-compose.yml`                         | Local development services only.                                                                                   | Local only       |
+
+**Not present in code at the baseline:** user authentication or sessions; a dashboard API;
+a GitHub API client (no `octokit` or `api.github.com` reference in `apps/` or `packages/`);
+any live model-provider call (no `fetch` or HTTPS client in `packages/review/src`); BYOK or
+provider key configuration; a sandbox runner or egress proxy; planner write code (the flag
+`PLANNER_WRITES` defaults to `false`); Stripe or Marketplace integration (only the
+`BILLING_MODE` enum names them); a base-branch configuration loader.
+
+```mermaid
+flowchart LR
+  GH["GitHub webhooks"] -->|"B1 and B2: HMAC checked, 503 on success"| ING["apps/api ingress"]
+  ING -.->|"not built: persist then acknowledge (#292)"| DB[("Postgres")]
+  DB -.->|"not built: RLS (ADR 0007, Proposed)"| WK["worker and Temporal"]
+  WK -->|"mock only"| MG["mock model gateway"]
+  MG -.->|"planned: API key or cloud provider"| PRV["model providers"]
+  WK -.->|"planned: sandbox, no secrets"| SB["sandbox"]
+  SB -.->|"planned: allowlist proxy"| EG["egress"]
+  WK -->|"dry run to local directory"| PUB["publisher (dry run)"]
+  PUB -.->|"planned: live GitHub writes"| GH
+```
+
+Solid arrows are present at the baseline. Dotted arrows are planned or not built.
+
+## 4. Flows
+
+### F1. Webhook delivery (review and planner)
+
+| Step | Behaviour at the baseline                                                                                                                              | Evidence                                                      |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| 1    | Requests outside `/github/webhooks/` are not handled by this layer. Unknown apps get 404. Non-POST methods get 405 with `Allow: POST`.                 | `webhook-ingress.ts` `guardWebhookPaths`                      |
+| 2    | Per-app, per-client admission limit: 60 POSTs per minute, held in process memory.                                                                      | `webhook-ingress.ts` `WEBHOOK_RATE_LIMIT` (line 67)           |
+| 3    | Body read as a raw buffer, up to 25,000,000 bytes. Only `application/json` and `application/x-www-form-urlencoded` are accepted.                       | `MAX_WEBHOOK_PAYLOAD_BYTES`, `ACCEPTED_WEBHOOK_CONTENT_TYPES` |
+| 4    | HMAC-SHA256 over the raw bytes with the app's current key, and the previous key during rotation. Compared with `timingSafeEqual`. Failure returns 401. | `webhook-signature.ts:29-42`, `verifyWebhookRequest`          |
+| 5    | No current secret configured: 503 before signature inspection.                                                                                         | `signingKeys`, `verifyWebhookRequest`                         |
+| 6    | Valid signature reaches the handler, which returns **503** `webhook_unavailable`. Nothing is persisted, queued or acknowledged.                        | `sendUnavailable` (line 158)                                  |
+
+Consequence: the route never reports success at the baseline. GitHub deliveries are refused
+with 503 or 401, not accepted. Durable acceptance is `CTR-E04-F01-T03` (#292), and the
+deduplication step is `CTR-E04-F02` (#244, umbrella receiver).
+
+### F2. Review run (mock)
+
+Mock fixtures feed `packages/review`. The pipeline calls `MockModelGateway` or
+`FixtureReviewGateway`. Findings go through the sanitizer and the body-size assertion
+(`assertReviewBodyWithinLimit`, `publisher.ts:49`, called at `publisher.ts:315`). The output
+is a dry-run payload stored in a local directory (`storeDryRunPayload`). No GitHub write occurs.
+
+### F3. Model call (planned)
+
+Planned: a gateway with vendor API keys or cloud-provider routes (ADR 0002, Proposed;
+`CTR-E06-F03`), BYOK keys held as vault references and never mounted into a sandbox
+(`CTR-E06-F11-T02`, #339), provider-terms records (#856). None of this is in code. The
+`provider-adapter.md` schema check rejects malformed output but states it is not a sandbox
+(`docs/architecture/provider-adapter.md`, around line 94).
+
+### F4. Untrusted repository execution (planned)
+
+Planned: a microVM or gVisor runner on a separate host, read-only snapshots, no secrets,
+egress only through an allowlist proxy, platform-supplied tool configuration for fork PRs
+(`CTR-E08-F01` to `F03`; #201, #364, #365, #367, #776). None of this is in code. The
+`planning/requirements.md` entry for `CTR-REQ-033` is the requirement text. Database
+fixture isolation (#1044) is a different control and is **not** an OS sandbox.
+
+### F5. Planner session and writes (planned)
+
+Planned: the planner app writes issues, milestones and Project fields only after an approval
+bound to a draft version (`CTR-REQ-038`, `CTR-E19-F09`, `CTR-E19-F10`). At the baseline the
+planner route only performs the signature step and then returns 503. `PLANNER_WRITES`
+defaults to `false`, and no write code exists.
+
+### F6. Billing (disabled)
+
+`BILLING_MODE` defaults to `disabled`, and invalid values throw
+(`packages/config/src/index.ts:48`, `parseBillingMode` at line 99). The web startup guard
+validates it (`apps/web/scripts/startup-guard.mjs`). Ledger and payment-event tables exist
+(migrations `0004`, `0006`, `0008`, `0010`). No payment provider call and no billing webhook
+exist. Billing webhooks and reconciliation are `CTR-E20-F03` (M5).
+
+## 5. Trust boundaries
+
+| ID  | Boundary                                       | Data crossing                       | Current controls (evidence)                                                                                                                                                       | Status                                     |
+| --- | ---------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| B1  | Internet to review webhook route               | Raw GitHub delivery                 | Signature check, size cap, admission limit, fixed errors (F1)                                                                                                                     | Implemented; no acceptance                 |
+| B2  | Internet to planner webhook route              | Raw GitHub delivery                 | Same controls, separate secrets, no fallback to review secrets (`config/index.ts:41-42`, `app.ts:107-112`)                                                                        | Implemented; no acceptance                 |
+| B3  | Browser to web and dashboard API               | Requests, session                   | None for identity. The web app has no login. No dashboard API.                                                                                                                    | Planned (E03-F05, M4)                      |
+| B4  | API or worker to GitHub                        | App JWT, installation tokens        | Config holds `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` only (`config/index.ts:35-36`). No client.                                                                                  | Planned (E03-F03-T01, #279)                |
+| B5  | Worker to Temporal                             | Workflow tasks                      | `NativeConnection.connect({ address })` with no TLS or namespace auth (`apps/worker/src/worker.ts:16`)                                                                            | Local only; hosting ADR open               |
+| B6  | Pipeline to model gateway and providers        | Prompts, repository text, responses | Mock gateway only. No outbound model call in `packages/review/src`.                                                                                                               | Planned (E06-F03, E06-F11)                 |
+| B7  | Repository content and tool config to pipeline | Diffs, file text, PR-head config    | Fixture input only. No base-branch loader found.                                                                                                                                  | Planned (CTR-REQ-023, E07-F03)             |
+| B8  | Sandbox to host and egress                     | Code execution, network             | None. No runner or proxy.                                                                                                                                                         | Planned (E08-F01, E08-F02)                 |
+| B9  | Application to Postgres                        | Tenant rows                         | `tenant_id` columns and composite foreign keys (`0001_tenancy.sql`). Application-layer filtering only. No `ENABLE ROW LEVEL SECURITY` in any migration.                           | Partial; RLS planned, ADR 0007 Proposed    |
+| B10 | Planner app to GitHub writes                   | Issues, milestones, Project fields  | `PLANNER_WRITES` defaults to `false`. No write code.                                                                                                                              | Planned (E19-F09 to F11)                   |
+| B11 | Billing channel to ledger and payment provider | Entitlements, payment events        | `BILLING_MODE` default `disabled`, invalid values throw. Schema only for ledger and payments.                                                                                     | Partial; no provider integration           |
+| B12 | Model or tool text to published GitHub text    | Review bodies, check output         | `sanitizePublishedText` (`packages/core/src/sanitize.ts:295`) applied in `publisher.ts:179-255`. Body cap at `publisher.ts:49,315`. See section 7, S-14.                          | Partial; remediation pending (#1047, #398) |
+| B13 | CI, build and supply chain to registry         | Source, images, attestations        | Workflows use `pull_request` (not `pull_request_target`). Default `contents: read`. Image publish runs only on non-PR events (`images.yml:80-85`). Actions pinned to commit SHAs. | Implemented; see S-19                      |
+| B14 | Logs and telemetry to third-party tools        | Request metadata, config            | Logger redact list (`app.ts:35-46`). `redactConfig` masks secret keys (`config/index.ts:112-128`). Ingress logs status and code only.                                             | Partial; alerting planned (E21-F06)        |
+
+## 6. Assets
+
+| Asset                                          | Where it lives                                          | Protection at the baseline                                                        | Gap                                                        |
+| ---------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| GitHub App private keys, webhook secrets       | Environment; `SECRET_KEYS` in `config/index.ts:112-122` | Redacted in `redactConfig`; `.env` must not be committed (CONTRIBUTING section 6) | No vault references. Recovery drill planned (#714).        |
+| Installation tokens                            | Not in code                                             | None                                                                              | Minting not built (#279)                                   |
+| Customer repository content, diffs, evidence   | Planned S3 bucket `ctr-evidence` (local LocalStack)     | Local development only                                                            | Per-tenant envelope encryption planned (`CTR-E05-F09-T01`) |
+| Tenant data in Postgres                        | `packages/db` schema                                    | `tenant_id`, composite foreign keys, append-only audit triggers on roles (`0020`) | No RLS. Tenancy suite planned (#708).                      |
+| BYOK and provider keys                         | Not in code                                             | None                                                                              | Planned (#339)                                             |
+| Billing entitlements, ledger, payment events   | Migrations `0004` to `0010`                             | Schema hardening (`0010`), fixture isolation                                      | No provider integration. Duplicate-charge tests planned.   |
+| Planning manifest and Project write capability | Planner app (planned)                                   | Not implemented                                                                   | Planner writes not built                                   |
+| Published review text and check output         | GitHub (planned live writes)                            | Sanitizer on main; dry-run only                                                   | Remediation in #1047                                       |
+
+## 7. STRIDE table
+
+Each row names the threat, the control present at the baseline, the gap, and the tracking
+issue. Issue states are as reported by GitHub when this draft was prepared, and may change.
+
+### 7.1 Spoofing, tampering and repudiation
+
+| ID   | Boundary | Threat                                                                  | Implemented control (evidence)                                                                                                                                                                                                                                   | Planned gap or proposal                                                                                                                                                                                                                                                                               | Tracking                                                                                      |
+| ---- | -------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| S-01 | B1       | Forged delivery                                                         | HMAC-SHA256 over raw bytes, `timingSafeEqual` (`webhook-signature.ts:42`); 401 before any handler; per-app keys                                                                                                                                                  | Deduplication by `X-GitHub-Delivery`; durable accept before any side effect                                                                                                                                                                                                                           | #291 closed (merged via #1042); #244 and #292 open                                            |
+| S-02 | B2       | Forged delivery to planner route                                        | Separate planner secret, no fallback (`config/index.ts:41-42`)                                                                                                                                                                                                   | Planner-specific permission tests                                                                                                                                                                                                                                                                     | #278 open                                                                                     |
+| S-03 | B1, B2   | Spoofed client address defeats per-client limit                         | `TRUST_PROXY` defaults to `false` (`config/index.ts:32`); Fastify `trustProxy` set from it (`app.ts:80`)                                                                                                                                                         | Deployment must overwrite `X-Forwarded-For`. No deployment definition exists in this repository.                                                                                                                                                                                                      | E21-F01 (M6). Issue number not verified.                                                      |
+| S-04 | B3       | Unauthenticated dashboard or planner access                             | None. No login, session or dashboard API. Roles recorded but not enforced (`role-model.md`, `roles.ts`).                                                                                                                                                         | Login (E03-F05, M4); deny-by-default authorization middleware; audited decisions                                                                                                                                                                                                                      | #287 open; #198 open (RBAC)                                                                   |
+| S-05 | B9       | Cross-tenant read through a query that omits the tenant filter          | `tenant_id` on tenant tables; composite foreign keys stop cross-tenant references, not reads (`0001_tenancy.sql`)                                                                                                                                                | RLS on every tenant table (ADR 0007, Proposed); CI check that fails on a table without `tenant_id` or policy                                                                                                                                                                                          | #310 open; #311 open; #708 open; #925 closed (ADR still Proposed)                             |
+| S-06 | B4       | Long-lived or over-scoped GitHub tokens                                 | None in code                                                                                                                                                                                                                                                     | Minting with per-installation cache and least-privilege scopes; dual-key rotation runbook                                                                                                                                                                                                             | #279 open; #280 open                                                                          |
+| S-07 | B10      | Planner writes beyond an approved draft; unauthorized approval          | `PLANNER_WRITES` defaults to `false`; no write code                                                                                                                                                                                                              | Approval bound to draft version; idempotent writes; read-back verification (CTR-REQ-038, -039)                                                                                                                                                                                                        | E19-F09, F10, F11 (M4). Proposed: reject unauthorized approvals and audit them (CTR-REQ-038). |
+| S-08 | B9       | Fixture or migration tooling run against a non-local database           | `load-billing-fixtures.ts:11` runs `assertLocalFixtureDatabase`, which refuses non-local hosts and `NODE_ENV=production` (`load-args.ts:10,76-81`). **Only the CLI does this.** `loadBillingFixtures` trusts the `Pool` it is given (`billing-loader.ts:72-73`). | Keep programmatic callers responsible for targeting, or add the same guard at the loader. Migration fixture isolation is in PR #1044 (draft, not merged).                                                                                                                                             | #1044 (unmerged). #685 reopened, see S-18.                                                    |
+| S-09 | B1, B2   | Repudiation of accepted deliveries                                      | Ingress logs status and code only. Nothing is accepted yet.                                                                                                                                                                                                      | Durable record before 2xx (CTR-E04-F01-T03). Audit of decisions (E17-F07, M4).                                                                                                                                                                                                                        | #292 open                                                                                     |
+| S-10 | B1       | Repudiation or refusal of GitHub traffic (false 429)                    | Per-process limit with 60 per minute (`webhook-ingress.ts:67`)                                                                                                                                                                                                   | Shared GitHub sender addresses can be refused. Limit and key need sizing against peak. Recorded as a known risk in `docs/architecture/webhook-signatures.md`.                                                                                                                                         | #292 (named in doc)                                                                           |
+| S-11 | B13      | Unreviewed change reaches `main`; PR code runs with publish credentials | `pull_request` triggers; `contents: read` default; publish job only on non-PR events (`images.yml:80-85`); linear history and no force-push in ruleset                                                                                                           | **Known risk:** ruleset has `required_approving_review_count` 0, `require_code_owner_review` false, `bypass_actors` empty. CODEOWNERS has one identity (`*  @CompleteDotTech`) and says a second identity is needed before required approvals can be enabled. This draft does not change the ruleset. | #252 open; #751 open. Note: #241 is manifest change control, not this gap.                    |
+
+### 7.2 Information disclosure
+
+| ID   | Boundary | Threat                                                      | Implemented control (evidence)                                                                                                 | Planned gap or proposal                                                                                    | Tracking                               |
+| ---- | -------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| I-01 | B1, B2   | Secrets or payloads in logs or error bodies                 | Fixed error bodies with no URL echo (`webhook-ingress.ts:328-365`); logger redact list (`app.ts:35-46`); logger-redaction test | Fastify's default serializer records no headers, so the redact list is defence in depth only               | E21-F06 (M6)                           |
+| I-02 | B14      | Prompt or response bodies sent to third-party observability | DoD requires no default. No exporter in code reviewed here.                                                                    | Verify when observability is built (`docs/architecture/observability.md`, not re-verified in this draft)   | E21-F06                                |
+| I-03 | B6       | Customer code or prompts sent to an unapproved provider     | Mock gateway only. No outbound model call. ADR 0002 Proposed.                                                                  | Provider-terms records; no subscription connectors (CTR-REQ-031)                                           | #856 open; E06-F05-T01                 |
+| I-04 | B6, B8   | BYOK keys mounted into a sandbox or readable across tenants | None. BYOK not present.                                                                                                        | Vault references, tenant match, no sandbox mount (proposal: test in `CTR-E21-F03-T02`)                     | #339 open; #852 open                   |
+| I-05 | B9       | Cross-tenant data disclosure                                | See S-05                                                                                                                       | See S-05                                                                                                   | #310, #311, #708                       |
+| I-06 | B4       | Installation token exposure in logs                         | None in code (no token)                                                                                                        | Redaction on token handling when built. `SECRET_KEYS` (`config/index.ts:112-122`) covers config keys only. | #279 open                              |
+| I-07 | B12      | Model-produced text reveals credentials in published output | Redaction patterns for credential shapes, documented in `publication-sanitization.md`, with 43 cases in `sanitize.test.ts`     | Redaction is a best-effort pattern set. Remediation pending in #1047. Do not treat as a complete control.  | #1047 (unmerged); #398 open; #891 open |
+| I-08 | B13      | Secrets in build artefacts or logs                          | `images.yml` pushes with `GITHUB_TOKEN`; no secrets in workflow inputs reviewed                                                | Review scans and workflow log policy (E21-F06, supply chain)                                               | Not verified in this draft             |
+
+### 7.3 Denial of service
+
+| ID   | Boundary | Threat                                            | Implemented control (evidence)                                               | Planned gap or proposal                                                                                                                                                                                                                                                                  | Tracking                   |
+| ---- | -------- | ------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| D-01 | B1, B2   | Large or frequent POSTs                           | 25 MB body cap; per-app per-client admission limit (`webhook-ingress.ts:67`) | The 25 MB body is buffered before verification. HMAC runs synchronously on the event loop: about 11 ms per 25 MB per key on the author's host, per `webhook-signatures.md`. Limit is per process. Proposal: concurrency and deadline limits (noted as a gap in `webhook-signatures.md`). | #292 (named in doc)        |
+| D-02 | B5, B1   | Worker or Temporal loss drops accepted deliveries | Ingress accepts nothing, so nothing is lost yet                              | Persist before 2xx, dead-letter queue, chaos tests                                                                                                                                                                                                                                       | #292; #710 open; #179 open |
+| D-03 | B9       | Unbounded tenant work                             | Not built                                                                    | Per-tenant fairness and concurrency (E21-F12)                                                                                                                                                                                                                                            | #722 open                  |
+| D-04 | B6       | Provider outage or runaway spend                  | Not built (mock only)                                                        | Budget gates and spend stops (E14, M2); incident tooling                                                                                                                                                                                                                                 | #717 open                  |
+
+### 7.4 Elevation of privilege and untrusted execution
+
+| ID   | Boundary | Threat                                                               | Implemented control (evidence)                                                                                                                                           | Planned gap or proposal                                                                                         | Tracking                                   |
+| ---- | -------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| E-01 | B7       | Repository text steers the model to hide findings or escalate        | Output schema check (`provider-adapter.md`). Evidence levels defined (CTR-REQ-025). `model_inferred` cannot block by default is a **requirement**, not verified in code. | Repository text treated as data; corpus of cases; AI-addressed text becomes a finding                           | #853 open; #891 open; #399 open; #178 epic |
+| E-02 | B7, B8   | PR-controlled install or test scripts run with host or secret access | None. No runner. No `child_process` use in production source (only in tests).                                                                                            | microVM or gVisor runner, no secrets, read-only snapshots, install scripts never run for fork PRs (CTR-REQ-033) | #201, #364, #776, #203, #367 open          |
+| E-03 | B7       | A PR changes its own review policy                                   | None in code                                                                                                                                                             | Base-branch read only; tighten-only policy (CTR-REQ-023)                                                        | E07-F03, E17-F01, E17-F02                  |
+| E-04 | B8       | Sandbox reaches the internet or the host network                     | None                                                                                                                                                                     | Egress proxy allowlist (#365) and isolation suite (#776)                                                        | #365, #776 open                            |
+| E-05 | B9       | Migration or role changes grant access without audit                 | Append-only audit triggers on `member_roles` (`0020_role_model.sql`, `role-model.md`)                                                                                    | Authorization matrix and deny-by-default middleware                                                             | #287 open                                  |
+| E-06 | B10      | Planner app writes code, reviews or checks                           | Planner app secrets separate. Permission split is an external GitHub App setting not verifiable from code.                                                               | Permission tests (`CTR-E03-F02-T03`)                                                                            | #278 open                                  |
+| E-07 | B2       | Review app holds planner permissions                                 | Same as E-06, for review app                                                                                                                                             | Permission tests (`CTR-E03-F01-T03`)                                                                            | #756 open                                  |
+| E-08 | B11      | Live billing channel enabled by typo or environment drift            | `BILLING_MODE` default `disabled`; invalid values throw; startup guard in web (`config/index.ts:93-106`)                                                                 | Restart-only mode change documented (`billing-mode.md`); live channel gating is not built                       | E20-F01 (M0), E20-F03 (M5)                 |
+
+### 7.5 Billing, ledger and publication
+
+| ID   | Boundary | Threat                                              | Implemented control (evidence)                                                                                                                                                                                              | Planned gap or proposal                                                                                                                                                                                           | Tracking                    |
+| ---- | -------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| B-01 | B11      | Duplicate or out-of-order billing events            | Append-only ledger migrations (`0008`, `0010`); payment-event schema (`0006`). Behaviour not reviewed in this draft.                                                                                                        | Reconciliation, idempotent webhooks, no-double-charge tests (E20-F07)                                                                                                                                             | E20-F03, E20-F07 (M5)       |
+| P-01 | B12      | Markdown, mentions, HTML or links in published text | `sanitizePublishedText` on titles, locations and bodies; mention neutralization (`sanitize.ts:323`); HTML escape (`:324`); Markdown escape; `http(s)` and `www.` links replaced with `[link removed]` (`:322`); length caps | **Remediation pending.** The URL pattern covers `http(s)://` and `www.` only, and this draft does not verify other schemes. #1047 changes this area and is unmerged. Do not treat publication as fully mitigated. | #1047 (unmerged); #398 open |
+| P-02 | B12      | Oversized composed review                           | `assertReviewBodyWithinLimit` (`publisher.ts:49,315`)                                                                                                                                                                       | Live publisher must call the same assertion (`publication-sanitization.md`)                                                                                                                                       | Live publisher not built    |
+
+## 8. Recommended mitigations (proposed, not accepted)
+
+These are defensive recommendations for owner review. None is accepted, scheduled or granted
+by this draft.
+
+| ID   | Recommendation                                                                                                            | Relates to       | Status                                              |
+| ---- | ------------------------------------------------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------- |
+| R-01 | Enable RLS on every tenant table with a CI check before multi-tenant data is stored. Decide whether ADR 0007 is accepted. | S-05, I-05       | Proposed; ADR 0007 Proposed; #310, #311             |
+| R-02 | Build persist-then-acknowledge with deduplication before any success response. Keep 503 until then.                       | S-01, S-09, D-02 | Planned; #292, #244                                 |
+| R-03 | Bound webhook body handling: deadlines, concurrency limits, and a documented per-process or shared limit.                 | D-01, S-10       | Planned; #292 (named as gap)                        |
+| R-04 | Mint installation tokens with the minimum repository and permission scope per call path. Keep rotation dual-key.          | S-06, I-06       | Planned; #279, #280                                 |
+| R-05 | Load review configuration from the base branch only, with tighten-only policy.                                            | E-03             | Planned; CTR-REQ-023                                |
+| R-06 | Build the sandbox before any untrusted repository code runs. No secrets in the sandbox. Egress only through an allowlist. | E-02, E-04       | Planned; #201, #364, #365, #776                     |
+| R-07 | Put a prompt-injection regression corpus in CI and treat repository text as data.                                         | E-01             | Planned; #853                                       |
+| R-08 | Finish publication remediation, then add tests for any new interpolation point.                                           | P-01, I-07       | Pending; #1047, #398                                |
+| R-09 | Enforce approval and review independence on `main`. This is a policy decision for the owner.                              | S-11             | Known risk; #252, #751. Not changed here.           |
+| R-10 | Put the same local-target guard inside the fixture loader, or document that programmatic callers own targeting.           | S-08             | Proposed; #1044 is related but not the same control |
+| R-11 | Require a verified webhook signature and replay policy for billing webhooks before any live billing channel.              | B-01, E-08       | Planned; E20-F03 (M5)                               |
+| R-12 | Set a deployment rule that overwrites `X-Forwarded-For` when `TRUST_PROXY` is true.                                       | S-03             | Proposed; E21-F01                                   |
+| R-13 | Record Temporal TLS and namespace auth in the hosting decision.                                                           | B5               | Planned; hosting ADR open                           |
+
+## 9. Known gaps and unverified items
+
+- The spec §30 and §31 text is unavailable, so no requirement is mapped to those sections (#236).
+- No hosting or network ADR exists. Production trust boundaries (ingress topology, TLS
+  termination, sandbox host placement) cannot be stated.
+- No authorization matrix exists. Role keys are recorded, not enforced.
+- The web test cleanup defect on main is under #1049 and PR #1050. It does not change this document.
+- Published-text remediation (#1047) and fixture isolation (#1044) are unmerged. They are context, not controls.
+- The ADR statuses in section 2 must be re-read before any merge that cites them.
+
+## 10. Mapping to planning items
+
+| Planning key                | Issue        | State at baseline        | Relation                                 |
+| --------------------------- | ------------ | ------------------------ | ---------------------------------------- |
+| CTR-E21-F02-T01             | #706         | Open                     | This document                            |
+| CTR-E21-F02-T02             | #707         | Open                     | External penetration test                |
+| CTR-E21-F03-T01             | #708         | Open                     | Tenancy suite                            |
+| CTR-E21-F04-T01             | #853         | Open                     | Prompt-injection corpus                  |
+| CTR-E05-F07-T01             | #310         | Open                     | RLS policies                             |
+| CTR-E05-F07-T02             | #311         | Open                     | RLS CI check                             |
+| CTR-E04-F01-T02             | #291         | Closed, merged via #1042 | Signature verification                   |
+| CTR-E04-F01-T03             | #292         | Open                     | Persist then acknowledge                 |
+| CTR-E03-F03-T01             | #279         | Open                     | Token minting                            |
+| CTR-E03-F03-T02             | #280         | Open                     | Rotation runbook                         |
+| CTR-E03-F02-T03             | #278         | Open                     | Planner permission test                  |
+| CTR-E03-F01-T03             | #756         | Open                     | Review permission test                   |
+| CTR-E06-F11-T02             | #339         | Open                     | BYOK vault references                    |
+| CTR-E08-F01-T01             | #364         | Open                     | Sandbox runner                           |
+| CTR-E08-F01-T03             | #776         | Open                     | Isolation suite                          |
+| CTR-E08-F02-T01             | #365         | Open                     | Egress allowlist                         |
+| CTR-E08-F03-T01             | #367         | Open                     | Fork-PR tool configuration               |
+| CTR-E21-F09-T01             | #856         | Open                     | Provider-terms records                   |
+| CTR-E21-F07-T02             | #714         | Open                     | Secrets recovery drill                   |
+| CTR-E21-F10-T01             | #717         | Open                     | Incident tooling                         |
+| CTR-E21-F12-T01             | #722         | Open                     | Fairness and concurrency                 |
+| CTR-E21-F05-T02             | #710         | Open                     | Chaos tests                              |
+| (ADR 0007 tracking)         | #925         | Closed                   | ADR 0007 remains Proposed                |
+| Fixture loader              | #685         | Open; reopened           | See S-08 and the note below              |
+| Web test cleanup            | #1049, #1050 | Open                     | Main CI hold, unrelated to this document |
+| Source-input task           | #236         | Open                     | Spec v1.2 import                         |
+| Second identity and ruleset | #252, #751   | Open                     | Known risk S-11                          |
+
+Note on #685. The loader was merged to `main` in `50f222d` through PR #1045. The issue was
+reopened because the post-merge CI run (42779318892) failed during cleanup of a web startup
+test. That failure is tracked by #1049 and PR #1050. This is a known post-merge hold, not an
+ownership question. The issue is not closed.
+
+## 11. Review record and human security gate
+
+**Required, not satisfied.** The issue acceptance criterion "Reviewed by security" cannot be
+met by the implementing agent or by model reviews. Per the owner's instruction on #706
+(comment 6615782599, 2026-11-03), an independent human security review is required. The
+draft-preparation comment (6767326962, 2026-11-10) authorizes this draft only and says it
+does not satisfy the acceptance criteria.
+
+| Item                                                        | Status                                                                        |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Independent human security reviewer                         | **Pending.** Not named. Must not be the author or an implementing agent.      |
+| Reviewed commit SHA                                         | **Pending**                                                                   |
+| Review date                                                 | **Pending**                                                                   |
+| Findings and disposition                                    | **Pending**                                                                   |
+| Model technical reviews (two independent)                   | **Pending**, per coordinator plan                                             |
+| Acceptance criterion "Every trust boundary has mitigations" | **Not satisfied.** Several boundaries have only planned controls (section 5). |
+| Acceptance criterion "Reviewed by security"                 | **Not satisfied**                                                             |
+
+Rules for completion:
+
+- Do not tick either acceptance criterion from this draft.
+- Do not close #706 until the human review is recorded at a SHA and all normal gates pass.
+- Do not treat section 8 as accepted until the owner decides.
+
+## 12. Verification of this document
+
+- Source references were checked by reading the cited files at the baseline. Line numbers
+  refer to `50f222d`.
+- Markdown format: Prettier check on this file (see the pull request for the exact command and output).
+- Links: the repository has no link checker. Internal references are to files in this
+  repository. Issue and PR numbers were checked against GitHub.
+- No runtime test was added. This is a documentation-only change.
+
+## 13. Change control and rollback
+
+- Change: one new Markdown file. No code, config, migration, workflow, ruleset, CODEOWNERS or
+  ADR status changes.
+- Rollback: revert the commit. Nothing else depends on this document.
+- Future edits: update the baseline SHA in the header and the section 5 and 7 tables
+  together. Re-verify any "implemented" statement against the new baseline.
