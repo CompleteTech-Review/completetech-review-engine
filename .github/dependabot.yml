@@ -9,6 +9,8 @@ updates:
     groups:
       npm-dependencies:
         applies-to: version-updates
+        patterns:
+          - '*'
     commit-message:
       prefix: chore(deps)
     labels:
@@ -23,6 +25,44 @@ updates:
     groups:
       github-actions:
         applies-to: version-updates
+        patterns:
+          - '*'
+    commit-message:
+      prefix: chore(deps)
+    labels:
+      - dependencies
+    open-pull-requests-limit: 5
+
+  # Node base image in apps/*/Dockerfile (node:24.18.0-bookworm-slim@sha256:...).
+  # Dependabot keeps the tag's variant suffix (-bookworm-slim) and proposes only versions that
+  # compare equal on it. Patch and minor releases of Node 24 stay eligible, so security
+  # releases on the 24.x line can be proposed. Major upgrades are ignored and stay a manual
+  # decision. Whether a digest-only refresh of an unchanged tag is proposed is not documented
+  # publicly and is unverified until Dependabot opens such a pull request.
+  # Dependabot does not manage .node-version, .nvmrc or paseo.json. A base PR must be paired
+  # with those pins, as documented in docs/operations/container-images.md.
+  # group-by: dependency-name makes one pull request per base update across the three
+  # directories, so the three Dockerfiles always move to the same base together. Without it
+  # Dependabot opens one pull request per directory. The docs require all directories to use
+  # one ecosystem and apply to version updates only, which both hold here.
+  - package-ecosystem: docker
+    directories:
+      - /apps/api
+      - /apps/worker
+      - /apps/web
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      node-base-image:
+        applies-to: version-updates
+        group-by: dependency-name
+        patterns:
+          - node
+    ignore:
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
     commit-message:
       prefix: chore(deps)
     labels:

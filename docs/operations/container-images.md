@@ -16,11 +16,27 @@ The API, worker and web app are built as multi-stage container images by
 Pull requests build all three images without pushing. A push to `main` (or a manual
 `workflow_dispatch`) pushes them with two tags:
 
-- `sha-<full commit SHA>` — immutable provenance for that commit;
+- `sha-<full commit SHA>` — immutable provenance for that commit, present only for commits
+  whose publish ran. A publish that was still queued when a newer main push arrived can be
+  superseded by that newer run, so that commit gets no `sha-` tag and no attestation. A
+  running publish is never cancelled;
 - `main` — the current main build.
 
 The job records the pushed manifest digest in its summary and in a per-image
 `digest-<image>` artifact. Use the digest, not the moving `main` tag, when deploying.
+
+## Node base image updates
+
+The three Dockerfiles share one pinned base, `node:24.18.0-bookworm-slim@sha256:…`. Dependabot
+(`.github/dependabot.yml`) may propose a newer Node 24 patch or minor release of that base. It
+ignores major upgrades. Dependabot groups a base update by dependency name across the three
+Dockerfile directories, so one pull request changes all three Dockerfiles to the same base.
+
+`.node-version` (read by CI and the release workflow), `.nvmrc`, and the `node@24.18.0` pins in
+`paseo.json` are not managed by Dependabot. After a base PR changes the Node version, a
+maintainer must bump these pins as a companion change, in the same PR or a follow-up. Until
+then the image and the toolchain run different Node versions. The current pins are not changed
+by this configuration.
 
 ## SBOM and provenance
 
@@ -37,9 +53,9 @@ docker buildx imagetools inspect --format '{{json .Provenance}}' ghcr.io/complet
 docker buildx imagetools inspect --format '{{json .SBOM}}' ghcr.io/completetech-review/ctr-api@<digest>
 ```
 
-If GitHub artifact attestations are enabled, `gh attestation verify
-oci://ghcr.io/completetech-review/ctr-api@<digest> --repo
-CompleteTech-Review/completetech-review` verifies the build provenance.
+Pushed images carry a GitHub artifact attestation of the build provenance. The publish job
+verifies it, and [image-verification.md](image-verification.md) gives the command to verify
+an image by hand, with the signer workflow, source ref and source commit pinned.
 
 ## Running locally
 

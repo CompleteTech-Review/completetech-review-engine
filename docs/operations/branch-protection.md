@@ -129,20 +129,32 @@ ruleset change made from this export, revert the export commit and run
 
 ## Remaining work tracked in #914
 
-This pull request is part 1 of #914. It does not close the issue. #914 stays open for the
-items below, which are tracked there and are not covered by this change:
+Part 1 of #914 added the ruleset export and drift checks. The image items of #914 are
+handled in [image-verification.md](image-verification.md) and [container-images.md](container-images.md):
+the publish job pins verification to its signer workflow, source ref and source commit,
+requires gh 2.102.0 or later, and checks the source ref against Git's ref grammar; the
+Dependabot `docker` entry is configured to propose Node 24 patch and minor updates of the
+pinned base, with major upgrades ignored; Record-digest reads its values from the
+environment; and a running publish is never cancelled. A queued publish can be superseded by a
+newer queued run, so a superseded commit may have no `sha-` tag or attestation.
 
-- attestation hardening: pin verification to the signer workflow, source ref and source
-  digest; correct the tag-ref docs example; record the `read:packages` scope; correct the
-  docs SAN/issuer wording;
-- optionally validate the publish job via `workflow_dispatch` before relying on the first
-  main push;
-- the `zizmor --pedantic` finding on the Record-digest interpolation in `images.yml`, and
-  the optional env-indirection of `matrix.image` in that summary;
-- Dependabot or Renovate digest bumps for the pinned `node` base image;
-- the `required_linear_history` versus `merge` reconciliation (see the known
-  inconsistency above);
-- `cancel-in-progress: false` for main publishes, so push, attest and verify complete.
+#914 stays open for the items below. The first two need live evidence that this repository
+cannot produce, and the others need an owner decision or a live change this work does not make:
+
+- first post-merge: the first normal Images publish on `main` passes the pinned Verify
+  attestation for ctr-api, ctr-worker and ctr-web (link the run). It is the first live
+  exercise of the pinned flags;
+- Dependabot: a `docker` pull request for the Node base is observed. Digest-only refresh of an
+  unchanged tag is not documented publicly, so it stays unverified until Dependabot is seen to
+  propose it;
+- the `required_linear_history` versus `merge` reconciliation (see the known inconsistency
+  above), which changes the live ruleset;
+- the scheduled live drift alarm for the ruleset, which needs a token with write access to
+  the ruleset;
+- the triple-star guard limitation in the ruleset subset, deferred from the ruleset guard and
+  not addressed in the image phase;
+- optionally validating the publish job via `workflow_dispatch` before relying on the first
+  main push.
 
 ## The review requirement (open human gate)
 

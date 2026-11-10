@@ -1,0 +1,39 @@
+name: Image policy
+
+# Non-required checks for the image publish path. They run offline: a fake gh on PATH
+# records the verifier's arguments, and the workflow and config checks read files only.
+# This workflow is deliberately not a required status check; the ruleset export is the
+# only place required contexts are defined.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-policy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Image policy tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependency
+        run: python3 -m pip install --disable-pip-version-check pyyaml==6.0.2
+
+      - name: Image policy regression tests
+        run: python3 -m unittest discover -s scripts/tests -p 'test_image_*.py' -v
