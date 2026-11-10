@@ -18,25 +18,52 @@ const BillingModeSchema = z.enum(BILLING_MODES);
  * different subset; the deployment manifest is the source of truth for which
  * values are required in an environment. Nothing in this module logs a value.
  */
-export const RuntimeConfigSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  HOST: z.string().min(1).default('0.0.0.0'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  TRUST_PROXY: booleanFromString.default(false),
-  DATABASE_URL: z.string().url().optional(),
-  TEMPORAL_ADDRESS: z.string().min(1).optional(),
-  GITHUB_APP_ID: z.string().regex(/^\d+$/).optional(),
-  GITHUB_PRIVATE_KEY: z.string().min(1).optional(),
-  GITHUB_WEBHOOK_SECRET: z.string().min(16).optional(),
-  S3_ENDPOINT: z.string().url().optional(),
-  S3_REGION: z.string().min(1).default('us-east-1'),
-  S3_BUCKET: z.string().min(3).default('ctr-evidence'),
-  AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
-  AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
-  BILLING_MODE: BillingModeSchema.default('disabled'),
-  PLANNER_WRITES: booleanFromString.default(false),
-});
+/** Minimum length for every webhook secret. Values are used byte-for-byte, never trimmed. */
+const WebhookSecretSchema = z.string().min(16).optional();
+
+export const RuntimeConfigSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    HOST: z.string().min(1).default('0.0.0.0'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    TRUST_PROXY: booleanFromString.default(false),
+    DATABASE_URL: z.string().url().optional(),
+    TEMPORAL_ADDRESS: z.string().min(1).optional(),
+    GITHUB_APP_ID: z.string().regex(/^\d+$/).optional(),
+    GITHUB_PRIVATE_KEY: z.string().min(1).optional(),
+    /** Review app webhook secrets. The previous secret is accepted only while the current one is set. */
+    GITHUB_WEBHOOK_SECRET: WebhookSecretSchema,
+    GITHUB_WEBHOOK_SECRET_PREVIOUS: WebhookSecretSchema,
+    /** Planner app webhook secrets. These never fall back to the review secrets. */
+    GITHUB_PLANNER_WEBHOOK_SECRET: WebhookSecretSchema,
+    GITHUB_PLANNER_WEBHOOK_SECRET_PREVIOUS: WebhookSecretSchema,
+    S3_ENDPOINT: z.string().url().optional(),
+    S3_REGION: z.string().min(1).default('us-east-1'),
+    S3_BUCKET: z.string().min(3).default('ctr-evidence'),
+    AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
+    AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    BILLING_MODE: BillingModeSchema.default('disabled'),
+    PLANNER_WRITES: booleanFromString.default(false),
+  })
+  .superRefine((config, ctx) => {
+    // A previous secret without a current one would leave a route verifiable only by a retired key.
+    const pairs = [
+      ['GITHUB_WEBHOOK_SECRET', 'GITHUB_WEBHOOK_SECRET_PREVIOUS'],
+      ['GITHUB_PLANNER_WEBHOOK_SECRET', 'GITHUB_PLANNER_WEBHOOK_SECRET_PREVIOUS'],
+    ] as const;
+    for (const [current, previous] of pairs) {
+      if (config[previous] !== undefined && config[current] === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [previous],
+          message: `requires ${current} to be set`,
+        });
+      }
+    }
+  });
 export type RuntimeConfig = z.infer<typeof RuntimeConfigSchema>;
 
 export class ConfigError extends Error {
@@ -85,6 +112,9 @@ export function parseBillingMode(value: string | undefined): BillingMode {
 const SECRET_KEYS = new Set([
   'GITHUB_PRIVATE_KEY',
   'GITHUB_WEBHOOK_SECRET',
+  'GITHUB_WEBHOOK_SECRET_PREVIOUS',
+  'GITHUB_PLANNER_WEBHOOK_SECRET',
+  'GITHUB_PLANNER_WEBHOOK_SECRET_PREVIOUS',
   'DATABASE_URL',
   'AWS_ACCESS_KEY_ID',
   'AWS_SECRET_ACCESS_KEY',
