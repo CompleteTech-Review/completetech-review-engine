@@ -41,7 +41,10 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   Credential redaction runs before and after parsing, with controls and internal markers
   stripped again after entity decoding. Recursive containers that reach the parser nesting
   limit receive an omission marker; retained leaf content does not. A bounded, quote-aware
-  scan removes multiline HTML block tags and attributes while preserving surrounding text. Parsed prose link destinations are removed even when
+  scan removes multiline HTML block tags, comments, declarations, processing instructions
+  and CDATA with markers. Unfinished constructs are conservatively removed through the
+  first closing delimiter or the end of the block; surrounding evidence is retained where
+  possible. Parsed prose link destinations are removed even when
   adjacent to text; use code spans or fences for code that resembles a link.
 - Neutralizes mentions, email-like GFM references, GitHub issue and commit shorthand,
   and policy separator text. Numeric agent-version display remains readable.

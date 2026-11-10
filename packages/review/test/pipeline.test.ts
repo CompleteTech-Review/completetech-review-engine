@@ -722,6 +722,42 @@ describe('publisher dry run', () => {
     }
   });
 
+  it('removes special and unfinished HTML from composed findings', async () => {
+    for (const maxInlineComments of [0, 1]) {
+      const base = await runMockReview(
+        input({
+          policyLayers: [{ scope: 'request', version: 'v1', values: { maxInlineComments } }],
+        }),
+        new MaliciousGateway(),
+      );
+      for (const markup of [
+        '<div title="a > b" src="//evil.example">\nEvidence\n</div>',
+        '<div data-x=it\'s>\nEvidence\n<img src="//evil.example">\n</div>',
+        '<div title=\'unfinished>\nEvidence\n<iframe src="//evil.example"></iframe>\n</div>',
+        '<!-- comment -->\nEvidence\n</div>',
+        '<!-->important evidence',
+        '<!--->important evidence',
+        '<?pi href="//evil.example"?>\nEvidence',
+        '<!DOCTYPE html SYSTEM "//evil.example">\nEvidence',
+        '<![CDATA[//evil.example]]>\nEvidence',
+        '<div>\n<img\nsrc="//evil.example',
+      ]) {
+        const payload = renderDryRunPayload({
+          ...base,
+          findings: base.findings.map((finding) => ({ ...finding, title: markup, body: markup })),
+        });
+        const text = [payload.review.body, ...payload.review.comments.map((c) => c.body)].join(
+          '\n',
+        );
+        expect(text).not.toContain('evil.example');
+        expect(text).toContain('html removed');
+        if (markup.includes('Evidence')) expect(text).toContain('Evidence');
+        if (markup.includes('important evidence')) expect(text).toContain('important evidence');
+        expect(payload.check.output.text).toBe(payload.review.body);
+      }
+    }
+  });
+
   it('keeps depth-19 evidence without claiming omission', async () => {
     const base = await runMockReview(input(), new MaliciousGateway());
     const result = {

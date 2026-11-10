@@ -194,6 +194,34 @@ describe('published text sanitizer', () => {
     expect(nestedImg).toContain('html removed');
   });
 
+  it('removes malformed and special HTML blocks with explicit markers', () => {
+    for (const [input, expected] of [
+      [
+        '<div title="a > b" src="//evil.example/x">\nEvidence\n</div>',
+        '[html removed]\nEvidence\n[html removed]',
+      ],
+      [
+        "<div data-x=it's>\nEvidence\n<img src=x>\n</div>",
+        '[html removed]\nEvidence\n[html removed]\n[html removed]',
+      ],
+      [
+        '<div title=\'unfinished>\nEvidence\n<iframe src="//evil.example"></iframe>\n</div>',
+        '[html removed]\nEvidence\n[html removed][html removed]\n[html removed]',
+      ],
+      ['<div>\n<img\nsrc="//evil.example/x"', '[html removed]\n[html removed]'],
+      ['<!-- comment -->\nEvidence', '[html removed]\nEvidence'],
+      ['<!-->important evidence', '[html removed]important evidence'],
+      ['<!--->important evidence', '[html removed]important evidence'],
+      ['<?pi href="//evil.example"?>\nEvidence', '[html removed]\nEvidence'],
+      ['<!DOCTYPE html SYSTEM "//evil.example">\nEvidence', '[html removed]\nEvidence'],
+      ['<![CDATA[//evil.example]]>\nEvidence', '[html removed]\nEvidence'],
+    ] as const) {
+      expect(sanitizePublishedText(input)).toBe(
+        expected.replaceAll('[html removed]', '\\[html removed\\]'),
+      );
+    }
+  });
+
   it('marks only real nesting overflow', () => {
     for (const content of ['*kept nineteen*', '# heading']) {
       const out = sanitizePublishedText('> '.repeat(19) + content);

@@ -305,9 +305,22 @@ function removeBlockHtml(input: string): string {
     if (start < 0) return result + input.slice(cursor);
     result += input.slice(cursor, start);
     if (input.startsWith('<!--', start)) {
-      const end = input.indexOf('-->', start + 4);
+      const end = input.indexOf('-->', start + 2);
       result += '[html removed]';
       cursor = end < 0 ? input.length : end + 3;
+      continue;
+    }
+    const terminator = input.startsWith('<![CDATA[', start)
+      ? ']]>'
+      : input.startsWith('<?', start)
+        ? '?>'
+        : /^<![A-Za-z]/.test(input.slice(start, start + 3))
+          ? '>'
+          : '';
+    if (terminator) {
+      const end = input.indexOf(terminator, start + 2);
+      result += '[html removed]';
+      cursor = end < 0 ? input.length : end + terminator.length;
       continue;
     }
     if (!/^<\/?[A-Za-z]/.test(input.slice(start, start + 3))) {
@@ -316,15 +329,24 @@ function removeBlockHtml(input: string): string {
       continue;
     }
     let quote = '';
+    let previous = '';
     let end = start + 1;
     for (; end < input.length; end++) {
       const c = input.charAt(end);
       if (quote) {
         if (c === quote) quote = '';
-      } else if (c === '"' || c === "'") quote = c;
+      } else if ((c === '"' || c === "'") && previous === '=') quote = c;
       else if (c === '>') break;
+      if (!/\s/.test(c)) previous = c;
     }
-    if (end === input.length) return result + input.slice(start);
+    if (end === input.length) {
+      // An unfinished construct cannot safely expose its attributes. Recover at
+      // the first delimiter when possible so later evidence can still be scanned.
+      const fallback = input.indexOf('>', start + 1);
+      result += '[html removed]';
+      cursor = fallback < 0 ? input.length : fallback + 1;
+      continue;
+    }
     result += '[html removed]';
     cursor = end + 1;
   }
