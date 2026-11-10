@@ -15,6 +15,7 @@ import {
   isInside,
   isWithin,
   launchOwned,
+  linuxIo,
   OWNER_ENV,
   removeOwnedFixture,
   stopOwned,
@@ -149,7 +150,11 @@ afterAll(async () => {
   removeOwnedFixture(base, tmpdir(), TEMP_PREFIX);
 });
 
-describe('owned process lifecycle', () => {
+// These use /proc, so they run on Linux only. Elsewhere the group fallback has no
+// per-process identity to test against, and the containment checks below still run.
+const IS_LINUX = process.platform === 'linux';
+
+describe.skipIf(!IS_LINUX)('owned process lifecycle', () => {
   it(
     'waits for a delayed-termination writer before returning',
     async () => {
@@ -223,7 +228,11 @@ describe('owned process lifecycle', () => {
       const started = Date.now();
       let message = '';
       try {
-        await stopOwned(launch, { graceMs: 200, killMs: 200, deliver: () => {} });
+        await stopOwned(launch, {
+          graceMs: 200,
+          killMs: 200,
+          io: { ...linuxIo(), deliver: () => {} },
+        });
       } catch (error) {
         message = (error as Error).message;
       } finally {
@@ -292,7 +301,7 @@ describe('owned process lifecycle', () => {
   );
 });
 
-describe('unrelated-process preservation', () => {
+describe.skipIf(!IS_LINUX)('unrelated-process preservation', () => {
   it(
     'leaves an unowned process under the fixture running and reports it',
     async () => {
@@ -350,6 +359,16 @@ describe('unrelated-process preservation', () => {
     },
     TIMEOUT_MS,
   );
+});
+
+describe('launch failures', () => {
+  it('a launch whose binary cannot be spawned does not hang its stop', async () => {
+    const launch = launchOwned(['/nonexistent/ctr-binary-1049'], { cwd: base, env: env() });
+    const started = Date.now();
+    await stopOwned(launch);
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(launch.output()).toContain('spawn failed');
+  });
 });
 
 describe('exact path and symlink containment', () => {

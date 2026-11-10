@@ -15,48 +15,111 @@ import path from 'node:path';
  * Lifecycle control for the web startup tests.
  *
  * Every process this module launches carries an owner token in its environment, and children
- * inherit it. A process counts as owned only when its token was minted by this module instance
- * and it runs as the same user. Signals are sent only to owned processes, each re-checked
- * (start time and token) just before it is signalled.
+ * inherit it. On Linux a process counts as owned only when its token was minted by this module
+ * instance and it runs as the same user. Before each signal the pid is re-read and must still have
+ * the same user, start time, token and group as when it was scanned.
  *
- * Neither the working directory nor an open file proves ownership. A process under a fixture
- * path without a matching token is reported and left untouched. Environment values are never
- * printed; only pid, state, command name and the start of the command line appear in messages.
+ * Neither the working directory nor an open file proves ownership. A process under a fixture path
+ * without a matching token is reported and left untouched. Messages carry only pid, state and
+ * process name. Command lines and environment values are never read into messages.
  *
- * To find tokens, the scan reads the environment of same-user processes in memory and compares
- * only the token prefix. It signals nothing that does not match.
+ * Off Linux there is no /proc. Ownership then falls back to the process group a launch created,
+ * and a group is signalled only while its leader is still alive. Members of a group whose leader
+ * has exited cannot be verified, so they are never signalled and the fallback cannot wait for them.
  *
- * Off Linux there is no /proc, so ownership falls back to membership of the process group this
- * module created for each launch (the group leader is the pid it spawned).
- *
- * This module bounds and attributes the teardown of the suite's own processes. It does not
- * establish the cause of the CI `ENOTEMPTY` (issue #1049): that cause remains unproven.
+ * This module bounds and attributes the teardown of the suite's own processes. It does not establish
+ * the cause of the CI `ENOTEMPTY` (issue #1049), which remains unproven.
  */
 
 /** Environment variable carrying the owner token. */
 export const OWNER_ENV = 'CTR_WEB_TEST_OWNER';
 
-const RUN_ID = randomUUID();
-let launchCount = 0;
-const POLL_MS = 25;
-const EXIT_OBSERVE_MS = 1_000;
 export const DEFAULT_GRACE_MS = 5_000;
 export const DEFAULT_KILL_MS = 5_000;
+const EXIT_OBSERVE_MS = 1_000;
+const POLL_MS = 25;
+/** Consecutive clean scans required before the table counts as quiet. */
+const QUIET_SCANS = 2;
+
+/** Worst case for one launch: the grace wait, the final wait and the leader-exit observation. */
+export function worstCaseStopMs(grace = DEFAULT_GRACE_MS, kill = DEFAULT_KILL_MS): number {
+  return grace + kill + EXIT_OBSERVE_MS;
+}
+
+/**
+ * Hook budgets for the startup suite. The per-test hook covers stopping every launch of one test,
+ * which runs concurrently, so it needs at least twice one launch's worst case. The suite hook covers
+ * one sweep plus both fixture removals.
+ */
+export const TEARDOWN_HOOK_TIMEOUT_MS = 60_000;
+export const SUITE_TEARDOWN_TIMEOUT_MS = 120_000;
+
+const RUN_ID = randomUUID();
+let launchCount = 0;
+const active = new Map<string, OwnedLaunch>();
 const HAS_PROC = process.platform === 'linux' && existsSync('/proc/self/environ');
 
-export interface OwnedLaunch {
+export interface LaunchHandle {
+  readonly child: {
+    readonly pid?: number | undefined;
+    readonly exitCode: number | null;
+    readonly signalCode: NodeJS.Signals | null;
+  };
+  readonly token: string;
+}
+
+export interface OwnedLaunch extends LaunchHandle {
   readonly child: ChildProcess;
   readonly exit: Promise<number | null>;
-  readonly token: string;
   output(): string;
 }
 
+/** A process as seen by a scan. Identity is pid + start time + token + user + group. */
 export interface OwnedRecord {
   readonly pid: number;
-  readonly token: string;
+  readonly uid: number;
   readonly startTime: string;
-  readonly state: string;
+  readonly token: string;
   readonly group: number;
+}
+
+/** One pass over the process table. */
+export interface Survey {
+  readonly records: OwnedRecord[];
+  readonly unknown: number;
+}
+
+/** A process's identity re-read immediately before a signal. */
+export interface Identity {
+  readonly uid: number;
+  readonly startTime: string;
+  readonly token: string | undefined;
+  readonly group: number;
+}
+
+/**
+ * The process table the lifecycle code reads and signals through. The default adapters read /proc
+ * (Linux) or ps and process groups (elsewhere). Tests substitute a mocked table, so identity checks
+ * can be exercised without touching the host.
+ */
+export interface ProcIo {
+  /**
+   * Live processes of this user that carry a token matching `match`, plus the count of same-user
+   * processes that could not be read at this moment. An unreadable process is not known to be gone.
+   */
+  survey(match: (token: string) => boolean): Survey;
+  /** The current identity of `pid`, or undefined when it cannot be read. */
+  identity(pid: number): Identity | undefined;
+  /** Sends one signal on behalf of `record`. Only called after `identity` has matched. */
+  deliver(record: OwnedRecord, signal: NodeJS.Signals): void;
+  /** Every live pid, for diagnostics only. */
+  list(): number[];
+  /** State and process name, for diagnostics only. */
+  describe(pid: number): { readonly state: string; readonly comm: string } | undefined;
+  /** Absolute cwd and open-file paths, for diagnostics only. */
+  paths(pid: number): string[];
+  /** The owner token, for diagnostics only. Its value is compared, never printed. */
+  tokenOf(pid: number): string | undefined;
 }
 
 export interface StopOptions {
@@ -64,11 +127,9 @@ export interface StopOptions {
   readonly graceMs?: number;
   /** Bounded wait after SIGKILL before reporting survivors. */
   readonly killMs?: number;
-  /** Test seam: replaces signal delivery, so the bounded failure path can be exercised. */
-  readonly deliver?: (records: readonly OwnedRecord[], signal: NodeJS.Signals) => void;
+  /** The process table to use. Defaults to the host. */
+  readonly io?: ProcIo;
 }
-
-const active = new Map<string, OwnedLaunch>();
 
 /** Spawns a process as its own group leader, carrying a fresh owner token. */
 export function launchOwned(
@@ -94,6 +155,11 @@ export function launchOwned(
   });
   const exit = new Promise<number | null>((resolve) => {
     child.once('exit', (code) => resolve(code));
+    // A spawn that fails (for example a missing binary) emits 'error' and no 'exit'.
+    child.once('error', (error) => {
+      captured += `spawn failed: ${error.message}`;
+      resolve(null);
+    });
   });
   const launch: OwnedLaunch = { child, exit, token, output: () => captured };
   active.set(token, launch);
@@ -101,12 +167,13 @@ export function launchOwned(
 }
 
 /**
- * Stops every owned process of one launch: SIGTERM, a bounded wait for the whole set to be
- * gone (the leader may already have exited), SIGKILL, and a bounded final wait. Throws with
- * the survivors if any remain.
+ * Stops every owned process of one launch: SIGTERM, a bounded wait for the whole owned set to be
+ * gone (the leader may already have exited), SIGKILL, and a bounded final wait. Throws with the
+ * survivors if any remain.
  */
 export async function stopOwned(launch: OwnedLaunch, options: StopOptions = {}): Promise<void> {
-  await terminate((token) => token === launch.token, options);
+  const io = options.io ?? defaultIo();
+  await terminate(io, (token) => token === launch.token, options);
   const observed = await Promise.race([
     launch.exit.then(() => true),
     sleep(EXIT_OBSERVE_MS).then(() => false),
@@ -120,26 +187,96 @@ export async function stopOwned(launch: OwnedLaunch, options: StopOptions = {}):
 }
 
 /**
- * Stops every owned process of this module instance. Returns the unowned processes whose
- * working directory or open file lies under `fixtureRoots`: they are reported, never signalled.
+ * Stops several launches at once, so the total time is one launch's worst case, not their sum.
+ * Every launch is attempted. Returns the launches that stopped and the failure of each other one.
+ */
+export async function stopAllOwned(
+  launches: readonly OwnedLaunch[],
+  options: StopOptions = {},
+): Promise<{ readonly stopped: OwnedLaunch[]; readonly errors: unknown[] }> {
+  const settled = await Promise.allSettled(launches.map((launch) => stopOwned(launch, options)));
+  const stopped: OwnedLaunch[] = [];
+  const errors: unknown[] = [];
+  settled.forEach((result, index) => {
+    const launch = launches[index];
+    if (result.status === 'fulfilled' && launch !== undefined) {
+      stopped.push(launch);
+    } else if (result.status === 'rejected') {
+      errors.push(result.reason);
+    }
+  });
+  return { stopped, errors };
+}
+
+/**
+ * Stops every owned process of this module instance, then reports the unowned processes whose
+ * working directory or open file lies under `fixtureRoots`. Unowned processes are reported only.
  */
 export async function sweepOwned(
-  options: { readonly fixtureRoots?: readonly string[] } = {},
+  options: { readonly io?: ProcIo; readonly fixtureRoots?: readonly string[] } = {},
 ): Promise<string[]> {
-  await terminate((token) => token.startsWith(`${RUN_ID}:`), {});
+  const io = options.io ?? defaultIo();
+  await terminate(io, (token) => token.startsWith(`${RUN_ID}:`), {});
   for (const token of [...active.keys()]) {
     if (token.startsWith(`${RUN_ID}:`)) {
       active.delete(token);
     }
   }
-  return (options.fixtureRoots ?? []).flatMap((root) => diagnoseFixture(root));
+  return (options.fixtureRoots ?? []).flatMap((root) => diagnoseFixture(root, io));
+}
+
+/**
+ * The end of a suite. A sweep that fails leaves every fixture in place, so the survivor error is
+ * never mixed with a removal that might race a live writer. Otherwise each removal is attempted
+ * independently, and every failure is kept. The environment check runs in all cases.
+ */
+export async function teardownSuite(steps: {
+  readonly sweep: () => Promise<void>;
+  readonly check: () => void;
+  readonly removals: readonly (() => void)[];
+}): Promise<void> {
+  const errors: unknown[] = [];
+  let swept = true;
+  try {
+    await steps.sweep();
+  } catch (error) {
+    swept = false;
+    errors.push(error);
+  }
+  try {
+    steps.check();
+  } catch (error) {
+    errors.push(error);
+  }
+  if (swept) {
+    for (const remove of steps.removals) {
+      try {
+        remove();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+  } else if (steps.removals.length > 0) {
+    errors.push(new Error('fixtures kept for diagnosis: owned processes survived the sweep'));
+  }
+  throwAggregate(errors);
+}
+
+/** Throws the one error as it is, or every error together. Does nothing for none. */
+export function throwAggregate(errors: readonly unknown[], message = 'several failures'): void {
+  if (errors.length === 1) {
+    throw errors[0];
+  }
+  if (errors.length > 1) {
+    throw new AggregateError(errors, message);
+  }
 }
 
 /**
  * Removes one fixture directory after checking it is exactly a real directory, directly inside
  * `root`, with the expected name prefix. A symbolic link at any of these places is refused, and
- * `rmSync` never follows links, so a link into the checkout cannot pull its target away. Errors
- * are not caught here: a live writer must stay visible.
+ * `rmSync` never follows links, so a link into the checkout cannot pull its target away. Errors are
+ * not caught here: a live writer must stay visible.
  */
 export function removeOwnedFixture(target: string, root: string, prefix: string): void {
   const stat = lstatSync(target);
@@ -157,6 +294,28 @@ export function removeOwnedFixture(target: string, root: string, prefix: string)
   rmSync(target, { recursive: true, force: true });
 }
 
+/**
+ * `removeOwnedFixture` with a diagnosis attached on failure: the processes that still have a path
+ * under the fixture are listed (pid, state, name only). They are never signalled from here.
+ */
+export function removeFixtureDiagnosed(
+  target: string,
+  root: string,
+  prefix: string,
+  io: ProcIo = defaultIo(),
+): void {
+  try {
+    removeOwnedFixture(target, root, prefix);
+  } catch (error) {
+    const holders = existsSync(target) ? diagnoseFixture(target, io) : [];
+    const detail =
+      holders.length > 0 ? `\nprocesses with a path under the fixture:\n${holders.join('\n')}` : '';
+    throw new Error(`fixture removal failed: ${(error as Error).message}${detail}`, {
+      cause: error,
+    });
+  }
+}
+
 /** True only when `child` is strictly inside `parent`, compared by whole path components. */
 export function isInside(child: string, parent: string): boolean {
   const rel = path.relative(path.resolve(parent), path.resolve(child));
@@ -169,129 +328,256 @@ export function isWithin(child: string, parent: string): boolean {
 }
 
 /** Unowned and owned processes under `dir` by cwd or open file, for messages only. */
-export function diagnoseFixture(dir: string): string[] {
-  if (!HAS_PROC) {
-    return [];
-  }
+export function diagnoseFixture(dir: string, io: ProcIo = defaultIo()): string[] {
   const root = realpathSync(dir);
   const lines: string[] = [];
-  for (const info of listSameUserProcesses()) {
-    const paths = [cwdOf(info.pid), ...openFilesOf(info.pid)];
-    if (!paths.some((p) => p !== undefined && isWithin(p, root))) {
+  for (const pid of io.list()) {
+    if (!io.paths(pid).some((p) => isWithin(p, root))) {
       continue;
     }
-    const token = ownerTokenOf(info.pid);
+    const info = io.describe(pid);
+    if (info === undefined) {
+      continue;
+    }
+    const token = io.tokenOf(pid);
     const owned = token !== undefined && token.startsWith(`${RUN_ID}:`);
     lines.push(
-      `pid ${info.pid} ${owned ? 'owned' : 'NOT owned, left untouched'} state ${info.state} ${commandName(info.pid)}`,
+      `pid ${pid} ${owned ? 'owned' : 'NOT owned, left untouched'} state ${info.state} ${info.comm}`,
     );
   }
   return lines;
 }
 
+/** The default process table: /proc on Linux, process groups elsewhere. */
+export function defaultIo(): ProcIo {
+  if (HAS_PROC) {
+    return linuxIo();
+  }
+  return groupIo(() => [...active.values()]);
+}
+
+/** The Linux process table, read from /proc. Scans only same-user processes. */
+export function linuxIo(): ProcIo {
+  const myUid = process.getuid?.() ?? -1;
+  return {
+    survey(match) {
+      const records: OwnedRecord[] = [];
+      let unknown = 0;
+      for (const pid of listPids()) {
+        const verdict = classify(pid, myUid, match);
+        if (verdict === 'unknown') {
+          unknown += 1;
+        } else if (verdict !== 'ignore') {
+          records.push(verdict);
+        }
+      }
+      return { records, unknown };
+    },
+    identity(pid) {
+      const stat = readStat(pid);
+      if (stat === undefined || stat.state === 'Z' || stat.state === 'X') {
+        return undefined;
+      }
+      const uid = uidOf(pid);
+      if (uid === undefined) {
+        return undefined;
+      }
+      return { uid, startTime: stat.startTime, token: tokenOf(pid), group: stat.group };
+    },
+    deliver(record, signal) {
+      signalOne(record.pid, signal);
+    },
+    list() {
+      return listPids();
+    },
+    describe(pid) {
+      const stat = readStat(pid);
+      return stat === undefined ? undefined : { state: stat.state, comm: stat.comm };
+    },
+    paths(pid) {
+      return linkPaths([cwdOf(pid) ?? '', ...openFilesOf(pid)]);
+    },
+    tokenOf,
+  };
+}
+
+/** A group-based table for platforms without /proc. A group is signalled only while its leader lives. */
+export function groupIo(
+  getLeaders: () => readonly LaunchHandle[],
+  readPs: () => string = psRows,
+  killGroup: (group: number, signal: NodeJS.Signals) => void = (group, signal) => {
+    process.kill(-group, signal);
+  },
+): ProcIo {
+  const myUid = process.getuid?.() ?? -1;
+  const leaderOf = (group: number): LaunchHandle | undefined =>
+    getLeaders().find(
+      (leader) =>
+        leader.child.pid === group &&
+        leader.child.exitCode === null &&
+        leader.child.signalCode === null,
+    );
+  return {
+    survey(match) {
+      const records: OwnedRecord[] = [];
+      for (const row of parsePs(readPs())) {
+        if (row.state.startsWith('Z')) {
+          continue;
+        }
+        const leader = leaderOf(row.pgid);
+        if (leader !== undefined && match(leader.token)) {
+          records.push({
+            pid: row.pid,
+            uid: myUid,
+            startTime: '',
+            token: leader.token,
+            group: row.pgid,
+          });
+        }
+      }
+      // A ps snapshot has no unreadable entries, so nothing is counted as unknown.
+      return { records, unknown: 0 };
+    },
+    identity(pid) {
+      const row = parsePs(readPs()).find((candidate) => candidate.pid === pid);
+      if (row === undefined) {
+        return undefined;
+      }
+      const leader = leaderOf(row.pgid);
+      if (leader === undefined) {
+        return undefined;
+      }
+      return { uid: myUid, startTime: '', token: leader.token, group: row.pgid };
+    },
+    deliver(record, signal) {
+      killGroup(record.group, signal);
+    },
+    list() {
+      return parsePs(readPs()).map((row) => row.pid);
+    },
+    describe(pid) {
+      const row = parsePs(readPs()).find((candidate) => candidate.pid === pid);
+      return row === undefined ? undefined : { state: row.state, comm: row.comm };
+    },
+    paths() {
+      return [];
+    },
+    tokenOf() {
+      return undefined;
+    },
+  };
+}
+
 // --- internals --------------------------------------------------------------
 
-async function terminate(match: (token: string) => boolean, options: StopOptions): Promise<void> {
-  const grace = options.graceMs ?? DEFAULT_GRACE_MS;
-  const kill = options.killMs ?? DEFAULT_KILL_MS;
-  const deliver = options.deliver ?? deliverSignal;
-  // Every owned process gets SIGTERM once, including children that appear during the grace wait.
-  const termed = new Set<number>();
-  const terminateNew = (records: readonly OwnedRecord[]): void => {
-    const fresh = records.filter((record) => !termed.has(record.pid));
-    for (const record of fresh) {
-      termed.add(record.pid);
-    }
-    deliver(fresh, 'SIGTERM');
-  };
-  let left = await waitForNone(match, grace, terminateNew);
-  if (left.length > 0) {
-    deliver(left, 'SIGKILL');
-    left = await waitForNone(match, kill, () => {});
+/** The key a graceful signal is recorded under: a pid is only the same process with the same start time. */
+function identityKey(record: OwnedRecord): string {
+  return `${record.pid}:${record.startTime}:${record.group}`;
+}
+
+function sameIdentity(now: Identity | undefined, record: OwnedRecord): boolean {
+  return (
+    now !== undefined &&
+    now.uid === record.uid &&
+    now.startTime === record.startTime &&
+    now.token === record.token &&
+    now.group === record.group
+  );
+}
+
+/** Re-reads the identity, and signals only when it still matches the scan. True when sent. */
+function deliverChecked(io: ProcIo, record: OwnedRecord, signal: NodeJS.Signals): boolean {
+  if (!sameIdentity(io.identity(record.pid), record)) {
+    return false;
   }
-  if (left.length > 0) {
-    throw new Error(
-      `owned processes still running after SIGKILL: ${left.map(describeRecord).join('; ')}`,
-    );
+  io.deliver(record, signal);
+  return true;
+}
+
+/** Sends `signal` to each record whose identity has not already received it. */
+function sendNew(
+  io: ProcIo,
+  records: readonly OwnedRecord[],
+  signal: NodeJS.Signals,
+  sent: Set<string>,
+): void {
+  for (const record of records) {
+    const key = identityKey(record);
+    if (!sent.has(key) && deliverChecked(io, record, signal)) {
+      sent.add(key);
+    }
   }
 }
 
-/** Polls until no owned process matches or `ms` elapses; `onFound` sees every scan's matches. */
-async function waitForNone(
+async function terminate(
+  io: ProcIo,
+  match: (token: string) => boolean,
+  options: { readonly graceMs?: number; readonly killMs?: number },
+): Promise<void> {
+  const grace = options.graceMs ?? DEFAULT_GRACE_MS;
+  const kill = options.killMs ?? DEFAULT_KILL_MS;
+  const termed = new Set<string>();
+  const killed = new Set<string>();
+  sendNew(io, io.survey(match).records, 'SIGTERM', termed);
+  let left = await waitForQuiet(io, match, grace, (records) =>
+    sendNew(io, records, 'SIGTERM', termed),
+  );
+  if (left.records.length > 0) {
+    // Every survivor, and any owned process that appears while escalating, receives SIGKILL.
+    sendNew(io, left.records, 'SIGKILL', killed);
+    left = await waitForQuiet(io, match, kill, (records) =>
+      sendNew(io, records, 'SIGKILL', killed),
+    );
+  }
+  if (left.records.length > 0 || left.unknown > 0) {
+    throw new Error(survivorMessage(io, left));
+  }
+}
+
+function survivorMessage(io: ProcIo, left: Survey): string {
+  if (left.records.length > 0) {
+    const named = left.records.map((record) => describeRecord(io, record)).join('; ');
+    const unverified = left.unknown > 0 ? `; ${left.unknown} more could not be read` : '';
+    return `owned processes still running after SIGKILL: ${named}${unverified}`;
+  }
+  return `owned processes could not be verified after SIGKILL: ${left.unknown} process(es) could not be read`;
+}
+
+/**
+ * Polls until the table is quiet: no owned process and nothing unreadable, on `QUIET_SCANS` scans in
+ * a row. Stops at the deadline, returning whatever is left. `onFound` sees every scan's records.
+ */
+async function waitForQuiet(
+  io: ProcIo,
   match: (token: string) => boolean,
   ms: number,
   onFound: (records: readonly OwnedRecord[]) => void,
-): Promise<OwnedRecord[]> {
+): Promise<Survey> {
   const deadline = Date.now() + ms;
+  let quiet = 0;
   for (;;) {
-    const left = scanOwned(match);
-    onFound(left);
-    if (left.length === 0 || Date.now() >= deadline) {
-      return left;
+    const survey = io.survey(match);
+    onFound(survey.records);
+    if (survey.records.length === 0 && survey.unknown === 0) {
+      quiet += 1;
+      if (quiet >= QUIET_SCANS) {
+        return survey;
+      }
+    } else {
+      quiet = 0;
+    }
+    if (Date.now() >= deadline) {
+      return survey;
     }
     await sleep(POLL_MS);
   }
 }
 
-function scanOwned(match: (token: string) => boolean): OwnedRecord[] {
-  if (!HAS_PROC) {
-    return scanByGroup(match);
-  }
-  const records: OwnedRecord[] = [];
-  for (const info of listSameUserProcesses()) {
-    const token = ownerTokenOf(info.pid);
-    if (token !== undefined && match(token)) {
-      records.push({ ...info, token });
-    }
-  }
-  return records;
-}
-
-function scanByGroup(match: (token: string) => boolean): OwnedRecord[] {
-  const leaders = [...active.values()].filter((launch) => match(launch.token));
-  if (leaders.length === 0) {
-    return [];
-  }
-  const records: OwnedRecord[] = [];
-  const rows = execFileSync('ps', ['-eo', 'pid=,pgid=,stat='], { encoding: 'utf8' }).split('\n');
-  for (const row of rows) {
-    const parts = /^\s*(\d+)\s+(\d+)\s+(\S+)/.exec(row);
-    if (parts?.[1] === undefined || parts[2] === undefined || parts[3] === undefined) {
-      continue;
-    }
-    const pgid = Number(parts[2]);
-    const leader = leaders.find((launch) => launch.child.pid === pgid);
-    if (leader !== undefined && !parts[3].startsWith('Z')) {
-      records.push({
-        pid: Number(parts[1]),
-        token: leader.token,
-        startTime: '',
-        state: parts[3],
-        group: pgid,
-      });
-    }
-  }
-  return records;
-}
-
-function deliverSignal(records: readonly OwnedRecord[], signal: NodeJS.Signals): void {
-  for (const record of records) {
-    if (HAS_PROC) {
-      // Re-check identity just before signalling: the same pid, the same start time, the same token.
-      const info = readProc(record.pid);
-      if (
-        info === undefined ||
-        info.startTime !== record.startTime ||
-        ownerTokenOf(record.pid) !== record.token
-      ) {
-        continue;
-      }
-      signalOne(record.pid, signal);
-    } else {
-      // Off Linux the group was created by this module for its own launch.
-      signalOne(-record.group, signal);
-    }
-  }
+function describeRecord(io: ProcIo, record: OwnedRecord): string {
+  const info = io.describe(record.pid);
+  return info === undefined
+    ? `pid ${record.pid} (exited)`
+    : `pid ${record.pid} state ${info.state} ${info.comm}`;
 }
 
 function signalOne(target: number, signal: NodeJS.Signals): void {
@@ -304,45 +590,131 @@ function signalOne(target: number, signal: NodeJS.Signals): void {
   }
 }
 
-interface ProcInfo {
-  readonly pid: number;
+function listPids(): number[] {
+  const pids: number[] = [];
+  for (const name of readdirSync('/proc')) {
+    if (/^\d+$/.test(name) && Number(name) !== process.pid) {
+      pids.push(Number(name));
+    }
+  }
+  return pids;
+}
+
+type Verdict = OwnedRecord | 'ignore' | 'unknown';
+
+/**
+ * Classifies one pid. A process is `ignore` when it is gone, a zombie, another user's, or carries no
+ * matching token. It is `unknown` when it is present but a read failed or came back empty, because
+ * right after a signal or an exec the table can be briefly unreadable. Only a readable, same-user,
+ * token-matching process is a record.
+ */
+function classify(pid: number, myUid: number, match: (token: string) => boolean): Verdict {
+  const status = readText(`/proc/${pid}/status`);
+  if (status.kind === 'gone') {
+    return 'ignore';
+  }
+  if (status.kind === 'failed') {
+    return 'unknown';
+  }
+  const uid = parseUid(status.text);
+  if (uid === undefined) {
+    return 'unknown';
+  }
+  if (uid !== myUid) {
+    return 'ignore';
+  }
+  const stat = readText(`/proc/${pid}/stat`);
+  if (stat.kind === 'gone') {
+    return 'ignore';
+  }
+  if (stat.kind === 'failed') {
+    return 'unknown';
+  }
+  const parsed = parseStat(stat.text);
+  if (parsed === undefined) {
+    return 'unknown';
+  }
+  if (parsed.state === 'Z' || parsed.state === 'X') {
+    return 'ignore';
+  }
+  const environ = readText(`/proc/${pid}/environ`);
+  if (environ.kind === 'gone') {
+    return 'ignore';
+  }
+  if (environ.kind === 'failed' || environ.text === '') {
+    return 'unknown';
+  }
+  const token = tokenFromEnviron(environ.text);
+  if (token === undefined || !match(token)) {
+    return 'ignore';
+  }
+  return { pid, uid, startTime: parsed.startTime, token, group: parsed.group };
+}
+
+type Read =
+  | { readonly kind: 'ok'; readonly text: string }
+  | { readonly kind: 'gone' }
+  | { readonly kind: 'failed' };
+
+function readText(file: string): Read {
+  try {
+    return { kind: 'ok', text: readFileSync(file, 'utf8') };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' || code === 'ESRCH' ? { kind: 'gone' } : { kind: 'failed' };
+  }
+}
+
+function parseUid(status: string): number | undefined {
+  const match = /^Uid:\s+(\d+)/m.exec(status);
+  return match?.[1] === undefined ? undefined : Number(match[1]);
+}
+
+function parseStat(
+  stat: string,
+): { readonly state: string; readonly startTime: string; readonly group: number } | undefined {
+  const close = stat.lastIndexOf(')');
+  if (close < 0) {
+    return undefined;
+  }
+  // Fields after the command name: state (3), ppid (4), pgrp (5) ... starttime (22).
+  const fields = stat.slice(close + 2).split(' ');
+  return { state: fields[0] ?? '', startTime: fields[19] ?? '', group: Number(fields[2]) };
+}
+
+/** The owner token from an environment block. Only the token value is returned, never other entries. */
+function tokenFromEnviron(environ: string): string | undefined {
+  for (const entry of environ.split('\0')) {
+    if (entry.startsWith(`${OWNER_ENV}=`)) {
+      return entry.slice(OWNER_ENV.length + 1);
+    }
+  }
+  return undefined;
+}
+
+interface StatInfo {
   readonly state: string;
   readonly startTime: string;
   readonly group: number;
+  readonly comm: string;
 }
 
-function readProc(pid: number): ProcInfo | undefined {
+function readStat(pid: number): StatInfo | undefined {
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
-    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+    const open = stat.indexOf('(');
+    const close = stat.lastIndexOf(')');
+    const fields = stat.slice(close + 2).split(' ');
     // Fields after the command name: state (3), ppid (4), pgrp (5) ... starttime (22).
     return {
-      pid,
       state: fields[0] ?? '',
       startTime: fields[19] ?? '',
       group: Number(fields[2]),
+      comm: stat.slice(open + 1, close),
     };
   } catch {
     return undefined;
   }
-}
-
-/** Live processes of this user, excluding this one, zombies and exited processes. */
-function listSameUserProcesses(): ProcInfo[] {
-  const myUid = process.getuid?.();
-  const out: ProcInfo[] = [];
-  for (const name of readdirSync('/proc')) {
-    if (!/^\d+$/.test(name) || Number(name) === process.pid) {
-      continue;
-    }
-    const pid = Number(name);
-    const info = readProc(pid);
-    if (info === undefined || info.state === 'Z' || info.state === 'X' || uidOf(pid) !== myUid) {
-      continue;
-    }
-    out.push(info);
-  }
-  return out;
 }
 
 function uidOf(pid: number): number | undefined {
@@ -354,8 +726,8 @@ function uidOf(pid: number): number | undefined {
   }
 }
 
-/** The owner token in a process's environment, or undefined. Values are never returned to output. */
-function ownerTokenOf(pid: number): string | undefined {
+/** The owner token in a process's environment, or undefined. Only the token is kept; values are never printed. */
+function tokenOf(pid: number): string | undefined {
   try {
     const env = readFileSync(`/proc/${pid}/environ`, 'utf8');
     for (const entry of env.split('\0')) {
@@ -367,6 +739,16 @@ function ownerTokenOf(pid: number): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Keeps only absolute filesystem paths from cwd and open-file links. Pseudo-links such as
+ * `socket:[N]`, `pipe:[N]` or `anon_inode:[…]` name no file and are dropped, so they cannot match.
+ */
+export function linkPaths(links: readonly string[]): string[] {
+  return links
+    .filter((link) => link.startsWith('/'))
+    .map((link) => link.replace(/ \(deleted\)$/, ''));
 }
 
 function cwdOf(pid: number): string | undefined {
@@ -381,7 +763,7 @@ function openFilesOf(pid: number): string[] {
   try {
     return readdirSync(`/proc/${pid}/fd`).flatMap((fd) => {
       try {
-        return [readlinkSync(`/proc/${pid}/fd/${fd}`)];
+        return [readlinkSync(`/proc/${pid}/fd/${fd}`).replace(/ \(deleted\)$/, '')];
       } catch {
         return [];
       }
@@ -391,18 +773,31 @@ function openFilesOf(pid: number): string[] {
   }
 }
 
-function commandName(pid: number): string {
-  try {
-    const comm = readFileSync(`/proc/${pid}/comm`, 'utf8').trim();
-    const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').join(' ').trim();
-    return `${comm} "${cmdline.slice(0, 100)}"`;
-  } catch {
-    return '(exited)';
-  }
+interface PsRow {
+  readonly pid: number;
+  readonly pgid: number;
+  readonly state: string;
+  readonly comm: string;
 }
 
-function describeRecord(record: OwnedRecord): string {
-  return `pid ${record.pid} state ${record.state} ${HAS_PROC ? commandName(record.pid) : ''}`.trim();
+function psRows(): string {
+  return execFileSync('ps', ['-eo', 'pid=,pgid=,stat=,comm='], { encoding: 'utf8' });
+}
+
+function parsePs(text: string): PsRow[] {
+  const rows: PsRow[] = [];
+  for (const line of text.split('\n')) {
+    const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line);
+    if (match?.[1] !== undefined && match[2] !== undefined && match[3] !== undefined) {
+      rows.push({
+        pid: Number(match[1]),
+        pgid: Number(match[2]),
+        state: match[3],
+        comm: match[4] ?? '',
+      });
+    }
+  }
+  return rows;
 }
 
 function sleep(ms: number): Promise<void> {

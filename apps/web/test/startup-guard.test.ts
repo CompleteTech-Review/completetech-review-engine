@@ -19,12 +19,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
-  diagnoseFixture,
   launchOwned,
   type OwnedLaunch,
-  removeOwnedFixture,
-  stopOwned,
+  removeFixtureDiagnosed,
+  stopAllOwned,
+  SUITE_TEARDOWN_TIMEOUT_MS,
   sweepOwned,
+  TEARDOWN_HOOK_TIMEOUT_MS,
+  teardownSuite,
+  throwAggregate,
 } from './support/owned-processes';
 
 // Process-level proof of the startup guard. These tests launch the real `dev` and
@@ -111,19 +114,17 @@ function launch(
 }
 
 /**
- * Stops every process of one launch. The wait is bounded: SIGTERM, then SIGKILL, and the
- * survivors are reported if any remain. A leader that already exited does not end the wait.
+ * Stops every process this test launched. Stops run concurrently and each is bounded, so the hook
+ * budget covers one launch's worst case with margin. Every failure is rethrown, and the survivors
+ * are reported by the helper.
  */
-async function stop(running: Running): Promise<void> {
-  await stopOwned(running);
-  live.delete(running);
-}
-
 afterEach(async () => {
-  for (const running of [...live]) {
-    await stop(running);
+  const { stopped, errors } = await stopAllOwned([...live]);
+  for (const running of stopped) {
+    live.delete(running);
   }
-});
+  throwAggregate(errors, 'stopping test processes failed');
+}, TEARDOWN_HOOK_TIMEOUT_MS);
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -383,47 +384,44 @@ beforeAll(() => {
 }, 600_000);
 
 /**
- * Removes one fixture the suite created. A removal failure is rethrown with the processes that
- * still have a path under the fixture, for diagnosis only: none of them is signalled.
+ * Teardown order: stop every owned process, then remove the fixtures only if that sweep succeeded.
+ * A failed sweep keeps the fixtures and the survivor error. The environment check always runs, and
+ * each removal is attempted on its own, so one failure does not hide another.
  */
-function removeFixture(target: string, root: string, prefix: string): void {
-  try {
-    removeOwnedFixture(target, root, prefix);
-  } catch (error) {
-    const holders = existsSync(target) ? diagnoseFixture(target) : [];
-    const detail =
-      holders.length > 0 ? `\nprocesses with a path under the fixture:\n${holders.join('\n')}` : '';
-    throw new Error(`fixture removal failed: ${(error as Error).message}${detail}`, {
-      cause: error,
-    });
-  }
-}
-
 afterAll(async () => {
-  try {
-    // Every process this suite launched must be stopped before the fixture is removed.
-    await sweepOwned();
-  } finally {
-    try {
+  await teardownSuite({
+    sweep: async () => {
+      await sweepOwned();
+    },
+    check: () => {
       // The checkout's own env files must be exactly as they were before the suite ran.
       expect(envSnapshot(WEB_DIR)).toEqual(checkoutEnvBefore);
-    } finally {
-      // Remove only what this suite created: its own fixture, its own temp dir, and the
-      // .artifacts directory if it is now empty. Removal errors stay visible.
-      if (appFixture !== '') {
-        removeFixture(appFixture, path.join(REPO_ROOT, '.artifacts'), 'web-startup-');
-        try {
-          rmdirSync(path.dirname(appFixture));
-        } catch {
-          // Not empty: something else lives there, so leave it alone.
+    },
+    removals: [
+      () => {
+        // Remove only what this suite created: its own fixture, its own temp dir, and the
+        // .artifacts directory if it is now empty. Removal errors stay visible.
+        if (appFixture !== '') {
+          removeFixtureDiagnosed(appFixture, path.join(REPO_ROOT, '.artifacts'), 'web-startup-');
         }
-      }
-      if (tmpRoot !== '') {
-        removeFixture(tmpRoot, tmpdir(), 'ctr-web-startup-');
-      }
-    }
-  }
-});
+      },
+      () => {
+        if (appFixture !== '') {
+          try {
+            rmdirSync(path.dirname(appFixture));
+          } catch {
+            // Not empty: something else lives there, so leave it alone.
+          }
+        }
+      },
+      () => {
+        if (tmpRoot !== '') {
+          removeFixtureDiagnosed(tmpRoot, tmpdir(), 'ctr-web-startup-');
+        }
+      },
+    ],
+  });
+}, SUITE_TEARDOWN_TIMEOUT_MS);
 
 describe('container entrypoint', () => {
   it('runs the startup guard before server.js and copies the guard and @ctr/config into the runtime', () => {
