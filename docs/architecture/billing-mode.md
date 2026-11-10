@@ -43,13 +43,79 @@ rebuild is needed, but a change does need a restart or redeploy:
 Seeded entitlements and fixtures (#685), real checkout or Marketplace flows, and
 any pricing decision. Those are separate work items.
 
+## Startup validation (web)
+
+The web process checks `BILLING_MODE` before Next.js starts. The check is a Node
+preload, `apps/web/scripts/startup-guard.mjs`, loaded with `node --import` by three
+launch paths:
+
+- `pnpm --filter @ctr/web dev` and `pnpm --filter @ctr/web start`, through the
+  `dev` and `start` scripts in `apps/web/package.json`;
+- the standalone container, through its `CMD` in `apps/web/Dockerfile`.
+
+The guard calls the same `parseBillingMode` as the banner. Blank and unset values
+count as `disabled`; whitespace-only values are invalid, as the parser defines them.
+
+- A value outside the four modes exits the process with status 1 before it binds a
+  port or prints the Next.js ready line. Nothing answers on the port.
+- The message names the allowed modes only. It does not print the rejected value,
+  and no other environment value is printed.
+- Valid values start from the same build artifacts. Only the environment decides the
+  mode.
+
+The guard reads configuration the way Next.js does, so the value it checks is the value
+the banner reads. It calls Next's own env loader (`@next/env`) on the app directory:
+
+- Precedence is Next's. The process environment comes first, then `.env.<mode>.local`,
+  `.env.local` (not in test mode), `.env.<mode>` and `.env` in `apps/web`. `<mode>` is
+  `development` for `next dev` and `production` otherwise. A higher source that is valid
+  hides a lower one that is invalid, as it does for Next.
+- An invalid value in any of those files stops startup the same way an invalid process
+  environment value does, before the port is bound.
+- The container (standalone `server.js`) always resolves production-mode files. Its
+  `server.js` sets `NODE_ENV=production` after the preload, so the guard loads
+  `.env.production.local`, `.env.local`, `.env.production` and `.env` in `/app/apps/web`,
+  whatever `NODE_ENV` the container was started with. A `NODE_ENV=test` container still
+  refuses an invalid `.env.production` or `.env.local`, and it ignores `.env.test`, which
+  it never reads. Local `next start` keeps the `NODE_ENV` it runs with, so under
+  `NODE_ENV=test` it reads the test files instead. The image contains no `.env*` files:
+  `.dockerignore` excludes `.env` and `.env.*`. The deployment definition or
+  `docker run --env-file` sets the mode.
+- The loader runs in an isolated instance, and `process.env` is restored to exactly what
+  the process started with. Next's own loader therefore runs later with the environment
+  its CLI gives it, so the dev server keeps the values the CLI sets (`NODE_ENV`,
+  `NEXT_RUNTIME`).
+- Every process the guard runs in validates the `BILLING_MODE` it starts with, so a
+  process-environment value is always refused when it is invalid. Next forks its dev
+  server and workers with this preload inherited. A real fork has Next's marker
+  (`NEXT_PRIVATE_WORKER` or `IS_NEXT_WORKER`) and an IPC channel from its parent. Only that
+  fork skips the app's `.env*` files, because its launcher already read them. The markers
+  alone never skip anything, so setting them from outside does not weaken the check.
+
+Do not replace this with a Next.js `instrumentation` hook. Next catches an error
+thrown there and keeps the server running.
+
+Process-level tests in `apps/web/test/startup-guard.test.ts` run the real `dev` and
+`start` scripts and the Dockerfile `CMD` against one build. Each case writes its
+`.env*` files into a temp fixture under the gitignored `.artifacts/` directory, never into
+the checkout. The tests cover invalid values in each file (exit before listening),
+precedence, the mode split between dev and production, every valid process-env mode,
+and the banner per mode. They also cover the Next worker markers set from outside on
+`start`, `dev` and the container, and check that the dev server's child keeps `NODE_ENV`
+and `NEXT_RUNTIME` when `NODE_ENV` is unset. They also cover the container's production
+file mode under `NODE_ENV=test`, and the local `start` control with `NODE_ENV=test`. They also check that the checkout's own
+`.env*` files are unchanged.
+
 ## Failure behaviour
 
-- The web process does not validate `BILLING_MODE` at startup. It starts, reports ready
-  and serves pages. The API and worker validate at startup. Startup validation for the
-  web app is tracked in https://github.com/CompleteTech-Review/completetech-review-engine/issues/1032.
-- A value outside the four modes makes every page return HTTP 500 for that process. The
-  response does not include the rejected value. The server log includes a `ConfigError`
-  that names only the allowed values.
-- Nothing in the web app turns this into a readiness signal. An orchestrator that only
-  checks that the port answers will keep the process in rotation.
+- A value outside the four modes stops the web process at startup, as described above.
+- Residual: `next dev` reloads `.env*` files while it runs. The startup check does not
+  run again, so an invalid value added to a `.env*` file during a dev session still
+  returns HTTP 500 for each page until the dev server is restarted. `start` and the
+  container do not reload env files.
+- If a bad value reaches a running process by any other route, every page returns
+  HTTP 500 for that process. The response does not include the rejected value. The
+  server log includes a `ConfigError` that names only the allowed values.
+- The API and worker validate their whole configuration with `parseConfig` at startup.
+- Readiness: a refused process never listens, so an orchestrator that checks the port
+  does not route to it.
