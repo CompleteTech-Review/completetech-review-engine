@@ -687,9 +687,7 @@ function parseUid(status: string): number | undefined {
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }
 
-function parseStat(
-  stat: string,
-):
+function parseStat(stat: string):
   | {
       readonly state: string;
       readonly ppid: number;
