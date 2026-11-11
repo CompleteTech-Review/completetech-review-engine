@@ -165,8 +165,9 @@ failure, or an error with a provider-shaped `rawError` that goes through the sam
 normalization. It makes no network calls and reads no credentials.
 
 `invoke` validates the request once and passes the responder a request whose
-`structuredOutput` is the validated name and compiled schema, not the caller's object. The
-responder therefore sees the name that was checked. Its other fields are the caller's.
+`structuredOutput` is a frozen copy of the validated name and compiled schema, not the
+caller's object. The responder therefore sees the name that was checked. Its other fields
+(`model`, `messages` and `maxOutputTokens`) are copied as they are read at that point.
 
 A malformed fixture is a bug in the test, not a provider failure, so it is never
 normalized into a `ProviderError`:
