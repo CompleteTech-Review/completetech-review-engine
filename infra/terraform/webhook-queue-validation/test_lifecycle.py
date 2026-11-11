@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Exercise the lifecycle check against disposable copies of the real module."""
 
+import importlib.util
 import pathlib
 import subprocess
 import sys
 import tempfile
 
+sys.dont_write_bytecode = True
 checker = pathlib.Path(__file__).with_name("check_lifecycle.py")
 source = pathlib.Path(sys.argv[1]).read_text()
 
@@ -33,6 +35,26 @@ dlq_start = source.index('resource "aws_sqs_queue" "dlq"')
 drive_start = source.index('resource "aws_sqs_queue_redrive_allow_policy"', dlq_start)
 dlq = source[dlq_start:drive_start]
 dlq_without_guard = dlq.replace("prevent_destroy = true", "", 1)
+dlq_lifecycle = "  lifecycle {\n    prevent_destroy = true\n  }"
+assert dlq.count(dlq_lifecycle) == 1
+block_commented = "/*\n" + dlq_lifecycle + "\n*/"
+slash_commented = "\n".join("//" + line for line in dlq_lifecycle.splitlines())
+run(source[:dlq_start] + dlq.replace(dlq_lifecycle, block_commented, 1) + source[drive_start:], False, "multiline block lifecycle")
+run(source[:dlq_start] + dlq.replace(dlq_lifecycle, slash_commented, 1) + source[drive_start:], False, "multiline slash lifecycle")
+run(source.replace('resource "aws_sqs_queue" "dlq"', 'resource "aws_sqs_queue" "renamed"', 1), False, "renamed dlq")
+run(source[:dlq_start] + dlq.replace("prevent_destroy = true", "prevent_destroy = true && false", 1) + source[drive_start:], False, "trailing expression")
+run(source[:dlq_start] + dlq.replace("  lifecycle {", "  dynamic lifecycle {", 1) + source[drive_start:], False, "dynamic lifecycle header")
+run(source[:dlq_start] + dlq.replace(dlq_lifecycle, "  lifecycle {\n    precondition {\n      prevent_destroy = true\n    }\n  }", 1) + source[drive_start:], False, "nested guard")
+
+# A tokenizer assertion pins comment removal itself: // punctuation left in the
+# stream could otherwise make the placement check reject for an unrelated reason.
+spec = importlib.util.spec_from_file_location("lifecycle_checker", checker)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+for comment, label in ((block_commented, "block tokens"), (slash_commented, "slash tokens")):
+    if any(token not in ("\n",) for token in module.tokens(comment)):
+        raise SystemExit(f"{label}: comment content reached the token stream")
+    print(f"{label}: passed")
 run(source[:dlq_start] + dlq.replace("  lifecycle {\n    prevent_destroy = true\n  }", "  # lifecycle { prevent_destroy = true }", 1) + source[drive_start:], False, "commented lifecycle")
 run(source[:dlq_start] + dlq.replace("prevent_destroy = true", "// prevent_destroy = true", 1) + source[drive_start:], False, "slash comment")
 run(source[:dlq_start] + dlq.replace("prevent_destroy = true", "/* prevent_destroy = true */", 1) + source[drive_start:], False, "block comment")
