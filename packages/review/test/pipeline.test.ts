@@ -1087,8 +1087,14 @@ describe('publisher dry run', () => {
     );
     const failOpenIncompletePayload = renderDryRunPayload(failOpenIncomplete);
     expect(failOpenIncompletePayload.summary.completion).toBe('incomplete');
-    expect(failOpenIncompletePayload.check.conclusion).toBe('success');
+    expect(failOpenIncompletePayload.failureMode).toBe('fail_open');
+    expect(failOpenIncompletePayload.effectiveFailureMode).toBe('fail_closed');
+    expect(failOpenIncompletePayload.check.conclusion).toBe('action_required');
     expect(failOpenIncompletePayload.check.output.summary).toContain('completion incomplete');
+    expect(failOpenIncompletePayload.check.output.summary).toContain('fail-open not applied');
+    expect(failOpenIncompletePayload.check.output.summary).not.toContain(
+      'check passed under fail-open',
+    );
   }, 15_000);
 
   it('reports failed completion under fail-open', async () => {
@@ -1102,7 +1108,10 @@ describe('publisher dry run', () => {
     );
     const failOpenFailedPayload = renderDryRunPayload(failOpenFailed);
     expect(failOpenFailedPayload.summary.completion).toBe('failed');
+    expect(failOpenFailedPayload.effectiveFailureMode).toBe('fail_closed');
+    expect(failOpenFailedPayload.check.conclusion).toBe('failure');
     expect(failOpenFailedPayload.check.output.summary).toContain('completion failed');
+    expect(failOpenFailedPayload.check.output.summary).toContain('fail-open not applied');
   }, 15_000);
 
   it('reports complete with notes', async () => {
@@ -1169,7 +1178,7 @@ describe('publisher dry run', () => {
     expect(incompletePayload.check.output.summary).toContain('missing, skipped, or inconsistent');
   }, 15_000);
 
-  it('states when a specialist-driven failed run passes under fail-open', async () => {
+  it('keeps a specialist-driven failed run red under fail_open', async () => {
     const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
     const result = await runMockReview(
       input({
@@ -1180,10 +1189,31 @@ describe('publisher dry run', () => {
     );
     expect(result.workflowState.state).toBe('failed');
     const payload = renderDryRunPayload(result);
-    expect(payload.check.conclusion).toBe('success');
+    expect(payload.check.conclusion).toBe('failure');
+    expect(payload.effectiveFailureMode).toBe('fail_closed');
     expect(payload.check.output.summary).toContain('Failed run');
-    expect(payload.check.output.summary).toContain('check passed under fail-open');
+    expect(payload.check.output.summary).toContain('fail-open not applied');
+    expect(payload.check.output.summary).not.toContain('check passed under fail-open');
   });
+
+  it('states when optional-only incomplete work passes under fail-open', async () => {
+    // Only required work blocks a fail-open pass. No required work is affected here, so
+    // this exercises the optional-only wording path on a real run's shape.
+    const base = await runMockReview(input({ files: completionFiles, failureMode: 'fail_open' }));
+    const payload = renderDryRunPayload({
+      ...base,
+      workflowState: {
+        ...base.workflowState,
+        state: 'incomplete',
+        blocking: true,
+        requiresHuman: true,
+      },
+    });
+    expect(payload.check.conclusion).toBe('success');
+    expect(payload.effectiveFailureMode).toBe('fail_open');
+    expect(payload.check.output.summary).toContain('check passed under fail-open');
+    expect(payload.check.output.summary).not.toContain('fail-open not applied');
+  }, 15_000);
 
   it('counts duplicate finding IDs exactly once across inline and summary', async () => {
     const file = {
@@ -1397,7 +1427,7 @@ describe('publisher dry run', () => {
     expect(payload.reviewEventPolicy).toBe('comment_only');
   });
 
-  it('honours fail_open and fail_closed_for_mandatory for incomplete work', async () => {
+  it('keeps required incomplete work red under fail_open and fail_closed_for_mandatory', async () => {
     const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
     const failOpen = await runMockReview(
       input({
@@ -1408,10 +1438,10 @@ describe('publisher dry run', () => {
     );
     expect(failOpen.workflowState.state).toBe('incomplete');
     const failOpenPayload = renderDryRunPayload(failOpen);
-    expect(failOpenPayload.check.conclusion).toBe('success');
+    expect(failOpenPayload.check.conclusion).toBe('action_required');
     expect(failOpenPayload.review.event).toBe('COMMENT');
     expect(failOpenPayload.failureMode).toBe('fail_open');
-    expect(failOpenPayload.effectiveFailureMode).toBe('fail_open');
+    expect(failOpenPayload.effectiveFailureMode).toBe('fail_closed');
     expect(failOpenPayload.reviewEventPolicy).toBe('comment_only');
 
     const mandatoryClosed = await runMockReview(
@@ -1427,6 +1457,107 @@ describe('publisher dry run', () => {
     expect(mandatoryClosedPayload.failureMode).toBe('fail_closed_for_mandatory');
     expect(mandatoryClosedPayload.effectiveFailureMode).toBe('fail_closed');
     expect(mandatoryClosedPayload.reviewEventPolicy).toBe('comment_only');
+  }, 15_000);
+
+  it('passes optional missing work under fail_open without changing the effective mode', async () => {
+    const result = await runMockReview(
+      input({
+        files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }],
+        specialists: [{ agentId: 'security', required: false, status: 'missing' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(result.workflowState.state).toBe('approved');
+    const payload = renderDryRunPayload(result);
+    expect(payload.check.conclusion).toBe('success');
+    expect(payload.failureMode).toBe('fail_open');
+    expect(payload.effectiveFailureMode).toBe('fail_open');
+  }, 15_000);
+
+  it('keeps a required failed tool red under fail_open', async () => {
+    const result = await runMockReview(
+      input({
+        files: completionFiles,
+        mandatoryTools: [{ tool: 'typecheck', status: 'failed' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(result.workflowState.state).toBe('failed');
+    const payload = renderDryRunPayload(result);
+    expect(payload.check.conclusion).toBe('failure');
+    expect(payload.effectiveFailureMode).toBe('fail_closed');
+    expect(payload.check.output.summary).toContain('fail-open not applied');
+    expect(payload.check.output.summary).not.toContain('check passed under fail-open');
+  }, 15_000);
+
+  it('keeps required skipped specialist or tool work non-passing under fail_open', async () => {
+    const skippedSpecialist = await runMockReview(
+      input({
+        files: completionFiles,
+        specialists: [{ agentId: 'security', status: 'skipped' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(skippedSpecialist.workflowState.state).toBe('incomplete');
+    expect(renderDryRunPayload(skippedSpecialist).check.conclusion).toBe('action_required');
+    expect(renderDryRunPayload(skippedSpecialist).effectiveFailureMode).toBe('fail_closed');
+
+    const skippedTool = await runMockReview(
+      input({
+        files: completionFiles,
+        mandatoryTools: [{ tool: 'typecheck', status: 'skipped' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(skippedTool.workflowState.state).toBe('incomplete');
+    expect(renderDryRunPayload(skippedTool).check.conclusion).toBe('action_required');
+    expect(renderDryRunPayload(skippedTool).effectiveFailureMode).toBe('fail_closed');
+  }, 15_000);
+
+  it('keeps a policy-mandatory specialist that never reported non-passing under fail_open', async () => {
+    const result = await runMockReview(
+      input({
+        files: completionFiles,
+        policyLayers: [
+          {
+            scope: 'repository',
+            version: 'repo-mandatory-fail-open-1',
+            values: { mandatoryAgents: ['security'] },
+          },
+        ],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(result.workflowState.state).toBe('incomplete');
+    const payload = renderDryRunPayload(result);
+    expect(payload.check.conclusion).toBe('action_required');
+    expect(payload.effectiveFailureMode).toBe('fail_closed');
+    expect(payload.check.output.summary).toContain('fail-open not applied');
+  }, 15_000);
+
+  it('keeps a completed run with failed required work distinct from a gateway failure', async () => {
+    const result = await runMockReview(
+      input({
+        files: completionFiles,
+        specialists: [{ agentId: 'security', status: 'failed' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(result.execution.status).toBe('completed');
+    expect(renderDryRunPayload(result).check.conclusion).toBe('failure');
+
+    // A gateway that throws produces no completed review, so fail_open cannot turn it green.
+    class ThrowingGateway extends MockModelGateway {
+      override async complete(): Promise<MockGatewayResponse> {
+        throw new Error('gateway unavailable');
+      }
+    }
+    await expect(
+      runMockReview(
+        input({ files: completionFiles, failureMode: 'fail_open' }),
+        new ThrowingGateway(),
+      ),
+    ).rejects.toThrow('gateway unavailable');
   }, 15_000);
 
   it('maps a dispute to human-actionable output', async () => {
@@ -1584,7 +1715,16 @@ describe('publisher dry run', () => {
       const failOpenSummary = await runCli(failOpenFixture, artifacts);
       expect(failOpenSummary.workflowState).toBe('incomplete');
       expect(failOpenSummary.outcome).toBe('incomplete');
-      expect(failOpenSummary.mergeBlocking).toBe(false);
+      // Required work is never fail-opened, so the merge-blocking flag stays set.
+      expect(failOpenSummary.mergeBlocking).toBe(true);
+      const storedFailOpen = JSON.parse(readFileSync(failOpenSummary.artifact, 'utf8')) as {
+        failureMode: string;
+        effectiveFailureMode: string;
+        check: { conclusion: string };
+      };
+      expect(storedFailOpen.failureMode).toBe('fail_open');
+      expect(storedFailOpen.effectiveFailureMode).toBe('fail_closed');
+      expect(storedFailOpen.check.conclusion).toBe('action_required');
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

@@ -342,13 +342,20 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
             : result.decision.blocking
               ? `${result.findings.length} finding(s); blocking decision`
               : 'No blocking findings';
+  const incompleteOrFailed = completion === 'incomplete' || completion === 'failed';
   const failOpenOverride =
-    mapping.effectiveFailureMode === 'fail_open' &&
-    !mapping.blocking &&
-    (completion === 'incomplete' || completion === 'failed')
+    mapping.effectiveFailureMode === 'fail_open' && !mapping.blocking && incompleteOrFailed
       ? '; check passed under fail-open'
       : '';
-  const summaryBody = `${decisionSummary}${failOpenOverride}; workflow state ${result.workflowState.state}; completion ${completion}; ${result.headSha}`;
+  // Effective fail_closed under a requested fail_open can only come from mandatory work,
+  // so say that the requested relaxation was not applied rather than implying it passed.
+  const failOpenNotApplied =
+    mapping.requestedFailureMode === 'fail_open' &&
+    mapping.effectiveFailureMode === 'fail_closed' &&
+    incompleteOrFailed
+      ? '; fail-open not applied because required work did not pass'
+      : '';
+  const summaryBody = `${decisionSummary}${failOpenOverride}${failOpenNotApplied}; workflow state ${result.workflowState.state}; completion ${completion}; ${result.headSha}`;
   const summary: ConsolidatedReviewSummary = {
     reviewKey: `run:${result.runId}`,
     runId: result.runId,
