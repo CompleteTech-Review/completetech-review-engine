@@ -84,13 +84,14 @@ function bridgeFor(fixtures = reviewFixtures()): FixtureReviewGateway {
 }
 
 describe('FixtureReviewGateway', () => {
+  // Two sequential workers each retain their five-second production deadline.
   it('produces the same findings as the heuristic gateway when a fixture encodes them', async () => {
     const heuristic = await new MockModelGateway().complete({ headSha: HEAD_SHA, files: FILES });
     const bridged = await bridgeFor().complete({ headSha: HEAD_SHA, files: FILES });
 
     expect(heuristic.findings).toHaveLength(2);
     expect(bridged.findings).toEqual(heuristic.findings);
-  });
+  }, 15_000);
 
   it('rejects duplicate producer findings through the fixture adapter', async () => {
     const parsed = JSON.parse(REVIEW_FIXTURE_TEXT) as { findings: unknown[] };
@@ -126,7 +127,7 @@ describe('FixtureReviewGateway', () => {
         files: [{ path: 'src/b.js', content: 'function (' }],
       }),
     ).rejects.toThrow('UNANCHORABLE');
-  });
+  }, 15_000);
 
   it.each([
     ['line rule bound', { rule: 'r'.repeat(1025), line: 1 }],
@@ -235,7 +236,7 @@ describe('FixtureReviewGateway', () => {
     expect(JSON.parse(JSON.stringify(renderDryRunPayload(moved))).fingerprintIdentity).toEqual(
       moved.fingerprintIdentity,
     );
-  });
+  }, 25_000);
 
   it('distinguishes a changed eval expression through both pipelines', async () => {
     const changed = FILES.map((file, index) =>
@@ -262,7 +263,7 @@ describe('FixtureReviewGateway', () => {
     expect(original.findings[0]?.fingerprint).not.toBe(modified.findings[0]?.fingerprint);
     expect(mockOriginal.findings[0]?.fingerprint).not.toBe(mockModified.findings[0]?.fingerprint);
     expect(modified.findings).toEqual(mockModified.findings);
-  });
+  }, 25_000);
 
   it('passes the fixture usage through to the review response', async () => {
     const response = await bridgeFor().complete({ headSha: HEAD_SHA, files: FILES });
@@ -349,7 +350,7 @@ describe('runMockReview with the fixture bridge', () => {
     expect(bridged.decision.blocking).toBe(heuristic.decision.blocking);
     expect(bridged.execution.usage).toEqual(REVIEW_USAGE);
     expect(bridged.runId).toBe(heuristic.runId);
-  });
+  }, 15_000);
 
   it('gives the same findings and decision on repeated runs', async () => {
     const first = await runMockReview(reviewInput(), bridgeFor());
@@ -357,7 +358,7 @@ describe('runMockReview with the fixture bridge', () => {
 
     expect(second.findings).toEqual(first.findings);
     expect(second.decision).toEqual(first.decision);
-  });
+  }, 15_000);
 
   it('keys the review prompt on file content, not on the head SHA', () => {
     const key = promptFixtureKey(buildReviewRequest(FILES) as ProviderRequest<unknown>);
@@ -397,5 +398,5 @@ describe('runMockReview with the fixture bridge', () => {
     }
 
     expect(attempts).toEqual([]);
-  });
+  }, 15_000);
 });

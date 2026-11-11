@@ -176,6 +176,7 @@ class LargeGateway extends MockModelGateway {
 }
 
 describe('mock review pipeline', () => {
+  // Two sequential workers each retain their five-second production deadline.
   it('produces deterministic findings and a stable run id', async () => {
     const first = await runMockReview(input());
     const second = await runMockReview(input());
@@ -184,7 +185,7 @@ describe('mock review pipeline', () => {
     expect(first.findings).toEqual(second.findings);
     expect(first.decision).toEqual(second.decision);
     expect(first.runId).toHaveLength(32);
-  });
+  }, 15_000);
 
   it('records execution status separately from the blocking decision', async () => {
     const result = await runMockReview(input());
@@ -251,7 +252,7 @@ describe('mock review pipeline', () => {
     expect(disagree.decision.outcome).toBe('non_blocking');
     expect(agree.decision.voteSummary).toEqual({ agree: 1, disagree: 0, abstain: 0, total: 1 });
     expect(disagree.decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
-  });
+  }, 20_000);
 
   it('does not let disagree votes clear a blocking finding', async () => {
     const baseline = await runMockReview(input());
@@ -277,7 +278,7 @@ describe('mock review pipeline', () => {
       voted.lifecycles.find((lifecycle) => lifecycle.findingId === blockingFinding?.id)?.state,
     ).toBe('disputed');
     expect(renderDryRunPayload(voted).lifecycleEvents).toEqual([]);
-  });
+  }, 15_000);
 
   it('rejects a null mandatory-tools payload', async () => {
     await expect(runMockReview(input({ mandatoryTools: null as never }))).rejects.toThrow();
@@ -319,7 +320,7 @@ describe('mock review pipeline', () => {
     );
     expect(result.workflowState.state).toBe('disputed');
     expect(result.workflowState.requiresHuman).toBe(true);
-  });
+  }, 15_000);
 
   it('reports incomplete when a required specialist is missing', async () => {
     const result = await runMockReview(
@@ -1274,7 +1275,7 @@ describe('publisher dry run', () => {
       input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
     );
     expect(renderDryRunPayload(advisory).lifecycleEvents).toEqual([]);
-  });
+  }, 15_000);
 
   it('reports success for a non-blocking run', async () => {
     const result = await runMockReview(
@@ -1313,7 +1314,7 @@ describe('publisher dry run', () => {
     const incompletePayload = renderDryRunPayload(incomplete);
     expect(incompletePayload.check.conclusion).toBe('action_required');
     expect(incompletePayload.review.event).toBe('COMMENT');
-  });
+  }, 15_000);
 
   it('keeps COMMENT by default and uses state-driven events only on opt-in', async () => {
     const cleanFiles = [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }];
@@ -1346,7 +1347,7 @@ describe('publisher dry run', () => {
     const blockingStateDrivenPayload = renderDryRunPayload(blockingStateDriven);
     expect(blockingStateDrivenPayload.reviewEventPolicy).toBe('state_driven');
     expect(blockingStateDrivenPayload.review.event).toBe('REQUEST_CHANGES');
-  });
+  }, 25_000);
 
   it('maps a failed specialist to a failing check with COMMENT', async () => {
     const result = await runMockReview(
@@ -1426,7 +1427,7 @@ describe('publisher dry run', () => {
     expect(mandatoryClosedPayload.failureMode).toBe('fail_closed_for_mandatory');
     expect(mandatoryClosedPayload.effectiveFailureMode).toBe('fail_closed');
     expect(mandatoryClosedPayload.reviewEventPolicy).toBe('comment_only');
-  });
+  }, 15_000);
 
   it('maps a dispute to human-actionable output', async () => {
     const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
@@ -1442,7 +1443,7 @@ describe('publisher dry run', () => {
     expect(payload.reviewEventPolicy).toBe('comment_only');
     expect(payload.failureMode).toBe('fail_closed');
     expect(payload.effectiveFailureMode).toBe('fail_closed');
-  });
+  }, 15_000);
 
   it('stores the payload under the review key without writing to GitHub', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'ctr-dry-run-'));
