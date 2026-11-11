@@ -17,3 +17,5 @@ node packages/github-app/test/production-proof.mjs /tmp/ctr-app-delivery-proof
 ```
 
 The proof generates its own key and replaces fetch in the child process. It makes no GitHub request and does not prove registration or grants.
+
+The modulus-boundary unit test simulates a parser reporting a low modulus on a generated 2048-bit key. It does not generate or exercise an actual weak RSA key; separate synthetic tests verify strong RSA signing and reject EC keys.

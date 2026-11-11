@@ -172,17 +172,9 @@ it('stops at three pages even when more are advertised', async () => {
 });
 
 it('rejects invalid selected key configuration before transport', async () => {
-  const small = join(dir, 'small.pem');
   const ec = join(dir, 'ec.pem');
   const pss = join(dir, 'pss.pem');
   const large = join(dir, 'large.pem');
-  await writeFile(
-    small,
-    generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey.export({
-      format: 'pem',
-      type: 'pkcs8',
-    }),
-  );
   await writeFile(
     ec,
     generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({
@@ -207,7 +199,6 @@ it('rejects invalid selected key configuration before transport', async () => {
     { CTR_REVIEW_APP_CLIENT_ID: 'a'.repeat(129) },
     { CTR_REVIEW_APP_PRIVATE_KEY_PATH: relative(process.cwd(), path) },
     { CTR_REVIEW_APP_PRIVATE_KEY_PATH: dir },
-    { CTR_REVIEW_APP_PRIVATE_KEY_PATH: small },
     { CTR_REVIEW_APP_PRIVATE_KEY_PATH: ec },
     { CTR_REVIEW_APP_PRIVATE_KEY_PATH: pss },
     { CTR_REVIEW_APP_PRIVATE_KEY_PATH: large },
