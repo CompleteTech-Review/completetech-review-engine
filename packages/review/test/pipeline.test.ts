@@ -1474,6 +1474,28 @@ describe('publisher dry run', () => {
     expect(payload.effectiveFailureMode).toBe('fail_open');
   }, 15_000);
 
+  it('passes optional failed or skipped tool work under fail_open without changing the effective mode', async () => {
+    // Regression pin: the publisher must honour tool.required, so optional tool results
+    // never mark mandatory work as affected. Without this guard the effective mode
+    // would read fail_closed for optional work.
+    for (const status of ['failed', 'skipped'] as const) {
+      const result = await runMockReview(
+        input({
+          files: completionFiles,
+          mandatoryTools: [{ tool: 'lint', required: false, status }],
+          failureMode: 'fail_open',
+        }),
+      );
+      expect(['incomplete', 'failed']).not.toContain(result.workflowState.state);
+      const payload = renderDryRunPayload(result);
+      expect(payload.check.conclusion).toBe('success');
+      expect(payload.failureMode).toBe('fail_open');
+      expect(payload.effectiveFailureMode).toBe('fail_open');
+      expect(payload.summary.effectiveFailureMode).toBe('fail_open');
+      expect(payload.check.output.summary).not.toContain('fail-open not applied');
+    }
+  }, 15_000);
+
   it('keeps a required failed tool red under fail_open', async () => {
     const result = await runMockReview(
       input({

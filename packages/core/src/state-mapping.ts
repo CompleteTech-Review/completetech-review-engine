@@ -8,7 +8,9 @@ import { WorkflowStateSchema, type WorkflowState } from './workflow-state.js';
  * Mandatory-affected incomplete or failed work never passes, whatever the requested
  * mode, so `fail_open` resolves to `fail_closed` for it. A substantive blocking finding,
  * a dispute or an explicit human review is never fail-opened: the failure mode only
- * relaxes incomplete/failed work when no blocking finding is present.
+ * relaxes incomplete/failed work when no blocking finding is present. `fail_open` and
+ * `fail_closed_for_mandatory` resolve identically; they differ only in the recorded
+ * requested mode and the publisher's fail-open wording.
  */
 export const ReviewFailureModeSchema = z.enum([
   'fail_closed',
