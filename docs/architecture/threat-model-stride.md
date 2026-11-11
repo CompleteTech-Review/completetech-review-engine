@@ -374,9 +374,12 @@ Rules for completion:
   references into changed files were re-read in this refresh. The `apps/`, `packages/config`
   and migration sources were unchanged since `2ae8459` (`git diff`), so their references
   carry over.
-- Not re-read in this refresh: ruleset settings (section 7.1, S-11), the planner GitHub App
-  permission split, and the observability and provider-terms statements. They are carried over
-  from the 2026-11-10 draft and are marked as such where they appear.
+- Ruleset settings in S-11 were checked against the checked-in file
+  `.github/rulesets/main-protection.json` (`required_approving_review_count` 0,
+  `require_code_owner_review` false, `bypass_actors` empty). They were not checked against the
+  live GitHub ruleset. Not re-read in this refresh: the planner GitHub App permission split, and
+  the observability and provider-terms statements. Those are carried over from the 2026-11-10
+  draft and are marked as such where they appear.
 - Issue and PR states were read from the GitHub API on 2026-11-11 (section 10 and section 11).
   The API does not list issue comment history, so the human review record is not verified here.
 - Markdown format: Prettier check on this file (see the pull request for the exact command and output).
