@@ -176,6 +176,7 @@ class LargeGateway extends MockModelGateway {
 }
 
 describe('mock review pipeline', () => {
+  // Two sequential workers each retain their five-second production deadline.
   it('produces deterministic findings and a stable run id', async () => {
     const first = await runMockReview(input());
     const second = await runMockReview(input());
@@ -184,7 +185,7 @@ describe('mock review pipeline', () => {
     expect(first.findings).toEqual(second.findings);
     expect(first.decision).toEqual(second.decision);
     expect(first.runId).toHaveLength(32);
-  });
+  }, 15_000);
 
   it('records execution status separately from the blocking decision', async () => {
     const result = await runMockReview(input());
@@ -251,7 +252,7 @@ describe('mock review pipeline', () => {
     expect(disagree.decision.outcome).toBe('non_blocking');
     expect(agree.decision.voteSummary).toEqual({ agree: 1, disagree: 0, abstain: 0, total: 1 });
     expect(disagree.decision.voteSummary).toEqual({ agree: 0, disagree: 1, abstain: 0, total: 1 });
-  });
+  }, 20_000);
 
   it('does not let disagree votes clear a blocking finding', async () => {
     const baseline = await runMockReview(input());
@@ -277,7 +278,7 @@ describe('mock review pipeline', () => {
       voted.lifecycles.find((lifecycle) => lifecycle.findingId === blockingFinding?.id)?.state,
     ).toBe('disputed');
     expect(renderDryRunPayload(voted).lifecycleEvents).toEqual([]);
-  });
+  }, 15_000);
 
   it('rejects a null mandatory-tools payload', async () => {
     await expect(runMockReview(input({ mandatoryTools: null as never }))).rejects.toThrow();
@@ -319,7 +320,7 @@ describe('mock review pipeline', () => {
     );
     expect(result.workflowState.state).toBe('disputed');
     expect(result.workflowState.requiresHuman).toBe(true);
-  });
+  }, 15_000);
 
   it('reports incomplete when a required specialist is missing', async () => {
     const result = await runMockReview(
@@ -440,6 +441,8 @@ describe('mock review pipeline', () => {
       new StaticToolGateway(),
     );
 
+    expect(result.fingerprintIdentity).toBeNull();
+    expect(renderDryRunPayload(result).fingerprintIdentity).toBeNull();
     expect(result.workflowState.state).toBe('disputed');
     expect(result.lifecycles[0]?.state).toBe('disputed');
     expect(renderDryRunPayload(result).lifecycleEvents).toEqual([]);
@@ -946,8 +949,8 @@ describe('publisher dry run', () => {
       repository: 'CompleteTech-Review/sandbox',
       pullRequestNumber: 7,
       headSha: oversizedHeadSha,
-      files: Array.from({ length: 2_000 }, (_, index) => ({
-        path: `src/generated-${index}.ts`,
+      files: Array.from({ length: 100 }, (_, index) => ({
+        path: `src/generated-${index}-${'x'.repeat(800)}.ts`,
         content: `export function run${index}(input: string) { return eval(input); }\n`,
       })),
     };
@@ -977,6 +980,30 @@ describe('publisher dry run', () => {
       rmSync(artifactPath, { force: true });
     }
   }, 40_000);
+
+  it('reports an oversized source anchor without a stack in the source CLI', () => {
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+    const fixtureDirectory = mkdtempSync(join(tmpdir(), 'ctr-anchor-cli-'));
+    const fixturePath = join(fixtureDirectory, 'input.json');
+    const fixture = {
+      ...input(),
+      files: [{ path: 'src/a.js', content: `eval([${'1,'.repeat(40000)}1])` }],
+    };
+    writeFileSync(fixturePath, JSON.stringify(fixture), 'utf8');
+    try {
+      const child = spawnSync(
+        process.execPath,
+        ['--import', 'tsx', join(root, 'packages/review/src/cli.ts'), fixturePath],
+        { cwd: join(root, 'packages/review'), encoding: 'utf8', timeout: 30000 },
+      );
+      expect(child.error).toBeUndefined();
+      expect(child.status).toBe(1);
+      expect(child.stdout).toBe('');
+      expect(child.stderr.trim()).toBe('ctr review: Fingerprint anchor error: RESOURCE_LIMIT');
+    } finally {
+      rmSync(fixtureDirectory, { recursive: true, force: true });
+    }
+  }, 40000);
 
   it('renders a COMMENT review and an aggregate check bound to the head SHA', async () => {
     const result = await runMockReview(input());
@@ -1019,11 +1046,17 @@ describe('publisher dry run', () => {
     expect(payload.review.body).not.toMatch(/^Inline comments:/m);
   });
 
-  it('states completion truthfully for human-review, incomplete and failed runs', async () => {
-    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+  // Each scenario starts up to two workers, each bounded to five seconds.
+  const completionFiles = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+
+  it('reports human review completion', async () => {
+    const files = completionFiles;
     const human = await runMockReview(input({ files, humanReviewRequested: true }));
     expect(renderDryRunPayload(human).summary.completion).toBe('awaiting_human');
+  }, 15_000);
 
+  it('reports incomplete completion', async () => {
+    const files = completionFiles;
     const incomplete = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'missing' }] }),
     );
@@ -1031,14 +1064,20 @@ describe('publisher dry run', () => {
     expect(incompletePayload.summary.completion).toBe('incomplete');
     expect(incompletePayload.check.output.summary).toContain('Incomplete run');
     expect(incompletePayload.review.body).toContain('Decision: incomplete');
+  }, 15_000);
 
+  it('reports failed completion', async () => {
+    const files = completionFiles;
     const failed = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'failed' }] }),
     );
     const failedPayload = renderDryRunPayload(failed);
     expect(failedPayload.summary.completion).toBe('failed');
     expect(failedPayload.check.output.summary).toContain('completion failed');
+  }, 15_000);
 
+  it('reports incomplete completion under fail-open', async () => {
+    const files = completionFiles;
     const failOpenIncomplete = await runMockReview(
       input({
         files,
@@ -1050,7 +1089,10 @@ describe('publisher dry run', () => {
     expect(failOpenIncompletePayload.summary.completion).toBe('incomplete');
     expect(failOpenIncompletePayload.check.conclusion).toBe('success');
     expect(failOpenIncompletePayload.check.output.summary).toContain('completion incomplete');
+  }, 15_000);
 
+  it('reports failed completion under fail-open', async () => {
+    const files = completionFiles;
     const failOpenFailed = await runMockReview(
       input({
         files,
@@ -1061,34 +1103,47 @@ describe('publisher dry run', () => {
     const failOpenFailedPayload = renderDryRunPayload(failOpenFailed);
     expect(failOpenFailedPayload.summary.completion).toBe('failed');
     expect(failOpenFailedPayload.check.output.summary).toContain('completion failed');
+  }, 15_000);
 
+  it('reports complete with notes', async () => {
+    const files = completionFiles;
     const notes = await runMockReview(input({ files }));
     expect(renderDryRunPayload(notes).summary.completion).toBe('complete');
+  }, 15_000);
 
+  it('reports disputed completion', async () => {
+    const files = completionFiles;
     const baseline = await runMockReview(input({ files }));
     const findingId = baseline.findings[0]?.id ?? '';
     const disputed = await runMockReview(
       input({ files, votes: [{ agentId: 'verifier', findingId, vote: 'disagree' }] }),
     );
     expect(renderDryRunPayload(disputed).summary.completion).toBe('awaiting_human');
+  }, 15_000);
 
+  it('reports complete with blocking changes', async () => {
     const changes = await runMockReview(input());
     expect(renderDryRunPayload(changes).summary.completion).toBe('complete');
+  }, 15_000);
 
+  it('reports complete without findings', async () => {
     const clean = await runMockReview(
       input({ files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }] }),
     );
     expect(renderDryRunPayload(clean).summary.completion).toBe('complete');
-  });
+  }, 15_000);
 
-  it('labels human-review, disputed and incomplete outcomes truthfully', async () => {
-    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+  it('labels human-review outcome truthfully', async () => {
+    const files = completionFiles;
 
     const human = await runMockReview(input({ files, humanReviewRequested: true }));
     const humanPayload = renderDryRunPayload(human);
     expect(humanPayload.review.body).toContain('Decision: human review required');
     expect(humanPayload.check.output.summary).toContain('Human review required');
+  }, 15_000);
 
+  it('labels disputed outcome truthfully', async () => {
+    const files = completionFiles;
     const baseline = await runMockReview(input({ files }));
     const disputed = await runMockReview(
       input({
@@ -1101,7 +1156,10 @@ describe('publisher dry run', () => {
     const disputedPayload = renderDryRunPayload(disputed);
     expect(disputedPayload.review.body).toContain('Decision: disputed');
     expect(disputedPayload.check.output.summary).toContain('Disputed');
+  }, 15_000);
 
+  it('labels incomplete outcome truthfully', async () => {
+    const files = completionFiles;
     const incomplete = await runMockReview(
       input({ files, specialists: [{ agentId: 'security', status: 'missing' }] }),
     );
@@ -1109,7 +1167,7 @@ describe('publisher dry run', () => {
     expect(incompletePayload.review.body).toContain('Decision: incomplete');
     expect(incompletePayload.review.body).toContain('missing, skipped, or inconsistent');
     expect(incompletePayload.check.output.summary).toContain('missing, skipped, or inconsistent');
-  });
+  }, 15_000);
 
   it('states when a specialist-driven failed run passes under fail-open', async () => {
     const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
@@ -1132,11 +1190,19 @@ describe('publisher dry run', () => {
       path: 'src/eval.ts',
       content: 'export const run = (value: string) => eval(value);\n',
     };
+    const mock = new MockModelGateway();
+    const duplicateGateway = {
+      async complete(request: Parameters<MockModelGateway['complete']>[0]) {
+        const response = await mock.complete(request);
+        return { ...response, findings: [...response.findings, ...response.findings] };
+      },
+    };
     const result = await runMockReview(
       input({
-        files: [file, file],
+        files: [file],
         policyLayers: [{ scope: 'request', version: 'dup-1', values: { maxInlineComments: 1 } }],
       }),
+      duplicateGateway,
     );
     const payload = composeConsolidatedReview(result);
 
@@ -1209,7 +1275,7 @@ describe('publisher dry run', () => {
       input({ files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }] }),
     );
     expect(renderDryRunPayload(advisory).lifecycleEvents).toEqual([]);
-  });
+  }, 15_000);
 
   it('reports success for a non-blocking run', async () => {
     const result = await runMockReview(
@@ -1248,7 +1314,7 @@ describe('publisher dry run', () => {
     const incompletePayload = renderDryRunPayload(incomplete);
     expect(incompletePayload.check.conclusion).toBe('action_required');
     expect(incompletePayload.review.event).toBe('COMMENT');
-  });
+  }, 15_000);
 
   it('keeps COMMENT by default and uses state-driven events only on opt-in', async () => {
     const cleanFiles = [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }];
@@ -1281,7 +1347,7 @@ describe('publisher dry run', () => {
     const blockingStateDrivenPayload = renderDryRunPayload(blockingStateDriven);
     expect(blockingStateDrivenPayload.reviewEventPolicy).toBe('state_driven');
     expect(blockingStateDrivenPayload.review.event).toBe('REQUEST_CHANGES');
-  });
+  }, 25_000);
 
   it('maps a failed specialist to a failing check with COMMENT', async () => {
     const result = await runMockReview(
@@ -1361,7 +1427,7 @@ describe('publisher dry run', () => {
     expect(mandatoryClosedPayload.failureMode).toBe('fail_closed_for_mandatory');
     expect(mandatoryClosedPayload.effectiveFailureMode).toBe('fail_closed');
     expect(mandatoryClosedPayload.reviewEventPolicy).toBe('comment_only');
-  });
+  }, 15_000);
 
   it('maps a dispute to human-actionable output', async () => {
     const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
@@ -1377,7 +1443,7 @@ describe('publisher dry run', () => {
     expect(payload.reviewEventPolicy).toBe('comment_only');
     expect(payload.failureMode).toBe('fail_closed');
     expect(payload.effectiveFailureMode).toBe('fail_closed');
-  });
+  }, 15_000);
 
   it('stores the payload under the review key without writing to GitHub', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'ctr-dry-run-'));
@@ -1460,7 +1526,9 @@ describe('publisher dry run', () => {
 
       const stored = JSON.parse(readFileSync(summary.artifact, 'utf8')) as {
         summary: { reviewKey: string };
+        fingerprintIdentity: { algorithm: string };
       };
+      expect(stored.fingerprintIdentity.algorithm).toBe('ctr-finding/v2');
       expect(stored.summary.reviewKey).toBe(`run:${summary.runId}`);
 
       const incompleteFixture = join(directory, 'incomplete.json');
@@ -1520,5 +1588,5 @@ describe('publisher dry run', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 40_000);
 });
