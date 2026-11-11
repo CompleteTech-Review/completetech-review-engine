@@ -93,7 +93,11 @@ it('exercises emitted CLI help, selected app wiring and redacted errors', () => 
     ]);
   }
   for (const [args, config, message] of [
-    [['planner'], review, 'configuration'],
+    [
+      ['planner'],
+      { ...review, GITHUB_TOKEN: 'SYNTHETIC_AMBIENT', GH_TOKEN: 'SYNTHETIC_AMBIENT' },
+      'configuration',
+    ],
     [['review', 'extra'], review, 'configuration'],
     [['review'], { ...review, SYNTHETIC_HTTP_ERROR: 'yes' }, 'http (401)'],
   ] as const) {
