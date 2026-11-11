@@ -1,0 +1,87 @@
+import type { Pool } from 'pg';
+
+export type SecurityDenial = {
+  /** Server-generated once per logical decision, retained for retries. */
+  id: string;
+  actor:
+    | { status: 'unresolved' }
+    | { status: 'verified'; type: 'user' | 'github_app' | 'system'; id: string };
+  action: 'unknown' | 'review' | 'tech_writer';
+  scope: 'unknown' | 'tenant' | 'repository';
+  reason: 'unauthenticated' | 'tenant_unresolved' | 'unknown_action' | 'access_denied';
+  correlationId?: string;
+  headSha?: string;
+};
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const exactKeys = (value: object, allowed: string[]) =>
+  Object.keys(value).every((key) => allowed.includes(key));
+
+/** Trusted callers alone supply verified identity; no request data is accepted as attribution. */
+export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial): Promise<void> {
+  if (
+    !event ||
+    typeof event !== 'object' ||
+    !exactKeys(event, ['id', 'actor', 'action', 'scope', 'reason', 'correlationId', 'headSha']) ||
+    typeof event.id !== 'string' ||
+    !uuid.test(event.id) ||
+    !event.actor ||
+    typeof event.actor !== 'object' ||
+    !['unknown', 'review', 'tech_writer'].includes(event.action) ||
+    !['unknown', 'tenant', 'repository'].includes(event.scope) ||
+    !['unauthenticated', 'tenant_unresolved', 'unknown_action', 'access_denied'].includes(
+      event.reason,
+    ) ||
+    (event.correlationId !== undefined &&
+      (typeof event.correlationId !== 'string' || !uuid.test(event.correlationId))) ||
+    (event.headSha !== undefined &&
+      (typeof event.headSha !== 'string' || !/^[0-9a-f]{40}$/.test(event.headSha)))
+  )
+    throw new Error('Invalid security denial');
+  const actor = event.actor;
+  if (
+    actor.status === 'unresolved'
+      ? !exactKeys(actor, ['status'])
+      : actor.status !== 'verified' ||
+        !exactKeys(actor, ['status', 'type', 'id']) ||
+        !['user', 'github_app', 'system'].includes(actor.type) ||
+        typeof actor.id !== 'string' ||
+        !/^[A-Za-z0-9_.:@-]{1,128}$/.test(actor.id)
+  )
+    throw new Error('Invalid security denial actor');
+  const values = [
+    event.id,
+    actor.status,
+    actor.status === 'verified' ? actor.type : null,
+    actor.status === 'verified' ? actor.id : null,
+    event.action,
+    event.scope,
+    event.reason,
+    event.correlationId ?? null,
+    event.headSha ?? null,
+  ];
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO security_audit_events
+      (id, actor_status, actor_type, actor_id, action, scope, reason, correlation_id, head_sha)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
+      values,
+    );
+    const result = await client.query<{ matches: boolean }>(
+      `SELECT
+      actor_status = $2 AND actor_type IS NOT DISTINCT FROM $3 AND actor_id IS NOT DISTINCT FROM $4
+      AND action = $5 AND scope = $6 AND reason = $7 AND correlation_id IS NOT DISTINCT FROM $8::uuid
+      AND head_sha IS NOT DISTINCT FROM $9 AS matches FROM security_audit_events WHERE id = $1`,
+      values,
+    );
+    if (!result.rows[0]?.matches) throw new Error('Conflicting security denial id');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
