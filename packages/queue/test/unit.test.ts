@@ -152,4 +152,98 @@ describe('transport', () => {
     });
     expect(JSON.stringify(error)).not.toContain('secret');
   });
+  it('rejects invalid configuration for owned and injected clients', () => {
+    const injected = { send: vi.fn(), destroy: vi.fn() } as unknown as SQSClient;
+    const cases: Array<{ changes: Partial<typeof options>; injected: boolean }> = [
+      { changes: { queueUrl: 'http://evil.example/123/q' }, injected: true },
+      { changes: { queueUrl: options.queueUrl + '?x=1' }, injected: true },
+      { changes: { queueUrl: options.queueUrl + '#fragment' }, injected: true },
+      {
+        changes: { queueUrl: 'https://sqs.us-east-1.amazonaws.com:8443/123456789012/q' },
+        injected: false,
+      },
+      { changes: { queueUrl: 'https://sqs.us-east-1.amazonaws.com/abc/q' }, injected: false },
+      { changes: { queueUrl: 'http://127.0.0.1:4566/123/q.fifo' }, injected: true },
+      { changes: { region: 'US-EAST-1' }, injected: true },
+      { changes: { maxAttempts: 0 }, injected: true },
+      { changes: { maxAttempts: 6 }, injected: true },
+      { changes: { timeoutMs: 99 }, injected: true },
+      { changes: { timeoutMs: 120001 }, injected: true },
+    ];
+    for (const { changes, injected: useInjected } of cases) {
+      expect(
+        () => new QueueClient({ ...options, ...changes }, useInjected ? injected : undefined),
+      ).toThrow('Invalid queue configuration');
+    }
+  });
+  it('does not dispatch pre-cancelled operations', async () => {
+    const { client, transport } = fake();
+    const controller = new AbortController();
+    controller.abort();
+    await expect(client.send(reference, controller.signal)).rejects.toMatchObject({
+      outcome: 'failed',
+      reason: 'aborted',
+    });
+    expect(transport.send).not.toHaveBeenCalled();
+  });
+  it('rejects invalid receipts and visibility values before dispatch', async () => {
+    const { client, transport } = fake();
+    await expect(client.delete('')).rejects.toThrow('Invalid receipt');
+    for (const seconds of [-1, 43201, 0.5])
+      await expect(client.changeVisibility('r', seconds)).rejects.toThrow(
+        'Invalid visibility options',
+      );
+    await expect(client.changeVisibility('', 1)).rejects.toThrow('Invalid visibility options');
+    expect(transport.send).not.toHaveBeenCalled();
+  });
+  it('classifies modeled service names without exposing unknown names or messages', async () => {
+    for (const name of [
+      'RequestThrottled',
+      'ThrottlingException',
+      'KmsThrottled',
+      'KmsAccessDenied',
+      'KmsDisabled',
+      'KmsNotFound',
+      'KmsInvalidState',
+      'KmsInvalidKeyUsage',
+      'KmsOptInRequired',
+      'MessageNotInflight',
+      'OverLimit',
+      'InvalidSecurity',
+      'UnsupportedOperation',
+      'InvalidMessageContents',
+    ]) {
+      const { client } = fake(
+        vi
+          .fn()
+          .mockRejectedValue(
+            Object.assign(new Error('secret body'), { name, $metadata: { httpStatusCode: 400 } }),
+          ),
+      );
+      await expect(client.send(reference)).rejects.toMatchObject({
+        outcome: 'unknown',
+        reason: 'service',
+        serviceName: name,
+        status: 400,
+      });
+    }
+    const { client } = fake(
+      vi
+        .fn()
+        .mockRejectedValue(
+          Object.assign(new Error('secret body'), {
+            name: 'secret-name',
+            $metadata: { httpStatusCode: 503 },
+          }),
+        ),
+    );
+    const error = await client.send(reference).catch((value: unknown) => value);
+    expect(error).toMatchObject({
+      outcome: 'unknown',
+      reason: 'service',
+      serviceName: undefined,
+      status: 503,
+    });
+    expect(JSON.stringify(error)).not.toContain('secret');
+  });
 });

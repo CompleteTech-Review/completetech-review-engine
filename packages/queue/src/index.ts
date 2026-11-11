@@ -126,6 +126,20 @@ export class QueueClient {
         'InvalidAddress',
         'ReceiptHandleIsInvalid',
         'InvalidParameterValue',
+        'RequestThrottled',
+        'ThrottlingException',
+        'KmsThrottled',
+        'KmsAccessDenied',
+        'KmsDisabled',
+        'KmsNotFound',
+        'KmsInvalidState',
+        'KmsInvalidKeyUsage',
+        'KmsOptInRequired',
+        'MessageNotInflight',
+        'OverLimit',
+        'InvalidSecurity',
+        'UnsupportedOperation',
+        'InvalidMessageContents',
       ];
       const name =
         typeof candidate?.name === 'string' && knownNames.includes(candidate.name)
