@@ -8,6 +8,7 @@ import {
 
 export type Reference = { version: 1; id: string };
 export type Delivery = { reference: Reference; receipt: string };
+export type ReceiveResult = { deliveries: Delivery[]; rejected: { receipt?: string }[] };
 export type QueueOptions = {
   queueUrl: string;
   region: string;
@@ -19,8 +20,11 @@ export class QueueError extends Error {
   constructor(
     readonly operation: string,
     readonly outcome: 'unknown' | 'failed',
+    readonly reason: 'aborted' | 'timeout' | 'service' | 'transport',
+    readonly serviceName?: string,
+    readonly status?: number,
   ) {
-    super(`Queue ${operation} ${outcome}`);
+    super(`Queue ${operation} ${outcome}: ${reason}`);
     this.name = 'QueueError';
   }
 }
@@ -55,6 +59,7 @@ function integer(value: number, min: number, max: number): boolean {
 export class QueueClient {
   private readonly client: SQSClient;
   private readonly options: QueueOptions;
+  private readonly owned: boolean;
   constructor(options: QueueOptions, client?: SQSClient) {
     let url: URL;
     try {
@@ -66,16 +71,35 @@ export class QueueClient {
       !['http:', 'https:'].includes(url.protocol) ||
       url.username ||
       url.password ||
+      (url.protocol === 'http:' &&
+        (!client || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) ||
       url.search ||
       url.hash ||
-      !options.region.trim() ||
+      typeof options.region !== 'string' ||
+      !/^[a-z]{2}(?:-gov)?-[a-z]+-\d$/.test(options.region) ||
+      !url.pathname ||
+      url.pathname === '/' ||
+      url.pathname.endsWith('/') ||
+      url.pathname.toLowerCase().endsWith('.fifo') ||
+      (!client &&
+        (url.protocol !== 'https:' ||
+          url.hostname !== `sqs.${options.region}.amazonaws.com` ||
+          !/^\/\d{12}\/[A-Za-z0-9_-]{1,80}$/.test(url.pathname) ||
+          !!url.port)) ||
       !integer(options.timeoutMs, 100, 120000) ||
       !integer(options.maxAttempts, 1, 5)
     )
       throw new Error('Invalid queue configuration');
     this.options = { ...options };
+    this.owned = !client;
     this.client =
-      client ?? new SQSClient({ region: options.region, maxAttempts: options.maxAttempts });
+      client ??
+      new SQSClient({
+        region: options.region,
+        endpoint: `https://sqs.${options.region}.amazonaws.com`,
+        maxAttempts: options.maxAttempts,
+        useQueueUrlAsEndpoint: false,
+      });
   }
 
   private async call<T>(
@@ -83,13 +107,45 @@ export class QueueClient {
     signal: AbortSignal | undefined,
     fn: (signal: AbortSignal) => Promise<T>,
   ): Promise<T> {
+    if (signal?.aborted) throw new QueueError(operation, 'failed', 'aborted');
     const timeout = AbortSignal.timeout(this.options.timeoutMs);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
     try {
       return await fn(combined);
-    } catch {
-      throw new QueueError(operation, operation === 'send' ? 'unknown' : 'failed');
+    } catch (error: unknown) {
+      const reason = signal?.aborted ? 'aborted' : timeout.aborted ? 'timeout' : 'transport';
+      const candidate =
+        error && typeof error === 'object'
+          ? (error as { name?: unknown; $metadata?: { httpStatusCode?: unknown } })
+          : undefined;
+      const status = candidate?.$metadata?.httpStatusCode;
+      const knownNames = [
+        'AccessDenied',
+        'AccessDeniedException',
+        'QueueDoesNotExist',
+        'InvalidAddress',
+        'ReceiptHandleIsInvalid',
+        'InvalidParameterValue',
+      ];
+      const name =
+        typeof candidate?.name === 'string' && knownNames.includes(candidate.name)
+          ? candidate.name
+          : undefined;
+      if (
+        reason === 'transport' &&
+        typeof status === 'number' &&
+        Number.isInteger(status) &&
+        status >= 400 &&
+        status <= 599
+      ) {
+        throw new QueueError(operation, 'unknown', 'service', name, status);
+      }
+      throw new QueueError(operation, 'unknown', reason);
     }
+  }
+
+  close(): void {
+    if (this.owned) this.client.destroy();
   }
 
   async send(reference: Reference, signal?: AbortSignal): Promise<void> {
@@ -105,12 +161,12 @@ export class QueueClient {
   async receive(
     options: { maxMessages: number; waitSeconds: number; visibilitySeconds: number },
     signal?: AbortSignal,
-  ): Promise<Delivery[]> {
+  ): Promise<ReceiveResult> {
     if (
       !integer(options.maxMessages, 1, 10) ||
       !integer(options.waitSeconds, 0, 20) ||
       !integer(options.visibilitySeconds, 0, 43200) ||
-      this.options.timeoutMs <= options.waitSeconds * 1000
+      (options.waitSeconds > 0 && this.options.timeoutMs < options.waitSeconds * 1000 + 5000)
     )
       throw new Error('Invalid receive options');
     const result = await this.call('receive', signal, (abortSignal) =>
@@ -124,14 +180,20 @@ export class QueueClient {
         { abortSignal },
       ),
     );
-    return (result.Messages ?? []).map((message) => {
-      if (!message.Body || !message.ReceiptHandle) throw new QueueError('receive', 'failed');
-      try {
-        return { reference: decodeReference(message.Body), receipt: message.ReceiptHandle };
-      } catch {
-        throw new QueueError('receive', 'failed');
+    const output: ReceiveResult = { deliveries: [], rejected: [] };
+    for (const message of result.Messages ?? []) {
+      const receipt = message.ReceiptHandle;
+      if (!receipt || !message.Body) {
+        output.rejected.push(receipt ? { receipt } : {});
+        continue;
       }
-    });
+      try {
+        output.deliveries.push({ reference: decodeReference(message.Body), receipt });
+      } catch {
+        output.rejected.push({ receipt });
+      }
+    }
+    return output;
   }
 
   async delete(receipt: string, signal?: AbortSignal): Promise<void> {
