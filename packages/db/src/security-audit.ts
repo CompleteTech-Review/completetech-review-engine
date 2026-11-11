@@ -3,6 +3,8 @@ import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 const ACQUIRE_TIMEOUT_MS = 2000;
 const QUERY_TIMEOUT_MS = 4000;
 
+class AuditConflict extends Error {}
+
 async function acquire(pool: Pool): Promise<PoolClient> {
   const configured = pool.options?.connectionTimeoutMillis;
   if (
@@ -127,7 +129,7 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
     await query("SET LOCAL lock_timeout = '1500ms'");
     await query("SET LOCAL statement_timeout = '3000ms'");
     await query(
-      "SELECT set_config('synchronous_commit', CASE WHEN current_setting('synchronous_commit') = 'off' THEN 'on' ELSE current_setting('synchronous_commit') END, true)",
+      "SELECT set_config('synchronous_commit', CASE WHEN current_setting('synchronous_commit') = 'off' THEN 'local' ELSE current_setting('synchronous_commit') END, true)",
     );
     await query(
       `INSERT INTO security_audit_events
@@ -142,7 +144,7 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
       AND head_sha IS NOT DISTINCT FROM $9 AS matches FROM security_audit_events WHERE id = $1`,
       values,
     );
-    if (!result.rows[0]?.matches) throw new Error('Conflicting security denial id');
+    if (!result.rows[0]?.matches) throw new AuditConflict('Conflicting security denial id');
     await query('COMMIT');
   } catch (error) {
     if (!released) {
@@ -152,7 +154,12 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
         discard = true;
       }
     }
-    throw error;
+    if (error instanceof AuditConflict) throw error;
+    if (typeof error === 'object' && error !== null && 'code' in error) {
+      if (error.code === '55P03') throw new Error('Security audit lock timeout');
+      if (error.code === '57014') throw new Error('Security audit statement timeout');
+    }
+    throw new Error('Security audit unavailable');
   } finally {
     if (!released) client.release(discard);
   }

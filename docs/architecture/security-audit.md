@@ -32,8 +32,21 @@ These are engineering defaults, not service availability objectives. A late acqu
 client is discarded; a client whose operation times out is destroyed, so a COMMIT
 timeout is ambiguous and must be retried with the same event ID. Rollback failures
 also discard the connection. The writer uses READ COMMITTED and raises an effective
-`synchronous_commit=off` to `on` for its transaction, while preserving other settings.
+`synchronous_commit=off` to `local` for its transaction, while preserving other settings.
 PostgreSQL `local`, `remote_write`, `on`, and `remote_apply` wait for local WAL flush;
 only the latter modes may wait for configured standby acknowledgements. This does not
 prove crash survival or override disabled fsync and storage guarantees. See the
 [PostgreSQL WAL documentation](https://www.postgresql.org/docs/16/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT).
+
+The conservative client-return bound is approximately 34 seconds plus event-loop and
+network scheduling: two seconds to acquire, up to seven four-second operations
+(BEGIN, two settings, durability setting, INSERT, retry comparison, COMMIT), and at
+most one four-second rollback after an error. The SELECT occurs after INSERT; a failed
+earlier step skips later steps. This is not a single overall deadline or a production
+SLO. Configured `on`, `remote_write`, or `remote_apply` may wait for synchronous
+standbys; a COMMIT timeout can leave the server backend waiting for acknowledgement
+after the client disconnects. `local` does not wait for a standby.
+
+Unexpected database errors are returned as a fixed unavailable message, except for
+fixed lock-timeout and statement-timeout classifications; driver detail and causes
+are not returned. Internal diagnostics require a separate trusted mechanism.

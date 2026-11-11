@@ -87,7 +87,7 @@ describe.skipIf(!enabled)('security denial storage', () => {
           },
         } as unknown as Pool;
         await expect(writeUnknownTenantDenial(simulated, ambiguous)).rejects.toThrow(
-          'lost commit response',
+          'Security audit unavailable',
         );
         await writeUnknownTenantDenial(pool, ambiguous);
         expect(
@@ -258,7 +258,7 @@ describe.skipIf(!enabled)('security denial storage', () => {
             const observed = await configured.query(
               'SELECT setting FROM audit_setting_probe ORDER BY ctid DESC LIMIT 1',
             );
-            expect(observed.rows[0].setting).toBe(setting === 'off' ? 'on' : setting);
+            expect(observed.rows[0].setting).toBe(setting === 'off' ? 'local' : setting);
             expect(
               (await configured.query('SHOW synchronous_commit')).rows[0].synchronous_commit,
             ).toBe(setting);
@@ -315,6 +315,125 @@ describe.skipIf(!enabled)('security denial storage', () => {
   });
 });
 
+describe.skipIf(!enabled)('server timeouts and local durability', () => {
+  it('uses server lock and statement timeouts and reuses a clean connection', async () => {
+    await withMigrationFixture(directory, async ({ pool, schema, up }) => {
+      await up();
+      const writer = new Pool({
+        ...pool.options,
+        password: pool.options.password,
+        max: 1,
+        connectionTimeoutMillis: 2000,
+        options: `-c search_path=${schema},public`,
+      });
+      const holder = await pool.connect();
+      try {
+        const initial = await writer.query('SELECT pg_backend_pid() AS pid');
+        const pid = initial.rows[0].pid;
+        const check = async (input: SecurityDenial, expected: string, min: number, max: number) => {
+          const start = Date.now();
+          let caught: unknown;
+          try {
+            await writeUnknownTenantDenial(writer, input);
+          } catch (error) {
+            caught = error;
+          }
+          expect(caught).toBeInstanceOf(Error);
+          expect((caught as Error).message).toBe(expected);
+          expect(Object.keys(caught as Error)).toEqual([]);
+          expect((caught as Error).cause).toBeUndefined();
+          expect(Date.now() - start).toBeGreaterThan(min);
+          expect(Date.now() - start).toBeLessThan(max);
+          expect(writer.totalCount).toBe(1);
+          expect(writer.idleCount).toBe(1);
+          expect((await writer.query('SELECT pg_backend_pid() AS pid')).rows[0].pid).toBe(pid);
+        };
+        const same = event();
+        await holder.query('BEGIN');
+        await holder.query(
+          `INSERT INTO "${schema}".security_audit_events (id, actor_status, action, scope, reason) VALUES ($1, 'unresolved', 'unknown', 'unknown', 'tenant_unresolved')`,
+          [same.id],
+        );
+        await check(same, 'Security audit lock timeout', 1000, 3500);
+        await holder.query('ROLLBACK');
+        expect(
+          (await writer.query('SELECT id FROM security_audit_events WHERE id = $1', [same.id]))
+            .rowCount,
+        ).toBe(0);
+        await holder.query('BEGIN');
+        await holder.query(`LOCK TABLE "${schema}".security_audit_events IN ACCESS EXCLUSIVE MODE`);
+        const locked = event();
+        await check(locked, 'Security audit lock timeout', 1000, 3500);
+        await holder.query('ROLLBACK');
+        expect(
+          (await writer.query('SELECT id FROM security_audit_events WHERE id = $1', [locked.id]))
+            .rowCount,
+        ).toBe(0);
+        await writer.query(`CREATE FUNCTION pause_audit_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(5); RETURN NEW; END $$;
+          CREATE TRIGGER pause_audit_insert BEFORE INSERT ON security_audit_events FOR EACH ROW EXECUTE FUNCTION pause_audit_insert()`);
+        const slow = event();
+        await check(slow, 'Security audit statement timeout', 2400, 3800);
+        expect(
+          (await writer.query('SELECT id FROM security_audit_events WHERE id = $1', [slow.id]))
+            .rowCount,
+        ).toBe(0);
+        await writer.query(
+          'DROP TRIGGER pause_audit_insert ON security_audit_events; DROP FUNCTION pause_audit_insert()',
+        );
+        await writeUnknownTenantDenial(writer, event());
+      } finally {
+        await holder.query('ROLLBACK');
+        holder.release();
+        await writer.end();
+      }
+    });
+  });
+
+  it('upgrades off to local without waiting for a missing synchronous standby', async () => {
+    await withMigrationFixture(directory, async ({ pool, admin, schema, up }) => {
+      await up();
+      await admin.query("ALTER SYSTEM SET synchronous_standby_names = 'ghost'");
+      await admin.query('SELECT pg_reload_conf()');
+      const writer = new Pool({
+        ...pool.options,
+        password: pool.options.password,
+        max: 1,
+        connectionTimeoutMillis: 2000,
+        options: `-c search_path=${schema},public -c synchronous_commit=off`,
+      });
+      try {
+        // Wait for configuration reload without creating WAL or waiting for a standby.
+        for (let i = 0; i < 50; i++) {
+          if (
+            (await admin.query('SHOW synchronous_standby_names')).rows[0]
+              .synchronous_standby_names === 'ghost'
+          )
+            break;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        expect(
+          (await admin.query('SHOW synchronous_standby_names')).rows[0].synchronous_standby_names,
+        ).toBe('ghost');
+        const input = event();
+        const start = Date.now();
+        await writeUnknownTenantDenial(writer, input);
+        expect(Date.now() - start).toBeLessThan(3000);
+        expect(
+          (await writer.query('SELECT id FROM security_audit_events WHERE id = $1', [input.id]))
+            .rowCount,
+        ).toBe(1);
+        expect((await writer.query('SHOW synchronous_commit')).rows[0].synchronous_commit).toBe(
+          'off',
+        );
+      } finally {
+        await writer.end();
+        await admin.query('ALTER SYSTEM RESET synchronous_standby_names');
+        await admin.query('SELECT pg_reload_conf()');
+      }
+    });
+  });
+});
+
 it('discards a client after rollback fails', async () => {
   const commands: string[] = [];
   let discarded: boolean | undefined;
@@ -323,7 +442,12 @@ it('discards a client after rollback fails', async () => {
     connect: async () => ({
       query: async (sql: string) => {
         commands.push(sql);
-        if (sql.startsWith('INSERT')) throw new Error('insert failed');
+        if (sql.startsWith('INSERT'))
+          throw Object.assign(new Error('private-message'), {
+            code: '23514',
+            detail: 'private-detail',
+            schema: 'private-schema',
+          });
         if (sql === 'ROLLBACK') throw new Error('rollback failed');
         return { rows: [] };
       },
@@ -332,27 +456,41 @@ it('discards a client after rollback fails', async () => {
       },
     }),
   } as unknown as Pool;
-  await expect(writeUnknownTenantDenial(fake, event())).rejects.toThrow('insert failed');
+  let caught: unknown;
+  try {
+    await writeUnknownTenantDenial(fake, event());
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(Error);
+  expect((caught as Error).message).toBe('Security audit unavailable');
+  expect(Object.keys(caught as Error)).toEqual([]);
+  expect((caught as Error).cause).toBeUndefined();
   expect(commands[0]).toBe('BEGIN ISOLATION LEVEL READ COMMITTED');
   expect(commands.at(-1)).toBe('ROLLBACK');
   expect(discarded).toBe(true);
 });
 
 it('discards the connection when a client operation never completes', async () => {
-  let discarded: boolean | undefined;
+  const commands: string[] = [];
+  const releases: boolean[] = [];
   const fake = {
     options: { connectionTimeoutMillis: 2000 },
     connect: async () => ({
-      query: () => new Promise(() => {}),
+      query: (sql: string) => {
+        commands.push(sql);
+        return new Promise(() => {});
+      },
       release: (value: boolean) => {
-        discarded = value;
+        releases.push(value);
       },
     }),
   } as unknown as Pool;
   await expect(writeUnknownTenantDenial(fake, event())).rejects.toThrow(
     'Security audit unavailable',
   );
-  expect(discarded).toBe(true);
+  expect(commands).toEqual(['BEGIN ISOLATION LEVEL READ COMMITTED']);
+  expect(releases).toEqual([true]);
 });
 
 it('rejects pools without a bounded acquisition timeout', async () => {
@@ -389,4 +527,32 @@ it('discards a client delivered after acquisition timed out', async () => {
   });
   await new Promise((resolve) => setImmediate(resolve));
   expect(discarded).toBe(true);
+});
+
+it('bounds the documented operation count on success and failed commit', async () => {
+  for (const failCommit of [false, true]) {
+    const commands: string[] = [];
+    const fake = {
+      options: { connectionTimeoutMillis: 2000 },
+      connect: async () => ({
+        query: async (sql: string) => {
+          commands.push(sql);
+          if (failCommit && sql === 'COMMIT') throw new Error('private commit failure');
+          return { rows: sql.includes('AS matches') ? [{ matches: true }] : [] };
+        },
+        release: () => {},
+      }),
+    } as unknown as Pool;
+    if (failCommit) {
+      await expect(writeUnknownTenantDenial(fake, event())).rejects.toThrow(
+        'Security audit unavailable',
+      );
+      expect(commands).toHaveLength(8);
+      expect(commands.at(-1)).toBe('ROLLBACK');
+    } else {
+      await writeUnknownTenantDenial(fake, event());
+      expect(commands).toHaveLength(7);
+      expect(commands.at(-1)).toBe('COMMIT');
+    }
+  }
 });
