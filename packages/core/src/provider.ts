@@ -289,7 +289,8 @@ export type ProviderOperation = 'invoke' | 'stream';
  * Reject a request the adapter cannot send. Runs before any call, so a malformed or
  * unsupported request never reaches a vendor, and before any fixture or respond hook.
  *
- * - `invoke` rejects `structuredOutput` when the adapter lacks that capability.
+ * - `invoke` rejects `structuredOutput` when the adapter lacks that capability. It also
+ *   rejects a structured output whose `name` is not a non-empty string.
  * - `stream` rejects any request when the adapter lacks streaming, and rejects
  *   `structuredOutput` on every adapter. The stream request type has no such field,
  *   so a runtime value is a caller error and is never silently ignored.
@@ -319,9 +320,29 @@ export function validateProviderRequest<T>(
   if (requestsStructuredOutput && !capabilities.structuredOutput) {
     throw new ProviderError({ kind: 'invalid_request', provider });
   }
-  return request.structuredOutput === undefined
-    ? undefined
-    : compileStructuredSchema(provider, request.structuredOutput.schema);
+  if (request.structuredOutput === undefined) return undefined;
+  requireStructuredOutputName(provider, request.structuredOutput);
+  return compileStructuredSchema(provider, request.structuredOutput.schema);
+}
+
+/**
+ * A structured output must carry a non-empty string name. The name is checked as written:
+ * it is not trimmed, and no pattern or whitespace policy is applied, so the declared bytes
+ * are the bytes the prompt identity uses. A missing, empty or non-string name, or a
+ * structured output that is not an object, is an `invalid_request`. It is rejected before
+ * the schema is compiled, before a fixture is looked up and before a responder runs.
+ *
+ * The request is read without a safety net, as the rest of the port reads it. A throwing
+ * getter on the request is a caller bug, not a provider failure.
+ */
+function requireStructuredOutputName(provider: string, structured: unknown): void {
+  const name =
+    typeof structured === 'object' && structured !== null
+      ? (structured as { readonly name?: unknown }).name
+      : undefined;
+  if (typeof name !== 'string' || name.length === 0) {
+    throw new ProviderError({ kind: 'invalid_request', provider });
+  }
 }
 
 /** Compile a bounded declaration into an owned schema, without invoking schema callbacks. */

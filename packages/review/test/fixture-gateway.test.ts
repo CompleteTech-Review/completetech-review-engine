@@ -340,6 +340,37 @@ describe('FixtureReviewGateway', () => {
   });
 });
 
+describe('model-inferred output through the fixture bridge', () => {
+  // Synthetic output that claims only model judgement. It claims no tool, test or runtime proof.
+  const MODEL_ONLY_TEXT = JSON.stringify({
+    findings: [
+      {
+        rule: 'tests/missing',
+        file: 'src/eval.ts',
+        line: 1,
+        title: 'Changed source file has no adjacent test',
+        body: 'No test accompanies this change.',
+        severity: 'medium',
+        source: 'model',
+        confidence: 0.6,
+      },
+    ],
+  });
+
+  it('keeps a model-sourced finding model_inferred and open through the real pipeline', async () => {
+    const fixtures = reviewFixtures(FILES, {
+      outcome: 'success',
+      text: MODEL_ONLY_TEXT,
+      usage: REVIEW_USAGE,
+    });
+
+    const result = await runMockReview(reviewInput(), bridgeFor(fixtures));
+
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({ evidenceLevel: 'model_inferred', status: 'open' });
+  }, 15_000);
+});
+
 describe('runMockReview with the fixture bridge', () => {
   it('runs the whole pipeline from fixtures and returns the heuristic decision', async () => {
     const heuristic = await runMockReview(reviewInput());

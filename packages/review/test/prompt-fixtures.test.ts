@@ -182,9 +182,28 @@ describe('prompt identity', () => {
     expect(error).toBeInstanceOf(ProviderError);
     expect(kindOf(error)).toBe('invalid_request');
   });
+
+  it('rejects an empty structured output name before hashing', () => {
+    const error = errorOfSync(() => promptFixtureKey(withSchemaOf(verdictSchema, '')));
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(kindOf(error)).toBe('invalid_request');
+  });
+
+  it('keeps the v1 digest of a valid name with padding and non-ASCII characters', () => {
+    // Pinned before the name guard existed. A valid name's bytes must not change identity.
+    expect(promptFixtureKey(withSchemaOf(verdictSchema, ' verdicté 🙂 '))).toBe(
+      'sha256:0373cd3a35e55538dec12fc69afcc14fb3a22b5132bb918d844de6e0347af6c9',
+    );
+  });
 });
 
 describe('definePromptFixtures', () => {
+  it('refuses to build a set with an empty structured output name, as a TypeError', () => {
+    expect(() =>
+      definePromptFixtures([{ request: withSchemaOf(verdictSchema, ''), fixture: FIXTURE }]),
+    ).toThrow(TypeError);
+  });
+
   it('builds a set with a size and sorted keys', () => {
     const set = definePromptFixtures([
       { request: base, fixture: FIXTURE },

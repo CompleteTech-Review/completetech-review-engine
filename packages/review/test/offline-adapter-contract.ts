@@ -1,0 +1,362 @@
+import { expect, it } from 'vitest';
+import { z } from 'zod';
+import {
+  ProviderError,
+  type ProviderCapabilities,
+  type ProviderRequest,
+  type ProviderStreamEvent,
+} from '@ctr/core';
+import {
+  definePromptFixtures,
+  MockProviderAdapter,
+  type MockProviderFixture,
+} from '../src/index.js';
+
+/**
+ * Offline contract for `MockProviderAdapter`, run against both of its response sources.
+ *
+ * `respond` is a caller function and `fixtures` is a prompt-keyed set. Each one gives one
+ * answer to one request. This file states the port behaviour that must hold for either
+ * source, and each test runs once per source. It proves the offline mock's contract only.
+ * It is not evidence about any vendor adapter, a live provider or a persisted registry.
+ */
+
+export type OfflineMode = 'respond' | 'fixtures';
+
+export interface OfflineSetup {
+  /** The valid request that the fixture answers. Fixtures mode keys the set on it. */
+  readonly keyedRequest: ProviderRequest<unknown>;
+  readonly fixture: MockProviderFixture;
+  readonly capabilities?: Partial<ProviderCapabilities>;
+  readonly chunkSize?: number;
+}
+
+export interface OfflineAdapter {
+  readonly adapter: MockProviderAdapter;
+  /** How many times the caller's responder ran. Always 0 in fixtures mode, which has none. */
+  readonly responderCalls: () => number;
+}
+
+/** Build an offline adapter that answers `keyedRequest` with `fixture`, in the given mode. */
+export function offlineAdapter(mode: OfflineMode, setup: OfflineSetup): OfflineAdapter {
+  const options = {
+    ...(setup.capabilities === undefined ? {} : { capabilities: setup.capabilities }),
+    ...(setup.chunkSize === undefined ? {} : { chunkSize: setup.chunkSize }),
+  };
+  if (mode === 'fixtures') {
+    const fixtures = definePromptFixtures([
+      { request: setup.keyedRequest, fixture: setup.fixture },
+    ]);
+    return { adapter: new MockProviderAdapter({ ...options, fixtures }), responderCalls: () => 0 };
+  }
+  let calls = 0;
+  const respond = (): MockProviderFixture => {
+    calls += 1;
+    return setup.fixture;
+  };
+  return {
+    adapter: new MockProviderAdapter({ ...options, respond }),
+    responderCalls: () => calls,
+  };
+}
+
+/**
+ * Drain a stream, returning the events seen and the error it threw, if any. `onEvent`
+ * runs after each event, so a test can abort between deltas.
+ */
+export async function collectStream(
+  events: AsyncIterable<ProviderStreamEvent>,
+  onEvent?: (event: ProviderStreamEvent) => void,
+): Promise<{ events: ProviderStreamEvent[]; error: unknown }> {
+  const collected: ProviderStreamEvent[] = [];
+  try {
+    for await (const event of events) {
+      collected.push(event);
+      onEvent?.(event);
+    }
+  } catch (error) {
+    return { events: collected, error };
+  }
+  return { events: collected, error: undefined };
+}
+
+const DECISION = z.object({ decision: z.enum(['approve', 'block']) });
+const MESSAGES = [{ role: 'user' as const, content: 'Is this change safe?' }];
+const PLAIN: ProviderRequest<unknown> = { model: 'review-small', messages: MESSAGES };
+const STRUCTURED: ProviderRequest<unknown> = {
+  ...PLAIN,
+  structuredOutput: { name: 'verdict', schema: DECISION },
+};
+const USAGE = { inputTokens: 12, outputTokens: 4 };
+const SENTINEL = 'SENTINEL-OFFLINE-CONTRACT-TEXT';
+
+/** Each case states the port behaviour once. `registerOfflineContract` runs it per mode. */
+export function registerOfflineContract(mode: OfflineMode): void {
+  const label = `offline adapter contract (${mode} mode)`;
+
+  it.each<[string, unknown]>([
+    ['a missing name', { schema: DECISION }],
+    ['an empty name', { name: '', schema: DECISION }],
+    ['a non-string name', { name: 42, schema: DECISION }],
+    ['a null name', { name: null, schema: DECISION }],
+    ['a null structured output', null],
+  ])(`${label}: rejects %s before the source answers`, async (_case, structuredOutput) => {
+    const { adapter, responderCalls } = offlineAdapter(mode, {
+      keyedRequest: STRUCTURED,
+      fixture: { outcome: 'success', text: '{"decision":"approve"}', usage: USAGE },
+    });
+    const request = { ...PLAIN, structuredOutput } as unknown as ProviderRequest<unknown>;
+
+    const error = await adapter.invoke(request).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ProviderError);
+    expect((error as ProviderError).kind).toBe('invalid_request');
+    expect(responderCalls()).toBe(0);
+  });
+
+  it(`${label}: returns text, usage and finish reason for a plain invocation`, async () => {
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: {
+        outcome: 'success',
+        text: 'No blocking issues.',
+        usage: USAGE,
+        finishReason: 'length',
+      },
+    });
+
+    await expect(adapter.invoke(PLAIN)).resolves.toEqual({
+      provider: 'mock',
+      model: 'review-small',
+      text: 'No blocking issues.',
+      output: undefined,
+      finishReason: 'length',
+      usage: USAGE,
+    });
+  });
+
+  it(`${label}: validates structured output against the requested schema`, async () => {
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: STRUCTURED,
+      fixture: { outcome: 'success', text: '{"decision":"block"}', usage: USAGE },
+    });
+
+    const response = await adapter.invoke(STRUCTURED);
+
+    expect(response.text).toBe('{"decision":"block"}');
+    expect(response.output).toEqual({ decision: 'block' });
+    expect(response.usage).toEqual(USAGE);
+  });
+
+  it(`${label}: reports output_invalid for a schema mismatch without echoing text`, async () => {
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: STRUCTURED,
+      fixture: {
+        outcome: 'success',
+        text: `{"decision":"${SENTINEL}"}`,
+        usage: USAGE,
+      },
+    });
+
+    const error = await adapter.invoke(STRUCTURED).catch((caught: unknown) => caught);
+
+    expect((error as ProviderError).kind).toBe('output_invalid');
+    expect((error as ProviderError).message).not.toContain(SENTINEL);
+    expect(JSON.stringify(error)).not.toContain(SENTINEL);
+  });
+
+  it(`${label}: rejects structured output before any work when the adapter lacks it`, async () => {
+    const { adapter, responderCalls } = offlineAdapter(mode, {
+      keyedRequest: STRUCTURED,
+      fixture: { outcome: 'success', text: '{"decision":"approve"}', usage: USAGE },
+      capabilities: { structuredOutput: false },
+    });
+
+    const error = await adapter.invoke(STRUCTURED).catch((caught: unknown) => caught);
+
+    expect((error as ProviderError).kind).toBe('invalid_request');
+    expect(responderCalls()).toBe(0);
+  });
+
+  it(`${label}: rejects a malformed request before the source answers`, async () => {
+    const { adapter, responderCalls } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: { outcome: 'success', text: 'ok', usage: USAGE },
+    });
+
+    const error = await adapter
+      .invoke({ ...PLAIN, messages: [] })
+      .catch((caught: unknown) => caught);
+
+    expect((error as ProviderError).kind).toBe('invalid_request');
+    expect(responderCalls()).toBe(0);
+  });
+
+  it(`${label}: normalizes a provider failure and keeps raw text out of the error`, async () => {
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: {
+        outcome: 'error',
+        rawError: { status: 429, message: `quota for ${SENTINEL}` },
+      },
+    });
+
+    const error = await adapter.invoke(PLAIN).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ProviderError);
+    expect((error as ProviderError).kind).toBe('rate_limited');
+    expect((error as ProviderError).retryable).toBe(true);
+    expect((error as ProviderError).statusCode).toBe(429);
+    expect(JSON.stringify(error)).not.toContain(SENTINEL);
+  });
+
+  it(`${label}: refuses an invocation whose signal is already aborted`, async () => {
+    const { adapter, responderCalls } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: { outcome: 'success', text: 'ok', usage: USAGE },
+    });
+    const controller = new AbortController();
+    controller.abort();
+
+    const error = await adapter
+      .invoke(PLAIN, { signal: controller.signal })
+      .catch((caught: unknown) => caught);
+
+    expect((error as ProviderError).kind).toBe('cancelled');
+    expect(responderCalls()).toBe(0);
+  });
+
+  it(`${label}: streams ordered Unicode deltas, then completes exactly once`, async () => {
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: { outcome: 'success', text: 'a😀bé', usage: USAGE },
+      chunkSize: 2,
+    });
+
+    const { events, error } = await collectStream(adapter.stream(PLAIN));
+
+    expect(error).toBeUndefined();
+    expect(events).toEqual([
+      { type: 'text_delta', text: 'a😀' },
+      { type: 'text_delta', text: 'bé' },
+      { type: 'completed', finishReason: 'stop', usage: USAGE },
+    ]);
+    const completed = events.filter((event) => event.type === 'completed');
+    expect(completed).toHaveLength(1);
+    expect(events.at(-1)).toBe(completed[0]);
+  });
+
+  it(`${label}: stops at a scripted failure with no completed event`, async () => {
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: {
+        outcome: 'success',
+        text: 'abcdefgh',
+        usage: USAGE,
+        streamFailure: { afterChunks: 1, rawError: { status: 503, message: SENTINEL } },
+      },
+      chunkSize: 4,
+    });
+
+    const { events, error } = await collectStream(adapter.stream(PLAIN));
+
+    expect(events).toEqual([{ type: 'text_delta', text: 'abcd' }]);
+    expect((error as ProviderError).kind).toBe('unavailable');
+    expect((error as ProviderError).retryable).toBe(true);
+    expect(JSON.stringify(error)).not.toContain(SENTINEL);
+    expect(events.some((event) => event.type === 'completed')).toBe(false);
+  });
+
+  it(`${label}: fails a stream before its first delta when the failure is at zero`, async () => {
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: {
+        outcome: 'success',
+        text: 'abcdefgh',
+        usage: USAGE,
+        streamFailure: { afterChunks: 0, rawError: { status: 503 } },
+      },
+      chunkSize: 4,
+    });
+
+    const { events, error } = await collectStream(adapter.stream(PLAIN));
+
+    expect(events).toEqual([]);
+    expect((error as ProviderError).kind).toBe('unavailable');
+  });
+
+  it(`${label}: normalizes an error fixture before any stream event`, async () => {
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: { outcome: 'error', rawError: { status: 401, message: SENTINEL } },
+    });
+
+    const { events, error } = await collectStream(adapter.stream(PLAIN));
+
+    expect(events).toEqual([]);
+    expect((error as ProviderError).kind).toBe('authentication');
+    expect(JSON.stringify(error)).not.toContain(SENTINEL);
+  });
+
+  it(`${label}: stops with cancelled between deltas and emits no completed event`, async () => {
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: { outcome: 'success', text: 'abcdefgh', usage: USAGE },
+      chunkSize: 4,
+    });
+    const controller = new AbortController();
+
+    // Abort after the first delta. The next iteration step must observe the signal.
+    const { events, error } = await collectStream(
+      adapter.stream(PLAIN, { signal: controller.signal }),
+      () => controller.abort(),
+    );
+
+    expect(events).toEqual([{ type: 'text_delta', text: 'abcd' }]);
+    expect((error as ProviderError).kind).toBe('cancelled');
+  });
+
+  it(`${label}: refuses a stream whose signal is already aborted`, async () => {
+    const { adapter, responderCalls } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: { outcome: 'success', text: 'ok', usage: USAGE },
+    });
+    const controller = new AbortController();
+    controller.abort();
+
+    const { events, error } = await collectStream(
+      adapter.stream(PLAIN, { signal: controller.signal }),
+    );
+
+    expect(events).toEqual([]);
+    expect((error as ProviderError).kind).toBe('cancelled');
+    expect(responderCalls()).toBe(0);
+  });
+
+  it(`${label}: rejects every stream when the adapter does not stream`, async () => {
+    const { adapter, responderCalls } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: { outcome: 'success', text: 'ok', usage: USAGE },
+      capabilities: { streaming: false },
+    });
+
+    const { events, error } = await collectStream(adapter.stream(PLAIN));
+
+    expect(events).toEqual([]);
+    expect((error as ProviderError).kind).toBe('invalid_request');
+    expect(responderCalls()).toBe(0);
+  });
+
+  it(`${label}: rejects a stream that carries structured output`, async () => {
+    const { adapter, responderCalls } = offlineAdapter(mode, {
+      keyedRequest: STRUCTURED,
+      fixture: { outcome: 'success', text: '{"decision":"approve"}', usage: USAGE },
+    });
+
+    const { events, error } = await collectStream(adapter.stream(STRUCTURED));
+
+    expect(events).toEqual([]);
+    expect((error as ProviderError).kind).toBe('invalid_request');
+    expect(responderCalls()).toBe(0);
+  });
+}

@@ -71,6 +71,12 @@ call and before the mock's `respond` hook. A rejected request fails with
 
 - `invoke` rejects `structuredOutput` when the adapter does not advertise that
   capability.
+- `invoke` rejects a `structuredOutput` whose `name` is not a non-empty string. A missing,
+  empty or non-string name, and a structured output that is not an object, fail with
+  `invalid_request` before the schema is compiled, before a fixture is looked up and
+  before a `respond` hook runs. The name is checked as written. It is not trimmed, and no
+  pattern is applied. A whitespace-only name is therefore accepted. No whitespace policy
+  is defined yet.
 - `stream` rejects every request when the adapter does not advertise streaming. It also
   rejects a runtime `structuredOutput` field on every adapter. The stream request type
   has no such field, so a value that appears at runtime is a caller error and is never
@@ -254,12 +260,45 @@ head SHA, so the same files reuse one fixture across commits. The review fixture
 match `ReviewFindingsSchema`. An out-of-range finding fails through `FindingSchema`. Text
 that is not the declared JSON is `output_invalid`.
 
+## Offline contract scope (partial #320)
+
+This is a partial source slice for `CTR-E06-F02-T01` (#320). It is not the full issue,
+and it does not close #320.
+
+- **What is covered.** A shared offline contract in
+  `packages/review/test/offline-adapter-contract.ts` runs against both response sources of
+  `MockProviderAdapter`: the `respond` hook and a prompt-keyed fixture set. It checks
+  nonstructured and structured invocation, schema-valid and schema-invalid output, usage,
+  finish reason, capability rejection before any work, the name rule above, normalized
+  failures without raw text, a call aborted before it starts, a stream aborted between
+  deltas, a scripted stream failure between deltas, ordered Unicode deltas, and exactly one
+  `completed` event on success and none on failure. The fixture-driven review bridge,
+  `FixtureReviewGateway`, is exercised with synthetic output that claims only model
+  judgement. That output keeps `model_inferred` evidence and stays open.
+- **What this does not prove.** Every case is offline mock evidence. It shows nothing about
+  a live vendor, about whether a vendor adapter conforms to the port, or about a
+  persisted registry. No vendor adapter exists yet. The port has no tool-call
+  representation, so tool-call behaviour is not tested, and no test claims otherwise. The
+  console and test-run output is not a registry record.
+- **Unchanged fixture identity.** The `ctr-prompt-fixture/v1` identity is unchanged. A valid
+  name keeps its exact bytes in the key. The v1 digests pinned in
+  `prompt-fixtures.test.ts` still hold, including one for a padded name with non-ASCII
+  characters. The only observable identity change is that the empty name, which was
+  accepted before, is now rejected when a key is computed and when a fixture set is built.
+- **Still open for full #320 acceptance.** (1) Live vendor adapters, each run against this
+  contract through a deterministic transport, with their own evidence. (2) A tool-call
+  representation and its contract. The current port has none. (3) A persisted model
+  registry (#327, #328) that records conformance results. (4) Live acceptance under
+  separate authorization. That depends on the decision in
+  [ADR 0002](../adr/0002-managed-inference-providers.md) and on provider terms (#856).
+
 ## Not in this change
 
 - No vendor adapter. [ADR 0002](../adr/0002-managed-inference-providers.md) is Proposed,
   and provider terms review (#856) is open. Vendor adapters wait for that decision.
 - No switch of the default heuristic gateway to fixtures. The bridge is explicit.
-- No conformance suite across adapters. That is `CTR-E06-F02-T01`.
+- No conformance suite across live adapters. The offline contract above is the only
+  shared suite. Live conformance remains open under `CTR-E06-F02-T01`.
 - No token or cost accounting per invocation. That is `CTR-E06-F04-T02`.
 
 ## Known limitations

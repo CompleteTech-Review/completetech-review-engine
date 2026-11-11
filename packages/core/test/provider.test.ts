@@ -88,6 +88,90 @@ describe('provider request validation', () => {
   });
 });
 
+describe('structured output name', () => {
+  const schema = z.object({ ok: z.boolean() });
+
+  it.each<[string, unknown]>([
+    ['a missing name', { schema }],
+    ['an empty name', { name: '', schema }],
+    ['a non-string name', { name: 42, schema }],
+    ['a null name', { name: null, schema }],
+    ['an object name', { name: { value: 'verdict' }, schema }],
+    ['a null structured output', null],
+  ])('rejects %s as invalid_request on invoke', (_label, structuredOutput) => {
+    const request = { ...base, structuredOutput } as unknown as ProviderRequest<unknown>;
+    expect(thrownKind(() => validateProviderRequest(PROVIDER, FULL, request, 'invoke'))).toBe(
+      'invalid_request',
+    );
+  });
+
+  it('rejects a bad name before the schema is inspected', () => {
+    const inspected = vi.fn();
+    const probed = new Proxy(schema, {
+      get(target, key, receiver) {
+        inspected(key);
+        return Reflect.get(target, key, receiver);
+      },
+      getOwnPropertyDescriptor(target, key) {
+        inspected(key);
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+
+    for (const name of ['', 42]) {
+      const request = {
+        ...base,
+        structuredOutput: { name, schema: probed },
+      } as unknown as ProviderRequest<unknown>;
+      expect(thrownKind(() => validateProviderRequest(PROVIDER, FULL, request, 'invoke'))).toBe(
+        'invalid_request',
+      );
+    }
+    expect(inspected).not.toHaveBeenCalled();
+
+    // Control: a valid name reaches schema compilation, so the probe does observe it.
+    validateProviderRequest(
+      PROVIDER,
+      FULL,
+      { ...base, structuredOutput: { name: 'verdict', schema: probed } },
+      'invoke',
+    );
+    expect(inspected).toHaveBeenCalled();
+  });
+
+  it('reports the rejection as a normalized error that does not echo the name', () => {
+    const request = {
+      ...base,
+      structuredOutput: { name: { value: 'SENTINEL-NAME-VALUE' }, schema },
+    } as unknown as ProviderRequest<unknown>;
+
+    const error = thrownError(() => validateProviderRequest(PROVIDER, FULL, request, 'invoke'));
+
+    expect(error).toBeInstanceOf(ProviderError);
+    expect((error as ProviderError).message).toBe('fixture call failed: invalid_request');
+    expect(JSON.stringify(error)).not.toContain('SENTINEL-NAME-VALUE');
+  });
+
+  it.each([
+    'verdict',
+    ' verdict ',
+    'Verdict',
+    'verdicté-🙂',
+    // No whitespace policy is defined, so a whitespace-only name is still a non-empty string.
+    '   ',
+    'a'.repeat(512),
+  ])('accepts the name %j as written, without trimming or pattern checks', (name) => {
+    expect(() =>
+      validateProviderRequest(
+        PROVIDER,
+        FULL,
+        { ...base, structuredOutput: { name, schema } },
+        'invoke',
+      ),
+    ).not.toThrow();
+  });
+});
+
 describe('stream request validation', () => {
   it('rejects every stream request when the adapter does not stream', () => {
     expect(thrownKind(() => validateProviderRequest(PROVIDER, NO_STREAM, base, 'stream'))).toBe(
