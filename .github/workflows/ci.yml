@@ -67,6 +67,7 @@ jobs:
             if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -q '"sqs"'; then
               exit 0
             fi
+            echo "Waiting for LocalStack ($attempt/60)"
             sleep 1
           done
           exit 1
