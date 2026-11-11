@@ -5,7 +5,32 @@ const QUERY_TIMEOUT_MS = 4000;
 
 class AuditConflict extends Error {}
 
-async function acquire(pool: Pool): Promise<PoolClient> {
+type GuardedClient = { client: PoolClient; broken: boolean; release: (discard: boolean) => void };
+
+function guardClient(client: PoolClient): GuardedClient {
+  const guarded: GuardedClient = {
+    client,
+    broken: false,
+    release: (discard) => {
+      client.release(discard || guarded.broken);
+      // pg-pool installs its idle error listener synchronously on release. A
+      // discarded client retains our guard until its asynchronous end event.
+      if (!discard && !guarded.broken) cleanup();
+    },
+  };
+  const onError = () => {
+    guarded.broken = true;
+  };
+  const cleanup = () => {
+    client.removeListener('error', onError);
+    client.removeListener('end', cleanup);
+  };
+  client.on('error', onError);
+  client.once('end', cleanup);
+  return guarded;
+}
+
+async function acquire(pool: Pool): Promise<GuardedClient> {
   const configured = pool.options?.connectionTimeoutMillis;
   if (
     typeof configured !== 'number' ||
@@ -19,11 +44,12 @@ async function acquire(pool: Pool): Promise<PoolClient> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const pending = pool.connect().then((client) => {
+      const guarded = guardClient(client);
       if (expired) {
-        client.release(true);
+        guarded.release(true);
         throw new Error('Security audit unavailable');
       }
-      return client;
+      return guarded;
     });
     return await Promise.race([
       pending,
@@ -101,7 +127,8 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
     event.correlationId ?? null,
     event.headSha ?? null,
   ];
-  const client = await acquire(pool);
+  const guarded = await acquire(pool);
+  const { client } = guarded;
   let released = false;
   let discard = false;
   const query = async <T extends QueryResultRow = QueryResultRow>(
@@ -115,7 +142,7 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => {
             released = true;
-            client.release(true);
+            guarded.release(true);
             reject(new Error('Security audit unavailable'));
           }, QUERY_TIMEOUT_MS);
         }),
@@ -147,7 +174,7 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
     if (!result.rows[0]?.matches) throw new AuditConflict('Conflicting security denial id');
     await query('COMMIT');
   } catch (error) {
-    if (!released) {
+    if (!released && !guarded.broken) {
       try {
         await query('ROLLBACK');
       } catch {
@@ -157,10 +184,10 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
     if (error instanceof AuditConflict) throw error;
     if (typeof error === 'object' && error !== null && 'code' in error) {
       if (error.code === '55P03') throw new Error('Security audit lock timeout');
-      if (error.code === '57014') throw new Error('Security audit statement timeout');
+      if (error.code === '57014') throw new Error('Security audit statement canceled');
     }
     throw new Error('Security audit unavailable');
   } finally {
-    if (!released) client.release(discard);
+    if (!released) guarded.release(discard);
   }
 }

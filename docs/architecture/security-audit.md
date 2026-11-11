@@ -48,5 +48,12 @@ standbys; a COMMIT timeout can leave the server backend waiting for acknowledgem
 after the client disconnects. `local` does not wait for a standby.
 
 Unexpected database errors are returned as a fixed unavailable message, except for
-fixed lock-timeout and statement-timeout classifications; driver detail and causes
+fixed lock-timeout and statement-canceled classifications (the latter includes both
+statement timeouts and explicit cancellation); driver detail and causes
 are not returned. Internal diagnostics require a separate trusted mechanism.
+
+A temporary client error listener protects checked-out connections from unhandled
+connection errors. Broken and timed-out clients are discarded, and the listener stays
+through asynchronous teardown; healthy clients return to the pool without retaining
+it. No process-wide error handler is installed. An explicit PostgreSQL cancellation
+and a server statement timeout both use the fixed statement-canceled classification.

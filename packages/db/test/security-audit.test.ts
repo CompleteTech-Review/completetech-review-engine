@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { fork } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
@@ -6,6 +8,7 @@ import { writeUnknownTenantDenial, type SecurityDenial } from '../src/security-a
 import { withMigrationFixture } from './support/migration-fixture.js';
 
 const directory = fileURLToPath(new URL('../migrations/', import.meta.url));
+const fakeEvents = { on: () => {}, once: () => {}, removeListener: () => {} };
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
 const event = (): SecurityDenial => ({
   id: randomUUID(),
@@ -77,6 +80,9 @@ describe.skipIf(!enabled)('security denial storage', () => {
           connect: async () => {
             const client = await pool.connect();
             return {
+              on: client.on.bind(client),
+              once: client.once.bind(client),
+              removeListener: client.removeListener.bind(client),
               query: async (sql: string, values?: unknown[]) => {
                 const result = await client.query(sql, values);
                 if (sql === 'COMMIT') throw new Error('lost commit response');
@@ -372,7 +378,7 @@ describe.skipIf(!enabled)('server timeouts and local durability', () => {
         await writer.query(`CREATE FUNCTION pause_audit_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(5); RETURN NEW; END $$;
           CREATE TRIGGER pause_audit_insert BEFORE INSERT ON security_audit_events FOR EACH ROW EXECUTE FUNCTION pause_audit_insert()`);
         const slow = event();
-        await check(slow, 'Security audit statement timeout', 2400, 3800);
+        await check(slow, 'Security audit statement canceled', 2400, 3800);
         expect(
           (await writer.query('SELECT id FROM security_audit_events WHERE id = $1', [slow.id]))
             .rowCount,
@@ -434,12 +440,114 @@ describe.skipIf(!enabled)('server timeouts and local durability', () => {
   });
 });
 
+describe.skipIf(!enabled)('writer backend failure', () => {
+  for (const signal of ['terminate', 'cancel'] as const) {
+    it(`safely handles backend ${signal} with no child error handlers`, async () => {
+      await withMigrationFixture(directory, async ({ pool, admin, schema, up }) => {
+        await up();
+        const holder = await pool.connect();
+        const id = randomUUID();
+        const child = fork(
+          fileURLToPath(new URL('./support/security-audit-signal-child.ts', import.meta.url)),
+          [],
+          { execArgv: ['--import', 'tsx'], stdio: ['ignore', 'ignore', 'pipe', 'ipc'] },
+        );
+        let diagnostics = '';
+        child.stderr?.on('data', (chunk: Buffer) => {
+          diagnostics += chunk.toString();
+        });
+        const exit = once(child, 'exit');
+        const messageOrExit = () =>
+          Promise.race([
+            once(child, 'message'),
+            exit.then(([code]) => {
+              throw new Error(`child exited ${code}: ${diagnostics}`);
+            }),
+          ]);
+        try {
+          await holder.query('BEGIN');
+          await holder.query(
+            `INSERT INTO "${schema}".security_audit_events (id, actor_status, action, scope, reason) VALUES ($1, 'unresolved', 'unknown', 'unknown', 'tenant_unresolved')`,
+            [id],
+          );
+          const ready = messageOrExit();
+          child.send({
+            config: {
+              ...pool.options,
+              password: pool.options.password,
+              options: `-c search_path=${schema},public`,
+            },
+            id,
+          });
+          const [msg] = (await ready) as [{ kind: string; pid: number }];
+          expect(msg.kind).toBe('ready');
+          const result = messageOrExit();
+          child.send('go');
+          let waiting = false;
+          for (let i = 0; i < 100; i++) {
+            const activity = await admin.query(
+              'SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1',
+              [msg.pid],
+            );
+            if (activity.rows[0]?.wait_event_type === 'Lock') {
+              waiting = true;
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+          expect(waiting).toBe(true);
+          const action = signal === 'terminate' ? 'pg_terminate_backend' : 'pg_cancel_backend';
+          expect(
+            (await admin.query(`SELECT ${action}($1) AS signaled`, [msg.pid])).rows[0].signaled,
+          ).toBe(true);
+          const [reply] = (await result) as [
+            {
+              message: string;
+              poolAfter: { total: number; idle: number; waiting: number };
+              visible: number;
+              before: number;
+              listeners: number;
+            },
+          ];
+          expect(reply.message).toBe(
+            signal === 'terminate'
+              ? 'Security audit unavailable'
+              : 'Security audit statement canceled',
+          );
+          expect(reply.poolAfter).toEqual(
+            signal === 'terminate'
+              ? { total: 0, idle: 0, waiting: 0 }
+              : { total: 1, idle: 1, waiting: 0 },
+          );
+          expect(reply.visible).toBe(0);
+          expect(reply.listeners).toBe(reply.before);
+          const [code] = await exit;
+          expect(code, diagnostics).toBe(0);
+          await holder.query('ROLLBACK');
+          expect(
+            (
+              await admin.query(`SELECT id FROM "${schema}".security_audit_events WHERE id = $1`, [
+                id,
+              ])
+            ).rowCount,
+          ).toBe(0);
+        } finally {
+          if (child.exitCode === null && child.signalCode === null) child.kill();
+          await holder.query('ROLLBACK');
+          holder.release();
+        }
+      });
+    });
+  }
+});
+
 it('discards a client after rollback fails', async () => {
   const commands: string[] = [];
   let discarded: boolean | undefined;
   const fake = {
     options: { connectionTimeoutMillis: 2000 },
     connect: async () => ({
+      ...fakeEvents,
       query: async (sql: string) => {
         commands.push(sql);
         if (sql.startsWith('INSERT'))
@@ -471,26 +579,34 @@ it('discards a client after rollback fails', async () => {
   expect(discarded).toBe(true);
 });
 
-it('discards the connection when a client operation never completes', async () => {
+it('discards a timed-out client once and retains its guard until end', async () => {
   const commands: string[] = [];
   const releases: boolean[] = [];
+  const client = Object.assign(new EventEmitter(), {
+    query: (sql: string) => {
+      commands.push(sql);
+      return new Promise(() => {});
+    },
+    release: (value: boolean) => {
+      releases.push(value);
+    },
+  });
+  const external = () => {};
+  client.on('error', external);
   const fake = {
     options: { connectionTimeoutMillis: 2000 },
-    connect: async () => ({
-      query: (sql: string) => {
-        commands.push(sql);
-        return new Promise(() => {});
-      },
-      release: (value: boolean) => {
-        releases.push(value);
-      },
-    }),
+    connect: async () => client,
   } as unknown as Pool;
   await expect(writeUnknownTenantDenial(fake, event())).rejects.toThrow(
     'Security audit unavailable',
   );
   expect(commands).toEqual(['BEGIN ISOLATION LEVEL READ COMMITTED']);
   expect(releases).toEqual([true]);
+  expect(client.listenerCount('error')).toBe(2);
+  client.emit('error', new Error('disconnect after discard'));
+  client.emit('end');
+  expect(client.listeners('error')).toEqual([external]);
+  expect(client.listenerCount('end')).toBe(0);
 });
 
 it('rejects pools without a bounded acquisition timeout', async () => {
@@ -520,13 +636,19 @@ it('discards a client delivered after acquisition timed out', async () => {
   await expect(writeUnknownTenantDenial(fake, event())).rejects.toThrow(
     'Security audit unavailable',
   );
-  deliver({
+  const late = Object.assign(new EventEmitter(), {
     release: (value: boolean) => {
       discarded = value;
     },
   });
+  deliver(late);
   await new Promise((resolve) => setImmediate(resolve));
   expect(discarded).toBe(true);
+  expect(late.listenerCount('error')).toBe(1);
+  late.emit('error', new Error('late teardown'));
+  late.emit('end');
+  expect(late.listenerCount('error')).toBe(0);
+  expect(late.listenerCount('end')).toBe(0);
 });
 
 it('bounds the documented operation count on success and failed commit', async () => {
@@ -535,6 +657,7 @@ it('bounds the documented operation count on success and failed commit', async (
     const fake = {
       options: { connectionTimeoutMillis: 2000 },
       connect: async () => ({
+        ...fakeEvents,
         query: async (sql: string) => {
           commands.push(sql);
           if (failCommit && sql === 'COMMIT') throw new Error('private commit failure');
