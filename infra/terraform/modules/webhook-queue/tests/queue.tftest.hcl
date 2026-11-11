@@ -390,3 +390,9 @@ run "provider_partition_mismatch" {
   }
   expect_failures = [aws_sqs_queue.source]
 }
+
+run "fractional_evaluation" {
+  command = plan
+  variables { alarm_evaluation_periods = 1.5 }
+  expect_failures = [var.alarm_evaluation_periods]
+}

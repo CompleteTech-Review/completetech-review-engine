@@ -12,15 +12,9 @@ unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_REGION AWS_DEFAULT_REGION
 export AWS_CONFIG_FILE="$work/home/config" AWS_SHARED_CREDENTIALS_FILE="$work/home/credentials"
 validation="$work/repo/infra/terraform/webhook-queue-validation"
 module="$work/repo/infra/terraform/modules/webhook-queue"
-# Lifecycle rules are configuration-only and cannot be inspected through plan values.
-python3 - "$module/main.tf" <<'PYCODE'
-import pathlib, re, sys
-source = pathlib.Path(sys.argv[1]).read_text()
-for name in ("source", "dlq"):
-    match = re.search(r'resource "aws_sqs_queue" "' + name + r'"\s*\{(.*?)(?=\nresource |\Z)', source, re.S)
-    if not match or not re.search(r'lifecycle\s*\{\s*prevent_destroy\s*=\s*true\b', match.group(1)):
-        raise SystemExit(f"missing prevent_destroy on {name}")
-PYCODE
+# Lifecycle is configuration-only, so inspect the copied source and exercise controls.
+python3 "$validation/test_lifecycle.py" "$module/main.tf"
+python3 "$validation/check_lifecycle.py" "$module/main.tf"
 terraform fmt -check -recursive "$work/repo/infra/terraform"
 terraform -chdir="$validation" init -backend=false -input=false -lockfile=readonly
 terraform -chdir="$validation" validate
