@@ -195,6 +195,7 @@ describe('structured output name', () => {
 
     expect(checked?.name).toBe('verdict');
     expect(reads()).toBe(1);
+    expect(Object.isFrozen(checked)).toBe(true);
   });
 
   it.each([

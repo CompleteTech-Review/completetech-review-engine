@@ -48,6 +48,17 @@ describe('fixture mode: name bytes and lookup', () => {
     }
   });
 
+  it('keys the output limit through the checked snapshot, so a request without it is not answered', async () => {
+    const limited = { ...structured('verdict'), maxOutputTokens: 64 };
+    const { adapter } = offlineAdapter('fixtures', { keyedRequest: limited, fixture: FIXTURE });
+
+    await expect(adapter.invoke(limited)).resolves.toMatchObject({
+      output: { decision: 'approve' },
+    });
+    const error = await adapter.invoke(structured('verdict')).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(MissingPromptFixtureError);
+  });
+
   it('answers a getter-backed request from the one name it validated', async () => {
     const { adapter } = offlineAdapter('fixtures', {
       keyedRequest: structured('verdict'),
@@ -96,5 +107,20 @@ describe('respond mode: responder consultation and the name it receives', () => 
 
     expect(seen).toEqual(['verdict']);
     expect(reads()).toBe(1);
+  });
+
+  it('hands the responder the output limit and a frozen structured output', async () => {
+    const seen: { maxOutputTokens?: number | undefined; frozen?: boolean } = {};
+    const adapter = new MockProviderAdapter({
+      respond: (request) => {
+        seen.maxOutputTokens = request.maxOutputTokens;
+        seen.frozen = Object.isFrozen(request.structuredOutput);
+        return FIXTURE;
+      },
+    });
+
+    await adapter.invoke({ ...structured('verdict'), maxOutputTokens: 64 });
+
+    expect(seen).toEqual({ maxOutputTokens: 64, frozen: true });
   });
 });

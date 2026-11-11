@@ -286,16 +286,6 @@ function walkCauseChain(provider: string, error: unknown): ProviderError {
 export type ProviderOperation = 'invoke' | 'stream';
 
 /**
- * Reject a request the adapter cannot send. Runs before any call, so a malformed or
- * unsupported request never reaches a vendor, and before any fixture or respond hook.
- *
- * - `invoke` rejects `structuredOutput` when the adapter lacks that capability. It also
- *   rejects a structured output whose `name` is not a non-empty string.
- * - `stream` rejects any request when the adapter lacks streaming, and rejects
- *   `structuredOutput` on every adapter. The stream request type has no such field,
- *   so a runtime value is a caller error and is never silently ignored.
- */
-/**
  * A structured output after validation: the name, read once, and the compiled schema.
  * Callers that key or send the request use these values, not a second read of the request.
  */
@@ -304,6 +294,19 @@ export interface CheckedStructuredOutput<T = unknown> {
   readonly schema: z.ZodType<T, unknown>;
 }
 
+/**
+ * Reject a request the adapter cannot send. Runs before any call, so a malformed or
+ * unsupported request never reaches a vendor, and before any fixture or respond hook.
+ *
+ * - `invoke` rejects `structuredOutput` when the adapter lacks that capability. It also
+ *   rejects a structured output whose `name` is not a non-empty string.
+ * - `stream` rejects any request when the adapter lacks streaming, and rejects
+ *   `structuredOutput` on every adapter. The stream request type has no such field,
+ *   so a runtime value is a caller error and is never silently ignored.
+ *
+ * Returns the compiled schema. `checkProviderRequest` applies the same rules and returns
+ * the checked name with it.
+ */
 export function validateProviderRequest<T>(
   provider: string,
   capabilities: ProviderCapabilities,

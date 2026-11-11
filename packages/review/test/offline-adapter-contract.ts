@@ -227,6 +227,19 @@ export function registerOfflineContract(mode: OfflineMode): void {
     expect(response.usage).toEqual(USAGE);
   });
 
+  it(`${label}: answers a structured request that carries an output limit`, async () => {
+    const limited: ProviderRequest<unknown> = { ...STRUCTURED, maxOutputTokens: 64 };
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: limited,
+      fixture: { outcome: 'success', text: '{"decision":"approve"}', usage: USAGE },
+    });
+
+    const response = await adapter.invoke(limited);
+
+    expect(response.output).toEqual({ decision: 'approve' });
+    expect(response.usage).toEqual(USAGE);
+  });
+
   it(`${label}: reports output_invalid for a schema mismatch without echoing text`, async () => {
     const { adapter } = offlineAdapter(mode, {
       keyedRequest: STRUCTURED,
