@@ -52,9 +52,9 @@ services:
       - '8080:8080'
 
   localstack:
-    image: localstack/localstack:4.2
+    image: localstack/localstack:4.2.0
     environment:
-      SERVICES: s3
+      SERVICES: s3,sqs
       AWS_DEFAULT_REGION: us-east-1
       PERSISTENCE: '1'
     ports:
