@@ -2,7 +2,7 @@ variable "environment" {
   type        = string
   description = "Unique environment identifier used as the queue name prefix."
   validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{0,19}$", var.environment))
+    condition     = can(regex("^[a-z]([a-z0-9]|-[a-z0-9])*$", var.environment)) && length(var.environment) <= 20
     error_message = "Environment must start with a lowercase letter and contain at most 20 lowercase letters, digits or hyphens."
   }
 }
@@ -10,7 +10,7 @@ variable "queue_name" {
   type        = string
   description = "Standard queue name suffix, without the environment prefix."
   validation {
-    condition     = can(regex("^[A-Za-z0-9_-]+$", var.queue_name)) && length("${var.environment}-${var.queue_name}-dlq") <= 80
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9_-]*$", var.queue_name)) && length("${var.environment}-${var.queue_name}-dlq") <= 80
     error_message = "Queue name must contain only letters, digits, underscores or hyphens and leave room for the environment and DLQ suffix within 80 characters."
   }
 }
@@ -71,7 +71,7 @@ variable "alarm_action_arn" {
   description = "Existing SNS topic ARN; the caller owns delivery and subscriptions."
   validation {
     condition     = can(regex("^arn:${var.partition}:sns:${var.region}:${var.account_id}:[A-Za-z0-9_-]{1,256}$", var.alarm_action_arn))
-    error_message = "Alarm action must be a standard SNS topic ARN in the supplied partition and region."
+    error_message = "Alarm action must be a standard SNS topic ARN in the supplied partition, region and account."
   }
 }
 variable "alarm_period_seconds" {
@@ -99,7 +99,7 @@ variable "tags" {
   type        = map(string)
   description = "Non-secret ownership and environment metadata."
   validation {
-    condition     = length(var.tags) > 0 && alltrue([for k, v in var.tags : length(trimspace(k)) > 0 && length(trimspace(v)) > 0])
-    error_message = "Supply nonempty tag keys and values."
+    condition     = length(var.tags) > 0 && alltrue([for k, v in var.tags : length(trimspace(k)) > 0 && length(k) <= 128 && !startswith(lower(k), "aws:") && length(trimspace(v)) > 0 && length(v) <= 256])
+    error_message = "Supply nonblank tag keys and values within 128 and 256 characters; keys must not start with aws:."
   }
 }

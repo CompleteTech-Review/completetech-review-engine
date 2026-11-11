@@ -15,9 +15,14 @@ partition, region and account ID, and an existing SNS topic ARN. It must choose 
 alarm period, evaluation count and missing-data policy. There are no production
 values or provider configuration in this module. The module derives the DLQ name
 and uses threshold 1, Maximum and greater-than-or-equal comparison. Its SNS ARN
-validation matches the supplied partition, region and account; the deployer must
-verify those values match the provider and that the topic exists. Both queues use
-the same provider instance. No AWS discovery occurs in the module or tests.
+validation matches the supplied partition, region and account. Provider-local
+region and partition metadata are checked against the supplied values; both queues
+use the same provider instance. The account ID is caller-asserted: the deployer
+must verify it matches the provider and the topic exists. No account discovery is
+performed. The metadata data sources use local provider metadata in the locked
+provider version and are mocked in tests. See the locked provider sources for
+[region](https://github.com/hashicorp/terraform-provider-aws/blob/v6.21.0/internal/service/meta/region_data_source.go)
+and [partition](https://github.com/hashicorp/terraform-provider-aws/blob/v6.21.0/internal/service/meta/partition_data_source.go).
 
 Choose visibility for the processing duration and extend it when necessary.
 Retention is finite: DLQ retention must exceed source retention, but standard
@@ -53,6 +58,16 @@ and `missing` can yield insufficient data. The evaluation window must be shorter
 than DLQ retention, but that alone does not guarantee detection before expiration.
 DLQ oldest age starts at transfer, while source oldest age may hide poison messages.
 
+CloudWatch invokes the configured SNS action on a transition into ALARM, not for
+each arrival while the alarm remains in ALARM. Investigate and remediate or drain
+the DLQ so the alarm can return to OK and alert on a later transition. SQS stops
+publishing metrics after more than six hours of inactivity; metrics can take up to
+15 minutes to resume after reactivation. Depending on the missing-data policy,
+the alarm may change to OK or INSUFFICIENT_DATA without a notification: this
+module defines no actions for those states. Monitor alarm state independently.
+See the AWS documentation on [alarm actions](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html)
+and [SQS metric activity](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/monitoring-using-cloudwatch.html).
+
 When an alarm fires, use the environment's approved operator directory to contact
 the owner. Inspect alarm metadata, aggregate queue health and consumer failures.
 Do not put bodies, headers or secret-bearing data in alerts, logs or tickets;
@@ -77,6 +92,14 @@ provider lock, validates and runs mock-provider plan tests. Initialization may
 download the signed provider from the registry; it is not offline unless a
 previously verified mirror is configured. No real plan or AWS call is performed.
 These checks establish source wiring only, not service behavior or alert delivery.
+
+Both queues use `prevent_destroy` to reject a plan that destroys or replaces a
+configured queue. Changing the environment or queue name forces replacement;
+intentional teardown or renaming requires a reviewed source change and separate
+authorization for data destruction. This guard only works while the resource
+configuration remains present: removing a resource or module call removes the
+guard, and Terraform may plan destruction. Review every plan and protect state.
+See the [Terraform lifecycle reference](https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle#prevent_destroy).
 
 For rollback, stop consumers or revert application changes as appropriate while
 preserving queues and Terraform state. Do not destroy queues, remove retained

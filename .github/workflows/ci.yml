@@ -29,7 +29,7 @@ jobs:
 
       - name: Validate webhook queue module
         run: |
-          curl -fsSLo "$RUNNER_TEMP/terraform.zip" https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip
+          curl --retry 3 --retry-connrefused -fsSLo "$RUNNER_TEMP/terraform.zip" https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip
           echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  $RUNNER_TEMP/terraform.zip" | sha256sum -c -
           unzip -j "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/terraform-bin"
           PATH="$RUNNER_TEMP/terraform-bin:$PATH" infra/terraform/webhook-queue-validation/check.sh

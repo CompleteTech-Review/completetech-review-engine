@@ -1,3 +1,6 @@
+data "aws_region" "current" {}
+data "aws_partition" "current" {}
+
 resource "aws_sqs_queue" "source" {
   name                       = "${var.environment}-${var.queue_name}"
   fifo_queue                 = false
@@ -5,6 +8,14 @@ resource "aws_sqs_queue" "source" {
   visibility_timeout_seconds = var.visibility_timeout_seconds
   message_retention_seconds  = var.source_retention_seconds
   tags                       = var.tags
+
+  lifecycle {
+    prevent_destroy = true
+    precondition {
+      condition     = data.aws_region.current.region == var.region && data.aws_partition.current.partition == var.partition
+      error_message = "Declared region and partition must match the AWS provider."
+    }
+  }
 }
 
 resource "aws_sqs_queue" "dlq" {
@@ -13,6 +24,10 @@ resource "aws_sqs_queue" "dlq" {
   sqs_managed_sse_enabled   = true
   message_retention_seconds = var.dlq_retention_seconds
   tags                      = var.tags
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_sqs_queue_redrive_allow_policy" "dlq" {
