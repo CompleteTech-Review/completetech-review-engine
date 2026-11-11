@@ -92,7 +92,7 @@ suite('local SQS contract', () => {
       { queueUrl: dlq, region: 'us-east-1', timeoutMs: 5000, maxAttempts: 2 },
       sdk,
     );
-    await eventually(async () => {
+    const poisoned = await eventually(async () => {
       await receive();
       const messages = await dead.receive({ maxMessages: 1, waitSeconds: 0, visibilitySeconds: 1 });
       return messages[0];
@@ -100,7 +100,8 @@ suite('local SQS contract', () => {
     const arn = (
       await sdk.send(new GetQueueAttributesCommand({ QueueUrl: dlq, AttributeNames: ['QueueArn'] }))
     ).Attributes?.QueueArn;
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(poisoned.reference).toEqual(ref);
+    await dead.changeVisibility(poisoned.receipt, 0);
     await sdk.send(new StartMessageMoveTaskCommand({ SourceArn: arn }));
     const recovered = await eventually(async () => (await receive())[0]);
     expect(recovered.reference).toEqual(ref);
