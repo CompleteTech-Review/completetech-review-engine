@@ -1,7 +1,7 @@
 import { generateKeyPairSync, verify } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DeliveryError, listInternal } from '../src/client.js';
 
@@ -21,7 +21,7 @@ afterAll(async () => {
   await rm(dir, { recursive: true });
 });
 const env = () => ({
-  CTR_REVIEW_APP_CLIENT_ID: 'review123',
+  CTR_REVIEW_APP_CLIENT_ID: 'Iv1.review123',
   CTR_REVIEW_APP_PRIVATE_KEY_PATH: path,
   CTR_PLANNER_APP_CLIENT_ID: 'planner456',
   CTR_PLANNER_APP_PRIVATE_KEY_PATH: plannerPath,
@@ -43,6 +43,7 @@ describe('delivery listing', () => {
       expect(init?.redirect).toBe('manual');
       const headers = new Headers(init?.headers);
       expect(headers.get('x-github-api-version')).toBe('2026-03-10');
+      expect(headers.get('user-agent')).toBe('ctr-app-deliveries');
       const jwt = headers.get('authorization')!.slice(7).split('.');
       expect(
         verify(
@@ -57,7 +58,7 @@ describe('delivery listing', () => {
         iat: number;
         exp: number;
       };
-      expect(claims.iss).toBe(app === 'review' ? 'review123' : 'planner456');
+      expect(claims.iss).toBe(app === 'review' ? 'Iv1.review123' : 'planner456');
       expect(claims.iat).toBeLessThanOrEqual(Math.floor(Date.now() / 1000) - 60);
       expect(claims.exp - claims.iat).toBe(600);
       return response([entry]);
@@ -168,4 +169,134 @@ it('stops at three pages even when more are advertised', async () => {
   };
   expect(await listInternal('review', env(), transport)).toHaveLength(3);
   expect(page).toBe(3);
+});
+
+it('rejects invalid selected key configuration before transport', async () => {
+  const small = join(dir, 'small.pem');
+  const ec = join(dir, 'ec.pem');
+  const pss = join(dir, 'pss.pem');
+  const large = join(dir, 'large.pem');
+  await writeFile(
+    small,
+    generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey.export({
+      format: 'pem',
+      type: 'pkcs8',
+    }),
+  );
+  await writeFile(
+    ec,
+    generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({
+      format: 'pem',
+      type: 'pkcs8',
+    }),
+  );
+  await writeFile(
+    pss,
+    generateKeyPairSync('rsa-pss', { modulusLength: 2048 }).privateKey.export({
+      format: 'pem',
+      type: 'pkcs8',
+    }),
+  );
+  await writeFile(
+    large,
+    `${pair.privateKey.export({ format: 'pem', type: 'pkcs8' })}${' '.repeat(16385)}`,
+  );
+  const transport = vi.fn();
+  for (const patch of [
+    { CTR_REVIEW_APP_CLIENT_ID: 'invalid/id' },
+    { CTR_REVIEW_APP_CLIENT_ID: 'a'.repeat(129) },
+    { CTR_REVIEW_APP_PRIVATE_KEY_PATH: relative(process.cwd(), path) },
+    { CTR_REVIEW_APP_PRIVATE_KEY_PATH: dir },
+    { CTR_REVIEW_APP_PRIVATE_KEY_PATH: small },
+    { CTR_REVIEW_APP_PRIVATE_KEY_PATH: ec },
+    { CTR_REVIEW_APP_PRIVATE_KEY_PATH: pss },
+    { CTR_REVIEW_APP_PRIVATE_KEY_PATH: large },
+  ]) {
+    await expect(listInternal('review', { ...env(), ...patch }, transport)).rejects.toMatchObject({
+      reason: 'configuration',
+    });
+  }
+  expect(transport).not.toHaveBeenCalled();
+});
+
+it.each([
+  'https://evil.example/app/hook/deliveries?cursor=x',
+  'https://api.github.com/other?cursor=x',
+  'https://user@api.github.com/app/hook/deliveries?cursor=x',
+  'https://api.github.com/app/hook/deliveries?cursor=x&extra=y',
+  'https://api.github.com/app/hook/deliveries?cursor=x&per_page=50',
+  'https://api.github.com/app/hook/deliveries?cursor=x&per_page=100&per_page=100',
+  'https://api.github.com/app/hook/deliveries?cursor=x&cursor=y',
+  'https://api.github.com/app/hook/deliveries?cursor=%25',
+  `https://api.github.com/app/hook/deliveries?cursor=${'a'.repeat(513)}`,
+  'https://api.github.com/app/hook/deliveries?cursor=x#fragment',
+])('rejects unsafe pagination link %s', async (url) => {
+  const transport = vi.fn(async () => response([], { headers: { link: `<${url}>; rel="next"` } }));
+  await expect(listInternal('review', env(), transport)).rejects.toMatchObject({
+    reason: 'response',
+  });
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+it('rejects duplicate next links', async () => {
+  const link = '<https://api.github.com/app/hook/deliveries?cursor=x>; rel="next"';
+  const transport = vi.fn(async () => response([], { headers: { link: `${link}, ${link}` } }));
+  await expect(listInternal('review', env(), transport)).rejects.toMatchObject({
+    reason: 'response',
+  });
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+it.each(
+  [
+    [{ ...entry, status_code: -1 }],
+    [{ ...entry, status_code: 600 }],
+    [{ ...entry, delivered_at: '2026-01-01T00:00:00.001Z' }],
+    [{ ...entry, delivered_at: '2026-01-01T00:00:00+00:00' }],
+    [{ ...entry, redelivery: 'true' }],
+    Array.from({ length: 101 }, () => entry),
+  ].map((items) => ({ items })),
+)('rejects malformed metadata %#', async ({ items }) => {
+  await expect(listInternal('review', env(), async () => response(items))).rejects.toMatchObject({
+    reason: 'response',
+  });
+});
+
+it('does not send an already cancelled request', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const transport = vi.fn();
+  await expect(listInternal('review', env(), transport, controller.signal)).rejects.toMatchObject({
+    reason: 'cancelled',
+  });
+  expect(transport).not.toHaveBeenCalled();
+});
+
+it('cancels non-200 response bodies and classifies read errors', async () => {
+  const cancel = vi.fn();
+  const failed = new Response(new ReadableStream({ cancel }), { status: 401 });
+  await expect(listInternal('review', env(), async () => failed)).rejects.toMatchObject({
+    reason: 'http',
+    status: 401,
+  });
+  expect(cancel).toHaveBeenCalledOnce();
+  const broken = new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.error(new Error('SECRET'));
+      },
+    }),
+  );
+  await expect(listInternal('review', env(), async () => broken)).rejects.toMatchObject({
+    reason: 'response',
+    message: 'Delivery listing failed: response',
+  });
+});
+
+it('enforces the body byte limit independently of JSON parsing and metadata validation', async () => {
+  const json = JSON.stringify([{ ...entry, padding: 'x'.repeat(262144) }]);
+  expect(JSON.parse(json)[0].id).toBe(42);
+  await expect(listInternal('review', env(), async () => new Response(json))).rejects.toMatchObject(
+    { reason: 'response' },
+  );
 });

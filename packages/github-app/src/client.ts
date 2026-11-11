@@ -1,4 +1,5 @@
 import { createPrivateKey, sign } from 'node:crypto';
+import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 
 export type App = 'review' | 'planner';
@@ -21,7 +22,7 @@ const limit = 256 * 1024;
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 async function readKey(path: string): Promise<Buffer> {
-  const file = await open(path, 'r');
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     const info = await file.stat();
     if (!info.isFile() || info.size < 1 || info.size > 16384) throw new Error();
@@ -126,7 +127,7 @@ async function execute(
   const path = env[`${prefix}_PRIVATE_KEY_PATH`];
   if (
     !id ||
-    !/^[A-Za-z0-9_]{1,128}$/.test(id) ||
+    !/^[A-Za-z0-9_.]{1,128}$/.test(id) ||
     !path ||
     !path.startsWith('/') ||
     path.length > 4096
@@ -166,6 +167,7 @@ async function execute(
         signal: controller.signal,
         headers: {
           Accept: 'application/vnd.github+json',
+          'User-Agent': 'ctr-app-deliveries',
           Authorization: `Bearer ${jwt}`,
           'X-GitHub-Api-Version': '2026-03-10',
         },
