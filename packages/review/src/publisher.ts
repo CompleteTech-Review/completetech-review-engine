@@ -252,14 +252,14 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
     result.policy.layers
       .map(
         (layer) =>
-          `${layer.scope}@${sanitizePublishedText(layer.version, { maxLength: 50, singleLine: true })}`,
+          `${layer.scope}@\u200B${sanitizePublishedText(layer.version, { maxLength: 50, singleLine: true })}`,
       )
       .join(' → ') || 'default';
   const lines = [
     `## CompleteTech Review — mock run`,
     '',
     `Reviewed \`${result.headSha}\` in ${repository}#${result.pullRequestNumber}.`,
-    `Run: \`${result.runId}\` · agent \`${agent}\``,
+    `Run: \`${result.runId}\` · agent ${agent}`,
     `Policy: ${policy}`,
     '',
     `**Workflow state: ${result.workflowState.state}.**`,

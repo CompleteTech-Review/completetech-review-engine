@@ -137,8 +137,8 @@ class MaliciousGateway extends MockModelGateway {
           id: 'malicious',
           fingerprint: 'malicious',
           agentId: MOCK_AGENT.key,
-          title: '<img src=x onerror=alert(1)> @octocat',
-          body: `[click](https://evil.example) ghp_${'a'.repeat(36)} password=hunter2 | pipe`,
+          title: '<img src=x onerror=alert(1)> @octocat 1https://evil.example/title\nsecond line',
+          body: `[click](https://evil.example) _www.evil.example/body ghp_${'a'.repeat(36)} password=hunter2 | pipe`,
           severity: 'blocker' as const,
           evidenceLevel: 'static_tool' as const,
           confidence: 0.99,
@@ -596,7 +596,7 @@ describe('publisher dry run', () => {
       input({
         repository: 'evil/<img>@octocat',
         files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
-        policyLayers: [{ scope: 'request', version: '<script>', values: {} }],
+        policyLayers: [{ scope: 'request', version: '1https://evil.example/version', values: {} }],
       }),
       new MaliciousGateway(),
     );
@@ -609,15 +609,248 @@ describe('publisher dry run', () => {
     expect(publishedText).not.toContain('<img');
     expect(publishedText).not.toContain('<script>');
     expect(publishedText).not.toContain('https://evil.example');
+    expect(publishedText).not.toContain('www.evil.example');
+    expect(payload.check.output.text).toBe(payload.review.body);
+    expect(payload.review.body).toMatch(/^\| blocker \| static_tool \| [^\n]*second line \|$/m);
     expect(publishedText).not.toContain('ghp_');
     expect(publishedText).not.toContain('hunter2');
     expect(publishedText).not.toContain('@octocat');
-    expect(publishedText).toContain('&lt;img');
+    expect(publishedText).not.toContain('&lt;img');
     expect(publishedText).toContain('REDACTED');
     expect(publishedText).toContain('\\| pipe');
     expect(payload.review.comments[0]?.path).toBe('src/<script>.ts');
-    expect(payload.review.body).toContain('src/&lt;script&gt;.ts');
+    expect(payload.review.body).toContain('src/\\[html removed\\].ts');
     expect(payload.review.body).not.toContain('`src/');
+  });
+
+  it('protects composed text after decoding and preserves agent display', async () => {
+    const base = await runMockReview(
+      input({ policyLayers: [{ scope: 'request', version: 'evil.example', values: {} }] }),
+      new MaliciousGateway(),
+    );
+    const result = {
+      ...base,
+      execution: { ...base.execution, agent: { ...base.execution.agent, key: 'agent_name' } },
+      findings: base.findings.map((finding) => ({
+        ...finding,
+        title: 'c742728 www.(evil.example',
+        body: 'pass&#x200b;word=hunter2 x@_evil.example `for (i=0;i<n;i++)`',
+      })),
+    };
+    const payload = renderDryRunPayload(result);
+    const text = [
+      payload.review.body,
+      ...payload.review.comments.map((comment) => comment.body),
+    ].join('\n');
+    expect(text).not.toContain('hunter2');
+    expect(text).not.toContain('www.(evil.example');
+    expect(text).not.toContain('x@_evil.example');
+    expect(text).not.toContain('c742728');
+    expect(text).toContain('request@\u200Bevil.example');
+    expect(text).toContain('i&lt;n');
+    expect(payload.review.body).toContain('agent agent\\_name');
+    expect(payload.review.body).not.toContain('agent `agent');
+    expect(payload.check.output.text).toBe(payload.review.body);
+  });
+
+  it('marks deep omission and neutralizes math and links on composed surfaces', async () => {
+    for (const maxInlineComments of [0, 1]) {
+      const base = await runMockReview(
+        input({
+          policyLayers: [{ scope: 'request', version: 'x@_a.b', values: { maxInlineComments } }],
+        }),
+        new MaliciousGateway(),
+      );
+      const result = {
+        ...base,
+        findings: base.findings.map((finding) => ({
+          ...finding,
+          title: '> '.repeat(40) + 'Important',
+          body: 'See[guide](confidentialroute) x@_a.1b $$\\href{//evil.example}{x}$$',
+        })),
+      };
+      const payload = renderDryRunPayload(result);
+      const text = [
+        payload.review.body,
+        ...payload.review.comments.map((comment) => comment.body),
+      ].join('\n');
+      expect(payload.review.body).toContain('content omitted');
+      expect(text).toContain('link removed');
+      expect(text).not.toContain('_a.b');
+      expect(text).not.toContain('_a.1b');
+      expect(text).not.toContain('$');
+      expect(payload.check.output.text).toBe(payload.review.body);
+      if (maxInlineComments > 0) {
+        expect(text).not.toContain('confidentialroute');
+        expect(text).toContain('＄＄');
+        expect(text).not.toContain('evil.example');
+      }
+    }
+  });
+
+  it('removes multiline HTML and neutralizes punctuation-led email in composed text', async () => {
+    for (const maxInlineComments of [0, 1]) {
+      const base = await runMockReview(
+        input({
+          policyLayers: [{ scope: 'request', version: 'x@.b', values: { maxInlineComments } }],
+        }),
+        new MaliciousGateway(),
+      );
+      const result = {
+        ...base,
+        findings: base.findings.map((finding) => ({
+          ...finding,
+          title: '<iframe\nsrc="//evil.example/path">\nExplanation x@-1.b\n</iframe>',
+          body: '<div\nclass="safe">\nBody explanation x@-.b\n</div>',
+          file: 'src/<img\nsrc="//evil.example/path">.ts',
+        })),
+      };
+      const payload = renderDryRunPayload(result);
+      const text = [
+        payload.review.body,
+        ...payload.review.comments.map((comment) => comment.body),
+      ].join('\n');
+      expect(text).not.toContain('evil.example');
+      expect(text).not.toMatch(/@[-.]/);
+      expect(text).toContain('html removed');
+      expect(text).toContain('Explanation');
+      expect(payload.check.output.text).toBe(payload.review.body);
+      if (maxInlineComments) {
+        expect(payload.review.comments[0]?.path).toBe('src/<img\nsrc="//evil.example/path">.ts');
+        expect(text).toContain('Body explanation');
+      }
+    }
+  });
+
+  it('removes special and unfinished HTML from composed findings', async () => {
+    for (const maxInlineComments of [0, 1]) {
+      const base = await runMockReview(
+        input({
+          policyLayers: [{ scope: 'request', version: 'v1', values: { maxInlineComments } }],
+        }),
+        new MaliciousGateway(),
+      );
+      for (const markup of [
+        '<div title="a > b" src="//evil.example">\nEvidence\n</div>',
+        '<div data-x=it\'s>\nEvidence\n<img src="//evil.example">\n</div>',
+        '<div title=\'unfinished>\nEvidence\n<iframe src="//evil.example"></iframe>\n</div>',
+        '<!-- comment -->\nEvidence\n</div>',
+        '<!-->important evidence',
+        '<!--->important evidence',
+        '<?pi href="//evil.example"?>\nEvidence',
+        '<!DOCTYPE html SYSTEM "//evil.example">\nEvidence',
+        '<![CDATA[//evil.example]]>\nEvidence',
+        '<div>\n<img\nsrc="//evil.example',
+      ]) {
+        const payload = renderDryRunPayload({
+          ...base,
+          findings: base.findings.map((finding) => ({ ...finding, title: markup, body: markup })),
+        });
+        const text = [payload.review.body, ...payload.review.comments.map((c) => c.body)].join(
+          '\n',
+        );
+        expect(text).not.toContain('evil.example');
+        expect(text).toContain('html removed');
+        if (markup.includes('Evidence')) expect(text).toContain('Evidence');
+        if (markup.includes('important evidence')) expect(text).toContain('important evidence');
+        expect(payload.check.output.text).toBe(payload.review.body);
+      }
+    }
+  });
+
+  it('removes unfinished constructs from inline and file display while keeping routing exact', async () => {
+    const forms = [
+      'Path <img\nsrc="//evil.example/image"',
+      'Path <iframe src="//evil.example/frame"',
+      'Path <?pi href="//evil.example/pi"',
+      'Path <![CDATA[//evil.example/data',
+      'The file starts with <?php. Final evidence follows.',
+      "<div>\n<img alt='>' src=\"//evil.example/open\" title='unfinished\n</div>",
+      'Path <IMG\nSRC="//evil.example/upper"',
+      'Path <IfRaMe title="*description*"\nSrC="//evil.example/mixed"',
+      'Path <img alt="**description**"\nsrc="//evil.example/strong"',
+      'Path <video src="//evil.example/video"',
+      'Path <embed src="//evil.example/embed"',
+      'Path <a href="//evil.example/link"',
+      'Path <!DOCTYPE html SYSTEM "//evil.example/doctype"',
+      'Replace <img with an Image. Important evidence follows.',
+      'The <iframe element is unsandboxed. More evidence follows.',
+    ];
+    for (const maxInlineComments of [0, 10]) {
+      const base = await runMockReview(
+        input({
+          policyLayers: [{ scope: 'request', version: 'v1', values: { maxInlineComments } }],
+        }),
+        new MaliciousGateway(),
+      );
+      const findings = Array.from({ length: 15 }, (_, i) => {
+        const form = forms[i % forms.length]!;
+        return {
+          ...base.findings[0]!,
+          id: `synthetic-${i}`,
+          title: form,
+          body: form,
+          file: `src/${form}.ts`,
+        };
+      });
+      const payload = renderDryRunPayload({ ...base, findings });
+      const text = [payload.review.body, ...payload.review.comments.map((c) => c.body)].join('\n');
+      expect(text).not.toContain('evil.example');
+      expect(text).toContain('Path');
+      expect(text).toContain('src/');
+      expect(text).toContain('html removed');
+      expect(text).toContain('Important evidence follows.');
+      expect(text).toContain('More evidence follows.');
+      expect(text).toContain('Final evidence follows.');
+      expect(payload.summary.findings).toEqual({
+        total: 15,
+        inline: maxInlineComments,
+        summaryOnly: 15 - maxInlineComments,
+      });
+      expect(payload.review.comments).toHaveLength(maxInlineComments);
+      for (const comment of payload.review.comments) {
+        expect(findings.some((finding) => finding.file === comment.path)).toBe(true);
+      }
+      expect(payload.review.commit_id).toBe(headSha);
+      expect(payload.check.head_sha).toBe(headSha);
+      expect(payload.check.output.text).toBe(payload.review.body);
+    }
+  });
+
+  it('keeps depth-19 evidence without claiming omission', async () => {
+    const base = await runMockReview(input(), new MaliciousGateway());
+    const result = {
+      ...base,
+      findings: base.findings.map((finding) => ({
+        ...finding,
+        title: '> '.repeat(19) + '# heading',
+        body: '> '.repeat(19) + '*kept nineteen*',
+      })),
+    };
+    const payload = renderDryRunPayload(result);
+    expect(payload.review.body).not.toContain('content omitted');
+    expect(payload.review.body).toContain('heading');
+    expect(payload.review.comments[0]?.body).toContain('kept nineteen');
+  });
+
+  it('removes untrusted markup from summary-only output', async () => {
+    const result = await runMockReview(
+      input({
+        policyLayers: [
+          {
+            scope: 'request',
+            version: '_www.evil.example/policy',
+            values: { maxInlineComments: 0 },
+          },
+        ],
+      }),
+      new MaliciousGateway(),
+    );
+    const payload = renderDryRunPayload(result);
+    expect(payload.review.comments).toEqual([]);
+    expect(payload.review.body).not.toMatch(/evil\.example|&lt;img|<img/);
+    expect(payload.check.output.text).toBe(payload.review.body);
+    expect(payload.review.body).toMatch(/^\| blocker \| static_tool \| [^\n]*second line \|$/m);
   });
 
   it('fails closed when the composed review body exceeds the publication bound', async () => {
