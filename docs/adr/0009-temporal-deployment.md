@@ -169,7 +169,7 @@ it as a library with no separate orchestration server. Every server connects to 
 same PostgreSQL system database, which stores checkpoints. Recovery restarts
 interrupted workflows and skips completed steps. That requires deterministic workflow
 functions, with database, network, randomness and clock access inside steps, and
-idempotent steps. The library runs without Conductor, which the vendor describes as an optional control plane for the open-source library.
+idempotent steps. The library runs without Conductor: the vendor states that there is no separate orchestration server and no infrastructure required besides Postgres, and that an application keeps operating normally if its Conductor connection is interrupted.
 The vendor's capacity estimate is about 1,000 workflow or step operations per second
 per PostgreSQL vCPU, and it is an estimate.
 
