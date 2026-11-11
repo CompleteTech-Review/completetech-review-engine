@@ -17,14 +17,14 @@ async function acquire(pool: Pool): Promise<PoolClient> {
   }
   let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const pending = pool.connect().then((client) => {
-    if (expired) {
-      client.release(true);
-      throw new Error('Security audit unavailable');
-    }
-    return client;
-  });
   try {
+    const pending = pool.connect().then((client) => {
+      if (expired) {
+        client.release(true);
+        throw new Error('Security audit unavailable');
+      }
+      return client;
+    });
     return await Promise.race([
       pending,
       new Promise<never>((_, reject) => {

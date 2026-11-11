@@ -556,3 +556,22 @@ it('bounds the documented operation count on success and failed commit', async (
     }
   }
 });
+
+it('sanitizes a synchronous connection failure', async () => {
+  const fake = {
+    options: { connectionTimeoutMillis: 2000 },
+    connect: () => {
+      throw Object.assign(new Error('private connection data'), { detail: 'private detail' });
+    },
+  } as unknown as Pool;
+  let caught: unknown;
+  try {
+    await writeUnknownTenantDenial(fake, event());
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(Error);
+  expect((caught as Error).message).toBe('Security audit unavailable');
+  expect(Object.keys(caught as Error)).toEqual([]);
+  expect((caught as Error).cause).toBeUndefined();
+});
