@@ -12,7 +12,7 @@ vi.mock('node:crypto', async (importOriginal) => {
     ...actual,
     createPrivateKey: (...args: Parameters<typeof actual.createPrivateKey>) => {
       const key = actual.createPrivateKey(...args);
-      Object.defineProperty(key, 'asymmetricKeyDetails', { value: { modulusLength: 1024 } });
+      Object.defineProperty(key, 'asymmetricKeyDetails', { value: { modulusLength: 2047 } });
       return key;
     },
   };
