@@ -244,6 +244,13 @@ describe('webhook request bounds on real sockets', () => {
       },
     });
     const server = Fastify({ logger: { level: 'warn', stream }, trustProxy: true });
+    const boundedRecords = (): Record<string, unknown>[] =>
+      logs
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map((line: string) => JSON.parse(line) as Record<string, unknown>)
+        .filter((record) => record.msg === 'webhook request bounded');
     const { port } = await start(400, undefined, undefined, server);
     const first = await open(
       port,
@@ -254,26 +261,30 @@ describe('webhook request bounds on real sockets', () => {
     first.write('b\r\nbody-marker\r\n');
     const peer = await open(port, 'review', '127.0.0.1');
     expect(await read(peer)).toContain('webhook_overloaded');
+    expect(boundedRecords().map((record) => record.reason)).toEqual(['peer']);
     const second = await open(port, 'planner', '127.0.0.2');
     const secondClosed = read(second);
     const full = await open(port, 'review', '127.0.0.3');
     expect(await read(full)).toContain('webhook_overloaded');
+    expect(boundedRecords().map((record) => record.reason)).toEqual(['peer', 'capacity']);
     await Promise.all([read(first), secondClosed]);
+    expect(boundedRecords().map((record) => record.reason)).toEqual([
+      'peer',
+      'capacity',
+      'deadline',
+      'deadline',
+    ]);
     const shutdown = await open(port, 'review');
     await new Promise((resolve) => setTimeout(resolve, 50));
     const closed = read(shutdown);
     await server.close();
     await closed;
-    const records = logs
-      .trim()
-      .split('\n')
-      .map((line: string) => JSON.parse(line) as Record<string, unknown>);
-    const bounded = records.filter((record) => record.msg === 'webhook request bounded');
-    expect(bounded.map((record) => record.reason).sort()).toEqual([
+    const bounded = boundedRecords();
+    expect(bounded.map((record) => record.reason)).toEqual([
+      'peer',
       'capacity',
       'deadline',
       'deadline',
-      'peer',
       'shutdown',
     ]);
     const diagnostic = JSON.stringify(bounded);
