@@ -20,8 +20,9 @@ vendor selections that change cost and operations, so they require an ADR
 
 On 2026-11-11 the owner selected option A from the prepared options brief, "AWS +
 Terraform + Temporal Cloud", and approved proceeding with the design. The owner's
-reply is recorded in the #268 and #437 issue comments dated 2026-11-11. This ADR records the hosting and infrastructure-as-code part of that
-selection. The Temporal part is recorded in [0009](0009-temporal-deployment.md).
+reply is recorded in the #268 and #437 issue comments dated 2026-11-11. This ADR
+records the hosting and infrastructure-as-code part of that selection. The Temporal
+part is recorded in [0009](0009-temporal-deployment.md).
 
 The owner did not supply a region, a numeric spending ceiling, a workload or
 availability target, or a named operations owner. Those values stay open and are
@@ -44,11 +45,24 @@ rely on their content.
 
 ## Options considered
 
-| Option                                                                                                                                                  | Benefits                                                                                                                                                                   | Costs and risks                                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A. AWS + Terraform, ECS on Fargate, RDS for PostgreSQL, SQS, S3, Secrets Manager, plus a separate EC2 `.metal` sandbox pool** (selected by the owner) | Managed queue, storage, secrets and database; Fargate tasks each have their own isolation boundary and do not share the kernel; EC2 exposes KVM on `.metal` instance types | Account quotas, regional availability and bare-metal capacity are unverified for this account; the team operates the sandbox hosts, including patching and incident response; cost is unquantified |
-| B. Other public clouds or IaC tools                                                                                                                     | Could fit a different existing relationship or pricing                                                                                                                     | Not evaluated in the prepared brief; this ADR makes no comparative claim about them                                                                                                                |
-| C. Run customer code on Fargate instead of a separate host pool                                                                                         | Fewer compute types to operate                                                                                                                                             | The Fargate documentation reviewed describes AWS-managed platform revisions and does not describe host-level KVM access; Firecracker needs `/dev/kvm`, which this design gets from `.metal`        |
+| Option                                                                                                                                                  | Benefits                                                                                                                                                                                                    | Costs and risks                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. AWS + Terraform, ECS on Fargate, RDS for PostgreSQL, SQS, S3, Secrets Manager, plus a separate EC2 `.metal` sandbox pool** (selected by the owner) | Managed queue, storage, secrets and database; Fargate tasks each have their own isolation boundary and do not share the kernel; EC2 exposes KVM on `.metal` instance types (see the sandbox host rationale) | Account quotas, regional availability and bare-metal capacity are unverified for this account; the team operates the sandbox hosts, including patching and incident response; cost is unquantified |
+| B. Other public clouds or IaC tools                                                                                                                     | Could fit a different existing relationship or pricing                                                                                                                                                      | Not evaluated in the prepared brief; this ADR makes no comparative claim about them                                                                                                                |
+| C. Run customer code on Fargate instead of a separate host pool                                                                                         | Fewer compute types to operate                                                                                                                                                                              | The Fargate documentation reviewed describes AWS-managed platform revisions and does not describe host-level KVM access; Firecracker needs `/dev/kvm`, which this design gets from `.metal`        |
+
+### Sandbox host rationale
+
+The sandbox pool uses `.metal` instances deliberately. AWS recommends bare metal for
+hardware virtualization that is performance-sensitive or latency-sensitive. The
+Firecracker documentation says KVM on EC2 is available only on `.metal` instance
+types, and states one exception: a Nitro Sandbox, which the AWS Nitro System isolates,
+which needs no `/dev/kvm`, and which runs on virtualized instance types that support
+AWS Nitro Enclaves. This design does not use Nitro Sandboxes. Nested virtualization
+with KVM on the listed virtual instance families is also not selected. AWS lists
+development tools as its example use cases for nested virtualization. Neither variant
+has been evaluated for untrusted workloads here. Both are deferred to
+`CTR-E02-F03-T04`.
 
 ## Decision
 
@@ -72,11 +86,19 @@ Rules:
    written to configuration. Before the first `apply`, the state-handling controls
    for sensitive values must be checked against the current Terraform state
    documentation, which this ADR did not verify.
-3. **Secrets.** Secrets live in AWS Secrets Manager and are referenced by name.
-   Tasks retrieve them at runtime with a scoped IAM role, or a sidecar writes them to
-   a task-scoped volume. Plain environment variables are avoided where possible,
-   because the ECS guidance notes a leak risk. A changed secret takes effect only
-   when a new task or deployment starts.
+3. **Secrets.** Secrets live in AWS Secrets Manager and are referenced by name. Each
+   secret uses one of three delivery mechanisms, and its rotation procedure must say
+   which one:
+   - **(a) Task-definition injection** (the `secrets` parameter): the value is exposed
+     as an environment variable, which the ECS guidance warns carries a leak risk. The
+     design avoids it where possible. A changed value reaches the container only after
+     a new task starts or the service is force-redeployed.
+   - **(b) Start-time sidecar:** a sidecar writes the value to a task-scoped volume
+     before the application container starts, so the value is read at task start.
+     Fargate encrypts volume storage with a service-managed key.
+   - **(c) SDK retrieval with the task role:** the application calls Secrets Manager
+     itself. The application owns its refresh and caching policy, and a change is not
+     bound to a task restart.
 4. **Ingress queue.** Webhook ingress uses an SQS standard queue and a standard
    dead-letter queue, separate from Temporal task queues. Consumers are idempotent,
    because standard queues deliver at least once, may duplicate, and may reorder.
@@ -91,9 +113,12 @@ Rules:
    per single-tenant workload. No application secret enters a guest, and guest
    network egress is restricted. Patching, bounded resources and escape testing must
    be in place before any untrusted code runs.
-7. **Database.** RDS for PostgreSQL holds application data. The requirements of
-   [0007](0007-row-level-security.md), including separate roles and transaction-mode
-   pooling, apply to every deployment of this database.
+7. **Database.** RDS for PostgreSQL is the chosen database service for application
+   data. [0007](0007-row-level-security.md) is Proposed and does not bind this
+   deployment. Its requirements apply only if the owner accepts it (#925). If accepted,
+   its pooling rule applies: "Pooling must be transaction-mode; a session-mode pool
+   must `DISCARD ALL` before reuse." Its role and row-level-security requirements are
+   not decided here.
 
 ## Consequences
 
@@ -109,7 +134,7 @@ Rules:
   - `CTR-E04-F01-T04`: SQS standard queue and dead-letter queue, with idempotent consumers.
   - Choose the container image registry for ECS (Amazon ECR or the existing GHCR images in [container images](../operations/container-images.md)).
   - [0002](0002-managed-inference-providers.md) is still Proposed and assumes Amazon Bedrock for the open-weights path. Reconcile it when 0002 is decided.
-  - The decision register still reads "0001–0006 proposed" ([03-register](../governance/03-register.md)); the owner should update it.
+  - [0007](0007-row-level-security.md) is still Proposed (#925). If the owner accepts it, confirm the RDS deployment meets its role and pooling rules.
 - **Reversibility:** Terraform makes the infrastructure easier to rebuild, but it does
   not move data or sandbox trust. Changing cloud after data exists is a migration.
   Changing this decision requires a superseding ADR.
@@ -147,11 +172,16 @@ Primary sources, all read on 2026-11-11:
 - S3 Block Public Access: <https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html>.
   The four settings, and the recommendation to enable all four.
 - Firecracker getting started: <https://github.com/firecracker-microvm/firecracker/blob/main/docs/getting-started.md>.
-  Requires `/dev/kvm`; EC2 supports KVM only on `.metal` instance types; production runs under the jailer.
+  Requires `/dev/kvm`. EC2 supports KVM only on `.metal` instance types, with a stated
+  exception: a Nitro Sandbox needs no `/dev/kvm` and is isolated by the Nitro System.
+  Production runs under the jailer.
 - Firecracker production host setup: <https://github.com/firecracker-microvm/firecracker/blob/main/docs/prod-host-setup.md>.
   Jailer cgroups and namespaces, the most restrictive seccomp filter, one process per single-tenant workload.
 - EC2 nested virtualization: <https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html>.
-  Nested virtualization runs on non-bare-metal instances; AWS suggests bare metal for performance-sensitive hardware virtualization.
+  Nested virtualization runs on virtual, non-bare-metal instances. KVM and Hyper-V are
+  the supported L1 hypervisors, on listed families such as M7i/M8i, C7i/C8i, R7i/R8i,
+  X8i and I7i/I7ie. AWS recommends bare metal for performance-sensitive or
+  latency-sensitive hardware virtualization.
 
 **Not verified here:** the spec text (§30.2, §32); account quotas and Region
 availability; bare-metal capacity; prices; compliance attestations; Terraform licence

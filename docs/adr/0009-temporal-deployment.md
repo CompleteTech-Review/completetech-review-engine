@@ -18,8 +18,9 @@ production design.
 
 On 2026-11-11 the owner selected option A from the prepared options brief, "AWS +
 Terraform + Temporal Cloud", and approved proceeding with the design. The owner's
-reply is recorded in the #437 issue comment dated 2026-11-11. This ADR records the Temporal part of that selection. The hosting part is
-in [0008](0008-hosting-platform-and-iac.md).
+reply is recorded in the #437 issue comment dated 2026-11-11. This ADR records the
+Temporal part of that selection. The hosting part is in
+[0008](0008-hosting-platform-and-iac.md).
 
 Temporal Cloud namespace regions, data-processing terms and the workload estimate
 were not supplied. They stay open under [Deployment prerequisites](#deployment-prerequisites).
@@ -36,11 +37,11 @@ were not supplied. They stay open under [Deployment prerequisites](#deployment-p
 
 ## Options considered
 
-| Option                                                                                                      | Benefits                                                                                                                                           | Costs and risks                                                                                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A. Temporal Cloud, one namespace per agreed environment; workers on ECS Fargate** (selected by the owner) | The vendor operates the Temporal service; the team keeps the existing Temporal SDK; vendor documents a 99.99% per-namespace availability objective | Vendor contract and data-processing review; consumption-based cost that needs a quote; data location and support access need written confirmation                                               |
-| B. Self-hosted Temporal Server on ECS, with RDS PostgreSQL persistence                                      | Direct control; one infrastructure boundary                                                                                                        | The team owns upgrades, schema migrations, backups, restore drills, visibility, security and monitoring; AWS compute and database costs replace Temporal Cloud charges, with no presumed saving |
-| C. DBOS TypeScript (PostgreSQL-backed library), as a contingency candidate only                             | No separate orchestration server; PostgreSQL is the only infrastructure                                                                            | Not a drop-in replacement; workflow semantics, recovery and tooling differ; existing histories do not migrate; licence not evaluated here                                                       |
+| Option                                                                                                      | Benefits                                                                                                                                           | Costs and risks                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Temporal Cloud, one namespace per agreed environment; workers on ECS Fargate** (selected by the owner) | The vendor operates the Temporal service; the team keeps the existing Temporal SDK; vendor documents a 99.99% per-namespace availability objective | Vendor contract and data-processing review; consumption-based cost that needs a quote; data location and support access need written confirmation                                                                   |
+| B. Self-hosted Temporal Server on ECS, with RDS PostgreSQL persistence                                      | Direct control; one infrastructure boundary                                                                                                        | The team owns upgrades, schema migrations, backups, restore drills, visibility, security and monitoring; AWS compute and database costs replace Temporal Cloud charges, with no presumed saving                     |
+| C. DBOS TypeScript (PostgreSQL-backed library), as a contingency candidate only                             | No separate orchestration server; PostgreSQL is the only infrastructure                                                                            | Not a drop-in replacement; workflow semantics, recovery and tooling differ; existing histories do not migrate; production recovery needs Conductor (recommended) or manual coordination; licence not evaluated here |
 
 ## Decision
 
@@ -61,9 +62,12 @@ Rules:
 2. **Environments.** Development, staging and production each have their own
    namespace. Development never uses a production namespace.
 3. **Worker credentials.** Namespace credentials are stored as Secrets Manager
-   references, as set in [0008](0008-hosting-platform-and-iac.md). The authentication
-   method (certificate or API key) is confirmed against current Temporal Cloud
-   documentation before the first worker connects.
+   references and delivered by one of the mechanisms in
+   [0008](0008-hosting-platform-and-iac.md) rule 3. The rotation procedure must say
+   which mechanism is used. This ADR does not choose the authentication method.
+   Temporal Cloud documents two: API keys, which are bearer tokens and which the vendor
+   recommends for most cases, and mTLS client certificates issued by the team's CA. The
+   choice, and how any rotation overlaps, is recorded before the first worker connects.
 4. **Payload encryption.** The team decides whether to encrypt workflow payloads
    with its own key before any customer data enters a workflow. The options are the
    Data Converter running on workers, or Temporal Proxy with the team's KMS.
@@ -96,7 +100,7 @@ Rules:
   are not yet in writing. The team depends on an external service contract.
 - **Follow-ups:**
   - `CTR-E13-F01-T02`: namespace layout and worker topology (orchestrator, agents, publisher queues), using the region once set.
-  - `CTR-E13-F01-T03`: the Postgres-backed fallback spike. Its result is the input to any amending ADR for option C.
+  - `CTR-E13-F01-T03`: the Postgres-backed fallback spike. Its result is the input to any amending ADR for option C. It must evaluate Conductor (recommended for production; outbound websocket; cross-executor recovery and high availability) against manual coordination, along with semantics, licence and cutover.
   - Obtain a written answer from Temporal on whether support staff can view customer workflow data, and where backups and metadata are stored.
   - Get a quote for the expected workload and record it here.
   - Review the vendor data-processing terms for the selected jurisdiction.
@@ -142,8 +146,11 @@ Temporal Cloud states a **99.99%** service availability objective for every name
 whether or not High Availability is enabled. Namespaces with High Availability and
 automatic failover have a higher contractual SLA, and the vendor states RTO under 20
 minutes and RPO under 1 minute for them, for the outage types their replication
-covers. The SLA percentages are on the vendor's SLA page, which was not read for this
-ADR. The owner's availability target is not set.
+covers. The same SLO page sets a 99.5% target for Visibility read requests over a rolling
+30-day window. The vendor calls it a service level objective rather than a contractual
+commitment, and Visibility API requests are not covered by the SLA. The SLA percentages
+are on the vendor's SLA page, which was not read for this ADR. The owner's availability
+target is not set.
 
 ### Self-hosted operating load (for option B)
 
@@ -162,9 +169,17 @@ it as a library with no separate orchestration server. Every server connects to 
 same PostgreSQL system database, which stores checkpoints. Recovery restarts
 interrupted workflows and skips completed steps. That requires deterministic workflow
 functions, with database, network, randomness and clock access inside steps, and
-idempotent steps. The optional Conductor control plane is not in the execution path.
+idempotent steps. The library runs without Conductor, which the vendor describes as an optional control plane for the open-source library.
 The vendor's capacity estimate is about 1,000 workflow or step operations per second
 per PostgreSQL vCPU, and it is an estimate.
+
+The vendor strongly recommends connecting production applications to Conductor, which
+is a vendor control plane. Each application server opens an outbound secure websocket
+connection to Conductor. Conductor detects interrupted durable workflows and recovers
+them on another healthy executor. The vendor states that coordination is required in a
+distributed deployment, either automatically through Conductor or manually. Without
+Conductor, that coordination is manual. A production use of option C therefore needs
+either Conductor or a written manual recovery procedure, and the spike must evaluate both.
 
 Caveats: this is a contingency candidate, not a drop-in Temporal failover. Existing
 histories and running workflows do not migrate. Semantics, versioning, tooling and
@@ -174,14 +189,14 @@ licence all need evaluation in the spike before any amending ADR.
 
 These are not set. Each blocks deployment, not the choice above.
 
-| Parameter                                                                                             | Status                             |
-| ----------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Namespace region for each environment, and written residency answers                                  | Not set; owner input required      |
-| Written answer on support access to customer workflow data                                            | Not obtained                       |
-| Data-processing terms and contract for Temporal Cloud                                                 | Not reviewed                       |
-| Workload estimate and quote, against the spending ceiling in [0008](0008-hosting-platform-and-iac.md) | Not set; owner input required      |
-| Worker authentication method                                                                          | Not confirmed against current docs |
-| Payload encryption decision                                                                           | Not decided                        |
+| Parameter                                                                                             | Status                                       |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Namespace region for each environment, and written residency answers                                  | Not set; owner input required                |
+| Written answer on support access to customer workflow data                                            | Not obtained                                 |
+| Data-processing terms and contract for Temporal Cloud                                                 | Not reviewed                                 |
+| Workload estimate and quote, against the spending ceiling in [0008](0008-hosting-platform-and-iac.md) | Not set; owner input required                |
+| Worker authentication method                                                                          | Not chosen; API key or mTLS, both documented |
+| Payload encryption decision                                                                           | Not decided                                  |
 
 ## Evidence
 
@@ -194,10 +209,10 @@ Primary sources, all read on 2026-11-11:
   GCP region lists, the replication options, and the provisioning restrictions at
   the time of reading.
 - Temporal Cloud security: <https://docs.temporal.io/evaluate/cloud/security>. TLS, AES-256-GCM,
-  payload encryption options, the compliance statements and the support-access
+  payload encryption options, authentication methods (API keys and mTLS), the compliance statements and the support-access
   statements.
 - Temporal Cloud SLO: <https://docs.temporal.io/cloud/slo>. The 99.99% per-namespace objective,
-  and the High Availability RTO and RPO.
+  the High Availability RTO and RPO, and the 99.5% Visibility read objective outside the SLA.
 - Self-hosted Temporal guide: <https://docs.temporal.io/self-hosted-guide>. The operator
   responsibilities listed above.
 - Persistence: <https://docs.temporal.io/temporal-service/persistence>. Supported persistence
@@ -205,7 +220,7 @@ Primary sources, all read on 2026-11-11:
 - Advanced visibility: <https://docs.temporal.io/self-hosted-guide/visibility>. Supported
   visibility stores.
 - DBOS architecture: <https://docs.dbos.dev/architecture>. Library model, PostgreSQL system
-  database, determinism and idempotency requirements, Conductor.
+  database, determinism and idempotency requirements, and Conductor (production recommendation, recovery, outbound websocket, and the coordination statement).
 - Repository: [docker-compose.yml](../../docker-compose.yml) runs `temporalio/auto-setup:1.29.7`
   for local development.
 
