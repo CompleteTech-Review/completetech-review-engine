@@ -76,7 +76,11 @@ call and before the mock's `respond` hook. A rejected request fails with
   `invalid_request` before the schema is compiled, before a fixture is looked up and
   before a `respond` hook runs. The name is checked as written. It is not trimmed, and no
   pattern is applied. A whitespace-only name is therefore accepted. No whitespace policy
-  is defined yet.
+  is defined yet. The validator reads `structuredOutput` once. The name it checks is the
+  name the prompt identity and the responder use, so a getter that returns a different
+  value on a later read cannot change what was checked. This guarantee covers
+  `structuredOutput` only. Other request fields are still read where they are used, and
+  request objects are programmer input, as the port's error section notes.
 - `stream` rejects every request when the adapter does not advertise streaming. It also
   rejects a runtime `structuredOutput` field on every adapter. The stream request type
   has no such field, so a value that appears at runtime is a caller error and is never
@@ -159,6 +163,10 @@ tests and offline runs. The caller supplies a `respond(request)` function return
 fixture: a success with text, usage, optional finish reason and optional mid-stream
 failure, or an error with a provider-shaped `rawError` that goes through the same
 normalization. It makes no network calls and reads no credentials.
+
+`invoke` validates the request once and passes the responder a request whose
+`structuredOutput` is the validated name and compiled schema, not the caller's object. The
+responder therefore sees the name that was checked. Its other fields are the caller's.
 
 A malformed fixture is a bug in the test, not a provider failure, so it is never
 normalized into a `ProviderError`:
@@ -280,6 +288,13 @@ and it does not close #320.
   persisted registry. No vendor adapter exists yet. The port has no tool-call
   representation, so tool-call behaviour is not tested, and no test claims otherwise. The
   console and test-run output is not a registry record.
+- **How each source shows a rejection.** In `respond` mode a responder count of zero shows
+  the responder never ran. In `fixtures` mode there is no count. A `ProviderError` that is
+  not a `MissingPromptFixtureError` shows the name check answered before the lookup, since
+  a lookup would have missed and thrown the miss error. The core schema-probe test shows
+  the same ordering without a source. The identity check also rejects a missing,
+  non-string or null name on its own, so those fixtures-mode cases do not depend on the
+  core guard. Only the empty name and a null structured output do.
 - **Unchanged fixture identity.** The `ctr-prompt-fixture/v1` identity is unchanged. A valid
   name keeps its exact bytes in the key. The v1 digests pinned in
   `prompt-fixtures.test.ts` still hold, including one for a padded name with non-ASCII

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   PROVIDER_ERROR_KINDS,
   ProviderError,
+  checkProviderRequest,
   ProviderUsageSchema,
   normalizeProviderError,
   parseStructuredOutput,
@@ -150,6 +151,50 @@ describe('structured output name', () => {
     expect(error).toBeInstanceOf(ProviderError);
     expect((error as ProviderError).message).toBe('fixture call failed: invalid_request');
     expect(JSON.stringify(error)).not.toContain('SENTINEL-NAME-VALUE');
+  });
+
+  /** A request whose structured output getter returns the names in order, then the last one. */
+  function requestReadingNames(names: readonly unknown[]): {
+    request: ProviderRequest<unknown>;
+    reads: () => number;
+  } {
+    const schema = z.object({ ok: z.boolean() });
+    let reads = 0;
+    const shell = { ...base };
+    Object.defineProperty(shell, 'structuredOutput', {
+      enumerable: true,
+      get() {
+        const name = names[Math.min(reads, names.length - 1)];
+        reads += 1;
+        return { name, schema };
+      },
+    });
+    return { request: shell as ProviderRequest<unknown>, reads: () => reads };
+  }
+
+  it('reads the structured output once, so a later read cannot change what was checked', () => {
+    const { request, reads } = requestReadingNames(['verdict', '']);
+
+    expect(() => validateProviderRequest(PROVIDER, FULL, request, 'invoke')).not.toThrow();
+    expect(reads()).toBe(1);
+  });
+
+  it('rejects a structured output whose first read is empty, whatever later reads say', () => {
+    const { request, reads } = requestReadingNames(['', 'verdict']);
+
+    expect(thrownKind(() => validateProviderRequest(PROVIDER, FULL, request, 'invoke'))).toBe(
+      'invalid_request',
+    );
+    expect(reads()).toBe(1);
+  });
+
+  it('returns the name it checked, taken from that same single read', () => {
+    const { request, reads } = requestReadingNames(['verdict', '']);
+
+    const checked = checkProviderRequest(PROVIDER, FULL, request, 'invoke');
+
+    expect(checked?.name).toBe('verdict');
+    expect(reads()).toBe(1);
   });
 
   it.each([

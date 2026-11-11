@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { type ProviderRequest } from '@ctr/core';
-import { MissingPromptFixtureError } from '../src/index.js';
+import { MissingPromptFixtureError, MockProviderAdapter } from '../src/index.js';
 import {
   collectStream,
   offlineAdapter,
   registerOfflineContract,
+  requestReadingNames,
 } from './offline-adapter-contract.js';
 
 /**
@@ -46,22 +47,54 @@ describe('fixture mode: name bytes and lookup', () => {
       expect(error).toBeInstanceOf(MissingPromptFixtureError);
     }
   });
-});
 
-describe('respond mode: responder consultation', () => {
-  it('consults the responder exactly once per valid invocation', async () => {
-    const { adapter, responderCalls } = offlineAdapter('respond', {
+  it('answers a getter-backed request from the one name it validated', async () => {
+    const { adapter } = offlineAdapter('fixtures', {
       keyedRequest: structured('verdict'),
       fixture: FIXTURE,
     });
+    const { request, reads } = requestReadingNames(['verdict', '']);
+
+    await expect(adapter.invoke(request)).resolves.toMatchObject({
+      output: { decision: 'approve' },
+    });
+    expect(reads()).toBe(1);
+  });
+});
+
+describe('respond mode: responder consultation and the name it receives', () => {
+  it('consults the responder exactly once per valid invocation', async () => {
+    let calls = 0;
+    const adapter = new MockProviderAdapter({
+      respond: () => {
+        calls += 1;
+        return FIXTURE;
+      },
+    });
 
     await adapter.invoke(structured('verdict'));
-    expect(responderCalls()).toBe(1);
+    expect(calls).toBe(1);
 
     const { events } = await collectStream(
       adapter.stream({ model: 'review-small', messages: MESSAGES }),
     );
     expect(events.filter((event) => event.type === 'completed')).toHaveLength(1);
-    expect(responderCalls()).toBe(2);
+    expect(calls).toBe(2);
+  });
+
+  it('hands the responder the name that validation checked, not a later read of the caller object', async () => {
+    const seen: unknown[] = [];
+    const adapter = new MockProviderAdapter({
+      respond: (request) => {
+        seen.push(request.structuredOutput?.name);
+        return FIXTURE;
+      },
+    });
+    const { request, reads } = requestReadingNames(['verdict', '']);
+
+    await adapter.invoke(request);
+
+    expect(seen).toEqual(['verdict']);
+    expect(reads()).toBe(1);
   });
 });

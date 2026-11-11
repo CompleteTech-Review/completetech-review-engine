@@ -3,11 +3,13 @@ import { z } from 'zod';
 import {
   ProviderError,
   type ProviderCapabilities,
+  type ProviderErrorKind,
   type ProviderRequest,
   type ProviderStreamEvent,
 } from '@ctr/core';
 import {
   definePromptFixtures,
+  MissingPromptFixtureError,
   MockProviderAdapter,
   type MockProviderFixture,
 } from '../src/index.js';
@@ -17,8 +19,14 @@ import {
  *
  * `respond` is a caller function and `fixtures` is a prompt-keyed set. Each one gives one
  * answer to one request. This file states the port behaviour that must hold for either
- * source, and each test runs once per source. It proves the offline mock's contract only.
+ * source, and each case runs once per source. It proves the offline mock's contract only.
  * It is not evidence about any vendor adapter, a live provider or a persisted registry.
+ *
+ * What each source can show differs, and the assertions are chosen to match:
+ * - `respond`: the responder count shows whether the source was consulted at all.
+ * - `fixtures`: there is no count. A rejection that is a `ProviderError` and not a
+ *   `MissingPromptFixtureError` shows the name check answered before the lookup. A lookup
+ *   that ran would have missed, because the set holds only the valid name.
  */
 
 export type OfflineMode = 'respond' | 'fixtures';
@@ -33,8 +41,8 @@ export interface OfflineSetup {
 
 export interface OfflineAdapter {
   readonly adapter: MockProviderAdapter;
-  /** How many times the caller's responder ran. Always 0 in fixtures mode, which has none. */
-  readonly responderCalls: () => number;
+  /** Responder calls so far. Undefined in fixtures mode, where there is no responder. */
+  readonly responderCalls: (() => number) | undefined;
 }
 
 /** Build an offline adapter that answers `keyedRequest` with `fixture`, in the given mode. */
@@ -47,7 +55,10 @@ export function offlineAdapter(mode: OfflineMode, setup: OfflineSetup): OfflineA
     const fixtures = definePromptFixtures([
       { request: setup.keyedRequest, fixture: setup.fixture },
     ]);
-    return { adapter: new MockProviderAdapter({ ...options, fixtures }), responderCalls: () => 0 };
+    return {
+      adapter: new MockProviderAdapter({ ...options, fixtures }),
+      responderCalls: undefined,
+    };
   }
   let calls = 0;
   const respond = (): MockProviderFixture => {
@@ -58,6 +69,50 @@ export function offlineAdapter(mode: OfflineMode, setup: OfflineSetup): OfflineA
     adapter: new MockProviderAdapter({ ...options, respond }),
     responderCalls: () => calls,
   };
+}
+
+/** Assert the responder did not run. Only meaningful in respond mode, so it is skipped otherwise. */
+export function expectNoResponderCall(source: OfflineAdapter): void {
+  if (source.responderCalls !== undefined) expect(source.responderCalls()).toBe(0);
+}
+
+/**
+ * Assert a request was rejected before the source answered. The error is the kind given,
+ * it is a `ProviderError`, and it is not a `MissingPromptFixtureError`.
+ */
+export function expectRejectedBeforeSource(
+  source: OfflineAdapter,
+  error: unknown,
+  kind: ProviderErrorKind,
+): void {
+  expect(error).toBeInstanceOf(ProviderError);
+  expect(error).not.toBeInstanceOf(MissingPromptFixtureError);
+  expect((error as ProviderError).kind).toBe(kind);
+  expectNoResponderCall(source);
+}
+
+/**
+ * A request whose `structuredOutput` getter returns the given names in order, then repeats
+ * the last one. `reads()` counts getter calls. It models a caller object that changes
+ * between reads.
+ */
+export function requestReadingNames(
+  names: readonly unknown[],
+  options: { readonly base?: ProviderRequest<unknown>; readonly schema?: z.ZodType } = {},
+): { request: ProviderRequest<unknown>; reads: () => number } {
+  const base = options.base ?? PLAIN;
+  const schema = options.schema ?? DECISION;
+  let reads = 0;
+  const shell = { model: base.model, messages: base.messages };
+  Object.defineProperty(shell, 'structuredOutput', {
+    enumerable: true,
+    get() {
+      const name = names[Math.min(reads, names.length - 1)];
+      reads += 1;
+      return { name, schema };
+    },
+  });
+  return { request: shell as ProviderRequest<unknown>, reads: () => reads };
 }
 
 /**
@@ -101,17 +156,41 @@ export function registerOfflineContract(mode: OfflineMode): void {
     ['a null name', { name: null, schema: DECISION }],
     ['a null structured output', null],
   ])(`${label}: rejects %s before the source answers`, async (_case, structuredOutput) => {
-    const { adapter, responderCalls } = offlineAdapter(mode, {
+    const source = offlineAdapter(mode, {
       keyedRequest: STRUCTURED,
       fixture: { outcome: 'success', text: '{"decision":"approve"}', usage: USAGE },
     });
     const request = { ...PLAIN, structuredOutput } as unknown as ProviderRequest<unknown>;
 
-    const error = await adapter.invoke(request).catch((caught: unknown) => caught);
+    const error = await source.adapter.invoke(request).catch((caught: unknown) => caught);
 
-    expect(error).toBeInstanceOf(ProviderError);
-    expect((error as ProviderError).kind).toBe('invalid_request');
-    expect(responderCalls()).toBe(0);
+    expectRejectedBeforeSource(source, error, 'invalid_request');
+  });
+
+  it(`${label}: checks and uses one read of a structured output that changes between reads`, async () => {
+    const source = offlineAdapter(mode, {
+      keyedRequest: STRUCTURED,
+      fixture: { outcome: 'success', text: '{"decision":"approve"}', usage: USAGE },
+    });
+    const { request, reads } = requestReadingNames(['verdict', '']);
+
+    await expect(source.adapter.invoke(request)).resolves.toMatchObject({
+      output: { decision: 'approve' },
+    });
+    expect(reads()).toBe(1);
+  });
+
+  it(`${label}: rejects a structured output whose first read is empty, whatever later reads say`, async () => {
+    const source = offlineAdapter(mode, {
+      keyedRequest: STRUCTURED,
+      fixture: { outcome: 'success', text: '{"decision":"approve"}', usage: USAGE },
+    });
+    const { request, reads } = requestReadingNames(['', 'verdict']);
+
+    const error = await source.adapter.invoke(request).catch((caught: unknown) => caught);
+
+    expectRejectedBeforeSource(source, error, 'invalid_request');
+    expect(reads()).toBe(1);
   });
 
   it(`${label}: returns text, usage and finish reason for a plain invocation`, async () => {
@@ -166,30 +245,28 @@ export function registerOfflineContract(mode: OfflineMode): void {
   });
 
   it(`${label}: rejects structured output before any work when the adapter lacks it`, async () => {
-    const { adapter, responderCalls } = offlineAdapter(mode, {
+    const source = offlineAdapter(mode, {
       keyedRequest: STRUCTURED,
       fixture: { outcome: 'success', text: '{"decision":"approve"}', usage: USAGE },
       capabilities: { structuredOutput: false },
     });
 
-    const error = await adapter.invoke(STRUCTURED).catch((caught: unknown) => caught);
+    const error = await source.adapter.invoke(STRUCTURED).catch((caught: unknown) => caught);
 
-    expect((error as ProviderError).kind).toBe('invalid_request');
-    expect(responderCalls()).toBe(0);
+    expectRejectedBeforeSource(source, error, 'invalid_request');
   });
 
   it(`${label}: rejects a malformed request before the source answers`, async () => {
-    const { adapter, responderCalls } = offlineAdapter(mode, {
+    const source = offlineAdapter(mode, {
       keyedRequest: PLAIN,
       fixture: { outcome: 'success', text: 'ok', usage: USAGE },
     });
 
-    const error = await adapter
+    const error = await source.adapter
       .invoke({ ...PLAIN, messages: [] })
       .catch((caught: unknown) => caught);
 
-    expect((error as ProviderError).kind).toBe('invalid_request');
-    expect(responderCalls()).toBe(0);
+    expectRejectedBeforeSource(source, error, 'invalid_request');
   });
 
   it(`${label}: normalizes a provider failure and keeps raw text out of the error`, async () => {
@@ -211,19 +288,19 @@ export function registerOfflineContract(mode: OfflineMode): void {
   });
 
   it(`${label}: refuses an invocation whose signal is already aborted`, async () => {
-    const { adapter, responderCalls } = offlineAdapter(mode, {
+    const source = offlineAdapter(mode, {
       keyedRequest: PLAIN,
       fixture: { outcome: 'success', text: 'ok', usage: USAGE },
     });
     const controller = new AbortController();
     controller.abort();
 
-    const error = await adapter
+    const error = await source.adapter
       .invoke(PLAIN, { signal: controller.signal })
       .catch((caught: unknown) => caught);
 
     expect((error as ProviderError).kind).toBe('cancelled');
-    expect(responderCalls()).toBe(0);
+    expectNoResponderCall(source);
   });
 
   it(`${label}: streams ordered Unicode deltas, then completes exactly once`, async () => {
@@ -317,7 +394,7 @@ export function registerOfflineContract(mode: OfflineMode): void {
   });
 
   it(`${label}: refuses a stream whose signal is already aborted`, async () => {
-    const { adapter, responderCalls } = offlineAdapter(mode, {
+    const source = offlineAdapter(mode, {
       keyedRequest: PLAIN,
       fixture: { outcome: 'success', text: 'ok', usage: USAGE },
     });
@@ -325,38 +402,38 @@ export function registerOfflineContract(mode: OfflineMode): void {
     controller.abort();
 
     const { events, error } = await collectStream(
-      adapter.stream(PLAIN, { signal: controller.signal }),
+      source.adapter.stream(PLAIN, { signal: controller.signal }),
     );
 
     expect(events).toEqual([]);
     expect((error as ProviderError).kind).toBe('cancelled');
-    expect(responderCalls()).toBe(0);
+    expectNoResponderCall(source);
   });
 
   it(`${label}: rejects every stream when the adapter does not stream`, async () => {
-    const { adapter, responderCalls } = offlineAdapter(mode, {
+    const source = offlineAdapter(mode, {
       keyedRequest: PLAIN,
       fixture: { outcome: 'success', text: 'ok', usage: USAGE },
       capabilities: { streaming: false },
     });
 
-    const { events, error } = await collectStream(adapter.stream(PLAIN));
+    const { events, error } = await collectStream(source.adapter.stream(PLAIN));
 
     expect(events).toEqual([]);
     expect((error as ProviderError).kind).toBe('invalid_request');
-    expect(responderCalls()).toBe(0);
+    expectNoResponderCall(source);
   });
 
   it(`${label}: rejects a stream that carries structured output`, async () => {
-    const { adapter, responderCalls } = offlineAdapter(mode, {
+    const source = offlineAdapter(mode, {
       keyedRequest: STRUCTURED,
       fixture: { outcome: 'success', text: '{"decision":"approve"}', usage: USAGE },
     });
 
-    const { events, error } = await collectStream(adapter.stream(STRUCTURED));
+    const { events, error } = await collectStream(source.adapter.stream(STRUCTURED));
 
     expect(events).toEqual([]);
     expect((error as ProviderError).kind).toBe('invalid_request');
-    expect(responderCalls()).toBe(0);
+    expectNoResponderCall(source);
   });
 }

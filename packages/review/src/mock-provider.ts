@@ -1,8 +1,10 @@
 import {
   ProviderError,
+  checkProviderRequest,
   normalizeProviderError,
   parseStructuredOutput,
   validateProviderRequest,
+  type CheckedStructuredOutput,
   type ProviderAdapter,
   type ProviderCallOptions,
   type ProviderCapabilities,
@@ -103,17 +105,18 @@ export class MockProviderAdapter implements ProviderAdapter {
     options?: ProviderCallOptions,
   ): Promise<ProviderResponse<T>> {
     throwIfAborted(this.provider, options?.signal);
-    const schema = validateProviderRequest(this.provider, this.capabilities, request, 'invoke');
-    const fixture = this.resolve(request);
+    const checked = checkProviderRequest(this.provider, this.capabilities, request, 'invoke');
+    const sent = withCheckedOutput(request, checked);
+    const fixture = this.resolve(sent);
 
     const output =
-      schema === undefined
+      checked === undefined
         ? undefined
-        : await parseStructuredOutput(this.provider, schema, fixture.text);
+        : await parseStructuredOutput(this.provider, checked.schema, fixture.text);
 
     return {
       provider: this.provider,
-      model: request.model,
+      model: sent.model,
       text: fixture.text,
       output,
       finishReason: fixture.finishReason ?? 'stop',
@@ -187,6 +190,24 @@ export class MockProviderAdapter implements ProviderAdapter {
     }
     return resolveMockFixture(fixture);
   }
+}
+
+/**
+ * The request this adapter answers, with its structured output replaced by the snapshot
+ * that validation checked. The responder and the prompt key both use it, so neither reads
+ * the caller's `structuredOutput` again. The other fields are copied as they are read here.
+ */
+function withCheckedOutput<T>(
+  request: ProviderRequest<T>,
+  checked: CheckedStructuredOutput<T> | undefined,
+): ProviderRequest<T> {
+  if (checked === undefined) return request;
+  return {
+    model: request.model,
+    messages: request.messages,
+    maxOutputTokens: request.maxOutputTokens,
+    structuredOutput: checked,
+  };
 }
 
 function throwIfAborted(provider: string, signal: AbortSignal | undefined): void {
