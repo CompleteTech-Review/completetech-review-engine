@@ -129,22 +129,28 @@ export function registerWebhookIngress(
     }
   }
   const peers = new Map<string, number>();
-  const active = new Set<() => void>();
+  const active = new Set<(reason: 'deadline' | 'shutdown') => void>();
 
   app.addHook('preClose', async () => {
-    for (const cancel of active) cancel();
+    for (const cancel of active) cancel('shutdown');
   });
 
-  async function boundRequest(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  async function boundRequest(
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<FastifyReply | undefined> {
     // Only the connection peer is trustworthy here; forwarded headers can be forged.
     const peer = normalizeIP(request.raw.socket.remoteAddress ?? 'unknown', 64);
     const count = peers.get(peer) ?? 0;
     if (active.size >= bounds.capacity || count >= bounds.perPeer) {
-      void reply.code(503).header('connection', 'close').send({
+      request.log.warn(
+        { reason: active.size >= bounds.capacity ? 'capacity' : 'peer' },
+        'webhook request bounded',
+      );
+      return reply.code(503).header('connection', 'close').send({
         error: 'webhook_overloaded',
         message: 'Webhook capacity unavailable',
       });
-      return;
     }
     peers.set(peer, count + 1);
     const response = reply.raw;
@@ -161,7 +167,8 @@ export function registerWebhookIngress(
       response.off('finish', onFinish);
       response.off('close', release);
     };
-    const cancel = (): void => {
+    const cancel = (reason: 'deadline' | 'shutdown'): void => {
+      request.log.warn({ reason }, 'webhook request bounded');
       request.raw.destroy();
       request.raw.socket.destroy?.();
       release();
@@ -170,12 +177,13 @@ export function registerWebhookIngress(
       if (!request.raw.complete) request.raw.destroy();
       release();
     };
-    const timer = setTimeout(cancel, bounds.deadlineMs);
+    const timer = setTimeout(() => cancel('deadline'), bounds.deadlineMs);
     timer.unref();
     active.add(cancel);
     request.raw.once('aborted', release);
     response.once('finish', onFinish);
     response.once('close', release);
+    return undefined;
   }
 
   void app.register(async (scope) => {

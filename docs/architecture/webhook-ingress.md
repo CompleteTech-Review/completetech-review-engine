@@ -66,6 +66,15 @@ Admission runs in `onRequest` on the POST route, before Fastify reads the body. 
   bounds an admitted body stream, not slow clients that have not completed headers. It is
   an event-loop timer, not a CPU preemption guarantee. The eight slots bound raw body data
   to 200 MB at the per-body ceiling; parser copies and other process memory add overhead.
+- With the pinned Node 24.18.0 and Fastify 5.12.8 defaults, the server has request timeout
+  0, connection timeout 0, headers timeout 60 seconds, keep-alive timeout 72 seconds,
+  and a 30-second connections checking interval. Pre-header and idle keep-alive handling
+  therefore uses those server defaults, not the route deadline; unrelated routes have no
+  deadline from this protection. Timeout checks are not precise wall-clock guarantees.
+- Behind an edge that streams rather than buffers bodies, one slow client can occupy all
+  four slots shared by that edge for the deadline and reacquire them. Two direct peers can
+  occupy all eight slots. Before enabling success, use suitable edge buffering and timeouts
+  and size the whole path against the F7 workload; these defaults are not deployment proof.
 - These are per-process engineering defaults, not measured production capacity. Slow valid
   deliveries and senders sharing a proxy or GitHub address can be rejected. Before a future
   success path, F7 requires sizing against an expected-peak and shared-sender workload; a
@@ -108,6 +117,9 @@ verifies these same bytes, unchanged, in `preHandler`; see
   `apps/api/test/logger-redaction.test.ts` exercises it through a child of the configured
   logger with a header-preserving serializer, and fails if the list is removed.
 - Parser-level client errors log only a fixed classification, never the error or raw packet.
+- Capacity and peer rejections and deadline and shutdown cancellations log the fixed
+  `webhook request bounded` category with a fixed `reason`. Each event emits a warning;
+  operators should account for potentially high log volume under attack.
 - `buildApp` accepts an optional `logStream` sink. It only receives log lines.
 
 ## Signature gate
