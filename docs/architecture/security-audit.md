@@ -23,7 +23,10 @@ workflow needs explicit approval consistent with the existing append-only policy
 Production rollback stops writes, preserves records and repairs forward. Down SQL is for
 disposable migration tests only.
 
-The writer limits connection acquisition to two seconds, PostgreSQL lock waits to
+The caller must configure its pool with a `connectionTimeoutMillis` from 1 to 2000;
+the writer rejects an unbounded pool before acquiring a client. This lets the pool
+remove expired waiters rather than retaining them indefinitely. The writer also
+limits connection acquisition to two seconds, PostgreSQL lock waits to
 1.5 seconds, statements to three seconds, and each client operation to four seconds.
 These are engineering defaults, not service availability objectives. A late acquired
 client is discarded; a client whose operation times out is destroyed, so a COMMIT

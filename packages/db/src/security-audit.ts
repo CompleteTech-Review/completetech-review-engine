@@ -4,6 +4,15 @@ const ACQUIRE_TIMEOUT_MS = 2000;
 const QUERY_TIMEOUT_MS = 4000;
 
 async function acquire(pool: Pool): Promise<PoolClient> {
+  const configured = pool.options?.connectionTimeoutMillis;
+  if (
+    typeof configured !== 'number' ||
+    !Number.isInteger(configured) ||
+    configured < 1 ||
+    configured > ACQUIRE_TIMEOUT_MS
+  ) {
+    throw new Error('Security audit unavailable');
+  }
   let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const pending = pool.connect().then((client) => {
@@ -23,6 +32,8 @@ async function acquire(pool: Pool): Promise<PoolClient> {
         }, ACQUIRE_TIMEOUT_MS);
       }),
     ]);
+  } catch {
+    throw new Error('Security audit unavailable');
   } finally {
     if (timer) clearTimeout(timer);
   }

@@ -19,6 +19,7 @@ describe.skipIf(!enabled)('security denial storage', () => {
   it('persists truthful denials, retries safely, and protects the append-only history', async () => {
     await withMigrationFixture(directory, async ({ pool, schema, up }) => {
       await up();
+      pool.options.connectionTimeoutMillis = 2000;
       pool.on('connect', (client) => {
         void client.query(`SET search_path TO "${schema}", public`);
       });
@@ -72,6 +73,7 @@ describe.skipIf(!enabled)('security denial storage', () => {
           await expect(pool.query(sql)).rejects.toThrow('append-only');
         const ambiguous = event();
         const simulated = {
+          options: { connectionTimeoutMillis: 2000 },
           connect: async () => {
             const client = await pool.connect();
             return {
@@ -93,11 +95,14 @@ describe.skipIf(!enabled)('security denial storage', () => {
             .rowCount,
         ).toBe(1);
         const unavailable = {
+          options: { connectionTimeoutMillis: 2000 },
           connect: async () => {
             throw new Error('unavailable');
           },
         } as unknown as Pool;
-        await expect(writeUnknownTenantDenial(unavailable, event())).rejects.toThrow('unavailable');
+        await expect(writeUnknownTenantDenial(unavailable, event())).rejects.toThrow(
+          'Security audit unavailable',
+        );
         const base: SecurityDenial = {
           ...event(),
           actor: { status: 'verified', type: 'user', id: 'verified:1' },
@@ -221,6 +226,7 @@ describe.skipIf(!enabled)('security denial storage', () => {
             'Security audit unavailable',
           );
           expect(Date.now() - acquisitionStarted).toBeLessThan(6000);
+          expect(limited.waitingCount).toBe(0);
           held.release();
           // Let the timed-out acquisition receive and discard its late client.
           await new Promise((resolve) => setTimeout(resolve, 100));
@@ -313,6 +319,7 @@ it('discards a client after rollback fails', async () => {
   const commands: string[] = [];
   let discarded: boolean | undefined;
   const fake = {
+    options: { connectionTimeoutMillis: 2000 },
     connect: async () => ({
       query: async (sql: string) => {
         commands.push(sql);
@@ -334,6 +341,7 @@ it('discards a client after rollback fails', async () => {
 it('discards the connection when a client operation never completes', async () => {
   let discarded: boolean | undefined;
   const fake = {
+    options: { connectionTimeoutMillis: 2000 },
     connect: async () => ({
       query: () => new Promise(() => {}),
       release: (value: boolean) => {
@@ -344,5 +352,41 @@ it('discards the connection when a client operation never completes', async () =
   await expect(writeUnknownTenantDenial(fake, event())).rejects.toThrow(
     'Security audit unavailable',
   );
+  expect(discarded).toBe(true);
+});
+
+it('rejects pools without a bounded acquisition timeout', async () => {
+  for (const timeout of [undefined, 0, -1, 2001, Infinity]) {
+    const fake = {
+      options: { connectionTimeoutMillis: timeout },
+      connect: () => {
+        throw new Error('unexpected connection');
+      },
+    } as unknown as Pool;
+    await expect(writeUnknownTenantDenial(fake, event())).rejects.toThrow(
+      'Security audit unavailable',
+    );
+  }
+});
+
+it('discards a client delivered after acquisition timed out', async () => {
+  let deliver!: (client: unknown) => void;
+  let discarded: boolean | undefined;
+  const fake = {
+    options: { connectionTimeoutMillis: 2000 },
+    connect: () =>
+      new Promise((resolve) => {
+        deliver = resolve;
+      }),
+  } as unknown as Pool;
+  await expect(writeUnknownTenantDenial(fake, event())).rejects.toThrow(
+    'Security audit unavailable',
+  );
+  deliver({
+    release: (value: boolean) => {
+      discarded = value;
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
   expect(discarded).toBe(true);
 });
