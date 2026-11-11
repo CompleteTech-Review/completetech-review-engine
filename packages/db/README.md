@@ -237,38 +237,100 @@ as for any other migration. A later foreign key follows the same flow, with the
 
 ## Disposable rollback fixtures
 
-The test-only helper in `test/support/migration-fixture.ts` creates a randomly named
-schema and owns its lifetime. It checks the complete migration history and matching
+The test-only helper in `test/support/migration-fixture.ts` starts an owned disposable
+PostgreSQL cluster for each fixture and creates a randomly named schema. A watchdog
+directly owns the postmaster and stops it on fixture completion or supervisor death.
+On Linux, `setpriv` supplies a parent-death signal for the postmaster if the watchdog
+is killed after startup; the supervisor then removes its exact owned cluster directory.
+If both supervisor and watchdog are forcibly killed after startup, the parent-death
+signal stops the postmaster but the owned temporary directory can remain. To clean up, identify the exact
+fixture root you own and inspect its `data/postmaster.pid`; verify any recorded live
+process belongs to your user and that exact data directory before stopping it with the
+matching `pg_ctl -D <exact-root>/data -m fast -w stop`. Once it is stopped and the path
+and ownership are verified, remove only that exact root. Do not use wildcard cleanup or
+signal a process based on a pidfile alone.
+An interruption during startup can also leave an incomplete root; verify it the same way.
+Migrations use a separately authenticated restricted role with no database or public
+schema creation privilege, role membership, or elevated role attributes. Preflight
+refuses reachable privileged security-definer routines, and role settings and default
+privileges are checked after operations. The cluster, including any role state left by
+a terminated client, is discarded as a unit. This is a database isolation boundary,
+not an operating-system sandbox for arbitrary SQL or an interface for customer data.
+PostgreSQL executes fixture SQL in an atomic server context, and
+database-wide large objects are detected as unsupported state. Fresh operation sessions,
+UTF-8/C locale and UTC timezone keep catalog capture independent of previous SQL.
+Some future SQL may be valid as a top-level transaction but unsupported in this
+server context; fixture execution then fails rather than falling back to direct SQL.
+Harness queries resolve names through `pg_catalog` and `pg_temp`; protected helper
+functions call qualified PostgreSQL deparsers with the fixture visible only to preserve
+canonical output. Migration and inverse SQL retain their documented fixture paths.
+It checks the complete migration history and matching
 up checksums, requires every corresponding `.down.sql` file, and refuses rollback
 when fixture tables contain data. It serializes with the forward runner and executes
-all down statements and history updates in one transaction. Catalog snapshots omit
-migration history and normalize the generated schema name. The comparison covers
-relations, columns, constraints, indexes, functions and triggers; additional catalog
-object kinds need explicit coverage before using a snapshot as a complete drift gate.
-Down SQL is trusted test input and must not alter shared or database-wide objects.
+all down statements and history updates in one transaction. Each history deletion must
+affect exactly one row or the transaction rolls back, and UTF-8 client encoding is reset
+before every inverse file. Catalog snapshots omit
+migration history and shared extension objects. They include fixture schema ownership,
+ACLs and comments; tables and views, ordered column metadata, constraints, indexes,
+routines and their settings, triggers (including internal trigger state), sequences and
+ownership, composite types, RLS and policies. Unhandled fixture-owned classes and
+features, including domains, enums, aggregates, foreign tables, partitioning, custom
+rules, security labels, schema default privileges, publication membership and names
+that make catalog keys ambiguous, typed tables, and explicit extension dependencies
+fail closed. A literal normalization placeholder or a random fixture identifier in
+user-authored catalog text is refused rather than normalized away. The fixture
+validates migration-history table metadata separately while excluding its rows. Shared
+extension state is outside this fixture comparison. The inventory check runs before CI
+migration tests and rejects unreviewed up-file checksum changes before executing them.
+Review migration SQL and baseline changes for their intended effects as well.
 Down statements use the fixture schema and `pg_catalog` as their search path, and
 row-security filtering is disabled for the empty-table probes. Required extensions
 must already exist outside the fixture schema before applying migrations. Extension
 functions are omitted from catalog snapshots; fixture teardown refuses to drop a
 schema that owns an extension. Extension SQL and other migration SQL remain trusted
-input, not a sandbox.
+input, not an operating-system sandbox.
 
 This is infrastructure for CI fixtures, not a production rollback command. All current migrations have test-only inverses. CI round-trips the actual migration
 directory and each discovered prefix, including comparisons after reversing each
 individual migration. CI also requires a one-to-one match between forward files and
-inverse filenames. There is no committed complete catalog baseline yet, so the
-drift CI gate remains outstanding.
-Production remains forward-only: repair deployed schemas with a new migration.
+inverse filenames. The required database CI job checks the committed up-file inventory before executing
+its database tests, then separately applies the actual migration
+directory in a fresh PostgreSQL 16 fixture and compares its catalog and up-file
+checksums with `test/fixtures/migration-catalog-pg16.json`. A missing or stale baseline,
+unsupported object, or catalog mismatch fails the job. This gate checks a disposable
+fixture at build time; it does not monitor deployed databases. Production remains
+forward-only: repair deployed schemas with a new migration.
+
+Install PostgreSQL server binaries, extension files and Linux `setpriv` locally. Set `CTR_TEST_PG_BINDIR`
+to their absolute binary directory if `pg_config --bindir` does not identify the
+intended version. The database job installs PostgreSQL 16 binaries explicitly; missing
+binaries fail configured fixture tests. The fixture provisions `btree_gist` in its own
+cluster before migrations and never drops it separately.
+Set `CTR_FIXTURE_TESTS=1` to run the fixture suites locally without a caller database;
+`DB_TESTS_REQUIRED=1` also enables them and fails if their binaries are unavailable.
+
+To update the baseline intentionally, use PostgreSQL 16 binaries. After reviewing the
+migration and its inverse, generate a candidate explicitly, format it, inspect the diff
+(including owners, privileges and function bodies) and independently compare a
+schema-only `pg_dump` of the migrated fixture. Never update the baseline automatically
+in CI. The Ubuntu 24.04 database job installs PostgreSQL 16 from its package repository; the current
+baseline was generated with PostgreSQL 16.15. A minor version update may change
+PostgreSQL deparsing and fail the exact comparison. Review the new server version,
+independent dump and baseline diff before intentionally regenerating; never rebless
+only to silence a failure. The catalog command creates its own supervised cluster and
+does not use `DATABASE_URL`:
+
+```bash
+pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --print > packages/db/test/fixtures/migration-catalog-pg16.json
+pnpm exec prettier --write packages/db/test/fixtures/migration-catalog-pg16.json
+pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
+```
 
 `runMigrations` restores the connection's incoming search path on success or failure;
 callers must set their own path for later unqualified queries. Fixture operations
 likewise preserve the incoming path. Required extensions must be preinstalled in
 `public` or `pg_catalog`; fixture preflight and forward migration share the migration
-lock, but unrelated sessions can still change shared extensions. The disposable
-integration database must not already contain `hstore`, which the ownership test
-installs in its generated fixture schema and removes afterward.
+lock. The extension ownership test installs `hstore` only in its owned cluster.
 
-Catalog snapshots omit aggregates as well as extension members. Up and down use
-different search paths, so inverse definitions using `SET search_path FROM CURRENT`
-must explicitly restore the original setting. The catalog is not yet a complete
-schema representation or a committed drift baseline.
+Up and down use different search paths, so inverse definitions using `SET search_path
+FROM CURRENT` must explicitly restore the original setting.

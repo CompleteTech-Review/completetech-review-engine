@@ -159,7 +159,12 @@ export {
   type PolicySettingReference,
   type PolicyScopeReference,
 } from './policy-reference.js';
-export { buildFindingFingerprint } from './fingerprint.js';
+export {
+  buildFindingFingerprint,
+  buildFindingFingerprintV2,
+  type FingerprintInputV2,
+  type FindingIdentityV2,
+} from './fingerprint.js';
 export {
   DEFAULT_POLICY,
   POLICY_SCOPE_ORDER,

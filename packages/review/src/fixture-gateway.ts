@@ -1,15 +1,21 @@
 import { z } from 'zod';
 import {
   assignEvidenceLevel,
-  buildFindingFingerprint,
+  buildFindingFingerprintV2,
   EvidenceSourceSchema,
   FindingSchema,
   SeveritySchema,
   type Finding,
+  type FindingIdentityV2,
   type ProviderAdapter,
   type ProviderRequest,
 } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
+import {
+  extractAnchors,
+  validateAnchorFiles,
+  FingerprintAnchorError,
+} from './fingerprint-anchor.js';
 import type {
   MockGatewayRequest,
   MockGatewayResponse,
@@ -52,7 +58,10 @@ export const ReviewFindingsSchema = z.object({
     z.object({
       rule: z.string(),
       file: z.string(),
-      line: z.number(),
+      line: z.number().optional(),
+      column: z.number().optional(),
+      scope: z.enum(['line', 'file']).optional(),
+      discriminator: z.string().optional(),
       title: z.string(),
       body: z.string(),
       severity: SeveritySchema,
@@ -70,6 +79,7 @@ export type ReviewFindingSpecs = z.infer<typeof ReviewFindingsSchema>;
 export function buildReviewRequest(
   files: readonly ReviewFile[],
 ): ProviderRequest<ReviewFindingSpecs> {
+  validateAnchorFiles(files);
   return {
     model: REVIEW_PROMPT_MODEL,
     messages: [
@@ -91,22 +101,70 @@ export class FixtureReviewGateway implements ReviewModelGateway {
     if (response.output === undefined) {
       throw new TypeError('structured review output was not returned');
     }
+    const specs = response.output.findings;
+    if (specs.length > 10000) throw new FingerprintAnchorError('RESOURCE_LIMIT');
+    const paths = new Set(request.files.map((file) => file.path));
+    for (const spec of specs) {
+      if (
+        !paths.has(spec.file) ||
+        !spec.rule ||
+        spec.rule.length > 1024 ||
+        (spec.discriminator !== undefined &&
+          (!spec.discriminator || spec.discriminator.length > 1024))
+      )
+        throw new FingerprintAnchorError('INVALID_INPUT');
+      if (spec.rule === 'tests/missing') {
+        if (
+          spec.scope === 'line' ||
+          spec.column !== undefined ||
+          (spec.discriminator !== undefined && spec.discriminator !== 'tests/missing') ||
+          (spec.scope === 'file' && spec.line !== undefined) ||
+          (spec.scope === undefined && spec.line !== 1)
+        )
+          throw new FingerprintAnchorError('INVALID_INPUT');
+      } else if (spec.scope === 'file') {
+        if (spec.line !== undefined || spec.column !== undefined || !spec.discriminator)
+          throw new FingerprintAnchorError('INVALID_INPUT');
+      } else if (!Number.isSafeInteger(spec.line) || !spec.line || spec.line < 1)
+        throw new FingerprintAnchorError('INVALID_INPUT');
+    }
+    const lineSpecs = specs.filter(
+      (spec) => spec.rule !== 'tests/missing' && spec.scope !== 'file',
+    );
+    const anchors = await extractAnchors(request.files, lineSpecs);
+    let index = 0;
+    const seen = new Set<string>();
+    const findings = specs.map((spec) => {
+      const fileLevel = spec.rule === 'tests/missing' || spec.scope === 'file';
+      const anchor = fileLevel ? null : anchors[index++];
+      if (!fileLevel && !anchor) throw new FingerprintAnchorError('UNANCHORABLE');
+      const identity = fileLevel
+        ? (['file', spec.rule === 'tests/missing' ? 'tests/missing' : spec.discriminator!] as const)
+        : (['source', 'typescript-5.9.3/ast-v1', anchor!.anchor, anchor!.discriminator] as const);
+      const finding = toFinding(request.headSha, spec, identity, fileLevel ? undefined : spec.line);
+      if (seen.has(finding.fingerprint)) throw new FingerprintAnchorError('UNANCHORABLE');
+      seen.add(finding.fingerprint);
+      return finding;
+    });
     return {
-      findings: response.output.findings.map((spec) => toFinding(request.headSha, spec)),
-      usage: {
-        inputTokens: response.usage.inputTokens,
-        outputTokens: response.usage.outputTokens,
-      },
+      findings,
+      fingerprintIdentity: { algorithm: 'ctr-finding/v2', anchorCodec: 'typescript-5.9.3/ast-v1' },
+      usage: { inputTokens: response.usage.inputTokens, outputTokens: response.usage.outputTokens },
     };
   }
 }
 
-function toFinding(headSha: string, spec: ReviewFindingSpecs['findings'][number]): Finding {
-  const fingerprint = buildFindingFingerprint({
+function toFinding(
+  headSha: string,
+  spec: ReviewFindingSpecs['findings'][number],
+  identity: FindingIdentityV2,
+  line: number | undefined,
+): Finding {
+  const fingerprint = buildFindingFingerprintV2({
     agentId: MOCK_AGENT.key,
     rule: spec.rule,
     file: spec.file,
-    line: spec.line,
+    identity,
   });
   return FindingSchema.parse({
     id: fingerprint,
@@ -118,7 +176,7 @@ function toFinding(headSha: string, spec: ReviewFindingSpecs['findings'][number]
     evidenceLevel: assignEvidenceLevel(spec.source),
     confidence: spec.confidence,
     file: spec.file,
-    line: spec.line,
+    ...(line === undefined ? {} : { line }),
     status: 'open',
     headSha,
   });

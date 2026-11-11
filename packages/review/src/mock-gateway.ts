@@ -1,11 +1,13 @@
 import {
   assignEvidenceLevel,
-  buildFindingFingerprint,
+  buildFindingFingerprintV2,
   FindingSchema,
   type EvidenceSource,
   type Finding,
+  type FindingIdentityV2,
 } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
+import { extractAnchors, validateAnchorFiles } from './fingerprint-anchor.js';
 import type { ReviewFile } from './types.js';
 
 export interface MockGatewayRequest {
@@ -15,6 +17,7 @@ export interface MockGatewayRequest {
 
 export interface MockGatewayResponse {
   readonly findings: readonly Finding[];
+  readonly fingerprintIdentity?: { readonly algorithm: string; readonly anchorCodec: string };
   readonly usage: {
     readonly inputTokens: number;
     readonly outputTokens: number;
@@ -41,9 +44,18 @@ export interface ReviewModelGateway {
 export class MockModelGateway implements ReviewModelGateway {
   async complete(request: MockGatewayRequest): Promise<MockGatewayResponse> {
     const findings: Finding[] = [];
+    validateAnchorFiles(request.files);
+    const sources = request.files.filter((file) => /\.(?:[cm]?[jt]s|[jt]sx)$/i.test(file.path));
+    const anchors = await extractAnchors(
+      sources,
+      sources.map((file) => ({ file: file.path, rule: 'security/no-eval' })),
+      true,
+    );
+    const byPath = new Map(sources.map((file, index) => [file.path, anchors[index]]));
 
     for (const file of request.files) {
-      if (/\beval\s*\(/.test(file.content)) {
+      const anchor = byPath.get(file.path);
+      if (anchor) {
         findings.push(
           this.finding(request.headSha, file, {
             rule: 'security/no-eval',
@@ -52,7 +64,8 @@ export class MockModelGateway implements ReviewModelGateway {
             severity: 'blocker',
             source: 'static_tool',
             confidence: 0.99,
-            line: 1,
+            line: anchor.line,
+            identity: ['source', 'typescript-5.9.3/ast-v1', anchor.anchor, anchor.discriminator],
           }),
         );
       }
@@ -72,7 +85,7 @@ export class MockModelGateway implements ReviewModelGateway {
               severity: 'medium',
               source: 'model',
               confidence: 0.6,
-              line: 1,
+              identity: ['file', 'tests/missing'],
             }),
           );
         }
@@ -81,6 +94,7 @@ export class MockModelGateway implements ReviewModelGateway {
 
     return {
       findings: findings.map((finding) => FindingSchema.parse(finding)),
+      fingerprintIdentity: { algorithm: 'ctr-finding/v2', anchorCodec: 'typescript-5.9.3/ast-v1' },
       usage: {
         inputTokens: Math.ceil(
           request.files.reduce((total, file) => total + file.content.length, 0) / 4,
@@ -100,14 +114,15 @@ export class MockModelGateway implements ReviewModelGateway {
       severity: Finding['severity'];
       source: EvidenceSource;
       confidence: number;
-      line: number;
+      line?: number;
+      identity: FindingIdentityV2;
     },
   ): Finding {
-    const fingerprint = buildFindingFingerprint({
+    const fingerprint = buildFindingFingerprintV2({
       agentId: MOCK_AGENT.key,
       rule: details.rule,
       file: file.path,
-      line: details.line,
+      identity: details.identity,
     });
     return {
       id: fingerprint,
@@ -119,7 +134,7 @@ export class MockModelGateway implements ReviewModelGateway {
       evidenceLevel: assignEvidenceLevel(details.source),
       confidence: details.confidence,
       file: file.path,
-      line: details.line,
+      ...(details.line === undefined ? {} : { line: details.line }),
       status: 'open',
       headSha,
     };

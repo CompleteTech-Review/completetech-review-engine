@@ -3,21 +3,351 @@ import { sanitizePublishedText } from '../src/index.js';
 import { sliceCodeUnits } from '../src/sanitize.js';
 
 describe('published text sanitizer', () => {
-  it('escapes HTML, images, links and Markdown', () => {
+  it('removes HTML, images and links and escapes Markdown', () => {
     const result = sanitizePublishedText(
       '<img src=x onerror=alert(1)> **bold** [x](https://evil.example) | pipe',
     );
     expect(result).not.toContain('<img');
     expect(result).not.toContain('https://evil.example');
-    expect(result).toContain('&lt;img');
+    expect(result).not.toContain('&lt;img');
     expect(result).toContain('\\*\\*bold\\*\\*');
     expect(result).toContain('\\| pipe');
+  });
+
+  it('removes image, link and HTML markup including non-http destinations', () => {
+    for (const input of [
+      '![pixel](//evil.example/pixel)',
+      '[visit](ftp://evil.example/track)',
+      '![pixel][ref]\n\n[ref]: //evil.example/pixel',
+      '<img src=x>',
+      '<https://evil.example/a>',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toMatch(/evil\.example|pixel|<img|&lt;img|ftp:/);
+    }
+  });
+
+  it('handles nested, malformed and rejected destinations conservatively', () => {
+    for (const input of [
+      '[outer [inner]](javascript:alert(1))',
+      '![nested [image]](data:image/png;base64,AAAA)',
+      '<img src="unfinished',
+      '[x](//evil.example/path)',
+      '[x](mailto:user@example.com)',
+      '9https://evil.example/a _www.evil.example/b',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toMatch(/evil\.example|data:image|javascript:|mailto:|<img|&lt;img/);
+    }
+    expect(sanitizePublishedText('`<img src=x>`')).toContain('&lt;img src=x&gt;');
+    expect(sanitizePublishedText('safe #123 owner/repo#5 GH-7 @octocat')).toContain('GH-\u200B7');
+    expect(sanitizePublishedText('safe #123 owner/repo#5 GH-7 @octocat')).toContain('#\u200B123');
+    expect(sanitizePublishedText('safe @octocat')).toContain('@\u200Boctocat');
+    expect(sanitizePublishedText('a'.repeat(5000))).toHaveLength(4000);
+  });
+
+  it('normalizes decoded invisibles before redacting credentials', () => {
+    for (const input of [
+      'pass&#x200b;word=hunter2',
+      `gh&shy;p_${'a'.repeat(36)}`,
+      'abc&#x202e;def',
+      '&#xE000;CTRQK0&#xE001;',
+    ]) {
+      expect(sanitizePublishedText(input)).not.toMatch(/hunter2|a{20}|\u202e|CTRQK/);
+    }
+  });
+
+  it('preserves ordinary code while removing active markup and links', () => {
+    const result = sanitizePublishedText(
+      '`for (let i=0;i<n;i++)` Promise<void> matrix[i][j] `handlers[type](event)` //TODO a//b',
+    );
+    for (const part of [
+      'i&lt;n',
+      'Promise&lt;void&gt;',
+      'matrix',
+      'handlers',
+      'event',
+      '//TODO',
+      'a//b',
+    ])
+      expect(result).toContain(part);
+    expect(sanitizePublishedText('see [docs](https://evil.example) done')).toContain(
+      'link removed',
+    );
+  });
+
+  it('neutralizes autolink shapes and preserves a long Unicode limit', () => {
+    for (const value of ['www.(evil.example', 'x@_evil.example', 'xmpp:a@_b.example', 'c742728']) {
+      expect(sanitizePublishedText(value)).not.toContain(value);
+    }
+    expect(
+      Array.from(sanitizePublishedText('😀'.repeat(10000), { maxLength: 10000 })),
+    ).toHaveLength(10000);
+  });
+
+  it('preserves code-shaped text and marks omitted complex input', () => {
+    const result = sanitizePublishedText(
+      '`![]` x![ and the rest; a <b and the rest; 1. First step',
+    );
+    expect(result).toContain('and the rest');
+    expect(sanitizePublishedText('agent@2.0.0.rc')).toContain('agent@');
+    expect(sanitizePublishedText('prefix ' + '*'.repeat(5000), { maxLength: 4000 })).toContain(
+      'content omitted',
+    );
+    expect(sanitizePublishedText('see [documentation](https://evil.example/docs) now')).toContain(
+      'documentation',
+    );
+  });
+
+  it('marks nesting loss and removes adjacent relative destinations', () => {
+    const nested = sanitizePublishedText(
+      'Before\n\n' + '> '.repeat(40) + 'Important explanation\n\nAfter',
+    );
+    expect(nested).toContain('content omitted');
+    expect(nested).toContain('After');
+    const link = sanitizePublishedText('See[guide](confidentialroute)');
+    expect(link).toContain('guide');
+    expect(link).toContain('link removed');
+    expect(link).not.toContain('confidentialroute');
+  });
+
+  it('neutralizes dollar math within output bounds', () => {
+    expect(sanitizePublishedText('$x$')).toBe('＄x＄');
+    for (let n = 1; n < 50; n++) {
+      const out = sanitizePublishedText('aa$x$bb', { maxLength: n });
+      expect(out).not.toContain('$');
+      expect(Array.from(out).length).toBeLessThanOrEqual(n);
+    }
+  });
+
+  it('removes GFM email and www destinations despite escaping', () => {
+    for (const value of [
+      'x@_a.b',
+      'x@_123.b',
+      'x@_a.1b',
+      'x+y@_a.b',
+      'www.(evil.example',
+      'www.)evil.example',
+    ]) {
+      const out = sanitizePublishedText(value);
+      expect(out).toContain('link removed');
+      expect(out).not.toMatch(/_a|evil\.example/);
+    }
+  });
+
+  it('preserves explicit removal markers and surrounding evidence', () => {
+    expect(sanitizePublishedText('www.(evil.example')).toContain('link removed');
+    expect(sanitizePublishedText('x@_a.b')).toContain('link removed');
+    expect(sanitizePublishedText('x@_evil.example')).toContain('link removed');
+    expect(sanitizePublishedText('custom://evil.example/path')).not.toContain('evil.example');
+    const fallback = sanitizePublishedText('[label](javascript:evil)');
+    expect(fallback).toBe('label \\[link removed\\]');
+    expect(fallback).toContain('label');
+    expect(fallback).toContain('link removed');
+    expect(fallback).not.toContain('evil');
+    expect(sanitizePublishedText('![label](//evil.example/x)')).toContain('image removed');
+    const html = sanitizePublishedText(
+      '<details>\nVisible first\n<!-- secret comment -->\nVisible second\n</details>',
+    );
+    expect(html).toContain('html removed');
+    expect(html).not.toContain('secret comment');
+    expect(html).toContain('Visible first');
+    expect(html).toContain('Visible second');
+    const list = sanitizePublishedText('1. **First**\n2. Second');
+    expect(list).toContain('1\\. \\*\\*First\\*\\*');
+    expect(list).toContain('2\\. Second');
+  });
+
+  it('removes GFM punctuation-led email destinations', () => {
+    for (const value of [
+      'x@-.b',
+      'x@.b',
+      'x@-1.b',
+      'x@.1b',
+      'a.b@--.c',
+      'mailto:(x@-.b)',
+      'xmpp:(a@.1b)',
+    ]) {
+      const out = sanitizePublishedText(value);
+      expect(out).not.toMatch(/@[-.]/);
+      expect(out).toMatch(/link removed|@\u200B/);
+    }
+    expect(sanitizePublishedText('agent@2.0.0.rc')).toContain('agent@\u200B2.0.0.rc');
+  });
+
+  it('removes multiline HTML attributes while retaining evidence and code', () => {
+    for (const tag of ['iframe', 'div', 'img']) {
+      const out = sanitizePublishedText(
+        `<${tag}\nsrc="//evil.example/path" title="a > b">\nExplanation\n</${tag}>`,
+      );
+      expect(out).not.toContain('evil.example');
+      expect(out).not.toContain('&lt;' + tag);
+      expect(out).toContain('html removed');
+      expect(out).toContain('Explanation');
+    }
+    expect(sanitizePublishedText('```html\n<img src=x>\n```')).toContain('&lt;img src=x&gt;');
+    const nestedImg = sanitizePublishedText(
+      '<div>\n<img\nsrc="//evil.example/path">\nNested explanation\n</div>',
+    );
+    expect(nestedImg).not.toContain('evil.example');
+    expect(nestedImg).toContain('Nested explanation');
+    expect(nestedImg).toContain('html removed');
+  });
+
+  it('removes malformed and special HTML blocks with explicit markers', () => {
+    for (const [input, expected] of [
+      [
+        '<div title="a > b" src="//evil.example/x">\nEvidence\n</div>',
+        '[html removed]\nEvidence\n[html removed]',
+      ],
+      [
+        "<div data-x=it's>\nEvidence\n<img src=x>\n</div>",
+        '[html removed]\nEvidence\n[html removed]\n[html removed]',
+      ],
+      [
+        "<div data-x=it's>\nDon't drop this evidence\n</div>",
+        "[html removed]\nDon't drop this evidence\n[html removed]",
+      ],
+      [
+        '<div title=\'unfinished>\nEvidence\n<iframe src="//evil.example"></iframe>\n</div>',
+        '[html removed]\nEvidence\n[html removed][html removed]\n[html removed]',
+      ],
+      ['<div>\n<img\nsrc="//evil.example/x"', '[html removed]\n[html removed]'],
+      [
+        '<div>\n<iframe title="x>y"\nsrc="//evil.example/x"\nExplanation after',
+        '[html removed]\n[html removed]',
+      ],
+      [
+        "<div>\n<img alt='>' src=\"//evil.example/x\" title='unfinished\n</div>",
+        '[html removed]\n[html removed]',
+      ],
+      ['<div>\n<img alt=\'>\' src="//evil.example/x"', '[html removed]\n[html removed]'],
+      ['<!-- comment -->\nEvidence', '[html removed]\nEvidence'],
+      ['<!-->important evidence', '[html removed]important evidence'],
+      ['<!--->important evidence', '[html removed]important evidence'],
+      ['<?pi href="//evil.example"?>\nEvidence', '[html removed]\nEvidence'],
+      ['<!DOCTYPE html SYSTEM "//evil.example">\nEvidence', '[html removed]\nEvidence'],
+      ['<![CDATA[//evil.example]]>\nEvidence', '[html removed]\nEvidence'],
+      ['<div>\n<?pi href="//evil.example/x"', '[html removed]\n[html removed]'],
+      ['<div>\n<!DOCTYPE html SYSTEM "//evil.example/x"', '[html removed]\n[html removed]'],
+      ['<div>\n<![CDATA[//evil.example/x', '[html removed]\n[html removed]'],
+      ['<![CDATA[a>b //evil.example]]>\nEvidence', '[html removed]\nEvidence'],
+      ['<?pi a>b href="//evil.example"?>\nEvidence', '[html removed]\nEvidence'],
+    ] as const) {
+      expect(sanitizePublishedText(input)).toBe(
+        expected.replaceAll('[html removed]', '\\[html removed\\]'),
+      );
+    }
+  });
+
+  it('removes recognizable unfinished constructs in inline prose and preserves code', () => {
+    for (const suffix of [
+      '<img\nsrc="//evil.example/path"\nalt="y"',
+      '<iframe src="//evil.example/path"',
+      '<?pi href="//evil.example/path"',
+      '<![CDATA[//evil.example/path',
+      '<IMG\nSRC="//evil.example/path"',
+      '<IfRaMe\nSrC="//evil.example/path"',
+      '<img alt="**description**"\nsrc="//evil.example/path"',
+      '<iframe title="*description*"\nsrc="//evil.example/path"',
+      '<img alt=x *src="//evil.example/path"*',
+      '<video src="//evil.example/path"',
+      '<embed src="//evil.example/path"',
+      '<object data="//evil.example/path"',
+      '<source srcset="//evil.example/path"',
+      '<a href="//evil.example/path"',
+      '<link href="//evil.example/path"',
+      '<input type=image src="//evil.example/path"',
+      '<image href="//evil.example/path"',
+      '<!DOCTYPE html SYSTEM "//evil.example/path"',
+    ]) {
+      expect(sanitizePublishedText('Path ' + suffix)).toBe('Path \\[html removed\\]');
+      expect(sanitizePublishedText('src/' + suffix)).toBe('src/\\[html removed\\]');
+    }
+    expect(sanitizePublishedText('a <b and `x <img src=y`')).toBe('a &lt;b and x &lt;img src=y');
+    expect(sanitizePublishedText('Path <svg><image href="//evil.example/path"')).toBe(
+      'Path \\[html removed\\]\\[html removed\\]',
+    );
+    expect(sanitizePublishedText('Path <img\nsrc=x is left.\nImportant tail.')).toBe(
+      'Path \\[html removed\\] is left.\nImportant tail.',
+    );
+    for (const prose of [
+      'Replace <img with <Image from next/image to optimize loading.\nThe fix also adds alt text.',
+      'The <iframe element here is unsandboxed\nso scripts can run; add sandbox.',
+      'The file must start with <?php\ndeclare(strict_types=1); is missing.',
+      'Is the result <? The second line explains the real impact.',
+    ]) {
+      const out = sanitizePublishedText(prose);
+      expect(out).toContain(
+        prose.includes('<img') ? '&lt;img' : prose.includes('<iframe') ? '&lt;iframe' : '&lt;?',
+      );
+      expect(out).toContain(
+        prose.includes('alt text')
+          ? 'alt text'
+          : prose.includes('sandbox.')
+            ? 'add sandbox.'
+            : prose.includes('declare')
+              ? 'is missing.'
+              : 'real impact.',
+      );
+    }
+    expect(
+      sanitizePublishedText('Use `<img>` here; then <img\nsrc=x is left.\nImportant tail.'),
+    ).toContain('Important tail.');
+  });
+
+  it('marks only real nesting overflow', () => {
+    for (const content of ['*kept nineteen*', '# heading']) {
+      const out = sanitizePublishedText('> '.repeat(19) + content);
+      expect(out).not.toContain('content omitted');
+      expect(out).toContain(content.includes('heading') ? 'heading' : 'kept nineteen');
+    }
+    expect(sanitizePublishedText('Before\n\n' + '> '.repeat(40) + 'hidden\n\nAfter')).toContain(
+      'content omitted',
+    );
+    const prefix = '> '.repeat(17);
+    const table = [prefix + '| A | B |', prefix + '| --- | --- |', prefix + '| one | two |'].join(
+      '\n',
+    );
+    const tableOut = sanitizePublishedText(table);
+    expect(tableOut).toContain('one');
+    expect(tableOut).not.toContain('content omitted');
+    const list = Array.from({ length: 15 }, (_, i) => '  '.repeat(i) + '- **item ' + i + '**').join(
+      '\n',
+    );
+    expect(sanitizePublishedText(list)).toContain('content omitted');
+  });
+
+  it('bounds work on long multiline tags and keeps unicode limits', () => {
+    const start = performance.now();
+    const out = sanitizePublishedText('<div\n' + 'a="x" '.repeat(30_000), { maxLength: 65535 });
+    expect(performance.now() - start).toBeLessThan(3000);
+    expect(Array.from(out).length).toBeLessThanOrEqual(65535);
+    expect(sanitizePublishedText('😀'.repeat(10_000), { maxLength: 10_000 })).toHaveLength(20_000);
+  });
+
+  it('pins preserved code and marker forms', () => {
+    const fence = sanitizePublishedText('Fix:\n```ts\nconst limit = arr.length;\n```\nDone');
+    expect(fence).toContain('const limit = arr.length;');
+    expect(sanitizePublishedText('Intro **x**\n\n    const value = 42;\n')).toContain(
+      'const value = 42;',
+    );
+    const list = sanitizePublishedText('5. **step five**\n6. step six');
+    expect(list).toContain('5\\.');
+    expect(list).toContain('6\\.');
+    expect(sanitizePublishedText('- **bullet**')).toContain('\\- ');
+    expect(sanitizePublishedText('![alt](javascript:y) tail')).toBe('\\[image removed\\] tail');
+    expect(sanitizePublishedText('$$\\href{//evil.example}{safe label}$$')).toContain('safe label');
   });
 
   it('neutralizes mentions', () => {
     const result = sanitizePublishedText('@octocat @org/team');
     expect(result).toContain('@\u200Boctocat');
     expect(result).toContain('@\u200Borg/team');
+  });
+
+  it('redacts credentials revealed by Markdown entity decoding', () => {
+    expect(sanitizePublishedText('password&#61;hunter2')).not.toContain('hunter2');
   });
 
   it('redacts common secrets', () => {

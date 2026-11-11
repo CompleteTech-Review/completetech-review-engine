@@ -332,6 +332,7 @@ async function executeMockReview(
 
   return {
     runId,
+    fingerprintIdentity: response.fingerprintIdentity ?? null,
     tenantId: parsed.tenantId,
     repository: parsed.repository,
     pullRequestNumber: parsed.pullRequestNumber,

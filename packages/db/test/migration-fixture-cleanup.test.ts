@@ -1,50 +1,44 @@
-import type { Pool } from 'pg';
-import { describe, expect, it } from 'vitest';
-import { withMigrationFixture } from './support/migration-fixture.js';
+import { describe, expect, it, vi } from 'vitest';
+import { finishFixture } from './support/migration-fixture.js';
 
 describe('fixture cleanup errors', () => {
   const callbackError = new Error('callback failed');
   const cleanupError = new Error('cleanup failed');
+  const closeError = new Error('close failed');
 
-  function fakePool(failure: 'ownership' | 'drop' | 'none'): Pool {
-    return {
-      query: async (sql: string) => {
-        if (sql.startsWith('CREATE SCHEMA')) return { rows: [] };
-        if (sql.startsWith('SELECT extname')) {
-          if (failure === 'ownership') throw cleanupError;
-          return { rows: [] };
-        }
-        if (sql.startsWith('DROP SCHEMA')) {
-          if (failure === 'drop') throw cleanupError;
-          return { rows: [] };
-        }
-        throw new Error(`unexpected query ${sql}`);
-      },
-    } as unknown as Pool;
-  }
-
-  it('preserves a callback-only failure', async () => {
+  it('allows the original callback failure to propagate after successful cleanup', async () => {
+    const close = vi.fn(async () => {});
     await expect(
-      withMigrationFixture(fakePool('none'), '', async () => {
-        throw callbackError;
-      }),
-    ).rejects.toBe(callbackError);
+      finishFixture(true, callbackError, async () => {}, close),
+    ).resolves.toBeUndefined();
+    expect(close).toHaveBeenCalledOnce();
   });
 
-  it.each(['ownership', 'drop'] as const)('preserves a standalone %s failure', async (failure) => {
-    await expect(withMigrationFixture(fakePool(failure), '', async () => 'ok')).rejects.toBe(
-      cleanupError,
+  it.each(['cleanup', 'close'] as const)('preserves a standalone %s failure', async (failure) => {
+    const cleanup = async () => {
+      if (failure === 'cleanup') throw cleanupError;
+    };
+    const close = vi.fn(async () => {
+      if (failure === 'close') throw closeError;
+    });
+    await expect(finishFixture(false, undefined, cleanup, close)).rejects.toBe(
+      failure === 'cleanup' ? cleanupError : closeError,
     );
+    expect(close).toHaveBeenCalledOnce();
   });
 
-  it.each(['ownership', 'drop'] as const)(
-    'preserves callback and %s failures together',
-    async (failure) => {
-      const result = await withMigrationFixture(fakePool(failure), '', async () => {
-        throw callbackError;
-      }).catch((error: unknown) => error);
-      expect(result).toBeInstanceOf(AggregateError);
-      expect((result as AggregateError).errors).toEqual([callbackError, cleanupError]);
-    },
-  );
+  it('preserves callback, cleanup and supervisor failures together', async () => {
+    const result = await finishFixture(
+      true,
+      callbackError,
+      async () => {
+        throw cleanupError;
+      },
+      async () => {
+        throw closeError;
+      },
+    ).catch((error: unknown) => error);
+    expect(result).toBeInstanceOf(AggregateError);
+    expect((result as AggregateError).errors).toEqual([callbackError, cleanupError, closeError]);
+  });
 });

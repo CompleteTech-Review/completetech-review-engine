@@ -23,6 +23,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "markdown-it": "15.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
