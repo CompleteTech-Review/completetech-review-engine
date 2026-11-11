@@ -228,14 +228,12 @@ describe('transport', () => {
       });
     }
     const { client } = fake(
-      vi
-        .fn()
-        .mockRejectedValue(
-          Object.assign(new Error('secret body'), {
-            name: 'secret-name',
-            $metadata: { httpStatusCode: 503 },
-          }),
-        ),
+      vi.fn().mockRejectedValue(
+        Object.assign(new Error('secret body'), {
+          name: 'secret-name',
+          $metadata: { httpStatusCode: 503 },
+        }),
+      ),
     );
     const error = await client.send(reference).catch((value: unknown) => value);
     expect(error).toMatchObject({
