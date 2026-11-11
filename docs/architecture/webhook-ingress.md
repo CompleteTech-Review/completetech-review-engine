@@ -56,6 +56,20 @@ Admission runs in `onRequest` on the POST route, before Fastify reads the body. 
 
 ## Body bounds
 
+- After the existing rate limiter, a route admission slot is held until the response finishes
+  or the connection closes. Each process admits at most eight requests, and at most four
+  from a normalized socket peer (IPv6 /64). The socket peer is used even behind a trusted
+  proxy: forwarded addresses are not a trustworthy fairness identity. An edge therefore
+  shares one peer allowance. An overloaded request receives 503 and closes its connection.
+- A 30-second deadline starts when that slot is acquired, after headers and the rate limiter.
+  Expiry destroys the connection, and shutdown closes active admitted connections. This
+  bounds an admitted body stream, not slow clients that have not completed headers. It is
+  an event-loop timer, not a CPU preemption guarantee. The eight slots bound raw body data
+  to 200 MB at the per-body ceiling; parser copies and other process memory add overhead.
+- These are per-process engineering defaults, not measured production capacity. Slow valid
+  deliveries and senders sharing a proxy or GitHub address can be rejected. Before a future
+  success path, F7 requires sizing against an expected-peak and shared-sender workload; a
+  failed delivery must not be assumed to be automatically retried.
 - Ceiling: **25,000,000 bytes**, enforced by `MAX_WEBHOOK_PAYLOAD_BYTES`. This is an explicit
   engineering cap, informed by GitHub's documented 25 MB webhook payload cap. It is not a copy
   of that limit.
@@ -140,19 +154,12 @@ fail the matching test.
 
 ## Risks and rollback
 
-- Risk: a known route buffers up to 25 MB per request before it answers `503`, `401` or
-  `429`, so concurrent large requests use memory. The per-client rate limit (60 POSTs a minute
-  per app and client, checked before the body is read) bounds requests per client within one
-  process. It does not bound total volume, a distributed source, or concurrency. GitHub's
-  deliveries and redeliveries share published sender addresses, so the per-address limit can
-  refuse legitimate traffic with `429`; see [webhook-signatures.md](webhook-signatures.md#rate-limit).
-  The 25 MB ceiling is still the per-request cap. Request deadlines and concurrency limits are
-  tracked by [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292),
-  whose success path requires sizing this limit against expected peak first.
-- Risk: Fastify currently sets the request timeout to zero; slow admitted bodies have no
-  configured application deadline. Early rejects (404, 405, 415, 429) send `Connection: close`,
-  so their sockets close after the response instead of waiting for the client to finish an
-  unread body.
+- Risk: buffering remains memory intensive, and the per-process bounds do not limit aggregate
+  traffic across replicas or connections that have not completed headers. The existing
+  60/minute per-app sender limit can also refuse legitimate shared-sender traffic; see
+  [webhook-signatures.md](webhook-signatures.md#rate-limit).
+- Rollback of these bounds: revert the request-bounds code and its tests. This restores the
+  prior unbounded request lifetime and concurrency, while leaving signature and rate gates.
 - Rollback: revert the signature gate and its wiring (`apps/api/src/webhook-signature.ts`, the
   `preHandler` in `webhook-ingress.ts`, the secret mapping in `apps/api/src/app.ts`, and the
   secret keys in `packages/config/src/index.ts`), the rate limiter in `webhook-ingress.ts`, and
