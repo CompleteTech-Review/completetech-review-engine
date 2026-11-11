@@ -1,3 +1,5 @@
+import MarkdownIt from 'markdown-it';
+
 export const DEFAULT_PUBLISHED_TEXT_LIMIT = 4000;
 export const MAX_PUBLISHED_TEXT_LIMIT = 65535;
 
@@ -283,13 +285,215 @@ function escapeHtml(text: string): string {
   });
 }
 
+function redactCredentials(input: string): string {
+  let text = input;
+  for (const [pattern, replacement] of PRE_PATTERNS) text = text.replace(pattern, replacement);
+  text = redactCompositeValues(text);
+  const quoted = redactQuotedKeyAssignments(text);
+  return quoted.restore(quoted.text.replace(ASSIGNMENT_PATTERN[0], ASSIGNMENT_PATTERN[1]));
+}
+
+// Parse only bounded, already-redacted text. Never render parser output as HTML.
+const markdown = new MarkdownIt({ html: true, linkify: false, typographer: false, maxNesting: 20 });
+
+// HTML block input is already bounded. Scan once, respecting quotes inside tags.
+function removeBlockHtml(input: string): string {
+  let result = '';
+  let cursor = 0;
+  while (cursor < input.length) {
+    const start = input.indexOf('<', cursor);
+    if (start < 0) return result + input.slice(cursor);
+    result += input.slice(cursor, start);
+    if (input.startsWith('<!--', start)) {
+      const end = input.indexOf('-->', start + 2);
+      result += '[html removed]';
+      cursor = end < 0 ? input.length : end + 3;
+      continue;
+    }
+    const terminator = input.startsWith('<![CDATA[', start)
+      ? ']]>'
+      : input.startsWith('<?', start)
+        ? '?>'
+        : /^<![A-Za-z]/.test(input.slice(start, start + 3))
+          ? '>'
+          : '';
+    if (terminator) {
+      const end = input.indexOf(terminator, start + 2);
+      result += '[html removed]';
+      cursor = end < 0 ? input.length : end + terminator.length;
+      continue;
+    }
+    if (!/^<\/?[A-Za-z]/.test(input.slice(start, start + 3))) {
+      result += '<';
+      cursor = start + 1;
+      continue;
+    }
+    let quote = '';
+    let quotedDelimiter = -1;
+    let previous = '';
+    let end = start + 1;
+    for (; end < input.length; end++) {
+      const c = input.charAt(end);
+      if (quote) {
+        if (c === quote) {
+          quote = '';
+          quotedDelimiter = -1;
+        } else if (c === '>' && quotedDelimiter < 0) quotedDelimiter = end;
+      } else if ((c === '"' || c === "'") && previous === '=') quote = c;
+      else if (c === '>') break;
+      if (!/\s/.test(c)) previous = c;
+    }
+    if (end === input.length) {
+      result += '[html removed]';
+      cursor = quotedDelimiter < 0 ? input.length : quotedDelimiter + 1;
+      continue;
+    }
+    result += '[html removed]';
+    cursor = end + 1;
+  }
+  return result;
+}
+
+// Inspect prose without formatting delimiters, but keep their original positions
+// so removal can span emphasis while unrelated text retains its formatting.
+function removeInlineUnfinished(plain: string, raw: string, positions: number[]): string {
+  const opener = /<(?:[a-z][\w:-]*|\?[a-z][\w:-]*|![a-z][\w:-]*|!\[CDATA\[)/gi;
+  let output = '';
+  let consumed = 0;
+  let match: RegExpExecArray | null;
+  while ((match = opener.exec(plain))) {
+    const start = match.index;
+    let end = opener.lastIndex;
+    let recognized = false;
+    if (/^<!\[CDATA\[$/i.test(match[0])) {
+      end = plain.length;
+      recognized = true;
+    } else if (/^<![a-z]/i.test(match[0])) {
+      const declaration = /^\s+[a-z][\w:-]*\s+(?:SYSTEM|PUBLIC)\s+["']/i.exec(plain.slice(end));
+      if (declaration) {
+        const quote = declaration[0].at(-1)!;
+        const close = plain.indexOf(quote, end + declaration[0].length);
+        end = close < 0 ? plain.length : close + 1;
+        recognized = true;
+      }
+    } else {
+      while (end < plain.length) {
+        const attribute = /^\s+[a-z_:][\w:.-]*\s*=\s*/i.exec(plain.slice(end));
+        if (!attribute) break;
+        recognized = true;
+        end += attribute[0].length;
+        const quote = plain.charAt(end);
+        if (quote === '"' || quote === "'") {
+          const close = plain.indexOf(quote, end + 1);
+          end = close < 0 ? plain.length : close + 1;
+        } else {
+          while (end < plain.length && !/\s/.test(plain.charAt(end))) end++;
+        }
+      }
+    }
+    if (!recognized) continue;
+    const rawStart = positions[start]!;
+    const rawEnd = end < plain.length ? positions[end]! : raw.length;
+    output += raw.slice(consumed, rawStart) + '[html removed]';
+    consumed = rawEnd;
+    opener.lastIndex = end;
+  }
+  return output + raw.slice(consumed);
+}
+
+// Plain text bypasses the parser, preserving long Unicode while bounding parser work.
+// Complex oversized markup is explicitly omitted rather than parsed without a bound.
+function removeMarkup(input: string): string {
+  if (!/[<[\]`*_!#~>\\&]/.test(input)) return input;
+  const oversized = input.length > 4096;
+  const bounded = oversized ? sliceCodeUnits(input, 4096) : input;
+  const tokens = markdown.parse(bounded, {});
+  const output: string[] = [];
+  // markdown-it silently drops blocks beyond maxNesting; signal that loss.
+  if (
+    tokens.some(
+      (token) =>
+        (token.type === 'blockquote_open' || token.type === 'list_item_open') && token.level >= 19,
+    )
+  ) {
+    output.push('[content omitted]\n');
+  }
+  const lists: Array<number | null> = [];
+  for (const block of tokens) {
+    if (block.type === 'html_block') {
+      output.push(removeBlockHtml(block.content));
+    } else if (block.type === 'inline' && block.children) {
+      for (let i = 0; i < block.children.length; i++) {
+        const token = block.children[i]!;
+        if (token.type === 'link_open') continue;
+        if (token.type === 'link_close') {
+          output.push(' [link removed]');
+          continue;
+        }
+        if (token.type === 'image') output.push('[image removed]');
+        else if (token.type === 'html_inline') {
+          if (
+            /^<(?:void|string|number|boolean|unknown|never|any)>$/.test(token.content) &&
+            /\bPromise$/.test(output.at(-1) ?? '')
+          )
+            output.push(token.content);
+          else output.push('[html removed]');
+        } else if (token.type === 'text') {
+          let prose = '';
+          let plain = '';
+          const positions: number[] = [];
+          const appendText = (value: string): void => {
+            for (let j = 0; j < value.length; j++) positions.push(prose.length + j);
+            prose += value;
+            plain += value;
+          };
+          appendText(token.content);
+          while (i + 1 < block.children.length) {
+            const next = block.children[i + 1]!;
+            if (next.type === 'text') appendText(next.content);
+            else if (next.type === 'softbreak' || next.type === 'hardbreak') appendText('\n');
+            else if (/^(?:em|strong|s)_(?:open|close)$/.test(next.type)) prose += next.markup;
+            else break;
+            i++;
+          }
+          prose = removeInlineUnfinished(plain, prose, positions);
+          output.push(
+            prose.replace(
+              /(!?)\[([^\]\n]*)\]\(\s*(?:[a-z][a-z0-9+.-]{0,63}:|\/\/)[^\n)]*(?:\)|$)/gi,
+              (_match, image: string, label: string) =>
+                image ? '[image removed]' : `${label} [link removed]`,
+            ),
+          );
+        } else if (token.type === 'code_inline') output.push(token.content);
+        else if (token.type === 'softbreak' || token.type === 'hardbreak') output.push('\n');
+        else if (token.markup) output.push(token.markup);
+      }
+      output.push('\n');
+    } else if (block.type === 'fence' || block.type === 'code_block')
+      output.push(block.content, '\n');
+    else if (block.type === 'ordered_list_open') lists.push(Number(block.attrGet('start') ?? '1'));
+    else if (block.type === 'bullet_list_open') lists.push(null);
+    else if (block.type === 'ordered_list_close' || block.type === 'bullet_list_close') lists.pop();
+    else if (block.type === 'list_item_open') {
+      const index = lists.length - 1;
+      const number = lists[index];
+      if (number === null || number === undefined) output.push('- ');
+      else {
+        output.push(`${number}. `);
+        lists[index] = number + 1;
+      }
+    }
+  }
+  return output.join('').replace(/\n$/, '');
+}
+
 /**
  * Sanitize model- or tool-derived text before it is interpolated into a customer-facing
  * review comment or check output.
  *
- * The sanitizer redacts common credential shapes, removes external URLs, neutralizes
- * mentions, escapes HTML and Markdown, and bounds the result. It is deliberately
- * conservative: no external link or image allowlist exists, so all render as inert text.
+ * The sanitizer redacts common credential shapes, removes links, images and raw HTML,
+ * neutralizes mentions, escapes remaining Markdown, and bounds the result. No link
+ * allowlist exists; parsing and truncation are deliberately conservative.
  * Do not call it twice; escaped text is not idempotent.
  */
 export function sanitizePublishedText(
@@ -309,19 +513,30 @@ export function sanitizePublishedText(
   text = stripControlCharacters(text.replace(/\r\n?/g, '\n'));
   text = truncate(text, rawLimit);
 
-  for (const [pattern, replacement] of PRE_PATTERNS) {
-    text = text.replace(pattern, replacement);
+  text = redactCredentials(text);
+  // Markdown parsing decodes entities and escapes, which can reveal credential shapes.
+  const omitted = text.length > 4096 && /[<[\]`*_!#~>\\&]/.test(text);
+  text = removeMarkup(text);
+  text = text.replace(/\uE000CTRQK\d*\uE001/g, '');
+  text = redactCredentials(stripControlCharacters(text));
+  text = text.replace(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, '$1 [link removed]');
+  text = text.replace(/(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi, '[link removed]');
+  text = text.replace(/www\.[^\s<>]*/gi, '[link removed]');
+  text = text.replace(/(?:mailto:|xmpp:|ftp:|data:|javascript:)[^\s<>()]+/gi, '[link removed]');
+  if (text.includes('@')) {
+    text = text.replace(/[A-Z0-9._%+-]{1,256}@[_A-Z0-9.-]{1,253}\.[A-Z0-9_-]+/gi, (value) => {
+      const domain = value.slice(value.lastIndexOf('@') + 1, value.lastIndexOf('.'));
+      return /[a-z_-]/i.test(domain) ? '[link removed]' : value;
+    });
   }
-
-  text = redactCompositeValues(text);
-  const quoted = redactQuotedKeyAssignments(text);
-  text = quoted.text;
-  text = text.replace(ASSIGNMENT_PATTERN[0], ASSIGNMENT_PATTERN[1]);
-  text = quoted.restore(text);
-
-  text = text.replace(/\b(?:https?:\/\/|www\.)[^\s<>()]+/gi, '[link removed]');
-  text = text.replace(/@(?=[A-Za-z0-9][A-Za-z0-9_-]*)/g, '@\u200B');
-  text = escapeHtml(text);
+  text = text.replace(
+    /\b[0-9a-f]{7,40}\b/gi,
+    (value) => `${value.slice(0, 6)}\u200B${value.slice(6)}`,
+  );
+  text = text.replace(/#(?=\d)/g, '#\u200B').replace(/\bGH-(?=\d)/gi, 'GH-\u200B');
+  text = text.replace(/@(?=[A-Za-z0-9_.-])/g, '@\u200B');
+  // Fullwidth dollar remains readable but cannot form GitHub math delimiters.
+  text = escapeHtml(text.replace(/\$/g, '＄'));
 
   text = text.replace(/([\\`*_{}[\]()#!|~])/g, '\\$1');
   text = text.replace(/^([ \t]*)([-+])/gm, '$1\\$2');
@@ -331,5 +546,10 @@ export function sanitizePublishedText(
     text = text.replace(/\n+/g, ' ');
   }
 
+  if (omitted) {
+    const marker = ' [content omitted]';
+    if (maxLength <= marker.length) return truncate(marker, maxLength);
+    return truncate(text, maxLength - marker.length) + marker;
+  }
   return truncate(text, maxLength);
 }
