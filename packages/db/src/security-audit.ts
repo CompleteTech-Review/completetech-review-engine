@@ -1,4 +1,32 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
+
+const ACQUIRE_TIMEOUT_MS = 2000;
+const QUERY_TIMEOUT_MS = 4000;
+
+async function acquire(pool: Pool): Promise<PoolClient> {
+  let expired = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const pending = pool.connect().then((client) => {
+    if (expired) {
+      client.release(true);
+      throw new Error('Security audit unavailable');
+    }
+    return client;
+  });
+  try {
+    return await Promise.race([
+      pending,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          expired = true;
+          reject(new Error('Security audit unavailable'));
+        }, ACQUIRE_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export type SecurityDenial = {
   /** Server-generated once per logical decision, retained for retries. */
@@ -60,16 +88,43 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
     event.correlationId ?? null,
     event.headSha ?? null,
   ];
-  const client = await pool.connect();
+  const client = await acquire(pool);
+  let released = false;
+  let discard = false;
+  const query = async <T extends QueryResultRow = QueryResultRow>(
+    text: string,
+    values?: unknown[],
+  ): Promise<QueryResult<T>> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        client.query<T>(text, values),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            released = true;
+            client.release(true);
+            reject(new Error('Security audit unavailable'));
+          }, QUERY_TIMEOUT_MS);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
   try {
-    await client.query('BEGIN');
-    await client.query(
+    await query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    await query("SET LOCAL lock_timeout = '1500ms'");
+    await query("SET LOCAL statement_timeout = '3000ms'");
+    await query(
+      "SELECT set_config('synchronous_commit', CASE WHEN current_setting('synchronous_commit') = 'off' THEN 'on' ELSE current_setting('synchronous_commit') END, true)",
+    );
+    await query(
       `INSERT INTO security_audit_events
       (id, actor_status, actor_type, actor_id, action, scope, reason, correlation_id, head_sha)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
       values,
     );
-    const result = await client.query<{ matches: boolean }>(
+    const result = await query<{ matches: boolean }>(
       `SELECT
       actor_status = $2 AND actor_type IS NOT DISTINCT FROM $3 AND actor_id IS NOT DISTINCT FROM $4
       AND action = $5 AND scope = $6 AND reason = $7 AND correlation_id IS NOT DISTINCT FROM $8::uuid
@@ -77,11 +132,17 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
       values,
     );
     if (!result.rows[0]?.matches) throw new Error('Conflicting security denial id');
-    await client.query('COMMIT');
+    await query('COMMIT');
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (!released) {
+      try {
+        await query('ROLLBACK');
+      } catch {
+        discard = true;
+      }
+    }
     throw error;
   } finally {
-    client.release();
+    if (!released) client.release(discard);
   }
 }

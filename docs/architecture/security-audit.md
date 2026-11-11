@@ -22,3 +22,15 @@ No retention duration or purge capability is introduced; any future privileged r
 workflow needs explicit approval consistent with the existing append-only policy.
 Production rollback stops writes, preserves records and repairs forward. Down SQL is for
 disposable migration tests only.
+
+The writer limits connection acquisition to two seconds, PostgreSQL lock waits to
+1.5 seconds, statements to three seconds, and each client operation to four seconds.
+These are engineering defaults, not service availability objectives. A late acquired
+client is discarded; a client whose operation times out is destroyed, so a COMMIT
+timeout is ambiguous and must be retried with the same event ID. Rollback failures
+also discard the connection. The writer uses READ COMMITTED and raises an effective
+`synchronous_commit=off` to `on` for its transaction, while preserving other settings.
+PostgreSQL `local`, `remote_write`, `on`, and `remote_apply` wait for local WAL flush;
+only the latter modes may wait for configured standby acknowledgements. This does not
+prove crash survival or override disabled fsync and storage guarantees. See the
+[PostgreSQL WAL documentation](https://www.postgresql.org/docs/16/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT).
