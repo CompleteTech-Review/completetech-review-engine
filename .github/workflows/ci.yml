@@ -21,6 +21,13 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      localstack:
+        image: localstack/localstack:4.2.0
+        env:
+          SERVICES: sqs
+        ports:
+          - 4566:4566
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -53,6 +60,22 @@ jobs:
 
       - name: Unit tests
         run: pnpm test
+
+      - name: Wait for LocalStack
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
+              exit 0
+            fi
+            echo "Waiting for LocalStack ($attempt/60)"
+            sleep 1
+          done
+          exit 1
+
+      - name: Local SQS contract
+        run: pnpm --filter @ctr/queue test:contract
+        env:
+          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
 
       - name: Build
         run: pnpm build
