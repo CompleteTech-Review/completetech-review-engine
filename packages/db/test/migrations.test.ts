@@ -2244,7 +2244,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const configurationId = await agentConfiguration(tenantId, repositoryId, ownerAgent, 1, 'deep');
     const runAgentId = await reviewRunAgent(tenantId, runId, ownerAgent, configurationId, 'review');
     const findingClient = await pool.connect();
-    let findingId = '';
+    let findingId!: string;
     try {
       await findingClient.query('BEGIN');
       const finding = await findingClient.query<{ id: string }>(
@@ -2595,7 +2595,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       'review',
     );
     const otherFindingClient = await pool.connect();
-    let otherFindingId = '';
+    let otherFindingId!: string;
     try {
       await otherFindingClient.query('BEGIN');
       const otherFinding = await otherFindingClient.query<{ id: string }>(
@@ -2678,7 +2678,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     const runAgent = await reviewRunAgent(tenantId, runId, agent, configuration, 'review');
 
     const client = await pool.connect();
-    let findingId = '';
+    let findingId!: string;
     try {
       await client.query('BEGIN');
       const finding = await client.query<{ id: string }>(
@@ -3146,8 +3146,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       throw new Error('expected migration 0013');
     }
 
-    let findingId = '';
-    let findingCreatedAt: Date | null = null;
+    let findingId!: string;
+    let findingCreatedAt!: Date | null;
     try {
       await pool.query(`CREATE SCHEMA "${schemaCopy}"`);
       for (const migration of beforeLifecycle) {

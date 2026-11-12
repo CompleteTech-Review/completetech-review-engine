@@ -718,7 +718,7 @@ describe.skipIf(!hasDatabase)('billing fixtures against PostgreSQL', () => {
   it('keeps unrelated customer tenants, plans, accounts and channels byte-identical across loads', async () => {
     const schema = await migratedSchema();
     const client = await pool.connect();
-    let customerTenant = '';
+    let customerTenant!: string;
     try {
       await client.query('BEGIN');
       const tenant = await client.query<{ id: string }>(
