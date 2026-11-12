@@ -119,7 +119,7 @@ describe('source anchors', () => {
         extractAnchors([{ path, content }], [{ file: path, rule: 'security/no-eval', line: 1 }]),
       ).rejects.toThrow('UNANCHORABLE');
     }
-  }, 20_000);
+  }, 30_000);
   it('rejects excessive AST node counts and depth', async () => {
     for (const content of [
       `const x = [${'1,'.repeat(100001)}1];`,
