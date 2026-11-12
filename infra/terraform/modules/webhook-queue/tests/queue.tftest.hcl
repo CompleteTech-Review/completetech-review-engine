@@ -396,3 +396,36 @@ run "fractional_evaluation" {
   variables { alarm_evaluation_periods = 1.5 }
   expect_failures = [var.alarm_evaluation_periods]
 }
+
+run "too_many_tags" {
+  command = plan
+  variables { tags = { for i in range(51) : "tag${i}" => "value" } }
+  expect_failures = [var.tags]
+}
+
+run "invalid_tag_key_character" {
+  command = plan
+  variables { tags = { "owner#!" = "value" } }
+  expect_failures = [var.tags]
+}
+
+run "invalid_tag_value_character" {
+  command = plan
+  variables { tags = { owner = "a<b>" } }
+  expect_failures = [var.tags]
+}
+
+run "reserved_tag_value" {
+  command = plan
+  variables { tags = { owner = "AWS:reserved" } }
+  expect_failures = [var.tags]
+}
+
+run "valid_tag_count_unicode_and_symbols" {
+  command = plan
+  variables { tags = merge({ "équipe _.:/=+@-" = "東京 １２ _.:/=+@-" }, { for i in range(49) : "tag${i}" => "value" }) }
+  assert {
+    condition     = length(aws_sqs_queue.source.tags) == 50
+    error_message = "Fifty tags with Unicode letters, numbers and allowed symbols must be accepted."
+  }
+}

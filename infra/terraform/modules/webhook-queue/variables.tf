@@ -15,28 +15,32 @@ variable "queue_name" {
   }
 }
 variable "visibility_timeout_seconds" {
-  type = number
+  description = "Source queue visibility timeout in seconds."
+  type        = number
   validation {
     condition     = var.visibility_timeout_seconds == floor(var.visibility_timeout_seconds) && var.visibility_timeout_seconds >= 0 && var.visibility_timeout_seconds <= 43200
     error_message = "Visibility must be an integer between 0 and 43200 seconds."
   }
 }
 variable "source_retention_seconds" {
-  type = number
+  description = "Source queue message retention in seconds."
+  type        = number
   validation {
     condition     = var.source_retention_seconds == floor(var.source_retention_seconds) && var.source_retention_seconds >= 60 && var.source_retention_seconds <= 1209600
     error_message = "Source retention must be an integer between 60 and 1209600 seconds."
   }
 }
 variable "dlq_retention_seconds" {
-  type = number
+  description = "Dead-letter queue message retention in seconds."
+  type        = number
   validation {
     condition     = var.dlq_retention_seconds == floor(var.dlq_retention_seconds) && var.dlq_retention_seconds >= 60 && var.dlq_retention_seconds <= 1209600 && var.dlq_retention_seconds > var.source_retention_seconds
     error_message = "DLQ retention must be an integer up to 1209600 seconds and strictly greater than source retention."
   }
 }
 variable "max_receive_count" {
-  type = number
+  description = "Receive attempts before a message is moved to the DLQ."
+  type        = number
   validation {
     condition     = var.max_receive_count == floor(var.max_receive_count) && var.max_receive_count >= 1 && var.max_receive_count <= 1000
     error_message = "Maximum receive count must be an integer between 1 and 1000."
@@ -60,7 +64,7 @@ variable "region" {
 }
 variable "account_id" {
   type        = string
-  description = "Account ID configured on the caller provider and owning the SNS topic."
+  description = "Caller-asserted account ID owning the SNS topic; verify it matches the provider account."
   validation {
     condition     = can(regex("^[0-9]{12}$", var.account_id))
     error_message = "Account ID must contain twelve digits."
@@ -75,21 +79,24 @@ variable "alarm_action_arn" {
   }
 }
 variable "alarm_period_seconds" {
-  type = number
+  description = "CloudWatch alarm evaluation period in seconds."
+  type        = number
   validation {
     condition     = var.alarm_period_seconds == floor(var.alarm_period_seconds) && var.alarm_period_seconds >= 60 && var.alarm_period_seconds % 60 == 0 && var.alarm_period_seconds <= 86400
     error_message = "Alarm period must be a whole multiple of 60 seconds between 60 and 86400."
   }
 }
 variable "alarm_evaluation_periods" {
-  type = number
+  description = "Number of consecutive alarm evaluation periods."
+  type        = number
   validation {
     condition     = var.alarm_evaluation_periods == floor(var.alarm_evaluation_periods) && var.alarm_evaluation_periods >= 1 && var.alarm_period_seconds * var.alarm_evaluation_periods <= 86400 && var.alarm_period_seconds * var.alarm_evaluation_periods < var.dlq_retention_seconds
     error_message = "Evaluation periods must be a positive integer with a window at most one day and shorter than DLQ retention."
   }
 }
 variable "treat_missing_data" {
-  type = string
+  description = "CloudWatch policy for missing DLQ metric data."
+  type        = string
   validation {
     condition     = contains(["breaching", "notBreaching", "ignore", "missing"], var.treat_missing_data)
     error_message = "Missing data policy must be breaching, notBreaching, ignore or missing."
@@ -99,7 +106,7 @@ variable "tags" {
   type        = map(string)
   description = "Non-secret ownership and environment metadata."
   validation {
-    condition     = length(var.tags) > 0 && alltrue([for k, v in var.tags : length(trimspace(k)) > 0 && length(k) <= 128 && !startswith(lower(k), "aws:") && length(trimspace(v)) > 0 && length(v) <= 256])
-    error_message = "Supply nonblank tag keys and values within 128 and 256 characters; keys must not start with aws:."
+    condition     = length(var.tags) > 0 && length(var.tags) <= 50 && alltrue([for k, v in var.tags : length(trimspace(k)) > 0 && length(k) <= 128 && !startswith(lower(k), "aws:") && length(trimspace(v)) > 0 && length(v) <= 256 && !startswith(lower(v), "aws:") && can(regex("^[\\p{L}\\p{N}\\p{Zs}_.:/=+@-]+$", k)) && can(regex("^[\\p{L}\\p{N}\\p{Zs}_.:/=+@-]+$", v))])
+    error_message = "Supply 1 to 50 nonblank tags with keys up to 128 and values up to 256 characters, using Unicode letters, numbers, spaces or _ . : / = + @ -; neither may start with aws:."
   }
 }
