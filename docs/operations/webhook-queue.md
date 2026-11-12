@@ -26,6 +26,10 @@ provider version and are mocked in tests. See the locked provider sources for
 [region](https://github.com/hashicorp/terraform-provider-aws/blob/v6.21.0/internal/service/meta/region_data_source.go)
 and [partition](https://github.com/hashicorp/terraform-provider-aws/blob/v6.21.0/internal/service/meta/partition_data_source.go).
 
+Effective resource tags combine module tags and provider `default_tags`; the
+caller must ensure the total is at most 50 and all characters are allowed, since
+the module validates only its caller-supplied tags.
+
 Choose visibility for the processing duration and extend it when necessary.
 Retention is finite: DLQ retention must exceed source retention, but standard
 messages retain their original enqueue timestamp when moved. A message can expire
