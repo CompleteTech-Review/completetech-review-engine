@@ -2,10 +2,12 @@
 
 The `infra/terraform/modules/webhook-queue` child module describes one standard
 SQS source queue, its standard dead-letter queue (DLQ), and a CloudWatch alarm.
-This source has not been deployed or validated against an AWS service. ADR
-[#1053](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1053)
-is draft, and its dependency remains open. Issue #895 requires separate evidence
-of persistence, poison-message transfer and an alert reaching people.
+The accepted AWS, Terraform and SQS architecture is recorded in
+[ADR 0008](../adr/0008-hosting-platform-and-iac.md). This source has not been
+deployed or validated against an AWS service; deployment requires separate
+authorization and parameters. Issue #895 requires separate evidence of
+persistence, poison-message transfer and an alert reaching people. Issue #292
+also remains open, including persistence before acknowledgement and load evidence.
 
 ## Deployment inputs and boundaries
 
