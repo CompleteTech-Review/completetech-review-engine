@@ -40,7 +40,7 @@ suite('local SQS contract', () => {
     const url = new URL(endpoint!);
     if (
       url.protocol !== 'http:' ||
-      !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(url.hostname) ||
+      !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
       url.port !== '4566' ||
       url.pathname !== '/' ||
       url.search ||
