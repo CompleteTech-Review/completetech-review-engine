@@ -17,6 +17,7 @@ is installed. The code lives in `apps/api/src/webhook-ingress.ts` and
 | Request                                                               | Response                                                                                                                                                                                |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /github/webhooks/{review,planner}` from a client over its limit | `429` `rate_limited`, answered before the body is read. Limit: 60 a minute per app and client.                                                                                          |
+| `POST /github/webhooks/{review,planner}` when admission is full       | `503` `webhook_overloaded`, answered before the body is read.                                                                                                                           |
 | `POST /github/webhooks/review`                                        | `503` `webhook_unavailable` with no current review secret, or with a valid signature. `401` `invalid_signature` for a missing, malformed or wrong signature. Never a success response.  |
 | `POST /github/webhooks/planner`                                       | `503` `webhook_unavailable` with no current planner secret, or with a valid signature. `401` `invalid_signature` for a missing, malformed or wrong signature. Never a success response. |
 | `POST` on any other path under `/github/webhooks/`                    | `404` `not_found`, `Unknown webhook app`. The body is not read.                                                                                                                         |
@@ -24,8 +25,9 @@ is installed. The code lives in `apps/api/src/webhook-ingress.ts` and
 | Any method on an unknown or near-miss path under `/github/webhooks/`  | `404` `not_found`, `Unknown webhook app`. The body is not read.                                                                                                                         |
 
 The `404`, `405`, `415` and `429` rejections, and the `413` limit, send `Connection: close`,
-because the body is left unread. The `401` and `503` responses are sent after the body is
-read and keep the connection open.
+because the body is left unread. The `503` `webhook_overloaded` response is also sent
+before the body is read and closes the connection. The `401` and `503`
+`webhook_unavailable` responses are sent after the body is read and keep the connection open.
 
 The app identifiers are the fixed values `review` and `planner`. They are matched exactly
 against the raw path segment, with no query string. `Review`, `review2`, `%72eview`,
