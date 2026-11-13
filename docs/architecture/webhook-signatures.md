@@ -65,13 +65,16 @@ within its ceiling.
 | Condition                                                               | Response                                                               |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Client over its rate limit for this app (checked before the body)       | `429` `rate_limited`, `Too many webhook requests`, `Connection: close` |
+| Admission capacity or per-peer limit reached                            | `503` `webhook_overloaded`, `Connection: close`                        |
 | App has no current secret (whatever the signature)                      | `503` `webhook_unavailable`                                            |
 | Signature missing, malformed, duplicated, or matching no configured key | `401` `invalid_signature`, `Webhook signature is missing or invalid`   |
 | Signature matches the current or previous secret                        | `503` `webhook_unavailable` (no success response yet)                  |
 
 The `401` body is fixed. It echoes neither the header, the digest, the body nor a secret.
-The `429` and the admission rejections close the connection, because the body is left unread.
-The `401` and `503` responses are sent after the body is read and keep the connection open.
+The `429`, `503` `webhook_overloaded`, and pre-parsing admission hook rejections close the
+connection before body buffering; see [body bounds](webhook-ingress.md#body-bounds).
+Body-parser errors can also close the connection after partial body reads. After the full body
+is read, `401` and `503` `webhook_unavailable` keep the connection open.
 
 ## Rate limit
 
@@ -88,9 +91,11 @@ Each app's POST route is limited before the body is read, admitted, or hashed:
 - Memory: at most 10,000 clients are held, least recently used first. An evicted client
   starts again from zero. This is a bound, not a guarantee against a large address pool.
 - Scope: this state is per process. A second process has its own budget, and a distributed
-  flood is not limited here. Request deadlines and concurrency limits are tracked by
-  [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292),
-  which does not waive this limit.
+  flood is not limited here. The separate [body bounds](webhook-ingress.md#body-bounds)
+  provide a 30-second admitted-request deadline and eight slots per process, with four per
+  socket peer. These engineering defaults do not waive the rate limit or establish production
+  capacity. Admission and workload sizing remain part of
+  [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292).
 - Dependency: `@fastify/rate-limit` `^11.2.2`. Versions below 11.2.0 are affected by
   advisory GHSA-grpc-p53c-r64v (IPv6 key bypass), so the range excludes them.
 - Shared senders: GitHub sends deliveries from its published `hooks` address ranges
@@ -186,8 +191,12 @@ apps are independent: rotating one does not change how the other verifies.
   that total.
 - Risk: the 25 MB body ceiling is still buffered before verification, and the rate limit runs
   before buffering but does not shrink it. Clients that stay under the limit can still send
-  maximum-size bodies. This is a known gap until deadlines and concurrency limits land
-  ([#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292)).
+  maximum-size bodies. The [body bounds](webhook-ingress.md#body-bounds) set a 30-second
+  admitted-request deadline and eight slots per process, with four per socket peer; parser
+  copies and other memory add overhead. These defaults do not prove production capacity or
+  bound aggregate traffic across processes. Admission and load sizing, persistence, enqueue
+  and a 2XX success path remain work under
+  [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292).
 - Risk: the rate limit is per process and per client address. Behind a proxy with
   `TRUST_PROXY=true`, a client that controls `X-Forwarded-For` can choose its own bucket, so
   the proxy must overwrite that header. A distributed source is not limited.

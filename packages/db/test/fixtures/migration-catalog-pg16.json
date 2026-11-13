@@ -100,6 +100,11 @@
       "version": "0020",
       "name": "0020_role_model.sql",
       "checksum": "548465f5184bf2861363ffc940f211461970bd141966182f5479ed7a38cda274"
+    },
+    {
+      "version": "0021",
+      "name": "0021_security_audit_events.sql",
+      "checksum": "b05a418ef3796cb696df626ed722f2aaffbafdfa167f9694f105fcf441751224"
     }
   ],
   "catalog": [
@@ -272,6 +277,11 @@
       "kind": "array_type",
       "name": "_roles",
       "definition": ["roles", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_security_audit_events",
+      "definition": ["security_audit_events", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -8610,6 +8620,259 @@
     },
     {
       "kind": "column",
+      "name": "security_audit_events.action",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "security_audit_events.actor_id",
+      "definition": [
+        6,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "security_audit_events.actor_status",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "security_audit_events.actor_type",
+      "definition": [
+        5,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "security_audit_events.correlation_id",
+      "definition": [
+        10,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "security_audit_events.head_sha",
+      "definition": [
+        11,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "security_audit_events.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "security_audit_events.occurred_at",
+      "definition": [
+        2,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "security_audit_events.outcome",
+      "definition": [
+        3,
+        "text",
+        true,
+        "'deny'::text",
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "security_audit_events.reason",
+      "definition": [
+        9,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "security_audit_events.scope",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "subscriptions.billing_account_id",
       "definition": [
         3,
@@ -11356,6 +11619,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "security_audit_events",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "subscriptions",
       "definition": ["ctr", null, null]
     },
@@ -14095,6 +14363,98 @@
     },
     {
       "kind": "constraint",
+      "name": "security_audit_events.security_audit_events_action_check",
+      "definition": [
+        "CHECK (action = ANY (ARRAY['unknown'::text, 'review'::text, 'tech_writer'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "security_audit_events.security_audit_events_actor_id_check",
+      "definition": [
+        "CHECK (length(actor_id) >= 1 AND length(actor_id) <= 128 AND actor_id ~ '^[A-Za-z0-9_.:@-]+$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "security_audit_events.security_audit_events_actor_status_check",
+      "definition": [
+        "CHECK (actor_status = ANY (ARRAY['unresolved'::text, 'verified'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "security_audit_events.security_audit_events_actor_type_check",
+      "definition": [
+        "CHECK (actor_type = ANY (ARRAY['user'::text, 'github_app'::text, 'system'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "security_audit_events.security_audit_events_check",
+      "definition": [
+        "CHECK (actor_status = 'unresolved'::text AND actor_type IS NULL AND actor_id IS NULL OR actor_status = 'verified'::text AND actor_type IS NOT NULL AND actor_id IS NOT NULL)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "security_audit_events.security_audit_events_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "security_audit_events.security_audit_events_outcome_check",
+      "definition": ["CHECK (outcome = 'deny'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "security_audit_events.security_audit_events_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "security_audit_events.security_audit_events_reason_check",
+      "definition": [
+        "CHECK (reason = ANY (ARRAY['unauthenticated'::text, 'tenant_unresolved'::text, 'unknown_action'::text, 'access_denied'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "security_audit_events.security_audit_events_scope_check",
+      "definition": [
+        "CHECK (scope = ANY (ARRAY['unknown'::text, 'tenant'::text, 'repository'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "subscriptions.subscriptions_billing_account_id_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (billing_account_id, tenant_id) REFERENCES billing_accounts(id, tenant_id) ON DELETE CASCADE",
@@ -15069,6 +15429,16 @@
       "name": "prevent_role_key_change()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_role_key_change()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.key IS DISTINCT FROM OLD.key OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN\n    RAISE EXCEPTION 'role key is immutable';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_security_audit_event_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_security_audit_event_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'security_audit_events are append-only';\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -17764,6 +18134,21 @@
       "name": "roles_tenant_id_key_key",
       "definition": [
         "CREATE UNIQUE INDEX roles_tenant_id_key_key ON <fixture_schema>.roles USING btree (tenant_id, key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "security_audit_events_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX security_audit_events_pkey ON <fixture_schema>.security_audit_events USING btree (id)",
         true,
         true,
         true,
@@ -26899,6 +27284,29 @@
     },
     {
       "kind": "index_column",
+      "name": "security_audit_events_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "subscriptions_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -31769,6 +32177,26 @@
     },
     {
       "kind": "relation",
+      "name": "security_audit_events",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        false,
+        false,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "subscriptions",
       "definition": [
         "r",
@@ -32348,6 +32776,24 @@
       "name": "roles.roles_key_immutable",
       "definition": [
         "CREATE TRIGGER roles_key_immutable BEFORE UPDATE ON roles FOR EACH ROW EXECUTE FUNCTION prevent_role_key_change()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "security_audit_events.security_audit_events_append_only",
+      "definition": [
+        "CREATE TRIGGER security_audit_events_append_only BEFORE DELETE OR UPDATE ON security_audit_events FOR EACH ROW EXECUTE FUNCTION prevent_security_audit_event_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "security_audit_events.security_audit_events_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER security_audit_events_prevent_truncate BEFORE TRUNCATE ON security_audit_events FOR EACH STATEMENT EXECUTE FUNCTION prevent_security_audit_event_mutation()",
         "O",
         null
       ]

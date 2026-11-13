@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { z } from 'zod';
 import {
-  ProviderError,
-  validateProviderRequest,
+  checkProviderRequest,
+  type CheckedStructuredOutput,
   type ProviderCapabilities,
   type ProviderRequest,
 } from '@ctr/core';
@@ -98,11 +98,12 @@ export function isPromptFixtureSet(value: unknown): value is PromptFixtureSet {
 
 /**
  * Return the identity key of a request. The request is validated first, so an invalid
- * request throws the same `ProviderError` the adapter would throw.
+ * request throws the same `ProviderError` the adapter would throw. The name in the key is
+ * the name that validation read, so the key and the check cannot disagree.
  */
 export function promptFixtureKey(request: ProviderRequest<unknown>): string {
-  const schema = validateProviderRequest(KEY_PROVIDER, KEY_CAPABILITIES, request, 'invoke');
-  return keyFromIdentity(canonicalIdentity(request, schema));
+  const checked = checkProviderRequest(KEY_PROVIDER, KEY_CAPABILITIES, request, 'invoke');
+  return keyFromIdentity(canonicalIdentity(request, checked));
 }
 
 /**
@@ -178,16 +179,12 @@ interface CanonicalIdentity {
 
 function canonicalIdentity(
   request: ProviderRequest<unknown>,
-  schema: z.ZodType | undefined,
+  checked: CheckedStructuredOutput | undefined,
 ): CanonicalIdentity {
-  const structured = request.structuredOutput;
-  let structuredOutput: CanonicalIdentity['structuredOutput'] = null;
-  if (structured !== undefined && schema !== undefined) {
-    if (typeof structured.name !== 'string') {
-      throw new ProviderError({ kind: 'invalid_request', provider: KEY_PROVIDER });
-    }
-    structuredOutput = { name: structured.name, schema: describeSchema(schema) };
-  }
+  // The name and schema come from the one validated read. The request is not read again
+  // for them, so a getter cannot change the identity after the check.
+  const structuredOutput: CanonicalIdentity['structuredOutput'] =
+    checked === undefined ? null : { name: checked.name, schema: describeSchema(checked.schema) };
   return {
     identity: PROMPT_FIXTURE_IDENTITY,
     model: request.model,
