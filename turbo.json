@@ -1,33 +1,71 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "stream",
-  "globalEnv": ["CI", "NODE_ENV", "DATABASE_URL"],
+  "globalEnv": [
+    "CI",
+    "NODE_ENV",
+    "DATABASE_URL"
+  ],
   "tasks": {
     "dev": {
-      "dependsOn": ["^build"],
+      "dependsOn": [
+        "^build"
+      ],
       "cache": false,
       "persistent": true
     },
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "!.next/cache/**"
+      ]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build"
+      ]
     },
     "@ctr/db#test": {
-      "dependsOn": ["^build"],
-      "env": ["DB_TESTS_REQUIRED", "CTR_FIXTURE_TESTS", "CTR_TEST_PG_BINDIR"]
+      "dependsOn": [
+        "^build"
+      ],
+      "env": [
+        "DB_TESTS_REQUIRED",
+        "CTR_FIXTURE_TESTS",
+        "CTR_TEST_PG_BINDIR"
+      ]
     },
-    "@ctr/model-registry#test": {
-      "dependsOn": ["^build"],
-      "env": ["CTR_REGISTRY_DATABASE_TESTS", "CTR_TEST_PG_BINDIR"]
+    "@ctr/publisher#test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "env": [
+        "CTR_PUBLISHER_INTEGRATION",
+        "CTR_TEST_PG_BINDIR"
+      ]
     },
     "lint": {
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build"
+      ]
     },
     "typecheck": {
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build"
+      ]
+    },
+    "@ctr/model-registry#test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "env": [
+        "CTR_REGISTRY_DATABASE_TESTS",
+        "CTR_TEST_PG_BINDIR"
+      ]
     }
   }
 }

@@ -22,6 +22,31 @@ export {
   type TenantQueries,
 } from './tenant-database.js';
 export {
+  createCheckPublicationStore,
+  CheckPublicationStoreError,
+  type CheckClaim,
+  type CheckPublication,
+  type CheckPublicationBinding,
+  type CheckPublicationPhase,
+  type CheckPublicationResult,
+} from './check-publication-store.js';
+export {
+  openReviewExecutionStore,
+  ReviewExecutionStoreError,
+  type MockExecutionConfiguration,
+  type ReviewExecutionRequest,
+  type ReviewExecutionSnapshot,
+  type ReviewExecutionOutcome,
+  type ReviewExecutionReceipt,
+} from './review-execution-store.js';
+export { openIngressMetadata, type IngressMetadata } from './ingress-metadata.js';
+export {
+  createWebhookInbox,
+  type IngressRecord,
+  type IngressLease,
+  type StoredIngress,
+} from './webhook-inbox.js';
+export {
   createModelRegistryStore,
   registryProviderFingerprint,
   RegistryStoreError,

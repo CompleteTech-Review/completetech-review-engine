@@ -16,6 +16,18 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'review_execution_evidence',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One immutable receipt per run; replay requires the same exact head, input and configuration digests.',
+  },
+  {
+    table: 'check_publication_dispatch',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One immutable terminal-check intent per persisted run; fenced uncertainty never authorizes another create.',
+  },
+  {
     table: 'tenants',
     mechanism: 'natural_key',
     keyColumns: ['slug'],
@@ -48,8 +60,8 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
     table: 'installations',
     mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'github_installation_id'],
-    note: 'Installation retries conflict on the GitHub installation ID.',
+    keyColumns: ['tenant_id', 'app_namespace', 'github_installation_id'],
+    note: 'Configured installations are app-qualified; a separate partial key preserves legacy unqualified retries.',
   },
   {
     table: 'repositories',
@@ -58,16 +70,40 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'Repository retries conflict on the GitHub repository ID.',
   },
   {
+    table: 'repository_installation_bindings',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'repository_id', 'app_namespace'],
+    note: 'An operator grants each app its own installation binding for a tenant repository.',
+  },
+  {
     table: 'webhook_deliveries',
     mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'delivery_id'],
-    note: 'The GitHub delivery ID is unique per tenant.',
+    keyColumns: ['tenant_id', 'app_slug', 'delivery_id'],
+    note: 'Delivery IDs are tenant- and app-qualified; identical IDs from different apps remain distinct.',
+  },
+  {
+    table: 'webhook_outbox',
+    mechanism: 'natural_key',
+    keyColumns: ['delivery_id'],
+    note: 'One durable opaque queue reference per inbox row; retries fence updates by lease epoch.',
+  },
+  {
+    table: 'webhook_installation_routes',
+    mechanism: 'natural_key',
+    keyColumns: ['app_namespace', 'github_installation_id'],
+    note: 'Operator-owned app-qualified installation identity projects to exactly one tenant binding.',
+  },
+  {
+    table: 'webhook_dispatch_routes',
+    mechanism: 'natural_key',
+    keyColumns: ['reference_id'],
+    note: 'The outbox trigger atomically projects one due-routing record per pending queue reference.',
   },
   {
     table: 'delivery_reconciliations',
     mechanism: 'idempotency_key',
     keyColumns: ['tenant_id', 'idempotency_key'],
-    note: 'Reconciliation writes persist a key derived from the webhook delivery and attempt.',
+    note: 'New reconciliation keys include app namespace, delivery and status; historical keys remain unchanged.',
   },
   {
     table: 'pull_requests',

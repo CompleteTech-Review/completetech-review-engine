@@ -89,3 +89,30 @@ tests. Database administrators can always alter the controls; this boundary is
 for application service credentials. Reverting RLS in a deployed database is a
 security downgrade requiring an explicit replacement decision, not a routine
 rollback. The down migration is for disposable compatibility tests.
+
+## Ingress metadata capability extension (2026-11-13)
+
+Refs #292 and #895. The delegated implementation authority permits this narrow
+extension; no independent human security approval is claimed. Durable ingress
+requires a tenant identity lookup before payload access and discovery of due opaque
+references across tenants. Neither capability is granted to the tenant role.
+Migration0023 introduces metadata-only routing projections, maintained atomically
+by trigger entry points revoked from PUBLIC. Their definer search path is fixed
+and relation references are schema-qualified. The separate read-only metadata
+credential is checked against exact relation/column capabilities on each checkout.
+Operator-only guards protect source installation identity, suspension and repository
+binding writes even if a tenant role accidentally holds broad table DML grants.
+
+The tenant factory's global-store guard extends from the original explicit audit
+store to every ordinary base relation in the configured schema outside the
+protected tenant-table set. Tenant credentials need no migration journal read.
+Global catalog reads, including plan catalogs, require an explicitly reviewed
+separate capability rather than an implicit tenant grant. Table and column grants
+on present or future global relations cause the tenant credential check to fail.
+The existing forced-RLS, role, ownership, derived relation, cancellation, local
+context and commit controls remain in force.
+
+Installation and repository authority is app-qualified. Unknown/bootstrap/control
+inbox and lifecycle behavior under #281 remain outside this bounded ingress slice.
+Local reference qualification is synthetic protocol evidence, not production
+workload or AWS deployment qualification.
