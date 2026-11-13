@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import process from 'node:process';
+import { Agent, request } from 'node:http';
 import { parseConfig } from '@ctr/config';
 import { buildApp } from '../../src/app.ts';
 import { startAuthorizationFixture } from '../../../../packages/db/test/support/authorization-fixture.ts';
@@ -43,9 +44,24 @@ app.post(
     return { ok: true };
   },
 );
+const agent = new Agent({ keepAlive: true });
 try {
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
   const send = (tenant, headers = {}) =>
-    app.inject({ method: 'POST', url: `/test-protected/${tenant}`, headers });
+    new Promise((resolve, reject) => {
+      const outgoing = request(
+        `${address}/test-protected/${tenant}`,
+        { method: 'POST', headers, agent },
+        (response) => {
+          response.on('error', reject);
+          response.resume();
+          response.on('end', () => resolve({ statusCode: response.statusCode }));
+        },
+      );
+      outgoing.setTimeout(10_000, () => outgoing.destroy(new Error('HTTP fixture timeout')));
+      outgoing.on('error', reject);
+      outgoing.end();
+    });
   assert.equal((await send(fixture.tenantA)).statusCode, 403);
   assert.equal((await send(fixture.tenantA, { 'x-test-principal': 'verified' })).statusCode, 403);
   assert.equal(
@@ -88,6 +104,11 @@ try {
     'owned PostgreSQL authorization HTTP integration passed: 1 effect, 4 tenant decisions, 1 unresolved denial\n',
   );
 } finally {
-  await app.close();
-  await fixture.close();
+  // This fixture owns both ends of the loopback connection, including idle keep-alive sockets.
+  agent.destroy();
+  try {
+    await app.close();
+  } finally {
+    await fixture.close();
+  }
 }

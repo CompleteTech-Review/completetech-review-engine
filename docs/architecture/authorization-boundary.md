@@ -94,9 +94,15 @@ denial, spoofed headers, audit-before-effect ordering, failures and late commits
 The database suite uses an owned PostgreSQL fixture with distinct narrow tenant
 and security roles to verify actual records, concurrent equal retries, conflicting
 and foreign-tenant IDs, column-only/cross-schema grants, cancellation, unavailable
-credentials and recovery when confirmation is lost after a real commit. The latter
-is a synthetic adapter-boundary failure, not a claim of a real network fault.
-The committed HTTP integration starts its own database fixture and proves durable
-audit-before-effect with a synthetic principal. The dedicated database CI job runs
-this integration explicitly; ordinary no-service unit runs report its skip. Local test doubles prove hook control flow only; they do not prove a
-live authenticated user or production database deployment.
+credentials, rejection when PostgreSQL answers COMMIT with ROLLBACK after the
+adapter completes, and recovery when confirmation is lost after a real commit.
+The latter is a synthetic adapter-boundary failure, not a claim of a real network
+fault.
+The committed HTTP integration starts its own database fixture and loopback HTTP
+listener, sends actual requests through an owned keep-alive client, and proves
+durable audit-before-effect with a synthetic principal. It closes the client
+sockets, listener and database fixture on exit. Database cancellation is tested
+separately; this HTTP fixture does not claim client-disconnect cancellation. The
+dedicated database CI job runs this integration explicitly; ordinary no-service
+unit runs report its skip. Local test doubles prove hook control flow only; they
+do not prove a live authenticated user or production database deployment.

@@ -231,7 +231,7 @@ describe.skipIf(!enabled)('authorization adapter with checked real PostgreSQL ro
     ).toBe(0);
   });
 
-  it('does not acknowledge a rollback when trusted callback swallows a SQL error', async () => {
+  it('fails closed when a trusted callback swallows a SQL error before the adapter runs', async () => {
     const real = openTenantDatabase({
       connectionString: fixture.options.tenantConnectionString,
       schema: fixture.schema,
@@ -256,6 +256,52 @@ describe.skipIf(!enabled)('authorization adapter with checked real PostgreSQL ro
       await expect(writeTenantAuthorization(database, fixture.event())).rejects.toThrow(
         'Authorization audit unavailable',
       );
+    } finally {
+      await real.close();
+    }
+  });
+
+  it('rejects the real COMMIT response of ROLLBACK after the adapter completed its writes', async () => {
+    const real = openTenantDatabase({
+      connectionString: fixture.options.tenantConnectionString,
+      schema: fixture.schema,
+    });
+    const event = fixture.event();
+    let adapterCompleted = false;
+    let swallowedSqlState: string | undefined;
+    const database: TenantDatabase = {
+      close: () => real.close(),
+      transaction: (tenant, operation, signal) =>
+        real.transaction(
+          tenant,
+          async (queries) => {
+            const result = await operation(queries);
+            adapterCompleted = true;
+            // All adapter queries succeeded. Leave the real transaction aborted immediately
+            // before returning: the factory's next query is COMMIT, which returns ROLLBACK.
+            try {
+              await queries.query('SELECT no_such_authorization_column FROM audit_events');
+            } catch (error) {
+              swallowedSqlState = (error as { code?: string }).code;
+            }
+            return result;
+          },
+          signal,
+        ),
+    };
+    try {
+      await expect(writeTenantAuthorization(database, event)).rejects.toThrow(
+        'Authorization audit unavailable',
+      );
+      expect(adapterCompleted).toBe(true);
+      expect(swallowedSqlState).toBe('42703');
+      expect(
+        (
+          await fixture.admin.query(`SELECT id FROM "${fixture.schema}".audit_events WHERE id=$1`, [
+            event.id,
+          ])
+        ).rowCount,
+      ).toBe(0);
     } finally {
       await real.close();
     }
