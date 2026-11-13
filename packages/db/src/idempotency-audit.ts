@@ -291,4 +291,16 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     keyColumns: ['tenant_id', 'workflow_version_id', 'stage_key'],
     note: 'Stage keys and ordinals are unique per workflow version.',
   },
+  {
+    table: 'identity_oauth_states',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'app_namespace', 'github_app_id', 'state_hash'],
+    note: 'A browser-bound OAuth state is prepared once per tenant/app and atomically consumed; expired states are purged before bounded admission.',
+  },
+  {
+    table: 'identity_sessions',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'app_namespace', 'github_app_id', 'session_hash'],
+    note: 'Opaque session credentials are unique per tenant/app; equal creation converges only on matching immutable identity/ciphertext, rotation invalidates the old hash and revocation removes the row.',
+  },
 ]);
