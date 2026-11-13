@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
-import { lstat, open, realpath, type FileHandle } from 'node:fs/promises';
+import { open, realpath, type FileHandle } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'node:path';
 
 const MAX_MANIFEST = 64 * 1024;
@@ -393,16 +393,15 @@ export async function loadEvaluationCorpus(
   let handle: FileHandle | undefined;
   try {
     const absolute = resolve(root);
-    const canonical = await realpath(absolute);
-    if (canonical !== absolute) fail('unsafe_path');
-    const before = await lstat(absolute, { bigint: true });
-    if (!before.isDirectory() || before.isSymbolicLink()) fail('unsafe_path');
     handle = await open(
       absolute,
       constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
     );
     const opened = await handle.stat({ bigint: true });
-    if (opened.dev !== before.dev || opened.ino !== before.ino) fail('unsafe_path');
+    // Inspect the object actually opened, not a pathname checked before open.
+    // This also refuses symlinked ancestors and renamed roots before file reads.
+    const canonical = await realpath(`/proc/self/fd/${handle.fd}`);
+    if (!opened.isDirectory() || canonical !== absolute) fail('unsafe_path');
     const files = new CorpusFiles(handle, canonical, signal);
     const manifest = await files.read(manifestPath, MAX_MANIFEST);
     const value = object(
@@ -451,6 +450,8 @@ export async function loadEvaluationCorpus(
     return Object.freeze({ id, revision, provenance, cases: Object.freeze(cases) });
   } catch (error) {
     if (error instanceof EvaluationCorpusError) throw error;
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
+    if (code === 'ELOOP' || code === 'ENOTDIR') fail('unsafe_path');
     throw new EvaluationCorpusError('unavailable');
   } finally {
     if (handle) {

@@ -153,6 +153,21 @@ describe('hash-pinned synthetic v1 corpus admission', () => {
     });
   });
 
+  it('rejects symlinked corpus roots and ancestors before admitting any cases', async () => {
+    const f = await fixture();
+    const alias = await mkdtemp(join(tmpdir(), 'ctr-eval-alias-'));
+    roots.push(alias);
+    await symlink(f.root, join(alias, 'root'));
+    await expect(loadEvaluationCorpus(join(alias, 'root'), 'manifest.json')).rejects.toMatchObject({
+      reason: 'unsafe_path',
+    });
+    await expect(
+      loadEvaluationCorpus(join(alias, 'root', 'snapshots'), 'head'),
+    ).rejects.toMatchObject({
+      reason: 'unsafe_path',
+    });
+  });
+
   it('refuses a non-regular FIFO without waiting for a writer', async () => {
     const f = await fixture();
     execFileSync('mkfifo', [join(f.root, 'snapshots/fifo')]);

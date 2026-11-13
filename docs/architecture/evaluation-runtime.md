@@ -56,7 +56,11 @@ The loader reads at most 32 cases, a 64 KiB manifest, 1 MiB per referenced file 
 inherited environment or execution arguments, a 256 MiB worker heap limit and a
 bounded deadline. Cancellation waits for the actual owned worker's termination.
 The observed runner hash covers executable files within the evaluation, review
-and core package directories, with Node identity recorded separately. It does not
+and core package directories, with Node identity recorded separately. Linux directory
+and file descriptors anchor traversal and reads; no symlink target is followed after
+a pathname check. File type, size and change detection use the descriptor actually
+read, with nonblocking opens for nonregular files. Observation is bounded to 512
+executable files, 512 directories, depth 8, 4 MiB per file and 16 MiB total. It does not
 cover the complete transitive dependency tree and is not signed build provenance
 or an authenticated source revision.
 
