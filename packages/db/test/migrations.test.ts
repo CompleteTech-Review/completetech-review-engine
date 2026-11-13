@@ -55,6 +55,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0018',
       '0019',
       '0020',
+      '0021',
     ]);
   });
 
@@ -299,6 +300,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'payment_provider_events',
         'reconciliation_records',
         'audit_events',
+        'security_audit_events',
         'usage_ledger_accounts',
         'usage_reservations',
         'usage_events',
@@ -321,7 +323,14 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     );
 
     for (const table of names.filter(
-      (name) => !['tenants', 'schema_migrations', 'plans', 'agent_manifests'].includes(name),
+      (name) =>
+        ![
+          'tenants',
+          'schema_migrations',
+          'plans',
+          'agent_manifests',
+          'security_audit_events',
+        ].includes(name),
     )) {
       const columns = await pool.query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns
