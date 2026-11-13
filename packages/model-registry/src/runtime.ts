@@ -101,7 +101,8 @@ export class RegistryRuntime {
   private readonly timeoutMs: number;
 
   constructor(private readonly options: RegistryRuntimeOptions) {
-    this.timeoutMs = options.timeoutMs ?? 5000;
+    const requestedTimeoutMs = options.timeoutMs;
+    this.timeoutMs = requestedTimeoutMs === undefined ? 5000 : requestedTimeoutMs;
     if (!Number.isInteger(this.timeoutMs) || this.timeoutMs < 100 || this.timeoutMs > 30_000)
       throw new RegistryRuntimeError('invalid_request');
     for (const provider of options.providers) {
@@ -523,7 +524,11 @@ export class RegistryRuntime {
       Buffer.byteLength(JSON.stringify(messages)) > 1_000_000
     )
       throw new RegistryRuntimeError('invalid_request');
-    const maxOutputTokens = input.maxOutputTokens ?? selection.model.maxOutputTokens;
+    const requestedMaxOutputTokens = input.maxOutputTokens;
+    const maxOutputTokens =
+      requestedMaxOutputTokens === undefined
+        ? selection.model.maxOutputTokens
+        : requestedMaxOutputTokens;
     if (
       !Number.isSafeInteger(maxOutputTokens) ||
       maxOutputTokens < 1 ||

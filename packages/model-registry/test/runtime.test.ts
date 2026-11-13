@@ -147,6 +147,15 @@ afterEach(() => {
 });
 
 describe('registry-backed invocation admission', () => {
+  it.each([null, Number.NaN, Number.POSITIVE_INFINITY, 99, 30_001, 100.5])(
+    'rejects malformed or unbounded constructor deadline %s',
+    (timeoutMs) => {
+      expect(() => harness(selection(), timeoutMs as unknown as number)).toThrow(
+        new RegistryRuntimeError('invalid_request'),
+      );
+    },
+  );
+
   it('loads the exact trusted reference, resolves its vault reference, and invokes the actual adapter with the registered alias', async () => {
     const h = harness();
     const result = await h.runtime.invoke(TENANT, REFERENCE, PLAIN);
@@ -429,6 +438,7 @@ describe('registry-backed invocation admission', () => {
     ],
     ['unapproved output budget', { ...PLAIN, maxOutputTokens: 65 }],
     ['invalid output budget', { ...PLAIN, maxOutputTokens: 0 }],
+    ['null output budget', { ...PLAIN, maxOutputTokens: null } as unknown as RegistryInvocation],
     ['fractional output budget', { ...PLAIN, maxOutputTokens: 1.5 }],
     ['invalid role', { ...PLAIN, messages: [{ role: 'invalid' as 'user', content: 'x' }] }],
   ];

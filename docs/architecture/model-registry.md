@@ -134,14 +134,17 @@ offline probe, not evidence of vendor health, live conformance or a scheduled
 health service. The optional Anthropic composition below provides the managed
 adapter path; its existence does not provide the required review or credential.
 
-The generic registry invocation deadline defaults to five seconds and can be
-configured from 100 milliseconds to 30 seconds. The Anthropic composition selects
+The generic registry invocation deadline defaults to five seconds when omitted
+and can be configured as an integer from 100 milliseconds to 30 seconds. Explicit
+`null`, non-finite numbers and fractional values are invalid configuration. The Anthropic composition selects
 a 30-second registry deadline; each adapter operation retains its five-second
 deadline, including admission, response and stream consumption. Requests contain
 at most 128 messages and one million bytes of serialized messages; response text
 is limited to two million bytes. The adapter can impose tighter wire limits.
-Output-token limits cannot exceed the registered model's limit. These bounds do
-not replace provider-side resource limits or token accounting.
+An omitted output-token limit uses the registered model's limit. An explicit
+limit must be a positive integer no larger than that limit; `null` is invalid
+rather than an instruction to use the default. These bounds do not replace
+provider-side resource limits or token accounting.
 
 ## Operator trust boundary
 
