@@ -14,7 +14,7 @@ describe.skipIf(!enabled)('registry operator with an owned real PostgreSQL role'
       env: { ...process.env, NODE_ENV: 'test' },
     });
     expect(result.stdout).toBe(
-      'registry CLI: persisted exact version, mock invocation, tenant isolation and fail-closed states verified\n',
+      'registry CLI: persisted versions, tenant isolation, mock and managed adapter paths, three owned HTTP requests and revoked-review denial verified\n',
     );
     expect(result.stderr).toBe('');
   }, 110_000);

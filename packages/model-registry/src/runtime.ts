@@ -9,6 +9,7 @@ import {
   type ProviderResponse,
 } from '@ctr/core';
 import { checkConnectorTermsForEnablement } from '@ctr/review';
+import { probeProviderCapabilities, type ProviderCapabilityProbe } from '@ctr/provider-runtime';
 import type {
   ModelRegistryStore,
   RegistryConnectionRecord,
@@ -46,12 +47,19 @@ export interface ApprovedRegistryProvider {
   readonly requiresCredential: boolean;
   /** Trusted deployment contract identity; registry/request fields cannot choose it. */
   readonly activationContract?: { readonly version: string; readonly sha256: string };
+  /** Source-qualified model policy, never a registry/request qualification flag. */
+  readonly modelProfile?: (modelAlias: string) => Readonly<RegistryModelProfile> | undefined;
   readonly createAdapter: (
     connection: RegistryConnectionRecord,
     credential: string | undefined,
     signal: AbortSignal,
     context: RegistryProviderCallContext,
   ) => Promise<ProviderAdapter>;
+}
+
+export interface RegistryModelProfile {
+  readonly profile: string;
+  readonly modelId: string;
 }
 
 export interface RegistryProviderCallContext {
@@ -179,6 +187,72 @@ export class RegistryRuntime {
         },
         finishReason: response.finishReason,
       };
+    });
+  }
+
+  /** Explicit operator probe; two potential inference requests, never automatic activation. */
+  async probe(
+    tenantId: string,
+    reference: RegistryModelReference,
+    signal?: AbortSignal,
+  ): Promise<ProviderCapabilityProbe> {
+    return this.bounded(signal, async (operationSignal) => {
+      reference = Object.freeze({
+        modelId: reference.modelId,
+        modelVersion: reference.modelVersion,
+      });
+      const selection = await this.load(tenantId, reference, operationSignal, false);
+      const provider = this.binding(selection);
+      if (
+        !selection.model.capabilities.streaming ||
+        !selection.model.capabilities.structuredOutput ||
+        selection.model.maxOutputTokens < 64
+      )
+        throw new RegistryRuntimeError('unsupported');
+      const adapter = await this.approvedAdapter(
+        tenantId,
+        reference,
+        selection,
+        provider,
+        operationSignal,
+        false,
+      );
+      let receipt: ProviderCapabilityProbe;
+      try {
+        receipt = await probeProviderCapabilities(
+          adapter,
+          selection.model.modelAlias,
+          operationSignal,
+        );
+      } catch {
+        this.active(operationSignal);
+        const checkedAt = new Date();
+        await this.options.store.recordHealth(
+          tenantId,
+          {
+            ...reference,
+            status: 'unhealthy',
+            checkedAt: checkedAt.toISOString(),
+            validUntil: new Date(checkedAt.getTime() + 300_000).toISOString(),
+          },
+          operationSignal,
+        );
+        throw new RegistryRuntimeError('invocation_failed');
+      }
+      this.active(operationSignal);
+      const checkedAt = new Date(receipt.checkedAt);
+      await this.options.store.recordHealth(
+        tenantId,
+        {
+          ...reference,
+          status: 'healthy',
+          checkedAt: checkedAt.toISOString(),
+          validUntil: new Date(checkedAt.getTime() + 300_000).toISOString(),
+        },
+        operationSignal,
+      );
+      this.active(operationSignal);
+      return receipt;
     });
   }
 
@@ -310,6 +384,22 @@ export class RegistryRuntime {
     if (!provider) throw new RegistryRuntimeError('unsupported');
     if (providerFingerprint !== expected || provider.endpointOrigin !== endpointOrigin)
       throw new RegistryRuntimeError('identity_mismatch');
+    if (providerId !== 'mock') {
+      let profile: Readonly<RegistryModelProfile> | undefined;
+      try {
+        profile = provider.modelProfile?.(selection.model.modelAlias);
+      } catch {
+        throw new RegistryRuntimeError('unsupported');
+      }
+      if (
+        !profile ||
+        profile.modelId !== selection.model.modelAlias ||
+        typeof profile.profile !== 'string' ||
+        !profile.profile.length ||
+        profile.profile.length > 128
+      )
+        throw new RegistryRuntimeError('unsupported');
+    }
     return provider;
   }
 

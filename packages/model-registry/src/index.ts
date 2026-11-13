@@ -6,5 +6,8 @@ export {
   type RegistryInvocation,
   type RegistryRuntimeOptions,
   type RegistryProviderCallContext,
+  type RegistryModelProfile,
 } from './runtime.js';
 export { createMockRegistryRuntime, runRegistryOperator } from './operator-command.js';
+export { createAnthropicRegistryRuntime } from './anthropic-runtime.js';
+export { mountedCredentialResolver } from './mounted-credential.js';

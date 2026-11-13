@@ -50,9 +50,11 @@ adapter authorization callback reads current eligibility again before network
 requests. Managed API classification remains distinct from subscription sourcing:
 the registry additionally requires owner-controlled activation evidence matching
 the trusted adapter's exact contract version and hash. Ordinary registry mutation
-credentials cannot create that evidence. The supported operator currently invokes
-the explicitly marked local mock; this does not demonstrate live provider or
-subscription deployment acceptance. Registry persistence and its destructive
+credentials cannot create that evidence. The operator supports the explicitly
+marked local mock and an explicitly configured managed Anthropic path. No actual
+activation reviews or provider credentials are supplied by these changes; source
+composition does not demonstrate live provider or subscription deployment
+acceptance. Registry persistence and its destructive
 rollback boundary are documented with the registry migration, separately from
 this pure helper.
 

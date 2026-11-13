@@ -2,6 +2,7 @@ import { open } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { openTenantDatabase, createModelRegistryStore } from '@ctr/db';
 import { runRegistryOperator } from './operator-command.js';
+import { createAnthropicRegistryRuntime } from './anthropic-runtime.js';
 
 const controller = new AbortController();
 let signalExit: number | undefined;
@@ -42,12 +43,26 @@ try {
     ...(schema === undefined ? {} : { schema }),
     maxConnections: 1,
   });
+  const store = createModelRegistryStore(database);
+  let managedRuntime;
+  if (command === 'probe' || command === 'invoke') {
+    const mode = process.env['REGISTRY_PROVIDER_MODE'] ?? 'mock';
+    if (mode === 'anthropic')
+      managedRuntime = createAnthropicRegistryRuntime(store, {
+        contractVersion: process.env['REGISTRY_ANTHROPIC_CONTRACT_VERSION'] ?? '',
+        contractSha256: process.env['REGISTRY_ANTHROPIC_CONTRACT_SHA256'] ?? '',
+        credentialReference: process.env['REGISTRY_CREDENTIAL_REFERENCE'] ?? '',
+        credentialFile: process.env['REGISTRY_CREDENTIAL_FILE'] ?? '',
+      });
+    else if (mode !== 'mock') throw new Error('invalid provider mode');
+  }
   const result = await runRegistryOperator(
-    createModelRegistryStore(database),
+    store,
     command,
     tenantId,
     input,
     controller.signal,
+    managedRuntime,
   );
   const completedDatabase = database;
   database = undefined;

@@ -745,6 +745,7 @@ function managedHarness(
   initial = managedSelection(),
   options: {
     contract?: ApprovedRegistryProvider['activationContract'] | null;
+    modelProfile?: ApprovedRegistryProvider['modelProfile'] | null;
     requiresCredential?: boolean;
     requests?: number;
   } = {},
@@ -783,11 +784,20 @@ function managedHarness(
     },
   );
   const contract = options.contract === undefined ? SYNTHETIC_CONTRACT : options.contract;
+  // This exact-alias fixture policy is not a production model qualification.
+  const modelProfile =
+    options.modelProfile === undefined
+      ? (alias: string) =>
+          alias === initial.model.modelAlias
+            ? Object.freeze({ profile: 'synthetic-fixture-model/v1', modelId: alias })
+            : undefined
+      : options.modelProfile;
   const binding: ApprovedRegistryProvider = {
     providerId: 'openai',
     endpointOrigin: 'https://api.openai.com',
     requiresCredential: options.requiresCredential ?? true,
     ...(contract === null ? {} : { activationContract: contract }),
+    ...(modelProfile === null ? {} : { modelProfile }),
     createAdapter,
   };
   const runtime = new RegistryRuntime({
@@ -809,6 +819,52 @@ function managedHarness(
 }
 
 describe('persisted managed-provider activation review', () => {
+  const invalidProfiles: [string, ApprovedRegistryProvider['modelProfile'] | null][] = [
+    ['missing source policy', null],
+    ['unqualified alias', () => undefined],
+    [
+      'different model identity',
+      () => ({ profile: 'synthetic-fixture-model/v1', modelId: 'not-the-selected-model' }),
+    ],
+    ['empty profile identity', (alias) => ({ profile: '', modelId: alias })],
+    ['oversized profile identity', (alias) => ({ profile: 'x'.repeat(129), modelId: alias })],
+    [
+      'throwing source policy',
+      () => {
+        throw new Error(SECRET);
+      },
+    ],
+  ];
+
+  it.each(invalidProfiles)(
+    'rejects a managed model with %s before credential, factory, or invocation work',
+    async (_name, modelProfile) => {
+      const h = managedHarness(managedSelection(), { modelProfile });
+      const error: unknown = await h.runtime
+        .invoke(TENANT, REFERENCE, PLAIN)
+        .catch((caught: unknown) => caught);
+      expect(error).toMatchObject({ reason: 'unsupported' });
+      expect(String(error)).not.toContain(SECRET);
+      expect(h.resolveCredential).not.toHaveBeenCalled();
+      expect(h.createAdapter).not.toHaveBeenCalled();
+      expect(h.invoke).not.toHaveBeenCalled();
+      expect(h.transport).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not substitute caller or registry qualification flags for a missing trusted model policy', async () => {
+    const s = managedSelection();
+    const flagged = { ...s, model: { ...s.model, qualified: true, profile: 'claimed-qualified' } };
+    const h = managedHarness(flagged, { modelProfile: null });
+    const request = { ...PLAIN, qualified: true, profile: 'claimed-qualified' };
+    await expect(h.runtime.invoke(TENANT, REFERENCE, request)).rejects.toMatchObject({
+      reason: 'unsupported',
+    });
+    expect(h.resolveCredential).not.toHaveBeenCalled();
+    expect(h.createAdapter).not.toHaveBeenCalled();
+    expect(h.invoke).not.toHaveBeenCalled();
+  });
+
   it('admits a matching synthetic owner review and re-authorizes every adapter request', async () => {
     const h = managedHarness(managedSelection(), { requests: 2 });
     const response = await h.runtime.invoke(TENANT, REFERENCE, PLAIN);

@@ -40,6 +40,7 @@ export async function runRegistryOperator(
   tenantId: string,
   input: unknown,
   signal?: AbortSignal,
+  managedRuntime?: RegistryRuntime,
 ): Promise<unknown> {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw new RegistryRuntimeError('invalid_request');
@@ -61,6 +62,10 @@ export async function runRegistryOperator(
       return (await store.getSelection(tenantId, input as RegistryModelReference, signal)) ?? null;
     case 'probe': {
       const reference = input as RegistryModelReference;
+      if (managedRuntime !== undefined) {
+        const receipt = await managedRuntime.probe(tenantId, reference, signal);
+        return { mode: 'managed', provider: receipt.provider, receipt };
+      }
       const selection = await store.getSelection(tenantId, reference, signal);
       if (signal?.aborted) throw new RegistryRuntimeError('cancelled');
       if (
@@ -121,13 +126,15 @@ export async function runRegistryOperator(
         typeof record['request'] !== 'object'
       )
         throw new RegistryRuntimeError('invalid_request');
-      const response = await createMockRegistryRuntime(store).invoke(
+      const response = await (managedRuntime ?? createMockRegistryRuntime(store)).invoke(
         tenantId,
         record['reference'] as RegistryModelReference,
         record['request'] as RegistryInvocation,
         signal,
       );
-      return { mode: 'mock', liveProvider: false, response };
+      return managedRuntime === undefined
+        ? { mode: 'mock', liveProvider: false, response }
+        : { mode: 'managed', provider: response.provider, response };
     }
     default:
       throw new RegistryRuntimeError('invalid_request');
