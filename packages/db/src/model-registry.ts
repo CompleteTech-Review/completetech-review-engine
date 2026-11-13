@@ -517,7 +517,7 @@ export function createModelRegistryStore(database: TenantDatabase): ModelRegistr
               'document_url',r.document_url,'reviewed_by',r.reviewed_by,'reviewed_at',r.reviewed_at,'expires_at',r.expires_at,
               'decision',r.decision,'revoked_at',r.revoked_at) AS activation_review
             FROM provider_activation_reviews r WHERE r.tenant_id=c.tenant_id AND r.connection_id=c.id AND r.connection_version=c.version
-            ORDER BY r.reviewed_at DESC,r.id DESC LIMIT 1
+            ORDER BY r.reviewed_at DESC,(r.decision <> 'approved' OR r.revoked_at IS NOT NULL) DESC,r.id DESC LIMIT 1
           ) ar ON true
           WHERE m.tenant_id=$1 AND m.id=$2 AND m.version=$3`,
             [tenantId, ref.modelId, ref.modelVersion],

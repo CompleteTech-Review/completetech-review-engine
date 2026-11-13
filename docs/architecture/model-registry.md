@@ -191,6 +191,10 @@ authorize live provider activation or settle launch-provider selection.
 The first actual terms-review records for launch providers remain unmet under
 #326; an empty evidence schema or a synthetic fixture does not satisfy them.
 
+Reviews with the same latest `reviewedAt` instant resolve conservatively: rejection
+or revocation wins over approval, then the UUID breaks remaining ties. A later
+review remains authoritative; timestamps are not silently truncated.
+
 ## Operator commands
 
 Run the operator from a trusted shell with the database configuration supplied

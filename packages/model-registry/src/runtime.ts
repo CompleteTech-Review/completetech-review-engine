@@ -129,49 +129,14 @@ export class RegistryRuntime {
         maxOutputTokens: request.maxOutputTokens,
         ...(checked === undefined ? {} : { structuredOutput: checked }),
       };
-      this.active(operationSignal);
-      let credential: string | undefined;
-      if (provider.requiresCredential) {
-        try {
-          credential = await this.options.resolveCredential(
-            selection.connection.vaultReference,
-            operationSignal,
-          );
-        } catch {
-          this.active(operationSignal);
-          throw new RegistryRuntimeError('credentials_unavailable');
-        }
-        if (typeof credential !== 'string' || credential.length < 1 || credential.length > 16_384)
-          throw new RegistryRuntimeError('credentials_unavailable');
-      }
-      this.active(operationSignal);
-      const adapter = await provider.createAdapter(
-        selection.connection,
-        credential,
+      const adapter = await this.approvedAdapter(
+        tenantId,
+        reference,
+        selection,
+        provider,
         operationSignal,
-        Object.freeze({
-          tenantId,
-          reference: Object.freeze({ ...reference }),
-          authorize: async (networkSignal: AbortSignal) => {
-            const combined = AbortSignal.any([operationSignal, networkSignal]);
-            const current = await this.load(tenantId, reference, combined);
-            await this.authorize(tenantId, current, this.binding(current), combined);
-          },
-        }),
+        true,
       );
-      this.active(operationSignal);
-      if (
-        adapter.provider !== provider.providerId ||
-        (selection.model.capabilities.streaming && !adapter.capabilities.streaming) ||
-        (selection.model.capabilities.structuredOutput && !adapter.capabilities.structuredOutput)
-      )
-        throw new RegistryRuntimeError('identity_mismatch');
-      // A resolver/factory may await remote services. Re-admit immediately before invocation.
-      const latest = await this.load(tenantId, reference, operationSignal);
-      await this.authorize(tenantId, latest, this.binding(latest), operationSignal);
-      if (this.definition(latest) !== this.definition(selection))
-        throw new RegistryRuntimeError('unavailable');
-      this.active(operationSignal);
       let response: ProviderResponse<T>;
       try {
         response = await adapter.invoke(admittedRequest, { signal: operationSignal });
@@ -217,6 +182,61 @@ export class RegistryRuntime {
     });
   }
 
+  private async approvedAdapter(
+    tenantId: string,
+    reference: RegistryModelReference,
+    selection: RegistrySelection,
+    provider: ApprovedRegistryProvider,
+    signal: AbortSignal,
+    requireHealth: boolean,
+  ): Promise<ProviderAdapter> {
+    await this.authorize(tenantId, selection, provider, signal);
+    this.active(signal);
+    let credential: string | undefined;
+    if (provider.requiresCredential) {
+      try {
+        credential = await this.options.resolveCredential(
+          selection.connection.vaultReference,
+          signal,
+        );
+      } catch {
+        this.active(signal);
+        throw new RegistryRuntimeError('credentials_unavailable');
+      }
+      if (typeof credential !== 'string' || credential.length < 1 || credential.length > 16_384)
+        throw new RegistryRuntimeError('credentials_unavailable');
+    }
+    this.active(signal);
+    const adapter = await provider.createAdapter(
+      selection.connection,
+      credential,
+      signal,
+      Object.freeze({
+        tenantId,
+        reference: Object.freeze({ ...reference }),
+        authorize: async (networkSignal: AbortSignal) => {
+          const combined = AbortSignal.any([signal, networkSignal]);
+          const current = await this.load(tenantId, reference, combined, requireHealth);
+          await this.authorize(tenantId, current, this.binding(current), combined);
+        },
+      }),
+    );
+    this.active(signal);
+    if (
+      adapter.provider !== provider.providerId ||
+      (selection.model.capabilities.streaming && !adapter.capabilities.streaming) ||
+      (selection.model.capabilities.structuredOutput && !adapter.capabilities.structuredOutput)
+    )
+      throw new RegistryRuntimeError('identity_mismatch');
+    // A resolver/factory may await remote services. Re-admit immediately before invocation.
+    const latest = await this.load(tenantId, reference, signal, requireHealth);
+    await this.authorize(tenantId, latest, this.binding(latest), signal);
+    if (this.definition(latest) !== this.definition(selection))
+      throw new RegistryRuntimeError('unavailable');
+    this.active(signal);
+    return adapter;
+  }
+
   private definition(selection: RegistrySelection): string {
     const { connection, model } = selection;
     return JSON.stringify([
@@ -243,6 +263,7 @@ export class RegistryRuntime {
     tenantId: string,
     reference: RegistryModelReference,
     signal: AbortSignal,
+    requireHealth = true,
   ): Promise<RegistrySelection> {
     this.active(signal);
     let selection: RegistrySelection | undefined;
@@ -269,13 +290,14 @@ export class RegistryRuntime {
     const start = checkedAt === null ? NaN : Date.parse(checkedAt);
     const end = validUntil === null ? NaN : Date.parse(validUntil);
     if (
-      status !== 'healthy' ||
-      !Number.isFinite(start) ||
-      !Number.isFinite(end) ||
-      start > now + 5000 ||
-      end <= now ||
-      end <= start ||
-      end - start > 300_000
+      requireHealth &&
+      (status !== 'healthy' ||
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        start > now + 5000 ||
+        end <= now ||
+        end <= start ||
+        end - start > 300_000)
     )
       throw new RegistryRuntimeError('unhealthy');
     return selection;
