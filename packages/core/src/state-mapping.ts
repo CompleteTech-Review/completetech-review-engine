@@ -3,11 +3,14 @@ import { WorkflowStateSchema, type WorkflowState } from './workflow-state.js';
 
 /**
  * How incomplete or failed work is treated when it is not a substantive finding.
- * `fail_closed` blocks; `fail_open` allows the check to pass; and
+ * `fail_closed` blocks; `fail_open` allows the check to pass for optional work only; and
  * `fail_closed_for_mandatory` blocks only when a mandatory agent/tool is affected.
- * A substantive blocking finding, a dispute or an explicit human review is never
- * fail-opened: the failure mode only relaxes incomplete/failed work when no blocking
- * finding is present.
+ * Mandatory-affected incomplete or failed work never passes, whatever the requested
+ * mode, so `fail_open` resolves to `fail_closed` for it. A substantive blocking finding,
+ * a dispute or an explicit human review is never fail-opened: the failure mode only
+ * relaxes incomplete/failed work when no blocking finding is present. `fail_open` and
+ * `fail_closed_for_mandatory` resolve identically; they differ only in the recorded
+ * requested mode and the publisher's fail-open wording.
  */
 export const ReviewFailureModeSchema = z.enum([
   'fail_closed',
@@ -38,7 +41,7 @@ export const WorkflowStateMappingInputSchema = z
   .object({
     state: WorkflowStateSchema,
     failureMode: ReviewFailureModeSchema.default('fail_closed'),
-    // Default to true so an omitted flag makes fail_closed_for_mandatory fail closed.
+    // Default to true: an omitted flag never lets required (mandatory) work pass.
     mandatoryAgentAffected: z.boolean().default(true),
     // A substantive blocking finding keeps the check red even when the run is
     // incomplete or failed. Default false preserves the state-only mapping contract.
@@ -58,17 +61,19 @@ export const WorkflowStateMappingSchema = z.object({
 });
 export type WorkflowStateMapping = z.infer<typeof WorkflowStateMappingSchema>;
 
+/**
+ * The failure mode actually applied. Mandatory-affected work always resolves to
+ * `fail_closed`, so no requested mode, including `fail_open`, can pass required work.
+ * Only optional work can resolve to `fail_open`, and only when the request allows it.
+ */
 function effectiveMode(
   failureMode: ReviewFailureMode,
   mandatoryAgentAffected: boolean,
 ): EffectiveFailureMode {
-  if (failureMode === 'fail_closed') {
+  if (failureMode === 'fail_closed' || mandatoryAgentAffected) {
     return 'fail_closed';
   }
-  if (failureMode === 'fail_open') {
-    return 'fail_open';
-  }
-  return mandatoryAgentAffected ? 'fail_closed' : 'fail_open';
+  return 'fail_open';
 }
 
 interface BaseMapping {
@@ -98,8 +103,10 @@ function baseMapping(state: WorkflowState): BaseMapping {
 
 /**
  * Map a workflow state to the GitHub check conclusion and review event. The failure
- * mode only changes `incomplete` and `failed`; a substantive blocking finding, a
- * dispute or an explicit human review always remains blocking.
+ * mode only changes `incomplete` and `failed`, and only for work that is not mandatory:
+ * mandatory-affected incomplete or failed work keeps its non-passing conclusion. A
+ * substantive blocking finding, a dispute or an explicit human review always remains
+ * blocking.
  */
 export function mapWorkflowStateToCheck(input: unknown): WorkflowStateMapping {
   const parsed = WorkflowStateMappingInputSchema.parse(input);

@@ -68,7 +68,7 @@ Admission runs in `onRequest` on the POST route, before Fastify reads the body. 
   bounds an admitted body stream, not slow clients that have not completed headers. It is
   an event-loop timer, not a CPU preemption guarantee. The eight slots bound raw body data
   to 200 MB at the per-body ceiling; parser copies and other process memory add overhead.
-- With the pinned Node 24.18.0 and Fastify 5.12.8 defaults, the server has request timeout
+- With the pinned Node 24.22.3 and Fastify 5.12.8 defaults, the server has request timeout
   0, connection timeout 0, headers timeout 60 seconds, keep-alive timeout 72 seconds,
   and a 30-second connections checking interval. Pre-header and idle keep-alive handling
   therefore uses those server defaults, not the route deadline; unrelated routes have no

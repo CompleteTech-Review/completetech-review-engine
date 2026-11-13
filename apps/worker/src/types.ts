@@ -14,5 +14,6 @@ export interface PreparedReview {
 export interface ReviewWorkflowResult {
   readonly reviewId: string;
   readonly headSha: string;
-  readonly status: 'completed';
+  readonly status: 'incomplete';
+  readonly reason: 'review_execution_not_configured';
 }
