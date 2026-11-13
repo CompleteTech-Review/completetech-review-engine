@@ -1,0 +1,91 @@
+# 0010 — Enforced tenant database sessions
+
+- **Status:** Accepted (delegated engineering decision)
+- **Date:** 2026-11-13
+- **Owner:** CompleteTech LLC
+- **Supersedes:** [0007](0007-row-level-security.md), the proposed RLS design
+- **Tracking:** #310, `CTR-E05-F07-T01`, `CTR-REQ-018`
+
+## Authority and scope
+
+The current program instruction explicitly delegates implementation and documented
+project decisions to the orchestrator. This records that delegated decision; it
+does not claim a separate human security review or approval of an unavailable
+original specification. The earlier proposal remains as historical reasoning.
+AWS, Terraform and Temporal Cloud decisions are unchanged.
+
+## Decision
+
+Apply `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` to every current
+table containing `tenant_id`, and to the `tenants` root using its `id`. The policy
+predicate compares that key to a validated transaction-local `app.tenant_id`.
+Missing, empty or malformed context fails closed with a fixed database error.
+Each table has both a permissive access policy and a restrictive guard with the
+same predicate; an additional broad permissive policy cannot widen tenant access.
+
+The former proposal allowed owner and ingestion bypass. This decision does not:
+
+- A normal table owner is also subject to the forced policy. Owners can alter
+  DDL, so a service credential must not own its schema or tables.
+- PostgreSQL superusers and `BYPASSRLS` roles are outside RLS by PostgreSQL design.
+  They are migration/operator credentials and are rejected by service guards.
+- `NULL` tenant payment events remain quarantined from tenant services. No
+  implicit ingestion bypass is added. A future ingestion path needs its own
+  narrow, reviewed permission contract.
+- Unknown-tenant security denials remain in `security_audit_events`, a separate
+  global append-only store. Tenant credentials cannot access that table; the
+  existing denial writer checks a separate non-privileged, narrowly granted role.
+
+No database login, password, cluster role or production grant is created by this
+migration. Operators provision distinct migration, tenant and global-audit
+credentials. Tests demonstrate that separation in disposable databases.
+
+## Service connections
+
+Application code uses the data package, not a database driver directly. The
+tenant transaction factory owns its pool and exposes only a guarded query facade.
+On every checkout it clears session state, checks the current role and policy
+coverage, starts a transaction, and sets the validated tenant with `SET LOCAL`.
+Its search path puts `pg_catalog` first and `pg_temp` explicitly last. On success
+it commits and clears session state; on failure, abort or deadline it discards
+the connection. A facade retained after its callback returns cannot query again.
+
+Credentials are rejected if they are privileged, can assume another role, own
+protected objects, can create schema objects or truncate protected tables, or
+can invoke a security-definer function or access a view, materialized view or foreign
+table in non-system schemas. These derived relations can expose owner-visible
+rows without applying the caller’s tenant policy. New tenant
+tables without the RLS guard cause the connection check to fail closed.
+
+SQL text and tenant identity still come from trusted server code. This does not
+make an arbitrary SQL execution endpoint safe, nor prevent a deliberately
+malicious trusted callback from changing its own custom PostgreSQL setting.
+Authentication and role authorization must establish the tenant before calling
+the factory. This decision does not claim that the still-pending identity and
+authorization integrations are already connected.
+
+## Migration and rollout
+
+Migration credentials remain separate from runtime credentials. Backfills across
+tenants run under approved migration privileges; `row_security = off` alone is
+not a bypass for an ordinary role. Production rollout must provision restricted
+service credentials and update callers before granting multi-tenant access.
+
+The fixture rollback inspector remains an owned-database administrative tool. It
+temporarily removes `FORCE` while holding exclusive locks inside a transaction,
+inspects all rows with filtering disabled, restores the flag, then applies down
+migrations. Any error rolls the whole operation back. It never accepts a caller
+database and never changes the privilege of the restricted fixture owner.
+
+## Verification and limitations
+
+Real PostgreSQL 16 tests exercise non-owner service logins, forced owner access,
+cross-tenant reads/writes/references, missing context, role and privilege
+rejection, policy coverage, pooled reuse, temporary-object shadowing, late facade
+use and cancellation. Catalog and migration inverse tests remain required.
+
+No live database deployment or production capacity claim follows from these
+tests. Database administrators can always alter the controls; this boundary is
+for application service credentials. Reverting RLS in a deployed database is a
+security downgrade requiring an explicit replacement decision, not a routine
+rollback. The down migration is for disposable compatibility tests.

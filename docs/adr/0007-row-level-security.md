@@ -1,6 +1,7 @@
 # 0007 — Row Level Security for tenant isolation
 
-- **Status:** Proposed
+- **Status:** Superseded (proposal replaced by ADR-0010)
+- **Superseded by:** [0010](0010-enforced-tenant-database-sessions.md)
 - **Date:** 2026-11-03
 - **Owner:** CompleteTech LLC
 - **Supersedes:** none
