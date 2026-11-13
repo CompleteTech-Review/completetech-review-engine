@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { chmod, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { chmod, mkdtemp, open, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
@@ -17,6 +18,15 @@ afterEach(async () => {
     directories.splice(0).map((path) => rm(path, { recursive: true, force: true })),
   );
 });
+// Inspect metadata and bytes through the same inode, without following a replacement symlink.
+async function readArtifact(path: string) {
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    return { bytes: await file.readFile('utf8'), info: await file.stat() };
+  } finally {
+    await file.close();
+  }
+}
 function snapshot(): PullRequestSnapshot {
   const content = {
     schemaVersion: 1 as const,
@@ -42,11 +52,13 @@ it('publishes complete private bytes atomically and refuses an existing artifact
   const root = await directory();
   const capture = snapshot();
   const path = await publishSnapshotArtifact(capture, root);
-  const initial = await readFile(path, 'utf8');
-  expect(JSON.parse(initial)).toEqual(capture);
-  expect((await stat(path)).mode & 0o777).toBe(0o600);
+  const initial = await readArtifact(path);
+  expect(JSON.parse(initial.bytes)).toEqual(capture);
+  expect(initial.info.mode & 0o777).toBe(0o600);
   await expect(publishSnapshotArtifact(capture, root)).rejects.toThrow('publication failed');
-  expect(await readFile(path, 'utf8')).toBe(initial);
+  const retained = await readArtifact(path);
+  expect(retained.bytes).toBe(initial.bytes);
+  expect(retained.info.ino).toBe(initial.info.ino);
   expect(await readdir(root)).toEqual([`${capture.contentHash}.json`]);
 });
 
@@ -60,7 +72,7 @@ it('allows exactly one concurrent publication without a partial visible artifact
   expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
   expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
   expect(await readdir(root)).toEqual([`${capture.contentHash}.json`]);
-  expect(JSON.parse(await readFile(join(root, `${capture.contentHash}.json`), 'utf8'))).toEqual(
+  expect(JSON.parse((await readArtifact(join(root, `${capture.contentHash}.json`))).bytes)).toEqual(
     capture,
   );
 });
@@ -85,4 +97,19 @@ it('requires a private existing absolute output directory and redacts filesystem
     });
   }
   expect(await readdir(root)).toEqual([]);
+});
+
+it('refuses a symlink artifact without following it or modifying its target', async () => {
+  const root = await directory();
+  const outside = await directory();
+  const target = join(outside, 'unrelated.json');
+  const original = 'unrelated private bytes\n';
+  await writeFile(target, original, { mode: 0o600 });
+  const capture = snapshot();
+  const destination = join(root, `${capture.contentHash}.json`);
+  await symlink(target, destination);
+  await expect(publishSnapshotArtifact(capture, root)).rejects.toThrow('publication failed');
+  await expect(readArtifact(destination)).rejects.toMatchObject({ code: 'ELOOP' });
+  expect((await readArtifact(target)).bytes).toBe(original);
+  expect(await readdir(root)).toEqual([`${capture.contentHash}.json`]);
 });
