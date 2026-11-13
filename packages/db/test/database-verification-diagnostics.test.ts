@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
+import { phaseDescendantProbe } from './support/phase-descendant-probe.js';
 import {
   runDatabaseVerification,
+  assertTemporarySocketRoot,
   type VerificationPorts,
 } from './support/database-verification.js';
 
@@ -35,6 +37,37 @@ async function aggregate(root: string): Promise<Record<string, unknown>> {
 }
 
 describe('owned verification diagnostic boundaries without PostgreSQL', () => {
+  it('waits for delayed grandchild readiness before successful command exit', async () => {
+    const root = await fs.mkdtemp(join(tmpdir(), 'ctr-diagnostic-'));
+    const grandchildMarker = join(root, 'grandchild');
+    try {
+      await runDatabaseVerification(
+        { cwd: process.cwd(), temporaryParent: tmpdir(), evidenceParent: join(root, 'evidence') },
+        {
+          start: fakeStart,
+          executable: process.execPath,
+          phases: [
+            {
+              name: 'probe',
+              args: [
+                '-e',
+                phaseDescendantProbe({
+                  childMarker: join(root, 'child'),
+                  grandchildMarker,
+                  exitOnReady: true,
+                  grandchildStartupDelayMs: 500,
+                }),
+              ],
+            },
+          ],
+        },
+      );
+      expect(Number(await fs.readFile(grandchildMarker, 'utf8'))).toBeGreaterThan(1);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
   it.each([
     ['EDQUOT: Disk quota exceeded', 'user-quota-exhausted'],
     ['ENOSPC: No space left on device', 'filesystem-capacity-exhausted'],
@@ -130,36 +163,17 @@ describe('owned verification diagnostic boundaries without PostgreSQL', () => {
   });
 
   it.each([32, 33, 49])(
-    'budgets full-gate nesting for a %i-byte canonical parent',
-    async (length) => {
-      const parent = await fs.mkdtemp('/tmp/' + 'v'.repeat(length - 11));
-      const root = await fs.mkdtemp(join(tmpdir(), 'ctr-diagnostic-'));
-      let started = false;
-      try {
-        expect(Buffer.byteLength(parent)).toBe(length);
-        const running = runDatabaseVerification(
-          { cwd: process.cwd(), temporaryParent: parent, evidenceParent: root },
-          {
-            start: async (options) => {
-              started = true;
-              const nestedSocket = join(
-                String(options?.temporaryDirectory),
-                'ctrverify-XXXXXX',
-                'ctrpg-XXXXXX',
-                'socket',
-                '.s.PGSQL.5432',
-              );
-              expect(Buffer.byteLength(nestedSocket)).toBeLessThanOrEqual(100);
-              throw new Error('intentional diagnostic start boundary');
-            },
-          },
-        );
-        if (length === 32) await expect(running).rejects.toThrow('verification-failed');
-        else await expect(running).rejects.toThrow('temporary root is too long');
-        expect(started).toBe(length === 32);
-      } finally {
-        await fs.rm(root, { recursive: true, force: true });
-        await fs.rmdir(parent);
+    'budgets full-gate nesting for a %i-byte canonical parent without filesystem I/O',
+    (length) => {
+      const parent = '/' + 'v'.repeat(length - 1);
+      const outer = () => assertTemporarySocketRoot(parent, 2);
+      const nested = () => assertTemporarySocketRoot(join(parent, 'ctrverify-XXXXXX'), 1);
+      if (length === 32) {
+        expect(outer).not.toThrow();
+        expect(nested).not.toThrow();
+      } else {
+        expect(outer).toThrow('temporary root is too long');
+        expect(nested).toThrow('temporary root is too long');
       }
     },
   );

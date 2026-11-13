@@ -54,6 +54,7 @@ import {
   temporaryCapacity,
 } from './support/database-verification.js';
 import { startDisposablePostgres } from './support/disposable-postgres.js';
+import { phaseDescendantProbe } from './support/phase-descendant-probe.js';
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -313,11 +314,11 @@ describe.skipIf(!enabled)('owned verification lifecycle', () => {
         stdio: 'ignore',
       });
       const cancellation = new AbortController();
-      const grandchild = `require('node:fs').writeFileSync(${JSON.stringify(grandchildMarker)}, String(process.pid));
-      process.on('SIGTERM', () => {}); setTimeout(() => {}, 15000);`;
-      const command = `require('node:fs').writeFileSync(${JSON.stringify(childMarker)}, String(process.pid));
-      require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], {stdio:'inherit'});
-      ${mode === 'success' ? 'setTimeout(() => process.exit(0), 200);' : 'setTimeout(() => {}, 15000);'}`;
+      const command = phaseDescendantProbe({
+        childMarker,
+        grandchildMarker,
+        exitOnReady: mode === 'success',
+      });
       const started = Date.now();
       try {
         const running = runDatabaseVerification(
@@ -361,7 +362,7 @@ describe.skipIf(!enabled)('owned verification lifecycle', () => {
     const nestedSource = `import { startDisposablePostgres } from ${JSON.stringify(fixtureModule)};
       import { writeFile, rename } from 'node:fs/promises';
       import { spawn } from 'node:child_process';
-      spawn(process.execPath, ['-e', ${JSON.stringify("require('node:fs').writeFileSync(" + JSON.stringify(descendantMarker) + ", String(process.pid)); process.on('SIGTERM', () => {}); setTimeout(() => {}, 15000);")}], {stdio:'ignore'});
+      spawn(process.execPath, ['-e', ${JSON.stringify("process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(" + JSON.stringify(descendantMarker) + ', String(process.pid)); setTimeout(() => {}, 15000);')}], {stdio:'ignore'});
       const cluster = await startDisposablePostgres();
       await writeFile(${JSON.stringify(nestedMarker + '.pending')}, JSON.stringify({root:cluster.admin.options.host,pid:cluster.serverPid,phase:process.pid}));
       await rename(${JSON.stringify(nestedMarker + '.pending')}, ${JSON.stringify(nestedMarker)});

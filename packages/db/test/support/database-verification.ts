@@ -231,6 +231,24 @@ async function runPhase(
   if (!passed) throw new VerificationFailure(category ?? 'verification-failed');
 }
 
+/** Byte budget for canonical parents; pure so boundary tests need no filesystem. */
+export function assertTemporarySocketRoot(parent: string, verificationRoots: 1 | 2): void {
+  if (
+    Buffer.byteLength(
+      join(
+        parent,
+        ...Array<string>(verificationRoots).fill('ctrverify-XXXXXX'),
+        'ctrpg-XXXXXX',
+        'socket',
+        '.s.PGSQL.5432',
+      ),
+    ) > 100
+  )
+    throw new Error(
+      'temporary root is too long for PostgreSQL sockets; choose a shorter directory',
+    );
+}
+
 export async function runDatabaseVerification(
   options: VerificationOptions,
   ports: VerificationPorts = {},
@@ -246,24 +264,9 @@ export async function runDatabaseVerification(
   if (!isAbsolute(options.evidenceParent) || !isAbsolute(options.temporaryParent ?? tmpdir()))
     throw new Error('verification directories must be absolute');
   const parent = await realpath(options.temporaryParent ?? tmpdir());
-  // The fixed full gate runs lifecycle tests which create a second owned
-  // verification root under phase TMPDIR. Explicit test ports run bounded
-  // custom phases and need only their own root plus a fixture root.
-  const verificationRoots = ports.phases === undefined ? 2 : 1;
-  if (
-    Buffer.byteLength(
-      join(
-        parent,
-        ...Array<string>(verificationRoots).fill('ctrverify-XXXXXX'),
-        'ctrpg-XXXXXX',
-        'socket',
-        '.s.PGSQL.5432',
-      ),
-    ) > 100
-  )
-    throw new Error(
-      'temporary root is too long for PostgreSQL sockets; choose a shorter directory',
-    );
+  // The fixed gate's lifecycle tests create one more verification root.
+  // Explicit test ports run only their bounded custom phases.
+  assertTemporarySocketRoot(parent, ports.phases === undefined ? 2 : 1);
   await mkdir(options.evidenceParent, { recursive: true, mode: 0o700 });
   const evidence = await mkdtemp(join(await realpath(options.evidenceParent), 'run-'));
   const capacity = await temporaryCapacity(parent);
