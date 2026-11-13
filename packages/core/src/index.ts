@@ -150,7 +150,14 @@ export {
   type BlockingPolicy,
   type BlockingDecision,
 } from './policy.js';
-export { AGENT_COUNT, AgentManifestSchema, type AgentManifest } from './agent.js';
+export {
+  AGENT_COUNT,
+  AgentManifestSchema,
+  AgentManifestV1Schema,
+  AGENT_MANIFEST_V1_JSON_SCHEMA,
+  type AgentManifest,
+  type AgentManifestV1,
+} from './agent.js';
 export { AGENT_CATALOG, type AgentCatalogEntry } from './agent-catalog.js';
 export {
   POLICY_SETTING_REFERENCE,

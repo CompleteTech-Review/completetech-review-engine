@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "key": "security-reviewer-example",
+  "name": "Security reviewer example",
+  "version": "1.0.0",
+  "scope": "Illustrative security review manifest; not a shipped specialist or executable rubric.",
+  "disciplines": ["security"],
+  "applicability": {
+    "paths": ["**/*.ts", "**/*.tsx"],
+    "languages": ["typescript"],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["semgrep", "gitleaks"],
+    "1": ["codeql"],
+    "2": ["zap"]
+  },
+  "rubricRef": {
+    "key": "security-review-example",
+    "version": "1.0.0"
+  },
+  "interviewRubricRef": null,
+  "severityMap": {
+    "credential-exposure": "high",
+    "unsafe-execution": "blocker"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": false,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "balanced-example",
+    "version": "1.0.0"
+  },
+  "workflowRef": {
+    "key": "review-verify-example",
+    "version": "1.0.0"
+  },
+  "outputs": ["findings"]
+}

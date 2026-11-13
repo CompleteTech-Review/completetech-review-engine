@@ -1,0 +1,80 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  AGENT_MANIFEST_V1_JSON_SCHEMA,
+  AgentManifestSchema,
+  AgentManifestV1Schema,
+} from '../src/agent.js';
+
+function readJson(path: string): unknown {
+  return JSON.parse(readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8'));
+}
+
+const dedicated = AgentManifestV1Schema.parse(readJson('schemas/examples/agent-dedicated.v1.json'));
+
+describe('replacement agent manifest contract v1', () => {
+  it('publishes the JSON Schema generated from the runtime validator', () => {
+    expect(readJson('schemas/agent-manifest.v1.schema.json')).toEqual(
+      AGENT_MANIFEST_V1_JSON_SCHEMA,
+    );
+  });
+
+  it.each(['agent-dedicated.v1.json', 'agent-fusible.v1.json'])(
+    'accepts published example %s without dropping fields',
+    (filename) => {
+      const example = readJson(`schemas/examples/${filename}`);
+      expect(AgentManifestV1Schema.parse(example)).toEqual(example);
+    },
+  );
+
+  it('retains namespaced tool rule identifiers in severity mappings', () => {
+    const input = { ...dedicated, severityMap: { 'security/no-eval': 'blocker' } };
+    expect(AgentManifestV1Schema.parse(input)).toEqual(input);
+  });
+
+  it.each([
+    { schemaVersion: 2 },
+    { key: '../unsafe' },
+    { scope: '   ' },
+    { version: 'latest' },
+    { applicability: { ...dedicated.applicability, typo: true } },
+    { evidenceByTier: { '0': [], '1': [], '3': [] } },
+    { rubricRef: { key: 'example-rubric' } },
+    { interviewRubricRef: { key: 'example-rubric', version: 'latest' } },
+    { budget: { ...dedicated.budget, maxTurns: 0 } },
+    { budget: { ...dedicated.budget, maxTurns: 1.5 } },
+    { budget: { ...dedicated.budget, timeoutMs: 3_600_001 } },
+    { budget: { ...dedicated.budget, maxInputTokens: Infinity } },
+    { fusion: { eligible: true, attribution: 'group' } },
+    { workflowRef: { key: 'example-workflow' } },
+    { outputs: [] },
+    { severityMap: { '   ': 'high' } },
+    { typo: true },
+  ])('rejects invalid or ambiguous fields: %j', (override) => {
+    expect(AgentManifestV1Schema.safeParse({ ...dedicated, ...override }).success).toBe(false);
+  });
+
+  it.each(['rubricRef', 'budget', 'fusion', 'interviewRubricRef', 'evidenceByTier'])(
+    'requires an explicit %s',
+    (field) => {
+      const input: Record<string, unknown> = { ...dedicated };
+      delete input[field];
+      expect(AgentManifestV1Schema.safeParse(input).success).toBe(false);
+    },
+  );
+
+  it('preserves the legacy manifest used by the existing mock pipeline', () => {
+    const legacy = {
+      key: 'mock-reviewer',
+      name: 'Mock Reviewer',
+      version: '1.0.0',
+      disciplines: ['correctness'],
+      appliesTo: ['**/*.ts'],
+      evidenceLevels: ['static_tool'],
+      severityMap: { 'security/no-eval': 'blocker' },
+      budgetWeight: 1,
+    };
+    expect(AgentManifestSchema.parse(legacy)).toEqual(legacy);
+    expect(AgentManifestV1Schema.safeParse(legacy).success).toBe(false);
+  });
+});
