@@ -29,6 +29,24 @@ export {
   type EvidenceArtifactMetadata,
   type EvidenceMetadataStore,
 } from './evidence-artifacts.js';
+export {
+  createCheckPublicationStore,
+  CheckPublicationStoreError,
+  type CheckClaim,
+  type CheckPublication,
+  type CheckPublicationBinding,
+  type CheckPublicationPhase,
+  type CheckPublicationResult,
+} from './check-publication-store.js';
+export {
+  openReviewExecutionStore,
+  ReviewExecutionStoreError,
+  type MockExecutionConfiguration,
+  type ReviewExecutionRequest,
+  type ReviewExecutionSnapshot,
+  type ReviewExecutionOutcome,
+  type ReviewExecutionReceipt,
+} from './review-execution-store.js';
 export { openIngressMetadata, type IngressMetadata } from './ingress-metadata.js';
 export {
   createWebhookInbox,
