@@ -14,6 +14,15 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   characters on either side of the keyword, and JSON-quoted keys such as
   `{"password": "..."}` are covered. Names beyond the 500-character bound are outside the
   redaction contract; the bound keeps the matcher linear.
+- Redacts complete opaque GitHub installation tokens, including the app-qualified
+  `ghs_APPID_JWT` format with underscores, periods and hyphens. Matching does not decode
+  JWT claims or infer whether a credential is authentic. It consumes trailing allowed
+  token punctuation too; adjacent punctuation from that alphabet can be conservatively
+  removed. Existing legacy GitHub token detection remains supported. GitHub's
+  [May 2026 format guidance](https://github.blog/changelog/2026-05-15-github-app-installation-tokens-per-request-override-header/)
+  describes both formats, and its
+  [October 2026 rollout announcement](https://github.blog/changelog/2026-10-02-stateless-github-app-installation-tokens-rolled-out/)
+  confirms the new default. This is text redaction, not installation-token validation.
 - Redacts nested object and array values after a credential key as a unit, so
   `{"password": {"secret": "..."}}` and `{"password": ["..."]}` do not leave the inner
   value readable. Malformed suffix text between a quoted key and its delimiter is

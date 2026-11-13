@@ -19,7 +19,11 @@ const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
     /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?|mssql|sqlserver|cockroachdb)(?:\+[a-z0-9]+)?(?:\+srv)?:\/\/[^\s]+/gi,
     REDACTED,
   ],
-  [/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, REDACTED],
+  // Installation tokens are opaque, including app-qualified stateless JWTs.
+  // Consume all allowed token characters: a trailing word boundary would leave
+  // allowed punctuation at the end of the credential outside the redaction.
+  [/ghs_[A-Za-z0-9._-]{20,}/g, REDACTED],
+  [/\bgh[pour]_[A-Za-z0-9]{20,}\b/g, REDACTED],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, REDACTED],
   [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
