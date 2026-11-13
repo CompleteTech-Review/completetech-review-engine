@@ -22,10 +22,10 @@
   "dependencies": {
     "@ctr/config": "workspace:*",
     "@ctr/core": "workspace:*",
-    "@fastify/rate-limit": "^11.2.2",
-    "fastify": "^5.12.8",
     "@ctr/db": "workspace:*",
-    "@ctr/queue": "workspace:*"
+    "@ctr/queue": "workspace:*",
+    "@fastify/rate-limit": "^11.2.2",
+    "fastify": "^5.12.8"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

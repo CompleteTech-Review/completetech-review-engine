@@ -80,10 +80,18 @@ reported with the fixed database error, without driver diagnostics or credential
 Cancellation prevents further use of the query facade; it does not cancel
 arbitrary external side effects performed by callback code.
 
-The repository's API/worker entrypoints currently create no database pools. This
-change supplies the enforced data boundary, not a claim that pending identity,
-authorization or webhook integrations already use it. Every future service
-factory must use the checked boundary and separate global-audit credentials.
+The API optionally constructs the authorization audit store when both explicit
+`AUTHORIZATION_TENANT_DATABASE_URL` and `AUTHORIZATION_SECURITY_DATABASE_URL` are
+configured. Tenant decisions use this checked factory; unresolved denials use
+separate global-audit credentials. Neither connection falls back to the migration
+`DATABASE_URL`. See [the authorization boundary](authorization-boundary.md) for
+the configured caller, fixed schema and fail-closed behavior.
+
+This integration does not supply live identity/session handling, membership or
+role grants, deployment credentials, or coverage of every sensitive endpoint and
+command. Worker and pending webhook callers must adopt the checked boundary and
+separate global-audit credentials when integrated. Restricted deployment grants
+still require provisioning and verification.
 
 ## Verification and rollout
 
