@@ -10,6 +10,7 @@ import {
 export type CheckPublicationStore = ReturnType<typeof createCheckPublicationStore>;
 export type DispatchResult = {
   readonly publicationId: string;
+  readonly headSha: string;
   readonly state:
     'published' | 'stale' | 'busy' | 'uncertain' | 'failed' | 'cancelled' | 'deferred';
   readonly remoteId?: number;
@@ -105,22 +106,33 @@ export function createCheckDispatcher(
       if (intent.phase === 'published' && intent.remoteId !== null)
         return {
           publicationId: intent.publicationId,
+          headSha: intent.binding.headSha,
           state: 'published',
           remoteId: intent.remoteId,
         };
       if (intent.phase === 'stale' || intent.phase === 'failed' || intent.phase === 'cancelled')
-        return { publicationId: intent.publicationId, state: intent.phase };
+        return {
+          publicationId: intent.publicationId,
+          headSha: intent.binding.headSha,
+          state: intent.phase,
+        };
       claim = await store.claim({
         tenantId: options.tenantId,
         publicationId: intent.publicationId,
         signal,
       });
-      if (!claim) return { publicationId: intent.publicationId, state: 'busy' };
+      if (!claim)
+        return {
+          publicationId: intent.publicationId,
+          headSha: intent.binding.headSha,
+          state: 'busy',
+        };
     } catch {
       throw new CheckDispatchError(signal.aborted ? 'cancelled' : 'database');
     }
     const result = (state: DispatchResult['state'], remoteId?: number): DispatchResult => ({
       publicationId: claim.publicationId,
+      headSha: claim.binding.headSha,
       state,
       ...(remoteId === undefined ? {} : { remoteId }),
     });

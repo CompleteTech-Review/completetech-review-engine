@@ -221,6 +221,14 @@ jobs:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
 
+      - name: Build durable check publisher and worker dependencies
+        run: pnpm exec turbo run build --filter=@ctr/publisher... --filter=@ctr/worker...
+
+      - name: Persisted worker to GitHub check protocol integration
+        run: pnpm --filter @ctr/publisher test
+        env:
+          CTR_PUBLISHER_INTEGRATION: '1'
+
       - name: Check committed migration catalog
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
 

@@ -16,6 +16,12 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'check_publication_dispatch',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One immutable terminal-check intent per persisted run; fenced uncertainty never authorizes another create.',
+  },
+  {
     table: 'tenants',
     mechanism: 'natural_key',
     keyColumns: ['slug'],
