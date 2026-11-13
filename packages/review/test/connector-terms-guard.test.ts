@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   checkConnectorTermsForEnablement,
+  type ConnectorEnablementRequest,
   type ConnectorTermsConfiguration,
   type ConnectorTermsReview,
   type ConnectorTermsStores,
@@ -38,6 +39,14 @@ function stores(
   };
 }
 
+function barrier() {
+  const gate: { release: () => void } = { release: () => undefined };
+  const promise = new Promise<void>((resolve) => {
+    gate.release = resolve;
+  });
+  return { promise, release: gate.release };
+}
+
 describe('connector terms enablement preflight', () => {
   it('reads trusted configuration and approval rather than caller attestation', async () => {
     const trusted = stores();
@@ -51,6 +60,45 @@ describe('connector terms enablement preflight', () => {
     expect(Object.isFrozen(decision.termsReview)).toBe(true);
     expect(decision.connector).not.toBe(connector);
     expect(decision.termsReview).not.toBe(review);
+  });
+
+  it('isolates request and stored snapshots from mutations across both awaits', async () => {
+    const request = { ...scope };
+    const storedConnector = { ...connector };
+    const storedReview = { ...review };
+    const connectorReady = barrier();
+    const reviewStarted = barrier();
+    const reviewReady = barrier();
+    const trusted = stores();
+    trusted.readConnector = vi.fn(async (received: Readonly<ConnectorEnablementRequest>) => {
+      expect(Object.isFrozen(received)).toBe(true);
+      expect(received).not.toBe(request);
+      await connectorReady.promise;
+      expect(received).toEqual(scope);
+      return storedConnector;
+    });
+    trusted.readTermsReview = vi.fn(async (received: Readonly<ConnectorTermsConfiguration>) => {
+      expect(Object.isFrozen(received)).toBe(true);
+      expect(received).not.toBe(storedConnector);
+      reviewStarted.release();
+      await reviewReady.promise;
+      expect(received).toEqual(connector);
+      return storedReview;
+    });
+
+    const checking = checkConnectorTermsForEnablement(request, trusted);
+    request.tenantId = 'tenant-other';
+    request.connectorId = 'connector-other';
+    connectorReady.release();
+    await reviewStarted.promise;
+    storedConnector.tenantId = 'tenant-other';
+    storedConnector.sourcing = 'byok';
+    storedConnector.revision = 'config-other';
+    reviewReady.release();
+    const decision = await checking;
+    storedReview.decision = 'revoked';
+
+    expect(decision).toEqual({ allowed: true, connector, termsReview: review, checkedAt: NOW });
   });
 
   it.each([
@@ -161,6 +209,35 @@ describe('connector terms enablement preflight', () => {
       reason: 'terms_not_current',
     });
   });
+
+  it.each([
+    ['reviewedAt', '2026-11-12T12:00:00.0001Z'],
+    ['expiresAt', '2026-11-12T12:00:00.0001Z'],
+    ['reviewedAt', '2026-11-12T07:00:00.000001-05:00'],
+    ['expiresAt', '2026-11-12T07:00:00.000001-05:00'],
+  ] as const)('rejects sub-millisecond %s rather than truncating %s', async (field, timestamp) => {
+    expect(
+      await checkConnectorTermsForEnablement(
+        scope,
+        stores(connector, { ...review, [field]: timestamp }),
+      ),
+    ).toEqual({ allowed: false, reason: 'invalid_terms_review' });
+  });
+
+  it.each(['.1', '.12', '.123'])(
+    'preserves representable fractional boundaries with %s precision',
+    async (fraction) => {
+      const timestamp = `2026-11-12T12:00:00${fraction}Z`;
+      const trusted = stores(connector, { ...review, reviewedAt: timestamp });
+      trusted.now = () => Date.parse(timestamp);
+      expect((await checkConnectorTermsForEnablement(scope, trusted)).allowed).toBe(true);
+      trusted.readTermsReview = vi.fn().mockResolvedValue({ ...review, expiresAt: timestamp });
+      expect(await checkConnectorTermsForEnablement(scope, trusted)).toEqual({
+        allowed: false,
+        reason: 'terms_not_current',
+      });
+    },
+  );
 
   it.each(['managed', 'byok', 'self_hosted'] as const)(
     'does not require subscription evidence for trusted %s classification',

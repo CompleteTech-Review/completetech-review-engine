@@ -11,6 +11,11 @@ const ScopeSchema = z
     connectorId: IdentifierSchema,
   })
   .strict();
+// Date.parse and the trusted clock use milliseconds. Do not silently truncate
+// a higher-precision start or expiry instant when deciding eligibility.
+const MillisecondInstantSchema = z.iso
+  .datetime({ offset: true })
+  .refine((value) => !/\.\d{4,}/u.test(value), 'Timestamp precision must not exceed milliseconds');
 
 /** Caller input contains identity only; classification and evidence come from trusted stores. */
 export type ConnectorEnablementRequest = z.infer<typeof ScopeSchema>;
@@ -30,8 +35,8 @@ export const ConnectorTermsReviewSchema = ScopeSchema.extend({
   termsVersion: IdentifierSchema,
   decision: z.enum(['approved', 'rejected', 'revoked']),
   reviewedBy: IdentifierSchema,
-  reviewedAt: z.iso.datetime({ offset: true }),
-  expiresAt: z.iso.datetime({ offset: true }),
+  reviewedAt: MillisecondInstantSchema,
+  expiresAt: MillisecondInstantSchema,
   revision: IdentifierSchema,
 }).strict();
 export type ConnectorTermsReview = z.infer<typeof ConnectorTermsReviewSchema>;
@@ -59,7 +64,7 @@ export type ConnectorEnablementDecision =
 
 export interface ConnectorTermsStores {
   /** Tenant identity must already have been authenticated and authorized by the caller. */
-  readConnector(scope: ConnectorEnablementRequest): Promise<unknown>;
+  readConnector(scope: Readonly<ConnectorEnablementRequest>): Promise<unknown>;
   /** Read the current authoritative review, including revocation; never a client-supplied record. */
   readTermsReview(scope: Readonly<ConnectorTermsConfiguration>): Promise<unknown>;
   /** Trusted wall clock in milliseconds since the Unix epoch. */

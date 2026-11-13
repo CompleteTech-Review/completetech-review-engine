@@ -25,6 +25,10 @@ permission are separate work (#326).
 
 The guard permits a subscription only for an approved, matching record at a
 trusted clock instant in the half-open interval `[reviewedAt, expiresAt)`.
+Review timestamps accept whole seconds or one to three fractional-second digits,
+with UTC or numeric offsets. Higher precision is rejected before parsing because
+the trusted clock and comparisons use milliseconds; it is never truncated into
+an earlier approval or expiry boundary.
 Malformed and missing records, scope mismatches, revoked/rejected decisions,
 future approvals, expiry and store failures all deny enablement. Returned errors
 are fixed codes and never include store error messages. Managed, BYOK and
