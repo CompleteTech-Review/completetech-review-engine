@@ -318,16 +318,12 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     result.workflowState.specialistResults.some(
       (specialist) => specialist.required && specialist.status !== 'completed',
     ) || result.decision.mandatoryTools.some((tool) => tool.required && tool.status !== 'passed');
-  // The core workflow guard forces `incomplete` when the decision reports a non-approved
-  // outcome that no specialist or tool explains. Nothing then identifies the work as
-  // optional, so it is treated as mandatory and cannot fail open.
-  const anyWorkNotCompleted =
-    result.workflowState.specialistResults.some(
-      (specialist) => specialist.status !== 'completed',
-    ) || result.decision.mandatoryTools.some((tool) => tool.status !== 'passed');
+  // The core workflow guard forces `incomplete` when the aggregate decision is non-approved
+  // and no specific signal explains it. Optional work never changes the aggregate, so it
+  // cannot explain that state: an optional entry must not lift the conservative fallback.
+  // Required work is already covered by requiredWorkAffected.
   const unexplainedNonApproved =
     result.workflowState.state === 'incomplete' &&
-    !anyWorkNotCompleted &&
     (result.decision.blocking || result.decision.outcome !== 'non_blocking');
   const mandatoryAgentAffected = requiredWorkAffected || unexplainedNonApproved;
   const blockingFindingPresent = result.decision.evaluations.some(

@@ -1459,45 +1459,79 @@ describe('publisher dry run', () => {
     expect(mandatoryClosedPayload.reviewEventPolicy).toBe('comment_only');
   }, 15_000);
 
-  it('keeps an unexplained non-approved decision red under fail_open', async () => {
-    // The core guard forces `incomplete` when the decision reports a non-approved
-    // outcome with no specific signal. That state has no specialist or tool to explain
-    // it, so the publisher must treat it as mandatory-affected and never fail open.
-    const base = await runMockReview(
-      input({
-        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
-        failureMode: 'fail_open',
-      }),
-    );
-    expect(['approved', 'approved_with_notes']).toContain(base.workflowState.state);
-    const inconsistentDecision = { ...base.decision, outcome: 'blocking' as const, blocking: true };
-    const workflowState = deriveWorkflowState({
-      decision: {
-        outcome: 'blocking',
-        blocking: true,
-        reasons: base.decision.reasons,
-        findingEvaluations: base.decision.evaluations,
-        mandatoryTools: base.decision.mandatoryTools,
-        voteSummary: base.decision.voteSummary,
-        voteSummaries: base.decision.voteSummaries,
+  it('keeps an unexplained non-approved decision red under fail_open, whatever optional work is present', async () => {
+    // The core guard forces `incomplete` when the decision reports a non-approved outcome
+    // that no specific signal explains. Optional work never changes the aggregate, so an
+    // optional failed, missing or skipped entry must not stop the publisher treating the
+    // run as mandatory-affected. Ordinary optional runs keep their non_blocking pass.
+    const files = [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }];
+    const variants: { label: string; overrides: Partial<ReviewInput> }[] = [
+      { label: 'no optional work', overrides: {} },
+      {
+        label: 'optional tool failed',
+        overrides: { mandatoryTools: [{ tool: 'lint', required: false, status: 'failed' }] },
       },
-      specialists: [],
-      requiredSpecialists: [],
-      humanReviewRequested: false,
-    });
-    expect(workflowState.state).toBe('incomplete');
+      {
+        label: 'optional tool skipped',
+        overrides: { mandatoryTools: [{ tool: 'lint', required: false, status: 'skipped' }] },
+      },
+      {
+        label: 'optional specialist missing',
+        overrides: { specialists: [{ agentId: 'security', required: false, status: 'missing' }] },
+      },
+      {
+        label: 'optional specialist failed',
+        overrides: { specialists: [{ agentId: 'security', required: false, status: 'failed' }] },
+      },
+      {
+        label: 'optional specialist skipped',
+        overrides: { specialists: [{ agentId: 'security', required: false, status: 'skipped' }] },
+      },
+    ];
+    const inconsistentForms = [
+      { outcome: 'blocking' as const, blocking: true },
+      { outcome: 'incomplete' as const, blocking: false },
+      { outcome: 'non_blocking' as const, blocking: true },
+    ];
 
-    const payload = renderDryRunPayload({
-      ...base,
-      decision: inconsistentDecision,
-      workflowState,
-    });
-    expect(payload.failureMode).toBe('fail_open');
-    expect(payload.effectiveFailureMode).toBe('fail_closed');
-    expect(payload.check.conclusion).toBe('action_required');
-    expect(payload.summary.blocking).toBe(true);
-    expect(payload.check.output.summary).not.toContain('check passed under fail-open');
-    expect(payload.check.output.summary).toContain('fail-open not applied');
+    for (const variant of variants) {
+      const base = await runMockReview(
+        input({ files, failureMode: 'fail_open', ...variant.overrides }),
+      );
+      // Optional-only work must still produce an ordinary non-blocking pass.
+      const ordinary = renderDryRunPayload(base);
+      expect(ordinary.check.conclusion, variant.label).toBe('success');
+      expect(ordinary.effectiveFailureMode, variant.label).toBe('fail_open');
+
+      for (const form of inconsistentForms) {
+        const decision = { ...base.decision, ...form };
+        const workflowState = deriveWorkflowState({
+          decision: {
+            outcome: form.outcome,
+            blocking: form.blocking,
+            reasons: base.decision.reasons,
+            findingEvaluations: base.decision.evaluations,
+            mandatoryTools: base.decision.mandatoryTools,
+            voteSummary: base.decision.voteSummary,
+            voteSummaries: base.decision.voteSummaries,
+          },
+          specialists: variant.overrides.specialists ?? [],
+          requiredSpecialists: [],
+          humanReviewRequested: false,
+        });
+        const label = `${variant.label} / ${form.outcome} blocking=${form.blocking}`;
+        expect(workflowState.state, label).toBe('incomplete');
+        expect(workflowState.reasons.join(' '), label).toContain('without a specific signal');
+
+        const payload = renderDryRunPayload({ ...base, decision, workflowState });
+        expect(payload.failureMode, label).toBe('fail_open');
+        expect(payload.effectiveFailureMode, label).toBe('fail_closed');
+        expect(payload.check.conclusion, label).toBe('action_required');
+        expect(payload.summary.blocking, label).toBe(true);
+        expect(payload.check.output.summary, label).not.toContain('check passed under fail-open');
+        expect(payload.check.output.summary, label).toContain('fail-open not applied');
+      }
+    }
   });
 
   it('passes optional missing work under fail_open without changing the effective mode', async () => {
