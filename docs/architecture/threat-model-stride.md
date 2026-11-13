@@ -6,8 +6,8 @@
   accepted policy or evidence that a proposed mitigation works in production.
 - **Tracking:** Refs #706 (`CTR-E21-F02-T01`); external penetration test #707.
   Neither acceptance criterion of #706 is satisfied by this document.
-- **Baseline:** `main` `93e6f7b4178e8baa2ff80a8d9977e120454429e1`, inspected on
-  2026-11-13. This supersedes the draft's `040a876` baseline. Open PRs are excluded.
+- **Baseline:** `main` `1201f4d7faec169c4ae8eedbd48a14f87de0c4ef`, inspected on
+  2026-11-13. This supersedes the draft's `93e6f7b` baseline. Open PRs are excluded.
 - **Review:** independent human security review remains pending. Technical model reviews
   of this draft must record their exact head; they cannot substitute for that human gate.
 
@@ -135,6 +135,9 @@ restricted redrive source, deletion guards and a CloudWatch alarm action. These 
 source-level settings; neither an applied deployment nor alarm delivery is established.
 Installation tokens and BYOK keys are not implemented. Local evidence storage is not a tenant-authorized production
 store. Database owners/superusers can bypass ordinary append-only trigger controls.
+The unknown-tenant writer classifies driver failures with fixed messages and omits
+raw errors and nested causes (`sanitizedAuditFailure`); this reduces error disclosure
+but does not establish a production authorization or database-role boundary.
 
 ## 4. STRIDE inventory
 
@@ -255,7 +258,11 @@ This refresh reads baseline source and the cited architecture/operations documen
 It does not prove live GitHub App permissions, provider behavior, AWS deployment,
 Temporal Cloud authentication, attack resistance or production SLOs. Local checks and
 exact outcomes belong in the PR evidence. A passing repository test suite does not
-close the integration gaps in this inventory.
+close the integration gaps in this inventory. The current test tooling passes the
+required database-test flags through Turbo and checks that `btree_gist` exists in
+`public` before database fixtures start. These improve validation reliability; they
+do not enable RLS or prove runtime tenant isolation. Test executions without a
+configured database still require explicit reporting of conditional skips.
 
 The checked-in ruleset has zero required approvals, no code-owner review requirement
 and no bypass actors. Live protection inspection is coordinator-owned; this document
