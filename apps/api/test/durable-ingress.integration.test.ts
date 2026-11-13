@@ -37,6 +37,7 @@ type Database = {
 type LocalQueue = {
   queueUrl: string;
   receive(max?: number): Promise<Array<{ body: string; id: string }>>;
+  drain(): Promise<string[]>;
   close(): Promise<void>;
 };
 
@@ -254,44 +255,80 @@ async function stopChild(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM'
     clearTimeout(force);
   }
 }
-async function proxyService(upstream: string, behavior: 'drop-once' | 'hold') {
+async function proxyService(upstream: string, behavior: 'drop-once' | 'delay-first-eight') {
   let first = true;
   let reached!: () => void;
   const sent = new Promise<void>((resolve) => {
     reached = resolve;
   });
   const sockets = new Set<Socket>();
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const stats = { successfulSends: 0, delayedResponses: 0, delayedResponseRecipientClosed: 0 };
   const server = createServer((request, response) => {
     const forwarded = httpRequest(
       new URL(request.url ?? '/', upstream),
       { method: request.method, headers: { ...request.headers, host: new URL(upstream).host } },
       (reply) => {
         const chunks: Buffer[] = [];
-        reply.on('data', (chunk: Buffer) => chunks.push(chunk));
-        reply.on('end', () => {
-          reached();
-          if (first) {
-            first = false;
-            if (behavior === 'drop-once') response.destroy();
+        let bytes = 0;
+        reply.on('data', (chunk: Buffer) => {
+          bytes += chunk.length;
+          if (bytes > 4096) {
+            reply.destroy();
+            response.destroy();
             return;
           }
-          response.writeHead(reply.statusCode ?? 502, reply.headers);
-          response.end(Buffer.concat(chunks));
+          chunks.push(chunk);
+        });
+        reply.on('error', () => response.destroy());
+        reply.on('end', () => {
+          reached();
+          const target = request.headers['x-amz-target'];
+          const acceptedSend =
+            typeof target === 'string' &&
+            target.endsWith('.SendMessage') &&
+            (reply.statusCode ?? 500) >= 200 &&
+            (reply.statusCode ?? 500) < 300;
+          if (acceptedSend) stats.successfulSends++;
+          const deliver = () => {
+            response.writeHead(reply.statusCode ?? 502, reply.headers);
+            response.end(Buffer.concat(chunks));
+          };
+          if (behavior === 'drop-once' && first) {
+            first = false;
+            response.destroy();
+            return;
+          }
+          if (behavior === 'delay-first-eight' && acceptedSend && stats.delayedResponses < 8) {
+            stats.delayedResponses++;
+            const timer = setTimeout(() => {
+              timers.delete(timer);
+              if (response.destroyed) stats.delayedResponseRecipientClosed++;
+              else deliver();
+            }, 2200);
+            timers.add(timer);
+            return;
+          }
+          deliver();
         });
       },
     );
     forwarded.on('error', () => response.destroy());
     request.pipe(forwarded);
   });
+  server.maxConnections = 16;
   server.on('connection', (socket) => {
     sockets.add(socket);
+    socket.setTimeout(10_000, () => socket.destroy());
     socket.once('close', () => sockets.delete(socket));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
     endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     sent,
+    stats: () => ({ ...stats }),
     async close() {
+      for (const timer of timers) clearTimeout(timer);
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),
@@ -585,12 +622,16 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     expect(child.exitCode).toBe(0);
   }, 20_000);
 
-  it('accounts for every offer in the declared engineering reference at ten times sustained and burst rate', async () => {
+  async function exerciseReference(
+    queueEndpoint = endpoint!,
+    variant: 'direct' | 'finite-send-latency' = 'direct',
+    proxyStats?: () => Record<string, number>,
+  ) {
     const stageAggregates = new Map<string, StageAggregate>();
     const stageWindows: Array<Map<string, StageAggregate>> = [];
     let started = 0;
     let droppedStageWindows = 0;
-    const { port } = await setup(endpoint!, (event) => {
+    const { port, queue } = await setup(queueEndpoint, (event) => {
       if (started === 0) return;
       aggregateStage(stageAggregates, event);
       const window = Math.floor((performance.now() - started) / 1000);
@@ -664,6 +705,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       clearInterval(sample);
       clearInterval(hostSampler);
     }
+    const offeredCompletionMs = performance.now() - started;
     const offerLags = results.map((result) => result.offerLagMs).sort((a, b) => a - b);
     const latencies = results.map((result) => result.latencyMs).sort((a, b) => a - b);
     const statuses = results.reduce<Record<string, number>>((counts, result) => {
@@ -674,6 +716,55 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       `SELECT count(*)::integer AS queued_count, percentile_cont(0.99) WITHIN GROUP (ORDER BY extract(epoch FROM (o.queued_at-o.created_at))*1000) AS p99_queue_commit_ms, max(extract(epoch FROM (o.queued_at-o.created_at))*1000)::float AS max_queue_commit_ms FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=ANY($1::text[]) AND o.state='queued'`,
       [results.map((result) => result.id)],
     );
+    const expectedReferences = (
+      await database.query(
+        `SELECT o.id FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=ANY($1::text[])`,
+        [results.map((result) => result.id)],
+      )
+    ).rows.map((row) => String(row['id']));
+    let bodies: string[] = [];
+    let receiptProbeUnavailable = false;
+    try {
+      bodies = await queue.drain();
+    } catch {
+      receiptProbeUnavailable = true;
+    }
+    const references = new Set<string>();
+    let invalidReferences = 0;
+    for (const body of bodies) {
+      try {
+        const value = JSON.parse(body) as { version?: unknown; id?: unknown };
+        if (
+          Object.keys(value).length !== 2 ||
+          value.version !== 1 ||
+          typeof value.id !== 'string' ||
+          !/^[a-f0-9-]{36}$/.test(value.id)
+        )
+          throw new Error();
+        references.add(value.id);
+      } catch {
+        invalidReferences++;
+      }
+    }
+    const expectedReferenceSet = new Set(expectedReferences);
+    const receiptEvidence = receiptProbeUnavailable
+      ? {
+          probe: 'unavailable',
+          messageCount: null,
+          uniqueReferences: null,
+          invalidReferences: null,
+          missingExpected: null,
+          unexpectedReferences: null,
+        }
+      : {
+          probe: 'ok',
+          messageCount: bodies.length,
+          uniqueReferences: references.size,
+          invalidReferences,
+          missingExpected: expectedReferences.filter((id) => !references.has(id)).length,
+          unexpectedReferences: [...references].filter((id) => !expectedReferenceSet.has(id))
+            .length,
+        };
     const elapsed = performance.now() - started;
     const cpuUsed = process.cpuUsage(cpu);
     const pending = await database.query(
@@ -685,9 +776,13 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     console.info(
       JSON.stringify({
         profile: 'engineering-reference-not-production-demand',
+        variant,
+        proxyStats: proxyStats?.(),
         resources: hostResourceContract(),
         durableQueueCommitLatency: queueLatency.rows[0],
+        receiptEvidence,
         offered: offers.length,
+        offeredCompletionMs,
         statuses,
         offerLagMs: {
           p50: offerLags[499],
@@ -738,6 +833,13 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       }),
     );
     expect(stageAggregates.size).toBeGreaterThan(0);
+    expect(receiptEvidence).toMatchObject({
+      probe: 'ok',
+      uniqueReferences: 1000,
+      invalidReferences: 0,
+      missingExpected: 0,
+      unexpectedReferences: 0,
+    });
     expect(queueLatency.rows[0]?.['queued_count']).toBe(1000);
     expect(stageAggregates.get('send:ok:none')?.count).toBe(1000);
     expect(stageAggregates.get('confirm:ok:none')?.count).toBe(1000);
@@ -745,5 +847,14 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     expect(statuses).toEqual({ '202': 1000 });
     expect(latencies.at(-1)).toBeLessThan(10_000);
     expect(pending.rows[0]?.['pending']).toBe(0);
+  }
+  it('accounts for every offer in the declared engineering reference at ten times sustained and burst rate', async () => {
+    await exerciseReference();
+  }, 130_000);
+  it('absorbs a finite real SQS response latency episode while accepting every unchanged engineering reference offer', async () => {
+    const proxy = await proxyService(endpoint!, 'delay-first-eight');
+    cleanups.push(() => proxy.close());
+    await exerciseReference(proxy.endpoint, 'finite-send-latency', proxy.stats);
+    expect(proxy.stats().delayedResponses).toBe(8);
   }, 130_000);
 });

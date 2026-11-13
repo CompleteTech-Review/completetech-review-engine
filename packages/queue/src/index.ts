@@ -164,10 +164,18 @@ export class QueueClient {
   async send(reference: Reference, signal?: AbortSignal): Promise<void> {
     const body = encodeReference(reference);
     await this.call('send', signal, async (abortSignal) => {
-      await this.client.send(
+      const confirmation = await this.client.send(
         new SendMessageCommand({ QueueUrl: this.options.queueUrl, MessageBody: body }),
         { abortSignal },
       );
+      // Do not equate a resolved SDK promise with a complete service acknowledgement.
+      // The SDK's checksum middleware is configurable and does not require MessageId.
+      if (
+        typeof confirmation?.MessageId !== 'string' ||
+        !/^[\x21-\x7e]{1,128}$/.test(confirmation.MessageId) ||
+        confirmation.MD5OfMessageBody !== createHash('md5').update(body).digest('hex')
+      )
+        throw new Error('Invalid queue confirmation');
     });
   }
 
@@ -273,3 +281,4 @@ export function createLocalQueue(options: QueueOptions & { endpoint: string }): 
     throw new Error('Invalid local queue configuration');
   }
 }
+import { createHash } from 'node:crypto';
