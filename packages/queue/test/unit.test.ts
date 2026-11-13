@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SQSClient } from '@aws-sdk/client-sqs';
-import { decodeReference, encodeReference, QueueClient } from '../src/index.js';
+import { decodeReference, encodeReference, QueueClient, QueueError } from '../src/index.js';
 
 const options = {
   queueUrl: 'https://sqs.us-east-1.amazonaws.com/123456789012/test',
@@ -9,7 +9,28 @@ const options = {
   maxAttempts: 2,
 };
 const reference = { version: 1 as const, id: 'delivery_1' };
-function fake(send = vi.fn().mockResolvedValue({})) {
+const confirmation = {
+  MessageId: 'confirmed-message',
+  MD5OfMessageBody: createHash('md5').update(encodeReference(reference)).digest('hex'),
+};
+function actualSdkReply(reply: Record<string, unknown>, md5Disabled = false) {
+  const handle = vi.fn(async () => ({
+    response: {
+      statusCode: 200,
+      headers: { 'content-type': 'application/x-amz-json-1.0' },
+      body: Buffer.from(JSON.stringify(reply)),
+    },
+  }));
+  const sdk = new SQSClient({
+    region: options.region,
+    credentials: { accessKeyId: 'test', secretAccessKey: 'test' },
+    maxAttempts: 1,
+    requestHandler: { handle },
+    ...(md5Disabled ? { md5: false } : {}),
+  });
+  return { sdk, handle, client: new QueueClient(options, sdk) };
+}
+function fake(send = vi.fn().mockResolvedValue(confirmation)) {
   const transport = { send, destroy: vi.fn() };
   return { transport, client: new QueueClient(options, transport as unknown as SQSClient) };
 }
@@ -30,6 +51,87 @@ describe('queue references', () => {
   });
 });
 describe('transport', () => {
+  it.each([undefined, ''])(
+    'rejects HTTP200 missing message confirmation (MessageId=%s)',
+    async (MessageId) => {
+      const { sdk, client, handle } = actualSdkReply({
+        MD5OfMessageBody: confirmation.MD5OfMessageBody,
+        ...(MessageId === undefined ? {} : { MessageId }),
+      });
+      try {
+        await expect(client.send(reference)).rejects.toMatchObject({
+          operation: 'send',
+          outcome: 'unknown',
+          reason: 'transport',
+        });
+        expect(handle).toHaveBeenCalledOnce();
+      } finally {
+        sdk.destroy();
+      }
+    },
+  );
+  it.each([false, true])(
+    'requires a real confirmation with SDK checksum disabled=%s',
+    async (disabled) => {
+      const { sdk, client, handle } = actualSdkReply(confirmation, disabled);
+      try {
+        await expect(client.send(reference)).resolves.toBeUndefined();
+        expect(handle).toHaveBeenCalledOnce();
+      } finally {
+        sdk.destroy();
+      }
+    },
+  );
+
+  it.each([
+    {},
+    { MessageId: 'private-receipt' },
+    { ...confirmation, MD5OfMessageBody: '0'.repeat(32) },
+    {
+      ...confirmation,
+      MD5OfMessageBody: createHash('md5').update('private unrelated body').digest('hex'),
+    },
+    { ...confirmation, MessageId: ' ' },
+    { ...confirmation, MessageId: 'private\nreceipt' },
+    { ...confirmation, MessageId: 'x'.repeat(129) },
+  ])(
+    'rejects incomplete or inconsistent HTTP200 replies even with SDK MD5 validation disabled (%j)',
+    async (reply) => {
+      const { sdk, client, handle } = actualSdkReply(reply, true);
+      try {
+        const error: unknown = await client.send(reference).catch((failure: unknown) => failure);
+        expect(error).toBeInstanceOf(QueueError);
+        expect(error).toMatchObject({ operation: 'send', outcome: 'unknown', reason: 'transport' });
+        expect(String(error)).toBe('QueueError: Queue send unknown: transport');
+        expect(JSON.stringify(error)).not.toContain('private');
+        expect(error).not.toHaveProperty('cause');
+        expect(handle).toHaveBeenCalledOnce();
+      } finally {
+        sdk.destroy();
+      }
+    },
+  );
+
+  it('matches the confirmation checksum to the exact encoded reference rather than a prior send', async () => {
+    const { sdk, client } = actualSdkReply(confirmation, true);
+    try {
+      await expect(client.send({ version: 1, id: 'different-reference' })).rejects.toMatchObject({
+        outcome: 'unknown',
+        reason: 'transport',
+      });
+    } finally {
+      sdk.destroy();
+    }
+    const { sdk: bounded, client: accepted } = actualSdkReply(
+      { ...confirmation, MessageId: 'x'.repeat(128) },
+      true,
+    );
+    try {
+      await expect(accepted.send(reference)).resolves.toBeUndefined();
+    } finally {
+      bounded.destroy();
+    }
+  });
   it('preserves valid deliveries and only receipts of rejected bodies in a mixed batch', async () => {
     const { client } = fake(
       vi.fn().mockResolvedValue({
@@ -245,3 +347,4 @@ describe('transport', () => {
     expect(JSON.stringify(error)).not.toContain('secret');
   });
 });
+import { createHash } from 'node:crypto';

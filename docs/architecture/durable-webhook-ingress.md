@@ -1,0 +1,148 @@
+# Durable mapped-installation ingress
+
+Refs #292 (`CTR-E04-F01-T03`, `CTR-REQ-020`) and #895. This is a bounded source
+integration for known installations, not completion of either parent outcome.
+
+A valid signature alone does not accept a delivery. The API validates metadata and
+signed JSON/form bytes, resolves the server-configured namespace and numeric App ID
+through a separate read-only routing credential, then rechecks the installation and
+repository under a checked tenant transaction. Shared row locks protect suspension
+and repository membership through commit. Raw bytes, SHA-256, allowlisted headers,
+verification generation, parsed payload and one opaque outbox reference commit
+atomically before any SQS request. A 202 requires confirmed send and committed
+queued state, or an immutable matching duplicate already in that state. A send
+confirmation must include a valid MessageId and matching encoded-body MD5; a
+resolved SDK call alone is insufficient. Queued
+means ingress transport acceptance; it never means a review completed.
+
+Unknown, suspended, ambiguous, cross-app, bootstrap and tenantless events are not
+accepted. Lifecycle/control inbox work remains under #281. No payload claim or
+hook header creates a tenant or establishes app identity. Numeric app IDs and
+namespace bindings are provisioned by the installation table owner/operator. A
+security-invoker trigger rejects tenant runtime identity writes even with broad
+DML grants. Repository external identity, location, archival state and internal
+installation/organization identity likewise require operator provisioning; ordinary
+nonidentity preferences remain tenant scoped. This protects future token/publishing
+callers from tenant-authored repository retargets. Application credentials never own tables or bypass RLS.
+
+## Database boundaries
+
+Migration 0023 extends existing deliveries with exact raw retention. Historical
+rows retain absent raw bytes and cannot satisfy exact duplicate matching. GUID
+case spelling remains one identity across historical and new rows; ambiguous
+historical case collisions refuse migration rather than inventing provenance. Delivery
+identity is app-qualified; reconciliation keys created after this migration include
+the app while historical immutable keys remain unchanged. Raw acceptance fields
+and outbox identity are immutable; deletion is denied. New outbox rows have forced
+RLS and restrictive tenant guards, with tenant-qualified installation/delivery FKs.
+
+Provision two distinct runtime credentials in addition to migration credentials:
+
+- The tenant credential uses `openTenantDatabase`, non-owner/non-superuser and no
+  `BYPASSRLS`, role membership, schema creation, privileged derived access or callable
+  security-definer access. Grant tenant tables' required DML only; grant no access
+  to security audit or either ingress metadata projection.
+- The metadata credential has SELECT only on `webhook_installation_routes` and
+  `webhook_dispatch_routes`, schema USAGE, database CONNECT, and no other application
+  table, column, function-definer, role-assumption, ownership or creation capability.
+  The ingress metadata adapter checks that exact capability at every checkout.
+
+Metadata projections contain only app/installation/tenant routing identity and
+opaque due-reference scheduling. Revoked-public security-definer trigger entry
+points update them atomically; their relation names are schema-qualified and their
+search path is fixed to `pg_catalog`. Neither runtime credential may invoke them.
+Tenant payload reads remain behind the ADR 0010 factory, strengthened to reject
+non-tenant global-store privileges within its configured schema. Triggers are not
+an ingress bypass and cannot bootstrap a binding from untrusted input.
+
+## Recovery and cancellation
+
+HTTP dispatch and the separately runnable dispatcher share one lease protocol:
+claim increments a bigint epoch, establishes an owner/expiry, and commits; send
+only the versioned opaque reference; confirm using owner, epoch and unexpired lease
+and commit. A stale sender cannot confirm or defer a later lease. Attempts and
+capped backoff persist; there is no terminal discard count. Worker concurrency,
+batch size, pool acquisition, queries and pass deadlines are bounded. Cancellation
+interrupts waits and network calls but never erases committed work.
+
+A crash after inbox commit, an ambiguous SQS response, and a crash after SQS success
+before database confirmation all leave retryable work. SQS duplicates are expected:
+the consumer must deduplicate the reference and its domain effects. No exactly-once
+or completed-review guarantee follows from queue confirmation. Raw provider errors,
+body bytes, signatures and secrets do not enter ingress diagnostics.
+
+## Qualification and limitations
+
+Local reference execution uses real owned PostgreSQL 16 and the supported
+LocalStack host SQS implementation. Those tests establish source protocol behavior;
+they do not establish AWS deployment, queue persistence across service restart or
+operator alert delivery. Prior LocalStack restart testing lost queues. #895 remains
+open for durable deployment and alert acceptance.
+
+The engineering workload reference is explicitly synthetic: one API process,
+loopback PostgreSQL 16 and LocalStack, two apps/two tenants, 80/20 tenant skew sharing
+a sender, one request per second sustained and four offered over one second, with 90% 1 KiB, 9% 64 KiB and 1% 1 MiB
+bodies. Qualification offers a fixed 10× load of ten per second sustained and a burst of 40 over one second;
+every offered request must be counted, and legitimate request rejection fails the
+reference acceptance. This is not measured production demand. Rate and memory
+bounds must be sized against the actual run, including JSON amplification. No
+configuration boolean constitutes capacity evidence. Production workload/topology
+and deployment qualification remain explicit prerequisites.
+
+Rollback disables acceptance while retaining rows. Migration downgrade refuses
+retained new raw deliveries or any outbox data; a reviewed drain/export and duplicate
+app-GUID compatibility check are required before schema downgrade. No automatic
+retention deletion is introduced; production retention/erasure procedures require
+a separate reviewed design rather than silently dropping durable work.
+
+## Local reference operation
+
+Enable only the synthetic owned-service reference with `INGRESS_MODE=local-reference`.
+Set `INGRESS_TENANT_DATABASE_URL`, `INGRESS_METADATA_DATABASE_URL`, optional
+`INGRESS_DATABASE_SCHEMA`, explicit numeric `INGRESS_REVIEW_APP_ID` and
+`INGRESS_PLANNER_APP_ID`, `INGRESS_QUEUE_URL`, `INGRESS_QUEUE_REGION`, and loopback
+`INGRESS_LOCAL_ENDPOINT`. There is no migration-credential fallback. App signing
+secrets retain their existing app-specific configuration. Unconfigured ingress
+continues to answer 503. `INGRESS_MODE=aws` refuses activation pending deployment
+qualification; the accepted AWS architecture is not a claim of deployed readiness.
+
+Run the API normally; run the built artifact `node apps/api/dist/dispatch-ingress.js` separately for
+recovery without HTTP retries. Termination cancels new work and lets committed
+leases expire safely. The dispatcher only sends references, never processes reviews.
+The source convenience command is `pnpm --filter @ctr/api dispatch:ingress`
+(using development tsx). The explicit reference limiter is 1,200 requests/minute per
+app/client; buffering has eight process slots, eight slots per shared peer and a 25 MB body limit. Dispatch
+has eight bounded workers and the tenant pool remains at two connections. The unconfigured
+transport keeps its original four-slot peer cap. These are fixed engineering
+settings that must pass the reported load, not an automatic sizing recommendation.
+
+The reference design center is 60 deliveries/minute across two apps, 30 each, with a
+four-delivery fan-out inside one second. This deliberately models an active small
+organization where independent pull requests and two app subscriptions overlap;
+it is a design assumption chosen to exercise the ten-second acknowledgment budget,
+not an observed customer rate. The fixed 10× test offers 600/minute and a 40/second
+burst. No known higher expected-peak requirement is replaced by this assumption;
+production demand remains unknown and its qualification stays open. The test
+captures actual host CPU affinity/quota and memory scope, HTTP status/latency for
+every offer, committed queued timestamps and actual SQS receipt of every reference.
+Rejected legitimate offers fail qualification even if their responses are fast.
+
+Execute:
+
+```bash
+CTR_INGRESS_INTEGRATION=1 \
+CTR_SQS_TEST_ENDPOINT=http://127.0.0.1:4566 \
+CTR_TEST_PG_BINDIR=/path/to/postgresql16/bin \
+pnpm --filter @ctr/api test:integration
+```
+
+Use a supported local SQS service and short private runtime temporary directory.
+The ordinary CI verify job runs this service integration explicitly; optional
+local runs remain clearly skipped when the flag is absent. `CTR_FIXTURE_TESTS=1`
+also enables the owned restricted-role inbox and migration upgrade tests.
+
+The declared body mix includes JSON parsing but does not qualify eight simultaneous
+25 MB adversarial JSON bodies against a production memory budget. The harness
+reports API/test process RSS separately from PostgreSQL and LocalStack and imposes
+no CPU quota. The 25 MB transport cap is tested independently; production resource
+qualification remains open.
