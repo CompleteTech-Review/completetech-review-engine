@@ -13,7 +13,7 @@ const { AnthropicProviderAdapter, probeProviderCapabilities } = await import(
 );
 const nativeFetch = globalThis.fetch;
 const key = 'synthetic-commercial-api-key-production-proof';
-const model = 'ctr-production-proof-model';
+const model = 'claude-sonnet-4-6';
 let requests = 0;
 let admissions = 0;
 const failures = [];

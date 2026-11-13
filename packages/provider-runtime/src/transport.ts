@@ -1,4 +1,5 @@
-import { normalizeProviderError, ProviderError } from '@ctr/core';
+import { ProviderError } from '@ctr/core';
+import { nativeAnthropicError } from './native-errors.js';
 
 export const MAX_REQUEST_BYTES = 1_048_576;
 export const MAX_RESPONSE_BYTES = 2_097_152;
@@ -104,8 +105,7 @@ export async function post(
       operation.active();
       // Unreadable/oversized diagnostics cannot change a known HTTP status.
     }
-    if (code === 'rate_limit_error') code = 'rate_limit_exceeded';
-    throw normalizeProviderError('anthropic', { status: response.status, code });
+    throw nativeAnthropicError(code, response.status);
   }
   const expected = stream ? 'text/event-stream' : 'application/json';
   if (response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== expected) {
@@ -148,6 +148,15 @@ export async function* events(
   const reader = response.body?.getReader();
   if (!reader) throw failure('output_invalid');
   const decoder = new TextDecoder('utf8', { fatal: true });
+  const decode = (bytes?: Uint8Array, stream = false): string => {
+    operation.active();
+    try {
+      return decoder.decode(bytes, { stream });
+    } catch {
+      operation.active();
+      throw failure('output_invalid');
+    }
+  };
   let pending = '';
   let event = '';
   let data: string[] = [];
@@ -157,13 +166,13 @@ export async function* events(
     while (true) {
       const next = await operation.wait(() => reader.read());
       if (next.done) {
-        pending += decoder.decode();
+        pending += decode();
         if (pending || data.length || event) throw failure('output_invalid');
         return;
       }
       totalBytes += next.value.byteLength;
       if (totalBytes > MAX_RESPONSE_BYTES) throw failure('output_invalid');
-      pending += decoder.decode(next.value, { stream: true });
+      pending += decode(next.value, true);
       while (true) {
         const index = pending.search(/[\r\n]/u);
         if (index < 0 || (pending[index] === '\r' && index === pending.length - 1)) break;

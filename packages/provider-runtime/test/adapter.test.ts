@@ -17,7 +17,7 @@ import { AnthropicProviderAdapter, probeProviderCapabilities } from '../src/inde
 // Its fetch interception is test-only: production has no configurable destination.
 const API_URL = 'https://api.anthropic.com/v1/messages';
 const API_KEY = 'synthetic-commercial-api-key-for-owned-protocol-tests';
-const MODEL = 'test-model';
+const MODEL = 'claude-sonnet-4-6';
 const nativeFetch = globalThis.fetch;
 const disposers: Array<() => Promise<void>> = [];
 const PLAIN: ProviderRequest = {
@@ -182,6 +182,25 @@ afterEach(async () => {
 });
 
 describe('fixed-origin Anthropic HTTP adapter', () => {
+  it.each([
+    'claude-opus-5',
+    'claude-sonnet-5',
+    'claude-opus-4-6-latest',
+    'unknown-canonical-model',
+    'test-model',
+  ])('rejects unqualified text-only model %s before admission', async (model) => {
+    const server = await fixture();
+    const authorize = vi.fn(async () => {});
+    const provider = adapter({ authorize });
+    const request = { ...PLAIN, model };
+    await expect(provider.invoke(request)).rejects.toMatchObject({ kind: 'invalid_request' });
+    const result = await collected(provider.stream(request));
+    expect(result.events).toEqual([]);
+    expect(result.error).toMatchObject({ kind: 'invalid_request' });
+    expect(authorize).not.toHaveBeenCalled();
+    expect(server.fetch).not.toHaveBeenCalled();
+  });
+
   it('does not expose the API key through enumerable adapter state', () => {
     const provider = adapter();
     expect(JSON.stringify(provider)).not.toContain(API_KEY);
@@ -376,6 +395,53 @@ describe('fixed-origin Anthropic HTTP adapter', () => {
     expect(server.requests).toEqual([]);
   });
 
+  it.each([500, 504])(
+    'classifies native HTTP %s timeout_error as retryable timeout',
+    async (status) => {
+      const secret = 'sensitive-native-timeout-detail';
+      const server = await fixture((_request, response) =>
+        json(
+          response,
+          {
+            type: 'error',
+            error: { type: 'timeout_error', message: secret },
+          },
+          status,
+        ),
+      );
+      const failure = await adapter()
+        .invoke(PLAIN)
+        .catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(ProviderError);
+      expect(failure).toMatchObject({ kind: 'timeout', retryable: true, statusCode: status });
+      expect(String(failure)).not.toContain(secret);
+      expect(JSON.stringify(failure)).not.toContain(secret);
+      expect(server.requests).toHaveLength(1);
+    },
+  );
+
+  it('classifies native HTTP402 billing_error with its original status and no retry', async () => {
+    const secret = 'sensitive-native-billing-detail';
+    const server = await fixture((_request, response) =>
+      json(
+        response,
+        {
+          type: 'error',
+          error: { type: 'billing_error', message: secret },
+        },
+        402,
+      ),
+    );
+    const failure = await adapter()
+      .invoke(PLAIN)
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ProviderError);
+    expect(failure).toMatchObject({ kind: 'quota_exhausted', retryable: false, statusCode: 402 });
+    expect(String(failure)).not.toContain(secret);
+    expect(JSON.stringify(failure)).not.toContain(secret);
+    expect(server.requests).toHaveLength(1);
+  });
+
   it.each([
     [429, 'rate_limited'],
     [503, 'unavailable'],
@@ -555,6 +621,43 @@ describe('fixed-origin Anthropic HTTP adapter', () => {
 });
 
 describe('native SSE lifecycle', () => {
+  it.each([
+    ['timeout_error', 'timeout', true],
+    ['conflict_error', 'invalid_request', false],
+  ] as const)(
+    'classifies native SSE %s without completion or diagnostic leakage',
+    async (type, kind, retryable) => {
+      const secret = 'sensitive-native-stream-error';
+      const server = await fixture((_request, response) => {
+        response.writeHead(200, { 'content-type': 'text/event-stream' });
+        response.end(streamPrefix() + sse('error', { error: { type, message: secret } }));
+      });
+      const result = await collected(adapter().stream(PLAIN));
+      expect(result.error).toBeInstanceOf(ProviderError);
+      expect(result.error).toMatchObject({ kind, retryable });
+      expect(result.events.some((event) => event.type === 'completed')).toBe(false);
+      expect(String(result.error)).not.toContain(secret);
+      expect(JSON.stringify(result.error)).not.toContain(secret);
+      expect(server.requests).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    ['invalid byte', Buffer.from([0xff])],
+    ['incomplete sequence at EOF', Buffer.from([0xe2, 0x82])],
+  ] as const)('classifies malformed SSE UTF-8 (%s) as invalid output', async (_name, bytes) => {
+    const server = await fixture((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.write(Buffer.from(streamPrefix()));
+      response.end(bytes);
+    });
+    const result = await collected(adapter().stream(PLAIN));
+    expect(result.error).toBeInstanceOf(ProviderError);
+    expect(result.error).toMatchObject({ kind: 'output_invalid', retryable: false });
+    expect(result.events.some((event) => event.type === 'completed')).toBe(false);
+    expect(server.requests).toHaveLength(1);
+  });
+
   it('emits completed only after the explicit message_stop and valid usage', async () => {
     const gate = deferred<void>();
     const server = await fixture((_request, response) => {
@@ -625,6 +728,19 @@ describe('native SSE lifecycle', () => {
     await server.responseClosed;
   });
 
+  it('expires a paused-consumer deadline and closes its socket before the consumer resumes', async () => {
+    const server = await fixture((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.write(streamPrefix());
+    });
+    const iterator = adapter({ timeoutMs: 100 }).stream(PLAIN)[Symbol.asyncIterator]();
+    expect((await iterator.next()).value).toEqual({ type: 'text_delta', text: 'accepted' });
+    // No next() is pending here. Only this owned response's close event releases
+    // the consumer, proving the deadline itself closes the paused network read.
+    await server.responseClosed;
+    await expect(iterator.next()).rejects.toMatchObject({ kind: 'timeout', retryable: true });
+  });
+
   it('closes the body when the consumer returns early', async () => {
     const server = await fixture((_request, response) => {
       response.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -679,7 +795,9 @@ describe('SSE response content type', () => {
 // The same typed consumer contract runs against the existing mock and the HTTP
 // adapter. Vendor protocol-only cases above are not claimed for the in-memory mock.
 describe.each(['mock', 'http'] as const)('%s shared ProviderAdapter conformance', (mode) => {
-  async function subject(): Promise<ProviderAdapter> {
+  async function subject(
+    authorize?: (signal: AbortSignal) => Promise<void>,
+  ): Promise<ProviderAdapter> {
     if (mode === 'mock')
       return new MockProviderAdapter({
         respond: () => ({
@@ -694,8 +812,26 @@ describe.each(['mock', 'http'] as const)('%s shared ProviderAdapter conformance'
         response.end(streamPrefix('{"decision":"approve"}') + streamSuffix());
       } else json(response, message('{"decision":"approve"}'));
     });
-    return adapter();
+    return adapter(authorize === undefined ? {} : { authorize });
   }
+
+  it.each(['invoke', 'stream'] as const)(
+    'rejects explicit null output-token limit before %s admission',
+    async (operation) => {
+      const authorize = vi.fn(async () => {});
+      const provider = await subject(authorize);
+      const malformed = { ...PLAIN, maxOutputTokens: null } as unknown as ProviderRequest;
+      if (operation === 'invoke') {
+        await expect(provider.invoke(malformed)).rejects.toMatchObject({ kind: 'invalid_request' });
+      } else {
+        const result = await collected(provider.stream(malformed));
+        expect(result.events).toEqual([]);
+        expect(result.error).toMatchObject({ kind: 'invalid_request' });
+      }
+      expect(authorize).not.toHaveBeenCalled();
+      if (mode === 'http') expect(globalThis.fetch).not.toHaveBeenCalled();
+    },
+  );
 
   it('returns locally validated structured output and normalized token usage', async () => {
     const provider = await subject();

@@ -12,6 +12,7 @@ import {
 } from '@ctr/core';
 import { z } from 'zod';
 import { anthropicProtocol } from './anthropic-protocol.js';
+import { getAnthropicTextModelProfile } from './model-profile.js';
 import type { WireRequest, WireResult } from './protocol.js';
 import { events, failure, MAX_REQUEST_BYTES, Operation, post, readBody } from './transport.js';
 
@@ -155,6 +156,7 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
     )
       throw failure('invalid_request');
     const structured = request.structuredOutput;
+    const outputTokenLimit = request.maxOutputTokens;
     const owned = {
       model: request.model,
       messages: Object.freeze(
@@ -162,7 +164,7 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
           Object.freeze({ role: message?.role, content: message?.content }),
         ),
       ),
-      maxOutputTokens: request.maxOutputTokens ?? 1024,
+      maxOutputTokens: outputTokenLimit === undefined ? 1024 : outputTokenLimit,
       ...(structured === undefined ? {} : { structuredOutput: structured }),
     };
     const checked = checkProviderRequest(
@@ -172,6 +174,7 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
       stream ? 'stream' : 'invoke',
     );
     if (
+      !getAnthropicTextModelProfile(owned.model) ||
       !Number.isSafeInteger(owned.maxOutputTokens) ||
       owned.maxOutputTokens > 8192 ||
       Buffer.byteLength(JSON.stringify(owned.messages)) > MAX_REQUEST_BYTES
