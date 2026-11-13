@@ -49,6 +49,12 @@ content and incomplete streams fail closed. Requested structured output is local
 validated even when the vendor advertises schema constraints; invalid text is
 rejected and never becomes a validated output.
 
+The text-only adapter also enforces its closed, source-qualified default-off
+thinking model profile. The registry checks the same profile before credential
+resolution. A canonical model ID or a registry-supplied qualification flag alone
+cannot admit adaptive-default models; the adapter does not send a universal
+thinking override.
+
 ## Evidence and remaining acceptance
 
 Owned loopback HTTP/SSE and synthetic credentials can demonstrate the production

@@ -47,17 +47,43 @@ rather than silently stripped. Unreadable or oversized error diagnostics are
 discarded while preserving the known HTTP status taxonomy; a caller cancellation
 or deadline still takes precedence.
 
+HTTP and SSE share one native error translator. `timeout_error` is a retryable
+`timeout` even in an HTTP500 response; `billing_error` maps to nonretryable
+`quota_exhausted`, and `conflict_error` uses the existing `invalid_request` policy.
+HTTP errors retain their actual status. SSE errors do not invent a status from an
+error name. Invalid SSE UTF-8, including an incomplete final sequence, is sanitized
+`output_invalid` just like malformed SSE JSON. An explicit null token limit is
+invalid input; only an absent/undefined value receives the default.
+
 All system messages must precede conversation messages. The codec preserves their
 order rather than moving later system instructions. `cacheSystemPrefix: true`
 adds an ephemeral cache breakpoint to the last leading system block. It does not
 promise a cache hit. Normalized input usage includes uncached, cache-creation and
 cache-read tokens; the current port does not expose separate pricing buckets.
 
-This bounded profile requires a canonical vendor model identifier. A different
-served model is rejected, including mutable aliases that resolve to another
-identifier, because the current port has no separate resolved-model provenance
-field. The registry must select a compatible model; this adapter does not rewrite
-aliases or route to a fallback model.
+This bounded profile requires both a pinned vendor model identifier and known
+default-off thinking behavior. `getAnthropicTextModelProfile(model)` is a pure,
+source-qualified lookup used by the adapter and the supported registry binding.
+Its closed `anthropic-default-off-text/v1` set is:
+
+- `claude-sonnet-4-6`
+- `claude-opus-4-6`
+- `claude-opus-4-7`
+- `claude-opus-4-8`
+
+The official thinking reference lists all four as default-off. The vendor's model
+versioning reference identifies these dateless 4.6+ IDs as pinned snapshots rather
+than convenience aliases. This source fact is not an availability, conformance or
+terms approval. The registry must reject every other model through the same lookup
+before reading a key, and the adapter checks again before admission/network I/O.
+Registry or request metadata cannot add an eligible model.
+
+Claude 5+ and other adaptive-default models are outside this text-only profile:
+even omitted thinking display can return a thinking block. The adapter neither
+silently discards it nor sends a universal `thinking: disabled` override, which
+some models reject. New eligibility requires a reviewed source-profile change.
+A different served model is also rejected, because the current port has no separate
+resolved-model provenance field. There is no alias rewrite or fallback model.
 
 ## Validation and completion
 
@@ -128,3 +154,6 @@ Primary protocol references checked 2026-11-13:
 - [Streaming](https://platform.claude.com/docs/en/build-with-claude/streaming)
 - [Structured output](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
 - [Cache accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+- [Native errors](https://platform.claude.com/docs/en/api/errors)
+- [Default thinking modes](https://platform.claude.com/docs/en/build-with-claude/thinking)
+- [Pinned model IDs](https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions)

@@ -1,4 +1,5 @@
-import { ProviderError, normalizeProviderError, type ProviderFinishReason } from '@ctr/core';
+import { ProviderError, type ProviderFinishReason } from '@ctr/core';
+import { nativeAnthropicError } from './native-errors.js';
 import type { VendorProtocol, WireRequest, WireResult, WireStream } from './protocol.js';
 
 function invalid(): never {
@@ -115,17 +116,7 @@ class AnthropicStream implements WireStream {
     if (raw['type'] !== event) invalid();
     if (event === 'error') {
       const type = record(raw['error'])['type'];
-      const known = new Map<string, { code?: string; status?: number }>([
-        ['rate_limit_error', { code: 'rate_limit_exceeded' }],
-        ['billing_error', { code: 'insufficient_quota' }],
-        ['api_error', { status: 500 }],
-        ['not_found_error', { status: 404 }],
-        ['request_too_large', { status: 413 }],
-      ]);
-      throw normalizeProviderError(
-        'anthropic',
-        typeof type === 'string' ? (known.get(type) ?? { code: type }) : {},
-      );
+      throw nativeAnthropicError(type);
     }
     if (event === 'ping') return {};
     switch (event) {
