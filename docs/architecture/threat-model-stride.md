@@ -21,8 +21,10 @@ made here.
 
 The source requirements are `CTR-REQ-018` (tenant isolation, prompt-injection and
 untrusted execution), `CTR-REQ-019` (phased rollout tests), `CTR-REQ-033` (isolated
-execution without secrets), `CTR-REQ-034` (separate Apps), and `CTR-REQ-038`/`CTR-REQ-039`
-(planner approval and verified writes), in `planning/requirements.md`.
+execution without secrets), `CTR-REQ-034` (separate Apps), `CTR-REQ-038`
+(version-bound planner approval), `CTR-REQ-039` (idempotent plan creation), and
+`CTR-REQ-040` (created-object read-back and receipt verification), in
+`planning/requirements.md`.
 Spec v1.2 §§30–31 and the referenced figures are unavailable in this repository (#236).
 Their content is **unverified**; this document does not reconstruct or quote it.
 
