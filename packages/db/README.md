@@ -205,7 +205,7 @@ executing it there. The runner and the file stay consistent, and fresh databases
 
    ```sql
    ALTER TABLE webhook_deliveries
-     ADD CONSTRAINT webhook_deliveries_tenant_id_delivery_id_key UNIQUE (tenant_id, delivery_id);
+     ADD CONSTRAINT webhook_deliveries_tenant_app_delivery_key UNIQUE (tenant_id, app_slug, delivery_id);
    ```
 
 2. In the same maintenance window, before the release that ships the file reaches
@@ -213,11 +213,11 @@ executing it there. The runner and the file stay consistent, and fresh databases
    (autocommit — no explicit transaction, which is the whole point):
 
    ```sql
-   CREATE UNIQUE INDEX CONCURRENTLY webhook_deliveries_tenant_id_delivery_id_key
-     ON webhook_deliveries (tenant_id, delivery_id);
+   CREATE UNIQUE INDEX CONCURRENTLY webhook_deliveries_tenant_app_delivery_key
+     ON webhook_deliveries (tenant_id, app_slug, delivery_id);
    ALTER TABLE webhook_deliveries
-     ADD CONSTRAINT webhook_deliveries_tenant_id_delivery_id_key
-     UNIQUE USING INDEX webhook_deliveries_tenant_id_delivery_id_key;
+     ADD CONSTRAINT webhook_deliveries_tenant_app_delivery_key
+     UNIQUE USING INDEX webhook_deliveries_tenant_app_delivery_key;
    ```
 
    `CREATE INDEX CONCURRENTLY` builds the index without blocking writes; the
@@ -246,6 +246,81 @@ checksum guard still protects the manual row: if the file is edited after it was
 applied this way, the next run fails with "changed after it was applied", exactly
 as for any other migration. A later foreign key follows the same flow, with the
 `NOT VALID` + `VALIDATE CONSTRAINT` pair as the manual step 2.
+
+## Durable webhook ingress storage
+
+Migration `0023_durable_webhook_ingress.sql` separates trusted routing metadata from
+raw tenant payloads. Configure an installation's `app_namespace` (`review` or
+`planner`) and numeric `github_app_id` under the installation table owner or a
+migration administrator. `app_slug` alone is historical metadata and does not
+establish routing authority. Configured installation identity is unique by tenant,
+app namespace and GitHub installation ID; a partial unique key preserves the
+previous identity for legacy rows with no configured namespace. An ordinary tenant
+runtime credential cannot author or reassign these identity fields, even if it
+accidentally receives broad installation DML grants. Changing a legacy
+installation's GitHub installation ID, tenant identity or suspended state also
+requires the table owner or a superuser; an unconfigured legacy row never becomes
+an accepted ingress binding merely because it exists.
+
+`repository_installation_bindings` grants a tenant repository to one installation
+per app. Composite foreign keys bind the repository, organization, installation,
+tenant, namespace and numeric App ID. This allows the same repository to belong to
+both apps without duplicating its tenant identity or changing its legacy primary
+installation. Only the binding table owner or a migration administrator may change
+these grants. Repository updates to internal ID, tenant, organization, primary
+installation, GitHub repository ID, full name or archival state likewise require
+the repository table owner or a superuser. This guard covers every repository,
+including legacy and currently unbound rows, so binding creation cannot race an
+ordinary tenant writer retargeting its external identity. Existing repositories
+are not automatically granted to either app.
+The inbox writer rechecks this binding and active installation state inside its
+checked tenant transaction. Unknown, suspended, bootstrap and tenantless deliveries
+remain unaccepted; there is no synthesized tenant or runtime registration bypass.
+
+Use distinct operator-provisioned runtime credentials:
+
+- The tenant credential uses `openTenantDatabase`, retains forced RLS on the new
+  binding and outbox tables, and receives no global routing-table grants. Its
+  guard rejects access to unscoped base tables in the configured schema, including
+  future global tables. Shared unscoped catalogs require their own separately
+  reviewed capability; the tenant credential cannot receive broad catalog grants.
+- The metadata credential uses `openIngressMetadata` and receives only schema
+  `USAGE` plus `SELECT` on `webhook_installation_routes` and
+  `webhook_dispatch_routes`. Its guard rejects tenant data access, writes,
+  ownership, elevated roles and callable security-definer functions. These tables
+  contain only installation routing identity or opaque reference, tenant routing
+  identity and due time; neither contains payload bytes or headers.
+- Migration and operator credentials remain separate. Migrations create no login,
+  password or production grant. Never substitute the migration connection URL for
+  either runtime credential.
+
+Revoked-public security-definer trigger functions maintain the two global metadata
+projections in the same transaction as their tenant source rows. Runtime callers
+cannot invoke those functions directly. Signed payloads resolve through trusted
+app configuration and the narrow metadata lookup before the tenant transaction
+can access payload-bearing tables.
+
+Delivery uniqueness is app-qualified: `(app_slug, delivery_id)` globally and
+`(tenant_id, app_slug, delivery_id)` for tenant-qualified relationships.
+Reconciliations carry the app namespace in their foreign key and newly derived
+idempotency key; existing persisted keys remain unchanged. Legacy inbox rows retain
+an explicit absence of raw bytes and cannot establish an exact duplicate match.
+New inbox rows preserve exact raw bytes, digest, bounded operational headers and
+verification generation, never the signing secret or signature header.
+
+Each inbox row has one durable outbox reference. Pending work uses database due
+times and owner/epoch/expiry fencing; a confirmed queue send becomes `queued` only
+through a committed matching-lease update. Failed or uncertain sends remain
+retryable, so duplicate opaque queue references are possible. `queued` does not
+mean review execution or completion. See
+[the joined ingress contract](../../docs/architecture/durable-webhook-ingress.md)
+for HTTP composition, recovery and verification limits.
+
+Routine rollback disables ingress acceptance and retains stored data. The test-only
+0023 inverse refuses any retained raw delivery or outbox work; a deployed downgrade
+requires a separately reviewed drain/export plan. App-qualified identities may
+also prevent restoration of the old unqualified uniqueness constraints. Never
+edit an applied historical migration or delete deliveries to force a downgrade.
 
 ## Disposable rollback fixtures
 
@@ -326,7 +401,9 @@ migration and its inverse, generate a candidate explicitly, format it, inspect t
 (including owners, privileges and function bodies) and independently compare a
 schema-only `pg_dump` of the migrated fixture. Never update the baseline automatically
 in CI. The Ubuntu 24.04 database job installs PostgreSQL 16 from its package repository; the current
-baseline was generated with PostgreSQL 16.15. A minor version update may change
+baseline was generated with PostgreSQL 16.6. Its 0023 inverse was independently
+compared with the preceding 0022 artifact generated on PostgreSQL 16.15. A minor
+version update may change
 PostgreSQL deparsing and fail the exact comparison. Review the new server version,
 independent dump and baseline diff before intentionally regenerating; never rebless
 only to silence a failure. The catalog command creates its own supervised cluster and
