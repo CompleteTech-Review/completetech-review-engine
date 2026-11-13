@@ -7,7 +7,7 @@ const { prepareReview, completeReview } = proxyActivities<typeof activities>({
   retry: { maximumAttempts: 3 },
 });
 
-/** M0 review workflow: admit a run and complete it through activities. */
+/** Prepare the review identity and report the unconfigured execution path. */
 export async function reviewWorkflow(input: ReviewWorkflowInput): Promise<ReviewWorkflowResult> {
   const prepared = await prepareReview(input);
   return completeReview(prepared);
