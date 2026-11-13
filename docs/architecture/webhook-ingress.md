@@ -6,13 +6,18 @@ GitHub App deliveries for each app arrive at `POST /github/webhooks/{app}`. This
 the routing, the bounded raw request transport, and the `X-Hub-Signature-256` check. The check
 is described in [webhook-signatures.md](webhook-signatures.md) (CTR-E04-F01-T02, issue
 [#291](https://github.com/CompleteTech-Review/completetech-review-engine/issues/291)).
-It does not accept a delivery. A request with a valid signature still answers `503` until
-durable acceptance
-([CTR-E04-F01-T03](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292))
-is installed. The code lives in `apps/api/src/webhook-ingress.ts` and
+Without a configured durable adapter, a valid signature still answers `503`. The
+[durable ingress contract](durable-webhook-ingress.md) describes the opt-in synthetic
+local reference: verified bytes commit to the tenant inbox/outbox, a real SQS send
+is confirmed, and matching queued state commits before `202`. That is transport
+acceptance, not review completion or AWS deployment qualification. The code lives in `apps/api/src/webhook-ingress.ts` and
 `apps/api/src/webhook-signature.ts`.
 
 ## Routes
+
+The table describes the unconfigured transport defaults. With the durable adapter,
+a valid signature reaches its fixed acceptance outcomes (`400`, `409`, `503` or
+committed `202`); all routing and signature rejections still apply.
 
 | Request                                                               | Response                                                                                                                                                                                |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -59,27 +64,36 @@ Admission runs in `onRequest` on the POST route, before Fastify reads the body. 
 ## Body bounds
 
 - After the existing rate limiter, a route admission slot is held until the response finishes
-  or the connection closes. Each process admits at most eight requests, and at most four
-  from a normalized socket peer (IPv6 /64). The socket peer is used even behind a trusted
+  or the connection closes, and any acceptance adapter must also settle before its
+  body/work allowance is released. Cancellation-ignoring adapters therefore retain
+  their allowance after socket closure. Each process admits at most eight requests;
+  the unconfigured default admits at most four from a normalized socket peer (IPv6 /64). The socket peer is used even behind a trusted
   proxy: forwarded addresses are not a trustworthy fairness identity. An edge therefore
   shares one peer allowance. An overloaded request receives 503 and closes its connection.
-- A 30-second deadline starts when that slot is acquired, after headers and the rate limiter.
+- In the unconfigured transport, a 30-second deadline starts at admission, after
+  headers and the rate limiter.
   Expiry destroys the connection, and shutdown closes active admitted connections. This
   bounds an admitted body stream, not slow clients that have not completed headers. It is
   an event-loop timer, not a CPU preemption guarantee. The eight slots bound raw body data
   to 200 MB at the per-body ceiling; parser copies and other process memory add overhead.
+- The opt-in local reference uses eight shared-peer slots, a finite header-only wait
+  queue (64 global/per-peer, four-second wait), and one monotonic 9.5-second deadline
+  spanning wait, body read, signature and acceptance. The handler checks that
+  deadline again before `202`. Rate limiting precedes waiting; unread bodies cannot
+  be promoted after wait expiry, disconnect or shutdown. See the
+  [configured settings and qualification limits](durable-webhook-ingress.md#local-reference-operation).
 - With the pinned Node 24.22.3 and Fastify 5.12.8 defaults, the server has request timeout
   0, connection timeout 0, headers timeout 60 seconds, keep-alive timeout 72 seconds,
   and a 30-second connections checking interval. Pre-header and idle keep-alive handling
   therefore uses those server defaults, not the route deadline; unrelated routes have no
   deadline from this protection. Timeout checks are not precise wall-clock guarantees.
-- Behind an edge that streams rather than buffers bodies, one slow client can occupy all
-  four slots shared by that edge for the deadline and reacquire them. Two direct peers can
-  occupy all eight slots. Before enabling success, use suitable edge buffering and timeouts
+- Under the unconfigured defaults, behind an edge that streams rather than buffers
+  bodies, one slow client can occupy all four slots shared by that edge for the deadline and reacquire them. Two direct peers can
+  occupy all eight slots. Before production activation, use suitable edge buffering and timeouts
   and size the whole path against the F7 workload; these defaults are not deployment proof.
 - These are per-process engineering defaults, not measured production capacity. Slow valid
-  deliveries and senders sharing a proxy or GitHub address can be rejected. Before a future
-  success path, F7 requires sizing against an expected-peak and shared-sender workload; a
+  deliveries and senders sharing a proxy or GitHub address can be rejected. Before
+  production activation, F7 requires sizing against an expected-peak and shared-sender workload; a
   failed delivery must not be assumed to be automatically retried.
 - Ceiling: **25,000,000 bytes**, enforced by `MAX_WEBHOOK_PAYLOAD_BYTES`. This is an explicit
   engineering cap, informed by GitHub's documented 25 MB webhook payload cap. It is not a copy
@@ -110,9 +124,9 @@ verifies these same bytes, unchanged, in `preHandler`; see
   the fixed `invalid_signature` message.
 - Request logs carry Fastify's standard request fields (method, URL, remote address). Fastify's
   request serializer records no headers, so no header value is logged. The rejection path
-  logs only the error code and status. The request URL is logged as Fastify logs it, so a
-  query string can appear in logs. GitHub does not send one. No body or signature value
-  appears in any log line.
+  logs only the error code and status. The configured request serializer removes the
+  query string before logging every request URL. Not-found responses also omit queries,
+  including outside the webhook prefix. No body or signature value appears in any log line.
 - The logger redacts `Authorization`, `Cookie`, `X-Hub-Signature-256` and `X-Hub-Signature` in
   any log record that carries them. Fastify's default request serializer records no headers,
   so request logs do not reach that list today. It is defense in depth. The regression test in
@@ -131,19 +145,20 @@ A missing, malformed, duplicated or wrong `X-Hub-Signature-256` answers `401`. A
 current secret answers `503`. The rules, secrets, rotation, and tests are in
 [webhook-signatures.md](webhook-signatures.md).
 
-## Not yet in this layer
+## Transport and durable acceptance
 
-- No persistence, no queue, no delivery processing, no success acknowledgement, no vendor or
-  GitHub call, and no new permission.
-- No success response. A valid signature still answers `503`. A known route cannot report
-  success until CTR-E04-F01-T03 replaces the handler.
+The unconfigured transport performs no persistence or queue call and returns `503`
+after a valid signature. The configured adapter performs the tenant-scoped durable
+acceptance and real SQS send described above. Neither path completes a review or
+calls a model provider. Installation lifecycle bootstrap and production activation
+remain open under #281, #292 and #895.
 
 ## Verification
 
 Signature checks are covered in [webhook-signatures.md](webhook-signatures.md#verification).
 `apps/api/test/webhook-ingress.test.ts` covers:
 
-- both known apps return `503` and never success; empty bodies and query strings on a known POST return `503`;
+- without a durable adapter, both known apps return `503` and never success; empty bodies and query strings on a known POST return `503`;
 - unknown apps and near-miss paths under the decoded webhook prefix return `404`, including when the body is oversized;
 - every non-POST method on a known app returns `405` with `Allow`, and a body sent with the wrong method is not read;
 - TRACE, SEARCH and PROPFIND over loopback return a fixed `405` or `404` with no URL echo;
@@ -179,4 +194,8 @@ fail the matching test.
   secret keys in `packages/config/src/index.ts`), the rate limiter in `webhook-ingress.ts`, and
   the `@fastify/rate-limit` dependency in `apps/api/package.json` and `pnpm-lock.yaml`, along
   with the additive route registration in `apps/api/src/app.ts` and the module
-  `webhook-ingress.ts`. No data is persisted and no external system is touched.
+  `webhook-ingress.ts`. For configured durable ingress, first disable acceptance and
+  preserve committed inbox/outbox rows and queued references. Do not drop retained
+  data or assume rolling back HTTP code retracts SQS messages. Follow the
+  [durable rollback contract](durable-webhook-ingress.md#qualification-and-limitations);
+  schema downgrade refuses retained work and requires reviewed drain/export.

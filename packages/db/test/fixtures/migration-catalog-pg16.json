@@ -114,7 +114,7 @@
     {
       "version": "0023",
       "name": "0023_durable_webhook_ingress.sql",
-      "checksum": "1dae8a31632ed045ef5b84839a8fe931f6f403cea4baf3ba061d2ac49a54ba9c"
+      "checksum": "19ab0ad417c753d3f51467ba78186ac29a15ff6052dcd1152991f1234ca8238d"
     }
   ],
   "catalog": [
@@ -10950,6 +10950,29 @@
     },
     {
       "kind": "column",
+      "name": "webhook_deliveries.delivery_guid",
+      "definition": [
+        14,
+        "uuid",
+        false,
+        "\nCASE\n    WHEN (delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text) THEN (delivery_id)::uuid\n    ELSE NULL::uuid\nEND",
+        "",
+        "s",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "webhook_deliveries.delivery_id",
       "definition": [
         4,
@@ -10998,7 +11021,7 @@
       "kind": "column",
       "name": "webhook_deliveries.github_app_id",
       "definition": [
-        15,
+        16,
         "bigint",
         false,
         null,
@@ -11044,7 +11067,7 @@
       "kind": "column",
       "name": "webhook_deliveries.installation_id",
       "definition": [
-        14,
+        15,
         "uuid",
         false,
         null,
@@ -11067,7 +11090,7 @@
       "kind": "column",
       "name": "webhook_deliveries.key_generation",
       "definition": [
-        19,
+        20,
         "text",
         false,
         null,
@@ -11159,7 +11182,7 @@
       "kind": "column",
       "name": "webhook_deliveries.raw_body",
       "definition": [
-        16,
+        17,
         "bytea",
         false,
         null,
@@ -11182,7 +11205,7 @@
       "kind": "column",
       "name": "webhook_deliveries.raw_sha256",
       "definition": [
-        17,
+        18,
         "text",
         false,
         null,
@@ -11228,7 +11251,7 @@
       "kind": "column",
       "name": "webhook_deliveries.retained_headers",
       "definition": [
-        18,
+        19,
         "jsonb",
         false,
         null,
@@ -19985,7 +20008,7 @@
       "kind": "index",
       "name": "webhook_deliveries_app_guid_key",
       "definition": [
-        "CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON <fixture_schema>.webhook_deliveries USING btree (app_slug, lower(delivery_id)) WHERE (delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text)",
+        "CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON <fixture_schema>.webhook_deliveries USING btree (app_slug, delivery_guid)",
         true,
         true,
         true,
@@ -30527,16 +30550,16 @@
       "kind": "index_column",
       "name": "webhook_deliveries_app_guid_key.2",
       "definition": [
-        "lower",
-        "text",
+        "delivery_guid",
+        "uuid",
         false,
         "",
         "",
-        "\"default\"",
+        null,
         null,
         0,
         -1,
-        "x",
+        "p",
         "",
         null,
         true,

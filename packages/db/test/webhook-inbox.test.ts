@@ -3,9 +3,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Pool, type QueryResultRow } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { discoverMigrations, runMigrations } from '../src/migrations.js';
-import { openTenantDatabase, type TenantDatabase } from '../src/tenant-database.js';
+import {
+  openTenantDatabase,
+  type TenantDatabase,
+  type TenantQueries,
+} from '../src/tenant-database.js';
 import { openIngressMetadata, type IngressMetadata } from '../src/ingress-metadata.js';
 import { createWebhookInbox, type IngressRecord } from '../src/webhook-inbox.js';
 import { startDisposablePostgres, type DisposablePostgres } from './support/disposable-postgres.js';
@@ -160,6 +165,89 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     if (saved.kind !== 'ready') throw new Error('Expected persisted ingress');
     return { value, saved };
   }
+
+  async function expectMetadataUnavailable() {
+    const binding = bindings[0]!;
+    await expect(
+      metadata.resolve(binding.app, binding.appId, binding.githubInstallationId),
+    ).rejects.toThrow('Ingress metadata unavailable');
+    await expect(metadata.due(1)).rejects.toThrow('Ingress metadata unavailable');
+  }
+
+  it('uses an indexed point lookup for canonical GUID replay under the restricted FORCE-RLS role', async () => {
+    type Plan = {
+      'Index Name'?: string;
+      'Index Cond'?: string;
+      'Rows Removed by Filter'?: number;
+      Plans?: Plan[];
+    };
+    const value = record();
+    await fixture.admin.query(
+      `INSERT INTO "${schema}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid)
+       SELECT $1,'review',pg_catalog.gen_random_uuid()::text,'pull_request','{}'::jsonb,true FROM generate_series(1,5000)`,
+      [bindings[0]!.tenantId],
+    );
+    await accepted(value);
+    await fixture.admin.query(`ANALYZE "${schema}".webhook_deliveries`);
+    let observed = 0;
+    const plans: Plan[] = [];
+    let identity: { role: string; enabled: boolean; forced: boolean } | undefined;
+    const traced: TenantDatabase = {
+      transaction: (tenantId, operation, signal) =>
+        database.transaction(
+          tenantId,
+          async (queries) => {
+            const checked: TenantQueries = {
+              async query<R extends QueryResultRow>(sql: string, values?: unknown[]) {
+                if (sql.startsWith('SELECT id,') && sql.includes('FROM webhook_deliveries')) {
+                  identity = (
+                    await queries.query<{ role: string; enabled: boolean; forced: boolean }>(
+                      `SELECT current_user AS role,relrowsecurity AS enabled,relforcerowsecurity AS forced
+                       FROM pg_catalog.pg_class WHERE oid='webhook_deliveries'::regclass`,
+                    )
+                  ).rows[0];
+                  const result = await queries.query<{ 'QUERY PLAN': Array<{ Plan: Plan }> }>(
+                    `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql}`,
+                    values,
+                  );
+                  const visit = (plan: Plan) => {
+                    plans.push(plan);
+                    plan.Plans?.forEach(visit);
+                  };
+                  visit(result.rows[0]!['QUERY PLAN'][0]!.Plan);
+                  observed++;
+                }
+                return queries.query<R>(sql, values);
+              },
+            };
+            return operation(checked);
+          },
+          signal,
+        ),
+      close: async () => {},
+    };
+    expect(await createWebhookInbox(traced, metadata).accept(value)).toMatchObject({
+      kind: 'ready',
+    });
+    expect(observed).toBe(1);
+    expect(identity).toEqual({ role: 'ingress_tenant', enabled: true, forced: true });
+    console.info(
+      JSON.stringify({
+        probe: 'canonical-guid-point-lookup',
+        identity,
+        indexes: plans.map((plan) => plan['Index Name']).filter(Boolean),
+        indexConditions: plans.map((plan) => plan['Index Cond']).filter(Boolean),
+        rowsRemovedByFilter: plans.map((plan) => plan['Rows Removed by Filter'] ?? 0),
+      }),
+    );
+    expect(plans.map((plan) => plan['Index Name'])).toContain('webhook_deliveries_app_guid_key');
+    expect(
+      plans.find((plan) => plan['Index Name'] === 'webhook_deliveries_app_guid_key')?.[
+        'Index Cond'
+      ],
+    ).toContain('delivery_guid =');
+    expect(plans.every((plan) => (plan['Rows Removed by Filter'] ?? 0) <= 1)).toBe(true);
+  });
 
   it('joins trusted app routing to tenant-isolated raw bytes and an atomic outbox for both apps and tenants', async () => {
     for (const binding of bindings) {
@@ -682,6 +770,87 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         await unsafe.close();
       }
     }
+  });
+
+  it('rejects configured-schema ownership after ordinary CREATE is revoked', async () => {
+    const previousOwner = String(fixture.worker.options.user).replaceAll('"', '""');
+    const direct = new Pool({ connectionString: connectionString('ingress_metadata'), max: 1 });
+    try {
+      await fixture.admin.query(`ALTER SCHEMA "${schema}" OWNER TO ingress_metadata`);
+      await fixture.admin.query(`REVOKE CREATE ON SCHEMA "${schema}" FROM ingress_metadata`);
+      expect(
+        (
+          await direct.query<{ create: boolean }>(
+            "SELECT has_schema_privilege(current_user,$1,'CREATE') AS create",
+            [schema],
+          )
+        ).rows[0]?.create,
+      ).toBe(false);
+      // Ownership still permits restoring the revoked ACL in another session.
+      await direct.query(`GRANT CREATE ON SCHEMA "${schema}" TO ingress_metadata`);
+      await direct.query(`REVOKE CREATE ON SCHEMA "${schema}" FROM ingress_metadata`);
+      await expectMetadataUnavailable();
+    } finally {
+      await direct.end();
+      await fixture.admin.query(`ALTER SCHEMA "${schema}" OWNER TO "${previousOwner}"`);
+      await fixture.admin.query(`GRANT USAGE ON SCHEMA "${schema}" TO ingress_metadata`);
+    }
+    expect(
+      await metadata.resolve('review', '101', bindings[0]!.githubInstallationId),
+    ).toBeDefined();
+  });
+
+  it('rejects ownership of a different durable schema even without its CREATE ACL', async () => {
+    const ownedSchema = `owned_${randomUUID().replaceAll('-', '')}`;
+    const direct = new Pool({ connectionString: connectionString('ingress_metadata'), max: 1 });
+    await fixture.admin.query(`CREATE SCHEMA "${ownedSchema}" AUTHORIZATION ingress_metadata`);
+    try {
+      await fixture.admin.query(`CREATE TABLE "${ownedSchema}".sentinel (id integer)`);
+      await fixture.admin.query(`REVOKE CREATE ON SCHEMA "${ownedSchema}" FROM ingress_metadata`);
+      await expectMetadataUnavailable();
+      // DROP SCHEMA is an inherent owner power even though sentinel has another owner.
+      await direct.query(`DROP SCHEMA "${ownedSchema}" CASCADE`);
+    } finally {
+      await direct.end();
+      await fixture.admin.query(`DROP SCHEMA IF EXISTS "${ownedSchema}" CASCADE`);
+    }
+    expect(
+      await metadata.resolve('review', '101', bindings[0]!.githubInstallationId),
+    ).toBeDefined();
+  });
+
+  it('rejects database ownership with CREATE revoked, including implicit schema-owner authority', async () => {
+    const original = await fixture.admin.query<{ owner: string; publicCreate: boolean }>(
+      `SELECT d.datdba::regrole::text AS owner,
+       has_schema_privilege('pg_database_owner','public','CREATE') AS "publicCreate"
+       FROM pg_database d WHERE datname=current_database()`,
+    );
+    const owner = original.rows[0]!.owner.replaceAll('"', '""');
+    const direct = new Pool({ connectionString: connectionString('ingress_metadata'), max: 1 });
+    try {
+      // Only this file's owned disposable cluster is altered, never a shared database.
+      await fixture.admin.query('ALTER DATABASE postgres OWNER TO ingress_metadata');
+      await fixture.admin.query('REVOKE CREATE ON DATABASE postgres FROM ingress_metadata');
+      await fixture.admin.query('REVOKE CREATE ON SCHEMA public FROM pg_database_owner');
+      expect(
+        (
+          await direct.query<{ create: boolean }>(
+            "SELECT has_database_privilege(current_user,current_database(),'CREATE') AS create",
+          )
+        ).rows[0]?.create,
+      ).toBe(false);
+      await direct.query('GRANT CREATE ON DATABASE postgres TO ingress_metadata');
+      await direct.query('REVOKE CREATE ON DATABASE postgres FROM ingress_metadata');
+      await expectMetadataUnavailable();
+    } finally {
+      await direct.end();
+      await fixture.admin.query(`ALTER DATABASE postgres OWNER TO "${owner}"`);
+      if (original.rows[0]!.publicCreate)
+        await fixture.admin.query('GRANT CREATE ON SCHEMA public TO pg_database_owner');
+    }
+    expect(
+      await metadata.resolve('review', '101', bindings[0]!.githubInstallationId),
+    ).toBeDefined();
   });
 
   it('rejects metadata credentials with payload column access or writable routing grants', async () => {

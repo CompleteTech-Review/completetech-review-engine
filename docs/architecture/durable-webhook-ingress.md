@@ -30,7 +30,11 @@ callers from tenant-authored repository retargets. Application credentials never
 Migration 0023 extends existing deliveries with exact raw retention. Historical
 rows retain absent raw bytes and cannot satisfy exact duplicate matching. GUID
 case spelling remains one identity across historical and new rows; ambiguous
-historical case collisions refuse migration rather than inventing provenance. Delivery
+historical case collisions refuse migration rather than inventing provenance. A stored
+`delivery_guid` generated column normalizes GUIDs without changing legacy delivery
+text; non-GUID legacy IDs have no normalized identity. The app/GUID unique index
+supports direct equality under the actual restricted FORCE-RLS role, avoiding
+history-wide filtering through a non-leakproof text normalization expression. Delivery
 identity is app-qualified; reconciliation keys created after this migration include
 the app while historical immutable keys remain unchanged. Raw acceptance fields
 and outbox identity are immutable; deletion is denied. New outbox rows have forced
@@ -45,7 +49,9 @@ Provision two distinct runtime credentials in addition to migration credentials:
 - The metadata credential has SELECT only on `webhook_installation_routes` and
   `webhook_dispatch_routes`, schema USAGE, database CONNECT, and no other application
   table, column, function-definer, role-assumption, ownership or creation capability.
-  The ingress metadata adapter checks that exact capability at every checkout.
+  The ingress metadata adapter checks that exact capability at every checkout,
+  including current-database and every durable non-system schema ownership even
+  when ordinary CREATE privileges have been revoked.
 
 Metadata projections contain only app/installation/tenant routing identity and
 opaque due-reference scheduling. Revoked-public security-definer trigger entry

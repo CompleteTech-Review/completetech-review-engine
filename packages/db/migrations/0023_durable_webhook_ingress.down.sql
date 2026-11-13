@@ -37,6 +37,7 @@ ALTER TABLE delivery_reconciliations DROP CONSTRAINT delivery_reconciliations_ap
 ALTER TABLE webhook_deliveries DROP CONSTRAINT webhook_deliveries_tenant_app_delivery_key;
 ALTER TABLE webhook_deliveries DROP CONSTRAINT webhook_deliveries_app_delivery_key;
 DROP INDEX webhook_deliveries_app_guid_key;
+ALTER TABLE webhook_deliveries DROP COLUMN delivery_guid;
 ALTER TABLE webhook_deliveries ADD UNIQUE (delivery_id), ADD UNIQUE (tenant_id, delivery_id);
 ALTER TABLE delivery_reconciliations DROP COLUMN app_slug;
 ALTER TABLE delivery_reconciliations ADD FOREIGN KEY (tenant_id, delivery_id) REFERENCES webhook_deliveries(tenant_id, delivery_id) ON DELETE CASCADE;

@@ -70,8 +70,9 @@ export function openIngressMetadata(options: {
             AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
             AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member = r.oid)
             AND NOT pg_catalog.has_database_privilege(current_user, current_database(), 'CREATE')
+            AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_database d WHERE d.datname=current_database() AND pg_catalog.pg_has_role(r.oid,d.datdba,'MEMBER'))
             AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname = $1)
-            AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname !~ '^pg_(toast|temp)' AND pg_catalog.has_schema_privilege(current_user,n.oid,'CREATE'))
+            AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname !~ '^pg_(toast|temp)' AND (pg_catalog.pg_has_role(r.oid,n.nspowner,'MEMBER') OR pg_catalog.has_schema_privilege(current_user,n.oid,'CREATE')))
             AND (SELECT count(*) = 2 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname IN ('webhook_installation_routes','webhook_dispatch_routes') AND c.relkind='r' AND pg_catalog.has_table_privilege(current_user,c.oid,'SELECT'))
             AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
               WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname !~ '^pg_(toast|temp)' AND c.relkind IN ('r','p','v','m','f') AND

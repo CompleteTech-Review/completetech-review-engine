@@ -76,7 +76,7 @@ export function createWebhookInbox(database: TenantDatabase, metadata: IngressMe
             ],
           );
           const saved = await q.query<{ id: string; matches: boolean }>(
-            `SELECT id, (installation_id=$4 AND github_app_id=$5 AND event=$6 AND action IS NOT DISTINCT FROM $7 AND raw_sha256=$8 AND raw_body=$9 AND retained_headers=$10::jsonb) AS matches FROM webhook_deliveries WHERE tenant_id=$1 AND app_slug=$2 AND pg_catalog.lower(delivery_id)=$3 FOR UPDATE`,
+            `SELECT id, (installation_id=$4 AND github_app_id=$5 AND event=$6 AND action IS NOT DISTINCT FROM $7 AND raw_sha256=$8 AND raw_body=$9 AND retained_headers=$10::jsonb) AS matches FROM webhook_deliveries WHERE tenant_id=$1 AND app_slug=$2 AND delivery_guid=$3::uuid FOR UPDATE`,
             [
               route.tenantId,
               record.app,

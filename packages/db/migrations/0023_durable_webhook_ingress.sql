@@ -50,8 +50,13 @@ ALTER TABLE webhook_deliveries DROP CONSTRAINT webhook_deliveries_tenant_id_deli
 ALTER TABLE webhook_deliveries ADD CONSTRAINT webhook_deliveries_app_delivery_key UNIQUE (app_slug, delivery_id);
 -- GUID spelling is case-insensitive, including legacy rows whose bytes are absent.
 -- Refuse a preexisting ambiguous case collision rather than inventing provenance.
-CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON webhook_deliveries(app_slug, pg_catalog.lower(delivery_id))
-  WHERE delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+-- Materialize normalization so the restricted FORCE-RLS role can use direct
+-- equality as an index condition. A non-leakproof lower(text) expression cannot
+-- be pushed ahead of the tenant security barrier. Preserve legacy non-GUID text
+-- verbatim, with NULL normalized identity rather than manufacturing a GUID.
+ALTER TABLE webhook_deliveries ADD COLUMN delivery_guid uuid GENERATED ALWAYS AS
+  (CASE WHEN delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN delivery_id::uuid ELSE NULL END) STORED;
+CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON webhook_deliveries(app_slug, delivery_guid);
 ALTER TABLE webhook_deliveries ADD CONSTRAINT webhook_deliveries_tenant_app_delivery_key UNIQUE (tenant_id, app_slug, delivery_id);
 ALTER TABLE delivery_reconciliations ADD CONSTRAINT delivery_reconciliations_app_delivery_fk FOREIGN KEY (tenant_id, app_slug, delivery_id) REFERENCES webhook_deliveries (tenant_id, app_slug, delivery_id) ON DELETE CASCADE;
 ALTER TABLE webhook_deliveries ADD COLUMN installation_id uuid;
