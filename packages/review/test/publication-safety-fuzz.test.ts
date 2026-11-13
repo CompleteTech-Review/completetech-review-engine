@@ -11,6 +11,7 @@ import {
   activeMarkdownNodes,
   activeReferences,
   publicationCases,
+  renderedText,
 } from './support/publication-fuzz.js';
 
 const fixture: ReviewInput = {
@@ -36,10 +37,11 @@ function assertSafe(text: string, id: string, trustedPullRequest?: number): void
       ? text
       : text.replace(`#${trustedPullRequest}.`, 'CURRENT_PR.');
   expect(activeReferences(untrusted), id).toBe(false);
-  expect(text, id).not.toContain('syntheticsecret');
+  const rendered = renderedText(text);
+  expect(rendered, id).not.toContain('syntheticsecret');
   // This sentinel covers GFM bare autolinks, which CommonMark deliberately lacks.
-  expect(text, id).not.toMatch(/(?:https?:\/\/|www\.)tracker\.invalid/);
-  expect(text, id).not.toContain('ghp_' + 'x'.repeat(36));
+  expect(rendered, id).not.toMatch(/(?:https?:\/\/|www\.)tracker\.invalid/);
+  expect(rendered, id).not.toContain('ghp_' + 'x'.repeat(36));
 }
 
 describe('deterministic publication adversaries', () => {
@@ -51,6 +53,13 @@ describe('deterministic publication adversaries', () => {
     ]);
     expect(activeReferences('@octocat #123 GH-456')).toBe(true);
     expect(activeMarkdownNodes('`<img src=x>` \\[literal\\]')).toEqual([]);
+  });
+
+  it('the credential oracle rejects escaped tokens that are reconstructed when rendered', () => {
+    const token = 'ghp_' + 'x'.repeat(36);
+    const escaped = token.replace('_', '\\_');
+    expect(renderedText(escaped).trim()).toBe(token);
+    expect(() => assertSafe(escaped, 'escaped credential')).toThrow();
   });
 
   it.each(publicationCases())('sanitizes $id across code-point boundaries', ({ id, input }) => {
@@ -80,21 +89,38 @@ describe('deterministic publication adversaries', () => {
       for (const { id, input } of publicationCases()) {
         const result: MockReviewResult = {
           ...baseline,
-          repository: input,
-          execution: { ...baseline.execution, agent: { ...baseline.execution.agent, key: input } },
+          repository: `EvidenceRepository ${input}`,
+          execution: {
+            ...baseline.execution,
+            agent: { ...baseline.execution.agent, key: `EvidenceAgent ${input}` },
+          },
           policy: {
             ...baseline.policy,
             values: { ...baseline.policy.values, maxInlineComments },
-            layers: [{ scope: 'request', version: input }],
+            layers: [{ scope: 'request', version: `EvidencePolicy ${input}` }],
           },
-          findings: baseline.findings.map((finding) => ({
+          findings: baseline.findings.map((finding, index) => ({
             ...finding,
-            title: input,
-            body: input,
-            file: input,
+            title: `EvidenceTitle${index} ${input}`,
+            body: `EvidenceBody${index} ${input}`,
+            file: `src/EvidencePath${index}/${input}`,
           })),
         };
+        const before = structuredClone(result);
         const payload = composeConsolidatedReview(result);
+        const published = renderedText(payload.review.body);
+        expect(published, id).toContain('EvidenceRepository');
+        expect(published, id).toContain('EvidenceAgent');
+        expect(published, id).toContain('EvidencePolicy');
+        result.findings.forEach((_, index) => {
+          expect(published.split(`EvidenceTitle${index}`).length - 1, id).toBe(1);
+          expect(published.split(`EvidencePath${index}`).length - 1, id).toBe(1);
+        });
+        for (const comment of payload.review.comments) {
+          const content = renderedText(comment.body);
+          expect(content, id).toContain('EvidenceTitle');
+          expect(content, id).toContain('EvidenceBody');
+        }
         for (const text of [
           payload.review.body,
           ...payload.review.comments.map((comment) => comment.body),
@@ -106,6 +132,7 @@ describe('deterministic publication adversaries', () => {
         expect(payload.summary.findings.inline + payload.summary.findings.summaryOnly, id).toBe(
           result.findings.length,
         );
+        expect(payload.review.comments.length, id).toBe(maxInlineComments);
         expect(payload.summary.findings.inline, id).toBe(maxInlineComments);
         expect(payload.summary.findings.summaryOnly, id).toBe(
           result.findings.length - maxInlineComments,
@@ -119,13 +146,29 @@ describe('deterministic publication adversaries', () => {
         ).toEqual(result.findings.map((finding) => finding.id).sort());
         expect(payload.review.commit_id, id).toBe(fixture.headSha);
         expect(payload.check.head_sha, id).toBe(fixture.headSha);
-        expect(payload.check.conclusion, id).not.toBe('success');
+        expect(payload.summary.workflowState, id).toBe('incomplete');
+        expect(payload.summary.completion, id).toBe('incomplete');
+        expect(payload.effectiveFailureMode, id).toBe('fail_closed');
+        expect(payload.check.conclusion, id).toBe('action_required');
         expect(payload.summary.blocking, id).toBe(true);
         expect(payload.check.output.text, id).toBe(payload.review.body);
-        expect(result.decision).toEqual(baseline.decision);
+        expect(result).toEqual(before);
       }
     },
   );
+
+  it('keeps missing required work non-passing even without a blocking finding', async () => {
+    const result = await runMockReview({
+      ...fixture,
+      files: [{ path: 'src/clean.ts', content: 'export const answer = 42;\n' }],
+    });
+    expect(result.decision.evaluations.every((finding) => !finding.blocking)).toBe(true);
+    const payload = composeConsolidatedReview(result);
+    expect(payload.summary.workflowState).toBe('incomplete');
+    expect(payload.summary.completion).toBe('incomplete');
+    expect(payload.effectiveFailureMode).toBe('fail_closed');
+    expect(payload.check.conclusion).toBe('action_required');
+  });
 
   it('rejects oversized summary-only composition without dropping evidence or returning a payload', () => {
     const result: MockReviewResult = {
@@ -162,10 +205,17 @@ describe('deterministic publication adversaries', () => {
       const summary = await runCli(path, artifacts);
       const payload = JSON.parse(readFileSync(summary.artifact, 'utf8')) as {
         review: { body: string };
+        summary: { workflowState: string; completion: string };
+        effectiveFailureMode: string;
+        check: { conclusion: string };
       };
       assertSafe(payload.review.body, 'CLI artifact', fixture.pullRequestNumber);
       expect(summary.mergeBlocking).toBe(true);
       expect(summary.completion).toBe('incomplete');
+      expect(payload.summary.workflowState).toBe('incomplete');
+      expect(payload.summary.completion).toBe('incomplete');
+      expect(payload.effectiveFailureMode).toBe('fail_closed');
+      expect(payload.check.conclusion).toBe('action_required');
       const existing = readdirSync(artifacts);
       const previousArtifact = readFileSync(summary.artifact, 'utf8');
       writeFileSync(

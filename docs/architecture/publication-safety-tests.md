@@ -6,17 +6,17 @@ replace the outstanding human security review.
 
 `packages/review/test/publication-safety-fuzz.test.ts` is discovered by the ordinary
 `@ctr/review` test command and therefore by CI. The test-only corpus in
-`test/support/publication-fuzz.ts` includes 28 named fragments and 144 combinations
+`test/support/publication-fuzz.ts` includes 28 indexed fragments and 144 combinations
 from fixed xorshift seeds `0x399`, `0x18a` and `0x20261113`. Failure labels include
 the seed/case and output bound, so failures can be reproduced without unbounded
-random runs. New minimal counterexamples should become named fragments.
+random runs. New minimal counterexamples should become explicit corpus fragments.
 
 The gate checks five small output bounds, deep nesting and the 65,535-code-point
 Unicode bound. It includes raw and malformed HTML, links, images, reference links,
 entities, escaped syntax, fences, math, controls, Unicode and credential shapes.
 The independent `commonmark` parser checks the rendered AST for active link,
 image and raw-HTML nodes. Production uses `markdown-it`, so the oracle is not the
-sanitizer's own parser. Separate rendered-text checks cover mentions/references
+sanitizer's own parser. Separate rendered-text checks cover credentials, mentions/references
 and the corpus's GFM bare-URL sentinel, because CommonMark does not implement GFM
 autolink literals or mentions. Escaped literal HTML and protocol-relative text
 are not confused with active nodes. This is a deterministic tested corpus, not a
@@ -25,8 +25,11 @@ proof about every possible Markdown dialect or every input string.
 The composer tests reuse one actual mock-pipeline result instead of starting
 hundreds of fingerprint workers. Each generated case varies the untrusted title,
 body, path, repository, agent display and policy version. Both inline and
-summary-only modes must preserve all finding occurrences, the reviewed head,
-and the required-work non-passing decision. The single intentional current-PR
+summary-only modes must preserve all finding occurrences in emitted rows/comments, the reviewed head,
+and the required-work non-passing decision. Per-occurrence evidence markers are
+counted after independent parsing; an immutable deep snapshot checks that the
+composer does not mutate its input. A separate clean-code review isolates missing
+required work without an independent blocking finding. The single intentional current-PR
 reference added by the trusted composer is distinguished from untrusted mentions.
 
 An oversized summary-only composition must throw `ReviewBodyTooLargeError`

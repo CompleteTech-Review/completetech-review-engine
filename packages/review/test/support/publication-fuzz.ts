@@ -73,17 +73,25 @@ export function activeMarkdownNodes(text: string): string[] {
   return violations;
 }
 
-/** GFM mentions/references are not part of CommonMark; examine rendered text separately. */
-export function activeReferences(text: string): boolean {
-  const walker = new Parser().parse(text).walker();
+/** Join rendered leaves: escaped punctuation may split a credential over AST text nodes. */
+export function renderedText(markdown: string): string {
+  const walker = new Parser().parse(markdown).walker();
+  const leaves: string[] = [];
   let event;
   while ((event = walker.next())) {
-    if (
-      event.entering &&
-      event.node.type === 'text' &&
-      /@[a-z0-9][a-z0-9_.-]*|#\d+|\bGH-\d+/i.test(event.node.literal ?? '')
-    )
-      return true;
+    if (event.entering && ['text', 'code', 'code_block'].includes(event.node.type)) {
+      leaves.push(event.node.literal ?? '');
+    } else if (
+      (event.entering && ['softbreak', 'linebreak'].includes(event.node.type)) ||
+      (!event.entering && ['paragraph', 'heading'].includes(event.node.type))
+    ) {
+      leaves.push('\n');
+    }
   }
-  return false;
+  return leaves.join('');
+}
+
+/** GFM mentions/references are not part of CommonMark; examine rendered text separately. */
+export function activeReferences(text: string): boolean {
+  return /@[a-z0-9][a-z0-9_.-]*|#\d+|\bGH-\d+/i.test(renderedText(text));
 }
