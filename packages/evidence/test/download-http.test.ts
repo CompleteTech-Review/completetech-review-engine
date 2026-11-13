@@ -4,7 +4,9 @@ import {
   request,
   type IncomingHttpHeaders,
   type RequestOptions,
+  type ServerResponse,
 } from 'node:http';
+import { createConnection, type Socket } from 'node:net';
 import { setImmediate } from 'node:timers/promises';
 import type { EvidenceArtifactBinding } from '@ctr/db';
 import { describe, expect, it, vi } from 'vitest';
@@ -57,10 +59,16 @@ async function httpFixture(
   run: (
     base: RequestOptions,
     get: (options?: RequestOptions, body?: string) => Promise<Reply>,
+    responses: ServerResponse[],
   ) => Promise<void>,
   authorized = { ...binding },
 ): Promise<void> {
-  const server = createServer(createEvidenceDownloadHandler(runtime, authorized, origin));
+  const handler = createEvidenceDownloadHandler(runtime, authorized, origin);
+  const responses: ServerResponse[] = [];
+  const server = createServer((incoming, outgoing) => {
+    responses.push(outgoing);
+    handler(incoming, outgoing);
+  });
   const agent = new Agent({ keepAlive: false, maxSockets: 8 });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
@@ -95,7 +103,7 @@ async function httpFixture(
       outgoing.end(body);
     });
   try {
-    await run(base, get);
+    await run(base, get, responses);
   } finally {
     agent.destroy();
     server.closeAllConnections();
@@ -227,6 +235,69 @@ describe('fixed-profile evidence download handler over real loopback HTTP', () =
       } finally {
         release();
         await Promise.allSettled(pending);
+      }
+    });
+  });
+
+  it('retains all four concurrency slots while paused clients still have queued response bytes', async () => {
+    let entered: (() => void) | undefined;
+    const download = vi.fn<EvidenceRuntime['download']>(async () => {
+      entered?.();
+      return Buffer.alloc(4 * 1024 * 1024, 97);
+    });
+    const clients: Socket[] = [];
+    await httpFixture(stub(download), async (base, get, responses) => {
+      try {
+        for (let index = 0; index < 4; index++) {
+          const started = new Promise<void>((resolve) => {
+            entered = resolve;
+          });
+          const client = createConnection({ host: '127.0.0.1', port: Number(base.port) });
+          clients.push(client);
+          client.on('error', () => {});
+          // Pause before sending a complete HTTP request, so no response bytes are consumed.
+          client.pause();
+          await within(
+            new Promise<void>((resolve, reject) => {
+              client.once('connect', resolve);
+              client.once('error', reject);
+            }),
+            'paused reader connection',
+          );
+          client.write(
+            'GET /evidence/download?cap=paused-handler-unit HTTP/1.1\r\nHost: attacker.example\r\nConnection: close\r\n\r\n',
+          );
+          await within(started, 'paused reader download start');
+          await setImmediate();
+          expect(responses[index]!.writableFinished).toBe(false);
+          expect(responses[index]!.writableLength).toBeGreaterThan(0);
+        }
+        expect(download).toHaveBeenCalledTimes(4);
+        expect(
+          responses
+            .slice(0, 4)
+            .every((response) => !response.writableFinished && response.writableLength > 0),
+        ).toBe(true);
+        const fifth = await get();
+        expect(fifth.status).toBe(429);
+        expectPrivacyHeaders(fifth);
+        expect(download).toHaveBeenCalledTimes(4);
+
+        // A disconnected slow reader must release its slot, even without draining the body.
+        const firstClosed = new Promise<void>((resolve) => responses[0]!.once('close', resolve));
+        clients[0]!.destroy();
+        await within(firstClosed, 'paused reader server close');
+        expect((await get()).status).toBe(200);
+        expect(download).toHaveBeenCalledTimes(5);
+      } finally {
+        await Promise.all(
+          clients.map((client) => {
+            if (client.closed) return Promise.resolve();
+            const closed = new Promise<void>((resolve) => client.once('close', resolve));
+            client.destroy();
+            return closed;
+          }),
+        );
       }
     });
   });

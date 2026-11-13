@@ -50,9 +50,38 @@ export function createEvidenceDownloadHandler(
           response.writeHead(200, {
             'Content-Type': 'application/json',
             'Content-Disposition': 'attachment; filename="evidence.json"',
+            'Content-Length': plaintext.byteLength,
           });
           // Node must own its own copy before the temporary plaintext is wiped.
-          response.end(Buffer.from(plaintext));
+          const outgoing = Buffer.from(plaintext);
+          plaintext.fill(0);
+          plaintext = undefined;
+          try {
+            // end() only queues bytes. A slow reader retains this admission slot
+            // and its deadline until bytes finish or the connection closes.
+            await new Promise<void>((finish) => {
+              const completed = () => {
+                response.off('finish', completed);
+                response.off('close', completed);
+                response.off('error', failed);
+                finish();
+              };
+              const failed = () => {
+                response.destroy();
+                completed();
+              };
+              response.once('finish', completed);
+              response.once('close', completed);
+              response.once('error', failed);
+              try {
+                response.end(outgoing);
+              } catch {
+                failed();
+              }
+            });
+          } finally {
+            outgoing.fill(0);
+          }
         }
       } catch (error) {
         if (!response.destroyed && !response.headersSent) {
