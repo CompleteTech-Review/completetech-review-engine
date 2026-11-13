@@ -213,6 +213,7 @@ export function registerWebhookIngress(
     scope.route<WebhookParams>({
       method: 'POST',
       url: WEBHOOK_URL,
+      config: { authorization: { kind: 'webhook' } },
       bodyLimit: MAX_WEBHOOK_PAYLOAD_BYTES,
       // Count attempts with the existing limiter before reserving a buffering slot.
       onRequest: [admissionLimit, boundRequest, admitWebhookRequest],
