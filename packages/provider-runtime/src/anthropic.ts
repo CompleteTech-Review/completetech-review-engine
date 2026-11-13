@@ -16,6 +16,16 @@ import { getAnthropicTextModelProfile } from './model-profile.js';
 import type { WireRequest, WireResult } from './protocol.js';
 import { events, failure, MAX_REQUEST_BYTES, Operation, post, readBody } from './transport.js';
 
+function unsupportedFields(value: object, allowed: readonly string[]): boolean {
+  // Request DTOs are plain records. Reject custom prototypes so inherited tool
+  // context cannot disappear when we snapshot the supported own fields.
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return (
+    (prototype !== null && prototype !== Object.prototype) ||
+    Reflect.ownKeys(value).some((key) => typeof key !== 'string' || !allowed.includes(key))
+  );
+}
+
 export interface AnthropicProviderOptions {
   /** Commercial API secret from a trusted resolver, never a subscription runtime. */
   readonly apiKey: string;
@@ -142,16 +152,14 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
     if (
       !request ||
       typeof request !== 'object' ||
-      Object.keys(request).some(
-        (key) => !['model', 'messages', 'maxOutputTokens', 'structuredOutput'].includes(key),
-      ) ||
+      unsupportedFields(request, ['model', 'messages', 'maxOutputTokens', 'structuredOutput']) ||
       !Array.isArray(request.messages) ||
       request.messages.length > 128 ||
       request.messages.some(
         (message) =>
           !message ||
           typeof message !== 'object' ||
-          Object.keys(message).some((key) => key !== 'role' && key !== 'content'),
+          unsupportedFields(message, ['role', 'content']),
       )
     )
       throw failure('invalid_request');

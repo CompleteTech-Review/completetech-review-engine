@@ -184,6 +184,31 @@ describe('Anthropic response wire profile', () => {
     ).toBe('ab');
   });
 
+  it.each(
+    ['end_turn', 'stop_sequence', 'max_tokens'].flatMap((stopReason) =>
+      [1, 2].map((count) => ({ stopReason, count })),
+    ),
+  )('rejects $stopReason responses with $count empty blocks', ({ stopReason, count }) => {
+    expectInvalid(() =>
+      protocol.response(
+        message({
+          stop_reason: stopReason,
+          content: Array.from({ length: count }, () => ({ type: 'text', text: '' })),
+        }),
+        MODEL,
+      ),
+    );
+  });
+
+  it('preserves refusal classification with empty text blocks', () => {
+    expect(() =>
+      protocol.response(
+        message({ stop_reason: 'refusal', content: [{ type: 'text', text: '' }] }),
+        MODEL,
+      ),
+    ).toThrowError(expect.objectContaining({ kind: 'content_filtered' }));
+  });
+
   it('classifies provider refusal as filtered rather than a completed empty answer', () => {
     expect(() =>
       protocol.response(message({ stop_reason: 'refusal', content: [] }), MODEL),

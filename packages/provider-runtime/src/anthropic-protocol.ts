@@ -96,6 +96,7 @@ function response(value: unknown, model: string): WireResult {
       return string(block['text']);
     })
     .join('');
+  if (!text.length) invalid();
   return { text, finishReason, usage: usage(raw['usage']) };
 }
 

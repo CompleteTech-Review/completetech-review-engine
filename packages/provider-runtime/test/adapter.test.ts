@@ -275,6 +275,46 @@ describe('fixed-origin Anthropic HTTP adapter', () => {
     expect(server.fetch).not.toHaveBeenCalled();
   });
 
+  it.each(
+    (['request', 'message'] as const).flatMap((location) =>
+      (['nonenumerable', 'symbol', 'inherited'] as const).map((kind) => ({ location, kind })),
+    ),
+  )('rejects $location $kind tool context before admission', async ({ location, kind }) => {
+    const server = await fixture();
+    const authorize = vi.fn(async () => {});
+    const request = { ...PLAIN, messages: [{ role: 'user' as const, content: 'owned input' }] };
+    const target = location === 'request' ? request : request.messages[0]!;
+    if (kind === 'inherited') {
+      Object.setPrototypeOf(target, { tools: [{ name: 'unrepresented_tool' }] });
+    } else {
+      Object.defineProperty(target, kind === 'symbol' ? Symbol('tools') : 'tools', {
+        value: [{ name: 'unrepresented_tool' }],
+        enumerable: false,
+      });
+    }
+    const provider = adapter({ authorize });
+    await expect(provider.invoke(request)).rejects.toMatchObject({ kind: 'invalid_request' });
+    const streamed = await collected(provider.stream(request));
+    expect(streamed.events).toEqual([]);
+    expect(streamed.error).toMatchObject({ kind: 'invalid_request' });
+    expect(authorize).not.toHaveBeenCalled();
+    expect(server.fetch).not.toHaveBeenCalled();
+  });
+
+  it('accepts plain records with null prototypes', async () => {
+    const server = await fixture();
+    const input = Object.assign(Object.create(null) as Record<string, unknown>, {
+      role: 'user',
+      content: 'owned input',
+    });
+    const request = Object.assign(Object.create(null) as ProviderRequest, {
+      ...PLAIN,
+      messages: [input],
+    });
+    expect((await adapter().invoke(request)).text).toBe('accepted');
+    expect(server.requests).toHaveLength(1);
+  });
+
   it('uses commercial-key headers, the pinned API version, and immutable request input', async () => {
     const server = await fixture();
     const request = Object.freeze({
@@ -353,6 +393,20 @@ describe('fixed-origin Anthropic HTTP adapter', () => {
     expect(server.requests[0]?.body['system']).toEqual([
       { type: 'text', text: 'Shared prefix', cache_control: { type: 'ephemeral' } },
     ]);
+  });
+
+  it.each([1, 2])('rejects invocation with %s empty text blocks over HTTP', async (count) => {
+    const server = await fixture((_request, response) =>
+      json(
+        response,
+        message('', { content: Array.from({ length: count }, () => ({ type: 'text', text: '' })) }),
+      ),
+    );
+    await expect(adapter().invoke(PLAIN)).rejects.toMatchObject({
+      kind: 'output_invalid',
+      retryable: false,
+    });
+    expect(server.requests).toHaveLength(1);
   });
 
   it('preserves a valid length finish without treating truncated JSON as valid', async () => {

@@ -42,8 +42,10 @@ class or supplying a synthetic test callback is not production activation.
 | Scope of deadline | Admission, headers, body reads and consumer stream time                        |
 | Destination       | Fixed HTTPS origin/path; redirect is an error                                  |
 
-Unknown request/message fields, including unrepresented tool requests, are rejected
-rather than silently stripped. Unreadable or oversized error diagnostics are
+Request and message DTOs must be plain records (Object or null prototype). Unknown
+own fields, including symbol and nonenumerable properties and unrepresented tool
+requests, are rejected rather than silently stripped; custom prototypes are rejected
+so inherited context cannot be discarded. Unreadable or oversized error diagnostics are
 discarded while preserving the known HTTP status taxonomy; a caller cancellation
 or deadline still takes precedence.
 
@@ -102,8 +104,8 @@ The current bounded profile accepts only text content, supported terminal reason
 and safe integer token counts. Tool use, thinking blocks, refusals and unexpected
 semantic variants are not treated as successful text.
 An upfront streaming refusal with no content blocks is `content_filtered`, just
-like a refusal after text. An empty successful streaming response remains invalid,
-including streams that open one or more text blocks but return no text.
+like a refusal after text. Empty successful responses are invalid for both invocation
+and streaming, including one or more text blocks whose concatenated text is empty.
 
 A stream emits text deltas, then one completion only after a valid terminal
 message, `message_stop` and clean HTTP EOF. Truncation, an error event, invalid
