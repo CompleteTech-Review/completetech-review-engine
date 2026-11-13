@@ -1,0 +1,21 @@
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { describe, expect, it } from 'vitest';
+
+const enabled = process.env['CTR_REGISTRY_DATABASE_TESTS'] === '1';
+
+describe.skipIf(!enabled)('registry operator with an owned real PostgreSQL role', () => {
+  it('registers, reads, probes and invokes exact models while rejecting unauthorized or unusable selections', async () => {
+    const script = fileURLToPath(new URL('./support/operator-owned.mjs', import.meta.url));
+    const result = await promisify(execFile)(process.execPath, ['--import', 'tsx', script], {
+      timeout: 100_000,
+      maxBuffer: 32_768,
+      env: { ...process.env, NODE_ENV: 'test' },
+    });
+    expect(result.stdout).toBe(
+      'registry CLI: persisted exact version, mock invocation, tenant isolation and fail-closed states verified\n',
+    );
+    expect(result.stderr).toBe('');
+  }, 110_000);
+});
