@@ -541,6 +541,40 @@ describe.skipIf(!enabled)('writer backend failure', () => {
   }
 });
 
+it.each([
+  ['55P03', 'Security audit lock timeout'],
+  ['57014', 'Security audit statement canceled'],
+  ['XX000', 'Security audit unavailable'],
+])('sanitizes driver error %s without retaining nested causes', async (code, message) => {
+  const privateError = Object.assign(
+    new Error('private driver message', { cause: new Error('private nested credential') }),
+    { code, detail: 'private driver detail' },
+  );
+  const fake = {
+    options: { connectionTimeoutMillis: 2000 },
+    connect: async () => ({
+      ...fakeEvents,
+      query: async (sql: string) => {
+        if (sql.startsWith('INSERT')) throw privateError;
+        return { rows: [] };
+      },
+      release: () => {},
+    }),
+  } as unknown as Pool;
+  let caught: unknown;
+  try {
+    await writeUnknownTenantDenial(fake, event());
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(Error);
+  expect(caught).not.toBe(privateError);
+  expect((caught as Error).message).toBe(message);
+  expect((caught as Error).cause).toBeUndefined();
+  expect(Object.keys(caught as Error)).toEqual([]);
+  expect(String((caught as Error).stack)).not.toContain('private');
+});
+
 it('discards a client after rollback fails', async () => {
   const commands: string[] = [];
   let discarded: boolean | undefined;
