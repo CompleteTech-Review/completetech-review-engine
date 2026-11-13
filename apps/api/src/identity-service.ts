@@ -74,7 +74,11 @@ function params(request: FastifyRequest): { tenantId?: string; repositoryId?: st
 /** A real user-token/session resolver; its read grants cannot execute review commands. */
 export function createIdentityService(options: IdentityServiceOptions) {
   let origin: URL;
-  try { origin = new URL(options.publicOrigin); } catch { throw new Error('Invalid identity configuration'); }
+  try {
+    origin = new URL(options.publicOrigin);
+  } catch {
+    throw new Error('Invalid identity configuration');
+  }
   if (
     origin.protocol !== 'https:' ||
     origin.origin !== options.publicOrigin ||
@@ -123,10 +127,13 @@ export function createIdentityService(options: IdentityServiceOptions) {
       if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) return null;
       const item = decoded as Record<string, unknown>;
       if (
-        Object.keys(item).sort().join(',') !== 'csrf,expiresAt,githubUserId,secret,sessionId,tenantId' ||
+        Object.keys(item).sort().join(',') !==
+          'csrf,expiresAt,githubUserId,secret,sessionId,tenantId' ||
         item.tenantId !== tenantId ||
-        typeof item.sessionId !== 'string' || !UUID.test(item.sessionId) ||
-        typeof item.githubUserId !== 'string' || !/^[1-9][0-9]{0,18}$/.test(item.githubUserId) ||
+        typeof item.sessionId !== 'string' ||
+        !UUID.test(item.sessionId) ||
+        typeof item.githubUserId !== 'string' ||
+        !/^[1-9][0-9]{0,18}$/.test(item.githubUserId) ||
         typeof item.secret !== 'string' ||
         !NONCE.test(item.secret) ||
         typeof item.csrf !== 'string' ||
@@ -142,7 +149,11 @@ export function createIdentityService(options: IdentityServiceOptions) {
       return null;
     }
   };
-  const csrfAllowed = (request: FastifyRequest, cookie: SessionCookie, session: IdentitySessionRecord) => {
+  const csrfAllowed = (
+    request: FastifyRequest,
+    cookie: SessionCookie,
+    session: IdentitySessionRecord,
+  ) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return true;
     const csrf = request.headers['x-ctr-csrf'];
     return (
@@ -165,11 +176,21 @@ export function createIdentityService(options: IdentityServiceOptions) {
     const sessionHash = hash(cookie.secret);
     const session = await options.store.session(cookie.tenantId, sessionHash, signal);
     requireActive(signal);
-    if (!session || session.id !== cookie.sessionId || session.githubUserId !== cookie.githubUserId || session.absoluteExpiresAt !== cookie.expiresAt || !equal(session.csrfHash, hash(cookie.csrf))) {
+    if (
+      !session ||
+      session.id !== cookie.sessionId ||
+      session.githubUserId !== cookie.githubUserId ||
+      session.absoluteExpiresAt !== cookie.expiresAt ||
+      !equal(session.csrfHash, hash(cookie.csrf))
+    ) {
       // A late response carrying an already-rotated cookie must not erase a newer cookie.
       return null;
     }
-    const token = options.cipher.open('oauth_token', `${appContext}|${cookie.tenantId}|${session.id}|${session.githubUserId}`, session.encryptedToken);
+    const token = options.cipher.open(
+      'oauth_token',
+      `${appContext}|${cookie.tenantId}|${session.id}|${session.githubUserId}`,
+      session.encryptedToken,
+    );
     const user = await options.client.user(token, signal);
     requireActive(signal);
     if (!user || user.id !== session.githubUserId) {
@@ -178,32 +199,49 @@ export function createIdentityService(options: IdentityServiceOptions) {
       return null;
     }
     const route = params(request);
-    const repositoryId = route.tenantId === cookie.tenantId && typeof route.repositoryId === 'string' && UUID.test(route.repositoryId)
-      ? route.repositoryId
-      : undefined;
-    const membership = await options.store.member({
-      tenantId: cookie.tenantId,
-      githubUserId: user.id,
-      ...(repositoryId ? { repositoryId } : {}),
-    }, signal);
+    const repositoryId =
+      route.tenantId === cookie.tenantId &&
+      typeof route.repositoryId === 'string' &&
+      UUID.test(route.repositoryId)
+        ? route.repositoryId
+        : undefined;
+    const membership = await options.store.member(
+      {
+        tenantId: cookie.tenantId,
+        githubUserId: user.id,
+        ...(repositoryId ? { repositoryId } : {}),
+      },
+      signal,
+    );
     requireActive(signal);
     if (!membership || membership.memberId !== session.memberId) {
       clearSession(request);
       await options.store.revokeSession(cookie.tenantId, sessionHash, signal);
-      return { tenantId: cookie.tenantId, actor: { type: 'user', id: `github:${user.id}` }, actions: [] };
+      return {
+        tenantId: cookie.tenantId,
+        actor: { type: 'user', id: `github:${user.id}` },
+        actions: [],
+      };
     }
     const canChangeState = csrfAllowed(request, cookie, session);
-    const nextCookie = membership.fingerprint === session.privilegeFingerprint
-      ? cookie
-      : { ...cookie, secret: nonce(), csrf: nonce() };
-    if (!await options.store.refreshSession({
-      tenantId: cookie.tenantId,
-      sessionHash,
-      newSessionHash: hash(nextCookie.secret),
-      newCsrfHash: hash(nextCookie.csrf),
-      expectedPrivilegeFingerprint: session.privilegeFingerprint,
-      privilegeFingerprint: membership.fingerprint,
-    }, signal)) return null;
+    const nextCookie =
+      membership.fingerprint === session.privilegeFingerprint
+        ? cookie
+        : { ...cookie, secret: nonce(), csrf: nonce() };
+    if (
+      !(await options.store.refreshSession(
+        {
+          tenantId: cookie.tenantId,
+          sessionHash,
+          newSessionHash: hash(nextCookie.secret),
+          newCsrfHash: hash(nextCookie.csrf),
+          expectedPrivilegeFingerprint: session.privilegeFingerprint,
+          privilegeFingerprint: membership.fingerprint,
+        },
+        signal,
+      ))
+    )
+      return null;
     requireActive(signal);
     if (nextCookie !== cookie)
       setCookie(request, sessionName, encodeSession(nextCookie), nextCookie.expiresAt - Date.now());
@@ -211,12 +249,21 @@ export function createIdentityService(options: IdentityServiceOptions) {
     if (membership.repository && membership.roleKeys.some((role) => READ_ROLES.has(role))) {
       const remote = await options.client.repository(token, membership.repository.fullName, signal);
       requireActive(signal);
-      canRead = !!remote && remote.canRead && remote.id === membership.repository.githubRepoId && remote.fullName === membership.repository.fullName;
+      canRead =
+        !!remote &&
+        remote.canRead &&
+        remote.id === membership.repository.githubRepoId &&
+        remote.fullName === membership.repository.fullName;
     }
     if (signal.aborted) throw new Error('Identity unavailable');
     contexts.set(request, {
       cookie: nextCookie,
-      session: { ...session, sessionHash: hash(nextCookie.secret), csrfHash: hash(nextCookie.csrf), privilegeFingerprint: membership.fingerprint },
+      session: {
+        ...session,
+        sessionHash: hash(nextCookie.secret),
+        csrfHash: hash(nextCookie.csrf),
+        privilegeFingerprint: membership.fingerprint,
+      },
       user,
       membership,
     });
@@ -237,8 +284,9 @@ export function createIdentityService(options: IdentityServiceOptions) {
     resolvers.add(controller);
     const work = resolveIdentity(request, controller.signal);
     pending.add(work);
-    try { return await work; }
-    finally {
+    try {
+      return await work;
+    } finally {
       pending.delete(work);
       resolvers.delete(controller);
       signal.removeEventListener('abort', abort);
@@ -246,7 +294,11 @@ export function createIdentityService(options: IdentityServiceOptions) {
     }
   };
 
-  async function operation<T>(request: FastifyRequest, reply: FastifyReply, body: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  async function operation<T>(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    body: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
     if (closed || active.size >= 16) throw new Error('Identity unavailable');
     const controller = new AbortController();
     active.add(controller);
@@ -260,9 +312,17 @@ export function createIdentityService(options: IdentityServiceOptions) {
       controller.signal.addEventListener('abort', rejectAbort, { once: true });
     });
     // A timed-out uncooperative operation retains its admission slot until it settles.
-    const work = Promise.resolve().then(() => { requireActive(controller.signal); return body(controller.signal); }).finally(() => active.delete(controller));
+    const work = Promise.resolve()
+      .then(() => {
+        requireActive(controller.signal);
+        return body(controller.signal);
+      })
+      .finally(() => active.delete(controller));
     pending.add(work);
-    void work.then(() => pending.delete(work), () => pending.delete(work));
+    void work.then(
+      () => pending.delete(work),
+      () => pending.delete(work),
+    );
     try {
       const result = await Promise.race([work, aborted]);
       if (controller.signal.aborted || request.raw.aborted || reply.raw.destroyed)
@@ -284,9 +344,15 @@ export function createIdentityService(options: IdentityServiceOptions) {
       const cookies = updates.get(request);
       if (cookies?.length) {
         const previous = reply.getHeader('set-cookie');
-        reply.header('set-cookie', [...(Array.isArray(previous) ? previous : typeof previous === 'string' ? [previous] : []), ...cookies]);
+        reply.header('set-cookie', [
+          ...(Array.isArray(previous) ? previous : typeof previous === 'string' ? [previous] : []),
+          ...cookies,
+        ]);
       }
-      if (request.routeOptions.url?.includes('/auth/') || request.routeOptions.url?.endsWith('/reviews')) {
+      if (
+        request.routeOptions.url?.includes('/auth/') ||
+        request.routeOptions.url?.endsWith('/reviews')
+      ) {
         reply.header('cache-control', 'no-store');
         reply.header('referrer-policy', 'no-referrer');
         reply.header('x-content-type-options', 'nosniff');
@@ -297,16 +363,26 @@ export function createIdentityService(options: IdentityServiceOptions) {
       contexts.delete(request);
       updates.delete(request);
     });
-    const publicOptions = { logLevel: 'silent' as const, bodyLimit: 1024, config: { authorization: { kind: 'public' as const } } };
-    const target = (request: FastifyRequest) => ({ tenantId: params(request).tenantId ?? '', scope: 'tenant' as const });
+    const publicOptions = {
+      logLevel: 'silent' as const,
+      bodyLimit: 1024,
+      config: { authorization: { kind: 'public' as const } },
+    };
+    const target = (request: FastifyRequest) => ({
+      tenantId: params(request).tenantId ?? '',
+      scope: 'tenant' as const,
+    });
     app.post('/tenants/:tenantId/auth/login', publicOptions, async (request, reply) => {
       try {
-        if (request.headers.origin !== publicOrigin) return reply.code(403).send({ error: 'identity_denied' });
+        if (request.headers.origin !== publicOrigin)
+          return reply.code(403).send({ error: 'identity_denied' });
         const tenantId = params(request).tenantId;
-        if (typeof tenantId !== 'string' || !UUID.test(tenantId)) return reply.code(400).send({ error: 'invalid_identity_request' });
+        if (typeof tenantId !== 'string' || !UUID.test(tenantId))
+          return reply.code(400).send({ error: 'invalid_identity_request' });
         const now = Date.now();
         const current = starts.get(request.ip);
-        if (current && current.until > now && current.count >= 20) return reply.code(429).send({ error: 'identity_rate_limited' });
+        if (current && current.until > now && current.count >= 20)
+          return reply.code(429).send({ error: 'identity_rate_limited' });
         if (!current || current.until <= now) {
           if (starts.size >= 2000) starts.delete(starts.keys().next().value ?? '');
           starts.set(request.ip, { count: 1, until: now + 60_000 });
@@ -315,18 +391,36 @@ export function createIdentityService(options: IdentityServiceOptions) {
           const state = nonce();
           const verifier = nonce();
           const expiresAt = Date.now() + STATE_MS;
-          if (!await options.store.putState({
-            tenantId,
-            stateHash: hash(state),
-            encryptedVerifier: options.cipher.seal('oauth_state', `${appContext}|${tenantId}|${hash(state)}`, verifier),
-            expiresAt,
-          }, signal)) return { status: 429 as const, error: 'identity_rate_limited' };
+          if (
+            !(await options.store.putState(
+              {
+                tenantId,
+                stateHash: hash(state),
+                encryptedVerifier: options.cipher.seal(
+                  'oauth_state',
+                  `${appContext}|${tenantId}|${hash(state)}`,
+                  verifier,
+                ),
+                expiresAt,
+              },
+              signal,
+            ))
+          )
+            return { status: 429 as const, error: 'identity_rate_limited' };
           requireActive(signal);
           const browser = `${tenantId}.${options.cipher.seal('state_cookie', appContext, JSON.stringify({ tenantId, state, expiresAt }))}`;
           setCookie(request, stateName, browser, STATE_MS);
-          return { status: 302 as const, location: options.client.authorizeUrl({ state, codeChallenge: createHash('sha256').update(verifier).digest('base64url') }) };
+          return {
+            status: 302 as const,
+            location: options.client.authorizeUrl({
+              state,
+              codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
+            }),
+          };
         });
-        return 'location' in result ? reply.redirect(result.location) : reply.code(result.status).send({ error: result.error });
+        return 'location' in result
+          ? reply.redirect(result.location)
+          : reply.code(result.status).send({ error: result.error });
       } catch {
         return reply.code(503).send({ error: 'identity_unavailable' });
       }
@@ -337,27 +431,70 @@ export function createIdentityService(options: IdentityServiceOptions) {
         const result = await operation(request, reply, async (signal) => {
           const rawCookie = cookieValue(request, stateName);
           const query = request.query as Record<string, unknown>;
-          if (!rawCookie || rawCookie.length > 4096 || typeof query.state !== 'string' || !NONCE.test(query.state) || typeof query.code !== 'string' || !/^[A-Za-z0-9._~-]{1,512}$/.test(query.code))
+          if (
+            !rawCookie ||
+            rawCookie.length > 4096 ||
+            typeof query.state !== 'string' ||
+            !NONCE.test(query.state) ||
+            typeof query.code !== 'string' ||
+            !/^[A-Za-z0-9._~-]{1,512}$/.test(query.code)
+          )
             return { status: 400 as const, error: 'invalid_identity_request' };
           const tenantId = rawCookie.slice(0, 36);
-          if (!UUID.test(tenantId) || rawCookie[36] !== '.') return { status: 400 as const, error: 'invalid_identity_request' };
-          const browser: unknown = JSON.parse(options.cipher.open('state_cookie', appContext, rawCookie.slice(37)));
-          if (!browser || typeof browser !== 'object' || Array.isArray(browser)) return { status: 400 as const, error: 'invalid_identity_request' };
+          if (!UUID.test(tenantId) || rawCookie[36] !== '.')
+            return { status: 400 as const, error: 'invalid_identity_request' };
+          const browser: unknown = JSON.parse(
+            options.cipher.open('state_cookie', appContext, rawCookie.slice(37)),
+          );
+          if (!browser || typeof browser !== 'object' || Array.isArray(browser))
+            return { status: 400 as const, error: 'invalid_identity_request' };
           const state = browser as Record<string, unknown>;
-          if (Object.keys(state).sort().join(',') !== 'expiresAt,state,tenantId' || state.tenantId !== tenantId || typeof state.state !== 'string' || !NONCE.test(state.state) || !equal(state.state, query.state) || typeof state.expiresAt !== 'number' || !Number.isSafeInteger(state.expiresAt) || state.expiresAt <= Date.now() || state.expiresAt > Date.now() + STATE_MS)
+          if (
+            Object.keys(state).sort().join(',') !== 'expiresAt,state,tenantId' ||
+            state.tenantId !== tenantId ||
+            typeof state.state !== 'string' ||
+            !NONCE.test(state.state) ||
+            !equal(state.state, query.state) ||
+            typeof state.expiresAt !== 'number' ||
+            !Number.isSafeInteger(state.expiresAt) ||
+            state.expiresAt <= Date.now() ||
+            state.expiresAt > Date.now() + STATE_MS
+          )
             return { status: 400 as const, error: 'invalid_identity_request' };
           const consumed = await options.store.consumeState(tenantId, hash(state.state), signal);
           requireActive(signal);
-          if (!consumed || consumed.expiresAt !== state.expiresAt) return { status: 400 as const, error: 'invalid_identity_request' };
-          const verifier = options.cipher.open('oauth_state', `${appContext}|${tenantId}|${hash(state.state)}`, consumed.encryptedVerifier);
-          const token = await options.client.exchange({ code: query.code, codeVerifier: verifier, signal });
+          if (!consumed || consumed.expiresAt !== state.expiresAt)
+            return { status: 400 as const, error: 'invalid_identity_request' };
+          const verifier = options.cipher.open(
+            'oauth_state',
+            `${appContext}|${tenantId}|${hash(state.state)}`,
+            consumed.encryptedVerifier,
+          );
+          const token = await options.client.exchange({
+            code: query.code,
+            codeVerifier: verifier,
+            signal,
+          });
           requireActive(signal);
           const user = await options.client.user(token.accessToken, signal);
           requireActive(signal);
-          const member = user ? await options.store.member({ tenantId, githubUserId: user.id }, signal) : null;
+          const member = user
+            ? await options.store.member({ tenantId, githubUserId: user.id }, signal)
+            : null;
           requireActive(signal);
           if (!user || !member) {
-            await options.audit.writeSecurity({ id: randomUUID(), actor: user ? { status: 'verified', type: 'user', id: `github:${user.id}` } : { status: 'unresolved' }, action: 'session', scope: 'tenant', reason: user ? 'tenant_unresolved' : 'unauthenticated' }, signal);
+            await options.audit.writeSecurity(
+              {
+                id: randomUUID(),
+                actor: user
+                  ? { status: 'verified', type: 'user', id: `github:${user.id}` }
+                  : { status: 'unresolved' },
+                action: 'session',
+                scope: 'tenant',
+                reason: user ? 'tenant_unresolved' : 'unauthenticated',
+              },
+              signal,
+            );
             return { status: 403 as const, error: 'identity_denied' };
           }
           const id = randomUUID();
@@ -365,56 +502,162 @@ export function createIdentityService(options: IdentityServiceOptions) {
           const csrf = nonce();
           const absoluteExpiresAt = Date.now() + Math.min(SESSION_MS, token.expiresIn * 1000);
           const previous = decodeSession(request);
-          if (previous) await options.store.revokeSession(previous.tenantId, hash(previous.secret), signal);
+          if (previous)
+            await options.store.revokeSession(previous.tenantId, hash(previous.secret), signal);
           requireActive(signal);
-          await options.audit.writeTenant({ id: randomUUID(), tenantId, actor: { type: 'user', id: `github:${user.id}` }, action: 'session', scope: 'tenant', outcome: 'allow', reason: 'permitted' }, signal);
+          await options.audit.writeTenant(
+            {
+              id: randomUUID(),
+              tenantId,
+              actor: { type: 'user', id: `github:${user.id}` },
+              action: 'session',
+              scope: 'tenant',
+              outcome: 'allow',
+              reason: 'permitted',
+            },
+            signal,
+          );
           requireActive(signal);
-          if (!await options.store.createSession({ id, tenantId, sessionHash: hash(secret), csrfHash: hash(csrf), memberId: member.memberId, githubUserId: user.id, login: user.login, encryptedToken: options.cipher.seal('oauth_token', `${appContext}|${tenantId}|${id}|${user.id}`, token.accessToken), privilegeFingerprint: member.fingerprint, tokenExpiresAt: absoluteExpiresAt, absoluteExpiresAt }, signal))
+          if (
+            !(await options.store.createSession(
+              {
+                id,
+                tenantId,
+                sessionHash: hash(secret),
+                csrfHash: hash(csrf),
+                memberId: member.memberId,
+                githubUserId: user.id,
+                login: user.login,
+                encryptedToken: options.cipher.seal(
+                  'oauth_token',
+                  `${appContext}|${tenantId}|${id}|${user.id}`,
+                  token.accessToken,
+                ),
+                privilegeFingerprint: member.fingerprint,
+                tokenExpiresAt: absoluteExpiresAt,
+                absoluteExpiresAt,
+              },
+              signal,
+            ))
+          )
             throw new Error('Identity unavailable');
           requireActive(signal);
-          const sessionCookie: SessionCookie = { tenantId, sessionId: id, githubUserId: user.id, secret, csrf, expiresAt: absoluteExpiresAt };
-          setCookie(request, sessionName, encodeSession(sessionCookie), absoluteExpiresAt - Date.now());
+          const sessionCookie: SessionCookie = {
+            tenantId,
+            sessionId: id,
+            githubUserId: user.id,
+            secret,
+            csrf,
+            expiresAt: absoluteExpiresAt,
+          };
+          setCookie(
+            request,
+            sessionName,
+            encodeSession(sessionCookie),
+            absoluteExpiresAt - Date.now(),
+          );
           return { status: 302 as const, location: `/tenants/${tenantId}/auth/session` };
         });
-        return 'location' in result ? reply.redirect(result.location) : reply.code(result.status).send({ error: result.error });
+        return 'location' in result
+          ? reply.redirect(result.location)
+          : reply.code(result.status).send({ error: result.error });
       } catch {
         return reply.code(503).send({ error: 'identity_unavailable' });
       }
     });
-    app.get('/tenants/:tenantId/auth/session', { logLevel: 'silent', config: { authorization: { kind: 'protected', action: 'session', target } } }, async (request, reply) => {
-      const context = contexts.get(request);
-      if (!context) return reply.code(503).send({ error: 'identity_unavailable' });
-      return { tenantId: context.cookie.tenantId, user: context.user, csrf: context.cookie.csrf };
-    });
-    app.post('/tenants/:tenantId/auth/logout', { logLevel: 'silent', bodyLimit: 1024, config: { authorization: { kind: 'protected', action: 'session', target } } }, async (request, reply) => {
-      const context = contexts.get(request);
-      if (!context) return reply.code(503).send({ error: 'identity_unavailable' });
-      try {
-        await operation(request, reply, (signal) => options.store.revokeSession(context.cookie.tenantId, context.session.sessionHash, signal));
-        clearSession(request);
-        return reply.code(204).send();
-      } catch {
-        return reply.code(503).send({ error: 'identity_unavailable' });
-      }
-    });
-    app.get('/tenants/:tenantId/repositories/:repositoryId/reviews', { logLevel: 'silent', config: { authorization: { kind: 'protected', action: 'review_read', target: (request) => ({ tenantId: params(request).tenantId ?? '', scope: 'repository' }) } } }, async (request, reply) => {
-      const context = contexts.get(request);
-      const repository = context?.membership?.repository;
-      if (!context || !repository) return reply.code(503).send({ error: 'identity_unavailable' });
-      try {
-        const result = await operation(request, reply, async (signal) => {
-          const result = await options.store.reviews({ tenantId: context.cookie.tenantId, sessionHash: context.session.sessionHash, githubUserId: context.user.id, repositoryId: repository.id, githubRepoId: repository.githubRepoId, fullName: repository.fullName }, signal);
-          requireActive(signal);
-          if (!result.allowed) await options.audit.writeTenant({ id: randomUUID(), tenantId: context.cookie.tenantId, actor: { type: 'user', id: `github:${context.user.id}` }, action: 'review_read', scope: 'repository', outcome: 'deny', reason: 'access_denied' }, signal);
-          requireActive(signal);
-          return result;
-        });
-        if (!result.allowed) return reply.code(403).send({ error: 'access_denied' });
-        return { reviews: result.reviews };
-      } catch {
-        return reply.code(503).send({ error: 'identity_unavailable' });
-      }
-    });
+    app.get(
+      '/tenants/:tenantId/auth/session',
+      {
+        logLevel: 'silent',
+        config: { authorization: { kind: 'protected', action: 'session', target } },
+      },
+      async (request, reply) => {
+        const context = contexts.get(request);
+        if (!context) return reply.code(503).send({ error: 'identity_unavailable' });
+        return { tenantId: context.cookie.tenantId, user: context.user, csrf: context.cookie.csrf };
+      },
+    );
+    app.post(
+      '/tenants/:tenantId/auth/logout',
+      {
+        logLevel: 'silent',
+        bodyLimit: 1024,
+        config: { authorization: { kind: 'protected', action: 'session', target } },
+      },
+      async (request, reply) => {
+        const context = contexts.get(request);
+        if (!context) return reply.code(503).send({ error: 'identity_unavailable' });
+        try {
+          await operation(request, reply, (signal) =>
+            options.store.revokeSession(
+              context.cookie.tenantId,
+              context.session.sessionHash,
+              signal,
+            ),
+          );
+          clearSession(request);
+          return reply.code(204).send();
+        } catch {
+          return reply.code(503).send({ error: 'identity_unavailable' });
+        }
+      },
+    );
+    app.get(
+      '/tenants/:tenantId/repositories/:repositoryId/reviews',
+      {
+        logLevel: 'silent',
+        config: {
+          authorization: {
+            kind: 'protected',
+            action: 'review_read',
+            target: (request) => ({
+              tenantId: params(request).tenantId ?? '',
+              scope: 'repository',
+            }),
+          },
+        },
+      },
+      async (request, reply) => {
+        const context = contexts.get(request);
+        const repository = context?.membership?.repository;
+        if (!context || !repository) return reply.code(503).send({ error: 'identity_unavailable' });
+        try {
+          const result = await operation(request, reply, async (signal) => {
+            const result = await options.store.reviews(
+              {
+                tenantId: context.cookie.tenantId,
+                sessionHash: context.session.sessionHash,
+                githubUserId: context.user.id,
+                repositoryId: repository.id,
+                githubRepoId: repository.githubRepoId,
+                fullName: repository.fullName,
+              },
+              signal,
+            );
+            requireActive(signal);
+            if (!result.allowed)
+              await options.audit.writeTenant(
+                {
+                  id: randomUUID(),
+                  tenantId: context.cookie.tenantId,
+                  actor: { type: 'user', id: `github:${context.user.id}` },
+                  action: 'review_read',
+                  scope: 'repository',
+                  outcome: 'deny',
+                  reason: 'access_denied',
+                },
+                signal,
+              );
+            requireActive(signal);
+            return result;
+          });
+          if (!result.allowed) return reply.code(403).send({ error: 'access_denied' });
+          return { reviews: result.reviews };
+        } catch {
+          return reply.code(503).send({ error: 'identity_unavailable' });
+        }
+      },
+    );
     app.addHook('onClose', close);
   }
 
@@ -429,10 +672,16 @@ export function createIdentityService(options: IdentityServiceOptions) {
         Promise.resolve().then(() => options.store.close()),
         Promise.resolve().then(() => options.audit.close()),
       ]);
-      if (results.some((result, index) => index >= results.length - 2 && result.status === 'rejected'))
+      if (
+        results.some((result, index) => index >= results.length - 2 && result.status === 'rejected')
+      )
         throw new Error('Identity unavailable');
     });
     return closing;
   }
-  return { authorization: { audit: options.audit, resolve } satisfies AuthorizationOptions, register, close };
+  return {
+    authorization: { audit: options.audit, resolve } satisfies AuthorizationOptions,
+    register,
+    close,
+  };
 }

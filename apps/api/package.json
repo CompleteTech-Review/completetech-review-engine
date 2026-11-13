@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "dispatch:ingress": "tsx src/dispatch-ingress.ts",
-    "test:integration": "vitest run test/durable-ingress.integration.test.ts --maxWorkers=1"
+    "test:integration": "vitest run test/durable-ingress.integration.test.ts --maxWorkers=1",
+    "identity:serve": "tsx src/serve-identity.ts"
   },
   "dependencies": {
     "@ctr/config": "workspace:*",

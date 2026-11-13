@@ -100,7 +100,9 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
           typeof principal.actor.id !== 'string' ||
           !/^[A-Za-z0-9_.:@-]{1,128}$/.test(principal.actor.id) ||
           !Array.isArray(principal.actions) ||
-          principal.actions.some((action) => !['review', 'tech_writer', 'review_read', 'session'].includes(action))
+          principal.actions.some(
+            (action) => !['review', 'tech_writer', 'review_read', 'session'].includes(action),
+          )
         )
           throw new Error('Invalid verified principal');
         const sameTenant = principal.tenantId === target.tenantId;

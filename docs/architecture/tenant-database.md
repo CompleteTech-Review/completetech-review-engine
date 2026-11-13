@@ -89,11 +89,13 @@ separate global-audit credentials. Neither connection falls back to the migratio
 `DATABASE_URL`. See [the authorization boundary](authorization-boundary.md) for
 the configured caller, fixed schema and fail-closed behavior.
 
-This integration does not supply live identity/session handling, membership or
-role grants, deployment credentials, or coverage of every sensitive endpoint and
-command. Worker and pending webhook callers must adopt the checked boundary and
-separate global-audit credentials when integrated. Restricted deployment grants
-still require provisioning and verification.
+The optional [GitHub user session server](github-user-sessions.md) uses another
+checked tenant credential for encrypted session state and read-only membership,
+binding and review metadata. It cannot provision members or role grants and uses
+separate tenant and global audit credentials. Registered live OAuth credentials,
+restricted deployment grants and coverage of every sensitive endpoint and
+command still require provisioning and verification. Worker and webhook callers
+must adopt the checked boundary when integrated.
 
 ## Verification and rollout
 
