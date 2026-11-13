@@ -73,8 +73,8 @@ within its ceiling.
 The `401` body is fixed. It echoes neither the header, the digest, the body nor a secret.
 The `429`, `503` `webhook_overloaded`, and pre-parsing admission hook rejections close the
 connection before body buffering; see [body bounds](webhook-ingress.md#body-bounds).
-Body-parser errors can also close the connection after partial body reads. After full-body
-signature verification, `401` and `503` `webhook_unavailable` keep the connection open.
+Body-parser errors can also close the connection after partial body reads. After the full body
+is read, `401` and `503` `webhook_unavailable` keep the connection open.
 
 ## Rate limit
 
