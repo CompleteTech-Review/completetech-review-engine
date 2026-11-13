@@ -1,7 +1,7 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { Agent, createServer, get, request, type RequestListener, type Server } from 'node:http';
+import { Agent, createServer, request, type RequestListener, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,7 @@ import {
   type EvidenceArtifactBinding,
 } from '@ctr/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { downloadFromOwnedServer, localProxyRequest } from './support/loopback-http.js';
 import { createAwsEvidenceAdapters } from '../src/aws.js';
 import { runEvidenceCommand } from '../src/cli.js';
 import { createEvidenceDownloadHandler } from '../src/download-http.js';
@@ -107,27 +108,6 @@ async function listen(server: Server): Promise<string> {
   return `http://127.0.0.1:${address.port}`;
 }
 
-function httpDownload(url: string): Promise<{ status: number; bytes: Buffer }> {
-  const agent = new Agent({ keepAlive: false });
-  return new Promise<{ status: number; bytes: Buffer }>((resolve, reject) => {
-    const incoming = get(url, { agent, timeout: 10_000 }, (response) => {
-      const chunks: Buffer[] = [];
-      let length = 0;
-      response.on('data', (chunk: Buffer) => {
-        length += chunk.byteLength;
-        if (length > 4 * 1024 * 1024) response.destroy(new Error('Evidence fixture body limit'));
-        else chunks.push(chunk);
-      });
-      response.once('error', reject);
-      response.once('end', () =>
-        resolve({ status: response.statusCode ?? 0, bytes: Buffer.concat(chunks) }),
-      );
-    });
-    incoming.once('timeout', () => incoming.destroy(new Error('Evidence fixture HTTP timeout')));
-    incoming.once('error', reject);
-  }).finally(() => agent.destroy());
-}
-
 describe.skipIf(!configuredEndpoint)(
   'evidence: real PostgreSQL, S3, KMS, Secrets Manager and HTTP',
   () => {
@@ -163,6 +143,8 @@ describe.skipIf(!configuredEndpoint)(
     let downloadOrigin: string;
     let proxyOrigin: string;
     let handler: RequestListener | undefined;
+    let downloadServer: Server;
+    const httpDownload = (url: string) => downloadFromOwnedServer(downloadServer, url);
     let fault: { path: string; accepted: number; cancel?: AbortController } | undefined;
 
     const binding = (tenant: 0 | 1 = 0): EvidenceArtifactBinding => ({
@@ -292,17 +274,19 @@ describe.skipIf(!configuredEndpoint)(
         );
         servers.push(download);
         downloadOrigin = await listen(download);
+        downloadServer = download;
         const proxy = createServer((incoming, outgoing) => {
-          const target = new URL(incoming.url ?? '/', configuredEndpoint!);
-          if (target.origin !== new URL(configuredEndpoint!).origin) {
+          const target = localProxyRequest(incoming.url ?? '/', configuredEndpoint!);
+          if (!target) {
             outgoing.writeHead(403).end();
             return;
           }
           const cut =
-            incoming.method === 'PUT' && target.pathname === fault?.path ? fault : undefined;
+            incoming.method === 'PUT' && target.path?.split('?', 1)[0] === fault?.path
+              ? fault
+              : undefined;
           const forwarded = request(
-            target,
-            { method: incoming.method, headers: incoming.headers, agent: proxyAgent },
+            { ...target, method: incoming.method, headers: incoming.headers, agent: proxyAgent },
             (response) => {
               if (
                 cut &&
