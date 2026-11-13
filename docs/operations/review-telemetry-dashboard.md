@@ -50,7 +50,7 @@ superuser, `BYPASSRLS`, or general application credential.
 3. The script grants only the columns needed by the dashboard. Existing enforced
    tenant policies remain in place. Provisioning rejects missing/disabled or
    unforced RLS, altered/missing tenant policies, inherited database/schema CREATE,
-   unsafe relation grants and callable security-definer functions. Additional
+   unsafe relation/sequence grants and callable security-definer functions. Additional
    restrictive `SELECT` policies pin
    the login to the administrator-selected UUID on every readable tenant table.
    The default `app.tenant_id` and search path make direct dashboard queries work;

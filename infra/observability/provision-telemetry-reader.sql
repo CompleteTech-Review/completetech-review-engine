@@ -81,6 +81,13 @@ INSERT INTO ctr_dashboard_safety SELECT
       )
   )
   AND NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+      AND c.relkind = 'S'
+      AND pg_catalog.has_sequence_privilege(:'dashboard_role', c.oid, 'SELECT,USAGE,UPDATE')
+  )
+  AND NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_proc p
     JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'

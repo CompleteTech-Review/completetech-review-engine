@@ -530,10 +530,13 @@ describe.skipIf(!process.env['DB_TESTS_REQUIRED'] && !process.env['CTR_FIXTURE_T
       'widened guard',
       'database CREATE',
       'other schema CREATE',
+      'sequence USAGE',
+      'sequence UPDATE',
     ] as const;
     it.each(driftCases)('rejects %s without committing a reader or its policies', async (drift) => {
       const table = `"${fixture.schema}".findings`;
       const expected = `tenant_id = "${fixture.schema}".tenant_context_id()`;
+      const sequence = `"${fixture.schema}".dashboard_ambient_sequence`;
       const apply: Record<(typeof driftCases)[number], string> = {
         'disabled RLS': `ALTER TABLE ${table} DISABLE ROW LEVEL SECURITY`,
         'missing FORCE': `ALTER TABLE ${table} NO FORCE ROW LEVEL SECURITY`,
@@ -542,6 +545,8 @@ describe.skipIf(!process.env['DB_TESTS_REQUIRED'] && !process.env['CTR_FIXTURE_T
         'widened guard': `ALTER POLICY ctr_tenant_guard ON ${table} USING (true) WITH CHECK (true)`,
         'database CREATE': 'GRANT CREATE ON DATABASE postgres TO PUBLIC',
         'other schema CREATE': 'GRANT CREATE ON SCHEMA public TO PUBLIC',
+        'sequence USAGE': `CREATE SEQUENCE ${sequence}; GRANT USAGE ON SEQUENCE ${sequence} TO PUBLIC`,
+        'sequence UPDATE': `CREATE SEQUENCE ${sequence}; GRANT UPDATE ON SEQUENCE ${sequence} TO PUBLIC`,
       };
       const restore: Record<(typeof driftCases)[number], string> = {
         'disabled RLS': `ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`,
@@ -551,6 +556,8 @@ describe.skipIf(!process.env['DB_TESTS_REQUIRED'] && !process.env['CTR_FIXTURE_T
         'widened guard': `ALTER POLICY ctr_tenant_guard ON ${table} USING (${expected}) WITH CHECK (${expected})`,
         'database CREATE': 'REVOKE CREATE ON DATABASE postgres FROM PUBLIC',
         'other schema CREATE': 'REVOKE CREATE ON SCHEMA public FROM PUBLIC',
+        'sequence USAGE': `DROP SEQUENCE ${sequence}`,
+        'sequence UPDATE': `DROP SEQUENCE ${sequence}`,
       };
       await fixture.admin.query(apply[drift]);
       try {
@@ -565,6 +572,27 @@ describe.skipIf(!process.env['DB_TESTS_REQUIRED'] && !process.env['CTR_FIXTURE_T
         ).toEqual([]);
       } finally {
         await fixture.admin.query(restore[drift]);
+        // A negative-control provisioner may unexpectedly succeed. Remove only
+        // this fixture's role/policies so subsequent cases cannot pass merely
+        // because CREATE ROLE rejects an existing name.
+        const exists = await fixture.admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [
+          role,
+        ]);
+        if (exists.rowCount) {
+          for (const name of [
+            'tenants',
+            'review_runs',
+            'review_run_agents',
+            'findings',
+            'feedback_signals',
+          ]) {
+            await fixture.admin.query(
+              `DROP POLICY IF EXISTS "${role}" ON "${fixture.schema}"."${name}"`,
+            );
+          }
+          await fixture.admin.query(`DROP OWNED BY "${role}"`);
+          await fixture.admin.query(`DROP ROLE "${role}"`);
+        }
       }
     });
   },
