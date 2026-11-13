@@ -194,7 +194,8 @@ export function createIdentityService(options: IdentityServiceOptions) {
     const user = await options.client.user(token, signal);
     requireActive(signal);
     if (!user || user.id !== session.githubUserId) {
-      clearSession(request);
+      // Revoke only the credential this request presented. A newer login may
+      // have replaced its browser cookie while the provider call was in flight.
       await options.store.revokeSession(cookie.tenantId, sessionHash, signal);
       return null;
     }
@@ -215,7 +216,6 @@ export function createIdentityService(options: IdentityServiceOptions) {
     );
     requireActive(signal);
     if (!membership || membership.memberId !== session.memberId) {
-      clearSession(request);
       await options.store.revokeSession(cookie.tenantId, sessionHash, signal);
       return {
         tenantId: cookie.tenantId,

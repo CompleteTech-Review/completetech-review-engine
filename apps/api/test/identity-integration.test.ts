@@ -18,4 +18,17 @@ describe.skipIf(!enabled)('GitHub identity, PostgreSQL sessions and audited HTTP
     );
     expect(result.stderr).toBe('');
   }, 60_000);
+
+  it('serves the compiled entry point with its real private mounted configuration', async () => {
+    const script = fileURLToPath(new URL('./support/identity-entrypoint-owned.mjs', import.meta.url));
+    const result = await promisify(execFile)(process.execPath, ['--import', 'tsx', script], {
+      timeout: 55_000,
+      maxBuffer: 32_768,
+      env: { ...process.env, NODE_ENV: 'test' },
+    });
+    expect(result.stdout.trim()).toBe(
+      'identity entrypoint: compiled server, sessions, audited read and shutdown verified',
+    );
+    expect(result.stderr).toBe('');
+  }, 60_000);
 });

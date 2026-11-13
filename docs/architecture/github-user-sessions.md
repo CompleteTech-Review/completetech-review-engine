@@ -78,7 +78,8 @@ mapping grants neither `review` nor `tech_writer` execution, installation
 administration, planner writes or billing mutation.
 
 Local role-grant changes rotate the cookie and CSRF nonce. Concurrent stale
-requests fail without clearing a winning rotated cookie. Logout requires the
+requests and delayed identity/membership denials revoke only their presented
+server credential without clearing a newer rotation or login cookie. Logout requires the
 configured Origin and a session-bound CSRF nonce and revokes the stored session
 before clearing the cookie. GitHub identity failure, expiry or lost membership
 fails closed. Webhook-driven revoke-all and complete permission snapshots remain

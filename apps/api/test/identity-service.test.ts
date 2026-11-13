@@ -423,11 +423,73 @@ describe('identity session service', () => {
     });
     expect(response.statusCode).toBe(403);
     expect(fixture.memory.sessions.size).toBe(0);
-    expect(response.headers['set-cookie']).toEqual(
-      expect.arrayContaining([expect.stringContaining('Max-Age=0')]),
-    );
+    expect(response.headers['set-cookie']).toBeUndefined();
     expect(fixture.memory.store.reviews).not.toHaveBeenCalled();
   });
+
+  it.each(['remote identity', 'local membership'] as const)(
+    'does not erase a newer login cookie when a held old request loses %s',
+    async (failure) => {
+      const fixture = setup();
+      const initial = await login(fixture);
+      let release!: () => void;
+      let entered!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const started = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      if (failure === 'remote identity')
+        fixture.client.user.mockImplementationOnce(async () => {
+          entered();
+          await held;
+          return null;
+        });
+      else
+        fixture.memory.store.member.mockImplementationOnce(async () => {
+          entered();
+          await held;
+          return null;
+        });
+      const stale = Promise.resolve(
+        fixture.app.inject({ url: reviewsUrl(), headers: { cookie: initial.sessionCookie } }),
+      );
+      try {
+        await started;
+        const replacement = await login(fixture, initial.sessionCookie);
+        expect(replacement.sessionCookie).not.toBe(initial.sessionCookie);
+        release();
+        const denied = await stale;
+        expect(denied.statusCode).toBe(403);
+        expect(denied.headers['set-cookie']).toBeUndefined();
+        expect(fixture.memory.store.revokeSession).toHaveBeenCalledTimes(2);
+        expect(fixture.memory.store.revokeSession.mock.calls[1]!.slice(0, 2)).toEqual(
+          fixture.memory.store.revokeSession.mock.calls[0]!.slice(0, 2),
+        );
+        expect(
+          (
+            await fixture.app.inject({
+              url: reviewsUrl(),
+              headers: { cookie: replacement.sessionCookie },
+            })
+          ).statusCode,
+        ).toBe(200);
+        expect(
+          (
+            await fixture.app.inject({
+              url: reviewsUrl(),
+              headers: { cookie: initial.sessionCookie },
+            })
+          ).statusCode,
+        ).toBe(403);
+        expect(fixture.memory.sessions.size).toBe(1);
+      } finally {
+        release();
+        await stale;
+      }
+    },
+  );
 
   it('invalidates the session if the token resolves to a different user', async () => {
     const fixture = setup();
