@@ -12,6 +12,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Runs once before test workers can create or drop their temporary schemas.
+    globalSetup: ['./test/support/database-preflight.ts'],
     include: ['test/**/*.test.ts'],
     // The migration suite exercises real PostgreSQL DDL and can exceed Vitest's 5s
     // default under load; assertions and coverage are unchanged.
