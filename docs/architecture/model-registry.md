@@ -22,9 +22,13 @@ field is represented.
 [checked tenant database](tenant-database.md). `@ctr/model-registry` uses those
 records to admit an invocation through an explicitly approved
 [provider adapter](provider-adapter.md). Its operator command uses the same
-store and invocation path. Registering a record does not implement or approve a
-vendor adapter. [ADR 0002](../adr/0002-managed-inference-providers.md) remains
-Proposed, and provider terms, conformance and deployment acceptance remain open.
+store and invocation path. Registering a record does not approve a vendor adapter.
+[ADR 0011](../adr/0011-provider-source-activation-boundary.md) accepts a delegated
+engineering decision permitting disabled-by-default provider source and protocol
+verification. It is not a separate human or legal approval.
+[ADR 0002](../adr/0002-managed-inference-providers.md) launch selection and terms
+acceptance remain Proposed; #856, live conformance and deployment acceptance
+remain open.
 
 ## Identity and version contract
 
@@ -97,8 +101,9 @@ fingerprint and pinned contract identity. Its decision must be `approved`, its
 review time must not be in the future, its expiry must still be in the future,
 and its validity interval cannot exceed 90 days. A missing, rejected, revoked,
 expired, future-dated or mismatched review rejects admission with
-`terms_not_current`. The store selects the newest review by review time and then
-review identifier; an older approval is not a fallback when that record fails.
+`terms_not_current`. The store selects the newest review by review time; rejection
+or revocation wins a tie before the review identifier breaks remaining ties. An
+older approval is not a fallback when the selected record fails.
 
 These checks precede both credential resolution and adapter construction. The
 runtime repeats them after resolution and before invocation. It also supplies
@@ -123,17 +128,23 @@ Errors use fixed classifications rather than copying driver, resolver or provide
 diagnostics, which can contain credentials, prompts or responses. Operator result
 output is intended data; store it with the same access controls as review content.
 
-The supported operator adapter is credentialless `mock`. Its probe exercises the
-actual mock adapter and records a short-lived observation. It is an explicit
+The default operator adapter is credentialless `mock`. Its fixed local probe
+exercises the actual mock adapter and records a short-lived observation. It is an
 offline probe, not evidence of vendor health, live conformance or a scheduled
-health service. Production providers without an approved installed adapter and
-required credential resolution remain unavailable.
+health service. The optional Anthropic composition below provides the managed
+adapter path; its existence does not provide the required review or credential.
 
-The invocation deadline defaults to five seconds and can be configured from
-100 milliseconds to 30 seconds. Requests contain at most 128 messages and one
-million bytes of serialized messages; response text is limited to two million
-bytes. Output-token limits cannot exceed the registered model's limit. These
-bounds do not replace provider-side resource limits or token accounting.
+The generic registry invocation deadline defaults to five seconds when omitted
+and can be configured as an integer from 100 milliseconds to 30 seconds. Explicit
+`null`, non-finite numbers and fractional values are invalid configuration. The Anthropic composition selects
+a 30-second registry deadline; each adapter operation retains its five-second
+deadline, including admission, response and stream consumption. Requests contain
+at most 128 messages and one million bytes of serialized messages; response text
+is limited to two million bytes. The adapter can impose tighter wire limits.
+An omitted output-token limit uses the registered model's limit. An explicit
+limit must be a positive integer no larger than that limit; `null` is invalid
+rather than an instruction to use the default. These bounds do not replace
+provider-side resource limits or token accounting.
 
 ## Operator trust boundary
 
@@ -191,6 +202,87 @@ authorize live provider activation or settle launch-provider selection.
 The first actual terms-review records for launch providers remain unmet under
 #326; an empty evidence schema or a synthetic fixture does not satisfy them.
 
+Review timestamps retain their declared precision; they are not silently
+truncated to manufacture a tie or fresh approval.
+
+## Managed Anthropic composition
+
+`createAnthropicRegistryRuntime` composes the persisted store, activation gate,
+mounted-credential resolver and `AnthropicProviderAdapter`. The adapter uses the
+fixed first-party Anthropic Messages origin, follows no redirects, reads no
+ambient credentials and performs no automatic retry or repair. Its commercial
+API-key path does not implement a subscription runtime. The configured model
+identifier must match the serving identifier returned by the provider; a mutable
+alias is not silently treated as a pinned model.
+
+For operator `probe` and `invoke`, trusted deployment configuration chooses the
+mode and pins the credential mapping:
+
+| Variable                              | Meaning                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `REGISTRY_PROVIDER_MODE`              | `mock` by default; `anthropic` selects the managed composition. Other values are rejected.     |
+| `REGISTRY_ANTHROPIC_CONTRACT_VERSION` | Trusted activation-contract version that must match the owner-provisioned review.              |
+| `REGISTRY_ANTHROPIC_CONTRACT_SHA256`  | Trusted `sha256:` contract digest that must match that review.                                 |
+| `REGISTRY_CREDENTIAL_REFERENCE`       | One approved opaque reference; it must equal the connection version's stored `vaultReference`. |
+| `REGISTRY_CREDENTIAL_FILE`            | One absolute trusted mounted-file path supplying that reference's credential.                  |
+
+These variables do not create an approval, select a new endpoint or authorize a
+tenant. They do not contain the key itself. The resolver is lazy: construction
+validates configuration but does not open the key file. Registry and terms
+admission must succeed before the runtime calls it.
+
+The managed composition also uses the provider package's closed
+`getAnthropicTextModelProfile` policy before resolving a credential or constructing
+the adapter. Registry aliases, caller flags and synthetic health observations do
+not qualify an unsupported model. The policy identifies supported text-only,
+default-off thinking profiles; it does not attest current vendor availability,
+live conformance or terms approval.
+
+The resolver opens only the configured path, uses nonblocking and no-follow flags
+for the final path component, and accepts a regular file owned by the current
+process UID with permission bits `0400` or `0600`. The file is at most 4,096 bytes.
+Its contents must be valid UTF-8 containing a printable ASCII key between eight
+and 4,096 characters; a single final LF or CRLF may be removed. A different reference,
+symlink at the final component, FIFO, wrong owner, broader permissions, invalid
+encoding or oversized content fails with a fixed credential error. These checks
+are a local mounted-file injection contract, not proof that an external vault,
+production secret manager or production rotation process was exercised.
+
+### Managed capability probe
+
+`RegistryRuntime.probe` deliberately skips only the requirement for a previous
+healthy observation, so it can bootstrap unknown or expired health. It still
+requires the enabled exact model and connection versions, matching identity and
+current activation review before credential resolution, adapter construction and
+each network operation. The selected model must declare streaming and structured
+output and allow at least 64 output tokens.
+
+The explicit `ctr-provider-text-json/v1` profile checks invalid-request and
+pre-cancel rejection, then performs a structured invocation and a stream that
+must complete. For a real provider, the latter two operations are potentially
+billable requests. Construction, imports and ordinary invocation do not run the
+probe automatically. The receipt records provider, model, time, checks, usage and
+`evidence: "adapter-invocation"`. Tool calls are explicitly unsupported;
+`live_error_conditions`, `cache_hit`, `terms_eligibility` and `retention` remain
+listed as `notExercised`. The receipt does not identify a loopback transport as a
+live vendor or claim that every capability was verified.
+
+The runtime records five-minute healthy state only after the entire profile
+succeeds. On profile failure it attempts to record unhealthy state and returns
+failure; cancellation and admission failure before the profile do not manufacture
+a new health result.
+A failed health write is not a successful probe. Managed operator output is
+`{mode: "managed", provider: "anthropic", receipt}` for a probe and
+`{mode: "managed", provider: "anthropic", response}` for invocation. It does not
+emit `liveProvider: true` as an inferred attestation. Retain actual transport and
+service evidence separately from this receipt.
+
+Programmatic invocation and probe failures retain only the shared provider error
+kind, its derived retryability and an optional integer HTTP status from 100–599.
+The immutable `providerFailure` field excludes raw provider messages, response
+bodies, credentials and causes. The privileged CLI continues to print a fixed
+failure message rather than serializing this internal classification.
+
 ## Operator commands
 
 Run the operator from a trusted shell with the database configuration supplied
@@ -218,7 +310,7 @@ the result rather than parsing stdout alone.
 | `enable-model`      | Set a model version's reversible enablement state.                                            |
 | `revoke`            | Permanently revoke one connection version.                                                    |
 | `read`              | Read an exact model version with its connection and current state.                            |
-| `probe`             | Exercise the supported mock adapter and record the observation.                               |
+| `probe`             | Exercise the configured adapter's supported probe and record the observation.                 |
 | `invoke`            | Load and recheck the approved selection, then invoke the adapter.                             |
 
 A connection registration file has this shape:
@@ -290,25 +382,28 @@ The mock adapter does not read a credential from `vault://local/mock`; that
 reference does not claim that a production vault was contacted.
 The credentialless mock path does not require a managed-provider activation
 review. It cannot be used to bypass the non-mock gate. This registry operator
-continues to expose only the mock adapter; a separately implemented provider
-runtime must be integrated and qualified before any vendor operator is available.
+defaults to the mock adapter. Selecting `anthropic` requires the trusted managed
+configuration and actual owner-provisioned evidence described above; it does not
+turn the mock examples into a live-provider acceptance record.
 
 ## Remaining acceptance and rollout
 
-The registry schema, runtime and offline mock path do not close the three parent
-tasks. Remaining work includes the unrecovered section 9 comparison,
+The registry schema, runtime, managed composition source and offline mock path do
+not close the three parent tasks. Remaining work includes the unrecovered section 9 comparison,
 `AllowedModelPool` and `TierMapping`, caller-filtered catalog APIs, delegated model
 selection authorization, scheduled provider probes, ordered validated fallbacks,
-live adapters and terms records, deployed vault integration and real provider
-conformance. A trusted operator health assertion is not a capability probe unless
+additional provider implementations, actual terms records, deployed vault
+integration and real provider conformance. A trusted operator health assertion is not a capability probe unless
 the actual adapter was exercised and its evidence was recorded.
 
 Before production use, provision and verify the restricted roles, run the real
 PostgreSQL tenant-isolation and immutable-version tests, qualify the chosen vault
 resolver and adapter, and retain the exact reviewed head, commands and results.
-Mocks cannot prove vendor availability, production credential isolation or
-deployment durability. No production rollout or live-provider result is asserted
-by this document.
+Mocks and test-only loopback harnesses cannot prove vendor availability,
+production credential isolation or deployment durability. Authored PostgreSQL and
+loopback harnesses are not execution evidence until their actual commands and
+results are recorded. No production rollout, actual provider approval, key-file
+deployment or live-provider result is asserted by this document.
 
 Rollback first stops registry callers. Preserve version history and dependent
 records before reversing the migration; do not silently discard registry data.

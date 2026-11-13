@@ -17,6 +17,55 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
+  registry-source-integration:
+    # Supplemental evidence: never replaces the required full database/catalog gate.
+    name: Registry source integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Ensure PostgreSQL 16 binaries for owned fixtures
+        run: |
+          if ! test -x /usr/lib/postgresql/16/bin/initdb || ! test -f /usr/share/postgresql/16/extension/btree_gist.control || ! command -v runuser >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
+          /usr/lib/postgresql/16/bin/postgres --version
+          echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+
+      - name: Build exact registry runtime dependencies without task cache
+        run: pnpm exec turbo run build --filter=@ctr/model-registry... --force --concurrency=2
+
+      - name: Registry store with real restricted PostgreSQL roles
+        run: pnpm --filter @ctr/db exec vitest run test/model-registry.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
+      - name: Actual registry CLI and owned HTTP protocol
+        # Review rows and vendor responses are synthetic; all HTTP stays on owned loopback.
+        run: pnpm --filter @ctr/model-registry exec vitest run test/operator-integration.test.ts --maxWorkers=1
+        env:
+          CTR_REGISTRY_DATABASE_TESTS: '1'
+
   verify:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest

@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseConfig } from '@ctr/config';
 import type { OutboxDispatchEvent } from '@ctr/queue';
 import { buildApp } from '../src/app.js';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDurableIngress } from '../src/durable-ingress.js';
 
 const enabled = process.env.CTR_INGRESS_INTEGRATION === '1';
@@ -351,14 +351,30 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     const queueModule = (await import(queueHelperUrl.href)) as {
       createOwnedLocalQueue(endpoint: string): Promise<LocalQueue>;
     };
-    database = await dbModule.createIngressDatabaseFixture();
+    createDatabase = dbModule.createIngressDatabaseFixture;
     newQueue = queueModule.createOwnedLocalQueue;
   }, 30_000);
+  let createDatabase: () => Promise<Database>;
+  beforeEach(async () => {
+    // A failed recovery/load case must not leave pending rows in the next case's
+    // acceptance evidence. Each case owns its server, roles and seeded bindings.
+    database = await createDatabase();
+  }, 30_000);
   afterEach(async () => {
-    for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-  });
-  afterAll(async () => {
-    await database?.close();
+    const failures: unknown[] = [];
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      try {
+        await cleanup();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    try {
+      await database?.close();
+    } catch (error) {
+      failures.push(error);
+    }
+    if (failures.length) throw new AggregateError(failures, 'Owned ingress cleanup failed');
   });
 
   async function setup(
@@ -590,6 +606,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       { env: { ...syntheticEnvironment(database, queue), PORT: String(port) }, stdio: 'ignore' },
     );
     cleanups.push(() => stopChild(child));
+    let startupOutcome = 'not_attempted';
     await eventually(async () => {
       if (child.exitCode !== null || child.signalCode !== null)
         throw new Error('Owned API entry process exited before readiness');
@@ -598,13 +615,19 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
           signal: AbortSignal.timeout(500),
         });
         const health = (await response.json()) as { service?: unknown; status?: unknown };
-        return response.ok && health.service === 'completetech-review-api' && health.status === 'ok'
-          ? true
-          : undefined;
+        const ready =
+          response.ok && health.service === 'completetech-review-api' && health.status === 'ok';
+        startupOutcome = ready ? 'ready' : 'unexpected_health_response';
+        return ready ? true : undefined;
       } catch {
+        startupOutcome = 'health_request_unavailable';
         return undefined;
       }
-    }, 10_000);
+    }, 10_000).catch(() => {
+      throw new Error(
+        `Owned API entry readiness failed: ${startupOutcome}; exit=${child.exitCode}; signal=${child.signalCode}`,
+      );
+    });
     const response = await send(port, database.bindings[0]!);
     expect(response.status).toBe(202);
     const saved = await database.query(

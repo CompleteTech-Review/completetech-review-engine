@@ -663,6 +663,84 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
       id: highId,
       decision: 'rejected',
     });
+    // A lower UUID denial must dominate an approval at the same timestamp too.
+    const lowRejection = '00000000-0000-0000-0000-000000000003';
+    const highApproval = '00000000-0000-0000-0000-000000000004';
+    const oppositeTieAt = new Date(now - 4_000).toISOString();
+    await direct(
+      fixture.worker,
+      tenantA,
+      reviewInsert,
+      syntheticReviewValues(tenantA, target.connection.id, lowRejection, oppositeTieAt, 'rejected'),
+      true,
+    );
+    await direct(
+      fixture.worker,
+      tenantA,
+      reviewInsert,
+      syntheticReviewValues(tenantA, target.connection.id, highApproval, oppositeTieAt),
+      true,
+    );
+    expect((await store.getSelection(tenantA, target.ref))?.activationReview).toMatchObject({
+      id: lowRejection,
+      decision: 'rejected',
+    });
+    const lowRevoked = '00000000-0000-0000-0000-000000000005';
+    const highUnrevoked = '00000000-0000-0000-0000-000000000006';
+    const lowRevokedTieAt = new Date(now - 3_000).toISOString();
+    await direct(
+      fixture.worker,
+      tenantA,
+      reviewInsert,
+      syntheticReviewValues(tenantA, target.connection.id, lowRevoked, lowRevokedTieAt),
+      true,
+    );
+    await direct(
+      fixture.worker,
+      tenantA,
+      reviewInsert,
+      syntheticReviewValues(tenantA, target.connection.id, highUnrevoked, lowRevokedTieAt),
+      true,
+    );
+    await direct(
+      fixture.worker,
+      tenantA,
+      'UPDATE provider_activation_reviews SET revoked_at=$1 WHERE id=$2',
+      [revokedAt, lowRevoked],
+      true,
+    );
+    expect((await store.getSelection(tenantA, target.ref))?.activationReview).toMatchObject({
+      id: lowRevoked,
+      revokedAt,
+    });
+    const lowUnrevoked = '00000000-0000-0000-0000-000000000007';
+    const highRevoked = '00000000-0000-0000-0000-000000000008';
+    const highRevokedTieAt = new Date(now - 2_000).toISOString();
+    await direct(
+      fixture.worker,
+      tenantA,
+      reviewInsert,
+      syntheticReviewValues(tenantA, target.connection.id, lowUnrevoked, highRevokedTieAt),
+      true,
+    );
+    await direct(
+      fixture.worker,
+      tenantA,
+      reviewInsert,
+      syntheticReviewValues(tenantA, target.connection.id, highRevoked, highRevokedTieAt),
+      true,
+    );
+    await direct(
+      fixture.worker,
+      tenantA,
+      'UPDATE provider_activation_reviews SET revoked_at=$1 WHERE id=$2',
+      [revokedAt, highRevoked],
+      true,
+    );
+    expect((await store.getSelection(tenantA, target.ref))?.activationReview).toMatchObject({
+      id: highRevoked,
+      revokedAt,
+    });
   });
 
   it('rejects mismatched provider identity, submillisecond evidence and excessive activation lifetime', async () => {

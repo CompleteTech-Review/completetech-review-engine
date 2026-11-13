@@ -95,7 +95,7 @@ CREATE TABLE provider_activation_reviews (
     AND (revoked_at IS NULL OR date_trunc('milliseconds',revoked_at) = revoked_at))
 );
 CREATE INDEX provider_activation_reviews_latest_idx
-  ON provider_activation_reviews(tenant_id, connection_id, connection_version, reviewed_at DESC, id DESC);
+  ON provider_activation_reviews(tenant_id, connection_id, connection_version, reviewed_at DESC, (decision <> 'approved' OR revoked_at IS NOT NULL) DESC, id DESC);
 
 CREATE FUNCTION guard_provider_activation_reviews() RETURNS trigger
 LANGUAGE plpgsql SET search_path TO pg_catalog AS $$

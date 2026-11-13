@@ -290,7 +290,9 @@ and it does not close #320.
   judgement. That output keeps `model_inferred` evidence and stays open.
 - **What this does not prove.** Every case is offline mock evidence. It shows nothing about
   a live vendor, about whether a vendor adapter conforms to the port, or about a
-  persisted registry. No vendor adapter exists yet. The port has no tool-call
+  persisted registry. The separate [Anthropic source profile](anthropic-provider.md)
+  now implements a bounded native transport and owned HTTP/SSE protocol tests;
+  those do not turn these offline cases into live evidence. The port has no tool-call
   representation, so tool-call behaviour is not tested, and no test claims otherwise. The
   console and test-run output is not a registry record.
 - **How each source shows a rejection.** In `respond` mode a responder count of zero shows
@@ -305,21 +307,30 @@ and it does not close #320.
   `prompt-fixtures.test.ts` still hold, including one for a padded name with non-ASCII
   characters. The only observable identity change is that the empty name, which was
   accepted before, is now rejected when a key is computed and when a fixture set is built.
-- **Still open for full #320 acceptance.** (1) Live vendor adapters, each run against this
-  contract through a deterministic transport, with their own evidence. (2) A tool-call
+- **Still open for full #320 acceptance.** (1) Actual vendor acceptance and conformance
+  for every enabled adapter, beyond owned protocol evidence. (2) A tool-call
   representation and its contract. The current port has none. (3) A persisted model
   registry (#327, #328) that records conformance results. (4) Live acceptance under
   separate authorization. That depends on the decision in
   [ADR 0002](../adr/0002-managed-inference-providers.md) and on provider terms (#856).
 
-## Not in this change
+## Current source inventory and remaining outcomes
 
-- No vendor adapter. [ADR 0002](../adr/0002-managed-inference-providers.md) is Proposed,
-  and provider terms review (#856) is open. Vendor adapters wait for that decision.
+- `@ctr/provider-runtime` supplies the bounded first-party Anthropic source profile.
+  [ADR 0011](../adr/0011-provider-source-activation-boundary.md) permits source and
+  owned protocol testing; [ADR 0002](../adr/0002-managed-inference-providers.md)
+  remains Proposed for launch and provider terms review (#856) is open. The actual
+  registry/terms composition must be integrated before production activation.
 - No switch of the default heuristic gateway to fixtures. The bridge is explicit.
-- No conformance suite across live adapters. The offline contract above is the only
-  shared suite. Live conformance remains open under `CTR-E06-F02-T01`.
-- No token or cost accounting per invocation. That is `CTR-E06-F04-T02`.
+- Owned supported-port cases now run against both the mock and actual Anthropic
+  HTTP codec. `probeProviderCapabilities` performs explicit adapter invocations
+  and reports the exact tested profile, unsupported tool calls and unexercised
+  live error/cache/terms/retention conditions. Its output is not by itself a
+  persisted registry record or live-vendor attestation. Live conformance remains
+  open under `CTR-E06-F02-T01`.
+- The port and probe expose token usage, including cached input totals for
+  Anthropic. Durable per-invocation costing/reconciliation remains
+  `CTR-E06-F04-T02`.
 
 ## Known limitations
 

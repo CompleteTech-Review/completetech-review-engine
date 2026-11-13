@@ -24,6 +24,7 @@
   "dependencies": {
     "@ctr/core": "workspace:*",
     "@ctr/db": "workspace:*",
+    "@ctr/provider-runtime": "workspace:*",
     "@ctr/review": "workspace:*"
   },
   "devDependencies": {

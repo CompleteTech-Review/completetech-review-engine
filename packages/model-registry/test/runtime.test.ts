@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type {
-  ProviderAdapter,
-  ProviderCallOptions,
-  ProviderRequest,
-  ProviderResponse,
+import {
+  ProviderError,
+  type ProviderAdapter,
+  type ProviderCallOptions,
+  type ProviderRequest,
+  type ProviderResponse,
+  type ProviderErrorKind,
 } from '@ctr/core';
 import type {
   ModelRegistryStore,
@@ -21,6 +23,7 @@ import {
   type RegistryInvocation,
   type RegistryProviderCallContext,
 } from '../src/runtime.js';
+import { createAnthropicRegistryRuntime } from '../src/anthropic-runtime.js';
 
 const TENANT = '10000000-0000-4000-8000-000000000001';
 const CONNECTION = '20000000-0000-4000-8000-000000000001';
@@ -144,6 +147,15 @@ afterEach(() => {
 });
 
 describe('registry-backed invocation admission', () => {
+  it.each([null, Number.NaN, Number.POSITIVE_INFINITY, 99, 30_001, 100.5])(
+    'rejects malformed or unbounded constructor deadline %s',
+    (timeoutMs) => {
+      expect(() => harness(selection(), timeoutMs as unknown as number)).toThrow(
+        new RegistryRuntimeError('invalid_request'),
+      );
+    },
+  );
+
   it('loads the exact trusted reference, resolves its vault reference, and invokes the actual adapter with the registered alias', async () => {
     const h = harness();
     const result = await h.runtime.invoke(TENANT, REFERENCE, PLAIN);
@@ -426,6 +438,7 @@ describe('registry-backed invocation admission', () => {
     ],
     ['unapproved output budget', { ...PLAIN, maxOutputTokens: 65 }],
     ['invalid output budget', { ...PLAIN, maxOutputTokens: 0 }],
+    ['null output budget', { ...PLAIN, maxOutputTokens: null } as unknown as RegistryInvocation],
     ['fractional output budget', { ...PLAIN, maxOutputTokens: 1.5 }],
     ['invalid role', { ...PLAIN, messages: [{ role: 'invalid' as 'user', content: 'x' }] }],
   ];
@@ -550,6 +563,59 @@ describe('registry invocation bounded failures', () => {
       .catch((error: unknown) => error);
     expect(second).toMatchObject({ reason: 'invocation_failed' });
     expect(String(second)).not.toContain(SECRET);
+  });
+
+  it.each<readonly [ProviderErrorKind, number, boolean]>([
+    ['timeout', 408, true],
+    ['quota_exhausted', 402, false],
+    ['rate_limited', 429, true],
+    ['authentication', 401, false],
+  ])(
+    'retains safe %s provider failure semantics without raw diagnostics',
+    async (kind, statusCode, retryable) => {
+      const h = harness();
+      const failure = new ProviderError({ provider: 'mock', kind, statusCode });
+      Object.assign(failure, { message: SECRET, cause: { secret: SECRET }, retryable: !retryable });
+      h.invoke.mockRejectedValueOnce(failure);
+      const result: unknown = await h.runtime
+        .invoke(TENANT, REFERENCE, PLAIN)
+        .catch((error: unknown) => error);
+      expect(result).toMatchObject({
+        reason: 'invocation_failed',
+        providerFailure: { kind, statusCode, retryable },
+      });
+      expect(String(result)).not.toContain(SECRET);
+      expect(JSON.stringify(result)).not.toContain(SECRET);
+      expect(Object.keys((result as RegistryRuntimeError).providerFailure!)).toEqual([
+        'kind',
+        'retryable',
+        'statusCode',
+      ]);
+      expect(Object.isFrozen((result as RegistryRuntimeError).providerFailure)).toBe(true);
+    },
+  );
+
+  it('discards hostile provider classification properties rather than exposing raw errors', async () => {
+    const h = harness();
+    h.invoke.mockRejectedValueOnce(
+      new Proxy(
+        {},
+        {
+          get: () => {
+            throw new Error(SECRET);
+          },
+        },
+      ),
+    );
+    const result: unknown = await h.runtime
+      .invoke(TENANT, REFERENCE, PLAIN)
+      .catch((error: unknown) => error);
+    expect(result).toMatchObject({
+      reason: 'invocation_failed',
+      providerFailure: { kind: 'unknown', retryable: false, statusCode: undefined },
+    });
+    expect(String(result)).not.toContain(SECRET);
+    expect(JSON.stringify(result)).not.toContain(SECRET);
   });
 
   it.each(['provider', 'capabilities'] as const)(
@@ -745,6 +811,7 @@ function managedHarness(
   initial = managedSelection(),
   options: {
     contract?: ApprovedRegistryProvider['activationContract'] | null;
+    modelProfile?: ApprovedRegistryProvider['modelProfile'] | null;
     requiresCredential?: boolean;
     requests?: number;
   } = {},
@@ -783,11 +850,20 @@ function managedHarness(
     },
   );
   const contract = options.contract === undefined ? SYNTHETIC_CONTRACT : options.contract;
+  // This exact-alias fixture policy is not a production model qualification.
+  const modelProfile =
+    options.modelProfile === undefined
+      ? (alias: string) =>
+          alias === initial.model.modelAlias
+            ? Object.freeze({ profile: 'synthetic-fixture-model/v1', modelId: alias })
+            : undefined
+      : options.modelProfile;
   const binding: ApprovedRegistryProvider = {
     providerId: 'openai',
     endpointOrigin: 'https://api.openai.com',
     requiresCredential: options.requiresCredential ?? true,
     ...(contract === null ? {} : { activationContract: contract }),
+    ...(modelProfile === null ? {} : { modelProfile }),
     createAdapter,
   };
   const runtime = new RegistryRuntime({
@@ -809,6 +885,84 @@ function managedHarness(
 }
 
 describe('persisted managed-provider activation review', () => {
+  it.each([
+    ['unqualified-latest', 'unsupported'],
+    ['claude-sonnet-4-6', 'credentials_unavailable'],
+  ])(
+    'applies the actual source model policy before mounted-key resolution for %s',
+    async (modelAlias, reason) => {
+      const s = managedSelection();
+      const providerFingerprint = `sha256:${createHash('sha256').update('ctr-independent-provider/v1:anthropic').digest('hex')}`;
+      const h = harness({
+        ...s,
+        connection: {
+          ...s.connection,
+          providerId: 'anthropic',
+          endpointOrigin: 'https://api.anthropic.com',
+          providerFingerprint,
+        },
+        model: { ...s.model, modelAlias },
+        activationReview: { ...s.activationReview!, providerFingerprint },
+      });
+      const runtime = createAnthropicRegistryRuntime(h.store, {
+        contractVersion: SYNTHETIC_CONTRACT.version,
+        contractSha256: SYNTHETIC_CONTRACT.sha256,
+        credentialReference: s.connection.vaultReference!,
+        // /proc cannot contain this regular key file. Reaching the resolver must fail,
+        // while an unsupported model must be rejected before trying to open it.
+        credentialFile: '/proc/ctr-registry-synthetic-missing-key',
+      });
+      await expect(runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({ reason });
+      expect(h.getSelection).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  const invalidProfiles: [string, ApprovedRegistryProvider['modelProfile'] | null][] = [
+    ['missing source policy', null],
+    ['unqualified alias', () => undefined],
+    [
+      'different model identity',
+      () => ({ profile: 'synthetic-fixture-model/v1', modelId: 'not-the-selected-model' }),
+    ],
+    ['empty profile identity', (alias) => ({ profile: '', modelId: alias })],
+    ['oversized profile identity', (alias) => ({ profile: 'x'.repeat(129), modelId: alias })],
+    [
+      'throwing source policy',
+      () => {
+        throw new Error(SECRET);
+      },
+    ],
+  ];
+
+  it.each(invalidProfiles)(
+    'rejects a managed model with %s before credential, factory, or invocation work',
+    async (_name, modelProfile) => {
+      const h = managedHarness(managedSelection(), { modelProfile });
+      const error: unknown = await h.runtime
+        .invoke(TENANT, REFERENCE, PLAIN)
+        .catch((caught: unknown) => caught);
+      expect(error).toMatchObject({ reason: 'unsupported' });
+      expect(String(error)).not.toContain(SECRET);
+      expect(h.resolveCredential).not.toHaveBeenCalled();
+      expect(h.createAdapter).not.toHaveBeenCalled();
+      expect(h.invoke).not.toHaveBeenCalled();
+      expect(h.transport).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not substitute caller or registry qualification flags for a missing trusted model policy', async () => {
+    const s = managedSelection();
+    const flagged = { ...s, model: { ...s.model, qualified: true, profile: 'claimed-qualified' } };
+    const h = managedHarness(flagged, { modelProfile: null });
+    const request = { ...PLAIN, qualified: true, profile: 'claimed-qualified' };
+    await expect(h.runtime.invoke(TENANT, REFERENCE, request)).rejects.toMatchObject({
+      reason: 'unsupported',
+    });
+    expect(h.resolveCredential).not.toHaveBeenCalled();
+    expect(h.createAdapter).not.toHaveBeenCalled();
+    expect(h.invoke).not.toHaveBeenCalled();
+  });
+
   it('admits a matching synthetic owner review and re-authorizes every adapter request', async () => {
     const h = managedHarness(managedSelection(), { requests: 2 });
     const response = await h.runtime.invoke(TENANT, REFERENCE, PLAIN);
