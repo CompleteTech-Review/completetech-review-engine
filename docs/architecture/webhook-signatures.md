@@ -65,13 +65,16 @@ within its ceiling.
 | Condition                                                               | Response                                                               |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Client over its rate limit for this app (checked before the body)       | `429` `rate_limited`, `Too many webhook requests`, `Connection: close` |
+| Admission capacity or per-peer limit reached                            | `503` `webhook_overloaded`, `Connection: close`                        |
 | App has no current secret (whatever the signature)                      | `503` `webhook_unavailable`                                            |
 | Signature missing, malformed, duplicated, or matching no configured key | `401` `invalid_signature`, `Webhook signature is missing or invalid`   |
 | Signature matches the current or previous secret                        | `503` `webhook_unavailable` (no success response yet)                  |
 
 The `401` body is fixed. It echoes neither the header, the digest, the body nor a secret.
-The `429` and the admission rejections close the connection, because the body is left unread.
-The `401` and `503` responses are sent after the body is read and keep the connection open.
+The `429` and admission rejections, including `503` `webhook_overloaded`, close the
+connection before the body is read; see [body bounds](webhook-ingress.md#body-bounds).
+The `401` and `503` `webhook_unavailable` responses are sent after the body is read and
+keep the connection open.
 
 ## Rate limit
 
