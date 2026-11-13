@@ -10,7 +10,9 @@ repository under a checked tenant transaction. Shared row locks protect suspensi
 and repository membership through commit. Raw bytes, SHA-256, allowlisted headers,
 verification generation, parsed payload and one opaque outbox reference commit
 atomically before any SQS request. A 202 requires confirmed send and committed
-queued state, or an immutable matching duplicate already in that state. Queued
+queued state, or an immutable matching duplicate already in that state. A send
+confirmation must include a valid MessageId and matching encoded-body MD5; a
+resolved SDK call alone is insufficient. Queued
 means ingress transport acceptance; it never means a review completed.
 
 Unknown, suspended, ambiguous, cross-app, bootstrap and tenantless events are not

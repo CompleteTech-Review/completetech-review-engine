@@ -41,6 +41,20 @@ describe('api', () => {
     await app.close();
   });
 
+  it('keeps method and path in 404 responses while excluding the query', async () => {
+    const app = buildApp({ config });
+    try {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/missing?code=synthetic-secret&state=synthetic-state',
+      });
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toEqual({ error: 'not_found', message: 'No route for GET /missing' });
+    } finally {
+      await app.close();
+    }
+  });
+
   it('returns a structured 404', async () => {
     const app = buildApp({ config });
     const response = await app.inject({ method: 'GET', url: '/missing' });
