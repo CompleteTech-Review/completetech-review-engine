@@ -27,16 +27,17 @@ The job records the pushed manifest digest in its summary and in a per-image
 
 ## Node base image updates
 
-The three Dockerfiles share one pinned base, `node:24.18.0-bookworm-slim@sha256:…`. Dependabot
+The three Dockerfiles share one pinned base, `node:24.22.2-bookworm-slim@sha256:…`. Dependabot
 (`.github/dependabot.yml`) may propose a newer Node 24 patch or minor release of that base. It
 ignores major upgrades. Dependabot groups a base update by dependency name across the three
 Dockerfile directories, so one pull request changes all three Dockerfiles to the same base.
 
-`.node-version` (read by CI and the release workflow), `.nvmrc`, and the `node@24.18.0` pins in
+`.node-version` (read by CI and the release workflow), `.nvmrc`, and the `node@24.22.2` pins in
 `paseo.json` are not managed by Dependabot. After a base PR changes the Node version, a
 maintainer must bump these pins as a companion change, in the same PR or a follow-up. Until
-then the image and the toolchain run different Node versions. The current pins are not changed
-by this configuration.
+then the image and the toolchain run different Node versions. PR #1037 updates these
+companion pins with the base image so native checks and container builds use Node
+24.22.2 together.
 
 ## SBOM and provenance
 
