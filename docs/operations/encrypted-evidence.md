@@ -47,6 +47,8 @@ The upload protocol is:
 1. Commit an immutable `pending` reservation before contacting object storage.
 2. Encrypt with a fresh AES-256-GCM data key and 96-bit random nonce. KMS wraps
    the key using the full tenant/run/head/artifact/plaintext-digest/expiry context.
+   The exact context keys are `purpose` (`ctr-evidence-v1`), `tenantId`,
+   `reviewRunId`, `headSha`, `artifactId`, `plaintextDigest` and `expiresAt`.
    The same context authenticates the ciphertext. Signing material and database
    connection values are read through Secrets Manager references, never operator
    config secret values.
@@ -60,7 +62,10 @@ or expiry for the same identity conflicts. An uncertain send, cancellation,
 verification failure or failed metadata commit cannot report ready. A retry
 inspects the deterministic existing object rather than blindly overwriting it.
 Its pending receipt makes uncertain objects discoverable; the `status` command
-reports pending/ready/expired without returning source or key material. Objects
+reports pending/ready/expired without returning source or key material. Cancellation
+after the final commit can leave verified metadata ready while the caller reports
+cancellation; status or an identical retry resolves that uncertainty without
+creating another object. Objects
 whose existing envelope fails verification stay unavailable and require operator
 investigation and a new artifact identity; automatic replacement is forbidden.
 
