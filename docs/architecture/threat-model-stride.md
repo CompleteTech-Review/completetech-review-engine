@@ -82,7 +82,8 @@ acceptance is missing (#292).
 The body cap is 25,000,000 bytes. Only JSON and form content types and identity content
 encoding are accepted. Admission limits are per app/client, 60 POSTs per minute, with a
 bounded in-memory LRU. A separate connection-peer bound permits eight active requests
-per process and four per peer, with a 30-second request deadline; exhaustion yields 503.
+per process and four per peer; capacity exhaustion yields 503. A 30-second deadline
+aborts the request socket.
 The peer bound uses the socket address, while rate-limit identity uses Fastify's
 `request.ip` and therefore depends on `TRUST_PROXY`. These are process-local engineering
 bounds, not a measured distributed capacity or SLO. See `webhook-signatures.md` and
@@ -193,7 +194,7 @@ produce a persisted failure state.
 | E-02 | B7, B8   | PR install/test code obtains host capabilities  | Parser does not execute repository text                                                       | No OS sandbox; microVM/gVisor, secret exclusion and fork-PR tool policy #364, #776, #367                                                                                            |
 | E-03 | B7       | PR relaxes its own review policy                | No trusted configuration loader                                                               | Base-branch read and tighten-only policy E07-F03, E17-F01–F02                                                                                                                       |
 | E-04 | B8       | Sandbox reaches host/internet                   | No runner/proxy                                                                               | Egress allowlist #365 and isolation suite #776                                                                                                                                      |
-| E-05 | B9       | Role change grants unaudited access             | Append-only role-grant audit (`0020_role_model.sql`)                                          | Role permission matrix empty; authorization #287                                                                                                                                    |
+| E-05 | B9       | Role change grants unaudited access             | Append-only role-grant audit (`0020_role_model.sql`)                                          | Permission grant matrix and authorization absent; #287                                                                                                                              |
 | E-06 | B10      | Planner acquires code/review/check write rights | Separate webhook keys only                                                                    | External App grants not established by source; permission tests #278                                                                                                                |
 | E-07 | B2, B4   | Review App acquires planner rights              | CLI selects explicit app-specific key configuration; no fallback                              | External App grants and registration not proven; #756                                                                                                                               |
 | E-08 | B11      | Misconfiguration enables live billing           | Billing enum validation, default disabled, web startup guard                                  | Live channel authorization/admission not implemented E20-F03                                                                                                                        |
