@@ -87,7 +87,12 @@ INSERT INTO ctr_dashboard_safety SELECT
     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
       AND c.relkind = 'S'
-      AND pg_catalog.has_sequence_privilege(:'dashboard_role', c.oid, 'SELECT,USAGE,UPDATE')
+      -- SQL may reorder WHERE predicates. Keep the type-sensitive privilege
+      -- function behind CASE so non-sequence catalog rows cannot abort the
+      -- safety check before the relation-kind filter is applied.
+      AND CASE WHEN c.relkind = 'S' THEN
+        pg_catalog.has_sequence_privilege(:'dashboard_role', c.oid, 'SELECT,USAGE,UPDATE')
+        ELSE false END
   )
   AND NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_proc p

@@ -544,6 +544,42 @@ describe.skipIf(!process.env['DB_TESTS_REQUIRED'] && !process.env['CTR_FIXTURE_T
       await fixture?.close();
     });
 
+    async function removeReader(): Promise<void> {
+      const exists = await fixture.admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
+      if (!exists.rowCount) return;
+      for (const name of [
+        'tenants',
+        'review_runs',
+        'review_run_agents',
+        'findings',
+        'feedback_signals',
+      ]) {
+        await fixture.admin.query(
+          `DROP POLICY IF EXISTS "${role}" ON "${fixture.schema}"."${name}"`,
+        );
+      }
+      await fixture.admin.query(`DROP OWNED BY "${role}"`);
+      await fixture.admin.query(`DROP ROLE "${role}"`);
+    }
+
+    it('provisions the safe deployment before testing rejected drift', async () => {
+      // The catalog contains ordinary and TOAST relations as well as sequences.
+      // A type-sensitive privilege function must not abort on those relations;
+      // otherwise every negative drift case can pass for the wrong reason.
+      try {
+        await provisionReader(role, tenantId, fixture.schema, url);
+        expect(
+          (await fixture.admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role])).rowCount,
+        ).toBe(1);
+        expect(
+          (await fixture.admin.query('SELECT 1 FROM pg_policy WHERE polname = $1', [role]))
+            .rowCount,
+        ).toBe(5);
+      } finally {
+        await removeReader();
+      }
+    });
+
     const driftCases = [
       'disabled RLS',
       'missing FORCE',
@@ -597,24 +633,7 @@ describe.skipIf(!process.env['DB_TESTS_REQUIRED'] && !process.env['CTR_FIXTURE_T
         // A negative-control provisioner may unexpectedly succeed. Remove only
         // this fixture's role/policies so subsequent cases cannot pass merely
         // because CREATE ROLE rejects an existing name.
-        const exists = await fixture.admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [
-          role,
-        ]);
-        if (exists.rowCount) {
-          for (const name of [
-            'tenants',
-            'review_runs',
-            'review_run_agents',
-            'findings',
-            'feedback_signals',
-          ]) {
-            await fixture.admin.query(
-              `DROP POLICY IF EXISTS "${role}" ON "${fixture.schema}"."${name}"`,
-            );
-          }
-          await fixture.admin.query(`DROP OWNED BY "${role}"`);
-          await fixture.admin.query(`DROP ROLE "${role}"`);
-        }
+        await removeReader();
       }
     });
   },

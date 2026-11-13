@@ -90,7 +90,9 @@ Local PostgreSQL tests execute the shipped script and all panel queries with a
 real restricted login, including client tenant-switch attempts, reconnects,
 mutation and sensitive-column denials, approved global catalog columns, deliberate
 application-factory rejection, and atomic rejection of deployment-policy or
-PUBLIC-privilege drift. They do not certify a deployed Grafana installation, secret delivery or production
+PUBLIC-privilege drift. A safe deployment is provisioned in the drift fixture
+first, so unrelated catalog errors cannot serve as evidence of drift rejection.
+They do not certify a deployed Grafana installation, secret delivery or production
 operator authorization.
 
 ## Safety and privacy
