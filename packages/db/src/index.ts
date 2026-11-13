@@ -37,3 +37,19 @@ export {
   type IngressLease,
   type StoredIngress,
 } from './webhook-inbox.js';
+export {
+  openEvaluationStore,
+  evaluationDocumentDigest,
+  EvaluationStoreError,
+  type EvaluationStatus,
+  type EvaluationConfiguration,
+  type EvaluationCaseProvenance,
+  type EvaluationCorpusProvenance,
+  type EvaluationRuntimeProvenance,
+  type EvaluationCaseResult,
+  type EvaluationMetrics,
+  type EvaluationOutcome,
+  type EvaluationBeginRequest,
+  type EvaluationFinishRequest,
+  type EvaluationReceipt,
+} from './evaluation-store.js';

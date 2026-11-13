@@ -70,3 +70,5 @@ export type {
   ReviewFile,
   ReviewInput,
 } from './types.js';
+
+export { executeMockStage, type MockStageResult } from './bounded-mock-stage.js';

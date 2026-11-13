@@ -249,6 +249,14 @@ jobs:
         env:
           CTR_FIXTURE_TESTS: '1'
 
+      - name: Build executable evaluation dependencies
+        run: pnpm exec turbo run build --filter=@ctr/evaluation...
+
+      - name: Exercise evaluation CLI and evidence with real tenant roles
+        run: pnpm --filter @ctr/evaluation exec vitest run test/database.integration.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
       - name: Check committed migration catalog
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
 
