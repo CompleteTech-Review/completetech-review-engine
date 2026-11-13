@@ -40,9 +40,12 @@ executed, interpolated into shell commands, fetched as a URL or treated as a gra
 
 ## Published artifacts
 
+User configuration examples live under `schemas/examples/`, separately from
+`policies/examples/`, which OPA loads as executable policy and shared data.
+
 - [JSON Schema](../../schemas/repository-policy-v1.schema.json)
-- [JSON example](../../policies/examples/repository-policy-v1.json)
-- [YAML example](../../policies/examples/repository-policy-v1.yml)
+- [JSON example](../../schemas/examples/repository-policy-v1.json)
+- [YAML example](../../schemas/examples/repository-policy-v1.yml)
 
 Example selectors concern optional work only. An empty provider allowlist denies
 all providers; omission inherits the existing allowlist. Repeated selectors or

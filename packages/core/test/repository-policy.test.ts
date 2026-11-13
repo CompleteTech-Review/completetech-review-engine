@@ -10,7 +10,7 @@ import {
 
 const example: unknown = JSON.parse(
   readFileSync(
-    new URL('../../../policies/examples/repository-policy-v1.json', import.meta.url),
+    new URL('../../../schemas/examples/repository-policy-v1.json', import.meta.url),
     'utf8',
   ),
 );
