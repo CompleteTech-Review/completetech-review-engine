@@ -11,8 +11,9 @@ single tenant.
 - **Queue depth and status** — open `review_runs` by lifecycle status. A queue that keeps
   growing, or a run that stays `queued`/`running` for more than ten minutes, is an
   operator action: inspect the worker and Temporal history before admitting more work.
-- **Agent failure rate** — failed `review_run_agents` divided by all agent runs, by agent
-  and stage. Investigate any failed mandatory agent immediately; investigate a rate above
+- **Agent failure rate** — failed `review_run_agents` divided by all agent runs, by
+  immutable agent-manifest version UUID and stage. The label comes from the
+  tenant-owned execution row; the datasource has no global manifest-catalog access. Investigate any failed mandatory agent immediately; investigate a rate above
   10% as a quality/availability issue. Correlate with the `review.run` and `gen_ai.chat`
   spans from [observability.md](../architecture/observability.md).
 - **False-positive rate** — distinct findings marked `false_positive` or `dismiss` divided
@@ -68,8 +69,8 @@ selector. Its transaction rolls back for an unknown tenant or an existing role;
 never grant a reader role membership in another role or reuse it for another
 tenant. Keep schema creation and unsafe security-definer functions unavailable
 as required by [the tenant database contract](../architecture/tenant-database.md).
-The login is compatible with the checked tenant factory, though Grafana's direct
-SQL connections do not call that factory.
+The login has no global catalog grants and is compatible with the checked tenant
+factory, though Grafana's direct SQL connections do not call that factory.
 
 For credential rotation, issue a new secret through the approved authentication
 mechanism and update the datasource. Reconnect its pool and retire the old secret.
@@ -82,7 +83,8 @@ before exposing it to this credential.
 
 Local PostgreSQL tests execute the shipped script and all panel queries with a
 real restricted login, including client tenant-switch attempts, reconnects,
-mutation and sensitive-column denials, checked-factory compatibility, and atomic
+mutation, global-catalog and sensitive-column denials, checked-factory compatibility,
+and atomic
 rejection of deployment-policy or PUBLIC-privilege drift. They
 do not certify a deployed Grafana installation, secret delivery or production
 operator authorization.
@@ -92,7 +94,7 @@ operator authorization.
 The dashboard exposes lifecycle status, agent/stage identifiers, finding counts and
 feedback counts. It does not select prompt text, file contents or finding bodies. Keep the
 database role restricted to the provisioned columns and tenant. Finding bodies,
-manifest documents and feedback bodies are not granted to this login.
+the global manifest catalog and feedback bodies are not granted to this login.
 
 ## Links
 

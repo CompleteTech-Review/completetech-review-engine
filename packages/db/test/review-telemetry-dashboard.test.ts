@@ -141,7 +141,8 @@ describe('review operations dashboard definition', () => {
     expect(panelSql('Queue depth and status')).toContain('review_runs');
     expect(panelSql('Queue depth and status')).toContain('tenants');
     expect(panelSql('Agent failure rate')).toContain('review_run_agents');
-    expect(panelSql('Agent failure rate')).toContain('agent_manifests');
+    expect(panelSql('Agent failure rate')).toContain('ra.agent_manifest_id AS agent');
+    expect(panelSql('Agent failure rate')).not.toContain('agent_manifests');
     expect(panelSql('False-positive rate')).toContain('feedback_signals');
     expect(panelSql('False-positive rate')).toContain('findings');
 
@@ -203,7 +204,10 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
   });
 
   it('executes every panel query against the final schema', async () => {
-    const seed = async (slug: string, githubId: number): Promise<{ tenantId: string }> => {
+    const seed = async (
+      slug: string,
+      githubId: number,
+    ): Promise<{ tenantId: string; manifestId: string }> => {
       const tenant = await pool!.query<{ id: string }>(
         `INSERT INTO "${schema}".tenants (slug, name)
        VALUES ($1, 'Dashboard tenant') RETURNING id`,
@@ -323,9 +327,9 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
       expect(failedAgentId).not.toBe('');
       expect(completedAgentId).not.toBe('');
 
-      return { tenantId };
+      return { tenantId, manifestId };
     };
-    const { tenantId } = await seed('dashboard-tenant', 9201);
+    const { tenantId, manifestId } = await seed('dashboard-tenant', 9201);
     const { tenantId: otherId } = await seed('other-tenant', 9202);
 
     // Exercise the shipped provisioning command and an actual restricted LOGIN,
@@ -362,7 +366,7 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     }>(replaceTenant(panelSql('Agent failure rate')));
     expect(agent.rows).toHaveLength(1);
     expect(agent.rows[0]).toMatchObject({
-      agent: 'security-reviewer',
+      agent: manifestId,
       stage: 'review',
       failures: '1',
       runs: '2',
@@ -426,9 +430,20 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     await expect(reader.query('SELECT body FROM findings')).rejects.toMatchObject({
       code: '42501',
     });
-    await expect(reader.query('SELECT document FROM agent_manifests')).rejects.toMatchObject({
-      code: '42501',
-    });
+    for (const column of ['id', 'key', 'document']) {
+      await expect(reader.query(`SELECT ${column} FROM agent_manifests`)).rejects.toMatchObject({
+        code: '42501',
+      });
+    }
+    expect(
+      (
+        await pool!.query(
+          `SELECT has_table_privilege($1, $2, 'SELECT') AS table_select,
+                  has_any_column_privilege($1, $2, 'SELECT') AS column_select`,
+          [readerRole, `${schema}.agent_manifests`],
+        )
+      ).rows,
+    ).toEqual([{ table_select: false, column_select: false }]);
     await expect(reader.query("UPDATE tenants SET slug = 'changed'")).rejects.toMatchObject({
       code: '25006',
     });
