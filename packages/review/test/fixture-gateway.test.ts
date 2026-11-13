@@ -93,6 +93,26 @@ describe('FixtureReviewGateway', () => {
     expect(bridged.findings).toEqual(heuristic.findings);
   }, 15_000);
 
+  it('preserves corrected identities through both gateways and the pipeline', async () => {
+    const contents = [
+      'class C { f(x: any) { eval(`a\nb`); } }',
+      'class C { f(x: string): void; f(x: any) { eval(`a\r\nb`); } }',
+    ];
+    const fingerprints: string[] = [];
+    for (const content of contents) {
+      const files = [{ path: 'src/eval.ts', content }];
+      const heuristic = await new MockModelGateway().complete({ headSha: HEAD_SHA, files });
+      const fixture = await bridgeFor(reviewFixtures(files)).complete({ headSha: HEAD_SHA, files });
+      const pipeline = await runMockReview(reviewInput(files));
+      const find = (findings: typeof heuristic.findings) =>
+        findings.find((f) => f.title === 'Avoid eval() on untrusted input')!.fingerprint;
+      expect(find(fixture.findings)).toBe(find(heuristic.findings));
+      expect(find(pipeline.findings)).toBe(find(heuristic.findings));
+      fingerprints.push(find(heuristic.findings));
+    }
+    expect(fingerprints[0]).toBe(fingerprints[1]);
+  }, 35_000);
+
   it('rejects duplicate producer findings through the fixture adapter', async () => {
     const parsed = JSON.parse(REVIEW_FIXTURE_TEXT) as { findings: unknown[] };
     parsed.findings.push(parsed.findings[0]);
