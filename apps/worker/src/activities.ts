@@ -26,10 +26,12 @@ export async function prepareReview(input: ReviewWorkflowInput): Promise<Prepare
   };
 }
 
+/** Finish the scaffold without claiming that a review was executed. */
 export async function completeReview(prepared: PreparedReview): Promise<ReviewWorkflowResult> {
   return {
     reviewId: prepared.reviewId,
     headSha: prepared.headSha,
-    status: 'completed',
+    status: 'incomplete',
+    reason: 'review_execution_not_configured',
   };
 }
