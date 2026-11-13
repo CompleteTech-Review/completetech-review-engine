@@ -1,8 +1,9 @@
 import {
   ProviderError,
+  checkProviderRequest,
   normalizeProviderError,
   parseStructuredOutput,
-  validateProviderRequest,
+  type CheckedStructuredOutput,
   type ProviderAdapter,
   type ProviderCallOptions,
   type ProviderCapabilities,
@@ -103,17 +104,18 @@ export class MockProviderAdapter implements ProviderAdapter {
     options?: ProviderCallOptions,
   ): Promise<ProviderResponse<T>> {
     throwIfAborted(this.provider, options?.signal);
-    const schema = validateProviderRequest(this.provider, this.capabilities, request, 'invoke');
-    const fixture = this.resolve(request);
+    const checked = checkProviderRequest(this.provider, this.capabilities, request, 'invoke');
+    const sent = snapshotRequest(request, checked);
+    const fixture = this.resolve(sent);
 
     const output =
-      schema === undefined
+      checked === undefined
         ? undefined
-        : await parseStructuredOutput(this.provider, schema, fixture.text);
+        : await parseStructuredOutput(this.provider, checked.schema, fixture.text);
 
     return {
       provider: this.provider,
-      model: request.model,
+      model: sent.model,
       text: fixture.text,
       output,
       finishReason: fixture.finishReason ?? 'stop',
@@ -126,8 +128,10 @@ export class MockProviderAdapter implements ProviderAdapter {
     options?: ProviderCallOptions,
   ): AsyncGenerator<ProviderStreamEvent> {
     throwIfAborted(this.provider, options?.signal);
-    validateProviderRequest(this.provider, this.capabilities, request, 'stream');
-    const fixture = this.resolve(request);
+    // A stream never has a checked structured output. The check still reads the field once,
+    // and the snapshot carries that absence on, so the source never reads the field again.
+    const checked = checkProviderRequest(this.provider, this.capabilities, request, 'stream');
+    const fixture = this.resolve(snapshotRequest(request, checked));
     const chunks = splitIntoChunks(fixture.text, this.chunkSize);
 
     // The shape was checked when the fixture was resolved. The upper bound depends on
@@ -187,6 +191,25 @@ export class MockProviderAdapter implements ProviderAdapter {
     }
     return resolveMockFixture(fixture);
   }
+}
+
+/**
+ * The request this adapter answers. Its `structuredOutput` is the snapshot that validation
+ * checked, or no `structuredOutput` at all when validation found none. The responder and
+ * the prompt key both use it, so neither reads the caller's `structuredOutput` again, even
+ * when that first read was `undefined` and a later read would return a value. The other
+ * fields are copied as they are read here.
+ */
+function snapshotRequest<T>(
+  request: ProviderRequest<T>,
+  checked: CheckedStructuredOutput<T> | undefined,
+): ProviderRequest<T> {
+  const snapshot: ProviderRequest<T> = {
+    model: request.model,
+    messages: request.messages,
+    maxOutputTokens: request.maxOutputTokens,
+  };
+  return checked === undefined ? snapshot : { ...snapshot, structuredOutput: checked };
 }
 
 function throwIfAborted(provider: string, signal: AbortSignal | undefined): void {

@@ -93,6 +93,26 @@ describe('FixtureReviewGateway', () => {
     expect(bridged.findings).toEqual(heuristic.findings);
   }, 15_000);
 
+  it('preserves corrected identities through both gateways and the pipeline', async () => {
+    const contents = [
+      'class C { f(x: any) { eval(`a\nb`); } }',
+      'class C { f(x: string): void; f(x: any) { eval(`a\r\nb`); } }',
+    ];
+    const fingerprints: string[] = [];
+    for (const content of contents) {
+      const files = [{ path: 'src/eval.ts', content }];
+      const heuristic = await new MockModelGateway().complete({ headSha: HEAD_SHA, files });
+      const fixture = await bridgeFor(reviewFixtures(files)).complete({ headSha: HEAD_SHA, files });
+      const pipeline = await runMockReview(reviewInput(files));
+      const find = (findings: typeof heuristic.findings) =>
+        findings.find((f) => f.title === 'Avoid eval() on untrusted input')!.fingerprint;
+      expect(find(fixture.findings)).toBe(find(heuristic.findings));
+      expect(find(pipeline.findings)).toBe(find(heuristic.findings));
+      fingerprints.push(find(heuristic.findings));
+    }
+    expect(fingerprints[0]).toBe(fingerprints[1]);
+  }, 35_000);
+
   it('rejects duplicate producer findings through the fixture adapter', async () => {
     const parsed = JSON.parse(REVIEW_FIXTURE_TEXT) as { findings: unknown[] };
     parsed.findings.push(parsed.findings[0]);
@@ -338,6 +358,37 @@ describe('FixtureReviewGateway', () => {
     expect((error as ProviderError).kind).toBe('output_invalid');
     expect((error as Error).message).not.toContain('SENTINEL-NOT-JSON');
   });
+});
+
+describe('model-inferred output through the fixture bridge', () => {
+  // Synthetic output that claims only model judgement. It claims no tool, test or runtime proof.
+  const MODEL_ONLY_TEXT = JSON.stringify({
+    findings: [
+      {
+        rule: 'tests/missing',
+        file: 'src/eval.ts',
+        line: 1,
+        title: 'Changed source file has no adjacent test',
+        body: 'No test accompanies this change.',
+        severity: 'medium',
+        source: 'model',
+        confidence: 0.6,
+      },
+    ],
+  });
+
+  it('keeps a model-sourced finding model_inferred and open through the real pipeline', async () => {
+    const fixtures = reviewFixtures(FILES, {
+      outcome: 'success',
+      text: MODEL_ONLY_TEXT,
+      usage: REVIEW_USAGE,
+    });
+
+    const result = await runMockReview(reviewInput(), bridgeFor(fixtures));
+
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({ evidenceLevel: 'model_inferred', status: 'open' });
+  }, 15_000);
 });
 
 describe('runMockReview with the fixture bridge', () => {
