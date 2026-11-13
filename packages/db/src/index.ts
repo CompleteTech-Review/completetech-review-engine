@@ -45,3 +45,22 @@ export {
   type IngressLease,
   type StoredIngress,
 } from './webhook-inbox.js';
+export {
+  openWorkflowConsumerRouting,
+  ConsumerRoutingError,
+  type ConsumerRouting,
+} from './workflow-consumer-routing.js';
+export {
+  openWorkflowHandoffStore,
+  cancelWorkflowHandoffBeforeStart,
+  workflowHandoffInput,
+  workflowHandoffDigest,
+  WorkflowHandoffError,
+  type WorkflowHandoff,
+  type WorkflowHandoffInput,
+  type WorkflowHandoffStore,
+  type WorkflowAdmissionReceipt,
+  type WorkflowTopology,
+  type QueuedReviewDelivery,
+  type DeliveryResolution,
+} from './workflow-handoff.js';

@@ -17,7 +17,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "execute:mock": "tsx src/execute-mock.ts",
-    "admit:snapshot": "tsx src/admit-snapshot.ts"
+    "admit:snapshot": "tsx src/admit-snapshot.ts",
+    "queue:reference": "tsx src/run-queue-orchestrator.ts",
+    "worker:reference": "tsx src/run-reference-worker.ts"
   },
   "dependencies": {
     "@ctr/config": "workspace:*",
@@ -28,7 +30,9 @@
     "@temporalio/workflow": "^1.25.0",
     "@ctr/db": "workspace:*",
     "@ctr/review": "workspace:*",
-    "@ctr/github-app": "workspace:*"
+    "@ctr/github-app": "workspace:*",
+    "@temporalio/client": "1.25.0",
+    "@ctr/queue": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

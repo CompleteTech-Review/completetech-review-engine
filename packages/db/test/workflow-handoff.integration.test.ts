@@ -1,0 +1,287 @@
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Pool } from 'pg';
+import {
+  cancelWorkflowHandoffBeforeStart,
+  openWorkflowHandoffStore,
+} from '../src/workflow-handoff.js';
+import { openWorkflowConsumerRouting } from '../src/workflow-consumer-routing.js';
+import type { TenantDatabase } from '../src/tenant-database.js';
+import { startWorkflowHandoffFixture } from './support/workflow-handoff-fixture.js';
+
+const topology = {
+  namespace: 'ctr-reference',
+  orchestratorQueue: 'orchestrator',
+  agentQueue: 'agents',
+};
+describe.skipIf(process.env['CTR_FIXTURE_TESTS'] !== '1')(
+  'workflow handoff real PostgreSQL boundary',
+  () => {
+    let fixture: Awaited<ReturnType<typeof startWorkflowHandoffFixture>>;
+    beforeAll(async () => {
+      fixture = await startWorkflowHandoffFixture();
+    }, 60_000);
+    afterAll(async () => {
+      await fixture?.close();
+    }, 15_000);
+
+    async function prepared() {
+      const seeded = await fixture.seed();
+      const resolved = await seeded.store.resolve(seeded.referenceId);
+      if (resolved.kind !== 'ready') throw new Error('Expected verified fixture delivery');
+      return {
+        ...seeded,
+        handoff: await seeded.store.prepare(resolved.delivery, seeded.admission, topology),
+      };
+    }
+
+    it('routes retained queued references with a real payload-free read-only login', async () => {
+      const seeded = await fixture.seed();
+      await expect(fixture.routing.resolve(seeded.referenceId)).resolves.toEqual({
+        tenantId: seeded.binding.tenantId,
+        app: 'review',
+      });
+      const reader = new Pool({ connectionString: fixture.metadataConnectionString });
+      try {
+        await expect(
+          reader.query(`SELECT payload FROM ${fixture.table('webhook_deliveries')}`),
+        ).rejects.toMatchObject({ code: '42501' });
+      } finally {
+        await reader.end();
+      }
+    });
+
+    it('uses retained signed JSON/form bytes even when a convenience payload projection disagrees', async () => {
+      for (const form of [false, true]) {
+        const seeded = await fixture.seed({ projectedHeadSha: 'c'.repeat(40), form });
+        const resolved = await seeded.store.resolve(seeded.referenceId);
+        expect(resolved).toMatchObject({ kind: 'ready', delivery: { headSha: 'a'.repeat(40) } });
+        if (resolved.kind !== 'ready') throw new Error('Expected verified fixture delivery');
+        await expect(
+          seeded.store.prepare(resolved.delivery, seeded.admission, topology),
+        ).resolves.toMatchObject({ headSha: 'a'.repeat(40) });
+      }
+    });
+
+    it('commits exact start identity and converges repeated confirmations', async () => {
+      const seeded = await prepared();
+      const attempt = await seeded.store.markAttempted(seeded.handoff);
+      expect(attempt.state).toBe('starting');
+      const temporalRunId = randomUUID();
+      const started = await seeded.store.confirmStarted(attempt, temporalRunId);
+      await expect(seeded.store.confirmStarted(seeded.handoff, temporalRunId)).resolves.toEqual(
+        started,
+      );
+      await expect(seeded.store.confirmStarted(started, randomUUID())).rejects.toMatchObject({
+        reason: 'conflict',
+      });
+      await expect(seeded.store.find(seeded.referenceId)).resolves.toEqual(started);
+    });
+
+    it('converges separate delivery references for the same captured run', async () => {
+      const first = await prepared();
+      const second = await fixture.seed({ binding: first.binding });
+      const resolved = await second.store.resolve(second.referenceId);
+      if (resolved.kind !== 'ready') throw new Error('Expected verified fixture delivery');
+      const handoff = await second.store.prepare(resolved.delivery, second.admission, topology);
+      expect(handoff.runId).toBe(first.handoff.runId);
+      expect(handoff.workflowId).toBe(first.handoff.workflowId);
+      expect(handoff.inputDigest).toBe(first.handoff.inputDigest);
+      expect(handoff.referenceId).not.toBe(first.handoff.referenceId);
+      const rows = await fixture.postgres.admin.query(
+        `SELECT count(*)::int AS n FROM ${fixture.table('review_workflow_handoffs')} WHERE run_id=$1`,
+        [handoff.runId],
+      );
+      expect(rows.rows[0]?.['n']).toBe(1);
+    });
+
+    it('does not read foreign tenant payload or accept an unconfirmed queue send', async () => {
+      const a = await fixture.seed(),
+        b = await fixture.seed({ queued: false });
+      await expect(a.store.resolve(b.referenceId)).resolves.toEqual({
+        kind: 'unavailable',
+        reason: 'unsupported_tenant',
+      });
+      await expect(b.store.resolve(b.referenceId)).resolves.toEqual({
+        kind: 'unavailable',
+        reason: 'not_queued',
+      });
+    });
+
+    it('rechecks repository authority after admission and before every transition', async () => {
+      const seeded = await prepared();
+      await fixture.postgres.admin.query(
+        `UPDATE ${fixture.table('installations')} SET suspended_at=now() WHERE id=$1`,
+        [seeded.binding.installationId],
+      );
+      await expect(seeded.store.markAttempted(seeded.handoff)).rejects.toMatchObject({
+        reason: 'not_ready',
+      });
+      await expect(seeded.store.find(seeded.referenceId)).resolves.toBeUndefined();
+      await expect(seeded.store.findForCancellation(seeded.referenceId)).resolves.toEqual(
+        seeded.handoff,
+      );
+      await expect(seeded.store.cancelBeforeStart(seeded.handoff)).resolves.toMatchObject({
+        state: 'cancelled',
+      });
+    });
+
+    it('preserves a fixed conflict reason through actual checked-factory error redaction', async () => {
+      const seeded = await prepared();
+      const resolved = await seeded.store.resolve(seeded.referenceId);
+      if (resolved.kind !== 'ready') throw new Error('Expected verified fixture delivery');
+      await expect(
+        seeded.store.prepare(resolved.delivery, seeded.admission, {
+          ...topology,
+          namespace: 'different',
+        }),
+      ).rejects.toMatchObject({ reason: 'conflict' });
+    });
+
+    it('does not report a prepared handoff when actual COMMIT returns ROLLBACK', async () => {
+      const seeded = await fixture.seed();
+      const rollback: TenantDatabase = {
+        transaction: (tenantId, operation, signal) =>
+          fixture.database.transaction(
+            tenantId,
+            async (queries) => {
+              const value = await operation(queries);
+              try {
+                await queries.query('SELECT 1/0');
+              } catch {
+                /* Leave the real transaction aborted. */
+              }
+              return value;
+            },
+            signal,
+          ),
+        close: async () => {},
+      };
+      const store = openWorkflowHandoffStore(rollback, fixture.routing, {
+        tenantId: seeded.binding.tenantId,
+      });
+      const resolved = await seeded.store.resolve(seeded.referenceId);
+      if (resolved.kind !== 'ready') throw new Error('Expected verified fixture delivery');
+      await expect(
+        store.prepare(resolved.delivery, seeded.admission, topology),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      await expect(seeded.store.find(seeded.referenceId)).resolves.toBeUndefined();
+    });
+
+    it('serializes never-started cancellation against a competing first attempt', async () => {
+      const seeded = await prepared();
+      const result = await Promise.allSettled([
+        seeded.store.markAttempted(seeded.handoff),
+        seeded.store.cancelBeforeStart(seeded.handoff),
+      ]);
+      expect(result.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const actual = await seeded.store.find(seeded.referenceId);
+      expect(['starting', 'cancelled']).toContain(actual?.state);
+      if (actual?.state === 'cancelled')
+        await expect(seeded.store.markAttempted(actual)).rejects.toMatchObject({
+          reason: 'conflict',
+        });
+      else
+        await expect(
+          fixture.database.transaction(seeded.binding.tenantId, (q) =>
+            cancelWorkflowHandoffBeforeStart(q, seeded.handoff),
+          ),
+        ).resolves.toBe(false);
+    });
+
+    it('makes canonical identity, receipt links and cancelled starts immutable in SQL', async () => {
+      const seeded = await prepared();
+      const cancelled = await seeded.store.cancelBeforeStart(seeded.handoff);
+      await expect(
+        fixture.database.transaction(seeded.binding.tenantId, (q) =>
+          q.query(
+            "UPDATE review_workflow_handoffs SET state='prepared',cancelled_at=NULL WHERE run_id=$1",
+            [cancelled.runId],
+          ),
+        ),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      await expect(
+        fixture.database.transaction(seeded.binding.tenantId, (q) =>
+          q.query("UPDATE review_workflow_handoffs SET namespace='retargeted' WHERE run_id=$1", [
+            cancelled.runId,
+          ]),
+        ),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      await expect(
+        fixture.database.transaction(seeded.binding.tenantId, (q) =>
+          q.query('DELETE FROM webhook_workflow_receipts WHERE reference_id=$1', [
+            seeded.referenceId,
+          ]),
+        ),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+    });
+
+    it('rejects table and column metadata access on the ordinary tenant credential', async () => {
+      const seeded = await fixture.seed();
+      for (const grant of ['SELECT', 'SELECT (routing_tenant)']) {
+        await fixture.postgres.admin.query(
+          `GRANT ${grant} ON ${fixture.table('webhook_consumer_routes')} TO snapshot_admission_service`,
+        );
+        try {
+          await expect(
+            fixture.database.transaction(seeded.binding.tenantId, (q) => q.query('SELECT 1')),
+          ).rejects.toMatchObject({ reason: 'unsafe_role' });
+        } finally {
+          await fixture.postgres.admin.query(
+            `REVOKE ${grant} ON ${fixture.table('webhook_consumer_routes')} FROM snapshot_admission_service`,
+          );
+        }
+      }
+    });
+
+    it('rejects metadata credentials with extra tenant-column grants or tenant-write capability', async () => {
+      const seeded = await fixture.seed();
+      await fixture.postgres.admin.query(
+        `GRANT SELECT(payload) ON ${fixture.table('webhook_deliveries')} TO workflow_consumer_route`,
+      );
+      try {
+        await expect(fixture.routing.resolve(seeded.referenceId)).rejects.toThrow(
+          'Workflow consumer routing unavailable',
+        );
+      } finally {
+        await fixture.postgres.admin.query(
+          `REVOKE SELECT(payload) ON ${fixture.table('webhook_deliveries')} FROM workflow_consumer_route`,
+        );
+      }
+      const owner = openWorkflowConsumerRouting({
+        connectionString: fixture.serviceConnectionString,
+        schema: fixture.schema,
+      });
+      try {
+        await expect(owner.resolve(seeded.referenceId)).rejects.toThrow(
+          'Workflow consumer routing unavailable',
+        );
+      } finally {
+        await owner.close();
+      }
+    });
+
+    it('refuses a destructive downgrade and preserves FORCE RLS after transaction rollback', async () => {
+      await prepared();
+      const sql = await readFile(
+        new URL('../migrations/0030_workflow_handoff.down.sql', import.meta.url),
+        'utf8',
+      );
+      const client = await fixture.postgres.admin.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL search_path="${fixture.schema}",pg_catalog`);
+        await expect(client.query(sql)).rejects.toMatchObject({ code: '23514' });
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+      const checked = await fixture.postgres.admin.query(
+        `SELECT bool_and(c.relforcerowsecurity) AS forced FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname IN ('review_workflow_handoffs','webhook_workflow_receipts')`,
+        [fixture.schema],
+      );
+      expect(checked.rows[0]?.['forced']).toBe(true);
+    });
+  },
+);
