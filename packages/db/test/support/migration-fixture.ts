@@ -130,7 +130,9 @@ export async function withMigrationFixture<T>(
           throw new MigrationError('disposable migration role state changed');
       } catch (error) {
         if (actionFailed)
-          throw new AggregateError([actionError, error], 'migration and isolation checks failed');
+          throw new AggregateError([actionError, error], 'migration and isolation checks failed', {
+            cause: error,
+          });
         throw error;
       }
       if (actionFailed) throw actionError;
