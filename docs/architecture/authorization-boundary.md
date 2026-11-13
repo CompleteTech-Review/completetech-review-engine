@@ -102,7 +102,9 @@ The committed HTTP integration starts its own database fixture and loopback HTTP
 listener, sends actual requests through an owned keep-alive client, and proves
 durable audit-before-effect with a synthetic principal. It closes the client
 sockets, listener and database fixture on exit. Database cancellation is tested
-separately; this HTTP fixture does not claim client-disconnect cancellation. The
+separately. The HTTP fixture disconnects a client while identity resolution is
+held, then permits the real audit commit and verifies that the protected handler
+never runs. It does not claim that client disconnect cancels the audit write. The
 dedicated database CI job runs this integration explicitly; ordinary no-service
 unit runs report its skip. Local test doubles prove hook control flow only; they
 do not prove a live authenticated user or production database deployment.

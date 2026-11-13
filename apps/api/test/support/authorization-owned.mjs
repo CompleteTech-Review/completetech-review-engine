@@ -9,18 +9,50 @@ import { startAuthorizationFixture } from '../../../../packages/db/test/support/
 const fixture = await startAuthorizationFixture();
 const store = fixture.store();
 let effectCount = 0;
+let handlerInvocations = 0;
+let releaseDisconnected;
+const disconnectGate = new Promise((resolve) => {
+  releaseDisconnected = resolve;
+});
+let markDisconnectPending;
+const disconnectPending = new Promise((resolve) => {
+  markDisconnectPending = resolve;
+});
+const withinDeadline = async (promise) => {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Disconnected HTTP fixture timeout')), 10_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
 const app = buildApp({
   config: parseConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent' }),
   authorization: {
     audit: store,
-    resolve: async (request) =>
-      request.headers['x-test-principal'] === 'verified'
+    resolve: async (request, signal) => {
+      const disconnected = request.headers['x-test-disconnect'] === 'yes';
+      if (disconnected) {
+        const closed = new Promise((resolve) => request.raw.socket.once('close', resolve));
+        const finished = new Promise((resolve) =>
+          signal.addEventListener('abort', resolve, { once: true }),
+        );
+        markDisconnectPending({ closed, finished });
+        await disconnectGate;
+      }
+      return request.headers['x-test-principal'] === 'verified'
         ? {
             tenantId: fixture.tenantA,
-            actor: { type: 'user', id: 'verified:42' },
+            actor: { type: 'user', id: disconnected ? 'verified:disconnected' : 'verified:42' },
             actions: request.headers['x-test-grant'] === 'yes' ? ['review'] : [],
           }
-        : null,
+        : null;
+    },
   },
 });
 app.post(
@@ -35,6 +67,7 @@ app.post(
     },
   },
   async () => {
+    handlerInvocations++;
     // The durable tenant record is observed before any effect, using fixture-only administration.
     const result = await fixture.admin.query(
       `SELECT count(*)::int AS n FROM "${fixture.schema}".audit_events WHERE action='authorization.review.allow'`,
@@ -93,6 +126,39 @@ try {
     ).rows[0].n,
     1,
   );
+  // Disconnect a real client while identity resolution is held. Wait for the server's
+  // socket close before allowing the real audit commit, then observe hook completion.
+  const disconnected = request(`${address}/test-protected/${fixture.tenantA}`, {
+    method: 'POST',
+    agent,
+    headers: {
+      'x-test-principal': 'verified',
+      'x-test-grant': 'yes',
+      'x-test-disconnect': 'yes',
+    },
+  });
+  const clientClosed = new Promise((resolve) => disconnected.once('error', resolve));
+  disconnected.end();
+  const pending = await withinDeadline(disconnectPending);
+  disconnected.destroy(new Error('Owned test client disconnect'));
+  await withinDeadline(Promise.all([pending.closed, clientClosed]));
+  releaseDisconnected();
+  await withinDeadline(pending.finished);
+  assert.equal(handlerInvocations, 1);
+  assert.equal(effectCount, 1);
+  assert.equal(
+    (
+      await fixture.admin.query(
+        `SELECT count(*)::int AS n FROM "${fixture.schema}".audit_events WHERE actor_id='verified:disconnected' AND action='authorization.review.allow'`,
+      )
+    ).rows[0].n,
+    1,
+  );
+  assert.equal(
+    (await fixture.admin.query(`SELECT count(*)::int AS n FROM "${fixture.schema}".audit_events`))
+      .rows[0].n,
+    5,
+  );
   await store.close();
   assert.equal(
     (await send(fixture.tenantA, { 'x-test-principal': 'verified', 'x-test-grant': 'yes' }))
@@ -101,9 +167,10 @@ try {
   );
   assert.equal(effectCount, 1);
   process.stdout.write(
-    'owned PostgreSQL authorization HTTP integration passed: 1 effect, 4 tenant decisions, 1 unresolved denial\n',
+    'owned PostgreSQL authorization HTTP integration passed: 1 effect, 5 tenant decisions, 1 unresolved denial\n',
   );
 } finally {
+  releaseDisconnected();
   // This fixture owns both ends of the loopback connection, including idle keep-alive sockets.
   agent.destroy();
   try {

@@ -13,7 +13,7 @@ describe.skipIf(!enabled)('authorization with separate real database roles over 
       maxBuffer: 32_768,
       env: { ...process.env, NODE_ENV: 'test' },
     });
-    expect(result.stdout).toContain('1 effect, 4 tenant decisions, 1 unresolved denial');
+    expect(result.stdout).toContain('1 effect, 5 tenant decisions, 1 unresolved denial');
     expect(result.stderr).toBe('');
   }, 50_000);
 });
