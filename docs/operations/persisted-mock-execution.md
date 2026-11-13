@@ -97,7 +97,9 @@ parsed as data; arbitrary repository code and commands are never executed. This 
 resource control for this fixed offline program, not a production sandbox.
 
 On stage timeout or cancellation the supervisor terminates and awaits its exact
-worker before releasing a result. Failure, timeout and cancellation carry an
+worker before releasing a result. The executor also retains and drains that stage
+when the database factory rejects first, including cancellation and generic database
+failure; releasing the database race does not release worker ownership. Failure, timeout and cancellation carry an
 incomplete decision, never a passing result. A required-work failure is not relaxed
 by fail-open mapping. Successful evaluation that finds a blocker remains completed
 execution with a blocking decision.

@@ -4,7 +4,7 @@ import {
   type ReviewExecutionReceipt,
   type TenantDatabase,
 } from '@ctr/db';
-import { executeMockStage } from './mock-stage.js';
+import { executeMockStage, type MockStageResult } from './mock-stage.js';
 import type { PreparedReview, ReviewWorkflowResult } from './types.js';
 import { reviewIdentity } from './activities.js';
 
@@ -96,55 +96,75 @@ export function createMockReviewExecutor(
       ) {
         throw new Error('Mock review trusted run binding rejected');
       }
-      const receipt: ReviewExecutionReceipt = await store.run(
-        {
-          tenantId,
-          runId: persisted.runId,
-          expectedHeadSha: headSha,
-          expectedRepository: persisted.repository,
-          expectedPullRequestNumber: persisted.pullRequestNumber,
-          configuration: execution,
-          ...(signal ? { signal } : {}),
-        },
-        async (snapshot) => {
-          if (
-            snapshot.repository !== persisted.repository ||
-            snapshot.pullRequestNumber !== persisted.pullRequestNumber
-          ) {
-            throw new Error('Mock review trusted run binding rejected');
-          }
-          const stage = await executeMockStage(
-            {
-              tenantId: snapshot.tenantId,
-              repository: snapshot.repository,
-              pullRequestNumber: snapshot.pullRequestNumber,
-              headSha: snapshot.headSha,
-              files: snapshot.files,
-            },
-            execution.timeoutMs,
-            signal,
-          );
-          return stage.executionStatus === 'completed'
-            ? {
-                status: 'completed',
-                decision: stage.decision,
-                result: stage.evidence.result!,
-                publication: stage.evidence.publication!,
-              }
-            : {
-                status: stage.executionStatus,
-                decision: 'incomplete',
-                result: null,
-                publication: null,
-                reason:
-                  stage.executionStatus === 'failed'
-                    ? 'execution_failed'
-                    : stage.executionStatus === 'cancelled'
-                      ? 'execution_cancelled'
-                      : 'execution_timed_out',
-              };
-        },
-      );
+      const stopping = new AbortController();
+      const executionSignal = signal ? AbortSignal.any([signal, stopping.signal]) : stopping.signal;
+      let ownedStage: Promise<MockStageResult> | undefined;
+      let receipt: ReviewExecutionReceipt;
+      try {
+        receipt = await store.run(
+          {
+            tenantId,
+            runId: persisted.runId,
+            expectedHeadSha: headSha,
+            expectedRepository: persisted.repository,
+            expectedPullRequestNumber: persisted.pullRequestNumber,
+            configuration: execution,
+            signal: executionSignal,
+          },
+          async (snapshot) => {
+            if (
+              snapshot.repository !== persisted.repository ||
+              snapshot.pullRequestNumber !== persisted.pullRequestNumber
+            ) {
+              throw new Error('Mock review trusted run binding rejected');
+            }
+            ownedStage = executeMockStage(
+              {
+                tenantId: snapshot.tenantId,
+                repository: snapshot.repository,
+                pullRequestNumber: snapshot.pullRequestNumber,
+                headSha: snapshot.headSha,
+                files: snapshot.files,
+              },
+              execution.timeoutMs,
+              executionSignal,
+            );
+            const stage = await ownedStage;
+            return stage.executionStatus === 'completed'
+              ? {
+                  status: 'completed',
+                  decision: stage.decision,
+                  result: stage.evidence.result!,
+                  publication: stage.evidence.publication!,
+                }
+              : {
+                  status: stage.executionStatus,
+                  decision: 'incomplete',
+                  result: null,
+                  publication: null,
+                  reason:
+                    stage.executionStatus === 'failed'
+                      ? 'execution_failed'
+                      : stage.executionStatus === 'cancelled'
+                        ? 'execution_cancelled'
+                        : 'execution_timed_out',
+                };
+          },
+        );
+      } catch (error) {
+        // The checked database intentionally rejects cancellation before its callback
+        // settles. Retain and drain our own worker rather than changing that boundary.
+        stopping.abort();
+        try {
+          await ownedStage;
+        } catch {
+          /* Preserve the sanitized persistence error. */
+        }
+        throw error;
+      } finally {
+        // A late callback after an outer database failure cannot start new work.
+        stopping.abort();
+      }
       const status = receipt.outcome.status;
       return {
         reviewId,
