@@ -577,7 +577,29 @@ try {
   for (const file of files) assert.ok(!cli.stdout.includes(file.content.trim()));
   assert.ok(!cli.stdout.includes(fixture.serviceConnectionString));
   assert.ok(!cli.stdout.includes('Bearer '));
+  for (const credential of tokens.keys())
+    assert.ok(!(cli.stdout + cli.stderr).includes(credential));
   const cliResult = JSON.parse(cli.stdout);
+  assert.deepEqual(Object.keys(cliResult).sort(), ['admission', 'execution']);
+  assert.deepEqual(Object.keys(cliResult.admission).sort(), [
+    'contentHash',
+    'headSha',
+    'pullNumber',
+    'replayed',
+    'repository',
+    'runId',
+    'snapshotId',
+    'tenantId',
+  ]);
+  assert.deepEqual(Object.keys(cliResult.execution).sort(), [
+    'decision',
+    'evidenceDigest',
+    'headSha',
+    'persistedRunId',
+    'replayed',
+    'reviewId',
+    'status',
+  ]);
   assert.equal(cliResult.admission.runId, first.admission.runId);
   assert.equal(cliResult.admission.replayed, true);
   assert.equal(cliResult.execution.status, 'completed');
