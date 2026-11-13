@@ -31,18 +31,27 @@ export function verifyWebhookSignature(
   body: Buffer,
   headerValue: unknown,
 ): boolean {
+  return verifyWebhookSignatureKey(keys, body, headerValue) !== undefined;
+}
+
+/** Same all-key pass, returning only the first matching configured generation. */
+export function verifyWebhookSignatureKey(
+  keys: readonly string[],
+  body: Buffer,
+  headerValue: unknown,
+): number | undefined {
   const presented = parseSignatureHeader(headerValue);
   // A malformed header still runs every comparison, against a fixed zero digest.
   // `presented !== undefined` below stops that digest from ever counting as a match.
   const candidate = presented ?? Buffer.alloc(DIGEST_BYTES);
 
-  let matched = false;
-  for (const key of keys) {
+  let matched: number | undefined;
+  for (const [index, key] of keys.entries()) {
     const expected = createHmac('sha256', key).update(body).digest();
     const equal = timingSafeEqual(expected, candidate);
-    matched = matched || equal;
+    if (equal && matched === undefined) matched = index;
   }
-  return presented !== undefined && matched;
+  return presented === undefined ? undefined : matched;
 }
 
 /**
