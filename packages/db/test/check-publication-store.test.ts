@@ -237,6 +237,61 @@ describe.skipIf(!enabled)('terminal check dispatch with real tenant service cred
     );
     expect((await store.claim(claim))?.permitsCreate).toBe(true);
   });
+  it('honors a definite Retry-After longer than one day without truncation', async () => {
+    const { claim } = await claimed();
+    const before = (
+      await postgres.admin.query<{ before: Date }>('SELECT clock_timestamp() AS before')
+    ).rows[0]!.before;
+    await store.finish(claim, { kind: 'rate_limited', retryAfterMs: 86_401_000 });
+    const row = await postgres.admin.query<{ honored: boolean }>(
+      `SELECT next_attempt_at >= $2::timestamptz + interval '86401 seconds' AS honored FROM ${table('check_publication_dispatch')} WHERE publication_id=$1`,
+      [claim.publicationId, before.toISOString()],
+    );
+    expect(row.rows[0]?.honored).toBe(true);
+    expect(await store.claim(claim)).toBeNull();
+  });
+  it('abandons a future prepared retry without making it eligible to send again', async () => {
+    const { claim } = await claimed();
+    await store.finish(claim, { kind: 'rate_limited', retryAfterMs: 60_000 });
+    const cancelled = await store.abandon(claim);
+    expect(cancelled.phase).toBe('cancelled');
+    expect(await store.claim(claim)).toBeNull();
+    expect(
+      (
+        await postgres.admin.query(
+          `SELECT state FROM ${table('github_publications')} WHERE id=$1`,
+          [claim.publicationId],
+        )
+      ).rows[0]?.state,
+    ).toBe('failed');
+    const epoch = (
+      await postgres.admin.query<{ lease_epoch: string }>(
+        `SELECT lease_epoch FROM ${table('check_publication_dispatch')} WHERE publication_id=$1`,
+        [claim.publicationId],
+      )
+    ).rows[0]!.lease_epoch;
+    expect(BigInt(epoch)).toBe(BigInt(claim.epoch) + 1n);
+  });
+  it('does not cancel an active sender when abandon races with its lease', async () => {
+    const { claim } = await claimed();
+    expect(await store.abandon(claim)).toMatchObject({ phase: 'sending' });
+    await store.finish(claim, { kind: 'uncertain' });
+    expect((await store.abandon(claim)).phase).toBe('cancelled');
+  });
+  it('leaves published and already cancelled terminal evidence unchanged on repeated abandon', async () => {
+    const { input, claim } = await claimed();
+    await store.finish(claim, {
+      kind: 'published',
+      remoteId: 98,
+      remoteUrl: 'https://github.com/fixture/repo/runs/98',
+    });
+    const published = await store.prepare(input);
+    expect(await store.abandon(claim)).toEqual(published);
+    const other = await prepared();
+    const options = { tenantId: other.input.tenantId, publicationId: other.intent.publicationId };
+    const cancelled = await store.abandon(options);
+    expect(await store.abandon(options)).toEqual(cancelled);
+  });
   it('fails closed before a bigint fencing epoch could overflow', async () => {
     const { input, intent } = await prepared();
     await postgres.admin.query(
@@ -245,6 +300,9 @@ describe.skipIf(!enabled)('terminal check dispatch with real tenant service cred
     );
     await expect(
       store.claim({ tenantId: input.tenantId, publicationId: intent.publicationId }),
+    ).rejects.toBeDefined();
+    await expect(
+      store.abandon({ tenantId: input.tenantId, publicationId: intent.publicationId }),
     ).rejects.toBeDefined();
     expect((await store.read({ ...input, publicationId: intent.publicationId })).phase).toBe(
       'prepared',

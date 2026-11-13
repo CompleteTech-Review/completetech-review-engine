@@ -101,6 +101,7 @@ export function createCheckDispatcher(
     const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
     let claim: CheckClaim | null;
     try {
+      signal.throwIfAborted();
       const intent = await store.prepare({ ...options, signal });
       signal.throwIfAborted();
       if (intent.phase === 'published' && intent.remoteId !== null)
@@ -203,6 +204,17 @@ export function createCheckDispatcher(
       return result('published', confirmed.id);
     } catch (error) {
       if (error instanceof CheckDispatchError && error.reason === 'database') throw error;
+      if (error instanceof CheckClientError && error.reason === 'stale') {
+        await finish({ kind: 'stale' });
+        return result('stale');
+      }
+      if (
+        error instanceof CheckClientError &&
+        (error.reason === 'conflict' || (error.reason === 'rejected' && stage !== 'after'))
+      ) {
+        await finish({ kind: 'failed' });
+        return result('failed');
+      }
       if (error instanceof CheckClientError && error.reason === 'rate_limited') {
         await finish({
           kind: stage === 'after' ? 'uncertain' : 'rate_limited',

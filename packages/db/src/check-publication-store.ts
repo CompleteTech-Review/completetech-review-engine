@@ -4,6 +4,7 @@ import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const TERMINAL = new Set(['published', 'failed', 'stale', 'cancelled']);
 const LEASE_MS = 120_000;
+export const MAX_RETRY_DELAY_MS = 1_000_000_000;
 export type CheckPublicationPhase =
   'prepared' | 'sending' | 'uncertain' | 'published' | 'failed' | 'stale' | 'cancelled';
 export interface CheckPublicationBinding {
@@ -58,6 +59,7 @@ interface Row extends Record<string, unknown> {
   lease_owner: string | null;
   lease_epoch: string;
   eligible: boolean;
+  lease_active: boolean;
   lease_can_create: boolean;
 }
 interface Source extends Record<string, unknown> {
@@ -109,7 +111,8 @@ function publication(row: Row): CheckPublication {
 async function load(q: TenantQueries, publicationId: string, locked = false): Promise<Row> {
   const result = await q.query<Row>(
     `SELECT *, (next_attempt_at <= clock_timestamp() AND
-    (lease_until IS NULL OR lease_until <= clock_timestamp())) AS eligible
+    (lease_until IS NULL OR lease_until <= clock_timestamp())) AS eligible,
+    COALESCE(lease_until > clock_timestamp(),false) AS lease_active
     FROM check_publication_dispatch WHERE publication_id=$1 ${locked ? 'FOR UPDATE' : ''}`,
     [publicationId],
   );
@@ -307,6 +310,36 @@ export function createCheckPublicationStore(database: TenantDatabase) {
         options.signal,
       );
     },
+    /** Stop future dispatch without implying any accepted remote check was undone. */
+    async abandon(options: {
+      tenantId: string;
+      publicationId: string;
+      signal?: AbortSignal;
+    }): Promise<CheckPublication> {
+      identifier(options.tenantId);
+      identifier(options.publicationId);
+      return database.transaction(
+        options.tenantId,
+        async (q) => {
+          const row = await load(q, options.publicationId, true);
+          if (TERMINAL.has(row.phase) || row.lease_active) return publication(row);
+          const cancelled = await q.query<Row>(
+            `UPDATE check_publication_dispatch
+          SET phase='cancelled',lease_owner=NULL,lease_until=NULL,lease_can_create=false,
+            lease_epoch=lease_epoch+1,updated_at=clock_timestamp()
+          WHERE publication_id=$1 AND lease_epoch < 9223372036854775807 RETURNING *`,
+            [options.publicationId],
+          );
+          if (!cancelled.rows[0]) throw new CheckPublicationStoreError('lease_lost');
+          await q.query(
+            `UPDATE github_publications SET state='failed',updated_at=clock_timestamp() WHERE id=$1`,
+            [options.publicationId],
+          );
+          return publication(cancelled.rows[0]);
+        },
+        options.signal,
+      );
+    },
     async claim(options: {
       tenantId: string;
       publicationId: string;
@@ -381,7 +414,7 @@ export function createCheckPublicationStore(database: TenantDatabase) {
         result.retryAfterMs !== undefined &&
         (!Number.isSafeInteger(result.retryAfterMs) ||
           result.retryAfterMs < 1000 ||
-          result.retryAfterMs > 86_400_000)
+          result.retryAfterMs > MAX_RETRY_DELAY_MS)
       )
         throw new CheckPublicationStoreError('invalid_input');
       await database.transaction(

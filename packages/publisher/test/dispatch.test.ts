@@ -64,6 +64,7 @@ function setup(permitsCreate = true) {
     url: 'https://github.com/example/project/runs/13',
   };
   const store = {
+    abandon: vi.fn(async () => claim),
     read: vi.fn(async () => claim),
     prepare: vi.fn(async () => ({ ...claim, phase: 'prepared' as const })),
     claim: vi.fn(async (): Promise<CheckClaim | null> => claim),
@@ -225,7 +226,31 @@ describe('durable terminal check dispatcher', () => {
     await expect(x.dispatch({ ...options, signal: controller.signal })).rejects.toThrow(
       'cancelled',
     );
+    expect(x.store.prepare).not.toHaveBeenCalled();
     expect(x.client.createCheck).not.toHaveBeenCalled();
+  });
+  it.each(['stale', 'conflict', 'rejected'] as const)(
+    'records definitive %s without making a create call',
+    async (reason) => {
+      const x = setup();
+      vi.mocked(x.client.getHead).mockRejectedValue(new CheckClientError(reason));
+      expect(await x.dispatch(options)).toMatchObject({
+        state: reason === 'stale' ? 'stale' : 'failed',
+      });
+      expect(x.client.createCheck).not.toHaveBeenCalled();
+    },
+  );
+  it('records an unsupported Retry-After definite create rejection as failed, never eligible for automatic POST', async () => {
+    const x = setup();
+    vi.mocked(x.client.createCheck).mockRejectedValue(new CheckClientError('rejected'));
+    expect(await x.dispatch(options)).toMatchObject({ state: 'failed' });
+    expect(x.store.finish).toHaveBeenCalledWith(x.claim, { kind: 'failed' });
+  });
+  it('retains uncertainty if an accepted check cannot be read back due to HTTP rejection', async () => {
+    const x = setup();
+    vi.mocked(x.client.getCheck).mockRejectedValue(new CheckClientError('rejected'));
+    expect(await x.dispatch(options)).toMatchObject({ state: 'uncertain' });
+    expect(x.store.finish).toHaveBeenCalledWith(x.claim, { kind: 'uncertain' });
   });
   it('rejects extra payload fields such as annotations rather than sending unchecked content', () => {
     const x = setup();

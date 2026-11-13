@@ -13,7 +13,7 @@ server authority, never an unverified HTTP tenant claim. The command reads the
 immutable worker execution receipt from migration 0024 and the administrator-owned
 Review App repository binding from 0023. It accepts no raw review or check payload.
 Suspended installations, archived repositories, closed PRs and changed bindings
-cannot authorize a send. The legacy primary installation column is not authority.
+cannot authorize a send. The transport also verifies the live PR remains open. The legacy primary installation column is not authority.
 
 Provision a separate `NOSUPERUSER NOBYPASSRLS` login that satisfies the
 [checked tenant-session contract](../architecture/tenant-database.md). It needs
@@ -88,7 +88,7 @@ An empty listing is not proof of nonacceptance and never permits another POST.
 Re-run the same command to reconcile. If the exact app-owned check is visible, its
 readback can finish the local record without a second POST. Missing or conflicting
 evidence stays explicit and does not report success. Definite rate-limit rejection
-persists `Retry-After`; a rate limit during readback retains uncertainty. A read
+persists supported `Retry-After` delays up to 1,000,000,000 milliseconds; a rate limit during readback retains uncertainty. An explicit delay outside that bounded contract fails closed without authorizing an earlier retry. A missing header uses a 60-second fallback. A read
 failure before invoking POST can safely defer a create-eligible claim. Failed
 pagination is never treated as an empty complete listing.
 
@@ -98,13 +98,13 @@ If an operator chooses to stop reconciliation:
 ctr-publish-check abandon <tenant-uuid> <persisted-run-uuid>
 ```
 
-Abandonment records cancellation under a fresh fenced claim. It does not delete or
+Abandonment records cancellation in a fenced database transaction even while a retry is deferred. An active lease remains busy; retry abandonment after its owner finishes or its lease expires. It does not delete or
 undo an already accepted remote check, and its response says the remote may exist.
 It never authorizes a replacement POST for that run. Inspect the app-owned GitHub
 check and retained intent before making any separate follow-up decision. Do not
 delete records or reset `uncertain` to `prepared` with ad-hoc SQL.
 
-JSON output contains publication state and confirmed remote ID only. Only
+JSON output contains publication state, the exact immutable head SHA and confirmed remote ID. A previously published record is a historical confirmation for that head; replay returns it without implying that the PR still points to that commit. Only
 `state=published` exits zero; busy/deferred/uncertain/stale/failed/cancelled exits
 two, while operational errors exit one. No payloads, private keys, installation
 tokens, connection strings or raw upstream diagnostics are printed.

@@ -41,7 +41,14 @@ export interface CheckClient {
 }
 export class CheckClientError extends Error {
   constructor(
-    readonly reason: 'uncertain' | 'rate_limited' | 'rejected' | 'unavailable' | 'cancelled',
+    readonly reason:
+      | 'uncertain'
+      | 'rate_limited'
+      | 'rejected'
+      | 'unavailable'
+      | 'cancelled'
+      | 'stale'
+      | 'conflict',
     readonly retryAfterMs?: number,
   ) {
     super(`GitHub check request ${reason}`);
@@ -125,13 +132,24 @@ async function json(response: Response, signal: AbortSignal): Promise<unknown> {
 }
 function retryAfter(headers: Headers): number | undefined {
   const value = headers.get('retry-after');
-  if (value && /^\d{1,6}$/.test(value)) return Math.max(1000, Number(value) * 1000);
-  if (value && value.length <= 100) {
+  if (value === null) return undefined;
+  if (/^\d{1,6}$/.test(value)) return Math.max(1000, Number(value) * 1000);
+  if (
+    /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(
+      value,
+    )
+  ) {
     const timestamp = Date.parse(value);
-    if (Number.isFinite(timestamp) && timestamp > Date.now() && timestamp - Date.now() <= 86400000)
-      return timestamp - Date.now();
+    const delay = timestamp - Date.now();
+    if (
+      Number.isFinite(timestamp) &&
+      new Date(timestamp).toUTCString() === value &&
+      delay <= 1_000_000_000
+    )
+      return Math.max(1000, delay);
   }
-  return undefined;
+  // Never replace an unsupported wait with an earlier automatic retry.
+  throw new CheckClientError('rejected');
 }
 function remoteUrl(value: unknown, binding: CheckBinding, id: unknown): value is string {
   if (typeof value !== 'string' || value.length > 2048) return false;
@@ -297,7 +315,10 @@ export function createCheckClientInternal(
       const expected = method === 'POST' ? 201 : 200;
       if (response.status !== expected) {
         void response.body?.cancel().catch(() => {});
-        const delay = retryAfter(response.headers);
+        const delay =
+          response.status === 429 || response.status === 403
+            ? retryAfter(response.headers)
+            : undefined;
         if (response.status === 429 || (response.status === 403 && delay !== undefined))
           throw new CheckClientError('rate_limited', delay ?? 60000);
         if (response.status >= 400 && response.status < 500) throw new CheckClientError('rejected');
@@ -336,6 +357,8 @@ export function createCheckClientInternal(
           !SHA.test(head.sha)
         )
           throw new CheckClientError('unavailable');
+        if (item.state === 'closed') throw new CheckClientError('stale');
+        if (item.state !== 'open') throw new CheckClientError('unavailable');
         return head.sha;
       }),
     listChecks: (externalId, signal) => {
@@ -373,7 +396,8 @@ export function createCheckClientInternal(
               matches.push(metadata(check, binding));
           }
           seen += item.check_runs.length;
-          if (seen > expectedTotal || matches.length > 1) throw new CheckClientError('unavailable');
+          if (seen > expectedTotal) throw new CheckClientError('unavailable');
+          if (matches.length > 1) throw new CheckClientError('conflict');
           if (seen === expectedTotal) return matches;
           if (item.check_runs.length < 100) throw new CheckClientError('unavailable');
         }

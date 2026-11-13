@@ -120,11 +120,21 @@ describe('fixed check publisher transport', () => {
   });
   it('reads head only from matching repository/PR metadata', async () => {
     const { client } = setup(async () =>
-      reply({ number: 10, head: { sha: 'b'.repeat(40) }, base: { repo: { id: 9 } } }),
+      reply({
+        number: 10,
+        state: 'open',
+        head: { sha: 'b'.repeat(40) },
+        base: { repo: { id: 9 } },
+      }),
     );
     expect(await client.getHead()).toBe('b'.repeat(40));
     const invalid = setup(async () =>
-      reply({ number: 10, head: { sha: binding.headSha }, base: { repo: { id: 999 } } }),
+      reply({
+        number: 10,
+        state: 'open',
+        head: { sha: binding.headSha },
+        base: { repo: { id: 999 } },
+      }),
     );
     await expect(invalid.client.getHead()).rejects.toMatchObject({ reason: 'unavailable' });
   });
@@ -145,13 +155,6 @@ describe('fixed check publisher transport', () => {
   });
   it.each([
     { total_count: 101, check_runs: [check()] },
-    {
-      total_count: 2,
-      check_runs: [
-        check(),
-        check({ id: 12, html_url: 'https://github.com/example/project/runs/12' }),
-      ],
-    },
     { total_count: 2, check_runs: [check(), check()] },
     { total_count: 1, check_runs: [check({ app: { id: 7 }, head_sha: 'b'.repeat(40) })] },
   ])(
@@ -163,6 +166,34 @@ describe('fixed check publisher transport', () => {
       });
     },
   );
+  it('reports duplicate app-owned markers as conflict while leaving other apps alone', async () => {
+    const owned = setup(async () =>
+      reply({
+        total_count: 2,
+        check_runs: [
+          check(),
+          check({ id: 12, html_url: 'https://github.com/example/project/runs/12' }),
+        ],
+      }),
+    );
+    await expect(owned.client.listChecks(payload.external_id)).rejects.toMatchObject({
+      reason: 'conflict',
+    });
+    const foreign = setup(async () =>
+      reply({ total_count: 2, check_runs: [check(), check({ id: 12, app: { id: 99 } })] }),
+    );
+    await expect(foreign.client.listChecks(payload.external_id)).resolves.toHaveLength(1);
+  });
+  it('rejects a closed PR even if its head did not change, and rejects malformed state', async () => {
+    for (const state of ['closed', undefined, 'invalid']) {
+      const { client } = setup(async () =>
+        reply({ number: 10, state, head: { sha: binding.headSha }, base: { repo: { id: 9 } } }),
+      );
+      await expect(client.getHead()).rejects.toMatchObject({
+        reason: state === 'closed' ? 'stale' : 'unavailable',
+      });
+    }
+  });
   it('does not follow a malicious next URL or silently ignore an exhausted bound', async () => {
     const entries = Array.from({ length: 100 }, (_, index) =>
       check({ id: index + 100, external_id: 'other' }),
@@ -208,6 +239,51 @@ describe('fixed check publisher transport', () => {
       expect(transport).toHaveBeenCalledTimes(3);
     },
   );
+  it('preserves a large supported Retry-After instead of reducing it to a minute', async () => {
+    const { client } = setup(
+      async () => new Response('', { status: 429, headers: { 'retry-after': '86401' } }),
+    );
+    await expect(client.createCheck(payload)).rejects.toMatchObject({
+      reason: 'rate_limited',
+      retryAfterMs: 86401000,
+    });
+  });
+  it('rounds subsecond HTTP date waits up to the minimum supported delay', async () => {
+    const timestamp = Date.parse('Fri, 13 Nov 2026 12:00:00 GMT');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(timestamp - 500);
+    try {
+      const { client } = setup(
+        async () =>
+          new Response('', {
+            status: 429,
+            headers: { 'retry-after': 'Fri, 13 Nov 2026 12:00:00 GMT' },
+          }),
+      );
+      await expect(client.createCheck(payload)).rejects.toMatchObject({
+        reason: 'rate_limited',
+        retryAfterMs: 1000,
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+  it.each(['1000000', 'garbage', 'Fri, 13 Nov 2099 12:00:00 GMT', '0'.repeat(101), ''])(
+    'does not replace unsupported Retry-After with an early retry (%j)',
+    async (header) => {
+      for (const status of [403, 429]) {
+        const { client } = setup(
+          async () => new Response('', { status, headers: { 'retry-after': header } }),
+        );
+        await expect(client.createCheck(payload)).rejects.toMatchObject({ reason: 'rejected' });
+      }
+    },
+  );
+  it('keeps a 5xx ambiguous even if it contains an unsupported Retry-After header', async () => {
+    const { client } = setup(
+      async () => new Response('', { status: 503, headers: { 'retry-after': 'unsupported' } }),
+    );
+    await expect(client.createCheck(payload)).rejects.toMatchObject({ reason: 'uncertain' });
+  });
   it.each([400, 401, 403, 404, 422])(
     'reports a definite rejection without a retry (%s)',
     async (status) => {

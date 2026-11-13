@@ -66,23 +66,23 @@ export async function runPublisherCli(
       if (result.state !== 'published') process.exitCode = 2;
     } else {
       const intent = await store.prepare(options);
-      if (intent.phase === 'published') {
-        process.stdout.write(
-          `${JSON.stringify({ publicationId: intent.publicationId, state: 'published', remoteId: intent.remoteId })}\n`,
-        );
-      } else {
-        const claim = await store.claim({
-          tenantId,
-          publicationId: intent.publicationId,
-          signal: controller.signal,
-        });
-        if (claim) await store.finish(claim, { kind: 'cancelled' }, controller.signal);
-        controller.signal.throwIfAborted();
-        process.stdout.write(
-          `${JSON.stringify({ publicationId: intent.publicationId, state: claim ? 'cancelled' : intent.phase, remoteMayExist: true })}\n`,
-        );
-        process.exitCode = 2;
-      }
+      const abandoned = await store.abandon({
+        tenantId,
+        publicationId: intent.publicationId,
+        signal: controller.signal,
+      });
+      controller.signal.throwIfAborted();
+      process.stdout.write(
+        `${JSON.stringify({
+          publicationId: abandoned.publicationId,
+          headSha: abandoned.binding.headSha,
+          state: ['sending', 'uncertain'].includes(abandoned.phase) ? 'busy' : abandoned.phase,
+          ...(abandoned.phase === 'published'
+            ? { remoteId: abandoned.remoteId }
+            : { remoteMayExist: true }),
+        })}\n`,
+      );
+      if (abandoned.phase !== 'published') process.exitCode = 2;
     }
   } finally {
     await database.close();
