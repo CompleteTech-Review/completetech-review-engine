@@ -190,8 +190,9 @@ class AnthropicStream implements WireStream {
         if (delta['stop_reason'] !== null) {
           const terminal = reason(delta['stop_reason']);
           // A refusal can arrive before any content block. Successful answers
-          // must still contain content; reason() throws for an upfront refusal.
-          if (!this.nextBlock) invalid();
+          // must contain actual text, not merely an opened empty block;
+          // reason() throws first to preserve upfront refusal classification.
+          if (!this.text.length) invalid();
           if (this.finishReason !== undefined && terminal !== this.finishReason) invalid();
           this.finishReason = terminal;
           this.phase = 'final';

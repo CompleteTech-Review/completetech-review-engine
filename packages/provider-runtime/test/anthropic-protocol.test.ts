@@ -461,6 +461,30 @@ describe('Anthropic stream lifecycle', () => {
     ).toThrowError(expect.objectContaining({ kind: 'content_filtered' }));
   });
 
+  it.each(['end_turn', 'stop_sequence', 'max_tokens'])(
+    'rejects %s completion after only empty text blocks',
+    (stopReason) => {
+      const stream = started();
+      for (const index of [0, 1]) {
+        event(stream, 'content_block_start', {
+          index,
+          content_block: { type: 'text', text: '' },
+        });
+        event(stream, 'content_block_delta', {
+          index,
+          delta: { type: 'text_delta', text: '' },
+        });
+        event(stream, 'content_block_stop', { index });
+      }
+      expectInvalid(() =>
+        event(stream, 'message_delta', {
+          delta: { stop_reason: stopReason },
+          usage: { output_tokens: 1 },
+        }),
+      );
+    },
+  );
+
   it('still rejects a successful stream stop with no content', () => {
     expectInvalid(() =>
       event(started(), 'message_delta', {

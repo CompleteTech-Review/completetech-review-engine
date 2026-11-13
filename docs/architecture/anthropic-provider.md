@@ -102,7 +102,8 @@ The current bounded profile accepts only text content, supported terminal reason
 and safe integer token counts. Tool use, thinking blocks, refusals and unexpected
 semantic variants are not treated as successful text.
 An upfront streaming refusal with no content blocks is `content_filtered`, just
-like a refusal after text. An empty successful streaming response remains invalid.
+like a refusal after text. An empty successful streaming response remains invalid,
+including streams that open one or more text blocks but return no text.
 
 A stream emits text deltas, then one completion only after a valid terminal
 message, `message_stop` and clean HTTP EOF. Truncation, an error event, invalid

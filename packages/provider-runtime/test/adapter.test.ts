@@ -713,6 +713,39 @@ describe('native SSE lifecycle', () => {
     expect(server.requests).toHaveLength(1);
   });
 
+  it.each([false, true])(
+    'rejects an empty text block over HTTP without completion (empty delta: %s)',
+    async (includeDelta) => {
+      const server = await fixture((_request, response) => {
+        response.writeHead(200, { 'content-type': 'text/event-stream' });
+        response.end(
+          sse('message_start', {
+            message: message('', {
+              content: [],
+              stop_reason: null,
+              usage: { input_tokens: 2, output_tokens: 0 },
+            }),
+          }) +
+            sse('content_block_start', {
+              index: 0,
+              content_block: { type: 'text', text: '' },
+            }) +
+            (includeDelta
+              ? sse('content_block_delta', {
+                  index: 0,
+                  delta: { type: 'text_delta', text: '' },
+                })
+              : '') +
+            streamSuffix(),
+        );
+      });
+      const result = await collected(adapter().stream(PLAIN));
+      expect(result.events).toEqual([]);
+      expect(result.error).toMatchObject({ kind: 'output_invalid', retryable: false });
+      expect(server.requests).toHaveLength(1);
+    },
+  );
+
   it('emits completed only after the explicit message_stop and valid usage', async () => {
     const gate = deferred<void>();
     const server = await fixture((_request, response) => {
