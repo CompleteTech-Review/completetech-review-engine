@@ -10,7 +10,8 @@ import {
 import type { TenantDatabase } from '../src/tenant-database.js';
 import { startReviewExecutionFixture } from './support/review-execution-fixture.js';
 
-const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
+const enabled =
+  process.env['DB_TESTS_REQUIRED'] === '1' || process.env['CTR_FIXTURE_TESTS'] === '1';
 const configuration: MockExecutionConfiguration = {
   mode: 'mock',
   model: 'ctr-mock/heuristic-v1',
