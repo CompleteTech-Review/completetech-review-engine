@@ -121,6 +121,12 @@ importers:
       '@ctr/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ctr/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@ctr/review':
+        specifier: workspace:*
+        version: link:../../packages/review
       '@temporalio/activity':
         specifier: ^1.25.0
         version: 1.25.0(long@5.3.2)(protobufjs@8.8.1)
