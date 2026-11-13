@@ -20,13 +20,24 @@ describe('review activities', () => {
     expect(reviewIdentity(input)).not.toBe(reviewIdentity({ ...input, headSha: 'c'.repeat(40) }));
   });
 
-  it('completes a prepared review', async () => {
+  it('reports an unexecuted review as incomplete', async () => {
     const prepared = await prepareReview(input);
     expect(prepared.reviewId).toBe(reviewIdentity(input));
     expect(await completeReview(prepared)).toEqual({
       reviewId: prepared.reviewId,
       headSha: input.headSha,
-      status: 'completed',
+      status: 'incomplete',
+      reason: 'review_execution_not_configured',
+    });
+  });
+
+  it('does not treat an agent count as evidence of execution', async () => {
+    const prepared = await prepareReview(input);
+    expect(await completeReview({ ...prepared, agentCount: 3 })).toEqual({
+      reviewId: prepared.reviewId,
+      headSha: input.headSha,
+      status: 'incomplete',
+      reason: 'review_execution_not_configured',
     });
   });
 });

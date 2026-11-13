@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mapWorkflowStateToCheck } from '../src/index.js';
 
+const FAILURE_MODES = ['fail_closed', 'fail_open', 'fail_closed_for_mandatory'] as const;
+
 describe('workflow state mapping', () => {
   it('maps every state under fail_closed', () => {
     const cases = [
@@ -31,9 +33,13 @@ describe('workflow state mapping', () => {
     expect(result.blocking).toBe(true);
   });
 
-  it('allows incomplete and failed under fail_open but not a real finding', () => {
+  it('allows optional incomplete and failed work under fail_open but not a real finding', () => {
     expect(
-      mapWorkflowStateToCheck({ state: 'incomplete', failureMode: 'fail_open' }),
+      mapWorkflowStateToCheck({
+        state: 'incomplete',
+        failureMode: 'fail_open',
+        mandatoryAgentAffected: false,
+      }),
     ).toMatchObject({
       effectiveFailureMode: 'fail_open',
       checkConclusion: 'success',
@@ -41,7 +47,13 @@ describe('workflow state mapping', () => {
       blocking: false,
       requiresHuman: true,
     });
-    expect(mapWorkflowStateToCheck({ state: 'failed', failureMode: 'fail_open' })).toMatchObject({
+    expect(
+      mapWorkflowStateToCheck({
+        state: 'failed',
+        failureMode: 'fail_open',
+        mandatoryAgentAffected: false,
+      }),
+    ).toMatchObject({
       checkConclusion: 'success',
       blocking: false,
       requiresHuman: false,
@@ -53,6 +65,81 @@ describe('workflow state mapping', () => {
       reviewEvent: 'REQUEST_CHANGES',
       blocking: true,
     });
+  });
+
+  it('never passes required incomplete or failed work under fail_open', () => {
+    for (const state of ['incomplete', 'failed'] as const) {
+      const explicit = mapWorkflowStateToCheck({
+        state,
+        failureMode: 'fail_open',
+        mandatoryAgentAffected: true,
+      });
+      expect(explicit).toMatchObject({
+        requestedFailureMode: 'fail_open',
+        effectiveFailureMode: 'fail_closed',
+        checkConclusion: state === 'failed' ? 'failure' : 'action_required',
+        blocking: true,
+      });
+      expect(['success', 'neutral']).not.toContain(explicit.checkConclusion);
+
+      // An omitted mandatory flag defaults to affected, so it cannot fail open either.
+      const defaulted = mapWorkflowStateToCheck({ state, failureMode: 'fail_open' });
+      expect(defaulted).toMatchObject({
+        requestedFailureMode: 'fail_open',
+        effectiveFailureMode: 'fail_closed',
+        checkConclusion: explicit.checkConclusion,
+        blocking: true,
+      });
+    }
+  });
+
+  it('keeps required incomplete or failed work non-passing across the full matrix', () => {
+    for (const state of ['incomplete', 'failed'] as const) {
+      for (const failureMode of FAILURE_MODES) {
+        for (const blockingFindingPresent of [false, true]) {
+          const result = mapWorkflowStateToCheck({
+            state,
+            failureMode,
+            mandatoryAgentAffected: true,
+            blockingFindingPresent,
+          });
+          expect(result).toMatchObject({
+            requestedFailureMode: failureMode,
+            effectiveFailureMode: 'fail_closed',
+            checkConclusion: state === 'failed' ? 'failure' : 'action_required',
+            reviewEvent: 'COMMENT',
+            blocking: true,
+          });
+        }
+      }
+    }
+  });
+
+  it('keeps optional incomplete or failed work on its existing failure-mode path', () => {
+    for (const state of ['incomplete', 'failed'] as const) {
+      for (const failureMode of FAILURE_MODES) {
+        for (const blockingFindingPresent of [false, true]) {
+          const result = mapWorkflowStateToCheck({
+            state,
+            failureMode,
+            mandatoryAgentAffected: false,
+            blockingFindingPresent,
+          });
+          // fail_closed stays closed; the other two modes relax optional work only.
+          const relaxed = failureMode !== 'fail_closed' && !blockingFindingPresent;
+          expect(result).toMatchObject({
+            requestedFailureMode: failureMode,
+            effectiveFailureMode: failureMode === 'fail_closed' ? 'fail_closed' : 'fail_open',
+            checkConclusion: relaxed
+              ? 'success'
+              : state === 'failed'
+                ? 'failure'
+                : 'action_required',
+            blocking: !relaxed,
+          });
+        }
+      }
+    }
   });
 
   it('blocks only mandatory-affected incomplete/failed work in fail_closed_for_mandatory', () => {
@@ -120,18 +207,20 @@ describe('workflow state mapping', () => {
 
   it('does not fail-open a real blocking finding in an incomplete or failed run', () => {
     for (const state of ['incomplete', 'failed'] as const) {
-      expect(
-        mapWorkflowStateToCheck({
-          state,
-          failureMode: 'fail_open',
-          blockingFindingPresent: true,
-        }),
-      ).toMatchObject({
-        effectiveFailureMode: 'fail_open',
-        checkConclusion: state === 'failed' ? 'failure' : 'action_required',
-        reviewEvent: 'COMMENT',
-        blocking: true,
-      });
+      for (const mandatoryAgentAffected of [false, true]) {
+        expect(
+          mapWorkflowStateToCheck({
+            state,
+            failureMode: 'fail_open',
+            mandatoryAgentAffected,
+            blockingFindingPresent: true,
+          }),
+        ).toMatchObject({
+          checkConclusion: state === 'failed' ? 'failure' : 'action_required',
+          reviewEvent: 'COMMENT',
+          blocking: true,
+        });
+      }
     }
   });
 
