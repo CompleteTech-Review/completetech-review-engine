@@ -50,16 +50,17 @@ function childDiagnostics(result) {
     .map(([, value]) => value)
     .sort((left, right) => right.length - left.length);
   function excerpt(value) {
-    let text = value === undefined ? '' : String(value);
+    // Normalize before matching: removing escapes later can reveal a previously hidden secret.
+    let text = (value === undefined ? '' : String(value))
+      .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
+      .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
     for (const secret of sensitiveValues) text = text.split(secret).join('[redacted]');
     text = text
       .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, '[redacted-url]')
       .replace(
         /((?:secret|token|password|credential|authorization|private[_-]?key)\s*[=:]\s*)[^\s,;]+/gi,
         '$1[redacted]',
-      )
-      .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
-      .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
+      );
     return text.length > 2000 ? `${text.slice(0, 2000)}\n[truncated]` : text;
   }
   return [
@@ -91,6 +92,24 @@ test('child failure diagnostics retain causes while bounding and redacting outpu
     assert.match(diagnostic, /\[truncated\]/);
     assert.doesNotMatch(diagnostic, /synthetic-private-value|another-value|example\.test/);
     assert.ok(diagnostic.length < 4500);
+  } finally {
+    if (previous === undefined) delete process.env.CTR_DIAGNOSTIC_SECRET;
+    else process.env.CTR_DIAGNOSTIC_SECRET = previous;
+  }
+});
+
+test('child diagnostics redact secrets and URLs after normalizing terminal output', () => {
+  const previous = process.env.CTR_DIAGNOSTIC_SECRET;
+  process.env.CTR_DIAGNOSTIC_SECRET = 'synthetic-secret-token';
+  try {
+    const diagnostic = childDiagnostics({
+      status: 1,
+      stdout: 'synthetic-\x1b[31msecret\x1b[0m-token',
+      stderr: 'https\x1b[31m:\x1b[0m//user:pass@example.test/path',
+    });
+    assert.doesNotMatch(diagnostic, /synthetic-secret-token|user:pass|example\.test/);
+    assert.match(diagnostic, /\[redacted\]/);
+    assert.match(diagnostic, /\[redacted-url\]/);
   } finally {
     if (previous === undefined) delete process.env.CTR_DIAGNOSTIC_SECRET;
     else process.env.CTR_DIAGNOSTIC_SECRET = previous;
