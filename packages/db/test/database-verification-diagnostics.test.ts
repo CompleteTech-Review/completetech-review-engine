@@ -87,7 +87,8 @@ describe('owned verification diagnostic boundaries without PostgreSQL', () => {
                   name: 'probe',
                   args: [
                     '-e',
-                    `process.stdout.write(${JSON.stringify(text?.slice(0, 3))}); setTimeout(() => {process.stdout.write(${JSON.stringify(text?.slice(3))} + 'x'.repeat(100000)); process.exitCode=1;}, 10);`,
+                    "const text = process.argv[1]; process.stdout.write(text.slice(0, 3)); setTimeout(() => {process.stdout.write(text.slice(3) + 'x'.repeat(100000)); process.exitCode=1;}, 10);",
+                    text,
                   ],
                 },
               ],
