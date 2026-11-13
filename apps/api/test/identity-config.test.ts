@@ -1,13 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import {
-  appendFile,
   chmod,
   mkdir,
   mkdtemp,
   open,
   rm,
-  stat,
   symlink,
   writeFile,
   type FileHandle,
@@ -184,10 +182,11 @@ describe('private identity configuration', () => {
     'rejects actual file %s during reading and keeps reads bounded',
     async (mutation) => {
       const path = await file(configuration());
-      const identity = await stat(path);
-      const probe = await open(path, 'r');
+      // Pin fixture identity and mutations to one descriptor; a path lookup must
+      // not check one inode and then mutate a replacement between filesystem calls.
+      const probe = await open(path, 'a+');
+      const identity = await probe.stat();
       const prototype = Object.getPrototypeOf(probe) as { read: FileHandle['read'] };
-      await probe.close();
       const originalRead = prototype.read;
       let mutated = false;
       let totalRead = 0;
@@ -201,8 +200,8 @@ describe('private identity configuration', () => {
           totalRead += result.bytesRead;
           if (!mutated) {
             mutated = true;
-            if (mutation === 'growth') await appendFile(path, ' '.repeat(131_072));
-            else await chmod(path, 0o640);
+            if (mutation === 'growth') await probe.appendFile(' '.repeat(131_072));
+            else await probe.chmod(0o640);
           }
         }
         return result;
@@ -213,6 +212,7 @@ describe('private identity configuration', () => {
         await reject(path);
       } finally {
         spy.mockRestore();
+        await probe.close();
       }
       expect(mutated).toBe(true);
       expect(totalRead).toBeLessThanOrEqual(65_537);
