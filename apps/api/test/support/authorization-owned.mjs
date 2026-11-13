@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import { Agent, request } from 'node:http';
+import { clearTimeout, setTimeout } from 'node:timers';
 import { parseConfig } from '@ctr/config';
 import { buildApp } from '../../src/app.ts';
 import { startAuthorizationFixture } from '../../../../packages/db/test/support/authorization-fixture.ts';
