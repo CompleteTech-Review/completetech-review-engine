@@ -16,6 +16,22 @@ const fixture = () =>
     ),
   ) as WorkflowDocument;
 
+const chain = (nodeCount: number): WorkflowDocument => ({
+  schemaVersion: 1,
+  key: 'bounded-chain',
+  version: 1,
+  nodes: [
+    { id: 'start', type: 'trigger', dependsOn: [], config: { event: 'pull_request' } },
+    ...Array.from({ length: nodeCount - 2 }, (_, index) => ({
+      id: `step-${index + 1}`,
+      type: 'routing' as const,
+      dependsOn: [index === 0 ? 'start' : `step-${index}`],
+      config: { preset: 'standard' },
+    })),
+    { id: 'end', type: 'finish', dependsOn: [`step-${nodeCount - 2}`], config: {} },
+  ],
+});
+
 describe('replacement workflow document contract v1', () => {
   it('publishes an example exercising every persisted node type', () => {
     const document = fixture();
@@ -180,16 +196,24 @@ describe('replacement workflow document contract v1', () => {
         d.nodes[8]!.dependsOn.push('correctness');
       },
     ],
-    [
-      'too many nodes',
-      (d: WorkflowDocument) => {
-        while (d.nodes.length < 129) d.nodes.push(d.nodes[0]!);
-      },
-    ],
   ])('rejects %s', (_name, mutate) => {
     const document = fixture();
     mutate(document);
     expect(WorkflowDocumentSchema.safeParse(document).success).toBe(false);
+  });
+
+  it('accepts an otherwise valid chain at the 128-node limit', () => {
+    expect(WorkflowDocumentSchema.parse(chain(128)).nodes).toHaveLength(128);
+  });
+
+  it('rejects an otherwise valid chain above the 128-node limit', () => {
+    const result = WorkflowDocumentSchema.safeParse(chain(129));
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toContainEqual(
+        expect.objectContaining({ code: 'too_big', path: ['nodes'], maximum: 128 }),
+      );
+    }
   });
 
   it('does not confuse structural validation with graph validation', () => {
