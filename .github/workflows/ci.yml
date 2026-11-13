@@ -84,6 +84,18 @@ jobs:
         env:
           CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
 
+      - name: Install ingress fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+
+      - name: Joined durable ingress integration
+        run: pnpm --filter @ctr/api test:integration
+        env:
+          CTR_INGRESS_INTEGRATION: '1'
+          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+
       - name: Build
         run: pnpm build
 
@@ -220,6 +232,14 @@ jobs:
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
+
+      - name: Build authorization integration dependencies
+        run: pnpm --filter @ctr/api... -r build
+
+      - name: Authorization HTTP and owned database contract
+        run: pnpm --filter @ctr/api exec vitest run test/authorization-integration.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
 
       - name: Build persisted mock execution dependencies
         run: pnpm exec turbo run build --filter=@ctr/worker...

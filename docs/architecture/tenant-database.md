@@ -12,7 +12,8 @@ credentials through the approved secret manager. A superuser, `BYPASSRLS` role,
 schema/table owner, or a login with role memberships is not a tenant-service
 credential. The factory rejects them, along with schema creation, protected-table
 truncate/trigger privileges, unsafe callable security-definer functions, accessible views/materialized views/foreign
-tables, and access to the global security audit table. Views can execute with their
+tables, and access to any application global base table outside the protected
+tenant-table set, including the security audit and ingress metadata stores. Views can execute with their
 owner’s privileges; they are denied instead of assuming their row policies match.
 These checks include grants on individual columns, not only table-wide grants.
 Tenant credentials may access application base tables only in the configured
@@ -30,8 +31,9 @@ GRANT CONNECT ON DATABASE ctr TO ctr_app;
 GRANT USAGE ON SCHEMA public TO ctr_app;
 ```
 
-Grant `SELECT, INSERT, UPDATE, DELETE` only on the tenant tables; grant read access
-to approved global catalogs in the same configured schema separately. Do not use `GRANT ALL` or a blanket grant
+Grant `SELECT, INSERT, UPDATE, DELETE` only on the tenant tables. Global catalog
+access, including plan catalogs, requires a separate explicitly reviewed capability;
+the tenant credential rejects those table and column grants even within the same schema. Do not use `GRANT ALL` or a blanket grant
 over all tables. In particular, `TRUNCATE` is not governed by row policies.
 Future table grants need the same review as their policy. RLS does not make a
 PostgreSQL superuser safe, prevent administrators altering policies, or authorize
@@ -80,10 +82,18 @@ reported with the fixed database error, without driver diagnostics or credential
 Cancellation prevents further use of the query facade; it does not cancel
 arbitrary external side effects performed by callback code.
 
-The repository's API/worker entrypoints currently create no database pools. This
-change supplies the enforced data boundary, not a claim that pending identity,
-authorization or webhook integrations already use it. Every future service
-factory must use the checked boundary and separate global-audit credentials.
+The API optionally constructs the authorization audit store when both explicit
+`AUTHORIZATION_TENANT_DATABASE_URL` and `AUTHORIZATION_SECURITY_DATABASE_URL` are
+configured. Tenant decisions use this checked factory; unresolved denials use
+separate global-audit credentials. Neither connection falls back to the migration
+`DATABASE_URL`. See [the authorization boundary](authorization-boundary.md) for
+the configured caller, fixed schema and fail-closed behavior.
+
+This integration does not supply live identity/session handling, membership or
+role grants, deployment credentials, or coverage of every sensitive endpoint and
+command. Worker and pending webhook callers must adopt the checked boundary and
+separate global-audit credentials when integrated. Restricted deployment grants
+still require provisioning and verification.
 
 ## Verification and rollout
 

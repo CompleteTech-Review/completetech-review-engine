@@ -1,6 +1,9 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { RuntimeConfig } from '@ctr/config';
 import { registerWebhookIngress } from './webhook-ingress.js';
+import { openAuthorizationAuditStore } from '@ctr/db';
+import { registerAuthorization, type AuthorizationOptions } from './authorization.js';
+import { LOCAL_REFERENCE_INGRESS_LIMITS, type DurableIngressRuntime } from './durable-ingress.js';
 
 const SERVICE_NAME = 'completetech-review-api';
 const SERVICE_VERSION = '0.0.0';
@@ -12,6 +15,9 @@ export interface LogSink {
 
 export interface BuildAppOptions {
   readonly config: RuntimeConfig;
+  readonly authorization?: AuthorizationOptions;
+  /** Server-constructed durable runtime; absent means webhook acceptance stays unavailable. */
+  readonly durableIngress?: Pick<DurableIngressRuntime, 'acceptance' | 'close'>;
   /**
    * Optional log destination. When omitted, Fastify writes to its default
    * destination. The sink receives log output only and cannot change request
@@ -80,26 +86,46 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     trustProxy: options.config.TRUST_PROXY,
   });
 
-  app.get('/healthz', async () => ({
+  const audit =
+    options.authorization === undefined &&
+    options.config.AUTHORIZATION_TENANT_DATABASE_URL !== undefined &&
+    options.config.AUTHORIZATION_SECURITY_DATABASE_URL !== undefined
+      ? openAuthorizationAuditStore({
+          tenantConnectionString: options.config.AUTHORIZATION_TENANT_DATABASE_URL,
+          securityConnectionString: options.config.AUTHORIZATION_SECURITY_DATABASE_URL,
+          schema: options.config.AUTHORIZATION_DATABASE_SCHEMA,
+        })
+      : undefined;
+  registerAuthorization(app, options.authorization ?? (audit ? { audit } : undefined));
+  if (audit) app.addHook('onClose', () => audit.close());
+
+  const publicRoute = { config: { authorization: { kind: 'public' as const } } };
+  app.get('/healthz', publicRoute, async () => ({
     status: 'ok',
     service: SERVICE_NAME,
     version: SERVICE_VERSION,
   }));
 
-  app.get('/readyz', async () => ({
+  app.get('/readyz', publicRoute, async () => ({
     status: 'ready',
     checks: {
       database: options.config.DATABASE_URL === undefined ? 'not_configured' : 'configured',
     },
   }));
 
-  app.get('/', async () => ({
+  app.get('/', publicRoute, async () => ({
     service: SERVICE_NAME,
     version: SERVICE_VERSION,
     documentation: 'https://github.com/CompleteTech-Review/completetech-review',
   }));
 
   registerWebhookIngress(app, {
+    ...(options.durableIngress
+      ? {
+          ...LOCAL_REFERENCE_INGRESS_LIMITS,
+          acceptance: options.durableIngress.acceptance,
+        }
+      : {}),
     secrets: {
       review: {
         current: options.config.GITHUB_WEBHOOK_SECRET,
@@ -111,6 +137,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       },
     },
   });
+
+  if (options.durableIngress) {
+    const ingress = options.durableIngress;
+    app.addHook('onClose', () => ingress.close());
+  }
 
   app.setNotFoundHandler(async (request, reply) => {
     await reply.status(404).send({
