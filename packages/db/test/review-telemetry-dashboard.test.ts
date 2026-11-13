@@ -158,7 +158,6 @@ describe('review operations dashboard definition', () => {
 describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
   let pool: Pool | undefined;
   let reader: Pool | undefined;
-  let readerCreated = false;
 
   beforeAll(async () => {
     pool = new Pool({ connectionString, max: 1 });
@@ -171,7 +170,9 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
   afterAll(async () => {
     await reader?.end();
     if (pool !== undefined) {
-      if (readerCreated) {
+      for (const role of [readerRole, `${readerRole}_bad`]) {
+        const exists = await pool.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
+        if (exists.rowCount === 0) continue;
         for (const table of [
           'tenants',
           'review_runs',
@@ -179,10 +180,10 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
           'findings',
           'feedback_signals',
         ]) {
-          await pool.query(`DROP POLICY IF EXISTS "${readerRole}" ON "${schema}"."${table}"`);
+          await pool.query(`DROP POLICY IF EXISTS "${role}" ON "${schema}"."${table}"`);
         }
-        await pool.query(`DROP OWNED BY "${readerRole}"`);
-        await pool.query(`DROP ROLE "${readerRole}"`);
+        await pool.query(`DROP OWNED BY "${role}"`);
+        await pool.query(`DROP ROLE "${role}"`);
       }
       await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await pool.end();
@@ -303,7 +304,6 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     // Exercise the shipped provisioning command and an actual restricted LOGIN,
     // rather than certifying dashboard SQL only with migration-owner privileges.
     await provisionReader(readerRole, tenantId, schema);
-    readerCreated = true;
     await pool!.query(`ALTER ROLE "${readerRole}" PASSWORD '${readerPassword}'`);
     const readerUrl = new URL(connectionString!);
     readerUrl.username = readerRole;
