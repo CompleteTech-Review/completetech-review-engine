@@ -17,6 +17,7 @@ is installed. The code lives in `apps/api/src/webhook-ingress.ts` and
 | Request                                                               | Response                                                                                                                                                                                |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /github/webhooks/{review,planner}` from a client over its limit | `429` `rate_limited`, answered before the body is read. Limit: 60 a minute per app and client.                                                                                          |
+| `POST /github/webhooks/{review,planner}` when admission is full       | `503` `webhook_overloaded`, answered before the body is read.                                                                                                                           |
 | `POST /github/webhooks/review`                                        | `503` `webhook_unavailable` with no current review secret, or with a valid signature. `401` `invalid_signature` for a missing, malformed or wrong signature. Never a success response.  |
 | `POST /github/webhooks/planner`                                       | `503` `webhook_unavailable` with no current planner secret, or with a valid signature. `401` `invalid_signature` for a missing, malformed or wrong signature. Never a success response. |
 | `POST` on any other path under `/github/webhooks/`                    | `404` `not_found`, `Unknown webhook app`. The body is not read.                                                                                                                         |
@@ -24,8 +25,9 @@ is installed. The code lives in `apps/api/src/webhook-ingress.ts` and
 | Any method on an unknown or near-miss path under `/github/webhooks/`  | `404` `not_found`, `Unknown webhook app`. The body is not read.                                                                                                                         |
 
 The `404`, `405`, `415` and `429` rejections, and the `413` limit, send `Connection: close`,
-because the body is left unread. The `401` and `503` responses are sent after the body is
-read and keep the connection open.
+because the body is left unread. The `503` `webhook_overloaded` response is also sent
+before the body is read and closes the connection. The `401` and `503`
+`webhook_unavailable` responses are sent after the body is read and keep the connection open.
 
 The app identifiers are the fixed values `review` and `planner`. They are matched exactly
 against the raw path segment, with no query string. `Review`, `review2`, `%72eview`,
@@ -56,6 +58,29 @@ Admission runs in `onRequest` on the POST route, before Fastify reads the body. 
 
 ## Body bounds
 
+- After the existing rate limiter, a route admission slot is held until the response finishes
+  or the connection closes. Each process admits at most eight requests, and at most four
+  from a normalized socket peer (IPv6 /64). The socket peer is used even behind a trusted
+  proxy: forwarded addresses are not a trustworthy fairness identity. An edge therefore
+  shares one peer allowance. An overloaded request receives 503 and closes its connection.
+- A 30-second deadline starts when that slot is acquired, after headers and the rate limiter.
+  Expiry destroys the connection, and shutdown closes active admitted connections. This
+  bounds an admitted body stream, not slow clients that have not completed headers. It is
+  an event-loop timer, not a CPU preemption guarantee. The eight slots bound raw body data
+  to 200 MB at the per-body ceiling; parser copies and other process memory add overhead.
+- With the pinned Node 24.18.0 and Fastify 5.12.8 defaults, the server has request timeout
+  0, connection timeout 0, headers timeout 60 seconds, keep-alive timeout 72 seconds,
+  and a 30-second connections checking interval. Pre-header and idle keep-alive handling
+  therefore uses those server defaults, not the route deadline; unrelated routes have no
+  deadline from this protection. Timeout checks are not precise wall-clock guarantees.
+- Behind an edge that streams rather than buffers bodies, one slow client can occupy all
+  four slots shared by that edge for the deadline and reacquire them. Two direct peers can
+  occupy all eight slots. Before enabling success, use suitable edge buffering and timeouts
+  and size the whole path against the F7 workload; these defaults are not deployment proof.
+- These are per-process engineering defaults, not measured production capacity. Slow valid
+  deliveries and senders sharing a proxy or GitHub address can be rejected. Before a future
+  success path, F7 requires sizing against an expected-peak and shared-sender workload; a
+  failed delivery must not be assumed to be automatically retried.
 - Ceiling: **25,000,000 bytes**, enforced by `MAX_WEBHOOK_PAYLOAD_BYTES`. This is an explicit
   engineering cap, informed by GitHub's documented 25 MB webhook payload cap. It is not a copy
   of that limit.
@@ -94,6 +119,9 @@ verifies these same bytes, unchanged, in `preHandler`; see
   `apps/api/test/logger-redaction.test.ts` exercises it through a child of the configured
   logger with a header-preserving serializer, and fails if the list is removed.
 - Parser-level client errors log only a fixed classification, never the error or raw packet.
+- Capacity and peer rejections and deadline and shutdown cancellations log the fixed
+  `webhook request bounded` category with a fixed `reason`. Each event emits a warning;
+  operators should account for potentially high log volume under attack.
 - `buildApp` accepts an optional `logStream` sink. It only receives log lines.
 
 ## Signature gate
@@ -140,19 +168,12 @@ fail the matching test.
 
 ## Risks and rollback
 
-- Risk: a known route buffers up to 25 MB per request before it answers `503`, `401` or
-  `429`, so concurrent large requests use memory. The per-client rate limit (60 POSTs a minute
-  per app and client, checked before the body is read) bounds requests per client within one
-  process. It does not bound total volume, a distributed source, or concurrency. GitHub's
-  deliveries and redeliveries share published sender addresses, so the per-address limit can
-  refuse legitimate traffic with `429`; see [webhook-signatures.md](webhook-signatures.md#rate-limit).
-  The 25 MB ceiling is still the per-request cap. Request deadlines and concurrency limits are
-  tracked by [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292),
-  whose success path requires sizing this limit against expected peak first.
-- Risk: Fastify currently sets the request timeout to zero; slow admitted bodies have no
-  configured application deadline. Early rejects (404, 405, 415, 429) send `Connection: close`,
-  so their sockets close after the response instead of waiting for the client to finish an
-  unread body.
+- Risk: buffering remains memory intensive, and the per-process bounds do not limit aggregate
+  traffic across replicas or connections that have not completed headers. The existing
+  60/minute per-app sender limit can also refuse legitimate shared-sender traffic; see
+  [webhook-signatures.md](webhook-signatures.md#rate-limit).
+- Rollback of these bounds: revert the request-bounds code and its tests. This restores the
+  prior unbounded request lifetime and concurrency, while leaving signature and rate gates.
 - Rollback: revert the signature gate and its wiring (`apps/api/src/webhook-signature.ts`, the
   `preHandler` in `webhook-ingress.ts`, the secret mapping in `apps/api/src/app.ts`, and the
   secret keys in `packages/config/src/index.ts`), the rate limiter in `webhook-ingress.ts`, and

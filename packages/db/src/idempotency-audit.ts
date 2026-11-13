@@ -172,6 +172,12 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'Reconciliation keys are unique per provider.',
   },
   {
+    table: 'security_audit_events',
+    mechanism: 'append_only',
+    keyColumns: ['id'],
+    note: 'Stable decision UUID makes equal retries idempotent; conflicting retries fail.',
+  },
+  {
     table: 'audit_events',
     mechanism: 'append_only',
     keyColumns: [],

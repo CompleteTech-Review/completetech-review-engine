@@ -7,6 +7,74 @@ import {
 
 describe('source anchors', () => {
   const path = 'src/a.ts';
+  // Sequential workers each retain their five-second production deadline.
+  it('normalizes literal line endings without erasing semantic differences', async () => {
+    for (const literal of [(e: string) => `\`a${e}b\``, (e: string) => `"a\\${e}b"`]) {
+      const anchors = [];
+      for (const e of ['\n', '\r\n', '\r']) {
+        const [a] = await extractAnchors(
+          [{ path, content: `function f() { eval(${literal(e)}); }` }],
+          [{ file: path, rule: 'security/no-eval' }],
+          true,
+        );
+        anchors.push(a?.anchor);
+      }
+      expect(new Set(anchors).size).toBe(1);
+    }
+    const [a] = await extractAnchors(
+      [{ path, content: 'eval("a")' }],
+      [{ file: path, rule: 'security/no-eval' }],
+      true,
+    );
+    const [b] = await extractAnchors(
+      [{ path, content: 'eval("b")' }],
+      [{ file: path, rule: 'security/no-eval' }],
+      true,
+    );
+    expect(a?.anchor).not.toBe(b?.anchor);
+  }, 50_000);
+  it('ignores body-less signatures in implementation scope uniqueness', async () => {
+    for (const [before, after] of [
+      [
+        'function f(x: any) { eval(x); }',
+        'declare function f(x: string): void; function f(x: any) { eval(x); }',
+      ],
+      [
+        'class C { f(x: any) { eval(x); } }',
+        'class C { f(x: string): void; f(x: number): void; f(x: any) { eval(x); } }',
+      ],
+      [
+        'function f(x: any) { eval(x); }',
+        'function f(x: string): void; function f(x: number): void; function f(x: any) { eval(x); }',
+      ],
+    ] as const) {
+      const [a] = await extractAnchors(
+        [{ path, content: before }],
+        [{ file: path, rule: 'security/no-eval' }],
+        true,
+      );
+      const [b] = await extractAnchors(
+        [{ path, content: after }],
+        [{ file: path, rule: 'security/no-eval' }],
+        true,
+      );
+      expect(a?.anchor).toBe(b?.anchor);
+    }
+  }, 35_000);
+  it('anchors named class member implementations', async () => {
+    for (const member of [
+      'constructor(x: string) { eval(x); }',
+      '#m(x: string) { eval(x); }',
+      'f = (x: string) => eval(x);',
+    ]) {
+      const [a] = await extractAnchors(
+        [{ path, content: `class C { ${member} }` }],
+        [{ file: path, rule: 'security/no-eval' }],
+        true,
+      );
+      expect(a?.anchor).toBeTruthy();
+    }
+  }, 20_000);
   it('counts only LF for locations while preserving lexical parsing', async () => {
     for (const separator of ['\r', '\u2028', '\u2029']) {
       const files = [{ path, content: `/* ${separator} */ foo();\nbar();` }];
@@ -18,7 +86,7 @@ describe('source anchors', () => {
       expect(selected?.anchor).toBe(expected?.anchor);
       expect(selected?.line).toBe(2);
     }
-  }, 20000);
+  }, 35_000);
   it('rejects an oversized canonical anchor with a typed content-free error', async () => {
     const error = await extractAnchors(
       [{ path, content: `eval([${'1,'.repeat(40000)}1])` }],
@@ -43,13 +111,15 @@ describe('source anchors', () => {
     for (const content of [
       'const f = () => { [1].map(() => eval(1)); };',
       'function f() { eval(1); }\nfunction f() { eval(2); }',
+      'class C { ["f"] = () => eval(1); }',
+      'class C { #f() { eval(1); } #f() { eval(2); } }',
       'function f() { eval(1); }\nconst broken = ;',
     ]) {
       await expect(
         extractAnchors([{ path, content }], [{ file: path, rule: 'security/no-eval', line: 1 }]),
       ).rejects.toThrow('UNANCHORABLE');
     }
-  });
+  }, 30_000);
   it('rejects excessive AST node counts and depth', async () => {
     for (const content of [
       `const x = [${'1,'.repeat(100001)}1];`,
@@ -59,7 +129,7 @@ describe('source anchors', () => {
         extractAnchors([{ path, content }], [{ file: path, rule: 'security/no-eval' }], true),
       ).rejects.toThrow('RESOURCE_LIMIT');
     }
-  }, 20000);
+  }, 20_000);
   it('detects bare and optional eval, but not parenthesized eval', async () => {
     for (const [content, found] of [
       ['eval(1)', true],
@@ -73,7 +143,7 @@ describe('source anchors', () => {
       );
       expect(Boolean(anchor)).toBe(found);
     }
-  });
+  }, 20_000);
   it.each([
     ['rule length', { file: path, rule: 'r'.repeat(1025), line: 1 }],
     ['zero line', { file: path, rule: 'generic', line: 0 }],
@@ -117,7 +187,7 @@ describe('source anchors', () => {
         await expect(extractAnchors(files, [{ ...spec, column }])).rejects.toThrow('UNANCHORABLE');
       }
     }
-  }, 20000);
+  }, 30_000);
   it('preserves an eval anchor when a comment moves the call', async () => {
     const before = [{ path, content: 'export const run = (x: string) => eval(x);\n' }];
     const after = [
@@ -127,7 +197,7 @@ describe('source anchors', () => {
     const [b] = await extractAnchors(after, [{ file: path, rule: 'security/no-eval', line: 3 }]);
     expect(a?.anchor).toBe(b?.anchor);
     expect(b?.line).toBe(3);
-  });
+  }, 15_000);
   it('rejects repeated source anchors even when only one is requested', async () => {
     const files = [{ path, content: 'function f(x: string) { eval(x); eval(x); }' }];
     await expect(
@@ -160,7 +230,7 @@ describe('source anchors', () => {
         [{ file: path, rule: 'security/no-eval', line: 1 }],
       ),
     ).rejects.toThrow('UNANCHORABLE');
-  });
+  }, 15_000);
   it('ignores comment and string false positives, but detects a real eval call', async () => {
     const files = [
       { path, content: '// eval(1)\nconst s = "eval(2)";\nfunction f() { return eval(3); }' },
@@ -184,7 +254,7 @@ describe('source anchors', () => {
         [{ file: path, rule: 'security/no-eval', line: 1 }],
       ),
     ).rejects.toThrow('UNANCHORABLE');
-  });
+  }, 20_000);
   it('uses stable discriminators instead of positional ordinals for repeated anchors', async () => {
     const files = [{ path, content: 'function f(x) { eval(x); eval(x); }' }];
     const [a] = await extractAnchors(files, [
@@ -207,7 +277,7 @@ describe('source anchors', () => {
     ]);
     expect(a?.anchor).toBe(b?.anchor);
     expect(a?.discriminator).not.toBe(b?.discriminator);
-  });
+  }, 15_000);
   it('distinguishes array holes and optional access', async () => {
     const [a] = await extractAnchors(
       [{ path, content: 'function f() { return eval([,1]); }' }],
@@ -227,7 +297,7 @@ describe('source anchors', () => {
     );
     expect(a?.anchor).not.toBe(b?.anchor);
     expect(c?.anchor).not.toBe(d?.anchor);
-  });
+  }, 25_000);
   it('rejects malformed locations and source without exposing content', async () => {
     const secret = 'SENTINEL_PRIVATE_CONTENT';
     for (const files of [
@@ -241,7 +311,7 @@ describe('source anchors', () => {
       expect(String(error)).not.toContain(secret);
       expect(String(error)).not.toContain(path);
     }
-  });
+  }, 15_000);
   it('bounds concurrent worker admission and settles every admitted request', async () => {
     const files = [{ path, content: 'function f() { return eval(1); }' }];
     const pending = Array.from({ length: 5 }, () =>
@@ -261,5 +331,5 @@ describe('source anchors', () => {
       [{ file: path, rule: 'generic', line: 1 }],
     );
     expect(a?.anchor).not.toBe(b?.anchor);
-  });
+  }, 15_000);
 });

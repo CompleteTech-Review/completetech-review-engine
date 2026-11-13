@@ -70,10 +70,20 @@ export const WEBHOOK_RATE_LIMIT: WebhookRateLimit = {
   cacheEntries: 10_000,
 };
 
+/** Per-process engineering bounds, not a measured production capacity. */
+export const WEBHOOK_REQUEST_BOUNDS = { deadlineMs: 30_000, capacity: 8, perPeer: 4 } as const;
+
+export interface WebhookRequestBounds {
+  readonly deadlineMs: number;
+  readonly capacity: number;
+  readonly perPeer: number;
+}
+
 export interface WebhookIngressOptions {
   readonly secrets: Readonly<Record<WebhookApp, WebhookAppSecrets>>;
   /** Defaults to `WEBHOOK_RATE_LIMIT`. Tests pass a small window to exercise resets. */
   readonly rateLimit?: WebhookRateLimit;
+  readonly requestBounds?: WebhookRequestBounds;
 }
 
 const NO_SECRETS: WebhookAppSecrets = { current: undefined, previous: undefined };
@@ -112,6 +122,69 @@ export function registerWebhookIngress(
   };
 
   const limits = options.rateLimit ?? WEBHOOK_RATE_LIMIT;
+  const bounds = options.requestBounds ?? WEBHOOK_REQUEST_BOUNDS;
+  for (const value of [bounds.deadlineMs, bounds.capacity, bounds.perPeer]) {
+    if (!Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) {
+      throw new Error('Invalid webhook request bounds');
+    }
+  }
+  const peers = new Map<string, number>();
+  const active = new Set<(reason: 'deadline' | 'shutdown') => void>();
+
+  app.addHook('preClose', async () => {
+    for (const cancel of active) cancel('shutdown');
+  });
+
+  async function boundRequest(
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<FastifyReply | undefined> {
+    // Only the connection peer is trustworthy here; forwarded headers can be forged.
+    const peer = normalizeIP(request.raw.socket.remoteAddress ?? 'unknown', 64);
+    const count = peers.get(peer) ?? 0;
+    if (active.size >= bounds.capacity || count >= bounds.perPeer) {
+      request.log.warn(
+        { reason: active.size >= bounds.capacity ? 'capacity' : 'peer' },
+        'webhook request bounded',
+      );
+      return reply.code(503).header('connection', 'close').send({
+        error: 'webhook_overloaded',
+        message: 'Webhook capacity unavailable',
+      });
+    }
+    peers.set(peer, count + 1);
+    const response = reply.raw;
+    let released = false;
+    const release = (): void => {
+      if (released) return;
+      released = true;
+      clearTimeout(timer);
+      active.delete(cancel);
+      const remaining = (peers.get(peer) ?? 1) - 1;
+      if (remaining === 0) peers.delete(peer);
+      else peers.set(peer, remaining);
+      request.raw.off('aborted', release);
+      response.off('finish', onFinish);
+      response.off('close', release);
+    };
+    const cancel = (reason: 'deadline' | 'shutdown'): void => {
+      request.log.warn({ reason }, 'webhook request bounded');
+      request.raw.destroy();
+      request.raw.socket.destroy?.();
+      release();
+    };
+    const onFinish = (): void => {
+      if (!request.raw.complete) request.raw.destroy();
+      release();
+    };
+    const timer = setTimeout(() => cancel('deadline'), bounds.deadlineMs);
+    timer.unref();
+    active.add(cancel);
+    request.raw.once('aborted', release);
+    response.once('finish', onFinish);
+    response.once('close', release);
+    return undefined;
+  }
 
   void app.register(async (scope) => {
     // `global: false` attaches no limiter to any route. Only the POST route below uses it.
@@ -141,9 +214,8 @@ export function registerWebhookIngress(
       method: 'POST',
       url: WEBHOOK_URL,
       bodyLimit: MAX_WEBHOOK_PAYLOAD_BYTES,
-      // Order matters: the limiter runs first, so a limited client is refused before the
-      // body is read, hashed or admitted. Then the cheap admission checks run.
-      onRequest: [admissionLimit, admitWebhookRequest],
+      // Count attempts with the existing limiter before reserving a buffering slot.
+      onRequest: [admissionLimit, boundRequest, admitWebhookRequest],
       preHandler: [
         async (request: FastifyRequest<WebhookParams>, reply: FastifyReply) =>
           verifyWebhookRequest(request, reply, keysByApp),

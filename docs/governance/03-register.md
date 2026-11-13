@@ -26,16 +26,16 @@ practical source for day-to-day work. This gap is recorded, not hidden.
 
 ## 2. Level 2 — derived and governance sources
 
-| Source                | Owner            | Location                                        | Version            | Notes                           |
-| --------------------- | ---------------- | ----------------------------------------------- | ------------------ | ------------------------------- |
-| Requirements register | Program owner    | `planning/requirements.md`                      | manifest v1        | CTR-REQ and CTR-OPS identifiers |
-| Coverage matrix       | Program owner    | `planning/coverage.md`                          | manifest v1        | Task-to-requirement mapping     |
-| Charter               | CompleteTech LLC | `docs/governance/01-charter.md`                 | 1.0                | Owner-reviewed                  |
-| Glossary              | CompleteTech LLC | `docs/governance/02-glossary.md`                | 1.0                | Cites spec sections             |
-| Definition of Ready   | Engineering      | `docs/governance/definition-of-ready.md`        | 1.0                | Applies to new work             |
-| Definition of Done    | Engineering      | `docs/governance/definition-of-done.md`         | 1.0                | Applies to every PR             |
-| ADRs                  | CompleteTech LLC | `docs/adr/`                                     | 0001–0006 proposed | Accepted ADRs bind decisions    |
-| Runbooks and SLOs     | Operations       | `docs/operations/` (to be created by #711–#714) | —                  | Not yet present                 |
+| Source                | Owner            | Location                                        | Version                                | Notes                           |
+| --------------------- | ---------------- | ----------------------------------------------- | -------------------------------------- | ------------------------------- |
+| Requirements register | Program owner    | `planning/requirements.md`                      | manifest v1                            | CTR-REQ and CTR-OPS identifiers |
+| Coverage matrix       | Program owner    | `planning/coverage.md`                          | manifest v1                            | Task-to-requirement mapping     |
+| Charter               | CompleteTech LLC | `docs/governance/01-charter.md`                 | 1.0                                    | Owner-reviewed                  |
+| Glossary              | CompleteTech LLC | `docs/governance/02-glossary.md`                | 1.0                                    | Cites spec sections             |
+| Definition of Ready   | Engineering      | `docs/governance/definition-of-ready.md`        | 1.0                                    | Applies to new work             |
+| Definition of Done    | Engineering      | `docs/governance/definition-of-done.md`         | 1.0                                    | Applies to every PR             |
+| ADRs                  | CompleteTech LLC | `docs/adr/`                                     | 0001–0007 proposed; 0008–0009 accepted | Accepted ADRs bind decisions    |
+| Runbooks and SLOs     | Operations       | `docs/operations/` (to be created by #711–#714) | —                                      | Not yet present                 |
 
 ## 3. Authority order
 
