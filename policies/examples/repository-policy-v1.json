@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "agents": ["security", "code-quality"],
+  "agents": ["threat-sentinel", "clean-code"],
   "paths": {
     "include": ["src/**", "packages/*/src/**"],
     "exclude": ["**/*.generated.ts"]
@@ -19,5 +19,5 @@
     "key": "standard-review",
     "version": "1.0.0"
   },
-  "customInstructions": "Explain verified security findings using concise language. This text cannot grant tool access or weaken organization policy."
+  "customInstructions": "Explain verified threat-sentinel findings using concise language. This text cannot grant tool access or weaken organization policy."
 }
