@@ -19,10 +19,15 @@ const evidenceFlags = {
   EVIDENCE_LOCALSTACK_ENDPOINT: 'http://127.0.0.1:4566',
   CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
 };
+const apiFlags = {
+  ...flags,
+  CTR_INGRESS_INTEGRATION: '1',
+  CTR_SQS_TEST_ENDPOINT: 'http://127.0.0.1:4566',
+};
 
 function runTurbo(cwd, extraEnv, args = [], packageName = '@ctr/db') {
   const env = { ...process.env };
-  for (const name of ['DATABASE_URL', ...Object.keys(flags), ...Object.keys(evidenceFlags)])
+  for (const name of ['DATABASE_URL', ...Object.keys(apiFlags), ...Object.keys(evidenceFlags)])
     delete env[name];
   return spawnSync(
     process.execPath,
@@ -123,67 +128,85 @@ test('child diagnostics redact secrets and URLs after normalizing terminal outpu
   }
 });
 
-test('database test inputs reach strict Turbo children and change their cache keys', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-env-'));
-  try {
-    const workspace = join(directory, 'workspace');
-    const db = join(workspace, 'packages/db');
-    mkdirSync(db, { recursive: true });
-    const packageManager = JSON.parse(
-      readFileSync(join(root, 'package.json'), 'utf8'),
-    ).packageManager;
-    writeFileSync(
-      join(workspace, 'package.json'),
-      JSON.stringify({ name: 'env-regression', private: true, packageManager }),
-    );
-    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
-    copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
-    copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
-    writeFileSync(
-      join(db, 'package.json'),
-      JSON.stringify({ name: '@ctr/db', scripts: { test: 'node probe.mjs' } }),
-    );
-    const resultPath = join(directory, 'result.json');
-    writeFileSync(
-      join(db, 'probe.mjs'),
-      `
+for (const { label, packageName, relativeDirectory, inputs } of [
+  { label: 'database', packageName: '@ctr/db', relativeDirectory: 'packages/db', inputs: flags },
+  {
+    label: 'API integration',
+    packageName: '@ctr/api',
+    relativeDirectory: 'apps/api',
+    inputs: apiFlags,
+  },
+]) {
+  test(`${label} test inputs reach strict Turbo children and change their cache keys`, () => {
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-env-'));
+    try {
+      const workspace = join(directory, 'workspace');
+      const target = join(workspace, relativeDirectory);
+      mkdirSync(target, { recursive: true });
+      const packageManager = JSON.parse(
+        readFileSync(join(root, 'package.json'), 'utf8'),
+      ).packageManager;
+      writeFileSync(
+        join(workspace, 'package.json'),
+        JSON.stringify({ name: 'env-regression', private: true, packageManager }),
+      );
+      writeFileSync(
+        join(workspace, 'pnpm-workspace.yaml'),
+        "packages:\n  - 'packages/*'\n  - 'apps/*'\n",
+      );
+      copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
+      copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
+      writeFileSync(
+        join(target, 'package.json'),
+        JSON.stringify({ name: packageName, scripts: { test: 'node probe.mjs' } }),
+      );
+      const resultPath = join(directory, 'result.json');
+      writeFileSync(
+        join(target, 'probe.mjs'),
+        `
       import { writeFileSync } from 'node:fs';
-      const expected = ${JSON.stringify(flags)};
+      const expected = ${JSON.stringify(inputs)};
       writeFileSync(${JSON.stringify(resultPath)}, JSON.stringify({
         declaredInputsPresent: Object.entries(expected).every(([key, value]) => process.env[key] === value),
         undeclaredInputAbsent: process.env.CTR_UNDECLARED_SENTINEL === undefined,
       }));
     `,
-    );
-
-    const child = runTurbo(workspace, { ...flags, CTR_UNDECLARED_SENTINEL: 'must-be-filtered' }, [
-      '--force',
-    ]);
-    assert.equal(child.status, 0, childMessage('the actual Turbo child must complete', child));
-    assert.deepEqual(JSON.parse(readFileSync(resultPath, 'utf8')), {
-      declaredInputsPresent: true,
-      undeclaredInputAbsent: true,
-    });
-
-    function taskHash(env) {
-      const result = runTurbo(workspace, env, ['--dry=json']);
-      assert.equal(result.status, 0, childMessage('Turbo dry-run must complete', result));
-      const task = JSON.parse(result.stdout).tasks.find((entry) => entry.taskId === '@ctr/db#test');
-      assert.ok(task?.hash, 'the database test task must have a cache key');
-      return task.hash;
-    }
-    const baseline = taskHash(flags);
-    for (const name of Object.keys(flags)) {
-      assert.notEqual(
-        taskHash({ ...flags, [name]: `${flags[name]}-changed` }),
-        baseline,
-        `${name} must participate in the database test cache key`,
       );
+
+      const child = runTurbo(
+        workspace,
+        { ...inputs, CTR_UNDECLARED_SENTINEL: 'must-be-filtered' },
+        ['--force'],
+        packageName,
+      );
+      assert.equal(child.status, 0, childMessage('the actual Turbo child must complete', child));
+      assert.deepEqual(JSON.parse(readFileSync(resultPath, 'utf8')), {
+        declaredInputsPresent: true,
+        undeclaredInputAbsent: true,
+      });
+
+      function taskHash(env) {
+        const result = runTurbo(workspace, env, ['--dry=json'], packageName);
+        assert.equal(result.status, 0, childMessage('Turbo dry-run must complete', result));
+        const task = JSON.parse(result.stdout).tasks.find(
+          (entry) => entry.taskId === `${packageName}#test`,
+        );
+        assert.ok(task?.hash, `the ${label} test task must have a cache key`);
+        return task.hash;
+      }
+      const baseline = taskHash(inputs);
+      for (const name of Object.keys(inputs)) {
+        assert.notEqual(
+          taskHash({ ...inputs, [name]: `${inputs[name]}-changed` }),
+          baseline,
+          `${name} must participate in the ${label} test cache key`,
+        );
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  });
+}
 
 test('required database tests invoked through Turbo fail instead of silently skipping', () => {
   const args = ['--force', '--', 'test/migrations.test.ts', '--maxWorkers=1'];

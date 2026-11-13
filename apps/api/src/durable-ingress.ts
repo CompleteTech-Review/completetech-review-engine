@@ -1,5 +1,5 @@
 import { createWebhookInbox, openIngressMetadata, openTenantDatabase } from '@ctr/db';
-import { createLocalQueue, OutboxDispatcher } from '@ctr/queue';
+import { createLocalQueue, OutboxDispatcher, type OutboxDispatchEvent } from '@ctr/queue';
 import { createWebhookAcceptance, validateWebhookAppIds } from './webhook-acceptance.js';
 import { WEBHOOK_REQUEST_BOUNDS } from './webhook-ingress.js';
 import type { WebhookApp } from './webhook-protocol.js';
@@ -18,8 +18,12 @@ export const LOCAL_REFERENCE_DISPATCH_OPTIONS = {
   batchSize: LOCAL_REFERENCE_INGRESS_LIMITS.requestBounds.capacity,
 } as const;
 
+export type DurableIngressRuntime = ReturnType<typeof createDurableIngress>;
+
 export interface DurableIngressOptions {
   readonly mode: 'local-reference' | 'aws';
+  /** Fixed-label operational diagnostics; never receives references, payloads or raw errors. */
+  readonly onDispatchEvent?: (event: Readonly<OutboxDispatchEvent>) => void;
   readonly tenantDatabaseUrl: string;
   readonly metadataDatabaseUrl: string;
   readonly schema?: string;
@@ -51,7 +55,10 @@ export function createDurableIngress(options: DurableIngressOptions) {
   const store = createWebhookInbox(tenant, metadata);
   // Every HTTP sender already occupies a bounded ingress slot; matching dispatch
   // slots avoids rejecting committed work simply because two sends are active.
-  const dispatcher = new OutboxDispatcher(store, local.queue, LOCAL_REFERENCE_DISPATCH_OPTIONS);
+  const dispatcher = new OutboxDispatcher(store, local.queue, {
+    ...LOCAL_REFERENCE_DISPATCH_OPTIONS,
+    ...(options.onDispatchEvent ? { onEvent: options.onDispatchEvent } : {}),
+  });
   const accept = createWebhookAcceptance({
     appIds: options.appIds,
     store,
@@ -63,6 +70,7 @@ export function createDurableIngress(options: DurableIngressOptions) {
         })
       ).queued === 1,
   });
+  let closing: Promise<void> | undefined;
   return {
     acceptance: (request: Parameters<typeof accept>[0]) =>
       accept({
@@ -72,11 +80,15 @@ export function createDurableIngress(options: DurableIngressOptions) {
           : AbortSignal.timeout(8000),
       }),
     dispatcher,
-    async close() {
-      local.close();
-      const results = await Promise.allSettled([tenant.close(), metadata.close()]);
-      if (results.some((result) => result.status === 'rejected'))
-        throw new Error('Ingress shutdown unavailable');
+    close(): Promise<void> {
+      if (!closing) {
+        local.close();
+        closing = Promise.allSettled([tenant.close(), metadata.close()]).then((results) => {
+          if (results.some((result) => result.status === 'rejected'))
+            throw new Error('Ingress shutdown unavailable');
+        });
+      }
+      return closing;
     },
   };
 }
