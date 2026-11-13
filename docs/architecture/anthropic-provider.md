@@ -31,16 +31,16 @@ class or supplying a synthetic test callback is not production activation.
 
 ## Bounded protocol
 
-| Boundary          | Contract                                                               |
-| ----------------- | ---------------------------------------------------------------------- |
-| Request           | At most 128 messages and 1 MiB encoded JSON; nonempty text only        |
-| Output tokens     | Default 1024; explicit positive safe integer at most 8192              |
-| Response          | At most 2 MiB decoded HTTP body, including SSE framing                 |
-| SSE event         | At most 256 KiB; strict UTF-8 and JSON; split CRLF and UTF-8 supported |
-| Error body        | At most 8 KiB; only normalized kind/status escapes                     |
-| Deadline          | Default 5000 ms; trusted constructor may choose 100–30000 ms           |
-| Scope of deadline | Admission, headers, body reads and consumer stream time                |
-| Destination       | Fixed HTTPS origin/path; redirect is an error                          |
+| Boundary          | Contract                                                                       |
+| ----------------- | ------------------------------------------------------------------------------ |
+| Request           | At most 128 messages and 1 MiB encoded JSON; nonempty text only                |
+| Output tokens     | Default 1024; explicit positive safe integer at most 8192                      |
+| Response          | At most 2 MiB decoded HTTP body, including SSE framing                         |
+| SSE event         | At most 256 KiB; strict UTF-8 and JSON; LF, CRLF, CR and split UTF-8 supported |
+| Error body        | At most 8 KiB; only normalized kind/status escapes                             |
+| Deadline          | Default 5000 ms; trusted constructor may choose 100–30000 ms                   |
+| Scope of deadline | Admission, headers, body reads and consumer stream time                        |
+| Destination       | Fixed HTTPS origin/path; redirect is an error                                  |
 
 Unknown request/message fields, including unrepresented tool requests, are rejected
 rather than silently stripped. Unreadable or oversized error diagnostics are
@@ -94,6 +94,8 @@ is `output_invalid`; there is no hidden repair attempt or publication side effec
 The current bounded profile accepts only text content, supported terminal reasons
 and safe integer token counts. Tool use, thinking blocks, refusals and unexpected
 semantic variants are not treated as successful text.
+An upfront streaming refusal with no content blocks is `content_filtered`, just
+like a refusal after text. An empty successful streaming response remains invalid.
 
 A stream emits text deltas, then one completion only after a valid terminal
 message, `message_stop` and clean HTTP EOF. Truncation, an error event, invalid
