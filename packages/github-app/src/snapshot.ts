@@ -153,7 +153,8 @@ function checkDiff(diff: string, entries: readonly Omit<SnapshotFile, 'content'>
       if (old < 0 || next < 0) throw new SnapshotError('response');
     } else if (line.startsWith('diff --git ')) sections++;
     else if (line.startsWith('@@ ')) {
-      const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: .*)?$/.exec(line);
+      // The line is already LF-split; Git function context can contain U+2028/U+2029.
+      const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: .*)?$/s.exec(line);
       if (
         !match ||
         !Number.isSafeInteger(Number(match[1])) ||

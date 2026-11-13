@@ -72,7 +72,9 @@ function tokenResponse(value: unknown, repositoryId: number): { value: string; e
   const v = value as Record<string, unknown>;
   if (
     typeof v.token !== 'string' ||
-    !/^[A-Za-z0-9_]{20,512}$/.test(v.token) ||
+    // Installation credentials are opaque, including GitHub's stateless format.
+    // Bound header-safe visible ASCII without assuming an alphabet or JWT shape.
+    !/^[\x21-\x7e]{1,4096}$/.test(v.token) ||
     typeof v.expires_at !== 'string' ||
     !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(v.expires_at)
   )

@@ -73,7 +73,7 @@ import { verify } from 'node:crypto';
 const keys = ${JSON.stringify(publicKeys)};
 const app = process.env.SYNTHETIC_APP;
 const scenario = process.env.SYNTHETIC_SCENARIO;
-const token = 'ghs_SYNTHETIC_' + app + '_TOKEN_123456789012345';
+const token = 'ghs_123_' + 'A'.repeat(180) + '.' + 'B-'.repeat(90) + '.' + 'C_'.repeat(80);
 let step = 0;
 const pull = { number: 7, changed_files: 2, base: {sha: '${baseSha}', repo: {id: 23}}, head: {sha: '${headSha}'} };
 const comparison = { base_commit: {sha: '${baseSha}'}, merge_base_commit: {sha: '${mergeBaseSha}'}, files: [
