@@ -141,8 +141,8 @@ describe('review operations dashboard definition', () => {
     expect(panelSql('Queue depth and status')).toContain('review_runs');
     expect(panelSql('Queue depth and status')).toContain('tenants');
     expect(panelSql('Agent failure rate')).toContain('review_run_agents');
-    expect(panelSql('Agent failure rate')).toContain('ra.agent_manifest_id AS agent');
-    expect(panelSql('Agent failure rate')).not.toContain('agent_manifests');
+    expect(panelSql('Agent failure rate')).toContain('am.key AS agent');
+    expect(panelSql('Agent failure rate')).toContain('GROUP BY am.key, ra.stage');
     expect(panelSql('False-positive rate')).toContain('feedback_signals');
     expect(panelSql('False-positive rate')).toContain('findings');
 
@@ -204,10 +204,7 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
   });
 
   it('executes every panel query against the final schema', async () => {
-    const seed = async (
-      slug: string,
-      githubId: number,
-    ): Promise<{ tenantId: string; manifestId: string }> => {
+    const seed = async (slug: string, githubId: number): Promise<{ tenantId: string }> => {
       const tenant = await pool!.query<{ id: string }>(
         `INSERT INTO "${schema}".tenants (slug, name)
        VALUES ($1, 'Dashboard tenant') RETURNING id`,
@@ -272,26 +269,40 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
       const runningRunId = await reviewRun('running', 'dashboard-running');
       const completedRunId = await reviewRun('completed', 'dashboard-completed');
 
-      const manifest = await pool!.query<{ id: string }>(
+      const manifests = await pool!.query<{ id: string; version: string }>(
         `INSERT INTO "${schema}".agent_manifests
          (key, version, name, document, checksum, created_by)
-       VALUES ($2, '1.0.0', 'Security reviewer', '{}'::jsonb, $1, 'test')
-       RETURNING id`,
-        ['a'.repeat(64), slug === 'dashboard-tenant' ? 'security-reviewer' : 'other-reviewer'],
+       VALUES ($2, '1.0.0', 'Security reviewer', '{}'::jsonb, $1, 'test'),
+              ($2, '2.0.0', 'Security reviewer', '{}'::jsonb, $3, 'test')
+       RETURNING id, version`,
+        [
+          'a'.repeat(64),
+          slug === 'dashboard-tenant' ? 'security-reviewer' : 'other-reviewer',
+          'b'.repeat(64),
+        ],
       );
-      const manifestId = manifest.rows[0]?.id ?? '';
+      const manifestId = manifests.rows.find((row) => row.version === '1.0.0')?.id ?? '';
+      const completedManifestId = manifests.rows.find((row) => row.version === '2.0.0')?.id ?? '';
 
-      const reviewRunAgent = async (reviewRunId: string, status: string): Promise<string> => {
+      const reviewRunAgent = async (
+        reviewRunId: string,
+        status: string,
+        agentManifestId: string,
+      ): Promise<string> => {
         const result = await pool!.query<{ id: string }>(
           `INSERT INTO "${schema}".review_run_agents
            (tenant_id, review_run_id, agent_manifest_id, stage, status)
          VALUES ($1, $2, $3, 'review', $4) RETURNING id`,
-          [tenantId, reviewRunId, manifestId, status],
+          [tenantId, reviewRunId, agentManifestId, status],
         );
         return result.rows[0]?.id ?? '';
       };
-      const failedAgentId = await reviewRunAgent(runningRunId, 'failed');
-      const completedAgentId = await reviewRunAgent(completedRunId, 'completed');
+      const failedAgentId = await reviewRunAgent(runningRunId, 'failed', manifestId);
+      const completedAgentId = await reviewRunAgent(
+        completedRunId,
+        'completed',
+        completedManifestId,
+      );
 
       const finding = async (fingerprint: string, title: string): Promise<string> => {
         const result = await pool!.query<{ finding_id: string }>(
@@ -308,7 +319,15 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
          SELECT tenant_id, id, 'static_tool', 'static_tool', 0, 'Dashboard evidence'
          FROM inserted
          RETURNING finding_id`,
-          [tenantId, completedRunId, completedAgentId, manifestId, fingerprint, title, headSha],
+          [
+            tenantId,
+            completedRunId,
+            completedAgentId,
+            completedManifestId,
+            fingerprint,
+            title,
+            headSha,
+          ],
         );
         return result.rows[0]?.finding_id ?? '';
       };
@@ -327,9 +346,9 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
       expect(failedAgentId).not.toBe('');
       expect(completedAgentId).not.toBe('');
 
-      return { tenantId, manifestId };
+      return { tenantId };
     };
-    const { tenantId, manifestId } = await seed('dashboard-tenant', 9201);
+    const { tenantId } = await seed('dashboard-tenant', 9201);
     const { tenantId: otherId } = await seed('other-tenant', 9202);
 
     // Exercise the shipped provisioning command and an actual restricted LOGIN,
@@ -366,7 +385,7 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     }>(replaceTenant(panelSql('Agent failure rate')));
     expect(agent.rows).toHaveLength(1);
     expect(agent.rows[0]).toMatchObject({
-      agent: manifestId,
+      agent: 'security-reviewer',
       stage: 'review',
       failures: '1',
       runs: '2',
@@ -430,7 +449,10 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     await expect(reader.query('SELECT body FROM findings')).rejects.toMatchObject({
       code: '42501',
     });
-    for (const column of ['id', 'key', 'document']) {
+    expect(
+      (await reader.query('SELECT DISTINCT key FROM agent_manifests ORDER BY key')).rows,
+    ).toEqual([{ key: 'other-reviewer' }, { key: 'security-reviewer' }]);
+    for (const column of ['name', 'version', 'document', 'checksum', 'created_by', 'created_at']) {
       await expect(reader.query(`SELECT ${column} FROM agent_manifests`)).rejects.toMatchObject({
         code: '42501',
       });
@@ -443,7 +465,7 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
           [readerRole, `${schema}.agent_manifests`],
         )
       ).rows,
-    ).toEqual([{ table_select: false, column_select: false }]);
+    ).toEqual([{ table_select: false, column_select: true }]);
     await expect(reader.query("UPDATE tenants SET slug = 'changed'")).rejects.toMatchObject({
       code: '25006',
     });
@@ -459,18 +481,18 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     ]);
     const checked = openTenantDatabase({ connectionString: readerUrl.toString(), schema });
     try {
-      expect(
-        await checked.transaction(
-          tenantId,
-          async (queries) => (await queries.query('SELECT slug FROM tenants')).rows,
-        ),
-      ).toEqual([{ slug: 'dashboard-tenant' }]);
-      expect(
-        await checked.transaction(
-          otherId,
-          async (queries) => (await queries.query('SELECT slug FROM tenants')).rows,
-        ),
-      ).toEqual([]);
+      // This dedicated direct-SQL dashboard capability has a narrowly approved
+      // global catalog grant. The general application tenant factory deliberately
+      // refuses it rather than relaxing its no-global-table privilege boundary.
+      let callbackRan = false;
+      for (const requestedTenant of [tenantId, otherId]) {
+        await expect(
+          checked.transaction(requestedTenant, async () => {
+            callbackRan = true;
+          }),
+        ).rejects.toMatchObject({ reason: 'unsafe_role' });
+      }
+      expect(callbackRan).toBe(false);
     } finally {
       await checked.close();
     }

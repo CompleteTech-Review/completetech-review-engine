@@ -23,6 +23,7 @@ GRANT SELECT (id, slug) ON :"database_schema".tenants TO :"dashboard_role";
 GRANT SELECT (tenant_id, status) ON :"database_schema".review_runs TO :"dashboard_role";
 GRANT SELECT (tenant_id, agent_manifest_id, stage, status)
   ON :"database_schema".review_run_agents TO :"dashboard_role";
+GRANT SELECT (id, key) ON :"database_schema".agent_manifests TO :"dashboard_role";
 GRANT SELECT (tenant_id, id) ON :"database_schema".findings TO :"dashboard_role";
 GRANT SELECT (tenant_id, finding_id, signal)
   ON :"database_schema".feedback_signals TO :"dashboard_role";
@@ -74,6 +75,7 @@ INSERT INTO ctr_dashboard_safety SELECT
               (c.relname = 'tenants' AND a.attname IN ('id', 'slug'))
               OR (c.relname = 'review_runs' AND a.attname IN ('tenant_id', 'status'))
               OR (c.relname = 'review_run_agents' AND a.attname IN ('tenant_id', 'agent_manifest_id', 'stage', 'status'))
+              OR (c.relname = 'agent_manifests' AND a.attname IN ('id', 'key'))
               OR (c.relname = 'findings' AND a.attname IN ('tenant_id', 'id'))
               OR (c.relname = 'feedback_signals' AND a.attname IN ('tenant_id', 'finding_id', 'signal'))
             ))

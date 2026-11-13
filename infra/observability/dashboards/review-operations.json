@@ -49,7 +49,7 @@
     {
       "id": 2,
       "title": "Agent failure rate",
-      "description": "Failed review-run agent executions by immutable agent-manifest version UUID and stage, scoped to the selected tenant.",
+      "description": "Failed review-run agent executions by agent and stage, scoped to the selected tenant.",
       "type": "table",
       "datasource": {
         "type": "postgres",
@@ -70,7 +70,7 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT ra.agent_manifest_id AS agent, ra.stage AS stage,\n       count(*) FILTER (WHERE ra.status = 'failed')::bigint AS failures,\n       count(*)::bigint AS runs,\n       CASE WHEN count(*) = 0 THEN 0\n            ELSE count(*) FILTER (WHERE ra.status = 'failed')::numeric / count(*)\n       END AS failure_rate\nFROM review_run_agents ra\nJOIN tenants t ON t.id = ra.tenant_id\nWHERE t.slug = ${tenant:sqlstring}\nGROUP BY ra.agent_manifest_id, ra.stage\nORDER BY failure_rate DESC, ra.agent_manifest_id, ra.stage"
+          "rawSql": "SELECT am.key AS agent, ra.stage AS stage,\n       count(*) FILTER (WHERE ra.status = 'failed')::bigint AS failures,\n       count(*)::bigint AS runs,\n       CASE WHEN count(*) = 0 THEN 0\n            ELSE count(*) FILTER (WHERE ra.status = 'failed')::numeric / count(*)\n       END AS failure_rate\nFROM review_run_agents ra\nJOIN agent_manifests am ON am.id = ra.agent_manifest_id\nJOIN tenants t ON t.id = ra.tenant_id\nWHERE t.slug = ${tenant:sqlstring}\nGROUP BY am.key, ra.stage\nORDER BY failure_rate DESC, am.key, ra.stage"
         }
       ],
       "fieldConfig": {
