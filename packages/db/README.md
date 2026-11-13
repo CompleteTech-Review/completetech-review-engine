@@ -26,9 +26,10 @@ DATABASE_URL=postgres://ctr:ctr@localhost:5432/ctr pnpm --filter @ctr/db test
 
 The disposable database must have `btree_gist` installed in `public`. CI provisions it
 before tests; a fresh local Compose database provisions it at initialization. Existing
-local volumes do not rerun initialization scripts. The extension is shared and is not
-owned or removed by a fixture. A read-only Vitest global preflight checks this
-namespace before any parallel test files run. A missing extension or an extension
+local volumes do not rerun initialization scripts. In the caller-provided
+`DATABASE_URL` database, the extension is shared and is not owned or removed by
+temporary-schema fixtures. A read-only Vitest global preflight checks this namespace
+before any parallel test files run. A missing extension or an extension
 in another schema fails the run; the preflight never installs, moves or drops it.
 If it already exists outside `public`, `CREATE EXTENSION IF NOT EXISTS` does not
 move it: recreate the owned disposable database with correct provisioning instead
@@ -37,9 +38,10 @@ of altering a shared database.
 An earlier unprovisioned run reported SQLSTATE 42704, but its cause remains
 unexplained; the namespace/drop mechanism alone does not establish causation.
 
-The test suite creates a random schema, applies the migrations, exercises the unique
-and composite foreign-key invariants, verifies idempotency and checksum protection,
-then drops the schema. It never touches another schema.
+Migration tests create random schemas, apply the migrations, exercise the unique
+and composite foreign-key invariants, verify idempotency and checksum protection,
+then drop those schemas. Tests that mutate extension or schema ownership allocate
+their own disposable clusters; that DDL never targets the caller-provided database.
 
 ## Billing fixtures
 
