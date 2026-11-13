@@ -9,7 +9,9 @@ pnpm --filter @ctr/db verify:owned --temp-root /run/user/1000 --archive-dir /var
 ```
 
 Choose an existing, private, writable temporary parent with a short path; PostgreSQL
-Unix socket paths have a strict length limit. `/run/user/1000` is an example for a
+Unix socket paths have a strict length limit. Preflight reserves the additional
+owned root used by the full gate's nested lifecycle tests; the canonical parent
+must be at most 32 bytes with the current fixture names and 100-byte safety bound. `/run/user/1000` is an example for a
 session owned by UID 1000, not a portable default. The default is the operating
 system temporary directory. The archive parent defaults to `.artifacts/db-verification`
 in the repository. Neither option accepts a database URL or a shell command.
@@ -48,7 +50,10 @@ identifiers, per-phase exit status and logs, and (on a normal launcher exit) the
 aggregate result. Abrupt loss may leave an incomplete archive; absence of a passing
 result is not success. Filesystem free bytes/inodes are measured before starting;
 per-user quota is explicitly **not measured**. EDQUOT and ENOSPC are separate failure
-categories. Check the user's quota as well as filesystem capacity when choosing
+categories, including failures reported by child phases. Classification retains
+only a bounded diagnostic window and the category even when full output is
+omitted. Missing executables are reported as `phase-launch-failed`, separately
+from cancellation. Check the user's quota as well as filesystem capacity when choosing
 storage.
 
 Logs remove inherited credential values, database URLs, ANSI sequences, and control

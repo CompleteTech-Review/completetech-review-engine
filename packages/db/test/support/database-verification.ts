@@ -78,7 +78,20 @@ function redact(text: string, values: readonly string[]): string {
   return clean.replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi, '[database URL redacted]');
 }
 
+class VerificationFailure extends Error {
+  constructor(readonly category: string) {
+    super(`database verification ${category}`);
+  }
+}
+
+function storageFailure(text: string): string | undefined {
+  if (/EDQUOT|disk quota exceeded/i.test(text)) return 'user-quota-exhausted';
+  if (/ENOSPC|no space left on device/i.test(text)) return 'filesystem-capacity-exhausted';
+  return undefined;
+}
+
 function failureCategory(error: unknown): string {
+  if (error instanceof VerificationFailure) return error.category;
   const message = error instanceof Error ? error.message : '';
   if (/quota|EDQUOT/i.test(message)) return 'user-quota-exhausted';
   if (/ENOSPC|no space left/i.test(message)) return 'filesystem-capacity-exhausted';
@@ -123,8 +136,17 @@ async function runPhase(
   );
   let tail = Buffer.alloc(0);
   let outputBytes = 0;
+  let diagnosticWindow = '';
+  let storageCategory: string | undefined;
   const collect = (chunk: Buffer) => {
     outputBytes += chunk.length;
+    // Preserve only a classification and a small boundary window, even when
+    // the full diagnostic text must be omitted. Never throw raw child output.
+    const diagnostic = diagnosticWindow + chunk.toString('utf8');
+    const category = storageFailure(diagnostic);
+    if (category === 'user-quota-exhausted' || storageCategory === undefined)
+      storageCategory = category;
+    diagnosticWindow = diagnostic.slice(-128);
     // Once the bound is exceeded, omit the entire text rather than retaining a
     // tail that could begin halfway through a credential or ANSI escape.
     tail = outputBytes <= LOG_BYTES ? Buffer.concat([tail, chunk]) : Buffer.alloc(0);
@@ -172,7 +194,8 @@ async function runPhase(
   });
   const result = outcome ?? { code: null, signal: null, spawnFailed: true };
   spawnFailed ||= result.spawnFailed || ownershipFailed;
-  if (result.stopReason) stopReason ??= result.stopReason === 'timeout' ? 'timeout' : 'cancelled';
+  if (result.stopReason === 'timeout' || result.stopReason === 'cancelled')
+    stopReason ??= result.stopReason;
   let output = outputBytes > LOG_BYTES ? '' : redact(tail.toString('utf8'), secrets);
   const truncated = outputBytes > LOG_BYTES || Buffer.byteLength(output) > LOG_BYTES;
   if (truncated) output = '[output omitted: exceeded bounded diagnostic capacity]\n';
@@ -181,6 +204,10 @@ async function runPhase(
     !stopReason &&
     result.code === 0 &&
     (!phase.expectedOutput || phase.expectedOutput.test(output));
+  const category = passed
+    ? undefined
+    : (stopReason ??
+      (spawnFailed ? 'phase-launch-failed' : (storageCategory ?? 'verification-failed')));
   await writeFile(join(evidence, `${phase.name}.log`), output, { mode: 0o600 });
   await writeFile(
     join(evidence, `${phase.name}.json`),
@@ -190,6 +217,8 @@ async function runPhase(
         passed,
         spawnFailed,
         stopReason,
+        supervisorStopReason: result.stopReason,
+        failureCategory: category,
         outputBytes,
         retainedBytes: Buffer.byteLength(output),
         truncated,
@@ -199,7 +228,7 @@ async function runPhase(
     ) + '\n',
     { mode: 0o600 },
   );
-  if (!passed) throw new Error(`database verification ${phase.name} ${stopReason ?? 'failed'}`);
+  if (!passed) throw new VerificationFailure(category ?? 'verification-failed');
 }
 
 export async function runDatabaseVerification(
@@ -217,10 +246,20 @@ export async function runDatabaseVerification(
   if (!isAbsolute(options.evidenceParent) || !isAbsolute(options.temporaryParent ?? tmpdir()))
     throw new Error('verification directories must be absolute');
   const parent = await realpath(options.temporaryParent ?? tmpdir());
-  // Account for both owned directory names and PostgreSQL's socket filename.
+  // The fixed full gate runs lifecycle tests which create a second owned
+  // verification root under phase TMPDIR. Explicit test ports run bounded
+  // custom phases and need only their own root plus a fixture root.
+  const verificationRoots = ports.phases === undefined ? 2 : 1;
   if (
-    Buffer.byteLength(join(parent, 'ctrverify-XXXXXX', 'ctrpg-XXXXXX', 'socket', '.s.PGSQL.5432')) >
-    100
+    Buffer.byteLength(
+      join(
+        parent,
+        ...Array<string>(verificationRoots).fill('ctrverify-XXXXXX'),
+        'ctrpg-XXXXXX',
+        'socket',
+        '.s.PGSQL.5432',
+      ),
+    ) > 100
   )
     throw new Error(
       'temporary root is too long for PostgreSQL sockets; choose a shorter directory',
@@ -300,21 +339,29 @@ export async function runDatabaseVerification(
     if (disposed) await rmdir(temporary);
     else failure ??= new Error('owned database temporary directory was not disposed');
     if (options.signal?.aborted) failure ??= new Error('database verification cancelled');
-    await writeFile(
-      join(evidence, 'result.json'),
-      JSON.stringify(
-        {
-          passed: failure === undefined,
-          phases: phases.map(({ name }) => name),
-          failureCategory: failure === undefined ? undefined : failureCategory(failure),
-          completed: new Date().toISOString(),
-          dataRetention: disposed ? 'owned data disposed' : 'cleanup not confirmed',
-        },
-        null,
-        2,
-      ) + '\n',
-      { mode: 0o600 },
-    );
+    const persistResult = () =>
+      writeFile(
+        join(evidence, 'result.json'),
+        JSON.stringify(
+          {
+            passed: failure === undefined,
+            phases: phases.map(({ name }) => name),
+            failureCategory: failure === undefined ? undefined : failureCategory(failure),
+            completed: new Date().toISOString(),
+            dataRetention: disposed ? 'owned data disposed' : 'cleanup not confirmed',
+          },
+          null,
+          2,
+        ) + '\n',
+        { mode: 0o600 },
+      );
+    await persistResult();
+    // An abort can arrive while the final asynchronous write is pending.
+    // Rewrite the provisional result before rejecting so archives stay truthful.
+    if (options.signal?.aborted && failure === undefined) {
+      failure = new VerificationFailure('cancelled');
+      await persistResult();
+    }
   }
   if (failure)
     throw new Error(
