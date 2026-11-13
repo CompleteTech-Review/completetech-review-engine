@@ -1,20 +1,19 @@
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { VerifiedWebhookRequest, WebhookAcceptanceOutcome } from './webhook-acceptance.js';
+import { WEBHOOK_APPS, type WebhookApp } from './webhook-protocol.js';
+export { WEBHOOK_APPS } from './webhook-protocol.js';
+export type { WebhookApp } from './webhook-protocol.js';
 import rateLimit, { normalizeIP } from '@fastify/rate-limit';
-import { SIGNATURE_256_HEADER, verifyWebhookSignature } from './webhook-signature.js';
+import { SIGNATURE_256_HEADER, verifyWebhookSignatureKey } from './webhook-signature.js';
 
 /**
  * Bounded raw transport, admission rate limiting and signature verification for GitHub App
  * webhook deliveries.
  *
- * This module admits, rate-limits, bounds and verifies requests. It never persists,
- * enqueues or acknowledges a delivery. A valid signature still answers 503 until durable
- * acceptance (CTR-E04-F01-T03) is installed. Do not add a success response or any side
- * effect here; that task replaces the handler.
+ * This module admits, rate-limits, bounds and verifies requests before invoking an
+ * explicitly configured durable acceptance adapter. Without that adapter, a valid
+ * signature still answers 503. Only a committed queued result may answer 202.
  */
-
-/** Fixed app identifiers. Any other `:app` value is rejected with 404. */
-export const WEBHOOK_APPS = ['review', 'planner'] as const;
-export type WebhookApp = (typeof WEBHOOK_APPS)[number];
 
 /**
  * Explicit engineering cap on the raw request body, in bytes. It is informed by
@@ -84,6 +83,8 @@ export interface WebhookIngressOptions {
   /** Defaults to `WEBHOOK_RATE_LIMIT`. Tests pass a small window to exercise resets. */
   readonly rateLimit?: WebhookRateLimit;
   readonly requestBounds?: WebhookRequestBounds;
+  /** Called only after bounded-body HMAC verification. Unconfigured stays unavailable. */
+  readonly acceptance?: (request: VerifiedWebhookRequest) => Promise<WebhookAcceptanceOutcome>;
 }
 
 const NO_SECRETS: WebhookAppSecrets = { current: undefined, previous: undefined };
@@ -108,7 +109,7 @@ const RATE_LIMITED_STATUS = 429;
  *
  * Verification runs in `preHandler`, after the body is read. Without a configured
  * current secret, the route answers 503. With one, a missing, malformed or wrong
- * signature answers 401, and a valid signature reaches the 503 handler.
+ * signature answers 401, and a valid signature reaches durable acceptance when configured.
  */
 export function registerWebhookIngress(
   app: FastifyInstance,
@@ -128,6 +129,10 @@ export function registerWebhookIngress(
       throw new Error('Invalid webhook request bounds');
     }
   }
+  const requestStates = new WeakMap<
+    FastifyRequest,
+    { controller: AbortController; generation?: 'current' | 'previous' }
+  >();
   const peers = new Map<string, number>();
   const active = new Set<(reason: 'deadline' | 'shutdown') => void>();
 
@@ -154,6 +159,12 @@ export function registerWebhookIngress(
     }
     peers.set(peer, count + 1);
     const response = reply.raw;
+    const controller = new AbortController();
+    requestStates.set(request, { controller });
+    const onClose = (): void => {
+      controller.abort();
+      release();
+    };
     let released = false;
     const release = (): void => {
       if (released) return;
@@ -163,12 +174,13 @@ export function registerWebhookIngress(
       const remaining = (peers.get(peer) ?? 1) - 1;
       if (remaining === 0) peers.delete(peer);
       else peers.set(peer, remaining);
-      request.raw.off('aborted', release);
+      request.raw.off('aborted', onClose);
       response.off('finish', onFinish);
-      response.off('close', release);
+      response.off('close', onClose);
     };
     const cancel = (reason: 'deadline' | 'shutdown'): void => {
       request.log.warn({ reason }, 'webhook request bounded');
+      controller.abort();
       request.raw.destroy();
       request.raw.socket.destroy?.();
       release();
@@ -180,9 +192,9 @@ export function registerWebhookIngress(
     const timer = setTimeout(() => cancel('deadline'), bounds.deadlineMs);
     timer.unref();
     active.add(cancel);
-    request.raw.once('aborted', release);
+    request.raw.once('aborted', onClose);
     response.once('finish', onFinish);
-    response.once('close', release);
+    response.once('close', onClose);
     return undefined;
   }
 
@@ -213,15 +225,50 @@ export function registerWebhookIngress(
     scope.route<WebhookParams>({
       method: 'POST',
       url: WEBHOOK_URL,
+      config: { authorization: { kind: 'webhook' } },
       bodyLimit: MAX_WEBHOOK_PAYLOAD_BYTES,
       // Count attempts with the existing limiter before reserving a buffering slot.
       onRequest: [admissionLimit, boundRequest, admitWebhookRequest],
       preHandler: [
         async (request: FastifyRequest<WebhookParams>, reply: FastifyReply) =>
-          verifyWebhookRequest(request, reply, keysByApp),
+          verifyWebhookRequest(request, reply, keysByApp, requestStates.get(request)),
       ],
-      handler: async (_request, reply) => {
-        return sendUnavailable(reply);
+      handler: async (request, reply) => {
+        const state = requestStates.get(request);
+        if (!options.acceptance || !state?.generation || !isWebhookApp(request.params.app))
+          return sendUnavailable(reply);
+        let outcome: WebhookAcceptanceOutcome;
+        try {
+          outcome = await options.acceptance({
+            app: request.params.app,
+            rawBody: request.body as Buffer,
+            headers: request.headers,
+            keyGeneration: state.generation,
+            signal: state.controller.signal,
+          });
+        } catch {
+          // Adapter/provider exceptions may contain raw bodies or credentials.
+          // Keep the boundary fixed even if an implementation violates its contract.
+          if (state.controller.signal.aborted) return reply;
+          request.log.warn({ reason: 'acceptance_unavailable' }, 'webhook acceptance unavailable');
+          return sendUnavailable(reply);
+        }
+        if (state.controller.signal.aborted) return reply;
+        switch (outcome.outcome) {
+          case 'queued':
+            return reply.code(202).send({ status: 'queued' });
+          case 'invalid':
+            return reply
+              .code(400)
+              .send({ error: 'invalid_delivery', message: 'Webhook delivery is invalid' });
+          case 'conflict':
+            return reply.code(409).send({
+              error: 'delivery_conflict',
+              message: 'Webhook delivery conflicts with persisted data',
+            });
+          case 'unavailable':
+            return sendUnavailable(reply);
+        }
       },
     });
   });
@@ -271,6 +318,7 @@ async function verifyWebhookRequest(
   request: FastifyRequest<WebhookParams>,
   reply: FastifyReply,
   keysByApp: Readonly<Record<WebhookApp, readonly string[]>>,
+  state: { controller: AbortController; generation?: 'current' | 'previous' } | undefined,
 ): Promise<FastifyReply | undefined> {
   const app = request.params.app;
   const keys = isWebhookApp(app) ? keysByApp[app] : [];
@@ -281,16 +329,17 @@ async function verifyWebhookRequest(
   // Admission guarantees a Content-Type, so the buffer parser always runs and leaves a Buffer,
   // even for an empty body. Anything else fails closed rather than being hashed as bytes.
   const body: unknown = request.body;
-  const verified =
-    Buffer.isBuffer(body) &&
-    verifyWebhookSignature(keys, body, request.headers[SIGNATURE_256_HEADER]);
-  if (!verified) {
+  const matched = Buffer.isBuffer(body)
+    ? verifyWebhookSignatureKey(keys, body, request.headers[SIGNATURE_256_HEADER])
+    : undefined;
+  if (matched === undefined) {
     request.log.warn({ statusCode: 401 }, 'webhook signature rejected');
     return reply.code(401).send({
       error: 'invalid_signature',
       message: 'Webhook signature is missing or invalid',
     });
   }
+  if (state) state.generation = matched === 0 ? 'current' : 'previous';
   return undefined;
 }
 
@@ -408,7 +457,7 @@ function sendIngressError(
   const statusCode = typeof details.statusCode === 'number' ? details.statusCode : 500;
 
   if (statusCode >= 500) {
-    request.log.error({ err: error }, 'webhook ingress failed');
+    request.log.error({ statusCode: 500 }, 'webhook ingress failed');
     return reply.code(500).send({
       error: 'internal_error',
       message: 'Internal server error',

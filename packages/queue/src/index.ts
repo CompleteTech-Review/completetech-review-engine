@@ -5,8 +5,19 @@ import {
   SendMessageCommand,
   SQSClient,
 } from '@aws-sdk/client-sqs';
+import { QueueError, type Reference } from './protocol.js';
 
-export type Reference = { version: 1; id: string };
+export { QueueError } from './protocol.js';
+export type { Reference } from './protocol.js';
+
+export { OutboxDispatcher } from './outbox-dispatcher.js';
+export type {
+  OutboxLease,
+  OutboxStore,
+  OutboxDispatcherOptions,
+  OutboxDispatchResult,
+} from './outbox-dispatcher.js';
+
 export type Delivery = { reference: Reference; receipt: string };
 export type ReceiveResult = { deliveries: Delivery[]; rejected: { receipt?: string }[] };
 export type QueueOptions = {
@@ -15,19 +26,6 @@ export type QueueOptions = {
   timeoutMs: number;
   maxAttempts: number;
 };
-
-export class QueueError extends Error {
-  constructor(
-    readonly operation: string,
-    readonly outcome: 'unknown' | 'failed',
-    readonly reason: 'aborted' | 'timeout' | 'service' | 'transport',
-    readonly serviceName?: string,
-    readonly status?: number,
-  ) {
-    super(`Queue ${operation} ${outcome}: ${reason}`);
-    this.name = 'QueueError';
-  }
-}
 
 export function encodeReference(reference: Reference): string {
   if (reference.version !== 1 || !/^[A-Za-z0-9_-]{1,128}$/.test(reference.id)) {
@@ -232,5 +230,45 @@ export class QueueClient {
         { abortSignal },
       );
     });
+  }
+}
+
+/** Explicit synthetic loopback transport. Never used as a production fallback. */
+export function createLocalQueue(options: QueueOptions & { endpoint: string }): {
+  queue: QueueClient;
+  close(): void;
+} {
+  let endpoint: URL;
+  let queueUrl: URL;
+  try {
+    endpoint = new URL(options.endpoint);
+    queueUrl = new URL(options.queueUrl);
+    if (
+      endpoint.protocol !== 'http:' ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname) ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash ||
+      endpoint.pathname !== '/' ||
+      queueUrl.origin !== endpoint.origin
+    )
+      throw new Error();
+  } catch {
+    throw new Error('Invalid local queue configuration');
+  }
+  const transport = new SQSClient({
+    region: options.region,
+    endpoint: endpoint.origin,
+    credentials: { accessKeyId: 'test', secretAccessKey: 'test' },
+    maxAttempts: options.maxAttempts,
+    useQueueUrlAsEndpoint: false,
+  });
+  try {
+    const queue = new QueueClient(options, transport);
+    return { queue, close: () => transport.destroy() };
+  } catch {
+    transport.destroy();
+    throw new Error('Invalid local queue configuration');
   }
 }
