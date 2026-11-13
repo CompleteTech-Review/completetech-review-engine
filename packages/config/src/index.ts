@@ -31,6 +31,12 @@ export const RuntimeConfigSchema = z
       .default('info'),
     TRUST_PROXY: booleanFromString.default(false),
     DATABASE_URL: z.string().url().optional(),
+    AUTHORIZATION_TENANT_DATABASE_URL: z.string().url().optional(),
+    AUTHORIZATION_SECURITY_DATABASE_URL: z.string().url().optional(),
+    AUTHORIZATION_DATABASE_SCHEMA: z
+      .string()
+      .regex(/^[a-z_][a-z0-9_]{0,62}$/)
+      .default('public'),
     TEMPORAL_ADDRESS: z.string().min(1).optional(),
     GITHUB_APP_ID: z.string().regex(/^\d+$/).optional(),
     GITHUB_PRIVATE_KEY: z.string().min(1).optional(),
@@ -49,6 +55,16 @@ export const RuntimeConfigSchema = z
     PLANNER_WRITES: booleanFromString.default(false),
   })
   .superRefine((config, ctx) => {
+    if (
+      (config.AUTHORIZATION_TENANT_DATABASE_URL === undefined) !==
+      (config.AUTHORIZATION_SECURITY_DATABASE_URL === undefined)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTHORIZATION_SECURITY_DATABASE_URL'],
+        message: 'requires both authorization database credentials',
+      });
+    }
     // A previous secret without a current one would leave a route verifiable only by a retired key.
     const pairs = [
       ['GITHUB_WEBHOOK_SECRET', 'GITHUB_WEBHOOK_SECRET_PREVIOUS'],
@@ -116,6 +132,8 @@ const SECRET_KEYS = new Set([
   'GITHUB_PLANNER_WEBHOOK_SECRET',
   'GITHUB_PLANNER_WEBHOOK_SECRET_PREVIOUS',
   'DATABASE_URL',
+  'AUTHORIZATION_TENANT_DATABASE_URL',
+  'AUTHORIZATION_SECURITY_DATABASE_URL',
   'AWS_ACCESS_KEY_ID',
   'AWS_SECRET_ACCESS_KEY',
 ]);

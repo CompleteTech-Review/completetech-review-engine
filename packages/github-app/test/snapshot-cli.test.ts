@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
+const syntheticToken = 'ghs_123_' + 'A'.repeat(180) + '.' + 'B-'.repeat(90) + '.' + 'C_'.repeat(80);
 const headSha = 'a'.repeat(40);
 const baseSha = 'b'.repeat(40);
 const mergeBaseSha = 'c'.repeat(40);
@@ -73,7 +74,7 @@ import { verify } from 'node:crypto';
 const keys = ${JSON.stringify(publicKeys)};
 const app = process.env.SYNTHETIC_APP;
 const scenario = process.env.SYNTHETIC_SCENARIO;
-const token = 'ghs_123_' + 'A'.repeat(180) + '.' + 'B-'.repeat(90) + '.' + 'C_'.repeat(80);
+const token = ${JSON.stringify(syntheticToken)};
 let step = 0;
 const pull = { number: 7, changed_files: 2, base: {sha: '${baseSha}', repo: {id: 23}}, head: {sha: '${headSha}'} };
 const comparison = { base_commit: {sha: '${baseSha}'}, merge_base_commit: {sha: '${mergeBaseSha}'}, files: [
@@ -144,8 +145,9 @@ function run(arguments_: string[], config: Record<string, string> = {}) {
     timeout: 10000,
   });
   if (result.error) throw new Error(`Synthetic snapshot child failed: ${result.error.message}`);
+  expect(result.stdout + result.stderr).not.toContain(syntheticToken);
   expect(result.stdout + result.stderr).not.toMatch(
-    /SYNTHETIC_PRIVATE_RESPONSE_MARKER|ghs_SYNTHETIC|Bearer |-----BEGIN|eyJ|\n\s+at /,
+    /SYNTHETIC_PRIVATE_RESPONSE_MARKER|Bearer |-----BEGIN|eyJ|\n\s+at /,
   );
   return result;
 }
@@ -168,7 +170,10 @@ it.each(['review', 'planner'] as const)(
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
     const summary = JSON.parse(result.stdout) as { path: string; contentHash: string };
-    expect(summary.path).toBe(join(output, `${summary.contentHash}.json`));
+    expect(summary).toEqual({
+      path: join(output, `${summary.contentHash}.json`),
+      contentHash: summary.contentHash,
+    });
     expect(readdirSync(output)).toEqual([`${summary.contentHash}.json`]);
     expect(statSync(summary.path).mode & 0o777).toBe(0o600);
     const artifact = JSON.parse(readFileSync(summary.path, 'utf8')) as Record<string, unknown>;
