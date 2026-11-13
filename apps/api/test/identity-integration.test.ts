@@ -20,7 +20,9 @@ describe.skipIf(!enabled)('GitHub identity, PostgreSQL sessions and audited HTTP
   }, 60_000);
 
   it('serves the compiled entry point with its real private mounted configuration', async () => {
-    const script = fileURLToPath(new URL('./support/identity-entrypoint-owned.mjs', import.meta.url));
+    const script = fileURLToPath(
+      new URL('./support/identity-entrypoint-owned.mjs', import.meta.url),
+    );
     const result = await promisify(execFile)(process.execPath, ['--import', 'tsx', script], {
       timeout: 55_000,
       maxBuffer: 32_768,

@@ -129,7 +129,12 @@ async function hashes(directory, prefix = '') {
     if (entry.isDirectory()) result.push(...(await hashes(join(directory, entry.name), relative)));
     else {
       assert.equal(entry.isFile(), true);
-      result.push([relative, createHash('sha256').update(await readFile(join(directory, entry.name))).digest('hex')]);
+      result.push([
+        relative,
+        createHash('sha256')
+          .update(await readFile(join(directory, entry.name)))
+          .digest('hex'),
+      ]);
     }
   }
   return result;
@@ -149,7 +154,9 @@ async function stopChild() {
 
 async function closeServer(server, sockets) {
   if (!server) return;
-  const closing = server.listening ? new Promise((resolve) => server.close(resolve)) : Promise.resolve();
+  const closing = server.listening
+    ? new Promise((resolve) => server.close(resolve))
+    : Promise.resolve();
   if (sockets) for (const socket of sockets) socket.destroy();
   server.closeAllConnections?.();
   await bounded(closing);
@@ -166,7 +173,10 @@ try {
   await cp(join(apiRoot, 'dist'), join(artifactApi, 'dist'), { recursive: true });
   await cp(join(apiRoot, 'package.json'), join(artifactApi, 'package.json'));
   assert.deepEqual(await hashes(join(artifactApi, 'dist')), await hashes(join(apiRoot, 'dist')));
-  assert.deepEqual(await readFile(join(artifactApi, 'package.json')), await readFile(join(apiRoot, 'package.json')));
+  assert.deepEqual(
+    await readFile(join(artifactApi, 'package.json')),
+    await readFile(join(apiRoot, 'package.json')),
+  );
   await symlink(join(apiRoot, 'node_modules'), join(artifactApi, 'node_modules'), 'dir');
   // No .env is copied into this private artifact root. The child reads the real
   // built entry point and actual existing package dependencies, not source ports.
@@ -213,9 +223,17 @@ try {
         assert.equal(form.get('client_secret'), clientSecret);
         assert.equal(form.get('redirect_uri'), `${origin}/auth/github/callback`);
         assert.equal(form.get('code'), 'compiled-entrypoint-code');
-        assert.equal(createHash('sha256').update(form.get('code_verifier')).digest('base64url'), challenge);
+        assert.equal(
+          createHash('sha256').update(form.get('code_verifier')).digest('base64url'),
+          challenge,
+        );
         exchangeCount++;
-        return json(response, { access_token: accessToken, token_type: 'bearer', expires_in: 28_800, scope: '' });
+        return json(response, {
+          access_token: accessToken,
+          token_type: 'bearer',
+          expires_in: 28_800,
+          scope: '',
+        });
       }
       assert.equal(incoming.method, 'GET');
       assert.equal(incoming.headers.authorization, `Bearer ${accessToken}`);
@@ -235,17 +253,21 @@ try {
   await once(provider, 'listening');
   const providerOrigin = `http://127.0.0.1:${provider.address().port}`;
   const bundle = join(root, 'private-identity.json');
-  await writeFile(bundle, JSON.stringify({
-    publicOrigin: origin,
-    github: { clientId, clientSecret, appId: '8001', namespace: 'review' },
-    sessionKeys: { activeKeyId: 'owned-entrypoint', keys: { 'owned-entrypoint': privateKey } },
-    database: {
-      identityUrl: tcpUrl(fixture.sessionOptions.connectionString),
-      tenantAuditUrl: tcpUrl(fixture.auditOptions.tenantConnectionString),
-      securityAuditUrl: tcpUrl(fixture.auditOptions.securityConnectionString),
-      schema: fixture.schema,
-    },
-  }), { mode: 0o600 });
+  await writeFile(
+    bundle,
+    JSON.stringify({
+      publicOrigin: origin,
+      github: { clientId, clientSecret, appId: '8001', namespace: 'review' },
+      sessionKeys: { activeKeyId: 'owned-entrypoint', keys: { 'owned-entrypoint': privateKey } },
+      database: {
+        identityUrl: tcpUrl(fixture.sessionOptions.connectionString),
+        tenantAuditUrl: tcpUrl(fixture.auditOptions.tenantConnectionString),
+        securityAuditUrl: tcpUrl(fixture.auditOptions.securityConnectionString),
+        schema: fixture.schema,
+      },
+    }),
+    { mode: 0o600 },
+  );
   const reservation = netServer();
   reservation.listen(0, '127.0.0.1');
   await once(reservation, 'listening');
@@ -257,12 +279,20 @@ try {
     execPath: process.execPath,
     execArgv: ['--import', preload],
     cwd: root,
-    env: { NODE_ENV: 'test', HOST: '127.0.0.1', PORT: String(apiPort), LOG_LEVEL: 'info', CTR_IDENTITY_TEST_PROVIDER_ORIGIN: providerOrigin },
+    env: {
+      NODE_ENV: 'test',
+      HOST: '127.0.0.1',
+      PORT: String(apiPort),
+      LOG_LEVEL: 'info',
+      CTR_IDENTITY_TEST_PROVIDER_ORIGIN: providerOrigin,
+    },
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
   childExit = new Promise((resolve, reject) => {
     child.once('error', () => reject(new Error('Owned identity process launch failed')));
-    child.once('exit', () => { childExited = true; });
+    child.once('exit', () => {
+      childExited = true;
+    });
     // Close observes both process exit and drained stdout/stderr pipes, so the
     // privacy assertions cannot miss a final chunk emitted immediately at exit.
     child.once('close', (code, signal) => {
@@ -271,23 +301,27 @@ try {
     });
   });
   void childExit.catch(() => {});
-  for (const kind of ['stdout', 'stderr']) child[kind].on('data', (chunk) => {
-    if (Buffer.byteLength(captured[kind]) + chunk.length > 131_072) {
-      outputExceeded = true;
-      child.kill('SIGTERM');
-      return;
-    }
-    captured[kind] += chunk.toString('utf8');
-  });
-  await bounded((async () => {
-    for (;;) {
-      requireActive();
-      if (childResult) throw new Error('Owned identity process exited before readiness');
-      const health = await call('GET', '/healthz').catch(() => null);
-      if (health?.status === 200 && JSON.parse(health.body).service === 'completetech-review-api') return;
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-  })());
+  for (const kind of ['stdout', 'stderr'])
+    child[kind].on('data', (chunk) => {
+      if (Buffer.byteLength(captured[kind]) + chunk.length > 131_072) {
+        outputExceeded = true;
+        child.kill('SIGTERM');
+        return;
+      }
+      captured[kind] += chunk.toString('utf8');
+    });
+  await bounded(
+    (async () => {
+      for (;;) {
+        requireActive();
+        if (childResult) throw new Error('Owned identity process exited before readiness');
+        const health = await call('GET', '/healthz').catch(() => null);
+        if (health?.status === 200 && JSON.parse(health.body).service === 'completetech-review-api')
+          return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    })(),
+  );
 
   stage = 'real-oauth-and-audited-read';
   requireActive();
@@ -302,18 +336,39 @@ try {
   challenge = authorize.searchParams.get('code_challenge');
   state = authorize.searchParams.get('state');
   browserState = cookie(login.headers, 'oauth');
-  const callback = await call('GET', `/auth/github/callback?code=compiled-entrypoint-code&state=${state}`, { cookie: browserState });
+  const callback = await call(
+    'GET',
+    `/auth/github/callback?code=compiled-entrypoint-code&state=${state}`,
+    { cookie: browserState },
+  );
   assert.equal(callback.status, 302);
   session = cookie(callback.headers, 'session');
-  const view = await call('GET', `/tenants/${fixture.tenantA}/repositories/${fixture.repositoryA}/reviews`, { cookie: session });
+  const view = await call(
+    'GET',
+    `/tenants/${fixture.tenantA}/repositories/${fixture.repositoryA}/reviews`,
+    { cookie: session },
+  );
   assert.equal(view.status, 200);
-  assert.deepEqual(JSON.parse(view.body).reviews.map((item) => item.id), [own.runId]);
+  assert.deepEqual(
+    JSON.parse(view.body).reviews.map((item) => item.id),
+    [own.runId],
+  );
   assert.equal(view.body.includes(foreign.runId), false);
-  const denied = await call('GET', `/tenants/${fixture.tenantB}/repositories/${fixture.repositoryB}/reviews`, { cookie: session, 'x-tenant-id': fixture.tenantB, 'x-role': 'owner' });
+  const denied = await call(
+    'GET',
+    `/tenants/${fixture.tenantB}/repositories/${fixture.repositoryB}/reviews`,
+    { cookie: session, 'x-tenant-id': fixture.tenantB, 'x-role': 'owner' },
+  );
   assert.equal(denied.status, 403);
-  const audit = await fixture.admin.query(`SELECT count(*)::int AS count FROM "${fixture.schema}".audit_events WHERE tenant_id=$1 AND action='review_read' AND details->>'outcome'='allow'`, [fixture.tenantA]);
+  const audit = await fixture.admin.query(
+    `SELECT count(*)::int AS count FROM "${fixture.schema}".audit_events WHERE tenant_id=$1 AND action='review_read' AND details->>'outcome'='allow'`,
+    [fixture.tenantA],
+  );
   assert.equal(audit.rows[0].count, 1);
-  const stored = await fixture.admin.query(`SELECT encrypted_token FROM "${fixture.schema}".identity_sessions WHERE tenant_id=$1`, [fixture.tenantA]);
+  const stored = await fixture.admin.query(
+    `SELECT encrypted_token FROM "${fixture.schema}".identity_sessions WHERE tenant_id=$1`,
+    [fixture.tenantA],
+  );
   assert.equal(stored.rows.length, 1);
   assert.equal(JSON.stringify(stored.rows).includes(accessToken), false);
   assert.equal(exchangeCount, 1);
@@ -329,7 +384,15 @@ try {
   assert.equal(outputExceeded, false);
   assert.equal(captured.stderr, '');
   const recorded = captured.stdout + captured.stderr;
-  for (const secret of [clientSecret, accessToken, privateKey, state, browserState, session, 'compiled-entrypoint-code'])
+  for (const secret of [
+    clientSecret,
+    accessToken,
+    privateKey,
+    state,
+    browserState,
+    session,
+    'compiled-entrypoint-code',
+  ])
     assert.equal(recorded.includes(secret), false);
   succeeded = true;
 } catch {
@@ -344,15 +407,18 @@ try {
     () => fixture?.close(),
     () => root && rm(root, { recursive: true, force: true }),
   ];
-  for (const close of cleanup) try {
-    await close();
-  } catch {
-    process.stderr.write('Identity entrypoint cleanup failed\n');
-    process.exitCode = 1;
-  }
+  for (const close of cleanup)
+    try {
+      await close();
+    } catch {
+      process.stderr.write('Identity entrypoint cleanup failed\n');
+      process.exitCode = 1;
+    }
   process.removeListener('SIGINT', interrupt);
   process.removeListener('SIGTERM', interrupt);
   clearTimeout(interruptionTimer);
 }
 if (succeeded && !process.exitCode)
-  process.stdout.write('identity entrypoint: compiled server, sessions, audited read and shutdown verified\n');
+  process.stdout.write(
+    'identity entrypoint: compiled server, sessions, audited read and shutdown verified\n',
+  );
