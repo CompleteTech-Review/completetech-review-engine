@@ -1,0 +1,49 @@
+# Deterministic publication safety tests
+
+Issue #399 traces this gate to CTR-REQ-028. It tests the existing runtime sanitizer,
+consolidated composer and dry-run CLI; it does not certify a live GitHub writer or
+replace the outstanding human security review.
+
+`packages/review/test/publication-safety-fuzz.test.ts` is discovered by the ordinary
+`@ctr/review` test command and therefore by CI. The test-only corpus in
+`test/support/publication-fuzz.ts` includes 28 named fragments and 144 combinations
+from fixed xorshift seeds `0x399`, `0x18a` and `0x20261113`. Failure labels include
+the seed/case and output bound, so failures can be reproduced without unbounded
+random runs. New minimal counterexamples should become named fragments.
+
+The gate checks five small output bounds, deep nesting and the 65,535-code-point
+Unicode bound. It includes raw and malformed HTML, links, images, reference links,
+entities, escaped syntax, fences, math, controls, Unicode and credential shapes.
+The independent `commonmark` parser checks the rendered AST for active link,
+image and raw-HTML nodes. Production uses `markdown-it`, so the oracle is not the
+sanitizer's own parser. Separate rendered-text checks cover mentions/references
+and the corpus's GFM bare-URL sentinel, because CommonMark does not implement GFM
+autolink literals or mentions. Escaped literal HTML and protocol-relative text
+are not confused with active nodes. This is a deterministic tested corpus, not a
+proof about every possible Markdown dialect or every input string.
+
+The composer tests reuse one actual mock-pipeline result instead of starting
+hundreds of fingerprint workers. Each generated case varies the untrusted title,
+body, path, repository, agent display and policy version. Both inline and
+summary-only modes must preserve all finding occurrences, the reviewed head,
+and the required-work non-passing decision. The single intentional current-PR
+reference added by the trusted composer is distinguished from untrusted mentions.
+
+An oversized summary-only composition must throw `ReviewBodyTooLargeError`
+without mutating its source result. The CLI test runs actual fixture parsing,
+review execution, composition and artifact storage: safe output retains the
+incomplete result, and an oversized attempt cannot create a payload, overwrite a
+previous valid artifact or delete an unrelated file. These are local dry-run
+artifacts; no GitHub write is attempted.
+
+Run the focused gate with the repository-pinned toolchain:
+
+```sh
+pnpm --filter @ctr/core build
+pnpm --filter @ctr/review exec vitest run test/publication-safety-fuzz.test.ts --maxWorkers=1
+```
+
+The development dependencies are declared on `@ctr/review`. A deliberate
+sanitizer-bypass mutant (`return input`) was rejected by this gate; production
+source was restored before validation. No length limit, decision rule or
+production sanitization behavior was changed for this test work.

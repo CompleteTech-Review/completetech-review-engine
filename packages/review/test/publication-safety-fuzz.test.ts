@@ -1,0 +1,190 @@
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { sanitizePublishedText } from '@ctr/core';
+import { runCli } from '../src/cli.js';
+import { runMockReview } from '../src/pipeline.js';
+import { composeConsolidatedReview, ReviewBodyTooLargeError } from '../src/publisher.js';
+import type { MockReviewResult, ReviewInput } from '../src/types.js';
+import {
+  activeMarkdownNodes,
+  activeReferences,
+  publicationCases,
+} from './support/publication-fuzz.js';
+
+const fixture: ReviewInput = {
+  tenantId: 'tenant-fuzz',
+  repository: 'CompleteTech-Review/sandbox',
+  pullRequestNumber: 399,
+  headSha: 'a'.repeat(40),
+  files: [{ path: 'src/eval.ts', content: 'export const run = (input: string) => eval(input);\n' }],
+  mandatoryTools: [{ tool: 'tests', status: 'missing' }],
+  failureMode: 'fail_open',
+};
+let baseline: MockReviewResult;
+beforeAll(async () => {
+  baseline = await runMockReview(fixture);
+}, 15_000);
+
+function assertSafe(text: string, id: string, trustedPullRequest?: number): void {
+  expect(activeMarkdownNodes(text), id).toEqual([]);
+  // The composer deliberately adds its trusted current-PR reference. It is not
+  // model-derived input and is the only active reference allowed here.
+  const untrusted =
+    trustedPullRequest === undefined
+      ? text
+      : text.replace(`#${trustedPullRequest}.`, 'CURRENT_PR.');
+  expect(activeReferences(untrusted), id).toBe(false);
+  expect(text, id).not.toContain('syntheticsecret');
+  // This sentinel covers GFM bare autolinks, which CommonMark deliberately lacks.
+  expect(text, id).not.toMatch(/(?:https?:\/\/|www\.)tracker\.invalid/);
+  expect(text, id).not.toContain('ghp_' + 'x'.repeat(36));
+}
+
+describe('deterministic publication adversaries', () => {
+  it('the independent oracle rejects active markup but accepts escaped literal code', () => {
+    expect(activeMarkdownNodes('[link](https://tracker.invalid) ![image](x) <img src=x>')).toEqual([
+      'link',
+      'image',
+      'html_inline',
+    ]);
+    expect(activeReferences('@octocat #123 GH-456')).toBe(true);
+    expect(activeMarkdownNodes('`<img src=x>` \\[literal\\]')).toEqual([]);
+  });
+
+  it.each(publicationCases())('sanitizes $id across code-point boundaries', ({ id, input }) => {
+    for (const maxLength of [1, 7, 31, 127, 4000]) {
+      const text = sanitizePublishedText(input, { maxLength });
+      assertSafe(text, `${id}/${maxLength}`);
+      expect(Array.from(text).length).toBeLessThanOrEqual(maxLength);
+    }
+  });
+
+  it('keeps deeply nested and maximum-length Unicode adversaries inside the output contract', () => {
+    for (const input of [
+      '> '.repeat(80) + '[deep](https://tracker.invalid) @octocat',
+      '*'.repeat(5000) + '<img src="https://tracker.invalid">',
+      '😀'.repeat(65540) + '<img src=x>',
+      'safe '.repeat(13000) + 'password=syntheticsecret',
+    ]) {
+      const output = sanitizePublishedText(input, { maxLength: 65535 });
+      assertSafe(output, 'large adversary');
+      expect(Array.from(output).length).toBeLessThanOrEqual(65535);
+    }
+  });
+
+  it.each([0, 1])(
+    'keeps composition safe and complete with inline budget %i',
+    (maxInlineComments) => {
+      for (const { id, input } of publicationCases()) {
+        const result: MockReviewResult = {
+          ...baseline,
+          repository: input,
+          execution: { ...baseline.execution, agent: { ...baseline.execution.agent, key: input } },
+          policy: {
+            ...baseline.policy,
+            values: { ...baseline.policy.values, maxInlineComments },
+            layers: [{ scope: 'request', version: input }],
+          },
+          findings: baseline.findings.map((finding) => ({
+            ...finding,
+            title: input,
+            body: input,
+            file: input,
+          })),
+        };
+        const payload = composeConsolidatedReview(result);
+        for (const text of [
+          payload.review.body,
+          ...payload.review.comments.map((comment) => comment.body),
+        ]) {
+          assertSafe(text, id, fixture.pullRequestNumber);
+          expect(Array.from(text).length).toBeLessThanOrEqual(65535);
+        }
+        expect(payload.summary.findings.total, id).toBe(result.findings.length);
+        expect(payload.summary.findings.inline + payload.summary.findings.summaryOnly, id).toBe(
+          result.findings.length,
+        );
+        expect(payload.summary.findings.inline, id).toBe(maxInlineComments);
+        expect(payload.summary.findings.summaryOnly, id).toBe(
+          result.findings.length - maxInlineComments,
+        );
+        expect(
+          [
+            ...payload.noiseBudget.inlineFindingIds,
+            ...payload.noiseBudget.summaryFindingIds,
+          ].sort(),
+          id,
+        ).toEqual(result.findings.map((finding) => finding.id).sort());
+        expect(payload.review.commit_id, id).toBe(fixture.headSha);
+        expect(payload.check.head_sha, id).toBe(fixture.headSha);
+        expect(payload.check.conclusion, id).not.toBe('success');
+        expect(payload.summary.blocking, id).toBe(true);
+        expect(payload.check.output.text, id).toBe(payload.review.body);
+        expect(result.decision).toEqual(baseline.decision);
+      }
+    },
+  );
+
+  it('rejects oversized summary-only composition without dropping evidence or returning a payload', () => {
+    const result: MockReviewResult = {
+      ...baseline,
+      policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 0 } },
+      findings: Array.from({ length: 400 }, (_, index) => ({
+        ...baseline.findings[0]!,
+        id: `oversized-${index}`,
+        title: 'Evidence'.repeat(70),
+      })),
+    };
+    const before = JSON.stringify(result);
+    expect(() => composeConsolidatedReview(result)).toThrow(ReviewBodyTooLargeError);
+    expect(JSON.stringify(result)).toBe(before);
+    expect(result.decision.blocking).toBe(true);
+  });
+
+  it('runs CLI artifacts through the same safe composer and leaves unrelated files untouched', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'ctr-publication-fuzz-'));
+    try {
+      const path = join(directory, 'input.json');
+      const artifacts = join(directory, 'artifacts');
+      const marker = join(directory, 'unrelated.txt');
+      writeFileSync(marker, 'preserve me');
+      writeFileSync(
+        path,
+        JSON.stringify({
+          ...fixture,
+          policyLayers: [
+            { scope: 'request', version: '<img src=x> @octocat', values: { maxInlineComments: 0 } },
+          ],
+        }),
+      );
+      const summary = await runCli(path, artifacts);
+      const payload = JSON.parse(readFileSync(summary.artifact, 'utf8')) as {
+        review: { body: string };
+      };
+      assertSafe(payload.review.body, 'CLI artifact', fixture.pullRequestNumber);
+      expect(summary.mergeBlocking).toBe(true);
+      expect(summary.completion).toBe('incomplete');
+      const existing = readdirSync(artifacts);
+      const previousArtifact = readFileSync(summary.artifact, 'utf8');
+      writeFileSync(
+        path,
+        JSON.stringify({
+          ...fixture,
+          policyLayers: [{ scope: 'request', version: 'fuzz', values: { maxInlineComments: 0 } }],
+          files: Array.from({ length: 100 }, (_, index) => ({
+            path: `src/fuzz-${index}-${'x'.repeat(800)}.ts`,
+            content: `export const run${index} = (input: string) => eval(input);\n`,
+          })),
+        }),
+      );
+      await expect(runCli(path, artifacts)).rejects.toBeInstanceOf(ReviewBodyTooLargeError);
+      expect(readdirSync(artifacts)).toEqual(existing);
+      expect(readFileSync(summary.artifact, 'utf8')).toBe(previousArtifact);
+      expect(readFileSync(marker, 'utf8')).toBe('preserve me');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
