@@ -257,7 +257,7 @@ describe('mock executor and persistence boundary (mocked store unit seam)', () =
     });
   });
 
-  it('forwards the exact cancellation signal to the transaction and stage', async () => {
+  it('propagates caller cancellation through the owned operation signal', async () => {
     const controller = new AbortController();
     controller.abort();
     seam.run.mockImplementation(
@@ -265,7 +265,7 @@ describe('mock executor and persistence boundary (mocked store unit seam)', () =
         request: ReviewExecutionRequest,
         operation: (snapshot: ReviewExecutionSnapshot) => Promise<ReviewExecutionOutcome>,
       ) => {
-        expect(request.signal).toBe(controller.signal);
+        expect(request.signal?.aborted).toBe(true);
         const outcome = await operation(snapshot);
         expect(outcome).toMatchObject({
           status: 'cancelled',
