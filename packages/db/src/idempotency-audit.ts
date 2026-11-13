@@ -88,6 +88,12 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'Run creation persists a key derived from the webhook delivery and commit snapshot.',
   },
   {
+    table: 'evidence_artifacts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id'],
+    note: 'An immutable tenant/artifact identity reserves pending metadata before upload. Identical retries converge; conflicting plaintext, head, expiry or ciphertext rejects. Only confirmed ciphertext can transition once to ready.',
+  },
+  {
     table: 'policy_versions',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'scope', 'repository_id', 'version'],

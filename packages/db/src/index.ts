@@ -14,3 +14,11 @@ export {
   type TenantDatabaseOptions,
   type TenantQueries,
 } from './tenant-database.js';
+export {
+  createEvidenceMetadataStore,
+  EvidenceMetadataError,
+  type EvidenceArtifactBinding,
+  type EvidenceArtifactReservation,
+  type EvidenceArtifactMetadata,
+  type EvidenceMetadataStore,
+} from './evidence-artifacts.js';

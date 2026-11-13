@@ -169,6 +169,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
+      localstack:
+        image: localstack/localstack:4.2.0
+        env:
+          SERVICES: s3,kms,secretsmanager
+        ports:
+          - 4566:4566
       postgres:
         image: postgres:16-alpine
         env:
@@ -208,6 +214,26 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+
+      - name: Build evidence runtime dependencies
+        run: pnpm exec turbo run build --filter=@ctr/evidence
+
+      - name: Wait for evidence LocalStack services
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:4566/_localstack/health > "$RUNNER_TEMP/evidence-localstack-health.json" && python3 -c 'import json,sys; s=json.load(open(sys.argv[1])).get("services", {}); sys.exit(0 if all(s.get(k) in ("available", "running") for k in ("s3", "kms", "secretsmanager")) else 1)' "$RUNNER_TEMP/evidence-localstack-health.json"; then
+              exit 0
+            fi
+            echo "Waiting for evidence LocalStack services ($attempt/60)"
+            sleep 1
+          done
+          exit 1
+
+      - name: Encrypted evidence service roundtrip
+        run: pnpm --filter @ctr/evidence exec vitest run test/service-roundtrip.test.ts --maxWorkers=1
+        env:
+          EVIDENCE_SERVICE_TESTS_REQUIRED: '1'
+          EVIDENCE_LOCALSTACK_ENDPOINT: http://127.0.0.1:4566
 
       - name: Provision shared database extension
         run: psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public'
