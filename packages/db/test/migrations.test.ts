@@ -58,6 +58,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0021',
       '0022',
       '0023',
+      '0024',
+      '0025',
     ]);
   });
 
@@ -289,6 +291,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'pull_requests',
         'commit_snapshots',
         'review_runs',
+        'review_execution_evidence',
         'policy_versions',
         'repository_config_snapshots',
         'plans',
@@ -316,6 +319,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'resolution_events',
         'consensus_decisions',
         'github_publications',
+        'check_publication_dispatch',
         'review_checks',
         'feedback_signals',
         'suppressions',
