@@ -261,7 +261,9 @@ export function createCheckClientInternal(
       const permissions = object(tokenData.permissions);
       if (
         typeof tokenData.token !== 'string' ||
-        !/^[A-Za-z0-9_]{1,512}$/.test(tokenData.token) ||
+        // Credentials are opaque, including GitHub's stateless format. Bound the
+        // complete header-safe value without interpreting an alphabet or JWT shape.
+        !/^[\x21-\x7e]{1,4096}$/.test(tokenData.token) ||
         typeof tokenData.expires_at !== 'string' ||
         Date.parse(tokenData.expires_at) < Date.now() + 30000 ||
         !Number.isFinite(Date.parse(tokenData.expires_at)) ||

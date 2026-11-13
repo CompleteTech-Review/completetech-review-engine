@@ -109,7 +109,7 @@ try {
           repository_ids: [state.repositoryId],
           permissions: { checks: 'write', pull_requests: 'read' },
         });
-        const token = `ghs_fixture_${state.installationId}`;
+        const token = `ghs_${state.installationId}_${'a'.repeat(180)}.${'b'.repeat(180)}.${'c'.repeat(150)}-_`;
         tokens.set(token, state);
         return send(response, 201, {
           token,
