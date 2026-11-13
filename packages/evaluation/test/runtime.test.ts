@@ -241,6 +241,27 @@ describe('actual bounded evaluation pipeline with controlled storage boundary', 
     ).rejects.toMatchObject({ reason: 'invalid_input' });
     expect(state.begin).not.toHaveBeenCalled();
   });
+
+  it.each(['perCaseTimeoutMs', 'totalTimeoutMs'])(
+    'rejects explicit null %s before executing or claiming a run',
+    async (key) => {
+      const root = await fixture();
+      await expect(
+        runEvaluation(
+          {
+            tenantId,
+            runId: randomUUID(),
+            root,
+            manifestPath: 'manifest.json',
+            [key]: null,
+          } as never,
+          database,
+        ),
+      ).rejects.toMatchObject({ reason: 'invalid_input' });
+      expect(state.begin).not.toHaveBeenCalled();
+      expect(state.finish).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('trusted operator command', () => {

@@ -83,8 +83,9 @@ function requestSnapshot(
       throw new EvaluationRuntimeError('invalid_input');
     values[key] = descriptor.value;
   }
-  const perCaseTimeoutMs = values['perCaseTimeoutMs'] ?? 10000;
-  const totalTimeoutMs = values['totalTimeoutMs'] ?? 60000;
+  const perCaseTimeoutMs =
+    values['perCaseTimeoutMs'] === undefined ? 10000 : values['perCaseTimeoutMs'];
+  const totalTimeoutMs = values['totalTimeoutMs'] === undefined ? 60000 : values['totalTimeoutMs'];
   if (
     typeof values['tenantId'] !== 'string' ||
     !UUID.test(values['tenantId']) ||

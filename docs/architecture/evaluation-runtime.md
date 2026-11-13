@@ -55,8 +55,10 @@ The loader reads at most 32 cases, a 64 KiB manifest, 1 MiB per referenced file 
 8 MiB in total. The fixed stage receives copied data, no caller executable, no
 inherited environment or execution arguments, a 256 MiB worker heap limit and a
 bounded deadline. Cancellation waits for the actual owned worker's termination.
-The observed runner hashes describe installed executable bytes and Node identity;
-they are not signed build provenance or authenticated source revisions.
+The observed runner hash covers executable files within the evaluation, review
+and core package directories, with Node identity recorded separately. It does not
+cover the complete transitive dependency tree and is not signed build provenance
+or an authenticated source revision.
 
 Completed metrics record one-to-one TP/FP/FN, blocking precision, clean false-block
 rate, inline comments, measured stage latency and synthetic usage. Zero-denominator
