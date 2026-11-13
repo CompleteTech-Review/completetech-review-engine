@@ -40,14 +40,14 @@ reasonable connection. If your machine already has the images, it takes seconds.
 
 ## 3. Local services
 
-| Service         | Address                 | Credentials                            |
-| --------------- | ----------------------- | -------------------------------------- |
-| Postgres        | `localhost:5432`        | `ctr` / `ctr`, database `ctr`          |
-| Temporal gRPC   | `localhost:7233`        | none                                   |
-| Temporal UI     | <http://localhost:8080> | none                                   |
-| S3 (LocalStack) | <http://localhost:4566> | `test` / `test`, bucket `ctr-evidence` |
-| API             | <http://localhost:3000> | none                                   |
-| Web             | <http://localhost:3001> | none                                   |
+| Service             | Address                 | Credentials                            |
+| ------------------- | ----------------------- | -------------------------------------- |
+| Postgres            | `localhost:5432`        | `ctr` / `ctr`, database `ctr`          |
+| Temporal gRPC       | `localhost:7233`        | none                                   |
+| Temporal UI         | <http://localhost:8080> | none                                   |
+| S3/SQS (LocalStack) | <http://localhost:4566> | `test` / `test`, bucket `ctr-evidence` |
+| API                 | <http://localhost:3000> | none                                   |
+| Web                 | <http://localhost:3001> | none                                   |
 
 The LocalStack credentials are the documented local defaults. They are not secrets
 and must never be reused outside the local stack.
