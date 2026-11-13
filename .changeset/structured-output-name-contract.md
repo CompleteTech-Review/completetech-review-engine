@@ -10,5 +10,7 @@ runs. A `null` structured output, which used to fail with a raw `TypeError`, is 
 that is keyed and sent. Valid names are unchanged, and their prompt-fixture identities stay
 the same. A fixture set can no longer be built with an empty name. A mock `respond` hook now
 receives the validated structured output (name and compiled schema) rather than the
-caller's object. This is a partial offline contract slice for #320, not full live adapter
+caller's object. When a request's first `structuredOutput` read is `undefined`, the mock
+keeps that absence: its responder and fixture lookup, on `invoke` and `stream`, never read
+the field again, so a later value cannot reach them. This is a partial offline contract slice for #320, not full live adapter
 conformance.

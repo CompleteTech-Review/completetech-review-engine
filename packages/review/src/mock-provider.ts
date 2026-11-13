@@ -3,7 +3,6 @@ import {
   checkProviderRequest,
   normalizeProviderError,
   parseStructuredOutput,
-  validateProviderRequest,
   type CheckedStructuredOutput,
   type ProviderAdapter,
   type ProviderCallOptions,
@@ -106,7 +105,7 @@ export class MockProviderAdapter implements ProviderAdapter {
   ): Promise<ProviderResponse<T>> {
     throwIfAborted(this.provider, options?.signal);
     const checked = checkProviderRequest(this.provider, this.capabilities, request, 'invoke');
-    const sent = withCheckedOutput(request, checked);
+    const sent = snapshotRequest(request, checked);
     const fixture = this.resolve(sent);
 
     const output =
@@ -129,8 +128,10 @@ export class MockProviderAdapter implements ProviderAdapter {
     options?: ProviderCallOptions,
   ): AsyncGenerator<ProviderStreamEvent> {
     throwIfAborted(this.provider, options?.signal);
-    validateProviderRequest(this.provider, this.capabilities, request, 'stream');
-    const fixture = this.resolve(request);
+    // A stream never has a checked structured output. The check still reads the field once,
+    // and the snapshot carries that absence on, so the source never reads the field again.
+    const checked = checkProviderRequest(this.provider, this.capabilities, request, 'stream');
+    const fixture = this.resolve(snapshotRequest(request, checked));
     const chunks = splitIntoChunks(fixture.text, this.chunkSize);
 
     // The shape was checked when the fixture was resolved. The upper bound depends on
@@ -193,21 +194,22 @@ export class MockProviderAdapter implements ProviderAdapter {
 }
 
 /**
- * The request this adapter answers, with its structured output replaced by the snapshot
- * that validation checked. The responder and the prompt key both use it, so neither reads
- * the caller's `structuredOutput` again. The other fields are copied as they are read here.
+ * The request this adapter answers. Its `structuredOutput` is the snapshot that validation
+ * checked, or no `structuredOutput` at all when validation found none. The responder and
+ * the prompt key both use it, so neither reads the caller's `structuredOutput` again, even
+ * when that first read was `undefined` and a later read would return a value. The other
+ * fields are copied as they are read here.
  */
-function withCheckedOutput<T>(
+function snapshotRequest<T>(
   request: ProviderRequest<T>,
   checked: CheckedStructuredOutput<T> | undefined,
 ): ProviderRequest<T> {
-  if (checked === undefined) return request;
-  return {
+  const snapshot: ProviderRequest<T> = {
     model: request.model,
     messages: request.messages,
     maxOutputTokens: request.maxOutputTokens,
-    structuredOutput: checked,
   };
+  return checked === undefined ? snapshot : { ...snapshot, structuredOutput: checked };
 }
 
 function throwIfAborted(provider: string, signal: AbortSignal | undefined): void {

@@ -43,6 +43,8 @@ export interface OfflineAdapter {
   readonly adapter: MockProviderAdapter;
   /** Responder calls so far. Undefined in fixtures mode, where there is no responder. */
   readonly responderCalls: (() => number) | undefined;
+  /** The request the responder last received. Undefined in fixtures mode, or before a call. */
+  readonly lastRequest: (() => ProviderRequest<unknown> | undefined) | undefined;
 }
 
 /** Build an offline adapter that answers `keyedRequest` with `fixture`, in the given mode. */
@@ -58,22 +60,37 @@ export function offlineAdapter(mode: OfflineMode, setup: OfflineSetup): OfflineA
     return {
       adapter: new MockProviderAdapter({ ...options, fixtures }),
       responderCalls: undefined,
+      lastRequest: undefined,
     };
   }
   let calls = 0;
-  const respond = (): MockProviderFixture => {
+  let last: ProviderRequest<unknown> | undefined;
+  const respond = (request: ProviderRequest<unknown>): MockProviderFixture => {
     calls += 1;
+    last = request;
     return setup.fixture;
   };
   return {
     adapter: new MockProviderAdapter({ ...options, respond }),
     responderCalls: () => calls,
+    lastRequest: () => last,
   };
 }
 
 /** Assert the responder did not run. Only meaningful in respond mode, so it is skipped otherwise. */
 export function expectNoResponderCall(source: OfflineAdapter): void {
   if (source.responderCalls !== undefined) expect(source.responderCalls()).toBe(0);
+}
+
+/**
+ * Assert the responder received a request with no structured output. Checked with `in`, so
+ * the caller's getter is not read by the assertion itself. Skipped in fixtures mode.
+ */
+export function expectResponderSawNoStructuredOutput(source: OfflineAdapter): void {
+  if (source.lastRequest === undefined) return;
+  const sent = source.lastRequest();
+  expect(sent).toBeDefined();
+  expect('structuredOutput' in (sent as object)).toBe(false);
 }
 
 /**
@@ -113,6 +130,48 @@ export function requestReadingNames(
     },
   });
   return { request: shell as ProviderRequest<unknown>, reads: () => reads };
+}
+
+/** What a `structuredOutput` read returns after the first, which is `undefined`. */
+export type LaterStructuredOutput = 'valid' | 'empty name' | 'null' | 'throws';
+
+/**
+ * A request whose first `structuredOutput` read is `undefined`, the plain request. Every
+ * later read returns `later`, or throws. `reads()` counts every read of the property.
+ * `laterAccess()` counts reads of `name` and `schema` on a value a later read returned.
+ * A snapshot that keeps the absence never performs either.
+ */
+export function requestAbsentThenLater(
+  later: LaterStructuredOutput,
+  base: ProviderRequest<unknown> = PLAIN,
+): { request: ProviderRequest<unknown>; reads: () => number; laterAccess: () => number } {
+  let reads = 0;
+  let laterAccess = 0;
+  const shell = { model: base.model, messages: base.messages };
+  Object.defineProperty(shell, 'structuredOutput', {
+    enumerable: true,
+    get() {
+      reads += 1;
+      if (reads === 1) return undefined;
+      if (later === 'null') return null;
+      if (later === 'throws') throw new Error('a later structuredOutput read');
+      return {
+        get name() {
+          laterAccess += 1;
+          return later === 'empty name' ? '' : 'verdict';
+        },
+        get schema() {
+          laterAccess += 1;
+          return DECISION;
+        },
+      };
+    },
+  });
+  return {
+    request: shell as ProviderRequest<unknown>,
+    reads: () => reads,
+    laterAccess: () => laterAccess,
+  };
 }
 
 /**
@@ -449,4 +508,46 @@ export function registerOfflineContract(mode: OfflineMode): void {
     expect((error as ProviderError).kind).toBe('invalid_request');
     expectNoResponderCall(source);
   });
+
+  it.each<[LaterStructuredOutput]>([['valid'], ['empty name'], ['null'], ['throws']])(
+    `${label}: keeps an absent first structured output absent when a later read differs (%s)`,
+    async (later) => {
+      const source = offlineAdapter(mode, {
+        keyedRequest: PLAIN,
+        fixture: { outcome: 'success', text: 'No blocking issues.', usage: USAGE },
+      });
+      const { request, reads, laterAccess } = requestAbsentThenLater(later);
+
+      await expect(source.adapter.invoke(request)).resolves.toMatchObject({
+        text: 'No blocking issues.',
+        output: undefined,
+      });
+      expect(reads()).toBe(1);
+      expect(laterAccess()).toBe(0);
+      expectResponderSawNoStructuredOutput(source);
+    },
+  );
+
+  it.each<[LaterStructuredOutput]>([['valid'], ['empty name'], ['null'], ['throws']])(
+    `${label}: streams an absent first structured output without reading a later value (%s)`,
+    async (later) => {
+      const source = offlineAdapter(mode, {
+        keyedRequest: PLAIN,
+        fixture: { outcome: 'success', text: 'ab', usage: USAGE },
+        chunkSize: 2,
+      });
+      const { request, reads, laterAccess } = requestAbsentThenLater(later);
+
+      const { events, error } = await collectStream(source.adapter.stream(request));
+
+      expect(error).toBeUndefined();
+      expect(events).toEqual([
+        { type: 'text_delta', text: 'ab' },
+        { type: 'completed', finishReason: 'stop', usage: USAGE },
+      ]);
+      expect(reads()).toBe(1);
+      expect(laterAccess()).toBe(0);
+      expectResponderSawNoStructuredOutput(source);
+    },
+  );
 }
