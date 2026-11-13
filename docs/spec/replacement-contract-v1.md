@@ -1,4 +1,4 @@
-# Replacement engineering contract v1.0
+# Replacement engineering contract v1.1
 
 <!-- ctr-key: CTR-E01-F01-T04 -->
 
@@ -15,7 +15,8 @@ integration and evidence boundaries explicit using the committed
 [requirements](../../planning/requirements.md), task acceptance in the
 [manifest](../../planning/manifest.yaml), and accepted ADRs
 [0008](../adr/0008-hosting-platform-and-iac.md) and
-[0009](../adr/0009-temporal-deployment.md). These inputs retain their authority;
+[0009](../adr/0009-temporal-deployment.md), and
+[0010](../adr/0010-enforced-tenant-database-sessions.md). These inputs retain their authority;
 this contract cannot relax them. It adds no new product feature or vendor choice.
 
 The [source register](../governance/03-register.md) governs precedence. If an
@@ -72,6 +73,10 @@ close that original import criterion. Mockups, Brand Standard v2, the delivery
 playbook and the external roadmap are not recovered or recreated here.
 
 ## Version and change control
+
+Version 1.1 (2026-11-13): recognize accepted ADR 0010 for tenant database sessions
+and its supersession of the proposed ADR 0007; existing boundary requirements are
+unchanged.
 
 Version 1.0 (2026-11-12): initial replacement boundary contract; no original text
 imported. Changes require a reviewed PR with requirement traces and acceptance
