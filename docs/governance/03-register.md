@@ -34,7 +34,7 @@ practical source for day-to-day work. This gap is recorded, not hidden.
 | Glossary              | CompleteTech LLC | `docs/governance/02-glossary.md`                | 1.0                                                     | Cites spec sections             |
 | Definition of Ready   | Engineering      | `docs/governance/definition-of-ready.md`        | 1.0                                                     | Applies to new work             |
 | Definition of Done    | Engineering      | `docs/governance/definition-of-done.md`         | 1.0                                                     | Applies to every PR             |
-| ADRs                  | CompleteTech LLC | `docs/adr/`                                     | 0001–0006 proposed; 0007 superseded; 0008–0010 accepted | Accepted ADRs bind decisions    |
+| ADRs                  | CompleteTech LLC | `docs/adr/`                                     | 0001–0006 proposed; 0007 superseded; 0008–0011 accepted | Accepted ADRs bind decisions    |
 | Runbooks and SLOs     | Operations       | `docs/operations/` (to be created by #711–#714) | —                                                       | Not yet present                 |
 
 ## 3. Authority order
