@@ -346,3 +346,6 @@ lock. The extension ownership test installs `hstore` only in its owned cluster.
 
 Up and down use different search paths, so inverse definitions using `SET search_path
 FROM CURRENT` must explicitly restore the original setting.
+
+For the complete fixed gate against a freshly owned local cluster, see
+[Owned database verification](./OWNED-VERIFICATION.md).

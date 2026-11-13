@@ -25,29 +25,62 @@ export interface DisposablePostgres {
   close(): Promise<void>;
 }
 
-export async function startDisposablePostgres(): Promise<DisposablePostgres> {
+export async function startDisposablePostgres(
+  options: {
+    temporaryDirectory?: string;
+    signal?: AbortSignal;
+  } = {},
+): Promise<DisposablePostgres> {
+  if (options.signal?.aborted) throw new Error('disposable PostgreSQL startup cancelled');
   const script = fileURLToPath(new URL('./disposable-postgres-supervisor.mjs', import.meta.url));
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith('PG')) delete env[key];
+  if (options.temporaryDirectory !== undefined) env['TMPDIR'] = options.temporaryDirectory;
   const child: ChildProcess = fork(script, [], {
     execArgv: [],
+    // Verification phases own a process group. Let the existing IPC owner survive
+    // group escalation so it can dispose nested clusters after controller loss.
+    detached: process.env['CTR_DB_VERIFICATION_PHASE'] === '1',
     env,
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
   const supervisorExited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
-    (resolve) => child.once('exit', (code, signal) => resolve({ code, signal })),
+    (resolve) => {
+      child.once('exit', (code, signal) => resolve({ code, signal }));
+      child.once('error', () => {
+        if (child.pid === undefined) resolve({ code: null, signal: null });
+      });
+    },
   );
   let diagnostic = '';
   child.stderr?.on('data', (chunk: Buffer) => {
     diagnostic = (diagnostic + chunk.toString()).slice(-1000);
   });
-  const startup = await new Promise<Startup>((resolve, reject) => {
-    child.once('message', (message: Startup) => resolve(message));
-    child.once('error', reject);
-    child.once('exit', (code) =>
-      reject(new Error(`disposable PostgreSQL supervisor exited (${code})`)),
-    );
-  });
+  let onAbort: (() => void) | undefined;
+  let startup: Startup;
+  try {
+    startup = await new Promise<Startup>((resolve, reject) => {
+      onAbort = () => {
+        if (child.connected) child.disconnect();
+        reject(new Error('disposable PostgreSQL startup cancelled'));
+      };
+      child.once('message', (message: Startup) => resolve(message));
+      child.once('error', reject);
+      child.once('exit', (code) =>
+        reject(new Error(`disposable PostgreSQL supervisor exited (${code})`)),
+      );
+      options.signal?.addEventListener('abort', onAbort, { once: true });
+      if (options.signal?.aborted) onAbort();
+    });
+  } catch (error) {
+    if (child.connected) child.disconnect();
+    // The existing initialization deadline remains intact. IPC loss prevents
+    // publishing a ready cluster and lets its independent owners dispose it.
+    await supervisorExited;
+    throw error;
+  } finally {
+    if (onAbort) options.signal?.removeEventListener('abort', onAbort);
+  }
   if ('error' in startup) {
     const exited = new Promise<void>((resolve) => {
       if (child.exitCode !== null || child.signalCode !== null) resolve();
