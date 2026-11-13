@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "key": "example-review",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "start",
+      "type": "trigger",
+      "dependsOn": [],
+      "config": {
+        "event": "pull_request"
+      }
+    },
+    {
+      "id": "route",
+      "type": "routing",
+      "dependsOn": ["start"],
+      "config": {
+        "preset": "thorough"
+      }
+    },
+    {
+      "id": "cap",
+      "type": "budget",
+      "dependsOn": ["route"],
+      "config": {
+        "maxCostMicrousd": 1000000,
+        "exhaustion": "stop_optional"
+      }
+    },
+    {
+      "id": "scan",
+      "type": "shared_scanner",
+      "dependsOn": ["cap"],
+      "config": {
+        "scanner": "static-analysis",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "context",
+      "type": "context_transform",
+      "dependsOn": ["scan"],
+      "config": {
+        "transform": "redact",
+        "maxCharacters": 50000
+      }
+    },
+    {
+      "id": "parallel",
+      "type": "parallel_branch",
+      "dependsOn": ["context"],
+      "config": {
+        "maxConcurrency": 2
+      }
+    },
+    {
+      "id": "security",
+      "type": "specialist_agent",
+      "dependsOn": ["parallel"],
+      "config": {
+        "agent": "security",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "model-a",
+      "type": "model_turn",
+      "dependsOn": ["security"],
+      "config": {
+        "provider": "mock",
+        "model": "fixture",
+        "modelRevision": "1",
+        "context": "fresh",
+        "maxOutputTokens": 4000,
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "model-b",
+      "type": "model_turn",
+      "dependsOn": ["model-a"],
+      "config": {
+        "provider": "mock",
+        "model": "fixture",
+        "modelRevision": "1",
+        "context": "continued",
+        "maxOutputTokens": 4000,
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "correctness",
+      "type": "specialist_agent",
+      "dependsOn": ["parallel"],
+      "config": {
+        "agent": "correctness",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "agreement",
+      "type": "consensus",
+      "dependsOn": ["model-b", "correctness"],
+      "config": {
+        "strategy": "all"
+      }
+    },
+    {
+      "id": "resolve",
+      "type": "arbitrator",
+      "dependsOn": ["agreement"],
+      "config": {
+        "agent": "arbitration",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "rerun",
+      "type": "re_review",
+      "dependsOn": ["resolve"],
+      "config": {
+        "maxIterations": 2,
+        "scope": "changed_files",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "human",
+      "type": "human",
+      "dependsOn": ["rerun"],
+      "config": {
+        "requiredRole": "contributor_reviewer",
+        "timeoutMs": 86400000
+      }
+    },
+    {
+      "id": "publish",
+      "type": "publisher",
+      "dependsOn": ["human"],
+      "config": {
+        "channel": "github",
+        "mode": "dry_run",
+        "timeoutMs": 30000
+      }
+    },
+    {
+      "id": "end",
+      "type": "finish",
+      "dependsOn": ["publish"],
+      "config": {}
+    }
+  ]
+}
