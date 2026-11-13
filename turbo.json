@@ -19,6 +19,10 @@
       "dependsOn": ["^build"],
       "env": ["DB_TESTS_REQUIRED", "CTR_FIXTURE_TESTS", "CTR_TEST_PG_BINDIR"]
     },
+    "@ctr/model-registry#test": {
+      "dependsOn": ["^build"],
+      "env": ["CTR_REGISTRY_DATABASE_TESTS", "CTR_TEST_PG_BINDIR"]
+    },
     "lint": {
       "dependsOn": ["^build"]
     },

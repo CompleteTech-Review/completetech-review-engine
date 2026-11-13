@@ -1,0 +1,420 @@
+import { createHash } from 'node:crypto';
+import {
+  checkProviderRequest,
+  normalizeProviderError,
+  parseStructuredOutput,
+  ProviderUsageSchema,
+  type ProviderAdapter,
+  type ProviderRequest,
+  type ProviderResponse,
+} from '@ctr/core';
+import { checkConnectorTermsForEnablement } from '@ctr/review';
+import type {
+  ModelRegistryStore,
+  RegistryConnectionRecord,
+  RegistryModelReference,
+  RegistryProviderId,
+  RegistrySelection,
+} from '@ctr/db';
+
+export type RegistryFailure =
+  | 'invalid_request'
+  | 'unavailable'
+  | 'disabled'
+  | 'revoked'
+  | 'unhealthy'
+  | 'unsupported'
+  | 'identity_mismatch'
+  | 'credentials_unavailable'
+  | 'cancelled'
+  | 'invocation_failed'
+  | 'output_invalid'
+  | 'timeout'
+  | 'terms_not_current';
+
+export class RegistryRuntimeError extends Error {
+  constructor(readonly reason: RegistryFailure) {
+    super(`Registry invocation ${reason}`);
+    this.name = 'RegistryRuntimeError';
+  }
+}
+
+/** Trusted deployment binding; never construct from request fields or registry JSON. */
+export interface ApprovedRegistryProvider {
+  readonly providerId: RegistryProviderId;
+  readonly endpointOrigin: string;
+  readonly requiresCredential: boolean;
+  /** Trusted deployment contract identity; registry/request fields cannot choose it. */
+  readonly activationContract?: { readonly version: string; readonly sha256: string };
+  readonly createAdapter: (
+    connection: RegistryConnectionRecord,
+    credential: string | undefined,
+    signal: AbortSignal,
+    context: RegistryProviderCallContext,
+  ) => Promise<ProviderAdapter>;
+}
+
+export interface RegistryProviderCallContext {
+  readonly tenantId: string;
+  readonly reference: Readonly<RegistryModelReference>;
+  /** The adapter calls this immediately before each network request. */
+  readonly authorize: (signal: AbortSignal) => Promise<void>;
+}
+
+export interface RegistryRuntimeOptions {
+  readonly store: ModelRegistryStore;
+  readonly providers: readonly ApprovedRegistryProvider[];
+  readonly resolveCredential: (reference: string, signal: AbortSignal) => Promise<string>;
+  /** Bounded operation deadline, including registry reads and credential resolution. */
+  readonly timeoutMs?: number;
+}
+
+export type RegistryInvocation<T = never> = Omit<ProviderRequest<T>, 'model'> & {
+  readonly promptCompatibility: 'plain-text/v1' | 'ctr-review/v1';
+};
+
+/** The tenant and reference must have been authorized by the server/operator. */
+export class RegistryRuntime {
+  private readonly providers = new Map<RegistryProviderId, ApprovedRegistryProvider>();
+  private readonly timeoutMs: number;
+
+  constructor(private readonly options: RegistryRuntimeOptions) {
+    this.timeoutMs = options.timeoutMs ?? 5000;
+    if (!Number.isInteger(this.timeoutMs) || this.timeoutMs < 100 || this.timeoutMs > 30_000)
+      throw new RegistryRuntimeError('invalid_request');
+    for (const provider of options.providers) {
+      if (this.providers.has(provider.providerId))
+        throw new RegistryRuntimeError('invalid_request');
+      this.providers.set(
+        provider.providerId,
+        Object.freeze({
+          ...provider,
+          ...(provider.activationContract === undefined
+            ? {}
+            : { activationContract: Object.freeze({ ...provider.activationContract }) }),
+        }),
+      );
+    }
+  }
+
+  async invoke<T = never>(
+    tenantId: string,
+    reference: RegistryModelReference,
+    input: RegistryInvocation<T>,
+    signal?: AbortSignal,
+  ): Promise<ProviderResponse<T>> {
+    return this.bounded(signal, async (operationSignal) => {
+      reference = Object.freeze({
+        modelId: reference.modelId,
+        modelVersion: reference.modelVersion,
+      });
+      const selection = await this.load(tenantId, reference, operationSignal);
+      const provider = this.binding(selection);
+      await this.authorize(tenantId, selection, provider, operationSignal);
+      const request = this.request(selection, input);
+      let checked;
+      try {
+        checked = checkProviderRequest(
+          provider.providerId,
+          selection.model.capabilities,
+          request,
+          'invoke',
+        );
+      } catch {
+        throw new RegistryRuntimeError('invalid_request');
+      }
+      this.active(operationSignal);
+      let credential: string | undefined;
+      if (provider.requiresCredential) {
+        try {
+          credential = await this.options.resolveCredential(
+            selection.connection.vaultReference,
+            operationSignal,
+          );
+        } catch {
+          this.active(operationSignal);
+          throw new RegistryRuntimeError('credentials_unavailable');
+        }
+        if (typeof credential !== 'string' || credential.length < 1 || credential.length > 16_384)
+          throw new RegistryRuntimeError('credentials_unavailable');
+      }
+      this.active(operationSignal);
+      const adapter = await provider.createAdapter(
+        selection.connection,
+        credential,
+        operationSignal,
+        Object.freeze({
+          tenantId,
+          reference: Object.freeze({ ...reference }),
+          authorize: async (networkSignal: AbortSignal) => {
+            const combined = AbortSignal.any([operationSignal, networkSignal]);
+            const current = await this.load(tenantId, reference, combined);
+            await this.authorize(tenantId, current, this.binding(current), combined);
+          },
+        }),
+      );
+      this.active(operationSignal);
+      if (
+        adapter.provider !== provider.providerId ||
+        (selection.model.capabilities.streaming && !adapter.capabilities.streaming) ||
+        (selection.model.capabilities.structuredOutput && !adapter.capabilities.structuredOutput)
+      )
+        throw new RegistryRuntimeError('identity_mismatch');
+      // A resolver/factory may await remote services. Re-admit immediately before invocation.
+      const latest = await this.load(tenantId, reference, operationSignal);
+      await this.authorize(tenantId, latest, this.binding(latest), operationSignal);
+      if (this.definition(latest) !== this.definition(selection))
+        throw new RegistryRuntimeError('unavailable');
+      this.active(operationSignal);
+      let response: ProviderResponse<T>;
+      try {
+        response = await adapter.invoke(request, { signal: operationSignal });
+      } catch (error) {
+        this.active(operationSignal);
+        const normalized = normalizeProviderError(provider.providerId, error);
+        throw new RegistryRuntimeError(
+          normalized.kind === 'cancelled' ? 'cancelled' : 'invocation_failed',
+        );
+      }
+      this.active(operationSignal);
+      if (
+        response.provider !== provider.providerId ||
+        response.model !== selection.model.modelAlias ||
+        typeof response.text !== 'string' ||
+        Buffer.byteLength(response.text) > 2_000_000 ||
+        (response.finishReason !== 'stop' && response.finishReason !== 'length') ||
+        !ProviderUsageSchema.safeParse(response.usage).success ||
+        response.usage.outputTokens > request.maxOutputTokens!
+      )
+        throw new RegistryRuntimeError('output_invalid');
+      let output: T | undefined;
+      try {
+        output =
+          checked === undefined
+            ? undefined
+            : await parseStructuredOutput(provider.providerId, checked.schema, response.text);
+      } catch {
+        throw new RegistryRuntimeError('output_invalid');
+      }
+      this.active(operationSignal);
+      return {
+        provider: response.provider,
+        model: response.model,
+        text: response.text,
+        output,
+        usage: {
+          inputTokens: response.usage.inputTokens,
+          outputTokens: response.usage.outputTokens,
+        },
+        finishReason: response.finishReason,
+      };
+    });
+  }
+
+  private definition(selection: RegistrySelection): string {
+    const { connection, model } = selection;
+    return JSON.stringify([
+      connection.id,
+      connection.version,
+      connection.providerId,
+      connection.endpointOrigin,
+      connection.vaultReference,
+      connection.providerFingerprint,
+      model.id,
+      model.version,
+      model.connectionId,
+      model.connectionVersion,
+      model.modelAlias,
+      model.capabilities.streaming,
+      model.capabilities.structuredOutput,
+      model.contextWindow,
+      model.maxOutputTokens,
+      model.promptCompatibility,
+    ]);
+  }
+
+  private async load(
+    tenantId: string,
+    reference: RegistryModelReference,
+    signal: AbortSignal,
+  ): Promise<RegistrySelection> {
+    this.active(signal);
+    let selection: RegistrySelection | undefined;
+    try {
+      selection = await this.options.store.getSelection(tenantId, reference, signal);
+    } catch {
+      this.active(signal);
+      throw new RegistryRuntimeError('unavailable');
+    }
+    this.active(signal);
+    if (!selection) throw new RegistryRuntimeError('unavailable');
+    if (
+      selection.model.id !== reference.modelId ||
+      selection.model.version !== reference.modelVersion ||
+      selection.model.connectionId !== selection.connection.id ||
+      selection.model.connectionVersion !== selection.connection.version
+    )
+      throw new RegistryRuntimeError('identity_mismatch');
+    if (selection.connection.revoked) throw new RegistryRuntimeError('revoked');
+    if (!selection.connection.enabled || !selection.model.enabled)
+      throw new RegistryRuntimeError('disabled');
+    const { status, checkedAt, validUntil } = selection.model.health;
+    const now = Date.now();
+    const start = checkedAt === null ? NaN : Date.parse(checkedAt);
+    const end = validUntil === null ? NaN : Date.parse(validUntil);
+    if (
+      status !== 'healthy' ||
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start > now + 5000 ||
+      end <= now ||
+      end <= start ||
+      end - start > 300_000
+    )
+      throw new RegistryRuntimeError('unhealthy');
+    return selection;
+  }
+
+  private binding(selection: RegistrySelection): ApprovedRegistryProvider {
+    const { providerId, endpointOrigin, providerFingerprint } = selection.connection;
+    const expected = `sha256:${createHash('sha256').update(`ctr-independent-provider/v1:${providerId}`).digest('hex')}`;
+    const provider = this.providers.get(providerId);
+    if (!provider) throw new RegistryRuntimeError('unsupported');
+    if (providerFingerprint !== expected || provider.endpointOrigin !== endpointOrigin)
+      throw new RegistryRuntimeError('identity_mismatch');
+    return provider;
+  }
+
+  private async authorize(
+    tenantId: string,
+    selection: RegistrySelection,
+    provider: ApprovedRegistryProvider,
+    signal: AbortSignal,
+  ): Promise<void> {
+    this.active(signal);
+    const contract = provider.activationContract;
+    const decision = await checkConnectorTermsForEnablement(
+      { tenantId, connectorId: selection.connection.id },
+      {
+        readConnector: async () => ({
+          tenantId,
+          connectorId: selection.connection.id,
+          provider: provider.providerId,
+          sourcing: provider.providerId === 'mock' ? 'self_hosted' : 'managed',
+          termsVersion: contract?.version ?? 'mock-local/v1',
+          revision: String(selection.connection.version),
+        }),
+        readTermsReview: async () => null,
+        now: Date.now,
+      },
+    );
+    this.active(signal);
+    if (!decision.allowed) throw new RegistryRuntimeError('terms_not_current');
+    // The subscription preflight deliberately does not grant managed API activation.
+    if (provider.providerId === 'mock') return;
+    if (
+      !provider.requiresCredential ||
+      !contract ||
+      !/^[a-z0-9][a-z0-9._/-]{0,63}$/.test(contract.version) ||
+      !/^sha256:[a-f0-9]{64}$/.test(contract.sha256)
+    )
+      throw new RegistryRuntimeError('terms_not_current');
+    const review = selection.activationReview;
+    const now = Date.now();
+    const start = review === null || review === undefined ? NaN : Date.parse(review.reviewedAt);
+    const end = review === null || review === undefined ? NaN : Date.parse(review.expiresAt);
+    if (
+      !review ||
+      review.tenantId !== tenantId ||
+      review.connectionId !== selection.connection.id ||
+      review.connectionVersion !== selection.connection.version ||
+      review.providerFingerprint !== selection.connection.providerFingerprint ||
+      review.contractVersion !== contract.version ||
+      review.contractSha256 !== contract.sha256 ||
+      review.decision !== 'approved' ||
+      review.revokedAt !== null ||
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start > now ||
+      end <= now ||
+      end <= start ||
+      end - start > 90 * 24 * 60 * 60 * 1000
+    )
+      throw new RegistryRuntimeError('terms_not_current');
+  }
+
+  private request<T>(
+    selection: RegistrySelection,
+    input: RegistryInvocation<T>,
+  ): ProviderRequest<T> {
+    if (
+      !input ||
+      input.promptCompatibility !== selection.model.promptCompatibility ||
+      !Array.isArray(input.messages) ||
+      input.messages.length < 1 ||
+      input.messages.length > 128
+    )
+      throw new RegistryRuntimeError('invalid_request');
+    if (input.messages.some((message) => !message || typeof message !== 'object'))
+      throw new RegistryRuntimeError('invalid_request');
+    const messages = input.messages.map((message) =>
+      Object.freeze({ role: message.role, content: message.content }),
+    );
+    if (
+      messages.some((message) => typeof message.content !== 'string') ||
+      Buffer.byteLength(JSON.stringify(messages)) > 1_000_000
+    )
+      throw new RegistryRuntimeError('invalid_request');
+    const maxOutputTokens = input.maxOutputTokens ?? selection.model.maxOutputTokens;
+    if (
+      !Number.isSafeInteger(maxOutputTokens) ||
+      maxOutputTokens < 1 ||
+      maxOutputTokens > selection.model.maxOutputTokens
+    )
+      throw new RegistryRuntimeError('invalid_request');
+    return {
+      model: selection.model.modelAlias,
+      messages: Object.freeze(messages),
+      maxOutputTokens,
+      ...(input.structuredOutput === undefined ? {} : { structuredOutput: input.structuredOutput }),
+    };
+  }
+
+  private active(signal: AbortSignal): void {
+    if (signal.aborted)
+      throw signal.reason instanceof RegistryRuntimeError
+        ? signal.reason
+        : new RegistryRuntimeError('cancelled');
+  }
+
+  private async bounded<T>(
+    signal: AbortSignal | undefined,
+    operation: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    const controller = new AbortController();
+    let rejectAbort: (reason: RegistryRuntimeError) => void = () => {};
+    const cancelled = new Promise<never>((_, reject) => {
+      rejectAbort = reject;
+    });
+    const stop = (reason: 'cancelled' | 'timeout') => {
+      const error = new RegistryRuntimeError(reason);
+      controller.abort(error);
+      rejectAbort(error);
+    };
+    const abort = () => stop('cancelled');
+    signal?.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(() => stop('timeout'), this.timeoutMs);
+    try {
+      if (signal?.aborted) abort();
+      return await Promise.race([operation(controller.signal), cancelled]);
+    } catch (error) {
+      if (error instanceof RegistryRuntimeError) throw error;
+      throw new RegistryRuntimeError('invocation_failed');
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      // Per-call authorization is never a reusable permit after this operation settles.
+      if (!controller.signal.aborted) controller.abort(new RegistryRuntimeError('cancelled'));
+    }
+  }
+}

@@ -270,6 +270,14 @@ jobs:
       - name: Check committed migration catalog
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
 
+      - name: Build model registry operator dependencies
+        run: pnpm --filter @ctr/model-registry... build
+
+      - name: Exercise the registry operator with an owned tenant database role
+        run: pnpm --filter @ctr/model-registry exec vitest run test/operator-integration.test.ts
+        env:
+          CTR_REGISTRY_DATABASE_TESTS: '1'
+
       - name: Idempotency audit
         run: pnpm idempotency:audit
         env:

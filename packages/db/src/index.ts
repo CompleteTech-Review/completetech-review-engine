@@ -36,3 +36,20 @@ export {
   type IngressLease,
   type StoredIngress,
 } from './webhook-inbox.js';
+export {
+  createModelRegistryStore,
+  registryProviderFingerprint,
+  RegistryStoreError,
+  type ModelRegistryStore,
+  type RegistryActivationReview,
+  type RegistryConnectionInput,
+  type RegistryConnectionRecord,
+  type RegistryHealthInput,
+  type RegistryModelInput,
+  type RegistryModelRecord,
+  type RegistryModelReference,
+  type RegistryProviderId,
+  type RegistrySelection,
+  type RegistryStoreErrorReason,
+  type RegistryVersionState,
+} from './model-registry.js';
