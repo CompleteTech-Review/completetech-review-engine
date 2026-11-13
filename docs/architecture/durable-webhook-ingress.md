@@ -10,7 +10,9 @@ repository under a checked tenant transaction. Shared row locks protect suspensi
 and repository membership through commit. Raw bytes, SHA-256, allowlisted headers,
 verification generation, parsed payload and one opaque outbox reference commit
 atomically before any SQS request. A 202 requires confirmed send and committed
-queued state, or an immutable matching duplicate already in that state. Queued
+queued state, or an immutable matching duplicate already in that state. A send
+confirmation must include a valid MessageId and matching encoded-body MD5; a
+resolved SDK call alone is insufficient. Queued
 means ingress transport acceptance; it never means a review completed.
 
 Unknown, suspended, ambiguous, cross-app, bootstrap and tenantless events are not
@@ -109,9 +111,27 @@ recovery without HTTP retries. Termination cancels new work and lets committed
 leases expire safely. The dispatcher only sends references, never processes reviews.
 The source convenience command is `pnpm --filter @ctr/api dispatch:ingress`
 (using development tsx). The explicit reference limiter is 1,200 requests/minute per
-app/client; buffering has eight process slots, eight slots per shared peer and a 25 MB body limit. Dispatch
-has eight bounded workers and the tenant pool remains at two connections. The unconfigured
-transport keeps its original four-slot peer cap. These are fixed engineering
+app/client. Buffering has eight process slots, eight slots per shared peer and a
+25 MB body limit. A finite header-only wait queue holds at most64 requests globally
+and per normalized connection peer, for at most four seconds, before the body
+parser is installed. Socket/kernel receive buffers remain separate from this
+application body bound. Rate limiting still precedes waiting; queue exhaustion,
+wait expiry, disconnect and shutdown cannot promote an unread body. A timed-out
+adapter that ignores cancellation retains its body/work allowance until its
+promise settles, so socket closure cannot create unbounded unresolved work.
+
+The local reference has one monotonic9.5-second transport deadline spanning wait,
+body read, verification and acceptance, checked again immediately before202. SQS
+has one attempt with a four-second operation budget; dispatcher and acceptance
+remain bounded at six and eight seconds, respectively, within the absolute
+request lifetime. The deterministic regression delays the first eight genuine
+successful local SQS responses by2.2seconds while preserving all1,000 offers. It
+reproduces the old two-second send timeouts and resulting overload before these
+local-reference settings; this is evidence for a finite latency episode, not a
+production latency guarantee or a diagnosis of every earlier host failure.
+
+Dispatch has eight bounded workers and the tenant pool remains at two connections.
+The unconfigured transport keeps its original four-slot peer cap and no wait queue. These are fixed engineering
 settings that must pass the reported load, not an automatic sizing recommendation.
 
 The reference design center is 60 deliveries/minute across two apps, 30 each, with a

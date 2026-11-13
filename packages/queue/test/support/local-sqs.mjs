@@ -3,6 +3,7 @@ import { URL } from 'node:url';
 import {
   CreateQueueCommand,
   DeleteQueueCommand,
+  DeleteMessageCommand,
   ReceiveMessageCommand,
   SQSClient,
 } from '@aws-sdk/client-sqs';
@@ -27,11 +28,16 @@ export async function createOwnedLocalQueue(endpoint) {
     maxAttempts: 1,
     useQueueUrlAsEndpoint: false,
   });
+  const queueName = `ctr-ingress-${randomUUID()}`;
   let queueUrl;
+  const ownedPath = () => {
+    if (typeof queueUrl !== 'string') return undefined;
+    const path = /^https?:\/\/[^/]+(\/[^?#]+)$/.exec(queueUrl)?.[1];
+    return path?.endsWith(`/${queueName}`) ? path : undefined;
+  };
   try {
-    queueUrl = (
-      await sdk.send(new CreateQueueCommand({ QueueName: `ctr-ingress-${randomUUID()}` }))
-    ).QueueUrl;
+    queueUrl = (await sdk.send(new CreateQueueCommand({ QueueName: queueName }))).QueueUrl;
+    if (!ownedPath()) throw new Error('Unrecognized owned queue URL');
     const local = new URL(queueUrl);
     local.host = url.host;
     queueUrl = local.toString();
@@ -48,6 +54,45 @@ export async function createOwnedLocalQueue(endpoint) {
         );
         return (result.Messages ?? []).map((m) => ({ body: m.Body, id: m.MessageId }));
       },
+      async drain() {
+        const signal = globalThis.AbortSignal.timeout(10_000);
+        const bodies = [];
+        let empty = 0;
+        for (let batch = 0; batch < 256 && empty < 3; batch++) {
+          const result = await sdk.send(
+            new ReceiveMessageCommand({
+              QueueUrl: queueUrl,
+              MaxNumberOfMessages: 10,
+              WaitTimeSeconds: 0,
+              VisibilityTimeout: 30,
+            }),
+            { abortSignal: signal },
+          );
+          const messages = result.Messages ?? [];
+          if (messages.length === 0) {
+            empty++;
+            continue;
+          }
+          empty = 0;
+          for (const message of messages) {
+            if (bodies.length >= 2048) throw new Error('Owned queue receipt bound exceeded');
+            bodies.push(
+              typeof message.Body === 'string' && message.Body.length <= 160
+                ? message.Body
+                : 'INVALID',
+            );
+            if (!message.ReceiptHandle) throw new Error('Owned queue receipt missing');
+            await sdk.send(
+              new DeleteMessageCommand({
+                QueueUrl: queueUrl,
+                ReceiptHandle: message.ReceiptHandle,
+              }),
+              { abortSignal: signal },
+            );
+          }
+        }
+        return bodies;
+      },
       async close() {
         try {
           await sdk.send(new DeleteQueueCommand({ QueueUrl: queueUrl }));
@@ -57,7 +102,25 @@ export async function createOwnedLocalQueue(endpoint) {
       },
     };
   } catch (error) {
-    sdk.destroy();
+    let cleanupFailed = false;
+    try {
+      // The SDK is pinned to the owned endpoint, including when the returned
+      // queue URL is malformed for WHATWG parsing but SQS can still delete it.
+      const path = ownedPath();
+      if (path)
+        await sdk.send(new DeleteQueueCommand({ QueueUrl: `${url.origin}${path}` }), {
+          abortSignal: globalThis.AbortSignal.timeout(2000),
+        });
+    } catch {
+      cleanupFailed = true;
+    } finally {
+      sdk.destroy();
+    }
+    if (cleanupFailed)
+      throw new AggregateError(
+        [error, new Error('Owned queue cleanup unavailable')],
+        'Owned queue fixture setup failed',
+      );
     throw error;
   }
 }

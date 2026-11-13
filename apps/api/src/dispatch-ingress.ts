@@ -10,7 +10,13 @@ process.once('SIGTERM', stop);
 try {
   const options = durableIngressOptionsFromEnv(process.env);
   if (!options) throw new Error('Ingress dispatcher is not configured');
-  const runtime = createDurableIngress(options);
+  const runtime = createDurableIngress({
+    ...options,
+    onDispatchEvent: (event) => {
+      if (event.outcome !== 'ok')
+        console.warn(JSON.stringify({ component: 'ingress_dispatch', ...event }));
+    },
+  });
   try {
     await runtime.dispatcher.run(shutdown.signal);
   } finally {

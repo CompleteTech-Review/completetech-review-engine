@@ -1,5 +1,5 @@
 import { createWebhookInbox, openIngressMetadata, openTenantDatabase } from '@ctr/db';
-import { createLocalQueue, OutboxDispatcher } from '@ctr/queue';
+import { createLocalQueue, OutboxDispatcher, type OutboxDispatchEvent } from '@ctr/queue';
 import { createWebhookAcceptance, validateWebhookAppIds } from './webhook-acceptance.js';
 import { WEBHOOK_REQUEST_BOUNDS } from './webhook-ingress.js';
 import type { WebhookApp } from './webhook-protocol.js';
@@ -9,7 +9,12 @@ export const LOCAL_REFERENCE_INGRESS_LIMITS = {
   rateLimit: { max: 1200, timeWindowMs: 60_000, cacheEntries: 10_000 },
   // Shared GitHub sender peers may use all eight global slots. This changes
   // fairness for this reference profile without increasing its raw-body bound.
-  requestBounds: { ...WEBHOOK_REQUEST_BOUNDS, perPeer: WEBHOOK_REQUEST_BOUNDS.capacity },
+  requestBounds: {
+    ...WEBHOOK_REQUEST_BOUNDS,
+    deadlineMs: 9500,
+    perPeer: WEBHOOK_REQUEST_BOUNDS.capacity,
+  },
+  admissionQueue: { capacity: 64, perPeer: 64, timeoutMs: 4000 },
 } as const;
 
 export const LOCAL_REFERENCE_DISPATCH_OPTIONS = {
@@ -22,6 +27,8 @@ export type DurableIngressRuntime = ReturnType<typeof createDurableIngress>;
 
 export interface DurableIngressOptions {
   readonly mode: 'local-reference' | 'aws';
+  /** Fixed-label operational diagnostics; never receives references, payloads or raw errors. */
+  readonly onDispatchEvent?: (event: Readonly<OutboxDispatchEvent>) => void;
   readonly tenantDatabaseUrl: string;
   readonly metadataDatabaseUrl: string;
   readonly schema?: string;
@@ -39,7 +46,7 @@ export function createDurableIngress(options: DurableIngressOptions) {
   for (const connection of [options.tenantDatabaseUrl, options.metadataDatabaseUrl]) {
     validateLocalIngressDatabaseUrl(connection);
   }
-  const local = createLocalQueue({ ...options.queue, timeoutMs: 2000, maxAttempts: 1 });
+  const local = createLocalQueue({ ...options.queue, timeoutMs: 4000, maxAttempts: 1 });
   const tenant = openTenantDatabase({
     connectionString: options.tenantDatabaseUrl,
     ...(options.schema ? { schema: options.schema } : {}),
@@ -53,7 +60,10 @@ export function createDurableIngress(options: DurableIngressOptions) {
   const store = createWebhookInbox(tenant, metadata);
   // Every HTTP sender already occupies a bounded ingress slot; matching dispatch
   // slots avoids rejecting committed work simply because two sends are active.
-  const dispatcher = new OutboxDispatcher(store, local.queue, LOCAL_REFERENCE_DISPATCH_OPTIONS);
+  const dispatcher = new OutboxDispatcher(store, local.queue, {
+    ...LOCAL_REFERENCE_DISPATCH_OPTIONS,
+    ...(options.onDispatchEvent ? { onEvent: options.onDispatchEvent } : {}),
+  });
   const accept = createWebhookAcceptance({
     appIds: options.appIds,
     store,
@@ -96,7 +106,12 @@ export function validateLocalIngressDatabaseUrl(connection: string): void {
     const socketHosts = url.searchParams.getAll('host');
     const socketHost = socketHosts[0];
     const hasSocket =
-      socketHost !== undefined && socketHost.startsWith('/') && !/[\x00-\x1f\x7f]/.test(socketHost);
+      socketHost !== undefined &&
+      socketHost.startsWith('/') &&
+      ![...socketHost].some((character) => {
+        const code = character.charCodeAt(0);
+        return code < 32 || code === 127;
+      });
     if (
       !['postgres:', 'postgresql:'].includes(url.protocol) ||
       (!loopback.includes(url.hostname) && !(url.hostname === '' && hasSocket)) ||
