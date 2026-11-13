@@ -105,6 +105,11 @@
       "version": "0021",
       "name": "0021_security_audit_events.sql",
       "checksum": "b05a418ef3796cb696df626ed722f2aaffbafdfa167f9694f105fcf441751224"
+    },
+    {
+      "version": "0022",
+      "name": "0022_tenant_row_security.sql",
+      "checksum": "1ce69c6d6e97e47b106961de30837a41952247f82394bbd075f8c36060dc69e5"
     }
   ],
   "catalog": [
@@ -15569,6 +15574,16 @@
       "name": "settle_ledger_usage()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.settle_ledger_usage()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nDECLARE\r\n  status text;\r\n  reserved_units numeric;\r\n  reserved_cost bigint;\r\n  used_units numeric;\r\n  used_cost bigint;\r\n  account uuid;\r\n  account_currency char(3);\r\nBEGIN\r\n  EXECUTE format(\r\n    'SELECT status, reserved_units, reserved_cost_micros, account_id\r\n       FROM %I.usage_reservations\r\n      WHERE id = $1 AND tenant_id = $2\r\n      FOR UPDATE',\r\n    TG_TABLE_SCHEMA\r\n  ) INTO status, reserved_units, reserved_cost, account\r\n    USING NEW.reservation_id, NEW.tenant_id;\r\n  IF status IS NULL THEN\r\n    RAISE EXCEPTION 'reservation % does not exist for tenant %',\r\n      NEW.reservation_id, NEW.tenant_id\r\n      USING ERRCODE = '23503';\r\n  END IF;\r\n  IF status IS DISTINCT FROM 'reserved' THEN\r\n    RAISE EXCEPTION 'reservation % is not open for settlement', NEW.reservation_id;\r\n  END IF;\r\n\r\n  IF NEW.currency IS NULL THEN\r\n    RAISE EXCEPTION 'settlement currency is required for reservation %', NEW.reservation_id;\r\n  END IF;\r\n  EXECUTE format(\r\n    'SELECT currency FROM %I.usage_ledger_accounts WHERE id = $1 AND tenant_id = $2',\r\n    TG_TABLE_SCHEMA\r\n  ) INTO account_currency USING account, NEW.tenant_id;\r\n  IF NEW.currency IS DISTINCT FROM account_currency THEN\r\n    RAISE EXCEPTION 'settlement currency % does not match ledger account currency %',\r\n      NEW.currency, account_currency;\r\n  END IF;\r\n\r\n  EXECUTE format(\r\n    'SELECT COALESCE(SUM(units), 0), COALESCE(SUM(cost_micros), 0)\r\n       FROM %I.usage_events\r\n      WHERE reservation_id = $1 AND tenant_id = $2',\r\n    TG_TABLE_SCHEMA\r\n  ) INTO used_units, used_cost USING NEW.reservation_id, NEW.tenant_id;\r\n\r\n  -- Over-reservation recovery: actual usage above the reservation settles at\r\n  -- the reserved cap and the excess is recorded as overage instead of failing\r\n  -- the settlement, so the reservation always reaches a terminal state. The\r\n  -- account balance is only ever reduced by the capped amount.\r\n  NEW.settled_units := LEAST(used_units, reserved_units);\r\n  NEW.settled_cost_micros := LEAST(used_cost, reserved_cost);\r\n  NEW.overage_units := GREATEST(used_units - reserved_units, 0);\r\n  NEW.overage_cost_micros := GREATEST(used_cost - reserved_cost, 0);\r\n  NEW.released_units := GREATEST(reserved_units - used_units, 0);\r\n  NEW.released_cost_micros := GREATEST(reserved_cost - used_cost, 0);\r\n\r\n  EXECUTE format(\r\n    'UPDATE %I.usage_ledger_accounts\r\n        SET review_unit_balance = review_unit_balance - $1,\r\n            monetary_balance_micros = monetary_balance_micros - $2,\r\n            updated_at = now()\r\n      WHERE id = $3 AND tenant_id = $4',\r\n    TG_TABLE_SCHEMA\r\n  ) USING NEW.settled_units, NEW.settled_cost_micros, account, NEW.tenant_id;\r\n\r\n  EXECUTE format(\r\n    'UPDATE %I.usage_reservations\r\n        SET status = ''settled'', closed_at = now()\r\n      WHERE id = $1 AND tenant_id = $2',\r\n    TG_TABLE_SCHEMA\r\n  ) USING NEW.reservation_id, NEW.tenant_id;\r\n\r\n  RETURN NEW;\r\nEND;\r\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "tenant_context_id()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.tenant_context_id()\n RETURNS uuid\n LANGUAGE plpgsql\n STABLE\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE context text := current_setting('app.tenant_id', true);\nBEGIN\n  IF context IS NULL OR context !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN\n    RAISE EXCEPTION 'a valid tenant context is required' USING ERRCODE = '42501';\n  END IF;\n  RETURN context::uuid;\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -31496,6 +31511,1038 @@
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
+      "kind": "policy",
+      "name": "agent_configurations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "agent_configurations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "audit_events.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "audit_events.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "billing_accounts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "billing_accounts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "billing_channels.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "billing_channels.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "commit_snapshots.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "commit_snapshots.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "consensus_decisions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "consensus_decisions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "delivery_reconciliations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "delivery_reconciliations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "entitlements.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "entitlements.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "feedback_signals.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "feedback_signals.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "finding_evidence.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "finding_evidence.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "finding_votes.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "finding_votes.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "findings.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "findings.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "fusion_group_members.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "fusion_group_members.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "fusion_groups.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "fusion_groups.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "github_publications.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "github_publications.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "installations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "installations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "member_roles.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "member_roles.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "members.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "members.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_invocations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_invocations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "organizations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "organizations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "overrides.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "overrides.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "payment_provider_events.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "payment_provider_events.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "policy_versions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "policy_versions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "pull_requests.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "pull_requests.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "reconciliation_records.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "reconciliation_records.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "repositories.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "repositories.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "repository_config_snapshots.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "repository_config_snapshots.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "resolution_events.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "resolution_events.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_checks.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_checks.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_run_agents.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_run_agents.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_runs.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_runs.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "roles.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "roles.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "subscriptions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "subscriptions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "suppressions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "suppressions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "tenants.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(id = <fixture_schema>.tenant_context_id())",
+        "(id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "tenants.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(id = <fixture_schema>.tenant_context_id())",
+        "(id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "usage_events.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "usage_events.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "usage_ledger_accounts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "usage_ledger_accounts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "usage_reservations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "usage_reservations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "usage_settlements.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "usage_settlements.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "webhook_deliveries.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "webhook_deliveries.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "workflow_stages.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "workflow_stages.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "workflow_templates.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "workflow_templates.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "workflow_versions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "workflow_versions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
       "kind": "relation",
       "name": "agent_configurations",
       "definition": [
@@ -31504,8 +32551,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31544,8 +32591,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31564,8 +32611,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31584,8 +32631,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31604,8 +32651,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31624,8 +32671,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31644,8 +32691,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31664,8 +32711,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31684,8 +32731,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31704,8 +32751,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31724,8 +32771,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31744,8 +32791,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31764,8 +32811,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31784,8 +32831,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31804,8 +32851,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31824,8 +32871,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31844,8 +32891,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31864,8 +32911,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31884,8 +32931,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31904,8 +32951,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31924,8 +32971,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31944,8 +32991,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -31984,8 +33031,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32004,8 +33051,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32024,8 +33071,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32044,8 +33091,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32064,8 +33111,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32084,8 +33131,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32104,8 +33151,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32124,8 +33171,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32144,8 +33191,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32164,8 +33211,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32204,8 +33251,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32224,8 +33271,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32244,8 +33291,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32264,8 +33311,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32284,8 +33331,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32304,8 +33351,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32324,8 +33371,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32344,8 +33391,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32364,8 +33411,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32384,8 +33431,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -32404,8 +33451,8 @@
         "ctr",
         null,
         null,
-        false,
-        false,
+        true,
+        true,
         "p",
         "d",
         null,

@@ -14,7 +14,11 @@ payload fails. The future authorization caller must fail closed on any audit fai
 and commit denial independently of business rollback; allow auditing and effects need
 separate transaction coordination. This writer itself performs no protected operation.
 
-The writer needs INSERT and narrowly restricted SELECT to compare retries. Restrict
+The writer needs INSERT and narrowly restricted SELECT to compare retries. It now
+checks the current connection before beginning its write: superuser, BYPASSRLS,
+owner, role-escalating, schema-creating, privileged-function and broader table
+credentials are rejected. A dedicated audit login receives only INSERT and SELECT
+on this global table, separate from tenant-service credentials. Restrict
 access to trusted service and authorized security operators; no public audit reader or
 new deployment grants are provided. Update, delete and truncate triggers protect normal
 access, but owners and superusers can alter or bypass them. There is no RLS claim.
@@ -38,9 +42,9 @@ only the latter modes may wait for configured standby acknowledgements. This doe
 prove crash survival or override disabled fsync and storage guarantees. See the
 [PostgreSQL WAL documentation](https://www.postgresql.org/docs/16/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT).
 
-The conservative client-return bound is approximately 34 seconds plus event-loop and
-network scheduling: two seconds to acquire, up to seven four-second operations
-(BEGIN, two settings, durability setting, INSERT, retry comparison, COMMIT), and at
+The conservative client-return bound is approximately 38 seconds plus event-loop and
+network scheduling: two seconds to acquire, up to eight four-second operations
+(role check, BEGIN, two settings, durability setting, INSERT, retry comparison, COMMIT), and at
 most one four-second rollback after an error. The SELECT occurs after INSERT; a failed
 earlier step skips later steps. This is not a single overall deadline or a production
 SLO. Configured `on`, `remote_write`, or `remote_apply` may wait for synchronous
