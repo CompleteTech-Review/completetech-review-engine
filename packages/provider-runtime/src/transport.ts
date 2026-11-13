@@ -167,15 +167,15 @@ export async function* events(
       const next = await operation.wait(() => reader.read());
       if (next.done) {
         pending += decode();
-        if (pending || data.length || event) throw failure('output_invalid');
-        return;
+      } else {
+        totalBytes += next.value.byteLength;
+        if (totalBytes > MAX_RESPONSE_BYTES) throw failure('output_invalid');
+        pending += decode(next.value, true);
       }
-      totalBytes += next.value.byteLength;
-      if (totalBytes > MAX_RESPONSE_BYTES) throw failure('output_invalid');
-      pending += decode(next.value, true);
       while (true) {
         const index = pending.search(/[\r\n]/u);
-        if (index < 0 || (pending[index] === '\r' && index === pending.length - 1)) break;
+        if (index < 0 || (!next.done && pending[index] === '\r' && index === pending.length - 1))
+          break;
         const line = pending.slice(0, index);
         const size = pending[index] === '\r' && pending[index + 1] === '\n' ? 2 : 1;
         pending = pending.slice(index + size);
@@ -206,6 +206,12 @@ export async function* events(
       }
       if (eventBytes + Buffer.byteLength(pending) > MAX_EVENT_BYTES)
         throw failure('output_invalid');
+      // EOF disambiguates a deferred CR from CRLF, but never supplies a missing
+      // blank event delimiter. A genuinely truncated final event still fails.
+      if (next.done) {
+        if (pending || data.length || event) throw failure('output_invalid');
+        return;
+      }
     }
   } finally {
     void reader.cancel().catch(() => {});

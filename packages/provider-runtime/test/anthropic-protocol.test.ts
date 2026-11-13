@@ -437,4 +437,22 @@ describe('Anthropic stream lifecycle', () => {
       }),
     ).toThrowError(expect.objectContaining({ kind: 'content_filtered' }));
   });
+
+  it('classifies upfront stream refusal with no content as filtered', () => {
+    expect(() =>
+      event(started(), 'message_delta', {
+        delta: { stop_reason: 'refusal' },
+        usage: { output_tokens: 1 },
+      }),
+    ).toThrowError(expect.objectContaining({ kind: 'content_filtered' }));
+  });
+
+  it('still rejects a successful stream stop with no content', () => {
+    expectInvalid(() =>
+      event(started(), 'message_delta', {
+        delta: { stop_reason: 'end_turn' },
+        usage: { output_tokens: 1 },
+      }),
+    );
+  });
 });

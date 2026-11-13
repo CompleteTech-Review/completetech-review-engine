@@ -658,6 +658,30 @@ describe('native SSE lifecycle', () => {
     expect(server.requests).toHaveLength(1);
   });
 
+  it('classifies an upfront streaming refusal without content as filtered', async () => {
+    const server = await fixture((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.end(
+        sse('message_start', {
+          message: message('', {
+            content: [],
+            stop_reason: null,
+            usage: { input_tokens: 2, output_tokens: 0 },
+          }),
+        }) +
+          sse('message_delta', {
+            delta: { stop_reason: 'refusal' },
+            usage: { output_tokens: 0 },
+          }) +
+          sse('message_stop', {}),
+      );
+    });
+    const result = await collected(adapter().stream(PLAIN));
+    expect(result.events).toEqual([]);
+    expect(result.error).toMatchObject({ kind: 'content_filtered', retryable: false });
+    expect(server.requests).toHaveLength(1);
+  });
+
   it('emits completed only after the explicit message_stop and valid usage', async () => {
     const gate = deferred<void>();
     const server = await fixture((_request, response) => {

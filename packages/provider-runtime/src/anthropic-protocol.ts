@@ -170,8 +170,7 @@ class AnthropicStream implements WireStream {
           this.phase === 'initial' ||
           this.block !== undefined ||
           !this.tokens ||
-          !this.inputUsage ||
-          !this.nextBlock
+          !this.inputUsage
         )
           invalid();
         const delta = record(raw['delta']);
@@ -190,10 +189,14 @@ class AnthropicStream implements WireStream {
         this.tokens = nextUsage;
         if (delta['stop_reason'] !== null) {
           const terminal = reason(delta['stop_reason']);
+          // A refusal can arrive before any content block. Successful answers
+          // must still contain content; reason() throws for an upfront refusal.
+          if (!this.nextBlock) invalid();
           if (this.finishReason !== undefined && terminal !== this.finishReason) invalid();
           this.finishReason = terminal;
           this.phase = 'final';
         } else if (this.phase === 'content') {
+          if (!this.nextBlock) invalid();
           this.phase = 'delta';
         }
         return {};

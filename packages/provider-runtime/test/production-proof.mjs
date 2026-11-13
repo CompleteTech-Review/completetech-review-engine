@@ -26,7 +26,9 @@ const message = (text, streamed = false) => ({
   stop_reason: streamed ? null : 'end_turn',
   usage: { input_tokens: 2, output_tokens: streamed ? 0 : 3 },
 });
-const event = (type, data) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+// CR-only framing includes a final CR at EOF, which production must disambiguate
+// without accepting an unterminated event.
+const event = (type, data) => `event: ${type}\rdata: ${JSON.stringify({ type, ...data })}\r\r`;
 const server = createServer((request, response) => {
   void (async () => {
     let body = '';
@@ -44,6 +46,17 @@ const server = createServer((request, response) => {
       response.end(JSON.stringify(message('{"verdict":"ok"}')));
     } else {
       response.writeHead(200, { 'content-type': 'text/event-stream' });
+      if (input.messages[0].content === 'synthetic-upfront-refusal') {
+        response.end(
+          event('message_start', { message: message('', true) }) +
+            event('message_delta', {
+              delta: { stop_reason: 'refusal' },
+              usage: { output_tokens: 0 },
+            }) +
+            event('message_stop', {}),
+        );
+        return;
+      }
       response.end(
         event('message_start', { message: message('', true) }) +
           event('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }) +
@@ -83,6 +96,22 @@ try {
   assert.deepEqual(report.usage, { inputTokens: 4, outputTokens: 6 });
   assert.equal(requests, 2);
   assert.equal(admissions, 2);
+  let emitted = 0;
+  await assert.rejects(
+    async () => {
+      for await (const _event of adapter.stream({
+        model,
+        messages: [{ role: 'user', content: 'synthetic-upfront-refusal' }],
+        maxOutputTokens: 32,
+      })) {
+        emitted += 1;
+      }
+    },
+    { kind: 'content_filtered', retryable: false },
+  );
+  assert.equal(emitted, 0);
+  assert.equal(requests, 3);
+  assert.equal(admissions, 3);
   assert.deepEqual(failures, []);
   process.stdout.write(
     `${JSON.stringify({ productionImport: true, ownedHttpRequests: requests, liveVendor: false })}\n`,
