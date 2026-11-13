@@ -57,13 +57,16 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
       const decide = async (): Promise<boolean> => {
         const id = randomUUID();
         if (!route || route.kind !== 'protected') {
-          await options.audit.writeSecurity({
-            id,
-            actor: { status: 'unresolved' },
-            action: 'unknown',
-            scope: 'unknown',
-            reason: 'unknown_action',
-          });
+          await options.audit.writeSecurity(
+            {
+              id,
+              actor: { status: 'unresolved' },
+              action: 'unknown',
+              scope: 'unknown',
+              reason: 'unknown_action',
+            },
+            controller.signal,
+          );
           return false;
         }
         const target = route.target(request);
@@ -77,13 +80,16 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
         const principal = (await options.resolve?.(request, controller.signal)) ?? null;
         if (controller.signal.aborted) throw new Error('Authorization expired');
         if (!principal) {
-          await options.audit.writeSecurity({
-            id,
-            actor: { status: 'unresolved' },
-            action: route.action,
-            scope: target.scope,
-            reason: 'unauthenticated',
-          });
+          await options.audit.writeSecurity(
+            {
+              id,
+              actor: { status: 'unresolved' },
+              action: route.action,
+              scope: target.scope,
+              reason: 'unauthenticated',
+            },
+            controller.signal,
+          );
           return false;
         }
         if (
@@ -99,16 +105,19 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
           throw new Error('Invalid verified principal');
         const sameTenant = principal.tenantId === target.tenantId;
         const allowed = sameTenant && principal.actions.includes(route.action);
-        await options.audit.writeTenant({
-          id,
-          tenantId: principal.tenantId,
-          actor: principal.actor,
-          action: route.action,
-          scope: target.scope,
-          outcome: allowed ? 'allow' : 'deny',
-          reason: !sameTenant ? 'tenant_mismatch' : allowed ? 'permitted' : 'access_denied',
-          ...(sameTenant && target.headSha !== undefined ? { headSha: target.headSha } : {}),
-        });
+        await options.audit.writeTenant(
+          {
+            id,
+            tenantId: principal.tenantId,
+            actor: principal.actor,
+            action: route.action,
+            scope: target.scope,
+            outcome: allowed ? 'allow' : 'deny',
+            reason: !sameTenant ? 'tenant_mismatch' : allowed ? 'permitted' : 'access_denied',
+            ...(sameTenant && target.headSha !== undefined ? { headSha: target.headSha } : {}),
+          },
+          controller.signal,
+        );
         return allowed;
       };
       const decision = decide().finally(() => {

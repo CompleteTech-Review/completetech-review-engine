@@ -84,8 +84,14 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
 
   const audit =
-    options.authorization === undefined && options.config.DATABASE_URL !== undefined
-      ? openAuthorizationAuditStore(options.config.DATABASE_URL)
+    options.authorization === undefined &&
+    options.config.AUTHORIZATION_TENANT_DATABASE_URL !== undefined &&
+    options.config.AUTHORIZATION_SECURITY_DATABASE_URL !== undefined
+      ? openAuthorizationAuditStore({
+          tenantConnectionString: options.config.AUTHORIZATION_TENANT_DATABASE_URL,
+          securityConnectionString: options.config.AUTHORIZATION_SECURITY_DATABASE_URL,
+          schema: options.config.AUTHORIZATION_DATABASE_SCHEMA,
+        })
       : undefined;
   registerAuthorization(app, options.authorization ?? (audit ? { audit } : undefined));
   if (audit) app.addHook('onClose', () => audit.close());

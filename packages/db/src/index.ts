@@ -11,6 +11,7 @@ export {
   openAuthorizationAuditStore,
   writeTenantAuthorization,
   type AuthorizationAuditStore,
+  type AuthorizationAuditOptions,
   type TenantAuthorizationEvent,
 } from './authorization-audit.js';
 export {

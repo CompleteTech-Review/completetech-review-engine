@@ -41,13 +41,37 @@ this is evidence of an authorization decision, not proof the business operation
 succeeded.
 
 Each decision has a server-created UUID. Equal retries of the tenant writer
-converge; reuse with a changed payload fails. Transactions explicitly use Read
-Committed so equal concurrent retries do not depend on the database or role
-isolation default. The writer is separate from business
-transactions. Connection acquisition, statements and query waits are bounded,
-and failed transactions discard their connection. Database ownership boundaries
-and append-only owner limitations are those of the existing audit migrations.
-No schema, role grant, retention or purge policy is changed.
+converge; reuse with a changed payload fails. Tenant writes use
+`openTenantDatabase.transaction(verifiedTenantId, operation, signal)`: the checked
+factory owns Read Committed, transaction-local tenant binding, fixed search path,
+confirmed commit, deadlines and discarded unsafe connections. The adapter never
+wraps a raw pool or nests transaction control. An event ID already used by another
+tenant remains invisible and cannot be acknowledged as a matching event.
+
+The stores use separate runtime credentials and one trusted schema:
+
+| Variable                              | Purpose                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| `AUTHORIZATION_TENANT_DATABASE_URL`   | Nonowner, non-bypass tenant role; only required tenant audit privileges. |
+| `AUTHORIZATION_SECURITY_DATABASE_URL` | Separate global role; SELECT/INSERT on only the security denial table.   |
+| `AUTHORIZATION_DATABASE_SCHEMA`       | Validated application schema for both stores; defaults to `public`.      |
+
+Both connection variables must be set together. Neither falls back to
+`DATABASE_URL`, which may be a migration credential. The config redactor censors
+both credentials. Different URL strings alone do not prove separate roles: the
+underlying checked tenant factory and security writer verify actual privileges.
+Owner, superuser, bypass, cross-schema and column-only extra privileges fail
+closed. No runtime principal receives grants through this code.
+
+The global pool is private to the fixed denial writer. Each checkout discards
+session state and fixes search_path to pg_catalog, the configured schema, then
+pg_temp; URI namespace overrides are replaced. Aborting an in-flight global
+write discards its checked-out connection. The tenant factory receives the same
+AbortSignal. HTTP expiry may still race with a committed write, but never resumes
+a handler. Close prevents new operations and closes both independent resources.
+Migration/admin credentials are used only for provisioning and test inspection,
+never passed to the production factories. This does not claim a deployed role
+configuration or a live authenticated user.
 
 Authorization waits at most five seconds. After expiry, an audit already in
 flight may still commit, but the handler is never invoked. At most 128 unresolved
@@ -67,7 +91,12 @@ open until those end-to-end paths are demonstrated.
 
 The API injection suite checks default denial, explicit grants, cross-tenant
 denial, spoofed headers, audit-before-effect ordering, failures and late commits.
-The database suite uses an owned PostgreSQL fixture to verify actual tenant and
-security records, equal retry convergence, recovery after a lost commit acknowledgement, conflict rejection and append-only
-behavior. Local test doubles prove hook control flow only; they do not prove a
+The database suite uses an owned PostgreSQL fixture with distinct narrow tenant
+and security roles to verify actual records, concurrent equal retries, conflicting
+and foreign-tenant IDs, column-only/cross-schema grants, cancellation, unavailable
+credentials and recovery when confirmation is lost after a real commit. The latter
+is a synthetic adapter-boundary failure, not a claim of a real network fault.
+The committed HTTP integration starts its own database fixture and proves durable
+audit-before-effect with a synthetic principal. The dedicated database CI job runs
+this integration explicitly; ordinary no-service unit runs report its skip. Local test doubles prove hook control flow only; they do not prove a
 live authenticated user or production database deployment.

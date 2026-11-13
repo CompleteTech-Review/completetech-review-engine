@@ -52,13 +52,16 @@ describe('authorization boundary', () => {
       expect(response.statusCode).toBe(403);
       expect(effect).not.toHaveBeenCalled();
       expect(audit.writeTenant).not.toHaveBeenCalled();
-      expect(audit.writeSecurity).toHaveBeenCalledWith({
-        id: expect.any(String),
-        actor: { status: 'unresolved' },
-        action: 'review',
-        scope: 'repository',
-        reason: 'unauthenticated',
-      });
+      expect(audit.writeSecurity).toHaveBeenCalledWith(
+        {
+          id: expect.any(String),
+          actor: { status: 'unresolved' },
+          action: 'review',
+          scope: 'repository',
+          reason: 'unauthenticated',
+        },
+        expect.any(AbortSignal),
+      );
       expect(JSON.stringify(audit.writeSecurity.mock.calls)).not.toContain('fabricated');
     } finally {
       await app.close();
@@ -72,6 +75,7 @@ describe('authorization boundary', () => {
       expect(effect).not.toHaveBeenCalled();
       expect(audit.writeSecurity).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'unknown', reason: 'unknown_action' }),
+        expect.any(AbortSignal),
       );
     } finally {
       await app.close();
@@ -101,6 +105,7 @@ describe('authorization boundary', () => {
           outcome: 'allow',
           reason: 'permitted',
         }),
+        expect.any(AbortSignal),
       );
     } finally {
       await app.close();
@@ -121,6 +126,7 @@ describe('authorization boundary', () => {
           outcome: 'deny',
           reason: denied.tenantId === tenantId ? 'access_denied' : 'tenant_mismatch',
         }),
+        expect.any(AbortSignal),
       );
     } finally {
       await app.close();
