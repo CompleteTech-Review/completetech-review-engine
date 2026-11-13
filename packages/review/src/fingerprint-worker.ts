@@ -30,7 +30,12 @@ function encode(n: ts.Node, sf: ts.SourceFile): unknown {
     n.kind === ts.SyntaxKind.NullKeyword ||
     n.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral
   )
-    return [n.kind, n.getText(sf)];
+    return [
+      n.kind,
+      ts.isStringLiteral(n) || n.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral
+        ? n.getText(sf).replace(/\r\n?/g, '\n')
+        : n.getText(sf),
+    ];
   if (ts.isCallExpression(n))
     return [
       'call',
@@ -133,12 +138,15 @@ function run() {
         next = [...scope, node.name ? `class:${node.name.text}` : '<anonymous>'];
         const key = JSON.stringify(next);
         scopes.set(key, (scopes.get(key) ?? 0) + 1);
-      } else if (ts.isFunctionLike(node)) {
+      } else if (ts.isFunctionLike(node) && 'body' in node && node.body) {
         let name: string | undefined;
-        if (node.name && ts.isIdentifier(node.name)) name = node.name.text;
+        if (ts.isConstructorDeclaration(node)) name = 'constructor';
+        else if (node.name && (ts.isIdentifier(node.name) || ts.isPrivateIdentifier(node.name)))
+          name = node.name.text;
         else if (
           (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) &&
-          ts.isVariableDeclaration(node.parent) &&
+          (ts.isVariableDeclaration(node.parent) ||
+            (ts.isArrowFunction(node) && ts.isPropertyDeclaration(node.parent))) &&
           ts.isIdentifier(node.parent.name)
         )
           name = node.parent.name.text;
