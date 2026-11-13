@@ -1,5 +1,5 @@
 import type { ModelRegistryStore } from '@ctr/db';
-import { AnthropicProviderAdapter } from '@ctr/provider-runtime';
+import { AnthropicProviderAdapter, getAnthropicTextModelProfile } from '@ctr/provider-runtime';
 import { RegistryRuntime, RegistryRuntimeError } from './runtime.js';
 import { mountedCredentialResolver } from './mounted-credential.js';
 
@@ -30,6 +30,7 @@ export function createAnthropicRegistryRuntime(
           version: configuration.contractVersion,
           sha256: configuration.contractSha256,
         },
+        modelProfile: getAnthropicTextModelProfile,
         createAdapter: async (_connection, credential, _signal, context) => {
           if (credential === undefined) throw new RegistryRuntimeError('credentials_unavailable');
           return new AnthropicProviderAdapter({ apiKey: credential, authorize: context.authorize });

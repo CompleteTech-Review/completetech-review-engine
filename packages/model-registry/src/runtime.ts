@@ -3,10 +3,13 @@ import {
   checkProviderRequest,
   normalizeProviderError,
   parseStructuredOutput,
+  ProviderError,
+  ProviderErrorKindSchema,
   ProviderUsageSchema,
   type ProviderAdapter,
   type ProviderRequest,
   type ProviderResponse,
+  type ProviderErrorKind,
 } from '@ctr/core';
 import { checkConnectorTermsForEnablement } from '@ctr/review';
 import { probeProviderCapabilities, type ProviderCapabilityProbe } from '@ctr/provider-runtime';
@@ -33,10 +36,21 @@ export type RegistryFailure =
   | 'timeout'
   | 'terms_not_current';
 
+export interface RegistryProviderFailure {
+  readonly kind: ProviderErrorKind;
+  readonly retryable: boolean;
+  readonly statusCode: number | undefined;
+}
+
 export class RegistryRuntimeError extends Error {
-  constructor(readonly reason: RegistryFailure) {
+  readonly providerFailure: Readonly<RegistryProviderFailure> | undefined;
+  constructor(
+    readonly reason: RegistryFailure,
+    failure?: RegistryProviderFailure,
+  ) {
     super(`Registry invocation ${reason}`);
     this.name = 'RegistryRuntimeError';
+    this.providerFailure = failure === undefined ? undefined : Object.freeze({ ...failure });
   }
 }
 
@@ -150,10 +164,7 @@ export class RegistryRuntime {
         response = await adapter.invoke(admittedRequest, { signal: operationSignal });
       } catch (error) {
         this.active(operationSignal);
-        const normalized = normalizeProviderError(provider.providerId, error);
-        throw new RegistryRuntimeError(
-          normalized.kind === 'cancelled' ? 'cancelled' : 'invocation_failed',
-        );
+        throw this.providerError(provider.providerId, error);
       }
       this.active(operationSignal);
       if (
@@ -224,7 +235,7 @@ export class RegistryRuntime {
           selection.model.modelAlias,
           operationSignal,
         );
-      } catch {
+      } catch (error) {
         this.active(operationSignal);
         const checkedAt = new Date();
         await this.options.store.recordHealth(
@@ -237,7 +248,7 @@ export class RegistryRuntime {
           },
           operationSignal,
         );
-        throw new RegistryRuntimeError('invocation_failed');
+        throw this.providerError(provider.providerId, error);
       }
       this.active(operationSignal);
       const checkedAt = new Date(receipt.checkedAt);
@@ -331,6 +342,35 @@ export class RegistryRuntime {
       model.maxOutputTokens,
       model.promptCompatibility,
     ]);
+  }
+
+  private providerError(provider: RegistryProviderId, error: unknown): RegistryRuntimeError {
+    try {
+      const candidate = normalizeProviderError(provider, error);
+      const parsed = ProviderErrorKindSchema.safeParse(candidate.kind);
+      const kind = parsed.success ? parsed.data : 'unknown';
+      const status = candidate.statusCode;
+      const statusCode =
+        typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599
+          ? status
+          : undefined;
+      const safe = new ProviderError({
+        provider,
+        kind,
+        ...(statusCode === undefined ? {} : { statusCode }),
+      });
+      return new RegistryRuntimeError(kind === 'cancelled' ? 'cancelled' : 'invocation_failed', {
+        kind,
+        retryable: safe.retryable,
+        statusCode,
+      });
+    } catch {
+      return new RegistryRuntimeError('invocation_failed', {
+        kind: 'unknown',
+        retryable: false,
+        statusCode: undefined,
+      });
+    }
   }
 
   private async load(

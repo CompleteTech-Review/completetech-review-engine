@@ -228,6 +228,13 @@ tenant. They do not contain the key itself. The resolver is lazy: construction
 validates configuration but does not open the key file. Registry and terms
 admission must succeed before the runtime calls it.
 
+The managed composition also uses the provider package's closed
+`getAnthropicTextModelProfile` policy before resolving a credential or constructing
+the adapter. Registry aliases, caller flags and synthetic health observations do
+not qualify an unsupported model. The policy identifies supported text-only,
+default-off thinking profiles; it does not attest current vendor availability,
+live conformance or terms approval.
+
 The resolver opens only the configured path, uses nonblocking and no-follow flags
 for the final path component, and accepts a regular file owned by the current
 process UID with permission bits `0400` or `0600`. The file is at most 4,096 bytes.
@@ -266,6 +273,12 @@ A failed health write is not a successful probe. Managed operator output is
 `{mode: "managed", provider: "anthropic", response}` for invocation. It does not
 emit `liveProvider: true` as an inferred attestation. Retain actual transport and
 service evidence separately from this receipt.
+
+Programmatic invocation and probe failures retain only the shared provider error
+kind, its derived retryability and an optional integer HTTP status from 100–599.
+The immutable `providerFailure` field excludes raw provider messages, response
+bodies, credentials and causes. The privileged CLI continues to print a fixed
+failure message rather than serializing this internal classification.
 
 ## Operator commands
 

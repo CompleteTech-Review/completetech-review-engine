@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type {
-  ProviderAdapter,
-  ProviderCallOptions,
-  ProviderRequest,
-  ProviderResponse,
+import {
+  ProviderError,
+  type ProviderAdapter,
+  type ProviderCallOptions,
+  type ProviderRequest,
+  type ProviderResponse,
+  type ProviderErrorKind,
 } from '@ctr/core';
 import type {
   ModelRegistryStore,
@@ -21,6 +23,7 @@ import {
   type RegistryInvocation,
   type RegistryProviderCallContext,
 } from '../src/runtime.js';
+import { createAnthropicRegistryRuntime } from '../src/anthropic-runtime.js';
 
 const TENANT = '10000000-0000-4000-8000-000000000001';
 const CONNECTION = '20000000-0000-4000-8000-000000000001';
@@ -552,6 +555,59 @@ describe('registry invocation bounded failures', () => {
     expect(String(second)).not.toContain(SECRET);
   });
 
+  it.each<readonly [ProviderErrorKind, number, boolean]>([
+    ['timeout', 408, true],
+    ['quota_exhausted', 402, false],
+    ['rate_limited', 429, true],
+    ['authentication', 401, false],
+  ])(
+    'retains safe %s provider failure semantics without raw diagnostics',
+    async (kind, statusCode, retryable) => {
+      const h = harness();
+      const failure = new ProviderError({ provider: 'mock', kind, statusCode });
+      Object.assign(failure, { message: SECRET, cause: { secret: SECRET }, retryable: !retryable });
+      h.invoke.mockRejectedValueOnce(failure);
+      const result: unknown = await h.runtime
+        .invoke(TENANT, REFERENCE, PLAIN)
+        .catch((error: unknown) => error);
+      expect(result).toMatchObject({
+        reason: 'invocation_failed',
+        providerFailure: { kind, statusCode, retryable },
+      });
+      expect(String(result)).not.toContain(SECRET);
+      expect(JSON.stringify(result)).not.toContain(SECRET);
+      expect(Object.keys((result as RegistryRuntimeError).providerFailure!)).toEqual([
+        'kind',
+        'retryable',
+        'statusCode',
+      ]);
+      expect(Object.isFrozen((result as RegistryRuntimeError).providerFailure)).toBe(true);
+    },
+  );
+
+  it('discards hostile provider classification properties rather than exposing raw errors', async () => {
+    const h = harness();
+    h.invoke.mockRejectedValueOnce(
+      new Proxy(
+        {},
+        {
+          get: () => {
+            throw new Error(SECRET);
+          },
+        },
+      ),
+    );
+    const result: unknown = await h.runtime
+      .invoke(TENANT, REFERENCE, PLAIN)
+      .catch((error: unknown) => error);
+    expect(result).toMatchObject({
+      reason: 'invocation_failed',
+      providerFailure: { kind: 'unknown', retryable: false, statusCode: undefined },
+    });
+    expect(String(result)).not.toContain(SECRET);
+    expect(JSON.stringify(result)).not.toContain(SECRET);
+  });
+
   it.each(['provider', 'capabilities'] as const)(
     'rejects a factory adapter with mismatched %s without invocation',
     async (mismatch) => {
@@ -819,6 +875,38 @@ function managedHarness(
 }
 
 describe('persisted managed-provider activation review', () => {
+  it.each([
+    ['unqualified-latest', 'unsupported'],
+    ['claude-sonnet-4-6', 'credentials_unavailable'],
+  ])(
+    'applies the actual source model policy before mounted-key resolution for %s',
+    async (modelAlias, reason) => {
+      const s = managedSelection();
+      const providerFingerprint = `sha256:${createHash('sha256').update('ctr-independent-provider/v1:anthropic').digest('hex')}`;
+      const h = harness({
+        ...s,
+        connection: {
+          ...s.connection,
+          providerId: 'anthropic',
+          endpointOrigin: 'https://api.anthropic.com',
+          providerFingerprint,
+        },
+        model: { ...s.model, modelAlias },
+        activationReview: { ...s.activationReview!, providerFingerprint },
+      });
+      const runtime = createAnthropicRegistryRuntime(h.store, {
+        contractVersion: SYNTHETIC_CONTRACT.version,
+        contractSha256: SYNTHETIC_CONTRACT.sha256,
+        credentialReference: s.connection.vaultReference!,
+        // /proc cannot contain this regular key file. Reaching the resolver must fail,
+        // while an unsupported model must be rejected before trying to open it.
+        credentialFile: '/proc/ctr-registry-synthetic-missing-key',
+      });
+      await expect(runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({ reason });
+      expect(h.getSelection).toHaveBeenCalledTimes(1);
+    },
+  );
+
   const invalidProfiles: [string, ApprovedRegistryProvider['modelProfile'] | null][] = [
     ['missing source policy', null],
     ['unqualified alias', () => undefined],
