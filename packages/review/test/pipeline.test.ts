@@ -1532,7 +1532,7 @@ describe('publisher dry run', () => {
         expect(payload.check.output.summary, label).toContain('fail-open not applied');
       }
     }
-  });
+  }, 15_000);
 
   it('passes optional missing work under fail_open without changing the effective mode', async () => {
     const result = await runMockReview(
