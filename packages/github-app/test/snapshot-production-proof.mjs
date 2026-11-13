@@ -54,7 +54,7 @@ import assert from 'node:assert/strict';
 import { verify } from 'node:crypto';
 const keys = ${JSON.stringify(publicKeys)};
 const app = process.env.SYNTHETIC_APP;
-const token = 'ghs_SYNTHETIC_' + app + '_TOKEN_123456789012345';
+const token = 'ghs_123_' + 'A'.repeat(180) + '.' + 'B-'.repeat(90) + '.' + 'C_'.repeat(80);
 let step = 0;
 const paths = [
   '/app/installations/11/access_tokens', '/repos/complete/synthetic/pulls/7',

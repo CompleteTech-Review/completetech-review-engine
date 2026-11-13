@@ -88,6 +88,12 @@ future captures; it does not remotely revoke a token already issued. Recreate a
 client to change its App configuration; key rotation and remote revocation are
 separate operational concerns.
 
+Installation tokens are opaque credentials, including GitHub's current stateless
+format. The client accepts 1–4096 visible ASCII characters and rejects whitespace,
+controls and non-ASCII values before constructing an HTTP header. It does not
+decode or validate a GitHub token's internal claims or signature. See GitHub's
+[completed stateless-token rollout](https://github.blog/changelog/2026-10-02-stateless-github-app-installation-tokens-rolled-out/).
+
 ## Capture identity and bounds
 
 The first PR read checks the expected head, repository ID and file count. Both
