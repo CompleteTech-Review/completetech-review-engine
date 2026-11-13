@@ -1,0 +1,482 @@
+import { createHash } from 'node:crypto';
+import type { TenantDatabase, TenantQueries } from './tenant-database.js';
+import { lockSnapshotPullRequest } from './snapshot-lock.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const SHA = /^[0-9a-f]{40}$/;
+type App = 'review' | 'planner';
+
+export interface SnapshotAdmissionRequest {
+  /** Trusted server authorization, never a webhook/dashboard tenant claim. */
+  readonly tenantId: string;
+  readonly repositoryId: string;
+  readonly app: App;
+  readonly pullNumber: number;
+  readonly expectedHeadSha: string;
+  readonly signal?: AbortSignal;
+}
+
+export interface SnapshotAdmissionBinding {
+  readonly app: App;
+  readonly installationId: number;
+  readonly repositoryId: number;
+  readonly githubAppId: number;
+  readonly owner: string;
+  readonly repo: string;
+}
+
+export interface CapturedPullRequest {
+  readonly snapshot: unknown;
+  /** Actual acquired GitHub metadata; synthetic defaults are not permitted. */
+  readonly pullRequest: {
+    readonly title: string;
+    readonly authorLogin: string;
+    readonly baseRef: string;
+    readonly headRef: string;
+    readonly state: 'open';
+  };
+}
+
+export interface SnapshotAdmissionReceipt {
+  readonly tenantId: string;
+  readonly runId: string;
+  readonly snapshotId: string;
+  readonly headSha: string;
+  readonly contentHash: string;
+  readonly repository: string;
+  readonly pullNumber: number;
+  readonly replayed: boolean;
+}
+
+export class SnapshotAdmissionError extends Error {
+  constructor(readonly reason: 'invalid_input' | 'missing_binding' | 'conflict' | 'unavailable') {
+    super(`Snapshot admission ${reason}`);
+    this.name = 'SnapshotAdmissionError';
+  }
+}
+
+const fail = (reason: SnapshotAdmissionError['reason']): never => {
+  throw new SnapshotAdmissionError(reason);
+};
+const safeInteger = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= 0;
+const positive = (value: unknown): value is number => safeInteger(value) && value > 0;
+const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+function string(value: unknown, limit: number): string {
+  if (
+    typeof value !== 'string' ||
+    !value.trim() ||
+    /[\p{Cc}]/u.test(value) ||
+    /[\uD800-\uDFFF]/u.test(value) ||
+    Buffer.byteLength(value) > limit
+  )
+    return fail('invalid_input');
+  return value;
+}
+
+/** PR ref fields are Git branch labels; Unicode whitespace is significant data. */
+function branchRef(value: unknown): string {
+  if (
+    typeof value !== 'string' ||
+    !value.length ||
+    Buffer.byteLength(value) > 1024 ||
+    /[\uD800-\uDFFF]/u.test(value) ||
+    Array.from(value).some((character) => character.charCodeAt(0) <= 32 || character === '\x7f') ||
+    ['~', '^', ':', '?', '*', '[', '\\'].some((character) => value.includes(character)) ||
+    value.startsWith('-') ||
+    value === 'HEAD' ||
+    value.includes('..') ||
+    value.includes('@{') ||
+    value.endsWith('.') ||
+    value
+      .split('/')
+      .some((segment) => !segment || segment.startsWith('.') || segment.endsWith('.lock'))
+  )
+    return fail('invalid_input');
+  return value;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return fail('invalid_input');
+  return value as Record<string, unknown>;
+}
+
+/** Copy plain JSON data without invoking getters, prototypes or toJSON hooks. */
+function snapshotJson(input: unknown): unknown {
+  let nodes = 0;
+  function copy(value: unknown, depth: number): unknown {
+    if (++nodes > 100_000 || depth > 16) return fail('invalid_input');
+    if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (!value || typeof value !== 'object') return fail('invalid_input');
+    const prototype: unknown = Object.getPrototypeOf(value);
+    if (!Array.isArray(value) && prototype !== null && prototype !== Object.prototype)
+      return fail('invalid_input');
+    const keys = Object.keys(value);
+    if (Array.isArray(value) && keys.length !== value.length) return fail('invalid_input');
+    const result: unknown[] | Record<string, unknown> = Array.isArray(value)
+      ? []
+      : (Object.create(null) as Record<string, unknown>);
+    for (const key of keys) {
+      const property = Object.getOwnPropertyDescriptor(value, key);
+      if (!property || !('value' in property)) return fail('invalid_input');
+      if (Array.isArray(result)) {
+        if (!/^(0|[1-9][0-9]*)$/.test(key)) return fail('invalid_input');
+        result[Number(key)] = copy(property.value, depth + 1);
+      } else result[key] = copy(property.value, depth + 1);
+    }
+    return result;
+  }
+  const copied = copy(input, 0);
+  if (Buffer.byteLength(JSON.stringify(copied)) > 10 * 1024 * 1024) return fail('invalid_input');
+  return copied;
+}
+
+function path(value: unknown): string {
+  const checked = string(value, 4096);
+  if (
+    checked.includes('\\') ||
+    checked.split('/').some((part) => !part || part === '.' || part === '..')
+  )
+    return fail('invalid_input');
+  return checked;
+}
+
+function checkCapture(
+  provided: CapturedPullRequest,
+  binding: SnapshotAdmissionBinding,
+  request: SnapshotAdmissionRequest,
+) {
+  const captured = record(snapshotJson(provided));
+  const snapshot = record(captured.snapshot);
+  const metadata = record(captured.pullRequest);
+  if (
+    snapshot.schemaVersion !== 1 ||
+    snapshot.app !== binding.app ||
+    snapshot.installationId !== binding.installationId ||
+    snapshot.repositoryId !== binding.repositoryId ||
+    snapshot.owner !== binding.owner ||
+    snapshot.repo !== binding.repo ||
+    snapshot.pullNumber !== request.pullNumber ||
+    snapshot.headSha !== request.expectedHeadSha ||
+    typeof snapshot.baseSha !== 'string' ||
+    !SHA.test(snapshot.baseSha) ||
+    typeof snapshot.mergeBaseSha !== 'string' ||
+    !SHA.test(snapshot.mergeBaseSha) ||
+    !Array.isArray(snapshot.files) ||
+    snapshot.files.length > 100 ||
+    typeof snapshot.diff !== 'string' ||
+    Buffer.byteLength(snapshot.diff) > 2 * 1024 * 1024 ||
+    snapshot.diff.includes('\0') ||
+    /[\uD800-\uDFFF]/u.test(snapshot.diff) ||
+    typeof snapshot.contentHash !== 'string' ||
+    !/^[0-9a-f]{64}$/.test(snapshot.contentHash) ||
+    Object.keys(snapshot).length !== 13 ||
+    metadata.state !== 'open'
+  )
+    return fail('invalid_input');
+  let total = 0;
+  let previous = '';
+  const files = snapshot.files.map((providedFile: unknown) => {
+    const file = record(providedFile);
+    const filename = path(file.filename);
+    if (
+      (previous && filename <= previous) ||
+      typeof file.status !== 'string' ||
+      !['added', 'removed', 'modified', 'renamed', 'copied', 'changed', 'unchanged'].includes(
+        file.status,
+      ) ||
+      typeof file.sha !== 'string' ||
+      !SHA.test(file.sha) ||
+      !safeInteger(file.additions) ||
+      !safeInteger(file.deletions) ||
+      !safeInteger(file.changes) ||
+      file.changes !== file.additions + file.deletions ||
+      (file.status === 'renamed' && file.previousFilename === undefined)
+    )
+      return fail('invalid_input');
+    previous = filename;
+    if (Object.keys(file).length !== (file.previousFilename === undefined ? 7 : 8))
+      return fail('invalid_input');
+    if (file.status === 'removed') {
+      if (file.content !== null) return fail('invalid_input');
+    } else {
+      if (
+        typeof file.content !== 'string' ||
+        /[\uD800-\uDFFF]/u.test(file.content) ||
+        file.content.includes('\0')
+      )
+        return fail('invalid_input');
+      const bytes = Buffer.from(file.content, 'utf8');
+      total += bytes.length;
+      if (
+        bytes.length > 512 * 1024 ||
+        total > 4 * 1024 * 1024 ||
+        createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex') !== file.sha
+      )
+        return fail('invalid_input');
+    }
+    return {
+      filename,
+      status: file.status,
+      sha: file.sha,
+      ...(file.previousFilename !== undefined
+        ? { previousFilename: path(file.previousFilename) }
+        : {}),
+      additions: file.additions,
+      deletions: file.deletions,
+      changes: file.changes,
+      content: file.content,
+    };
+  });
+  const content = {
+    schemaVersion: 1,
+    app: binding.app,
+    installationId: binding.installationId,
+    repositoryId: binding.repositoryId,
+    owner: binding.owner,
+    repo: binding.repo,
+    pullNumber: request.pullNumber,
+    headSha: request.expectedHeadSha,
+    baseSha: snapshot.baseSha,
+    mergeBaseSha: snapshot.mergeBaseSha,
+    files,
+    diff: snapshot.diff,
+  };
+  const document = JSON.stringify(content);
+  if (digest(document) !== snapshot.contentHash) return fail('invalid_input');
+  return {
+    ...content,
+    document,
+    contentHash: snapshot.contentHash,
+    title: string(metadata.title, 4096),
+    authorLogin: string(metadata.authorLogin, 256),
+    baseRef: branchRef(metadata.baseRef),
+    headRef: branchRef(metadata.headRef),
+  };
+}
+
+interface BindingRow {
+  installation_id: string;
+  github_installation_id: string;
+  github_repo_id: string;
+  github_app_id: string;
+  full_name: string;
+  [key: string]: unknown;
+}
+
+async function resolve(queries: TenantQueries, request: SnapshotAdmissionRequest) {
+  const selected = await queries.query<BindingRow>(
+    `SELECT i.id AS installation_id,i.github_installation_id::text,r.github_repo_id::text,
+      i.github_app_id::text,r.full_name
+     FROM repositories r JOIN repository_installation_bindings b
+       ON b.repository_id=r.id AND b.tenant_id=r.tenant_id AND b.organization_id=r.organization_id
+     JOIN installations i ON i.id=b.installation_id AND i.tenant_id=b.tenant_id
+       AND i.organization_id=b.organization_id AND i.app_namespace=b.app_namespace
+       AND i.github_app_id=b.github_app_id
+     WHERE r.tenant_id=$1 AND r.id=$2 AND b.app_namespace=$3
+       AND NOT r.archived AND i.suspended_at IS NULL
+     FOR SHARE OF r,b,i`,
+    [request.tenantId, request.repositoryId, request.app],
+  );
+  const row = selected.rows[0];
+  if (!row || selected.rows.length !== 1) return fail('missing_binding');
+  const names = row.full_name.split('/');
+  const installationId = Number(row.github_installation_id);
+  const repositoryId = Number(row.github_repo_id);
+  const githubAppId = Number(row.github_app_id);
+  if (
+    !UUID.test(row.installation_id) ||
+    !positive(installationId) ||
+    !positive(repositoryId) ||
+    !positive(githubAppId) ||
+    names.length !== 2 ||
+    names.some((name) => !/^[A-Za-z0-9_.-]{1,100}$/.test(name) || name === '.' || name === '..')
+  )
+    return fail('missing_binding');
+  return {
+    internalInstallationId: row.installation_id,
+    binding: Object.freeze({
+      app: request.app,
+      installationId,
+      repositoryId,
+      githubAppId,
+      owner: names[0]!,
+      repo: names[1]!,
+    }),
+  };
+}
+
+/**
+ * Owns admission, not review execution. The server-owned acquisition callback must
+ * only read GitHub with scoped credentials. Its 30-second lifetime is abortable.
+ * Success leaves this function only after the checked factory confirms COMMIT.
+ */
+export function openCommitSnapshotStore(database: TenantDatabase) {
+  return Object.freeze({
+    async admit(
+      provided: SnapshotAdmissionRequest,
+      capture: (
+        binding: SnapshotAdmissionBinding,
+        signal: AbortSignal,
+      ) => Promise<CapturedPullRequest>,
+    ): Promise<SnapshotAdmissionReceipt> {
+      const request = Object.freeze({ ...provided });
+      if (
+        !UUID.test(request.tenantId) ||
+        !UUID.test(request.repositoryId) ||
+        !['review', 'planner'].includes(request.app) ||
+        !positive(request.pullNumber) ||
+        request.pullNumber > 2147483647 ||
+        typeof request.expectedHeadSha !== 'string' ||
+        !SHA.test(request.expectedHeadSha) ||
+        typeof capture !== 'function'
+      )
+        return fail('invalid_input');
+      if (request.signal?.aborted) return fail('unavailable');
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      request.signal?.addEventListener('abort', abort, { once: true });
+      let businessError: SnapshotAdmissionError | undefined;
+      let rejectStopped: (() => void) | undefined;
+      const stop = () => {
+        abort();
+        rejectStopped?.();
+      };
+      controller.signal.addEventListener('abort', () => rejectStopped?.(), { once: true });
+      const timer = setTimeout(stop, 30_000);
+      try {
+        return await database.transaction(
+          request.tenantId,
+          async (queries) => {
+            try {
+              await lockSnapshotPullRequest(
+                queries,
+                request.tenantId,
+                request.repositoryId,
+                request.pullNumber,
+              );
+              const { internalInstallationId, binding } = await resolve(queries, request);
+              const raw = await Promise.race([
+                capture(binding, controller.signal),
+                new Promise<never>((_, reject) => {
+                  rejectStopped = () => reject(new SnapshotAdmissionError('unavailable'));
+                  if (controller.signal.aborted) rejectStopped();
+                }),
+              ]);
+              if (controller.signal.aborted) return fail('unavailable');
+              const checked = checkCapture(raw, binding, request);
+              const pr = await queries.query<{ id: string }>(
+                `INSERT INTO pull_requests(tenant_id,repository_id,github_pr_number,title,author_login,base_ref,head_ref,state)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,'open')
+                 ON CONFLICT(tenant_id,repository_id,github_pr_number) DO UPDATE
+                 SET title=EXCLUDED.title,author_login=EXCLUDED.author_login,base_ref=EXCLUDED.base_ref,
+                   head_ref=EXCLUDED.head_ref,state='open',updated_at=now()
+                 RETURNING id`,
+                [
+                  request.tenantId,
+                  request.repositoryId,
+                  request.pullNumber,
+                  checked.title,
+                  checked.authorLogin,
+                  checked.baseRef,
+                  checked.headRef,
+                ],
+              );
+              const pullRequestId = pr.rows[0]?.id;
+              if (!pullRequestId || !UUID.test(pullRequestId)) return fail('unavailable');
+              const inserted = await queries.query<{ id: string }>(
+                `INSERT INTO commit_snapshots(tenant_id,repository_id,pull_request_id,head_sha,base_sha,diff,files,
+                   capture_document,capture_content_hash,capture_app_namespace,capture_installation_id,
+                   capture_github_app_id,merge_base_sha)
+                 VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13)
+                 ON CONFLICT(tenant_id,repository_id,pull_request_id,head_sha) DO NOTHING RETURNING id`,
+                [
+                  request.tenantId,
+                  request.repositoryId,
+                  pullRequestId,
+                  checked.headSha,
+                  checked.baseSha,
+                  checked.diff,
+                  JSON.stringify(checked.files),
+                  checked.document,
+                  checked.contentHash,
+                  binding.app,
+                  internalInstallationId,
+                  binding.githubAppId,
+                  checked.mergeBaseSha,
+                ],
+              );
+              const snapshot = await queries.query<{
+                id: string;
+                capture_document: string | null;
+                capture_content_hash: string | null;
+                capture_installation_id: string | null;
+                capture_github_app_id: string | null;
+              }>(
+                `SELECT id,capture_document,capture_content_hash,capture_installation_id,capture_github_app_id::text
+                 FROM commit_snapshots WHERE tenant_id=$1 AND repository_id=$2 AND pull_request_id=$3 AND head_sha=$4
+                 FOR SHARE`,
+                [request.tenantId, request.repositoryId, pullRequestId, checked.headSha],
+              );
+              const row = snapshot.rows[0];
+              if (
+                !row ||
+                !UUID.test(row.id) ||
+                row.capture_document !== checked.document ||
+                row.capture_content_hash !== checked.contentHash ||
+                row.capture_installation_id !== internalInstallationId ||
+                row.capture_github_app_id !== String(binding.githubAppId)
+              )
+                return fail('conflict');
+              const run = await queries.query<{ id: string }>(
+                `INSERT INTO review_runs(tenant_id,repository_id,pull_request_id,commit_snapshot_id,head_sha)
+                 VALUES($1,$2,$3,$4,$5) ON CONFLICT(tenant_id,idempotency_key) DO NOTHING RETURNING id`,
+                [request.tenantId, request.repositoryId, pullRequestId, row.id, checked.headSha],
+              );
+              const existing = await queries.query<{ id: string }>(
+                `SELECT id FROM review_runs WHERE tenant_id=$1 AND repository_id=$2
+                 AND pull_request_id=$3 AND commit_snapshot_id=$4 AND head_sha=$5
+                 AND idempotency_key=$6 FOR SHARE`,
+                [
+                  request.tenantId,
+                  request.repositoryId,
+                  pullRequestId,
+                  row.id,
+                  checked.headSha,
+                  `db:review:${request.tenantId}:${pullRequestId}:${row.id}:${checked.headSha}`,
+                ],
+              );
+              const runId = existing.rows[0]?.id;
+              if (!runId || !UUID.test(runId) || existing.rows.length !== 1)
+                return fail('conflict');
+              if (controller.signal.aborted) return fail('unavailable');
+              return Object.freeze({
+                tenantId: request.tenantId,
+                runId,
+                snapshotId: row.id,
+                headSha: checked.headSha,
+                contentHash: checked.contentHash,
+                repository: `${binding.owner}/${binding.repo}`,
+                pullNumber: request.pullNumber,
+                replayed: inserted.rows.length === 0 && run.rows.length === 0,
+              });
+            } catch (error) {
+              if (error instanceof SnapshotAdmissionError) businessError = error;
+              throw error;
+            }
+          },
+          controller.signal,
+        );
+      } catch {
+        if (businessError) throw businessError;
+        return fail('unavailable');
+      } finally {
+        clearTimeout(timer);
+        request.signal?.removeEventListener('abort', abort);
+        controller.abort();
+      }
+    },
+  });
+}

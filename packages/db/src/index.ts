@@ -23,3 +23,11 @@ export {
   type ReviewExecutionOutcome,
   type ReviewExecutionReceipt,
 } from './review-execution-store.js';
+export {
+  openCommitSnapshotStore,
+  SnapshotAdmissionError,
+  type SnapshotAdmissionRequest,
+  type SnapshotAdmissionBinding,
+  type CapturedPullRequest,
+  type SnapshotAdmissionReceipt,
+} from './commit-snapshot-store.js';

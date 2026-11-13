@@ -33,10 +33,11 @@ function record(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-function text(value: unknown, maximumBytes: number): string {
+function text(value: unknown, maximumBytes: number, allowWhitespace = false): string {
   if (
     typeof value !== 'string' ||
-    !value.trim() ||
+    !value.length ||
+    (!allowWhitespace && !value.trim()) ||
     Buffer.byteLength(value) > maximumBytes ||
     value.includes('\0') ||
     /[\ud800-\udfff]/u.test(value)
@@ -46,9 +47,15 @@ function text(value: unknown, maximumBytes: number): string {
 }
 
 function reference(value: unknown): string {
-  const result = text(value, 1024);
+  const result = text(value, 1024, true);
   if (
-    /[\p{Cc}\s~^:?*[\\]/u.test(result) ||
+    Array.from(result).some((character) => {
+      const code = character.codePointAt(0)!;
+      return code <= 32 || code === 127;
+    }) ||
+    /[~^:?*[\\]/u.test(result) ||
+    result.startsWith('-') ||
+    result === 'HEAD' ||
     result.includes('..') ||
     result.includes('@{') ||
     result.endsWith('.') ||

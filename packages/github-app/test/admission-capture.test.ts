@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, verify } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -151,6 +152,98 @@ function fixture(options: FixtureOptions = {}) {
 }
 
 describe('admission capture', () => {
+  it.each([
+    'feature/\u00a0space',
+    'feature/\u2028line',
+    'feature/\u2029paragraph',
+    '\u00a0',
+    '\u2028',
+    '\u2029',
+    'feature/\u0085control',
+    'feature/-component',
+    '@',
+    'feature/HEAD',
+  ])('preserves reference %j that native Git accepts', async (ref) => {
+    const native = spawnSync('git', ['check-ref-format', '--branch', ref], {
+      cwd: directory,
+      encoding: 'utf8',
+      timeout: 5000,
+      env: {
+        PATH: process.env.PATH,
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CEILING_DIRECTORIES: directory,
+      },
+    });
+    expect(native.error).toBeUndefined();
+    expect(native.status).toBe(0);
+    const { client } = fixture({
+      changePull: (value) => ({
+        ...value,
+        base: { ...value.base, ref },
+        head: { ...value.head, ref },
+      }),
+    });
+    try {
+      const captured = await client.capture(request);
+      expect(captured.pullRequest.baseRef).toBe(ref);
+      expect(captured.pullRequest.headRef).toBe(ref);
+    } finally {
+      client.close();
+    }
+  });
+
+  it.each([
+    '',
+    'HEAD',
+    '-leading',
+    'bad space',
+    'bad\tref',
+    'bad\nref',
+    'bad\x1fref',
+    'bad\x7fref',
+    'bad~ref',
+    'bad^ref',
+    'bad:ref',
+    'bad?ref',
+    'bad*ref',
+    'bad[ref',
+    'bad\\ref',
+    '..',
+    'bad..ref',
+    '.hidden',
+    'part/.hidden',
+    'part/ref.lock',
+    '/leading',
+    'trailing/',
+    'double//slash',
+    'trailing.',
+    '@{bad',
+    '@{-1}',
+  ])('rejects reference %j that native Git rejects', async (ref) => {
+    const native = spawnSync('git', ['check-ref-format', '--branch', ref], {
+      cwd: directory,
+      encoding: 'utf8',
+      timeout: 5000,
+      env: {
+        PATH: process.env.PATH,
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CEILING_DIRECTORIES: directory,
+      },
+    });
+    expect(native.error).toBeUndefined();
+    expect(native.status).not.toBe(0);
+    const { client } = fixture({
+      changePull: (value) => ({ ...value, head: { ...value.head, ref } }),
+    });
+    try {
+      await expect(client.capture(request)).rejects.toMatchObject({ reason: 'response' });
+    } finally {
+      client.close();
+    }
+  });
+
   it.each(['review', 'planner'] as const)(
     'verifies %s App before minting and captures real immutable source and metadata',
     async (app) => {

@@ -118,6 +118,9 @@ importers:
       '@ctr/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ctr/github-app':
+        specifier: workspace:*
+        version: link:../../packages/github-app
       '@ctr/review':
         specifier: workspace:*
         version: link:../../packages/review
