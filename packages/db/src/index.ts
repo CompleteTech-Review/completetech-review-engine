@@ -14,3 +14,12 @@ export {
   type TenantDatabaseOptions,
   type TenantQueries,
 } from './tenant-database.js';
+export {
+  createCheckPublicationStore,
+  CheckPublicationStoreError,
+  type CheckClaim,
+  type CheckPublication,
+  type CheckPublicationBinding,
+  type CheckPublicationPhase,
+  type CheckPublicationResult,
+} from './check-publication-store.js';
