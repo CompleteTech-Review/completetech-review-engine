@@ -1,0 +1,100 @@
+# Tenant database connections
+
+Migration `0022` enables and forces row-level security on the tenant root and
+every table with `tenant_id`. It deliberately creates no login or password.
+[ADR-0010](../adr/0010-enforced-tenant-database-sessions.md) records the service
+boundary and replaces the earlier proposal.
+
+## Credential separation
+
+Operators must provision distinct migration, tenant-service and global-audit
+credentials through the approved secret manager. A superuser, `BYPASSRLS` role,
+schema/table owner, or a login with role memberships is not a tenant-service
+credential. The factory rejects them, along with schema creation, protected-table
+truncate/trigger privileges, unsafe callable security-definer functions, accessible views/materialized views/foreign
+tables, and access to the global security audit table. Views can execute with their
+owner’s privileges; they are denied instead of assuming their row policies match.
+These checks include grants on individual columns, not only table-wide grants.
+Tenant credentials may access application base tables only in the configured
+schema. Any table or column grant on a non-system base table in another schema
+is rejected, including tables without a recognizable tenant column and separate
+global audit tables. PostgreSQL catalog access is not restricted by this check.
+
+An administrator can provision a tenant role with these attributes, using its
+deployment-specific authentication mechanism rather than embedding a password:
+
+```sql
+CREATE ROLE ctr_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE
+  NOREPLICATION NOINHERIT;
+GRANT CONNECT ON DATABASE ctr TO ctr_app;
+GRANT USAGE ON SCHEMA public TO ctr_app;
+```
+
+Grant `SELECT, INSERT, UPDATE, DELETE` only on the tenant tables; grant read access
+to approved global catalogs in the same configured schema separately. Do not use `GRANT ALL` or a blanket grant
+over all tables. In particular, `TRUNCATE` is not governed by row policies.
+Future table grants need the same review as their policy. RLS does not make a
+PostgreSQL superuser safe, prevent administrators altering policies, or authorize
+an arbitrary client to choose a tenant.
+
+The global denial writer requires a separate login with `USAGE` on the schema
+and only `SELECT, INSERT` on `security_audit_events`. It rejects superuser,
+bypass, owner, role-escalating, schema-creating and broader data-access
+credentials before writing. No tenant UUID is invented for global denials.
+Its append-only triggers remain in addition to the missing mutation grants.
+Unassigned payment rows remain inaccessible to tenant connections; no ingestion
+privilege is implicitly created by this migration.
+
+## Trusted server use
+
+Application modules import the data package, not `pg`. The checked factory owns
+the pool and returns a query facade only for the callback lifetime:
+
+```ts
+const database = openTenantDatabase({ connectionString: serviceDatabaseUrl });
+const rows = await database.transaction(verifiedTenantId, async (queries) => {
+  return (await queries.query('SELECT id FROM organizations')).rows;
+});
+```
+
+`verifiedTenantId` must come from server authorization, not request input. SQL
+text is trusted server code; values should be parameters. Do not issue
+transaction-control, role, tenant-setting or search-path statements from the
+callback. This API does not claim to defend against deliberately malicious
+trusted application code changing its own PostgreSQL setting.
+
+The factory validates role and policy coverage at checkout, sets the tenant with
+transaction-local `set_config`, and uses a fixed search path with `pg_temp`
+explicitly last. It clears pooled session state before and after each successful
+transaction. A failure, cancellation, timeout or unsafe credential discards the
+connection. A retained facade rejects after its callback completes.
+
+Connection acquisition is bounded to two seconds. The default transaction
+deadline is ten seconds and server statement timeout is four seconds; a caller
+may select a transaction deadline from 100 ms to 60 seconds. A failed or lost
+COMMIT response is ambiguous, so logical writes still require idempotency keys.
+PostgreSQL can answer `ROLLBACK` to `COMMIT` when callback code catches a SQL error
+without repairing its transaction. The factory rejects that response instead of
+returning the callback's success value. Connection-acquisition failures are also
+reported with the fixed database error, without driver diagnostics or credentials.
+Cancellation prevents further use of the query facade; it does not cancel
+arbitrary external side effects performed by callback code.
+
+The repository's API/worker entrypoints currently create no database pools. This
+change supplies the enforced data boundary, not a claim that pending identity,
+authorization or webhook integrations already use it. Every future service
+factory must use the checked boundary and separate global-audit credentials.
+
+## Verification and rollout
+
+Run the database suite on disposable PostgreSQL 16 with `DB_TESTS_REQUIRED=1` and
+the owned-fixture binary path. The tenant suite verifies actual restricted
+logins, both tenant directions, writes and composite references, owner FORCE,
+missing/malformed tenant state, future-table detection, unsafe credentials,
+temporary-object shadowing, retained query rejection, pooled reuse and aborts.
+
+Catalog fixtures include the policy definitions and FORCE flags. Historical
+migration checksums are unchanged. Before deploying, provision and test the
+restricted credentials, then deploy callers using transaction-local context.
+Do not deploy services with the migration URL. Reverting policy enforcement is
+a security downgrade; repair forward while retaining isolation.

@@ -1,0 +1,237 @@
+import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const SCHEMA = /^[a-z_][a-z0-9_]{0,62}$/;
+
+export class TenantDatabaseError extends Error {
+  constructor(
+    readonly reason: 'invalid_tenant' | 'invalid_options' | 'unsafe_role' | 'unavailable',
+  ) {
+    super(`Tenant database ${reason}`);
+    this.name = 'TenantDatabaseError';
+  }
+}
+
+export interface TenantDatabaseOptions {
+  connectionString: string;
+  schema?: string;
+  maxConnections?: number;
+  transactionTimeoutMs?: number;
+}
+
+/** SQL and parameters are server-owned; never pass untrusted SQL or transaction control. */
+export interface TenantQueries {
+  query<R extends QueryResultRow = QueryResultRow>(
+    sql: string,
+    values?: unknown[],
+  ): Promise<QueryResult<R>>;
+}
+
+export interface TenantDatabase {
+  /** tenantId must come from verified server authorization, not a request claim. */
+  transaction<T>(
+    tenantId: string,
+    operation: (queries: TenantQueries) => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T>;
+  close(): Promise<void>;
+}
+
+/**
+ * Refuse credentials that can escape the RLS boundary. Checked on each checkout,
+ * after DISCARD ALL, so a pooled session cannot retain a previous role or tenant.
+ * This is a runtime guard, not a substitute for administrator-owned provisioning.
+ */
+async function assertTenantRole(queries: TenantQueries, schema: string): Promise<void> {
+  const result = await queries.query<{ safe: boolean }>(
+    `WITH protected AS (
+      SELECT c.* FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = $1 AND c.relkind IN ('r', 'p')
+        AND (c.relname = 'tenants' OR EXISTS (
+          SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid
+            AND a.attname = 'tenant_id' AND a.attnum > 0 AND NOT a.attisdropped))
+    )
+    SELECT current_user = session_user
+      AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member = r.oid)
+      AND NOT pg_catalog.has_database_privilege(current_user, current_database(), 'CREATE')
+      AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname = $1)
+      AND NOT pg_catalog.has_schema_privilege(current_user, $1, 'CREATE')
+      AND EXISTS (SELECT 1 FROM protected WHERE relname = 'tenants')
+      AND NOT EXISTS (SELECT 1 FROM protected c WHERE c.relowner = r.oid
+        OR NOT c.relrowsecurity OR NOT c.relforcerowsecurity
+        OR pg_catalog.has_table_privilege(current_user, c.oid, 'TRUNCATE,TRIGGER')
+        OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid = c.oid
+          AND p.polname = 'ctr_tenant_guard' AND NOT p.polpermissive
+          AND p.polcmd = '*' AND p.polroles = ARRAY[0]::oid[]))
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname <> $1 AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND n.nspname !~ '^pg_(toast|temp)' AND c.relkind IN ('r', 'p')
+          AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')))
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
+          AND c.relkind IN ('v', 'm', 'f')
+          AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')))
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
+          AND p.prosecdef AND pg_catalog.has_function_privilege(current_user, p.oid, 'EXECUTE'))
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND c.relname = 'security_audit_events'
+          AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES'))) AS safe
+    FROM pg_catalog.pg_roles r WHERE r.rolname = current_user`,
+    [schema],
+  );
+  if (!result.rows[0]?.safe) throw new TenantDatabaseError('unsafe_role');
+}
+
+/** Create the only application-facing PostgreSQL pool for tenant operations. */
+export function openTenantDatabase(options: TenantDatabaseOptions): TenantDatabase {
+  if (!options || typeof options !== 'object' || typeof options.connectionString !== 'string')
+    throw new TenantDatabaseError('invalid_options');
+  const schema = options.schema ?? 'public';
+  const max = options.maxConnections ?? 10;
+  const deadlineMs = options.transactionTimeoutMs ?? 10_000;
+  if (
+    !options.connectionString ||
+    !SCHEMA.test(schema) ||
+    !Number.isInteger(max) ||
+    max < 1 ||
+    max > 20 ||
+    !Number.isInteger(deadlineMs) ||
+    deadlineMs < 100 ||
+    deadlineMs > 60_000
+  )
+    throw new TenantDatabaseError('invalid_options');
+  const pool = new Pool({
+    connectionString: options.connectionString,
+    max,
+    connectionTimeoutMillis: 2000,
+  });
+  // Checked-out clients have a separate guard; idle errors must not crash a service.
+  pool.on('error', () => {});
+  let closed = false;
+
+  return {
+    async transaction<T>(
+      tenantId: string,
+      operation: (queries: TenantQueries) => Promise<T>,
+      signal?: AbortSignal,
+    ): Promise<T> {
+      if (!UUID.test(tenantId)) throw new TenantDatabaseError('invalid_tenant');
+      if (closed || signal?.aborted) throw new TenantDatabaseError('unavailable');
+      let client: PoolClient | undefined;
+      let released = false;
+      let broken = false;
+      let stopped = false;
+      const release = (discard: boolean) => {
+        if (client && !released) {
+          released = true;
+          client.release(discard || broken);
+        }
+      };
+      const abort = () => {
+        stopped = true;
+        release(true);
+      };
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let rejectStopped: ((error: TenantDatabaseError) => void) | undefined;
+      const stop = () => {
+        abort();
+        rejectStopped?.(new TenantDatabaseError('unavailable'));
+      };
+      const work = async (): Promise<T> => {
+        try {
+          client = await pool.connect();
+        } catch {
+          throw new TenantDatabaseError('unavailable');
+        }
+        const onError = () => {
+          broken = true;
+        };
+        const cleanup = () => {
+          client?.removeListener('error', onError);
+          client?.removeListener('end', cleanup);
+        };
+        client.on('error', onError);
+        client.once('end', cleanup);
+        if (stopped) {
+          release(true);
+          throw new TenantDatabaseError('unavailable');
+        }
+        const queries: TenantQueries = {
+          async query<R extends QueryResultRow>(
+            sql: string,
+            values?: unknown[],
+          ): Promise<QueryResult<R>> {
+            if (stopped || released || broken || !client)
+              throw new TenantDatabaseError('unavailable');
+            return client.query<R>(sql, values);
+          },
+        };
+        try {
+          await queries.query('DISCARD ALL');
+          await assertTenantRole(queries, schema);
+          await queries.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+          // pg_temp must be explicit and last: when omitted PostgreSQL searches it
+          // first for relations, which could shadow a tenant table.
+          await queries.query(
+            "SELECT set_config('search_path', $1, true), set_config('app.tenant_id', $2, true)",
+            [`pg_catalog, "${schema}", pg_temp`, tenantId],
+          );
+          await queries.query("SET LOCAL statement_timeout = '4000ms'");
+          await queries.query(
+            "SELECT set_config('synchronous_commit', CASE WHEN current_setting('synchronous_commit') = 'off' THEN 'local' ELSE current_setting('synchronous_commit') END, true)",
+          );
+          let operationActive = true;
+          const borrowed: TenantQueries = Object.freeze({
+            query<R extends QueryResultRow>(sql: string, values?: unknown[]) {
+              if (!operationActive) return Promise.reject(new TenantDatabaseError('unavailable'));
+              return queries.query<R>(sql, values);
+            },
+          });
+          let value: T;
+          try {
+            value = await operation(borrowed);
+          } finally {
+            operationActive = false;
+          }
+          const committed = await queries.query('COMMIT');
+          // PostgreSQL responds ROLLBACK if a callback swallowed an error that
+          // left the transaction aborted. Never acknowledge that as success.
+          if (committed.command !== 'COMMIT') throw new TenantDatabaseError('unavailable');
+          await queries.query('DISCARD ALL');
+          release(false);
+          cleanup();
+          return value;
+        } catch (error) {
+          // Discard rather than risk leaking a tenant, changed role, or uncertain transaction.
+          release(true);
+          if (error instanceof TenantDatabaseError) throw error;
+          throw new TenantDatabaseError('unavailable');
+        }
+      };
+      try {
+        return await Promise.race([
+          work(),
+          new Promise<never>((_, reject) => {
+            rejectStopped = reject;
+            timer = setTimeout(stop, deadlineMs);
+            signal?.addEventListener('abort', stop, { once: true });
+            if (signal?.aborted) stop();
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+        signal?.removeEventListener('abort', stop);
+      }
+    },
+    async close() {
+      closed = true;
+      await pool.end();
+    },
+  };
+}
