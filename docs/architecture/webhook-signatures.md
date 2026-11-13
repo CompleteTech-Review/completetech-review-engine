@@ -71,10 +71,10 @@ within its ceiling.
 | Signature matches the current or previous secret                        | `503` `webhook_unavailable` (no success response yet)                  |
 
 The `401` body is fixed. It echoes neither the header, the digest, the body nor a secret.
-The `429` and admission rejections, including `503` `webhook_overloaded`, close the
-connection before the body is read; see [body bounds](webhook-ingress.md#body-bounds).
-The `401` and `503` `webhook_unavailable` responses are sent after the body is read and
-keep the connection open.
+The `429`, `503` `webhook_overloaded`, and pre-parsing admission hook rejections close the
+connection before body buffering; see [body bounds](webhook-ingress.md#body-bounds).
+Body-parser errors can also close the connection after partial body reads. After full-body
+signature verification, `401` and `503` `webhook_unavailable` keep the connection open.
 
 ## Rate limit
 
