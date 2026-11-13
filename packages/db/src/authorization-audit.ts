@@ -113,7 +113,7 @@ export async function writeTenantAuthorization(
     }
   };
   try {
-    await query('BEGIN');
+    await query('BEGIN ISOLATION LEVEL READ COMMITTED');
     await query("SET LOCAL lock_timeout = '1500ms'");
     await query("SET LOCAL statement_timeout = '3000ms'");
     await query(

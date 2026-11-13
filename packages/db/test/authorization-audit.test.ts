@@ -48,10 +48,14 @@ describe.skipIf(!enabled)('durable authorization decisions', () => {
       const pool = new Pool({
         ...fixturePool.options,
         password: fixturePool.options.password,
-        options: `-c search_path=${schema},public`,
+        options: `-c search_path=${schema},public -c default_transaction_isolation=serializable`,
         connectionTimeoutMillis: 1500,
       });
       try {
+        expect(
+          (await pool.query('SHOW default_transaction_isolation')).rows[0]
+            ?.default_transaction_isolation,
+        ).toBe('serializable');
         const tenantId = randomUUID();
         await pool.query('INSERT INTO tenants (id, slug, name) VALUES ($1, $2, $3)', [
           tenantId,
@@ -67,7 +71,37 @@ describe.skipIf(!enabled)('durable authorization decisions', () => {
           outcome: 'allow',
           reason: 'permitted',
         };
-        await Promise.all(Array.from({ length: 4 }, () => writeTenantAuthorization(pool, event)));
+        let ready = 0;
+        let release!: () => void;
+        const snapshotsReady = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const concurrentPool = {
+          options: pool.options,
+          connect: async () => {
+            const client = await pool.connect();
+            return new Proxy(client, {
+              get(target, property) {
+                if (property === 'query')
+                  return async (text: string, values?: unknown[]) => {
+                    const result = await target.query(text, values);
+                    if (text.startsWith('BEGIN')) {
+                      // Establish every transaction's snapshot before any conflicting insert.
+                      await target.query('SELECT count(*) FROM audit_events');
+                      if (++ready === 4) release();
+                      await snapshotsReady;
+                    }
+                    return result;
+                  };
+                const value: unknown = Reflect.get(target, property, target);
+                return typeof value === 'function' ? value.bind(target) : value;
+              },
+            });
+          },
+        } as unknown as Pool;
+        await Promise.all(
+          Array.from({ length: 4 }, () => writeTenantAuthorization(concurrentPool, event)),
+        );
         const denied: TenantAuthorizationEvent = {
           ...event,
           id: randomUUID(),

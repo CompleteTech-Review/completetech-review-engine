@@ -41,7 +41,9 @@ this is evidence of an authorization decision, not proof the business operation
 succeeded.
 
 Each decision has a server-created UUID. Equal retries of the tenant writer
-converge; reuse with a changed payload fails. The writer is separate from business
+converge; reuse with a changed payload fails. Transactions explicitly use Read
+Committed so equal concurrent retries do not depend on the database or role
+isolation default. The writer is separate from business
 transactions. Connection acquisition, statements and query waits are bounded,
 and failed transactions discard their connection. Database ownership boundaries
 and append-only owner limitations are those of the existing audit migrations.
