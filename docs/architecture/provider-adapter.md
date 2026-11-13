@@ -71,17 +71,16 @@ call and before the mock's `respond` hook. A rejected request fails with
 
 - `invoke` rejects `structuredOutput` when the adapter does not advertise that
   capability.
-- `invoke` rejects a `structuredOutput` whose `name` is not a non-empty string. A missing,
-  empty or non-string name, and a structured output that is not an object, fail with
-  `invalid_request` before the schema is compiled, before a fixture is looked up and
-  before a `respond` hook runs. The name is checked as written. It is not trimmed, and no
-  pattern is applied. A whitespace-only name is therefore accepted. No whitespace policy
-  is defined yet. The validator reads `structuredOutput` once. The name it checks is the
-  name the prompt identity and the responder use, so a getter that returns a different
-  value on a later read cannot change what was checked. The same holds when that one read
-  is `undefined`: the request the adapter answers carries no `structuredOutput`, and a
-  later read of the caller's field is never performed, on `invoke` or `stream`. This
-  guarantee covers `structuredOutput` only. Other request fields are still read where they are used, and
+- `invoke` rejects a `structuredOutput` whose `name` is not a non-empty string. A missing, empty or
+  non-string name, and a structured output that is not an object, fail with `invalid_request` before
+  the schema is compiled, before a fixture is looked up and before a `respond` hook runs. The name
+  is checked as written. It is not trimmed, and no pattern is applied. A whitespace-only name is
+  therefore accepted. No whitespace policy is defined yet. The validator reads `structuredOutput`
+  once. The name it checks is the name the prompt identity and the responder use, so a getter that
+  returns a different value on a later read cannot change what was checked. The same holds when that
+  one read is `undefined`: the request the adapter answers carries no `structuredOutput`, and a
+  later read of the caller's field is never performed, on `invoke` or `stream`. This guarantee
+  covers `structuredOutput` only. Other request fields are still read where they are used, and
   request objects are programmer input, as the port's error section notes.
 - `stream` rejects every request when the adapter does not advertise streaming. It also
   rejects a runtime `structuredOutput` field on every adapter. The stream request type
