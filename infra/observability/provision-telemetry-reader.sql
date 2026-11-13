@@ -3,6 +3,7 @@
 -- through the approved secret manager. No password is accepted or emitted here.
 \set ON_ERROR_STOP on
 BEGIN;
+SET LOCAL search_path TO pg_catalog, pg_temp;
 SELECT :'tenant_id'::uuid::text AS dashboard_tenant_id \gset
 CREATE TEMP TABLE ctr_dashboard_target (
   tenant_id uuid NOT NULL,
@@ -31,7 +32,33 @@ GRANT SELECT (tenant_id, finding_id, signal)
 -- direct grants revoke unsafe ambient schema, relation or function access.
 CREATE TEMP TABLE ctr_dashboard_safety (safe boolean NOT NULL CHECK (safe)) ON COMMIT DROP;
 INSERT INTO ctr_dashboard_safety SELECT
-  NOT pg_catalog.has_schema_privilege(:'dashboard_role', :'database_schema', 'CREATE')
+  NOT pg_catalog.has_database_privilege(:'dashboard_role', current_database(), 'CREATE')
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_namespace n
+    WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+      AND pg_catalog.has_schema_privilege(:'dashboard_role', n.oid, 'CREATE')
+  )
+  AND (
+    WITH expected(name, tenant_column) AS (VALUES
+      ('tenants', 'id'), ('review_runs', 'tenant_id'),
+      ('review_run_agents', 'tenant_id'), ('findings', 'tenant_id'),
+      ('feedback_signals', 'tenant_id'))
+    SELECT count(*) = 5 AND bool_and(COALESCE(
+      c.relkind IN ('r', 'p') AND c.relrowsecurity AND c.relforcerowsecurity
+      AND 2 = (
+        SELECT count(*) FROM pg_catalog.pg_policy p
+        WHERE p.polrelid = c.oid
+          AND ((p.polname = 'ctr_tenant_guard' AND NOT p.polpermissive)
+            OR (p.polname = 'ctr_tenant_access' AND p.polpermissive))
+          AND p.polcmd = '*' AND p.polroles = ARRAY[0]::oid[]
+          AND pg_catalog.pg_get_expr(p.polqual, p.polrelid) =
+            format('(%I = %I.tenant_context_id())', expected.tenant_column, :'database_schema')
+          AND pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid) =
+            format('(%I = %I.tenant_context_id())', expected.tenant_column, :'database_schema')
+      ), false))
+    FROM expected LEFT JOIN pg_catalog.pg_namespace n ON n.nspname = :'database_schema'
+    LEFT JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid AND c.relname = expected.name
+  )
   AND NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_class c
     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace

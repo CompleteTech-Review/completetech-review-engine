@@ -47,7 +47,10 @@ superuser, `BYPASSRLS`, or general application credential.
    TLS with certificate verification, and the intended database. Open a new
    connection after provisioning so database-specific role defaults take effect.
 3. The script grants only the columns needed by the dashboard. Existing enforced
-   tenant policies remain in place. Additional restrictive `SELECT` policies pin
+   tenant policies remain in place. Provisioning rejects missing/disabled or
+   unforced RLS, altered/missing tenant policies, inherited database/schema CREATE,
+   unsafe relation grants and callable security-definer functions. Additional
+   restrictive `SELECT` policies pin
    the login to the administrator-selected UUID on every readable tenant table.
    The default `app.tenant_id` and search path make direct dashboard queries work;
    changing a session setting cannot authorize another tenant. The read-only
@@ -79,7 +82,8 @@ before exposing it to this credential.
 
 Local PostgreSQL tests execute the shipped script and all panel queries with a
 real restricted login, including client tenant-switch attempts, reconnects,
-mutation and sensitive-column denials, and checked-factory compatibility. They
+mutation and sensitive-column denials, checked-factory compatibility, and atomic
+rejection of deployment-policy or PUBLIC-privilege drift. They
 do not certify a deployed Grafana installation, secret delivery or production
 operator authorization.
 

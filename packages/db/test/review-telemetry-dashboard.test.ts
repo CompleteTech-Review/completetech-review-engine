@@ -8,6 +8,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../src/index.js';
 import { openTenantDatabase } from '../src/tenant-database.js';
+import { startDisposablePostgres, type DisposablePostgres } from './support/disposable-postgres.js';
 
 const connectionString = process.env['DATABASE_URL'];
 const migrationsDirectory = fileURLToPath(new URL('../migrations', import.meta.url));
@@ -48,7 +49,11 @@ interface Dashboard {
   readonly links?: readonly { readonly title: string; readonly url: string }[];
   readonly panels: readonly DashboardPanel[];
   readonly templating?: {
-    readonly list?: readonly { readonly name: string; readonly type: string }[];
+    readonly list?: readonly {
+      readonly name: string;
+      readonly type: string;
+      readonly query?: string;
+    }[];
   };
 }
 
@@ -67,9 +72,10 @@ async function provisionReader(
   role: string,
   tenantId: string,
   targetSchema: string,
+  databaseUrl: string = connectionString!,
 ): Promise<void> {
   const binary = process.env['CTR_TEST_PG_BINDIR'];
-  const adminUrl = new URL(connectionString!);
+  const adminUrl = new URL(databaseUrl);
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith('PG')) delete env[key];
   Object.assign(env, {
@@ -100,6 +106,12 @@ async function provisionReader(
     // Never include subprocess diagnostics or credential-bearing environment.
     throw new Error('Telemetry reader provisioning failed');
   }
+}
+
+function tenantVariableSql(): string {
+  const query = dashboard.templating?.list?.find((variable) => variable.name === 'tenant')?.query;
+  if (!query) throw new Error('dashboard tenant variable has no query');
+  return query;
 }
 
 function panelSql(title: string): string {
@@ -191,85 +203,95 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
   });
 
   it('executes every panel query against the final schema', async () => {
-    const tenant = await pool!.query<{ id: string }>(
-      `INSERT INTO "${schema}".tenants (slug, name)
-       VALUES ('dashboard-tenant', 'Dashboard tenant') RETURNING id`,
-    );
-    const tenantId = tenant.rows[0]?.id ?? '';
-    const organization = await pool!.query<{ id: string }>(
-      `INSERT INTO "${schema}".organizations (tenant_id, github_org_id, login)
-       VALUES ($1, 9201, 'dashboard-org') RETURNING id`,
-      [tenantId],
-    );
-    const organizationId = organization.rows[0]?.id ?? '';
-    const installation = await pool!.query<{ id: string }>(
-      `INSERT INTO "${schema}".installations
+    const seed = async (slug: string, githubId: number): Promise<{ tenantId: string }> => {
+      const tenant = await pool!.query<{ id: string }>(
+        `INSERT INTO "${schema}".tenants (slug, name)
+       VALUES ($1, 'Dashboard tenant') RETURNING id`,
+        [slug],
+      );
+      const tenantId = tenant.rows[0]?.id ?? '';
+      const organization = await pool!.query<{ id: string }>(
+        `INSERT INTO "${schema}".organizations (tenant_id, github_org_id, login)
+       VALUES ($1, $2, 'dashboard-org') RETURNING id`,
+        [tenantId, githubId],
+      );
+      const organizationId = organization.rows[0]?.id ?? '';
+      const installation = await pool!.query<{ id: string }>(
+        `INSERT INTO "${schema}".installations
          (tenant_id, organization_id, github_installation_id, app_slug)
-       VALUES ($1, $2, 9201, 'completetech-review') RETURNING id`,
-      [tenantId, organizationId],
-    );
-    const installationId = installation.rows[0]?.id ?? '';
-    const repository = await pool!.query<{ id: string }>(
-      `INSERT INTO "${schema}".repositories
+       VALUES ($1, $2, $3, 'completetech-review') RETURNING id`,
+        [tenantId, organizationId, githubId],
+      );
+      const installationId = installation.rows[0]?.id ?? '';
+      const repository = await pool!.query<{ id: string }>(
+        `INSERT INTO "${schema}".repositories
          (tenant_id, organization_id, installation_id, github_repo_id, full_name)
-       VALUES ($1, $2, $3, 9201, 'dashboard/repo') RETURNING id`,
-      [tenantId, organizationId, installationId],
-    );
-    const repositoryId = repository.rows[0]?.id ?? '';
-    const pullRequest = await pool!.query<{ id: string }>(
-      `INSERT INTO "${schema}".pull_requests
+       VALUES ($1, $2, $3, $4, 'dashboard/repo') RETURNING id`,
+        [tenantId, organizationId, installationId, githubId],
+      );
+      const repositoryId = repository.rows[0]?.id ?? '';
+      const pullRequest = await pool!.query<{ id: string }>(
+        `INSERT INTO "${schema}".pull_requests
          (tenant_id, repository_id, github_pr_number, title, author_login, base_ref, head_ref, state)
        VALUES ($1, $2, 1, 'Dashboard PR', 'author', 'main', 'feature', 'open') RETURNING id`,
-      [tenantId, repositoryId],
-    );
-    const pullRequestId = pullRequest.rows[0]?.id ?? '';
-    const headSha = 'a'.repeat(40);
-    const snapshot = await pool!.query<{ id: string }>(
-      `INSERT INTO "${schema}".commit_snapshots
+        [tenantId, repositoryId],
+      );
+      const pullRequestId = pullRequest.rows[0]?.id ?? '';
+      const headSha = 'a'.repeat(40);
+      const snapshot = await pool!.query<{ id: string }>(
+        `INSERT INTO "${schema}".commit_snapshots
          (tenant_id, repository_id, pull_request_id, head_sha, base_sha, files)
        VALUES ($1, $2, $3, $4, $5, '[]'::jsonb) RETURNING id`,
-      [tenantId, repositoryId, pullRequestId, headSha, 'b'.repeat(40)],
-    );
-    const commitSnapshotId = snapshot.rows[0]?.id ?? '';
+        [tenantId, repositoryId, pullRequestId, headSha, 'b'.repeat(40)],
+      );
+      const commitSnapshotId = snapshot.rows[0]?.id ?? '';
 
-    const reviewRun = async (status: string, idempotencyKey: string): Promise<string> => {
-      const result = await pool!.query<{ id: string }>(
-        `INSERT INTO "${schema}".review_runs
+      const reviewRun = async (status: string, idempotencyKey: string): Promise<string> => {
+        const result = await pool!.query<{ id: string }>(
+          `INSERT INTO "${schema}".review_runs
            (tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha, status,
             idempotency_key)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [tenantId, repositoryId, pullRequestId, commitSnapshotId, headSha, status, idempotencyKey],
-      );
-      return result.rows[0]?.id ?? '';
-    };
-    const queuedRunId = await reviewRun('queued', 'dashboard-queued');
-    const runningRunId = await reviewRun('running', 'dashboard-running');
-    const completedRunId = await reviewRun('completed', 'dashboard-completed');
+          [
+            tenantId,
+            repositoryId,
+            pullRequestId,
+            commitSnapshotId,
+            headSha,
+            status,
+            idempotencyKey,
+          ],
+        );
+        return result.rows[0]?.id ?? '';
+      };
+      const queuedRunId = await reviewRun('queued', 'dashboard-queued');
+      const runningRunId = await reviewRun('running', 'dashboard-running');
+      const completedRunId = await reviewRun('completed', 'dashboard-completed');
 
-    const manifest = await pool!.query<{ id: string }>(
-      `INSERT INTO "${schema}".agent_manifests
+      const manifest = await pool!.query<{ id: string }>(
+        `INSERT INTO "${schema}".agent_manifests
          (key, version, name, document, checksum, created_by)
-       VALUES ('security-reviewer', '1.0.0', 'Security reviewer', '{}'::jsonb, $1, 'test')
+       VALUES ($2, '1.0.0', 'Security reviewer', '{}'::jsonb, $1, 'test')
        RETURNING id`,
-      ['a'.repeat(64)],
-    );
-    const manifestId = manifest.rows[0]?.id ?? '';
+        ['a'.repeat(64), slug === 'dashboard-tenant' ? 'security-reviewer' : 'other-reviewer'],
+      );
+      const manifestId = manifest.rows[0]?.id ?? '';
 
-    const reviewRunAgent = async (reviewRunId: string, status: string): Promise<string> => {
-      const result = await pool!.query<{ id: string }>(
-        `INSERT INTO "${schema}".review_run_agents
+      const reviewRunAgent = async (reviewRunId: string, status: string): Promise<string> => {
+        const result = await pool!.query<{ id: string }>(
+          `INSERT INTO "${schema}".review_run_agents
            (tenant_id, review_run_id, agent_manifest_id, stage, status)
          VALUES ($1, $2, $3, 'review', $4) RETURNING id`,
-        [tenantId, reviewRunId, manifestId, status],
-      );
-      return result.rows[0]?.id ?? '';
-    };
-    const failedAgentId = await reviewRunAgent(runningRunId, 'failed');
-    const completedAgentId = await reviewRunAgent(completedRunId, 'completed');
+          [tenantId, reviewRunId, manifestId, status],
+        );
+        return result.rows[0]?.id ?? '';
+      };
+      const failedAgentId = await reviewRunAgent(runningRunId, 'failed');
+      const completedAgentId = await reviewRunAgent(completedRunId, 'completed');
 
-    const finding = async (fingerprint: string, title: string): Promise<string> => {
-      const result = await pool!.query<{ finding_id: string }>(
-        `WITH inserted AS (
+      const finding = async (fingerprint: string, title: string): Promise<string> => {
+        const result = await pool!.query<{ finding_id: string }>(
+          `WITH inserted AS (
            INSERT INTO "${schema}".findings
              (tenant_id, review_run_id, review_run_agent_id, agent_manifest_id, fingerprint,
               title, body, severity, evidence_level, confidence, file_path, line, head_sha)
@@ -282,24 +304,29 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
          SELECT tenant_id, id, 'static_tool', 'static_tool', 0, 'Dashboard evidence'
          FROM inserted
          RETURNING finding_id`,
-        [tenantId, completedRunId, completedAgentId, manifestId, fingerprint, title, headSha],
-      );
-      return result.rows[0]?.finding_id ?? '';
-    };
-    const falsePositiveFindingId = await finding('dashboard-fp-1', 'False-positive finding');
-    await finding('dashboard-fp-2', 'True finding');
+          [tenantId, completedRunId, completedAgentId, manifestId, fingerprint, title, headSha],
+        );
+        return result.rows[0]?.finding_id ?? '';
+      };
+      const falsePositiveFindingId = await finding('dashboard-fp-1', 'False-positive finding');
+      await finding('dashboard-fp-2', 'True finding');
 
-    await pool!.query(
-      `INSERT INTO "${schema}".feedback_signals
+      await pool!.query(
+        `INSERT INTO "${schema}".feedback_signals
          (tenant_id, review_run_id, finding_id, signal, actor_type, actor_id, idempotency_key)
        VALUES ($1, $2, $3, 'false_positive', 'user', 'reviewer', 'dashboard-feedback-1')`,
-      [tenantId, completedRunId, falsePositiveFindingId],
-    );
+        [tenantId, completedRunId, falsePositiveFindingId],
+      );
 
-    expect(queuedRunId).not.toBe('');
-    expect(runningRunId).not.toBe('');
-    expect(failedAgentId).not.toBe('');
-    expect(completedAgentId).not.toBe('');
+      expect(queuedRunId).not.toBe('');
+      expect(runningRunId).not.toBe('');
+      expect(failedAgentId).not.toBe('');
+      expect(completedAgentId).not.toBe('');
+
+      return { tenantId };
+    };
+    const { tenantId } = await seed('dashboard-tenant', 9201);
+    const { tenantId: otherId } = await seed('other-tenant', 9202);
 
     // Exercise the shipped provisioning command and an actual restricted LOGIN,
     // rather than certifying dashboard SQL only with migration-owner privileges.
@@ -313,9 +340,7 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
       'SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user',
     );
     expect(identity.rows).toEqual([{ rolsuper: false, rolbypassrls: false }]);
-    expect((await reader.query('SELECT slug FROM tenants ORDER BY slug')).rows).toEqual([
-      { slug: 'dashboard-tenant' },
-    ]);
+    expect((await reader.query(tenantVariableSql())).rows).toEqual([{ slug: 'dashboard-tenant' }]);
 
     const replaceTenant = (sql: string): string =>
       sql.replaceAll('${tenant:sqlstring}', "'dashboard-tenant'");
@@ -355,21 +380,48 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     });
     expect(Number(falsePositive.rows[0]?.false_positive_rate)).toBe(0.5);
 
-    const otherTenant = await pool!.query<{ id: string }>(
-      `INSERT INTO "${schema}".tenants (slug, name) VALUES ('other-tenant', 'Other') RETURNING id`,
-    );
-    const otherId = otherTenant.rows[0]!.id;
-    // A mutable GUC and client-selected dropdown are not authorization. The
-    // extra restrictive policy pins this login even when either is changed.
-    await reader.query("SELECT set_config('app.tenant_id', $1, false)", [otherId]);
-    expect((await reader.query('SELECT slug FROM tenants')).rows).toEqual([]);
-    expect(
-      (
-        await reader.query(
-          panelSql('Queue depth and status').replaceAll('${tenant:sqlstring}', "'other-tenant'"),
-        )
-      ).rows,
-    ).toEqual([]);
+    // Hold one actual LOGIN connection: arbitrary SQL cannot change the
+    // administrator pin, including direct child reads without a tenants join.
+    const client = await reader.connect();
+    try {
+      await client.query("SELECT set_config('app.tenant_id', $1, false)", [otherId]);
+      await client.query('SET search_path TO pg_temp, pg_catalog');
+      for (const table of ['review_runs', 'review_run_agents', 'findings', 'feedback_signals']) {
+        expect(
+          (
+            await pool!.query(`SELECT tenant_id FROM "${schema}"."${table}" WHERE tenant_id = $1`, [
+              otherId,
+            ])
+          ).rowCount,
+        ).toBeGreaterThan(0);
+        expect(
+          (
+            await client.query(
+              `SELECT tenant_id FROM "${schema}"."${table}" WHERE tenant_id = $1`,
+              [otherId],
+            )
+          ).rows,
+        ).toEqual([]);
+      }
+      expect(
+        (await client.query(`SELECT id FROM "${schema}".tenants WHERE id = $1`, [otherId])).rows,
+      ).toEqual([]);
+      await client.query('SET row_security = off');
+      await expect(
+        client.query(`SELECT tenant_id FROM "${schema}".findings`),
+      ).rejects.toMatchObject({ code: '42501' });
+      await client.query('SET row_security = on');
+      await client.query('RESET search_path');
+      expect(
+        (
+          await client.query(
+            panelSql('Queue depth and status').replaceAll('${tenant:sqlstring}', "'other-tenant'"),
+          )
+        ).rows,
+      ).toEqual([]);
+    } finally {
+      client.release();
+    }
     await reader.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId]);
     await expect(reader.query('SELECT body FROM findings')).rejects.toMatchObject({
       code: '42501',
@@ -424,3 +476,81 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     }
   });
 });
+
+// Cluster-wide PUBLIC privilege changes must never touch the externally supplied
+// CI/developer database: this suite owns its complete disposable cluster.
+describe.skipIf(!process.env['DB_TESTS_REQUIRED'] && !process.env['CTR_FIXTURE_TESTS'])(
+  'telemetry provisioning rejects deployment drift atomically',
+  () => {
+    let fixture: DisposablePostgres;
+    let url: string;
+    const tenantId = randomUUID();
+    const role = `ctr_dashboard_drift_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
+    beforeAll(async () => {
+      fixture = await startDisposablePostgres();
+      await runMigrations(fixture.admin, {
+        directory: migrationsDirectory,
+        schema: fixture.schema,
+      });
+      await fixture.admin.query(
+        `INSERT INTO "${fixture.schema}".tenants (id, slug, name) VALUES ($1, 'drift', 'Drift')`,
+        [tenantId],
+      );
+      const parsed = new URL('postgresql://localhost/postgres');
+      parsed.username = String(fixture.admin.options.user);
+      if (fixture.admin.options.password) parsed.password = String(fixture.admin.options.password);
+      parsed.searchParams.set('host', String(fixture.admin.options.host));
+      parsed.searchParams.set('port', String(fixture.admin.options.port));
+      url = parsed.toString();
+    }, 30000);
+    afterAll(async () => {
+      await fixture?.close();
+    });
+
+    const driftCases = [
+      'disabled RLS',
+      'missing FORCE',
+      'missing guard',
+      'missing access policy',
+      'widened guard',
+      'database CREATE',
+      'other schema CREATE',
+    ] as const;
+    it.each(driftCases)('rejects %s without committing a reader or its policies', async (drift) => {
+      const table = `"${fixture.schema}".findings`;
+      const expected = `tenant_id = "${fixture.schema}".tenant_context_id()`;
+      const apply: Record<(typeof driftCases)[number], string> = {
+        'disabled RLS': `ALTER TABLE ${table} DISABLE ROW LEVEL SECURITY`,
+        'missing FORCE': `ALTER TABLE ${table} NO FORCE ROW LEVEL SECURITY`,
+        'missing guard': `DROP POLICY ctr_tenant_guard ON ${table}`,
+        'missing access policy': `DROP POLICY ctr_tenant_access ON ${table}`,
+        'widened guard': `ALTER POLICY ctr_tenant_guard ON ${table} USING (true) WITH CHECK (true)`,
+        'database CREATE': 'GRANT CREATE ON DATABASE postgres TO PUBLIC',
+        'other schema CREATE': 'GRANT CREATE ON SCHEMA public TO PUBLIC',
+      };
+      const restore: Record<(typeof driftCases)[number], string> = {
+        'disabled RLS': `ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`,
+        'missing FORCE': `ALTER TABLE ${table} FORCE ROW LEVEL SECURITY`,
+        'missing guard': `CREATE POLICY ctr_tenant_guard ON ${table} AS RESTRICTIVE FOR ALL TO PUBLIC USING (${expected}) WITH CHECK (${expected})`,
+        'missing access policy': `CREATE POLICY ctr_tenant_access ON ${table} AS PERMISSIVE FOR ALL TO PUBLIC USING (${expected}) WITH CHECK (${expected})`,
+        'widened guard': `ALTER POLICY ctr_tenant_guard ON ${table} USING (${expected}) WITH CHECK (${expected})`,
+        'database CREATE': 'REVOKE CREATE ON DATABASE postgres FROM PUBLIC',
+        'other schema CREATE': 'REVOKE CREATE ON SCHEMA public FROM PUBLIC',
+      };
+      await fixture.admin.query(apply[drift]);
+      try {
+        await expect(provisionReader(role, tenantId, fixture.schema, url)).rejects.toThrow(
+          'Telemetry reader provisioning failed',
+        );
+        expect(
+          (await fixture.admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role])).rows,
+        ).toEqual([]);
+        expect(
+          (await fixture.admin.query('SELECT 1 FROM pg_policy WHERE polname = $1', [role])).rows,
+        ).toEqual([]);
+      } finally {
+        await fixture.admin.query(restore[drift]);
+      }
+    });
+  },
+);
