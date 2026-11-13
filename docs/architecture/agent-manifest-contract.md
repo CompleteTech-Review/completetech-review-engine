@@ -45,6 +45,14 @@ reference resolution, immutability and runtime enforcement remain separate work.
 | `defaultPreset`, `workflowRef`                   | Version-pinned references. A registry must resolve them and reject missing/incompatible definitions; schema validation alone cannot do that.                                                                                                                                                                                     |
 | `outputs`                                        | Nonempty list of output-contract identifiers for registry resolution.                                                                                                                                                                                                                                                            |
 
+Language identifiers are distinct from manifest and reference keys. They contain
+1–64 lowercase ASCII characters, start with a letter, and then allow letters,
+digits, `.`, `+`, `#` and `-`. Examples include `c`, `r`, `c++`, `c#`, `f#`,
+`objective-c` and `typescript`. These are identifiers, not display names; spaces,
+uppercase characters and path separators are rejected. A consuming router must
+resolve the declared identifiers; this contract provides no alias mapping.
+Manifest and reference keys retain their separate two-character minimum.
+
 Unknown properties are rejected at every object boundary. Contract-level ceilings
 (100 turns, ten million tokens per direction, one hour; 100 list entries and 2,000
 characters per descriptive string) bound these fields and catch mistakes. These

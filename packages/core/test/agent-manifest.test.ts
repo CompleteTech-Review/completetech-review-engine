@@ -27,6 +27,36 @@ describe('replacement agent manifest contract v1', () => {
     },
   );
 
+  it.each(['c', 'r', 'go', 'rust', 'typescript', 'c++', 'c#', 'f#', 'objective-c'])(
+    'preserves the language identifier %s',
+    (language) => {
+      const input = {
+        ...dedicated,
+        applicability: { ...dedicated.applicability, languages: [language] },
+      };
+      expect(AgentManifestV1Schema.parse(input)).toEqual(input);
+    },
+  );
+
+  it.each(['', 'C', ' c', 'c ', 'c/r', '../c', 'c\n', 'a'.repeat(65)])(
+    'rejects malformed language identifier %j',
+    (language) => {
+      const input = {
+        ...dedicated,
+        applicability: { ...dedicated.applicability, languages: [language] },
+      };
+      expect(AgentManifestV1Schema.safeParse(input).success).toBe(false);
+    },
+  );
+
+  it('retains the two-character minimum for manifest and reference keys', () => {
+    expect(AgentManifestV1Schema.safeParse({ ...dedicated, key: 'c' }).success).toBe(false);
+    expect(
+      AgentManifestV1Schema.safeParse({ ...dedicated, rubricRef: { key: 'r', version: '1.0.0' } })
+        .success,
+    ).toBe(false);
+  });
+
   it('retains namespaced tool rule identifiers in severity mappings', () => {
     const input = { ...dedicated, severityMap: { 'security/no-eval': 'blocker' } };
     expect(AgentManifestV1Schema.parse(input)).toEqual(input);

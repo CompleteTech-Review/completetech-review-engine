@@ -18,6 +18,9 @@ export const AgentManifestSchema = z.object({
 export type AgentManifest = z.infer<typeof AgentManifestSchema>;
 
 const ManifestKeySchema = z.string().regex(/^[a-z0-9][a-z0-9-]{1,63}$/);
+// Language IDs are independent of persisted manifest/reference keys. The final
+// assertion requires the absolute end, including when input contains a newline.
+const LanguageIdentifierSchema = z.string().regex(/^[a-z][a-z0-9.+#-]{0,63}(?![\s\S])/);
 const ManifestVersionSchema = z.string().regex(/^\d+\.\d+\.\d+$/);
 const ManifestTextSchema = z.string().min(1).max(2000).regex(/\S/);
 const VersionedReferenceSchema = z.strictObject({
@@ -59,7 +62,7 @@ export const AgentManifestV1Schema = z.strictObject({
   disciplines: z.array(ManifestKeySchema).min(1).max(30),
   applicability: z.strictObject({
     paths: z.array(ManifestTextSchema).min(1).max(100),
-    languages: z.array(ManifestKeySchema).max(100),
+    languages: z.array(LanguageIdentifierSchema).max(100),
     changeSignals: z.array(ManifestKeySchema).max(100),
   }),
   evidenceByTier: z.strictObject({
