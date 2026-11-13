@@ -5,7 +5,7 @@ import type {
   EvidenceMetadataStore,
 } from '@ctr/db';
 import { openEnvelope, sealEnvelope, type EnvelopeContext, type KeyService } from './envelope.js';
-import { normalizeSarif, type TrustedToolProvenance } from './sarif.js';
+import { normalizeSarif, SARIF_MAX_BYTES, type TrustedToolProvenance } from './sarif.js';
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const SHA = /^[a-f0-9]{40}$/;
@@ -153,7 +153,11 @@ export function createEvidenceRuntime(options: EvidenceRuntimeOptions) {
       signal?: AbortSignal,
     ): Promise<EvidenceArtifactMetadata> {
       check(signal);
-      if (!(input.sarif instanceof Uint8Array)) throw new EvidenceRuntimeError('invalid');
+      const sarif = input.sarif;
+      if (!(sarif instanceof Uint8Array)) throw new EvidenceRuntimeError('invalid');
+      const sourceBytes = sarif.byteLength;
+      if (sourceBytes < 1 || sourceBytes > SARIF_MAX_BYTES)
+        throw new EvidenceRuntimeError('invalid');
       const authorized = binding(input.binding);
       const expiry = Date.parse(input.expiresAt);
       if (
@@ -165,7 +169,9 @@ export function createEvidenceRuntime(options: EvidenceRuntimeOptions) {
         throw new EvidenceRuntimeError('invalid');
       let plaintext: Buffer;
       try {
-        const source = Buffer.from(input.sarif);
+        // Bound the allocation before copying caller-owned input. A fixed-length
+        // view also cannot grow if its underlying resizable buffer changes.
+        const source = Buffer.from(new Uint8Array(sarif.buffer, sarif.byteOffset, sourceBytes));
         try {
           const normalized = normalizeSarif(source, input.provenance);
           plaintext = Buffer.from(

@@ -9,7 +9,7 @@ import {
   type EvidenceObjectStore,
   type EvidenceRuntimeOptions,
 } from '../src/runtime.js';
-import { normalizeSarif } from '../src/sarif.js';
+import { normalizeSarif, SARIF_MAX_BYTES } from '../src/sarif.js';
 
 type MetadataStore = EvidenceRuntimeOptions['metadata'];
 type Binding = Parameters<MetadataStore['find']>[0];
@@ -213,6 +213,27 @@ function claims(url: string): Record<string, unknown> {
 }
 
 describe('encrypted evidence runtime with unit-only storage ports', () => {
+  it('rejects oversized SARIF before copying its bytes or touching storage and keys', async () => {
+    const state = harness();
+    const oversized = new Uint8Array(SARIF_MAX_BYTES + 1);
+    const copy = vi.spyOn(Buffer, 'from');
+    try {
+      await expect(state.runtime.ingest({ ...input(), sarif: oversized })).rejects.toMatchObject({
+        reason: 'invalid',
+      });
+      expect(
+        copy.mock.calls.some(
+          ([value]) => value instanceof Uint8Array && value.byteLength > SARIF_MAX_BYTES,
+        ),
+      ).toBe(false);
+      expect(state.metadata.reserve).not.toHaveBeenCalled();
+      expect(state.keyService.generate).not.toHaveBeenCalled();
+      expect(state.objectStore.read).not.toHaveBeenCalled();
+    } finally {
+      copy.mockRestore();
+    }
+  });
+
   it('encrypts and verifies a signed normalized SARIF roundtrip without exposing original bytes', async () => {
     const state = await ready();
     const stored = state.objects.get(artifactObjectKey(binding))!;
