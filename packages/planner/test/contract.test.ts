@@ -199,12 +199,23 @@ describe('unverified planner preview replacement contract', () => {
     },
   );
 
-  it('rejects prototype-like properties instead of admitting hidden capabilities', () => {
-    const source = JSON.stringify(preview());
-    reason(source.replace('{', '{"__proto__":{"approved":true},'), 'shape');
-    reason(source.replace('"summary":', '"constructor":{},"summary":'), 'shape');
-    expect({}).not.toHaveProperty('approved');
-  });
+  it.each(['__proto__', 'constructor', 'prototype'])(
+    'rejects the explicit own property %s instead of admitting hidden capabilities',
+    (property) => {
+      const original = preview();
+      original.summary = 'Literal { braces } and "summary": remain data.';
+      // A computed property makes __proto__ an own data key, not object-literal
+      // prototype syntax. Construct JSON directly; no textual escaping is involved.
+      const source = JSON.stringify({ ...original, [property]: { approved: true } });
+      const payload = JSON.parse(source) as Record<string, unknown>;
+      expect(Object.hasOwn(payload, property)).toBe(true);
+      expect(payload[property]).toEqual({ approved: true });
+      expect(payload.summary).toBe(original.summary);
+      expect(payload.items).toEqual(original.items);
+      reason(source, 'shape');
+      expect({}).not.toHaveProperty('approved');
+    },
+  );
 
   it.each([
     (input: ReturnType<typeof preview>) => ({
