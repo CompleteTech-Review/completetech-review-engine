@@ -221,6 +221,45 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
     ).toEqual([{ id: b }]);
   });
 
+  it('does not report a rolled-back transaction as committed after a caught SQL error', async () => {
+    const id = randomUUID();
+    await expect(
+      database.transaction(a, async (q) => {
+        await q.query(
+          "INSERT INTO organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,991,'rolled-back')",
+          [id, a],
+        );
+        try {
+          await q.query('SELECT 1 / 0');
+        } catch {
+          // Application code can catch an error without repairing the transaction.
+        }
+        return 'must-not-be-returned';
+      }),
+    ).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(
+      (await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [id]))
+        .rowCount,
+    ).toBe(0);
+  });
+
+  it('sanitizes connection acquisition failures without retaining credentials or driver causes', async () => {
+    const bad = new URL(connectionString('missing_PRIVATE_USER', 'PRIVATE_PASSWORD'));
+    bad.pathname = '/missing_PRIVATE_DATABASE';
+    const unavailable = openTenantDatabase({ connectionString: bad.toString(), schema });
+    try {
+      const error: unknown = await unavailable
+        .transaction(a, async () => undefined)
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ name: 'TenantDatabaseError', reason: 'unavailable' });
+      expect(String(error)).not.toContain('PRIVATE');
+      expect(error).not.toHaveProperty('cause');
+    } finally {
+      await unavailable.close();
+    }
+  });
+
   it('rejects retained queries and serializes concurrent tenants on a reused connection', async () => {
     let retained: TenantQueries | undefined;
     await database.transaction(a, async (q) => {
@@ -380,6 +419,33 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
       } finally {
         await fixture.admin.query(`DROP ${kind} "${schema}".unsafe_projection`);
       }
+    }
+  });
+
+  it('rejects column-only view and global-audit privileges', async () => {
+    await fixture.admin.query(
+      `CREATE VIEW "${schema}".column_leak AS SELECT id FROM "${schema}".tenants`,
+    );
+    try {
+      await fixture.admin.query(`GRANT SELECT (id) ON "${schema}".column_leak TO tenant_service`);
+      expect((await raw.query('SELECT id FROM column_leak')).rowCount).toBe(2);
+      await expect(database.transaction(a, async () => undefined)).rejects.toMatchObject({
+        reason: 'unsafe_role',
+      });
+    } finally {
+      await fixture.admin.query(`DROP VIEW "${schema}".column_leak`);
+    }
+    await fixture.admin.query(
+      `GRANT SELECT (id) ON "${schema}".security_audit_events TO tenant_service`,
+    );
+    try {
+      await expect(database.transaction(a, async () => undefined)).rejects.toMatchObject({
+        reason: 'unsafe_role',
+      });
+    } finally {
+      await fixture.admin.query(
+        `REVOKE SELECT (id) ON "${schema}".security_audit_events FROM tenant_service`,
+      );
     }
   });
 

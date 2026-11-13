@@ -14,6 +14,7 @@ credential. The factory rejects them, along with schema creation, protected-tabl
 truncate/trigger privileges, unsafe callable security-definer functions, accessible views/materialized views/foreign
 tables, and access to the global security audit table. Views can execute with their
 owner’s privileges; they are denied instead of assuming their row policies match.
+These checks include grants on individual columns, not only table-wide grants.
 
 An administrator can provision a tenant role with these attributes, using its
 deployment-specific authentication mechanism rather than embedding a password:
@@ -68,6 +69,10 @@ Connection acquisition is bounded to two seconds. The default transaction
 deadline is ten seconds and server statement timeout is four seconds; a caller
 may select a transaction deadline from 100 ms to 60 seconds. A failed or lost
 COMMIT response is ambiguous, so logical writes still require idempotency keys.
+PostgreSQL can answer `ROLLBACK` to `COMMIT` when callback code catches a SQL error
+without repairing its transaction. The factory rejects that response instead of
+returning the callback's success value. Connection-acquisition failures are also
+reported with the fixed database error, without driver diagnostics or credentials.
 Cancellation prevents further use of the query facade; it does not cancel
 arbitrary external side effects performed by callback code.
 

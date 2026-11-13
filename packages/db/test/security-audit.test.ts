@@ -108,6 +108,31 @@ describe.skipIf(!enabled)('security denial storage', () => {
     });
   });
 
+  it('rejects column-only access to tenant tables and owner-executed views', async () => {
+    await withAuditFixture(directory, async ({ pool, admin, schema, up }) => {
+      await up();
+      await admin.query(`GRANT SELECT (id) ON "${schema}".tenants TO ctr_audit`);
+      try {
+        await expect(writeUnknownTenantDenial(pool, event())).rejects.toThrow(
+          'Security audit unavailable',
+        );
+      } finally {
+        await admin.query(`REVOKE SELECT (id) ON "${schema}".tenants FROM ctr_audit`);
+      }
+      await admin.query(
+        `CREATE VIEW "${schema}".column_leak AS SELECT id FROM "${schema}".tenants`,
+      );
+      try {
+        await admin.query(`GRANT SELECT (id) ON "${schema}".column_leak TO ctr_audit`);
+        await expect(writeUnknownTenantDenial(pool, event())).rejects.toThrow(
+          'Security audit unavailable',
+        );
+      } finally {
+        await admin.query(`DROP VIEW "${schema}".column_leak`);
+      }
+    });
+  });
+
   it('persists truthful denials, retries safely, and protects the append-only history', async () => {
     await withAuditFixture(directory, async ({ pool, owner, schema, up }) => {
       await up();
@@ -645,6 +670,7 @@ it.each([
     connect: async () => ({
       ...fakeEvents,
       query: async (sql: string) => {
+        if (sql.includes('ctr_security_role')) return { rows: [{ safe: true }] };
         if (sql.startsWith('INSERT')) throw privateError;
         return { rows: [] };
       },

@@ -68,13 +68,15 @@ async function assertTenantRole(queries: TenantQueries, schema: string): Promise
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
           AND c.relkind IN ('v', 'm', 'f')
-          AND pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
+          AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')))
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
           AND p.prosecdef AND pg_catalog.has_function_privilege(current_user, p.oid, 'EXECUTE'))
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND c.relname = 'security_audit_events'
-          AND pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')) AS safe
+          AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES'))) AS safe
     FROM pg_catalog.pg_roles r WHERE r.rolname = current_user`,
     [schema],
   );
@@ -137,7 +139,11 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
         rejectStopped?.(new TenantDatabaseError('unavailable'));
       };
       const work = async (): Promise<T> => {
-        client = await pool.connect();
+        try {
+          client = await pool.connect();
+        } catch {
+          throw new TenantDatabaseError('unavailable');
+        }
         const onError = () => {
           broken = true;
         };
@@ -188,7 +194,10 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
           } finally {
             operationActive = false;
           }
-          await queries.query('COMMIT');
+          const committed = await queries.query('COMMIT');
+          // PostgreSQL responds ROLLBACK if a callback swallowed an error that
+          // left the transaction aborted. Never acknowledge that as success.
+          if (committed.command !== 'COMMIT') throw new TenantDatabaseError('unavailable');
           await queries.query('DISCARD ALL');
           release(false);
           cleanup();

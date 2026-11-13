@@ -14,11 +14,13 @@ SELECT current_user = session_user
       OR pg_catalog.has_schema_privilege(current_user, c.relnamespace, 'CREATE')
       OR NOT pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT')
       OR NOT pg_catalog.has_table_privilege(current_user, c.oid, 'INSERT')
-      OR pg_catalog.has_table_privilege(current_user, c.oid, 'UPDATE,DELETE,TRUNCATE,TRIGGER'))
+      OR pg_catalog.has_table_privilege(current_user, c.oid, 'UPDATE,DELETE,TRUNCATE,TRIGGER')
+      OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'UPDATE'))
   AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid CROSS JOIN audit_table a
     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
       AND c.oid <> a.oid AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-      AND (c.relowner = r.oid OR pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')))
+      AND (c.relowner = r.oid OR pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+        OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')))
   AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON p.pronamespace = n.oid
     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
       AND p.prosecdef AND pg_catalog.has_function_privilege(current_user, p.oid, 'EXECUTE')) AS safe
