@@ -85,10 +85,13 @@ export async function runPublisherCli(
       if (abandoned.phase !== 'published') process.exitCode = 2;
     }
   } finally {
-    await database.close();
-    process.removeListener('SIGINT', cancel);
-    process.removeListener('SIGTERM', cancel);
-    if (controller.signal.aborted) process.exitCode = 1;
+    try {
+      await database.close();
+    } finally {
+      process.removeListener('SIGINT', cancel);
+      process.removeListener('SIGTERM', cancel);
+      if (controller.signal.aborted) process.exitCode = 1;
+    }
   }
 }
 
