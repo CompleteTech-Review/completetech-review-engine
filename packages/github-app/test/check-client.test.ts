@@ -92,6 +92,52 @@ describe('fixed check publisher transport', () => {
       'listChecks',
     ]);
   });
+  it.each([
+    ['legacy opaque', 'ghs_' + 'a'.repeat(36)],
+    [
+      'current stateless',
+      'ghs_123_' + 'a'.repeat(180) + '.' + 'b'.repeat(180) + '.' + 'c'.repeat(150) + '-_',
+    ],
+    ['maximum bounded opaque', 'x'.repeat(4096)],
+  ])(
+    'uses the complete %s installation credential without parsing its format',
+    async (_name, credential) => {
+      const transport = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const pathname = new URL(String(url)).pathname;
+        if (pathname === '/app') return reply({ id: 7 });
+        if (pathname.endsWith('/access_tokens'))
+          return reply({ ...token(), token: credential }, { status: 201 });
+        expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${credential}`);
+        return reply(check(), { status: 201 });
+      });
+      expect(
+        await createCheckClientInternal(binding, {}, transport).createCheck(payload),
+      ).toMatchObject({ id: 11 });
+      expect(transport).toHaveBeenCalledTimes(3);
+    },
+  );
+  it.each([
+    '',
+    'x'.repeat(4097),
+    'token with space',
+    'token\tvalue',
+    'token\nvalue',
+    'token\u007fvalue',
+    'tokenévalue',
+  ])(
+    'refuses unsafe or unbounded opaque installation credentials before repository requests',
+    async (credential) => {
+      const transport = vi.fn(async (url: string | URL | Request) =>
+        new URL(String(url)).pathname === '/app'
+          ? reply({ id: 7 })
+          : reply({ ...token(), token: credential }, { status: 201 }),
+      );
+      await expect(
+        createCheckClientInternal(binding, {}, transport).createCheck(payload),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      expect(transport).toHaveBeenCalledTimes(2);
+    },
+  );
   it('rejects wrong signing app before issuing an installation token or check', async () => {
     const transport = vi.fn(async () => reply({ id: 999 }));
     await expect(

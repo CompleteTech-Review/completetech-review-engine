@@ -40,6 +40,12 @@ export type CheckPublicationResult =
   | { readonly kind: 'uncertain'; readonly retryAfterMs?: number }
   | { readonly kind: 'failed' | 'stale' | 'cancelled' }
   | { readonly kind: 'rate_limited' | 'not_sent'; readonly retryAfterMs: number };
+/**
+ * Pre-transaction input validation may expose `invalid_input`. Guards raised
+ * inside checked tenant transactions are deliberately sanitized by the database
+ * boundary to TenantDatabaseError('unavailable'); callers must not distinguish
+ * missing/cross-tenant records, conflicts or lease loss from those exceptions.
+ */
 export class CheckPublicationStoreError extends Error {
   constructor(readonly reason: 'invalid_input' | 'missing_intent' | 'conflict' | 'lease_lost') {
     super(`Check publication ${reason}`);

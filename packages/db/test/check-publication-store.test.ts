@@ -174,17 +174,17 @@ describe.skipIf(!enabled)('terminal check dispatch with real tenant service cred
     ).toBe(1);
     await expect(
       store.prepare({ ...input, detailsUrl: 'https://other.example/' }),
-    ).rejects.toBeDefined();
+    ).rejects.toMatchObject({ name: 'TenantDatabaseError', reason: 'unavailable' });
   });
   it('denies another tenant both reading and claiming an existing publication', async () => {
     const { input, intent } = await prepared();
     const other = await seed();
     await expect(
       store.read({ tenantId: other.tenantId, publicationId: intent.publicationId }),
-    ).rejects.toBeDefined();
+    ).rejects.toMatchObject({ name: 'TenantDatabaseError', reason: 'unavailable' });
     await expect(
       store.claim({ tenantId: other.tenantId, publicationId: intent.publicationId }),
-    ).rejects.toBeDefined();
+    ).rejects.toMatchObject({ name: 'TenantDatabaseError', reason: 'unavailable' });
     expect(
       (await store.read({ tenantId: input.tenantId, publicationId: intent.publicationId })).phase,
     ).toBe('prepared');
@@ -213,7 +213,7 @@ describe.skipIf(!enabled)('terminal check dispatch with real tenant service cred
         remoteId: 1,
         remoteUrl: 'https://github.com/fixture/repo/runs/1',
       }),
-    ).rejects.toBeDefined();
+    ).rejects.toMatchObject({ name: 'TenantDatabaseError', reason: 'unavailable' });
     await store.finish(recovered!, { kind: 'uncertain' });
     expect((await store.read(claim)).phase).toBe('uncertain');
   });
@@ -417,7 +417,7 @@ describe.skipIf(!enabled)('terminal check dispatch with real tenant service cred
         remoteId: 94,
         remoteUrl: 'https://github.com/fixture/repo/runs/94',
       }),
-    ).rejects.toBeDefined();
+    ).rejects.toMatchObject({ name: 'TenantDatabaseError', reason: 'unavailable' });
     expect((await store.read(claim)).phase).toBe('sending');
   });
   it('preserves immutable routing/payload and send evidence against mutation and deletion', async () => {

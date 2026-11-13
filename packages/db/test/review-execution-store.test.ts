@@ -2,13 +2,16 @@ import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   openReviewExecutionStore,
+  ReviewExecutionStoreError,
   type MockExecutionConfiguration,
   type ReviewExecutionOutcome,
   type ReviewExecutionSnapshot,
 } from '../src/review-execution-store.js';
+import type { TenantDatabase } from '../src/tenant-database.js';
 import { startReviewExecutionFixture } from './support/review-execution-fixture.js';
 
-const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
+const enabled =
+  process.env['DB_TESTS_REQUIRED'] === '1' || process.env['CTR_FIXTURE_TESTS'] === '1';
 const configuration: MockExecutionConfiguration = {
   mode: 'mock',
   model: 'ctr-mock/heuristic-v1',
@@ -66,9 +69,70 @@ describe.skipIf(!enabled)(
   () => {
     let fixture: Awaited<ReturnType<typeof startReviewExecutionFixture>>;
     let store: ReturnType<typeof openReviewExecutionStore>;
+    const observedGuards: ReviewExecutionStoreError['reason'][] = [];
+
+    // Observe the store exception inside the real transaction callback. The actual
+    // factory still sanitizes it before returning through the public API; no test
+    // adapter unwraps or replaces that security boundary.
+    async function expectGuardFailure(
+      operation: () => Promise<unknown>,
+      reason: ReviewExecutionStoreError['reason'],
+    ): Promise<void> {
+      const prior = observedGuards.length;
+      await expect(operation()).rejects.toMatchObject({
+        name: 'TenantDatabaseError',
+        reason: 'unavailable',
+        message: 'Tenant database unavailable',
+      });
+      expect(observedGuards.slice(prior)).toEqual([reason]);
+    }
+
+    async function persistedRun(runId: string) {
+      const result = await fixture.postgres.admin.query(
+        `SELECT r.status,r.decision,r.started_at,r.completed_at,e.input_document,
+                e.configuration,e.outcome,e.evidence_digest
+         FROM ${fixture.table('review_runs')} r
+         LEFT JOIN ${fixture.table('review_execution_evidence')} e
+           ON e.review_run_id=r.id AND e.tenant_id=r.tenant_id
+         WHERE r.id=$1`,
+        [runId],
+      );
+      expect(result.rows).toHaveLength(1);
+      return result.rows[0];
+    }
+
+    async function expectUnstarted(runId: string): Promise<void> {
+      expect(await persistedRun(runId)).toEqual({
+        status: 'admitted',
+        decision: null,
+        started_at: null,
+        completed_at: null,
+        input_document: null,
+        configuration: null,
+        outcome: null,
+        evidence_digest: null,
+      });
+    }
     beforeAll(async () => {
       fixture = await startReviewExecutionFixture();
-      store = openReviewExecutionStore(fixture.database);
+      const observedDatabase: TenantDatabase = {
+        close: () => fixture.database.close(),
+        transaction(tenantId, operation, signal) {
+          return fixture.database.transaction(
+            tenantId,
+            async (queries) => {
+              try {
+                return await operation(queries);
+              } catch (error) {
+                if (error instanceof ReviewExecutionStoreError) observedGuards.push(error.reason);
+                throw error;
+              }
+            },
+            signal,
+          );
+        },
+      };
+      store = openReviewExecutionStore(observedDatabase);
     }, 30_000);
     afterAll(async () => {
       await fixture?.close();
@@ -113,19 +177,22 @@ describe.skipIf(!enabled)(
 
     it('rejects a changed configuration or mutated snapshot on replay', async () => {
       const run = await fixture.seed();
-      await store.run({ ...run, configuration }, async (s) => completed(s));
-      await expect(
-        store.run({ ...run, configuration: { ...configuration, timeoutMs: 999 } }, async (s) =>
-          completed(s),
-        ),
-      ).rejects.toMatchObject({ reason: 'conflict' });
+      const operation = vi.fn(async (snapshot: ReviewExecutionSnapshot) => completed(snapshot));
+      await store.run({ ...run, configuration }, operation);
+      const committed = await persistedRun(run.runId);
+      await expectGuardFailure(
+        () => store.run({ ...run, configuration: { ...configuration, timeoutMs: 999 } }, operation),
+        'conflict',
+      );
+      expect(operation).toHaveBeenCalledTimes(1);
+      expect(await persistedRun(run.runId)).toEqual(committed);
       await fixture.postgres.admin.query(
         `UPDATE ${fixture.table('commit_snapshots')} SET files=$1::jsonb WHERE id=$2`,
         [JSON.stringify([{ path: 'src/a.ts', content: 'changed' }]), run.snapshotId],
       );
-      await expect(
-        store.run({ ...run, configuration }, async (s) => completed(s)),
-      ).rejects.toMatchObject({ reason: 'conflict' });
+      await expectGuardFailure(() => store.run({ ...run, configuration }, operation), 'conflict');
+      expect(operation).toHaveBeenCalledTimes(1);
+      expect(await persistedRun(run.runId)).toEqual(committed);
     });
 
     it('preserves identity metadata while excluding a removed file from the scanner projection', async () => {
@@ -176,10 +243,12 @@ describe.skipIf(!enabled)(
       async (files) => {
         const run = await fixture.seed(files);
         const operation = vi.fn(async (s: ReviewExecutionSnapshot) => completed(s));
-        await expect(store.run({ ...run, configuration }, operation)).rejects.toMatchObject({
-          reason: 'invalid_input',
-        });
+        await expectGuardFailure(
+          () => store.run({ ...run, configuration }, operation),
+          'invalid_input',
+        );
         expect(operation).not.toHaveBeenCalled();
+        await expectUnstarted(run.runId);
       },
     );
 
@@ -194,9 +263,13 @@ describe.skipIf(!enabled)(
         { ...run, expectedRepository: 'wrong/repository' },
         { ...run, expectedPullRequestNumber: 2 },
       ]) {
-        await expect(store.run({ ...request, configuration }, operation)).rejects.toMatchObject({
-          reason: 'missing_run',
-        });
+        await expectGuardFailure(
+          () => store.run({ ...request, configuration }, operation),
+          'missing_run',
+        );
+        expect(operation).not.toHaveBeenCalled();
+        await expectUnstarted(run.runId);
+        await expectUnstarted(other.runId);
       }
       expect(operation).not.toHaveBeenCalled();
     });
@@ -241,19 +314,31 @@ describe.skipIf(!enabled)(
 
     it('rolls back run state and evidence together when the callback or receipt write fails', async () => {
       const first = await fixture.seed();
-      await expect(
-        store.run({ ...first, configuration }, async () => {
-          throw new Error('synthetic callback failure');
-        }),
-      ).rejects.toThrow();
+      const failedOperation = vi.fn(async (): Promise<ReviewExecutionOutcome> => {
+        throw new Error('synthetic callback failure');
+      });
+      await expect(store.run({ ...first, configuration }, failedOperation)).rejects.toMatchObject({
+        name: 'TenantDatabaseError',
+        reason: 'unavailable',
+        message: 'Tenant database unavailable',
+      });
+      expect(failedOperation).toHaveBeenCalledTimes(1);
       const second = await fixture.seed();
       await fixture.postgres.admin.query(
         `REVOKE INSERT ON ${fixture.table('review_execution_evidence')} FROM mock_execution_service`,
       );
+      const rejectedWriteOperation = vi.fn(async (snapshot: ReviewExecutionSnapshot) =>
+        completed(snapshot),
+      );
       try {
         await expect(
-          store.run({ ...second, configuration }, async (s) => completed(s)),
-        ).rejects.toThrow();
+          store.run({ ...second, configuration }, rejectedWriteOperation),
+        ).rejects.toMatchObject({
+          name: 'TenantDatabaseError',
+          reason: 'unavailable',
+          message: 'Tenant database unavailable',
+        });
+        expect(rejectedWriteOperation).toHaveBeenCalledTimes(1);
       } finally {
         await fixture.postgres.admin.query(
           `GRANT INSERT ON ${fixture.table('review_execution_evidence')} TO mock_execution_service`,
@@ -274,12 +359,18 @@ describe.skipIf(!enabled)(
     it('rolls back when cancellation arrives before persistence, without reporting completion', async () => {
       const run = await fixture.seed();
       const controller = new AbortController();
+      const operation = vi.fn(async (snapshot: ReviewExecutionSnapshot) => {
+        controller.abort();
+        return completed(snapshot);
+      });
       await expect(
-        store.run({ ...run, configuration, signal: controller.signal }, async (s) => {
-          controller.abort();
-          return completed(s);
-        }),
-      ).rejects.toThrow();
+        store.run({ ...run, configuration, signal: controller.signal }, operation),
+      ).rejects.toMatchObject({
+        name: 'TenantDatabaseError',
+        reason: 'unavailable',
+        message: 'Tenant database unavailable',
+      });
+      expect(operation).toHaveBeenCalledTimes(1);
       const result = await fixture.postgres.admin.query(
         `SELECT status,decision FROM ${fixture.table('review_runs')} WHERE id=$1`,
         [run.runId],
@@ -289,15 +380,19 @@ describe.skipIf(!enabled)(
 
     it('rejects any failed execution masquerading as a passing outcome', async () => {
       const run = await fixture.seed();
-      await expect(
-        store.run({ ...run, configuration }, async () => ({
-          status: 'failed',
-          decision: 'non_blocking',
-          result: null,
-          publication: null,
-          reason: 'execution_failed',
-        })),
-      ).rejects.toMatchObject({ reason: 'invalid_outcome' });
+      const operation = vi.fn(async (): Promise<ReviewExecutionOutcome> => ({
+        status: 'failed',
+        decision: 'non_blocking',
+        result: null,
+        publication: null,
+        reason: 'execution_failed',
+      }));
+      await expectGuardFailure(
+        () => store.run({ ...run, configuration }, operation),
+        'invalid_outcome',
+      );
+      expect(operation).toHaveBeenCalledTimes(1);
+      await expectUnstarted(run.runId);
     });
 
     it('keeps receipt updates/deletes immutable and tenant reads isolated', async () => {
