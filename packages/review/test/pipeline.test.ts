@@ -18,7 +18,7 @@ import {
   type MockGatewayResponse,
   type ReviewInput,
 } from '../src/index.js';
-import { MAX_PUBLISHED_TEXT_LIMIT } from '@ctr/core';
+import { MAX_PUBLISHED_TEXT_LIMIT, deriveWorkflowState } from '@ctr/core';
 import { reportCliError, runCli } from '../src/cli.js';
 
 const headSha = 'a'.repeat(40);
@@ -1458,6 +1458,47 @@ describe('publisher dry run', () => {
     expect(mandatoryClosedPayload.effectiveFailureMode).toBe('fail_closed');
     expect(mandatoryClosedPayload.reviewEventPolicy).toBe('comment_only');
   }, 15_000);
+
+  it('keeps an unexplained non-approved decision red under fail_open', async () => {
+    // The core guard forces `incomplete` when the decision reports a non-approved
+    // outcome with no specific signal. That state has no specialist or tool to explain
+    // it, so the publisher must treat it as mandatory-affected and never fail open.
+    const base = await runMockReview(
+      input({
+        files: [{ path: 'src/index.ts', content: 'export const answer = 42;\n' }],
+        failureMode: 'fail_open',
+      }),
+    );
+    expect(['approved', 'approved_with_notes']).toContain(base.workflowState.state);
+    const inconsistentDecision = { ...base.decision, outcome: 'blocking' as const, blocking: true };
+    const workflowState = deriveWorkflowState({
+      decision: {
+        outcome: 'blocking',
+        blocking: true,
+        reasons: base.decision.reasons,
+        findingEvaluations: base.decision.evaluations,
+        mandatoryTools: base.decision.mandatoryTools,
+        voteSummary: base.decision.voteSummary,
+        voteSummaries: base.decision.voteSummaries,
+      },
+      specialists: [],
+      requiredSpecialists: [],
+      humanReviewRequested: false,
+    });
+    expect(workflowState.state).toBe('incomplete');
+
+    const payload = renderDryRunPayload({
+      ...base,
+      decision: inconsistentDecision,
+      workflowState,
+    });
+    expect(payload.failureMode).toBe('fail_open');
+    expect(payload.effectiveFailureMode).toBe('fail_closed');
+    expect(payload.check.conclusion).toBe('action_required');
+    expect(payload.summary.blocking).toBe(true);
+    expect(payload.check.output.summary).not.toContain('check passed under fail-open');
+    expect(payload.check.output.summary).toContain('fail-open not applied');
+  });
 
   it('passes optional missing work under fail_open without changing the effective mode', async () => {
     const result = await runMockReview(

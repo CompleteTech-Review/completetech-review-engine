@@ -314,10 +314,22 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
   const budgeted = applyNoiseBudget(result);
   const body = renderReviewBody(result, budgeted);
   assertReviewBodyWithinLimit(body);
-  const mandatoryAgentAffected =
+  const requiredWorkAffected =
     result.workflowState.specialistResults.some(
       (specialist) => specialist.required && specialist.status !== 'completed',
     ) || result.decision.mandatoryTools.some((tool) => tool.required && tool.status !== 'passed');
+  // The core workflow guard forces `incomplete` when the decision reports a non-approved
+  // outcome that no specialist or tool explains. Nothing then identifies the work as
+  // optional, so it is treated as mandatory and cannot fail open.
+  const anyWorkNotCompleted =
+    result.workflowState.specialistResults.some(
+      (specialist) => specialist.status !== 'completed',
+    ) || result.decision.mandatoryTools.some((tool) => tool.status !== 'passed');
+  const unexplainedNonApproved =
+    result.workflowState.state === 'incomplete' &&
+    !anyWorkNotCompleted &&
+    (result.decision.blocking || result.decision.outcome !== 'non_blocking');
+  const mandatoryAgentAffected = requiredWorkAffected || unexplainedNonApproved;
   const blockingFindingPresent = result.decision.evaluations.some(
     (evaluation) => evaluation.blocking,
   );
