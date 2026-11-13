@@ -6,3 +6,7 @@ Redact complete stateless GitHub installation tokens from published text, includ
 app-qualified JWT bodies and allowed token punctuation.
 Preserve complete redaction through mixed Markdown representations and clipped
 input/parser prefixes.
+
+Use the publication parser's canonical text and syntax provenance for matching,
+preserving literal code and unresolved image evidence while redacting credentials
+joined by removed markup. Keep long-body compaction reference labels distinct.

@@ -290,302 +290,237 @@ interface RedactionSpan {
   readonly end: number;
 }
 
-/**
- * A link's destination/title or reference label is not visible credential text.
- * Scan each suffix once, including escaped/nested parentheses and quoted titles.
- * Delimiters owned by HTML or code are not live link syntax.
- * An unfinished suffix consumes the remaining bounded input conservatively.
- */
-function installationLinkSuffixes(
-  input: string,
-  literal: readonly RedactionSpan[],
-): RedactionSpan[] {
-  const spans: RedactionSpan[] = [];
-  let literalIndex = 0;
-  for (let index = 0; index < input.length; index++) {
-    while (literalIndex < literal.length && literal[literalIndex]!.end <= index) literalIndex++;
-    if (literalIndex < literal.length && literal[literalIndex]!.start <= index) {
-      index = literal[literalIndex]!.end - 1;
-      continue;
-    }
-    if (input[index] === '\\') {
-      index++;
-      continue;
-    }
-    if (input[index] !== ']') continue;
-    let start = index + 1;
-    while (start < input.length && /[ \t\n]/.test(input[start]!)) start++;
-    const opener = input[start];
-    if (opener !== '(' && opener !== '[') continue;
-    const closer = opener === '(' ? ')' : ']';
-    let depth = 1;
-    let quote = '';
-    let angleDestination = false;
-    let destinationStart = start + 1;
-    while (/[ \t\n]/.test(input[destinationStart] ?? '')) destinationStart++;
-    let end = start + 1;
-    for (; end < input.length; end++) {
-      const character = input[end];
-      if (character === '\\') {
-        end++;
-      } else if (angleDestination) {
-        if (character === '>') angleDestination = false;
-      } else if (opener === '(' && end === destinationStart && character === '<') {
-        angleDestination = true;
-      } else if (quote) {
-        if (character === quote) quote = '';
-      } else if (
-        opener === '(' &&
-        (character === '"' || character === "'") &&
-        /[ \t\n]/.test(input[end - 1]!)
-      ) {
-        quote = character;
-      } else if (character === opener) {
-        depth++;
-      } else if (character === closer && --depth === 0) {
-        end++;
-        break;
-      }
-    }
-    spans.push({ start: index, end: Math.min(end, input.length) });
-    index = end - 1;
-  }
-  return spans;
+/** Canonical publication bytes and syntax the actual parser removes from visible text. */
+interface PublicationText {
+  readonly text: string;
+  readonly hidden: readonly boolean[];
+  readonly literal: readonly boolean[];
 }
 
-/** Find exact-run code delimiters once, so label brackets inside code stay literal. */
-function installationCodeSpans(input: string, html: readonly RedactionSpan[]): RedactionSpan[] {
-  const runs = new Map<number, number[]>();
-  for (const match of input.matchAll(/`+/g)) {
-    const positions = runs.get(match[0].length) ?? [];
-    positions.push(match.index);
-    runs.set(match[0].length, positions);
-  }
-  const nextRun = new Map<number, number>();
-  const spans: RedactionSpan[] = [];
-  let htmlIndex = 0;
-  for (let index = 0; index < input.length; index++) {
-    while (htmlIndex < html.length && html[htmlIndex]!.end <= index) htmlIndex++;
-    if (htmlIndex < html.length && html[htmlIndex]!.start <= index) {
-      index = html[htmlIndex]!.end - 1;
-      continue;
-    }
-    if (input[index] === '\\') {
-      index++;
-      continue;
-    }
-    if (input[index] !== '`') continue;
-    let end = index + 1;
-    while (input[end] === '`') end++;
-    const length = end - index;
-    const positions = runs.get(length)!;
-    let next = nextRun.get(length) ?? 0;
-    while (next < positions.length && positions[next]! <= index) next++;
-    nextRun.set(length, next);
-    if (next < positions.length) {
-      const close = positions[next]! + length;
-      spans.push({ start: index, end: close });
-      index = close - 1;
-    } else index = end - 1;
-  }
-  return spans;
+function publicationText(text: string, hidden = false, literal = false): PublicationText {
+  return {
+    text,
+    hidden: Array<boolean>(text.length).fill(hidden),
+    literal: Array<boolean>(text.length).fill(literal),
+  };
 }
 
-/** Additional immutable view for publication's whole-image removal. */
-function installationImageSpans(
-  input: string,
-  literal: readonly RedactionSpan[],
-  suffixes: readonly RedactionSpan[],
-): RedactionSpan[] {
-  const suffixEnds = new Map(suffixes.map((span) => [span.start, span.end]));
-  const opens: { start: number; image: boolean }[] = [];
-  const images: RedactionSpan[] = [];
-  let literalIndex = 0;
-  for (let index = 0; index < input.length; index++) {
-    while (literalIndex < literal.length && literal[literalIndex]!.end <= index) literalIndex++;
-    if (literalIndex < literal.length && literal[literalIndex]!.start <= index) {
-      index = literal[literalIndex]!.end - 1;
-      continue;
-    }
-    if (input[index] === '\\') {
-      index++;
-      continue;
-    }
-    if (input[index] === '[') {
-      const image = index > 0 && input[index - 1] === '!';
-      opens.push({ start: image ? index - 1 : index, image });
-    } else if (input[index] === ']') {
-      const open = opens.pop();
-      if (open?.image) images.push({ start: open.start, end: suffixEnds.get(index) ?? index + 1 });
-    }
-  }
-  return images;
+function publicationSlice(
+  value: PublicationText,
+  start: number,
+  end = value.text.length,
+): PublicationText {
+  return {
+    text: value.text.slice(start, end),
+    hidden: value.hidden.slice(start, end),
+    literal: value.literal.slice(start, end),
+  };
 }
 
-/**
- * Find installation tokens without mutating the input. A literal view protects
- * code/HTML attributes that publication preserves; a flattened view joins visible
- * text across formatting, HTML and link destinations. A third view drops images
- * as a unit, matching publication rather than treating their alt text as prose.
- * All views refer to the
- * same original source: an early partial match must never destroy the anchor
- * needed by a later, more complete match.
- *
- * Decoding is limited to Markdown representation, never JWT claims/authenticity.
- */
-function installationTokenSpans(
-  input: string,
-  includeFragments: boolean,
-  flattenMarkup: boolean,
-  removeImages = false,
-): RedactionSpan[] {
-  const units: {
-    originalStart: number;
-    originalEnd: number;
-    decodedStart: number;
-    decodedEnd: number;
-  }[] = [];
-  const chunks: string[] = [];
-  const hidden: RedactionSpan[] = [];
-  if (flattenMarkup) {
-    removeBlockHtml(input, (start, end) => hidden.push({ start, end }));
-    const html = [...hidden];
-    const code = installationCodeSpans(input, html);
-    const literal = [...html, ...code].sort((left, right) => left.start - right.start);
-    const suffixes = installationLinkSuffixes(input, literal);
-    hidden.push(...suffixes);
-    if (removeImages) hidden.push(...installationImageSpans(input, literal, suffixes));
-    // Publication also supports this bounded LaTeX-style link normalization.
-    // Project its retained label before any prefix match can destroy an anchor.
-    for (const match of input.matchAll(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi)) {
-      const labelStart = match.index + match[0].length - match[1]!.length - 1;
-      hidden.push(
-        { start: match.index, end: labelStart },
-        { start: match.index + match[0].length - 1, end: match.index + match[0].length },
-      );
-    }
-    hidden.sort((left, right) => left.start - right.start || right.end - left.end);
-    // Overlapping syntax projections must retain the longest hidden tail.
-    // Otherwise a link suffix starting inside an HTML span could be skipped
-    // after the shorter HTML transformation advances the source cursor.
-    let length = 0;
-    for (const span of hidden) {
-      const previous = hidden[length - 1];
-      if (previous && span.start <= previous.end)
-        hidden[length - 1] = { start: previous.start, end: Math.max(previous.end, span.end) };
-      else hidden[length++] = span;
-    }
-    hidden.length = length;
-  }
-  let hiddenIndex = 0;
+function publicationJoin(values: readonly PublicationText[]): PublicationText {
+  return {
+    text: values.map((value) => value.text).join(''),
+    hidden: values.flatMap((value) => [...value.hidden]),
+    literal: values.flatMap((value) => [...value.literal]),
+  };
+}
+
+function publicationEdits(
+  input: PublicationText,
+  edits: readonly {
+    readonly start: number;
+    readonly end: number;
+    readonly value: PublicationText;
+  }[],
+): PublicationText {
+  const output: PublicationText[] = [];
   let cursor = 0;
-  let decodedLength = 0;
-  const appendUnit = (start: number, end: number, decoded: string): void => {
-    if (start < cursor) return;
-    const plain = input.slice(cursor, start);
-    chunks.push(plain);
-    decodedLength += plain.length;
-    units.push({
-      originalStart: start,
-      originalEnd: end,
-      decodedStart: decodedLength,
-      decodedEnd: decodedLength + decoded.length,
-    });
-    chunks.push(decoded);
-    decodedLength += decoded.length;
-    cursor = end;
-  };
-  const representation = flattenMarkup
-    ? /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};| ?\[link removed\]|\[(?:(?:html|image) removed|content omitted|REDACTED)\]|!\[|[[\]*`~]/gi
-    : /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};/gi;
-  for (const match of input.matchAll(representation)) {
-    while (hiddenIndex < hidden.length && hidden[hiddenIndex]!.start <= match.index) {
-      const span = hidden[hiddenIndex++]!;
-      appendUnit(span.start, span.end, '');
-    }
-    const formatting =
-      flattenMarkup &&
-      (/^[[\]*`~]$/.test(match[0]) || match[0] === '![' || match[0].trimStart().startsWith('['));
-    const decoded = formatting ? '' : stripControlCharacters(markdown.utils.unescapeAll(match[0]));
-    appendUnit(match.index, match.index + match[0].length, decoded);
+  for (const edit of edits) {
+    if (edit.start < cursor) continue;
+    output.push(publicationSlice(input, cursor, edit.start), edit.value);
+    cursor = edit.end;
   }
-  while (hiddenIndex < hidden.length) {
-    const span = hidden[hiddenIndex++]!;
-    appendUnit(span.start, span.end, '');
-  }
-  chunks.push(input.slice(cursor));
-  const view = chunks.join('');
-  let unitIndex = 0;
-  let offset = 0;
-  const originalIndex = (index: number, end: boolean): number => {
-    while (unitIndex < units.length && units[unitIndex]!.decodedEnd <= index) {
-      const unit = units[unitIndex++]!;
-      offset = unit.originalEnd - unit.decodedEnd;
-    }
-    const unit = units[unitIndex];
-    if (unit && index > unit.decodedStart && index < unit.decodedEnd) {
-      return end ? unit.originalEnd : unit.originalStart;
-    }
-    return index + offset;
-  };
-  // Clipped input/parser text can retain fewer than 20 token characters.
-  const pattern = includeFragments ? /ghs_[A-Za-z0-9._-]*/g : /ghs_[A-Za-z0-9._-]{20,}/g;
-  const spans: RedactionSpan[] = [];
-  for (const match of view.matchAll(pattern)) {
-    spans.push({
-      start: originalIndex(match.index, false),
-      end: originalIndex(match.index + match[0].length, true),
-    });
-  }
-  return spans;
+  output.push(publicationSlice(input, cursor));
+  return publicationJoin(output);
 }
 
-function redactInstallationTokens(input: string, includeFragments: boolean): string {
-  if (!/ghs|[&\\*`~<[]/.test(input)) return input;
-  const spans = [
-    ...installationTokenSpans(input, includeFragments, false),
-    ...installationTokenSpans(input, includeFragments, true),
-    ...installationTokenSpans(input, includeFragments, true, true),
-  ].sort((left, right) => left.start - right.start || right.end - left.end);
+function publicationReplace(
+  input: PublicationText,
+  pattern: RegExp,
+  replacement: (match: RegExpExecArray) => PublicationText,
+): PublicationText {
+  return publicationEdits(
+    input,
+    [...input.text.matchAll(pattern)].map((match) => ({
+      start: match.index,
+      end: match.index + match[0].length,
+      value: replacement(match),
+    })),
+  );
+}
+
+/** Decode representation only; this does not guess ownership of HTML, images or links. */
+function installationView(
+  input: PublicationText,
+  omitHidden: boolean,
+  omitRepresentation = false,
+): {
+  readonly text: string;
+  readonly starts: readonly number[];
+  readonly ends: readonly number[];
+} {
+  const visible: string[] = [];
+  const original: number[] = [];
+  for (let index = 0; index < input.text.length; index++) {
+    // A conservative representation view also detects visibly spelled-out
+    // emphasis/code delimiters; it never assigns ownership to HTML or links.
+    if (omitRepresentation && /[*`~]/.test(input.text[index]!)) continue;
+    if (!omitHidden || !input.hidden[index]) {
+      visible.push(input.text[index]!);
+      original.push(index);
+    }
+  }
+  const text = visible.join('');
+  const chunks: string[] = [];
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let cursor = 0;
+  const append = (start: number, end: number, decoded: string): void => {
+    chunks.push(decoded);
+    for (let index = 0; index < decoded.length; index++) {
+      starts.push(original[start]!);
+      ends.push(original[end - 1]! + 1);
+    }
+  };
+  for (const match of text.matchAll(
+    /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};/gi,
+  )) {
+    for (; cursor < match.index; cursor++) append(cursor, cursor + 1, text[cursor]!);
+    append(
+      match.index,
+      match.index + match[0].length,
+      stripControlCharacters(markdown.utils.unescapeAll(match[0])),
+    );
+    cursor = match.index + match[0].length;
+  }
+  for (; cursor < text.length; cursor++) append(cursor, cursor + 1, text[cursor]!);
+  return { text: chunks.join(''), starts, ends };
+}
+
+/**
+ * Compact credential bodies without destroying their prefix or Markdown syntax.
+ * Each replacement is a distinct single alphanumeric absent from the original
+ * input. This preserves word flanking and reference-label equality. If no safe
+ * character remains, the normal parser bound applies rather than inventing one.
+ */
+function compactInstallationRuns(input: string): {
+  readonly text: string;
+  readonly atoms: readonly string[];
+} {
+  const view = installationView(publicationText(input), false);
+  const reserved = (
+    input +
+    view.text +
+    '[REDACTED][html removed][image removed][link removed][content omitted]'
+  )
+    .toLowerCase()
+    .toUpperCase();
+  // Publication can synthesize list numbers, but never fresh ASCII letters other
+  // than its fixed marker words. Reserve those words and use letters only.
+  const available = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(
+    (character) => !reserved.includes(character),
+  );
+  const atoms = new Map<string, string>();
+  const edits: { start: number; end: number; value: PublicationText }[] = [];
+  for (const candidate of view.text.matchAll(/ghs_[A-Za-z0-9._-]{20,}/gi)) {
+    const bodyStart = candidate.index + 4;
+    const body = candidate[0].slice(4);
+    for (const run of body.matchAll(/[A-Za-z0-9]+/g)) {
+      const key = run[0].toUpperCase();
+      let atom = atoms.get(key);
+      if (atom === undefined) {
+        atom = available.shift();
+        if (atom === undefined) continue;
+        atoms.set(key, atom);
+      }
+      const start = bodyStart + run.index;
+      edits.push({
+        start: view.starts[start]!,
+        end: view.ends[start + run[0].length - 1]!,
+        value: publicationText(atom),
+      });
+    }
+  }
+  return { text: publicationEdits(publicationText(input), edits).text, atoms: [...atoms.values()] };
+}
+
+/** Match all immutable canonical views before replacing any credential prefix. */
+function redactInstallationTokens(
+  input: PublicationText,
+  includeFragments: boolean,
+  compactedAtoms: readonly string[],
+): string {
+  const spans: RedactionSpan[] = [];
+  for (const [omitHidden, omitRepresentation] of [
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ] as const) {
+    const view = installationView(input, omitHidden, omitRepresentation);
+    const pattern = /ghs_[A-Za-z0-9._-]*/gi;
+    for (const match of view.text.matchAll(pattern)) {
+      const body = match[0].slice(4);
+      const compacted = compactedAtoms.some((atom) => body.toUpperCase().includes(atom));
+      if (body.length < 20 && !includeFragments && !compacted) continue;
+      spans.push({
+        start: view.starts[match.index]!,
+        end: view.ends[match.index + match[0].length - 1]!,
+      });
+    }
+  }
+  spans.sort((left, right) => left.start - right.start || right.end - left.end);
   const merged: { start: number; end: number }[] = [];
   for (const span of spans) {
     const previous = merged.at(-1);
     if (previous && span.start <= previous.end) previous.end = Math.max(previous.end, span.end);
     else merged.push({ ...span });
   }
-  const output: string[] = [];
-  let cursor = 0;
-  for (const span of merged) {
-    output.push(input.slice(cursor, span.start), REDACTED);
-    cursor = span.end;
-  }
-  return cursor === 0 ? input : output.join('') + input.slice(cursor);
+  return publicationEdits(
+    input,
+    merged.map((span) => ({ ...span, value: publicationText(REDACTED) })),
+  ).text;
 }
 
-function redactCredentials(input: string, includeFragments = false): string {
-  let text = redactInstallationTokens(input, includeFragments);
+function redactCredentials(input: string): string {
+  let text = input;
   for (const [pattern, replacement] of PRE_PATTERNS) text = text.replace(pattern, replacement);
   text = redactCompositeValues(text);
   const quoted = redactQuotedKeyAssignments(text);
   return quoted.restore(quoted.text.replace(ASSIGNMENT_PATTERN[0], ASSIGNMENT_PATTERN[1]));
 }
 
-// Parse only bounded, already-redacted text. Never render parser output as HTML.
+// Parse bounded input locally. Never render parser output as HTML.
 const markdown = new MarkdownIt({ html: true, linkify: false, typographer: false, maxNesting: 20 });
+// Retain the parser's escape/entity provenance before its normal text coalescing.
+// Decoded punctuation must not acquire fresh image or reference ownership.
+markdown.core.ruler.disable('text_join');
 
-// HTML block input is already bounded. Scan once, respecting quotes inside tags.
-function removeBlockHtml(input: string, onRemoved?: (start: number, end: number) => void): string {
-  let result = '';
+// Used only for parser-confirmed HTML blocks, never for literal code contents.
+function removeBlockHtml(input: string): PublicationText {
+  const output: PublicationText[] = [];
   let cursor = 0;
   while (cursor < input.length) {
     const start = input.indexOf('<', cursor);
-    if (start < 0) return result + input.slice(cursor);
-    result += input.slice(cursor, start);
+    if (start < 0) {
+      output.push(publicationText(input.slice(cursor)));
+      return publicationJoin(output);
+    }
+    output.push(publicationText(input.slice(cursor, start)));
     if (input.startsWith('<!--', start)) {
       const end = input.indexOf('-->', start + 2);
-      result += '[html removed]';
+      output.push(publicationText('[html removed]', true));
       cursor = end < 0 ? input.length : end + 3;
-      onRemoved?.(start, cursor);
       continue;
     }
     const terminator = input.startsWith('<![CDATA[', start)
@@ -597,13 +532,12 @@ function removeBlockHtml(input: string, onRemoved?: (start: number, end: number)
           : '';
     if (terminator) {
       const end = input.indexOf(terminator, start + 2);
-      result += '[html removed]';
+      output.push(publicationText('[html removed]', true));
       cursor = end < 0 ? input.length : end + terminator.length;
-      onRemoved?.(start, cursor);
       continue;
     }
     if (!/^<\/?[A-Za-z]/.test(input.slice(start, start + 3))) {
-      result += '<';
+      output.push(publicationText('<'));
       cursor = start + 1;
       continue;
     }
@@ -623,23 +557,25 @@ function removeBlockHtml(input: string, onRemoved?: (start: number, end: number)
       if (!/\s/.test(c)) previous = c;
     }
     if (end === input.length) {
-      result += '[html removed]';
+      output.push(publicationText('[html removed]', true));
       cursor = quotedDelimiter < 0 ? input.length : quotedDelimiter + 1;
-      onRemoved?.(start, cursor);
       continue;
     }
-    result += '[html removed]';
+    output.push(publicationText('[html removed]', true));
     cursor = end + 1;
-    onRemoved?.(start, cursor);
   }
-  return result;
+  return publicationJoin(output);
 }
 
 // Inspect prose without formatting delimiters, but keep their original positions
 // so removal can span emphasis while unrelated text retains its formatting.
-function removeInlineUnfinished(plain: string, raw: string, positions: number[]): string {
+function removeInlineUnfinished(
+  plain: string,
+  raw: PublicationText,
+  positions: number[],
+): PublicationText {
   const opener = /<(?:[a-z][\w:-]*|\?[a-z][\w:-]*|![a-z][\w:-]*|!\[CDATA\[)/gi;
-  let output = '';
+  const output: PublicationText[] = [];
   let consumed = 0;
   let match: RegExpExecArray | null;
   while ((match = opener.exec(plain))) {
@@ -674,22 +610,23 @@ function removeInlineUnfinished(plain: string, raw: string, positions: number[])
     }
     if (!recognized) continue;
     const rawStart = positions[start]!;
-    const rawEnd = end < plain.length ? positions[end]! : raw.length;
-    output += raw.slice(consumed, rawStart) + '[html removed]';
+    const rawEnd = end < plain.length ? positions[end]! : raw.text.length;
+    output.push(publicationSlice(raw, consumed, rawStart), publicationText('[html removed]', true));
     consumed = rawEnd;
     opener.lastIndex = end;
   }
-  return output + raw.slice(consumed);
+  output.push(publicationSlice(raw, consumed));
+  return publicationJoin(output);
 }
 
 // Plain text bypasses the parser, preserving long Unicode while bounding parser work.
 // Complex oversized markup is explicitly omitted rather than parsed without a bound.
-function removeMarkup(input: string): string {
-  if (!/[<[\]`*_!#~>\\&]/.test(input)) return input;
+function removeMarkup(input: string): PublicationText {
+  if (!/[<[\]`*_!#~>\\&]/.test(input)) return publicationText(input);
   const oversized = input.length > 4096;
   const bounded = oversized ? sliceCodeUnits(input, 4096) : input;
   const tokens = markdown.parse(bounded, {});
-  const output: string[] = [];
+  const output: PublicationText[] = [];
   // markdown-it silently drops blocks beyond maxNesting; signal that loss.
   if (
     tokens.some(
@@ -697,7 +634,7 @@ function removeMarkup(input: string): string {
         (token.type === 'blockquote_open' || token.type === 'list_item_open') && token.level >= 19,
     )
   ) {
-    output.push('[content omitted]\n');
+    output.push(publicationText('[content omitted]', true), publicationText('\n'));
   }
   const lists: Array<number | null> = [];
   for (const block of tokens) {
@@ -708,64 +645,150 @@ function removeMarkup(input: string): string {
         const token = block.children[i]!;
         if (token.type === 'link_open') continue;
         if (token.type === 'link_close') {
-          output.push(' [link removed]');
+          output.push(publicationText(' [link removed]', true));
           continue;
         }
-        if (token.type === 'image') output.push('[image removed]');
+        if (token.type === 'image') output.push(publicationText('[image removed]', true));
         else if (token.type === 'html_inline') {
           if (
             /^<(?:void|string|number|boolean|unknown|never|any)>$/.test(token.content) &&
-            /\bPromise$/.test(output.at(-1) ?? '')
+            /\bPromise$/.test(output.at(-1)?.text ?? '')
           )
-            output.push(token.content);
-          else output.push('[html removed]');
-        } else if (token.type === 'text') {
-          let prose = '';
+            output.push(publicationText(token.content));
+          else output.push(publicationText('[html removed]', true));
+        } else if (token.type === 'text' || token.type === 'text_special') {
+          const proseParts: PublicationText[] = [];
+          let proseLength = 0;
           let plain = '';
           const positions: number[] = [];
-          const appendText = (value: string): void => {
-            for (let j = 0; j < value.length; j++) positions.push(prose.length + j);
-            prose += value;
+          const appendText = (value: string, literal = false): void => {
+            for (let j = 0; j < value.length; j++) positions.push(proseLength + j);
+            proseParts.push(publicationText(value, false, literal));
+            proseLength += value.length;
             plain += value;
           };
-          appendText(token.content);
+          appendText(token.content, token.type === 'text_special');
           while (i + 1 < block.children.length) {
             const next = block.children[i + 1]!;
-            if (next.type === 'text') appendText(next.content);
-            else if (next.type === 'softbreak' || next.type === 'hardbreak') appendText('\n');
-            else if (/^(?:em|strong|s)_(?:open|close)$/.test(next.type)) prose += next.markup;
-            else break;
+            if (next.type === 'text' || next.type === 'text_special') {
+              appendText(next.content, next.type === 'text_special');
+            } else if (next.type === 'softbreak' || next.type === 'hardbreak') appendText('\n');
+            else if (/^(?:em|strong|s)_(?:open|close)$/.test(next.type)) {
+              proseParts.push(publicationText(next.markup, true));
+              proseLength += next.markup.length;
+            } else break;
             i++;
           }
-          prose = removeInlineUnfinished(plain, prose, positions);
+          const prose = removeInlineUnfinished(plain, publicationJoin(proseParts), positions);
           output.push(
-            prose.replace(
+            publicationReplace(
+              prose,
               /(!?)\[([^\]\n]*)\]\(\s*(?:[a-z][a-z0-9+.-]{0,63}:|\/\/)[^\n)]*(?:\)|$)/gi,
-              (_match, image: string, label: string) =>
-                image ? '[image removed]' : `${label} [link removed]`,
+              (match) => {
+                if (match[1]) return publicationText('[image removed]', true);
+                const start = match.index + 1;
+                return publicationJoin([
+                  publicationSlice(prose, start, start + match[2]!.length),
+                  publicationText(' [link removed]', true),
+                ]);
+              },
             ),
           );
-        } else if (token.type === 'code_inline') output.push(token.content);
-        else if (token.type === 'softbreak' || token.type === 'hardbreak') output.push('\n');
-        else if (token.markup) output.push(token.markup);
+        } else if (token.type === 'code_inline')
+          output.push(publicationText(token.content, false, true));
+        else if (token.type === 'softbreak' || token.type === 'hardbreak')
+          output.push(publicationText('\n'));
+        else if (token.markup) output.push(publicationText(token.markup, true));
       }
-      output.push('\n');
+      output.push(publicationText('\n'));
     } else if (block.type === 'fence' || block.type === 'code_block')
-      output.push(block.content, '\n');
+      output.push(publicationText(block.content, false, true), publicationText('\n'));
     else if (block.type === 'ordered_list_open') lists.push(Number(block.attrGet('start') ?? '1'));
     else if (block.type === 'bullet_list_open') lists.push(null);
     else if (block.type === 'ordered_list_close' || block.type === 'bullet_list_close') lists.pop();
     else if (block.type === 'list_item_open') {
       const index = lists.length - 1;
       const number = lists[index];
-      if (number === null || number === undefined) output.push('- ');
+      if (number === null || number === undefined) output.push(publicationText('- '));
       else {
-        output.push(`${number}. `);
+        output.push(publicationText(`${number}. `));
         lists[index] = number + 1;
       }
     }
   }
-  return output.join('').replace(/\n$/, '');
+  const result = publicationJoin(output);
+  return result.text.endsWith('\n') ? publicationSlice(result, 0, result.text.length - 1) : result;
+}
+
+/** Apply the publication cleanup once, preserving the provenance of generated markers. */
+function cleanPublication(input: PublicationText): PublicationText {
+  let value = publicationReplace(input, /\uE000CTRQK\d*\uE001/g, () => publicationText(''));
+  const controls: { start: number; end: number; value: PublicationText }[] = [];
+  let position = 0;
+  for (const character of value.text) {
+    if (!stripControlCharacters(character)) {
+      controls.push({
+        start: position,
+        end: position + character.length,
+        value: publicationText(''),
+      });
+    }
+    position += character.length;
+  }
+  value = publicationEdits(value, controls);
+  // Preserve the established conservative malformed-link cleanup: a URL-like
+  // reference declaration with extra prose is not a valid CommonMark definition,
+  // but must not let a credential suffix escape an explicit reference image.
+  // This rule applies only to parser-confirmed prose, never code or an unresolved
+  // shortcut without a corresponding URL declaration.
+  const references = new Set<string>();
+  const referenceInput = value;
+  const proseOwned = (start: number, end: number): boolean =>
+    !referenceInput.literal.slice(start, end).some(Boolean);
+  for (const match of value.text.matchAll(
+    /^ {0,3}\[([^\]\n]{1,999})\]:[ \t]+(?:[a-z][a-z0-9+.-]{0,63}:\/\/|www\.)[^\n]*/gim,
+  )) {
+    if (proseOwned(match.index, match.index + match[0].length)) {
+      references.add(match[1]!.trim().replace(/\s+/g, ' ').toLowerCase());
+    }
+  }
+  if (references.size) {
+    value = publicationReplace(value, /!\[([^\]\n]{0,999})\]\[([^\]\n]{1,999})\]/g, (match) => {
+      const key = match[2]!.trim().replace(/\s+/g, ' ').toLowerCase();
+      return proseOwned(match.index, match.index + match[0].length) && references.has(key)
+        ? publicationText('[image removed]', true)
+        : publicationSlice(referenceInput, match.index, match.index + match[0].length);
+    });
+  }
+  const hrefInput = value;
+  value = publicationReplace(value, /\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, (match) => {
+    const start = match.index + match[0].length - match[1]!.length - 1;
+    return publicationJoin([
+      publicationSlice(hrefInput, start, start + match[1]!.length),
+      publicationText(' [link removed]', true),
+    ]);
+  });
+  for (const pattern of [
+    /(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi,
+    /www\.[^\s<>]*/gi,
+    /(?:mailto:|xmpp:|ftp:|data:|javascript:)[^\s<>()]+/gi,
+  ]) {
+    value = publicationReplace(value, pattern, () => publicationText('[link removed]', true));
+  }
+  if (value.text.includes('@')) {
+    const emailInput = value;
+    value = publicationReplace(
+      value,
+      /[A-Z0-9._%+-]{1,256}@[_A-Z0-9.-]{1,253}\.[A-Z0-9_-]+/gi,
+      (match) => {
+        const domain = match[0].slice(match[0].lastIndexOf('@') + 1, match[0].lastIndexOf('.'));
+        return /[a-z_-]/i.test(domain)
+          ? publicationText('[link removed]', true)
+          : publicationSlice(emailInput, match.index, match.index + match[0].length);
+      },
+    );
+  }
+  return value;
 }
 
 /**
@@ -796,21 +819,26 @@ export function sanitizePublishedText(
   text = truncate(text, rawLimit);
   const inputWasTruncated = input.length > rawLimit * 2 || text !== beforeTruncate;
 
-  text = redactCredentials(text, inputWasTruncated);
-  // Markdown parsing decodes entities and escapes, which can reveal credential shapes.
-  const omitted = text.length > 4096 && /[<[\]`*_!#~>\\&]/.test(text);
-  text = removeMarkup(text);
-  text = text.replace(/\uE000CTRQK\d*\uE001/g, '');
-  text = redactCredentials(stripControlCharacters(text), inputWasTruncated || omitted);
-  text = text.replace(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, '$1 [link removed]');
-  text = text.replace(/(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi, '[link removed]');
-  text = text.replace(/www\.[^\s<>]*/gi, '[link removed]');
-  text = text.replace(/(?:mailto:|xmpp:|ftp:|data:|javascript:)[^\s<>()]+/gi, '[link removed]');
-  if (text.includes('@')) {
-    text = text.replace(/[A-Z0-9._%+-]{1,256}@[_A-Z0-9.-]{1,253}\.[A-Z0-9_-]+/gi, (value) => {
-      const domain = value.slice(value.lastIndexOf('@') + 1, value.lastIndexOf('.'));
-      return /[a-z_-]/i.test(domain) ? '[link removed]' : value;
-    });
+  let omitted = false;
+  // Without syntax, representation escapes, installation-prefix underscores or
+  // URL/email delimiters, canonicalization cannot reveal an installation token.
+  // Keep ordinary large scalar credential fields on their existing bounded path.
+  if (!/[<[\]`*_!#~>\\&:/@]/.test(text) && !/www\./i.test(text)) {
+    text = redactCredentials(text);
+  } else {
+    // Preserve the anchor and syntax until the actual publication parser decides
+    // ownership. Generic/Bearer redaction must not destroy a partial anchor first.
+    const compacted = compactInstallationRuns(text);
+    omitted = compacted.text.length > 4096 && /[<[\]`*_!#~>\\&]/.test(compacted.text);
+    const publication = cleanPublication(removeMarkup(compacted.text));
+    text = redactInstallationTokens(publication, inputWasTruncated || omitted, compacted.atoms);
+    // These letters were absent from input, its decoded representation and every
+    // generated marker. A compacted body must never become publishable merely
+    // because a parser transformation removed its original anchor.
+    if (compacted.atoms.length) {
+      text = text.replace(new RegExp(compacted.atoms.join('|'), 'gi'), REDACTED);
+    }
+    text = redactCredentials(text);
   }
   text = text.replace(
     /\b[0-9a-f]{7,40}\b/gi,

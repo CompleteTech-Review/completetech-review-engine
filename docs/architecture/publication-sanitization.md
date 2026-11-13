@@ -23,24 +23,30 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   describes both formats, and its
   [October 2026 rollout announcement](https://github.blog/changelog/2026-10-02-stateless-github-app-installation-tokens-rolled-out/)
   confirms the new default. This is text redaction, not installation-token validation.
-  Matching collects spans from literal decoded, label-preserving Markdown and
-  whole-image-removal views of the same bounded input, then merges the spans before
-  removing any source.
-  The literal view retains HTML attributes/comments inside code. The flattened view
-  joins token text across inline formatting, HTML, link destinations/titles and
-  reference labels. The image-removal view drops complete image syntax and alt text,
-  so an image inserted between token parts cannot expose the remaining credential.
-  Link suffix discovery treats HTML and code as literal regions, preventing syntax
-  inside a comment or quoted attribute from consuming unrelated following prose.
-  Thus a partial match cannot destroy the prefix needed by a complete match in
-  another view. Escapes and character references are decoded
-  only for matching; unrelated source bytes retain their original representation.
+  Matching uses the canonical publication text emitted by the existing bounded
+  Markdown parser and cleanup steps. Generated removal markers and actual formatting
+  delimiters carry provenance; literal code remains credential-visible text without
+  acquiring HTML, image or link ownership. Four immutable matching views combine
+  decoded escapes/entities with retaining or omitting generated markers and retaining
+  or omitting visible emphasis/code delimiters. Matching spans are merged before any
+  credential prefix is removed, so a partial match cannot hide a complete match in
+  another view. True whitespace and block breaks remain boundaries.
+  Long recognizable bodies can be compacted before parsing without changing their
+  prefix or punctuation: distinct case-normalized alphanumeric runs receive distinct
+  ASCII letters absent from the input, decoded input and generated marker vocabulary.
+  Equal runs retain equality for reference resolution. If no such letter is available,
+  that run keeps the ordinary parser bound. Trusted compaction evidence ensures a
+  shortened credential cannot be published as ordinary prose; it does not turn an
+  unrelated short `ghs_` mention into a credential.
+  A conservative malformed-reference cleanup also removes explicit reference images
+  with corresponding URL-like declarations containing extra prose. It applies only
+  to parser-confirmed prose, never literal code or unresolved shortcut images.
   If raw input or a parser prefix was clipped, recognizable `ghs_` fragments are
   conservatively redacted even below the ordinary 20-character detection floor;
-  this can also hide short token-like prose in already-truncated input. Forward
-  lexical scans and offset metadata remain bounded by the existing input cap.
-  Sorting and merging source spans takes O(n log n) time within that cap; it does
-  not increase the Markdown parser input/nesting limits.
+  this can also hide short token-like prose in already-truncated input. Canonical
+  offset metadata and matching remain bounded by the existing input cap. Sorting
+  and merging spans takes O(n log n) time within that cap; parser input and nesting
+  limits remain unchanged.
 - Redacts nested object and array values after a credential key as a unit, so
   `{"password": {"secret": "..."}}` and `{"password": ["..."]}` do not leave the inner
   value readable. Malformed suffix text between a quoted key and its delimiter is
@@ -65,8 +71,9 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   There is no link allowlist, and link and image contents are never fetched. Plain
   text bypasses parsing; for markup exceeding 4,096 UTF-16 units, a surrogate-safe
   prefix is parsed and an explicit omission marker is included within the output bound.
-  Credential redaction runs before and after parsing, with controls and internal markers
-  stripped again after entity decoding. Recursive containers that reach the parser nesting
+  Installation-token matching runs after canonical cleanup and before destructive
+  generic credential redaction. Controls and internal markers are stripped again
+  after entity decoding. Recursive containers that reach the parser nesting
   limit receive an omission marker; retained leaf content does not. A bounded, quote-aware
   scan removes multiline HTML block tags, comments, declarations, processing instructions
   and CDATA with markers. Unfinished tags recover only at a delimiter inside the still-open
