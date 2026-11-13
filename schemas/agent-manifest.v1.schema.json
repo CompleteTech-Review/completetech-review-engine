@@ -143,7 +143,14 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 2000,
-        "pattern": "\\S"
+        "allOf": [
+          {
+            "pattern": "\\S"
+          },
+          {
+            "pattern": "^(?!__proto__$)"
+          }
+        ]
       },
       "additionalProperties": {
         "type": "string",

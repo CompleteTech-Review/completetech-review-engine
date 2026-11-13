@@ -32,6 +32,14 @@ describe('replacement agent manifest contract v1', () => {
     expect(AgentManifestV1Schema.parse(input)).toEqual(input);
   });
 
+  it.each(['"high"', '"not-a-severity"', 'false'])(
+    'rejects a JSON-parsed reserved rule key with value %s before record parsing',
+    (value) => {
+      const severityMap: unknown = JSON.parse(`{"__proto__":${value},"security/no-eval":"high"}`);
+      expect(AgentManifestV1Schema.safeParse({ ...dedicated, severityMap }).success).toBe(false);
+    },
+  );
+
   it.each([
     { schemaVersion: 2 },
     { key: '../unsafe' },

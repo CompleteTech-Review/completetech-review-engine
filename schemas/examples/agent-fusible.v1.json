@@ -6,8 +6,8 @@
   "scope": "Illustrative fused review and interview manifest; referenced definitions are examples only.",
   "disciplines": ["documentation"],
   "applicability": {
-    "paths": ["**/*.ts", "**/*.tsx"],
-    "languages": ["typescript"],
+    "paths": ["**/*.md"],
+    "languages": ["markdown"],
     "changeSignals": []
   },
   "evidenceByTier": {
@@ -24,8 +24,8 @@
     "version": "1.0.0"
   },
   "severityMap": {
-    "credential-exposure": "high",
-    "unsafe-execution": "blocker"
+    "documentation/missing-context": "medium",
+    "documentation/broken-link": "low"
   },
   "budgetWeight": 1,
   "budget": {

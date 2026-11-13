@@ -25,6 +25,25 @@ const VersionedReferenceSchema = z.strictObject({
   version: ManifestVersionSchema,
 });
 const EvidenceToolsSchema = z.array(ManifestKeySchema).max(100);
+const SeverityMapSchema = z
+  .unknown()
+  .superRefine((input, context) => {
+    // Zod records discard this property before validating their key/value schemas.
+    // Inspect the raw map first so JSON input cannot lose a declaration silently.
+    if (typeof input === 'object' && input !== null && Object.hasOwn(input, '__proto__')) {
+      context.addIssue({
+        code: 'custom',
+        path: ['__proto__'],
+        message: 'The reserved rule key __proto__ is not permitted',
+      });
+    }
+  })
+  .pipe(
+    z.record(
+      ManifestTextSchema.regex(/^(?!__proto__$)/),
+      z.enum(['blocker', 'high', 'medium', 'low', 'info']),
+    ),
+  );
 
 /**
  * Replacement engineering contract v1; not a reconstruction of unavailable §6A.
@@ -50,7 +69,7 @@ export const AgentManifestV1Schema = z.strictObject({
   }),
   rubricRef: VersionedReferenceSchema,
   interviewRubricRef: VersionedReferenceSchema.nullable(),
-  severityMap: z.record(ManifestTextSchema, z.enum(['blocker', 'high', 'medium', 'low', 'info'])),
+  severityMap: SeverityMapSchema,
   budgetWeight: z.number().positive(),
   budget: z.strictObject({
     maxTurns: z.number().int().min(1).max(100),

@@ -53,6 +53,10 @@ levels or authorization. More restrictive organization/runtime limits take
 precedence. The schema cannot prove the honesty of a declaration, file existence,
 provider capability, tool isolation or live execution.
 
+Severity-map rule names may contain namespaces such as `security/no-eval`.
+The reserved `__proto__` property is rejected before record parsing so it cannot
+silently disappear. The published JSON Schema rejects the same reserved key.
+
 ## Contribution and regeneration
 
 Change the Zod definition in `packages/core/src/agent.ts`, regenerate the published
