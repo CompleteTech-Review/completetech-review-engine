@@ -241,6 +241,14 @@ jobs:
         env:
           CTR_FIXTURE_TESTS: '1'
 
+      - name: Build planner integration dependencies
+        run: pnpm --filter @ctr/planner... -r build
+
+      - name: Planner commands and owned database HTTP contract
+        run: pnpm --filter @ctr/planner exec vitest run test/planner-service.integration.test.ts --maxWorkers=1
+        env:
+          CTR_PLANNER_DATABASE_TESTS: '1'
+
       - name: Check committed migration catalog
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
 

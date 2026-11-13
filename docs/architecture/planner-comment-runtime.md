@@ -1,0 +1,102 @@
+# Planner comment runtime
+
+Refs #660, #662, #680 and #844; CTR-REQ-038/039/040/052. This is a bounded
+replacement engineering contract. The original Product Spec section 19A was not
+available. It does not establish generated-plan or independent-verifier acceptance.
+
+`@ctr/planner` exposes an actual operator command and a queue-callable processor.
+An operator imports an explicitly **unverified manual preview** for an existing
+tenant-owned repository and issue. A signed, queued planner-App `issue_comment`
+reference then triggers a fixed command parser. The processor reads the current
+comment and issue from GitHub and obtains the author's current repository
+permission. Only `admin`, `maintain` and `write` can authorize the exact preview
+version and SHA-256. Payload permission claims do not grant authority.
+
+The only supported mode is `plannerWrites:false`. `/approve-plan <version> <hash>`
+records `dry_run_authorized`, which authorizes a preview only. `/write <version>
+<hash>` produces a dry-run receipt. These states never authorize creating issues,
+labels, milestones, Projects, fields or views. Recognized answers return an
+explicit unavailable-regeneration reply. Malformed commands receive fixed help.
+The future write saga must consume a genuinely verified draft and separately
+approved write authority; neither is inferred from this preview.
+
+## Supported operator command
+
+Build the declared dependencies and command with `pnpm --filter @ctr/planner... build`.
+The compiled executable is `packages/planner/dist/cli.js` (`ctr-planner` after deployment).
+Its configuration is an absolute path to a regular, current-user-owned file with
+no group or other permission bits. The final path component cannot be a symlink.
+The database role must satisfy the checked tenant database profile; migration or
+schema-owner credentials are refused. No `DATABASE_URL` fallback is used.
+
+```json
+{
+  "tenantId": "11111111-1111-1111-1111-111111111111",
+  "databaseUrl": "postgresql://planner:SYNTHETIC_PASSWORD@127.0.0.1/ctr",
+  "databaseSchema": "public",
+  "plannerWrites": false
+}
+```
+
+The password above is a synthetic format example. Mount real configuration and
+the planner App key through the deployment's secret mechanism. The fixed-origin
+App client uses `CTR_PLANNER_APP_CLIENT_ID` and
+`CTR_PLANNER_APP_PRIVATE_KEY_PATH`; it verifies the actual App identity and mints a
+repository-scoped installation token. No command-line option overrides GitHub's
+origin or accepts an installation ID from a queue message.
+
+```bash
+ctr-planner --config /run/secrets/planner.json preview REPOSITORY_UUID 42 /absolute/preview.json
+ctr-planner --config /run/secrets/planner.json process OUTBOX_UUID
+```
+
+`preview` prints only an unverified-preview status, session ID, version and hash.
+`process` prints a bounded categorical result with receipt IDs, never source text,
+commands, App tokens or database credentials. It exits unsuccessfully for busy,
+unavailable or uncertain work. A receipt is ackable only after durable persistence
+and remote read-back. The command itself does not delete queue messages.
+
+## Persistence, retry and isolation
+
+Migration 0032 adds tenant-scoped sessions, immutable preview versions, attempts,
+dry-run authorization, delivery observations, ignored-delivery audit and fenced
+comment receipts. Existing app-qualified installation and repository bindings
+remain operator-owned. Each operation rechecks current binding and suspension;
+tenant or repository claims in the message body never select authority.
+
+The processor commits an irreversible send intent before the only comment POST.
+After a lost response or uncertain database confirmation, replay inventories the
+bounded issue comments and looks for the exact marker, App identity and body hash.
+It reads back an accepted created comment before confirming the receipt. Duplicate
+or conflicting app-owned markers fail closed. Human and other-App comments are
+never adopted or modified. An absent marker after an uncertain POST does not prove
+the remote request failed, so replay does not blindly post again.
+
+Per-instance concurrency and operation deadlines are bounded. Cancellation before
+confirmed persistence cannot report a successful receipt. Shutdown aborts and
+awaits owned operations. These controls do not claim GitHub enforces uniqueness of
+comment markers or that an unavailable remote outcome has been resolved.
+
+## Validation and remaining acceptance
+
+The required database CI job separately runs the actual owned PostgreSQL/loopback
+HTTP contract with `CTR_PLANNER_DATABASE_TESTS=1`; ordinary unit execution reports
+that service case skipped. `@ctr/planner#test` forwards and hashes this flag and
+`CTR_TEST_PG_BINDIR` under Turbo strict mode. A real child-process regression checks
+both propagation and cache-key changes. Prepared service cases are not evidence
+until that selected invocation executes successfully.
+
+Focused parser, private-file, processor and transport tests supplement real
+PostgreSQL/protocol integration; they do not substitute for it. Until the owned
+service tests, frozen repository gates, two fresh independent exact-head reviews
+and required CI run, this source is not merge acceptance. Prepared cases are not
+passing evidence.
+
+Live registered planner-App credentials, deployed tenant roles, interview and
+draft generation, checkbox edits, independent-verifier proof, actual object writes
+and complete shared-queue planner routing remain open. The review-only reference
+consumer explicitly refuses planner work until composed with this processor and
+validated as a whole. Keep parent planning and M4 issues open.
+
+Rollback disables the command/processor and retains immutable audit, preview and
+uncertain-send records. Never delete unresolved receipt history to force a retry.

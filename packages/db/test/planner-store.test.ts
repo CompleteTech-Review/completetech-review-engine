@@ -1,0 +1,424 @@
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createPlannerStore, type PlannerLeaseInput } from '../src/planner-store.js';
+import type { TenantDatabase } from '../src/tenant-database.js';
+import { startPlannerFixture } from './support/planner-fixture.js';
+
+const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
+
+describe('planner store input boundary', () => {
+  it('refuses malformed authority and operation identities without checkout', async () => {
+    const transaction = vi.fn();
+    const store = createPlannerStore({ transaction, close: vi.fn() } as TenantDatabase);
+    for (const operation of [
+      () =>
+        store.putPreview({
+          tenantId: 'bad',
+          repositoryId: randomUUID(),
+          issueNumber: 1,
+          documentJson: '{}',
+          contentHash: 'a'.repeat(64),
+        }),
+      () => store.getDraft({ tenantId: randomUUID(), repositoryId: 'bad', issueNumber: 1 }),
+      () => store.loadDelivery({ tenantId: randomUUID(), referenceId: 'bad' }),
+      () =>
+        store.claimReceipt({
+          tenantId: randomUUID(),
+          receiptId: randomUUID(),
+          owner: randomUUID(),
+          leaseMs: 0,
+        }),
+      () =>
+        store.beginSend({
+          tenantId: randomUUID(),
+          receiptId: randomUUID(),
+          owner: randomUUID(),
+          epoch: '9223372036854775808',
+        }),
+    ])
+      await expect(operation()).rejects.toThrow('Planner store invalid_input');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects accessors without disclosing their errors', async () => {
+    const store = createPlannerStore({ transaction: vi.fn(), close: vi.fn() } as TenantDatabase);
+    await expect(
+      store.loadDelivery({
+        get tenantId(): string {
+          throw new Error('PRIVATE');
+        },
+        referenceId: randomUUID(),
+      }),
+    ).rejects.toThrow('Planner store invalid_input');
+  });
+
+  it('does not report a successful write when persistence rejects', async () => {
+    const store = createPlannerStore({
+      transaction: vi.fn().mockRejectedValue(new Error('PRIVATE_DATABASE_URL')),
+      close: vi.fn(),
+    } as TenantDatabase);
+    await expect(
+      store.getDraft({ tenantId: randomUUID(), repositoryId: randomUUID(), issueNumber: 1 }),
+    ).rejects.toMatchObject({ reason: 'unavailable', message: 'Planner store unavailable' });
+  });
+});
+
+describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', () => {
+  let fixture: Awaited<ReturnType<typeof startPlannerFixture>>;
+  beforeAll(async () => {
+    fixture = await startPlannerFixture();
+  }, 30_000);
+  afterAll(async () => {
+    await fixture?.close();
+  }, 15_000);
+
+  async function decision(body = '/approve-plan 1 ' + 'a'.repeat(64)) {
+    const binding = await fixture.seedBinding();
+    const draft = await fixture.store.putPreview(fixture.previewInput(binding));
+    const delivery = await fixture.seedDelivery({ binding, body });
+    const result = await fixture.store.recordDecision(fixture.decision(delivery, draft));
+    return { binding, draft, delivery, result };
+  }
+  async function claim(receiptId: string, tenantId: string) {
+    const owner = randomUUID();
+    const claimed = await fixture.store.claimReceipt({
+      tenantId,
+      receiptId,
+      owner,
+      leaseMs: 30_000,
+    });
+    if (claimed.mode === 'busy' || claimed.mode === 'verified')
+      throw new Error('Fixture claim unavailable');
+    return {
+      claimed,
+      lease: { tenantId, receiptId, owner, epoch: claimed.epoch } satisfies PlannerLeaseInput,
+    };
+  }
+
+  it('stores immutable versioned previews with exact replay and tenant isolation', async () => {
+    const a = await fixture.seedBinding(),
+      b = await fixture.seedBinding();
+    const input = fixture.previewInput(a);
+    const first = await fixture.store.putPreview(input);
+    expect(await fixture.store.putPreview(input)).toEqual(first);
+    expect(
+      (await fixture.store.putPreview(fixture.previewInput(a, 7, '{"summary":"another"}'))).version,
+    ).toBe(2);
+    expect(
+      await fixture.store.getDraft({
+        tenantId: b.tenantId,
+        repositoryId: a.repositoryId,
+        issueNumber: 7,
+      }),
+    ).toBeNull();
+    await expect(
+      fixture.database.transaction(a.tenantId, (q) =>
+        q.query('UPDATE planner_drafts SET document_json=$1', ['{}']),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('accepts only retained queued planner deliveries with matching app-qualified binding', async () => {
+    const planner = await fixture.seedBinding();
+    const review = await fixture.seedBinding({
+      app: 'review',
+      shareRepositoryWith: planner,
+      githubInstallationId: planner.githubInstallationId,
+    });
+    const good = await fixture.seedDelivery({
+      binding: planner,
+      body: '/write 1 ' + 'a'.repeat(64),
+    });
+    const wrongApp = await fixture.seedDelivery({
+      binding: review,
+      body: '/write 1 ' + 'a'.repeat(64),
+    });
+    const pending = await fixture.seedDelivery({
+      binding: planner,
+      body: '/write 1 ' + 'a'.repeat(64),
+      queued: false,
+    });
+    expect((await fixture.store.loadDelivery(good))?.binding.githubAppId).toBe(planner.githubAppId);
+    expect(await fixture.store.loadDelivery(wrongApp)).toBeNull();
+    expect(await fixture.store.loadDelivery(pending)).toBeNull();
+    expect(
+      await fixture.store.loadDelivery({ tenantId: randomUUID(), referenceId: good.referenceId }),
+    ).toBeNull();
+  });
+
+  it('audits bot and non-command ignores idempotently without creating authorization', async () => {
+    const binding = await fixture.seedBinding();
+    const bot = await fixture.seedDelivery({
+      binding,
+      body: '/approve-plan 1 ' + 'a'.repeat(64),
+      userType: 'Bot',
+    });
+    const first = await fixture.store.ignoreDelivery({ ...bot, reason: 'bot' });
+    expect(await fixture.store.ignoreDelivery({ ...bot, reason: 'bot' })).toEqual(first);
+    const human = await fixture.seedDelivery({
+      binding,
+      body: '/approve-plan 1 ' + 'a'.repeat(64),
+    });
+    await expect(
+      fixture.store.ignoreDelivery({ ...human, reason: 'non_command' }),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    expect(
+      (
+        await fixture.postgres.admin.query(
+          'SELECT count(*)::int AS n FROM ' + fixture.table('planner_dry_run_authorizations'),
+        )
+      ).rows[0].n,
+    ).toBe(0);
+  });
+
+  it('distinguishes denied, unverified permission, stale draft and dry-run authorization', async () => {
+    const binding = await fixture.seedBinding(),
+      draft = await fixture.store.putPreview(fixture.previewInput(binding));
+    for (const [permission, source, expected] of [
+      ['read', 'github_live', 'denied'],
+      ['write', 'unresolved', 'permission_unavailable'],
+    ] as const) {
+      const delivery = await fixture.seedDelivery({
+        binding,
+        body: '/approve-plan 1 ' + draft.contentHash,
+      });
+      const result = await fixture.store.recordDecision(
+        fixture.decision(delivery, draft, { permission, permissionSource: source }),
+      );
+      expect(result.outcome).toBe(expected);
+    }
+    const stale = await fixture.seedDelivery({
+      binding,
+      body: '/approve-plan 1 ' + draft.contentHash,
+    });
+    expect(
+      (await fixture.store.recordDecision(fixture.decision(stale, draft, { expectedVersion: 2 })))
+        .outcome,
+    ).toBe('stale');
+    const valid = await fixture.seedDelivery({
+      binding,
+      body: '/approve-plan 1 ' + draft.contentHash,
+    });
+    const approved = await fixture.store.recordDecision(fixture.decision(valid, draft));
+    expect(approved.outcome).toBe('dry_run_authorized');
+    expect(approved.receipt.body).toContain('No plan-write approval');
+    expect(await fixture.store.recordDecision(fixture.decision(valid, draft))).toEqual(approved);
+    await expect(
+      fixture.store.recordDecision(fixture.decision(valid, draft, { permission: 'read' })),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+  });
+
+  it('requires a matching preview authorization for a write dry-run and never writes objects', async () => {
+    const binding = await fixture.seedBinding(),
+      draft = await fixture.store.putPreview(fixture.previewInput(binding));
+    const before = await fixture.seedDelivery({ binding, body: '/write 1 ' + draft.contentHash });
+    expect(
+      (
+        await fixture.store.recordDecision(
+          fixture.decision(before, draft, { command: 'write_dry_run' }),
+        )
+      ).outcome,
+    ).toBe('stale');
+    const approve = await fixture.seedDelivery({
+      binding,
+      body: '/approve-plan 1 ' + draft.contentHash,
+    });
+    await fixture.store.recordDecision(fixture.decision(approve, draft));
+    const after = await fixture.seedDelivery({ binding, body: '/write 1 ' + draft.contentHash });
+    expect(
+      (
+        await fixture.store.recordDecision(
+          fixture.decision(after, draft, { command: 'write_dry_run' }),
+        )
+      ).outcome,
+    ).toBe('dry_run_ready');
+  });
+
+  it('fences concurrent claims and keeps uncertain sends in reconciliation permanently', async () => {
+    const { result, binding } = await decision();
+    const { lease } = await claim(result.receipt.id, binding.tenantId);
+    expect(
+      (
+        await fixture.store.claimReceipt({
+          tenantId: binding.tenantId,
+          receiptId: result.receipt.id,
+          owner: randomUUID(),
+          leaseMs: 30_000,
+        })
+      ).mode,
+    ).toBe('busy');
+    expect(await fixture.store.authorizeReceipt(lease)).toBe(true);
+    expect(await fixture.store.beginSend(lease)).toBe(true);
+    expect(await fixture.store.beginSend(lease)).toBe(false);
+    expect(await fixture.store.releaseBeforeSend(lease)).toBe(false);
+    expect(await fixture.store.markUncertain(lease)).toBe(true);
+    const replay = await claim(result.receipt.id, binding.tenantId);
+    expect(replay.claimed.mode).toBe('reconcile');
+    expect(await fixture.store.beginSend(replay.lease)).toBe(false);
+    expect(await fixture.store.markUncertain(lease)).toBe(false);
+    await expect(
+      fixture.store.completeReceipt({
+        ...lease,
+        remoteAppId: binding.githubAppId,
+        remoteCommentId: 90001,
+        remoteBodyHash: result.receipt.bodyHash,
+      }),
+    ).rejects.toMatchObject({ reason: 'stale_lease' });
+  });
+
+  it('requires exact app-owned remote receipt identity and confirms completion once', async () => {
+    const { result, binding } = await decision();
+    const { lease } = await claim(result.receipt.id, binding.tenantId);
+    await fixture.store.beginSend(lease);
+    const proof = {
+      ...lease,
+      remoteAppId: binding.githubAppId,
+      remoteCommentId: 90002,
+      remoteBodyHash: result.receipt.bodyHash,
+    };
+    await expect(
+      fixture.store.completeReceipt({ ...proof, remoteAppId: binding.githubAppId + 1 }),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    await expect(
+      fixture.store.completeReceipt({ ...proof, remoteBodyHash: 'a'.repeat(64) }),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    const completed = await fixture.store.completeReceipt(proof);
+    expect(completed.state).toBe('verified');
+    expect(await fixture.store.completeReceipt(proof)).toEqual(completed);
+    expect(
+      (
+        await fixture.store.claimReceipt({
+          tenantId: binding.tenantId,
+          receiptId: result.receipt.id,
+          owner: randomUUID(),
+          leaseMs: 30_000,
+        })
+      ).mode,
+    ).toBe('verified');
+    await expect(
+      fixture.store.completeReceipt({ ...proof, remoteCommentId: 90003 }),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+  });
+
+  it('releases only definite pre-send work and rejects revoked or stale authorities', async () => {
+    const { result, binding } = await decision();
+    const first = await claim(result.receipt.id, binding.tenantId);
+    expect(await fixture.store.releaseBeforeSend(first.lease)).toBe(true);
+    const second = await claim(result.receipt.id, binding.tenantId);
+    expect(second.claimed.mode).toBe('send');
+    await fixture.store.putPreview(fixture.previewInput(binding, 7, '{"summary":"updated"}'));
+    expect(await fixture.store.authorizeReceipt(second.lease)).toBe(false);
+    await fixture.postgres.admin.query(
+      'UPDATE ' +
+        fixture.table('installations') +
+        ' SET suspended_at=clock_timestamp() WHERE id=$1',
+      [binding.installationId],
+    );
+    await expect(
+      fixture.store.claimReceipt({
+        tenantId: binding.tenantId,
+        receiptId: result.receipt.id,
+        owner: randomUUID(),
+        leaseMs: 30_000,
+      }),
+    ).rejects.toMatchObject({ reason: 'unavailable' });
+  });
+
+  it('refuses stale or future permission observations without leaving an attempt', async () => {
+    const binding = await fixture.seedBinding(),
+      draft = await fixture.store.putPreview(fixture.previewInput(binding));
+    const delivery = await fixture.seedDelivery({
+      binding,
+      body: '/approve-plan 1 ' + draft.contentHash,
+    });
+    for (const delta of [-60_000, 60_000])
+      await expect(
+        fixture.store.recordDecision(
+          fixture.decision(delivery, draft, {
+            permissionCheckedAt: new Date(Date.now() + delta).toISOString(),
+          }),
+        ),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(
+      (
+        await fixture.database.transaction(binding.tenantId, (q) =>
+          q.query('SELECT id FROM planner_attempts'),
+        )
+      ).rowCount,
+    ).toBe(0);
+  });
+
+  it('allows an empty owner downgrade and atomically refuses retained cross-tenant work', async () => {
+    const owned = await startPlannerFixture();
+    const client = await owned.postgres.worker.connect();
+    const downgrade = await readFile(
+      new URL('../migrations/0032_planner_comment_runtime.down.sql', import.meta.url),
+      'utf8',
+    );
+    try {
+      const role = await client.query<{ privileged: boolean }>(
+        'SELECT rolsuper OR rolbypassrls AS privileged FROM pg_roles WHERE rolname=current_user',
+      );
+      expect(role.rows[0]?.privileged).toBe(false);
+      await client.query('BEGIN');
+      await client.query('SET LOCAL search_path TO "' + owned.schema + '",pg_catalog');
+      await client.query(downgrade);
+      expect(
+        (
+          await client.query('SELECT to_regclass($1) AS relation', [
+            owned.schema + '.planner_sessions',
+          ])
+        ).rows[0]?.relation,
+      ).toBeNull();
+      await client.query('ROLLBACK');
+      for (let count = 0; count < 2; count++) {
+        const binding = await owned.seedBinding();
+        await owned.store.putPreview(owned.previewInput(binding));
+      }
+      await client.query('BEGIN');
+      await client.query('SET LOCAL search_path TO "' + owned.schema + '",pg_catalog');
+      await expect(client.query(downgrade)).rejects.toThrow(
+        'retained planner work prevents downgrade',
+      );
+      await client.query('ROLLBACK');
+      const policies = await client.query<{ relforcerowsecurity: boolean }>(
+        "SELECT c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname IN ('planner_sessions','planner_attempts','planner_receipts','planner_ignored_deliveries')",
+        [owned.schema],
+      );
+      expect(policies.rows).toHaveLength(4);
+      expect(policies.rows.every((row) => row.relforcerowsecurity)).toBe(true);
+    } finally {
+      await client.query('ROLLBACK').catch(() => undefined);
+      client.release();
+      await owned.close();
+    }
+  }, 30_000);
+
+  it('does not report a preview or retain partial writes after COMMIT returns ROLLBACK', async () => {
+    const binding = await fixture.seedBinding();
+    const aborted: TenantDatabase = {
+      transaction: (tenant, operation, signal) =>
+        fixture.database.transaction(
+          tenant,
+          async (q) => {
+            const value = await operation(q);
+            await q.query('SELECT 1/0').catch(() => undefined);
+            return value;
+          },
+          signal,
+        ),
+      close: async () => {},
+    };
+    await expect(
+      createPlannerStore(aborted).putPreview(fixture.previewInput(binding)),
+    ).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(
+      await fixture.store.getDraft({
+        tenantId: binding.tenantId,
+        repositoryId: binding.repositoryId,
+        issueNumber: 7,
+      }),
+    ).toBeNull();
+  });
+});

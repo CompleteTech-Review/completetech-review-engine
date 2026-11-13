@@ -14,16 +14,17 @@ const flags = {
   CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
 };
 
-function runTurbo(cwd, extraEnv, args = []) {
+function runTurbo(cwd, extraEnv, args = [], target = '@ctr/db') {
   const env = { ...process.env };
-  for (const name of ['DATABASE_URL', ...Object.keys(flags)]) delete env[name];
+  for (const name of ['DATABASE_URL', 'CTR_PLANNER_DATABASE_TESTS', ...Object.keys(flags)])
+    delete env[name];
   return spawnSync(
     process.execPath,
     [
       turbo,
       'run',
       'test',
-      '--filter=@ctr/db',
+      `--filter=${target}`,
       '--only',
       '--env-mode=strict',
       '--concurrency=1',
@@ -206,4 +207,83 @@ test('required database tests invoked through Turbo fail instead of silently ski
     /DB_TESTS_REQUIRED is set but DATABASE_URL is missing/.test(required.stdout + required.stderr),
     childMessage('required run must report the missing database URL guard', required),
   );
+});
+
+test('planner service test inputs reach strict Turbo children and change cache keys', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-planner-env-'));
+  const plannerFlags = {
+    CTR_PLANNER_DATABASE_TESTS: '1',
+    CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
+  };
+  try {
+    const workspace = join(directory, 'workspace');
+    const planner = join(workspace, 'packages/planner');
+    mkdirSync(planner, { recursive: true });
+    const packageManager = JSON.parse(
+      readFileSync(join(root, 'package.json'), 'utf8'),
+    ).packageManager;
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ name: 'planner-env-regression', private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
+    copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
+    writeFileSync(
+      join(planner, 'package.json'),
+      JSON.stringify({ name: '@ctr/planner', scripts: { test: 'node probe.mjs result.json' } }),
+    );
+    const resultPath = join(planner, 'result.json');
+    writeFileSync(
+      join(planner, 'probe.mjs'),
+      `
+      import { writeFileSync } from 'node:fs';
+      const expected = { CTR_PLANNER_DATABASE_TESTS: '1', CTR_TEST_PG_BINDIR: '/configured/postgresql/bin' };
+      writeFileSync(process.argv[2], JSON.stringify({
+        declaredInputsPresent: Object.entries(expected).every(([key,value]) => process.env[key] === value),
+        undeclaredInputAbsent: process.env.CTR_UNDECLARED_SENTINEL === undefined,
+      }));
+    `,
+    );
+    const child = runTurbo(
+      workspace,
+      { ...plannerFlags, CTR_UNDECLARED_SENTINEL: 'must-be-filtered' },
+      ['--force'],
+      '@ctr/planner',
+    );
+    assert.equal(child.status, 0, childMessage('actual planner Turbo child must complete', child));
+    assert.deepEqual(JSON.parse(readFileSync(resultPath, 'utf8')), {
+      declaredInputsPresent: true,
+      undeclaredInputAbsent: true,
+    });
+    // A real strict child with the task declaration removed must lose the flag;
+    // this negative control proves the assertion is not satisfied by ambient env.
+    const configurationPath = join(workspace, 'turbo.json');
+    const declaredConfiguration = readFileSync(configurationPath, 'utf8');
+    const omittedConfiguration = JSON.parse(declaredConfiguration);
+    delete omittedConfiguration.tasks['@ctr/planner#test'];
+    writeFileSync(configurationPath, JSON.stringify(omittedConfiguration));
+    const omitted = runTurbo(workspace, plannerFlags, ['--force'], '@ctr/planner');
+    assert.equal(omitted.status, 0, childMessage('negative-control child must complete', omitted));
+    assert.equal(JSON.parse(readFileSync(resultPath, 'utf8')).declaredInputsPresent, false);
+    writeFileSync(configurationPath, declaredConfiguration);
+    const taskHash = (environment) => {
+      const child = runTurbo(workspace, environment, ['--dry=json'], '@ctr/planner');
+      assert.equal(child.status, 0, childMessage('planner Turbo dry-run must complete', child));
+      const task = JSON.parse(child.stdout).tasks.find(
+        (entry) => entry.taskId === '@ctr/planner#test',
+      );
+      assert.ok(task?.hash, 'planner test task must have a cache key');
+      return task.hash;
+    };
+    const baseline = taskHash(plannerFlags);
+    for (const name of Object.keys(plannerFlags))
+      assert.notEqual(
+        taskHash({ ...plannerFlags, [name]: `${plannerFlags[name]}-changed` }),
+        baseline,
+        `${name} must participate in the planner test cache key`,
+      );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

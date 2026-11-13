@@ -1,0 +1,35 @@
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { describe, expect, it } from 'vitest';
+
+const enabled = process.env['CTR_PLANNER_DATABASE_TESTS'] === '1';
+
+describe.skipIf(!enabled)('actual planner store and owned GitHub HTTP protocol', () => {
+  it('confirms durable receipts, replay and authority failures through real services', async () => {
+    const loader = fileURLToPath(
+      new URL('../../db/node_modules/tsx/dist/loader.mjs', import.meta.url),
+    );
+    const script = fileURLToPath(new URL('./support/planner-service-owned.mjs', import.meta.url));
+    const result = await promisify(execFile)(process.execPath, ['--import', loader, script], {
+      env: process.env,
+      timeout: 90_000,
+      maxBuffer: 64 * 1024,
+    });
+    expect(JSON.parse(result.stdout)).toEqual({
+      passed: [
+        'verified_receipt_and_replay',
+        'lost_response_reconciliation',
+        'current_permission_denial',
+        'stale_preview_denial',
+        'wrong_tenant_and_unknown_reference',
+        'wrong_app_namespace',
+        'suspended_installation',
+        'real_http_cancellation',
+      ],
+      liveGitHub: false,
+      realPostgres: true,
+      realHttp: true,
+    });
+  }, 100_000);
+});

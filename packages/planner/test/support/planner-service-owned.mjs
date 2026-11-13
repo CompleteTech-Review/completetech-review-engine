@@ -1,0 +1,366 @@
+import { Buffer } from 'node:buffer';
+import { URL } from 'node:url';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, randomUUID, verify } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
+import { startPlannerFixture } from '../../../db/test/support/planner-fixture.ts';
+import { createPlannerCommentClientInternal } from '../../../github-app/src/planner-client.ts';
+import { createPlannerProcessor } from '../../src/runtime.ts';
+
+// These are independently authored synthetic identities and documents. This
+// fixture performs actual TCP HTTP, signed App JWTs and PostgreSQL transactions;
+// it never contacts GitHub or presents synthetic identity as deployed auth.
+const key = generateKeyPairSync('rsa', { modulusLength: 2048 });
+let fixture;
+let directory;
+let privateKeyPath;
+const token = `ghs_42_${'a'.repeat(180)}.${'b'.repeat(180)}.${'c'.repeat(150)}-_`;
+const repositories = new Map();
+const processors = [];
+const passed = [];
+let postCount = 0;
+let requestCount = 0;
+let serverFault;
+
+function json(response, value, status = 200) {
+  response.writeHead(status, { 'content-type': 'application/json' });
+  response.end(JSON.stringify(value));
+}
+function checkJwt(request) {
+  const parts = String(request.headers.authorization).slice(7).split('.');
+  assert.equal(parts.length, 3);
+  assert.equal(
+    verify(
+      'RSA-SHA256',
+      Buffer.from(parts[0] + '.' + parts[1]),
+      key.publicKey,
+      Buffer.from(parts[2], 'base64url'),
+    ),
+    true,
+  );
+  const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+  assert.equal(claims.iss, 'Iv1.planner');
+  assert.ok(claims.exp > Date.now() / 1000);
+}
+async function body(request) {
+  let text = '';
+  for await (const chunk of request) {
+    text += chunk.toString();
+    assert.ok(Buffer.byteLength(text) <= 16 * 1024);
+  }
+  return JSON.parse(text);
+}
+const server = createServer((request, response) => {
+  void (async () => {
+    requestCount++;
+    const url = new URL(request.url, 'http://127.0.0.1');
+    assert.equal(request.headers['x-github-api-version'], '2026-03-10');
+    if (url.pathname === '/app') {
+      checkJwt(request);
+      json(response, { id: 42 });
+      return;
+    }
+    const installation = /^\/app\/installations\/(\d+)\/access_tokens$/.exec(url.pathname);
+    if (installation) {
+      checkJwt(request);
+      assert.equal(request.method, 'POST');
+      const state = [...repositories.values()].find(
+        (value) => value.binding.githubInstallationId === Number(installation[1]),
+      );
+      assert.ok(state);
+      assert.deepEqual(await body(request), {
+        repository_ids: [state.binding.githubRepositoryId],
+        permissions: { issues: 'write', metadata: 'read' },
+      });
+      json(
+        response,
+        {
+          token,
+          expires_at: new Date(Date.now() + 3600_000).toISOString(),
+          permissions: { issues: 'write', metadata: 'read' },
+          repositories: [{ id: state.binding.githubRepositoryId }],
+        },
+        201,
+      );
+      return;
+    }
+    assert.equal(request.headers.authorization, `Bearer ${token}`);
+    const route = /^\/repos\/([^/]+)\/([^/]+)(.*)$/.exec(url.pathname);
+    assert.ok(route);
+    const state = repositories.get(route[1] + '/' + route[2]);
+    assert.ok(state);
+    const suffix = route[3];
+    if (suffix === '') {
+      json(response, {
+        id: state.binding.githubRepositoryId,
+        full_name: state.binding.owner + '/' + state.binding.repo,
+        archived: false,
+        disabled: false,
+      });
+      return;
+    }
+    if (suffix === '/issues/7') {
+      json(response, {
+        id: 5007,
+        number: 7,
+        user: { id: 123 },
+        title: 'Synthetic planner issue',
+        body: '',
+      });
+      return;
+    }
+    if (suffix === '/collaborators/fixture-author/permission') {
+      json(response, {
+        permission: state.permission,
+        user: { id: 123, login: 'fixture-author', type: 'User' },
+      });
+      return;
+    }
+    const comment = /^\/issues\/comments\/(\d+)$/.exec(suffix);
+    if (comment) {
+      const item = state.comments.find((value) => value.id === Number(comment[1]));
+      assert.ok(item);
+      if (state.holdComment === item.id) {
+        state.heldResponse = response;
+        state.markHeld();
+        return;
+      }
+      json(response, item);
+      return;
+    }
+    if (suffix === '/issues/7/comments' && request.method === 'GET') {
+      assert.equal(url.searchParams.get('page'), '1');
+      json(response, state.comments);
+      return;
+    }
+    if (suffix === '/issues/7/comments' && request.method === 'POST') {
+      const input = await body(request);
+      postCount++;
+      const item = {
+        id: 100_000 + postCount,
+        issue_url: `https://api.github.com/repos/${state.binding.owner}/${state.binding.repo}/issues/7`,
+        user: { id: 420, login: 'planner[bot]', type: 'Bot' },
+        body: input.body,
+        performed_via_github_app: { id: 42 },
+      };
+      state.comments.push(item);
+      if (state.loseNextPostResponse) {
+        state.loseNextPostResponse = false;
+        response.destroy();
+      } else json(response, item, 201);
+      return;
+    }
+    throw new Error('Unexpected synthetic GitHub route');
+  })().catch((error) => {
+    serverFault ??= error;
+    if (!response.headersSent)
+      json(response, { error: 'Synthetic protocol assertion failed' }, 500);
+    else response.destroy();
+  });
+});
+
+async function deadline(work) {
+  let timer;
+  try {
+    return await Promise.race([
+      work,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Planner fixture deadline')), 10_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+const preview = (summary = 'Independently authored synthetic preview') =>
+  JSON.stringify({
+    schema: 'ctr.planner.preview/v1',
+    summary,
+    requirements: [
+      { key: 'REQ-01', statement: 'Synthetic requirement', source: 'Operator', status: 'proposed' },
+    ],
+    items: [{ key: 'TASK-01', title: 'Synthetic task', body: '', requirements: ['REQ-01'] }],
+    assumptions: [],
+    openQuestions: [],
+  });
+
+try {
+  fixture = await startPlannerFixture();
+  directory = await mkdtemp(join(tmpdir(), 'planner-http-'));
+  privateKeyPath = join(directory, 'planner.pem');
+  await writeFile(privateKeyPath, key.privateKey.export({ format: 'pem', type: 'pkcs8' }), {
+    mode: 0o600,
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const loopback = `http://127.0.0.1:${address.port}`;
+  async function scenario(options = {}) {
+    const binding = await fixture.seedBinding({ app: options.app ?? 'planner' });
+    const state = { binding, comments: [], permission: 'write', loseNextPostResponse: false };
+    repositories.set(binding.owner + '/' + binding.repo, state);
+    const processor = createPlannerProcessor({
+      allowedTenants: [binding.tenantId],
+      store: fixture.store,
+      clientFactory: (trustedBinding) =>
+        createPlannerCommentClientInternal(
+          trustedBinding,
+          {
+            CTR_PLANNER_APP_CLIENT_ID: 'Iv1.planner',
+            CTR_PLANNER_APP_PRIVATE_KEY_PATH: privateKeyPath,
+          },
+          async (input, init) => {
+            const original = new URL(String(input));
+            assert.equal(original.origin, 'https://api.github.com');
+            assert.equal(init.redirect, 'error');
+            return globalThis.fetch(loopback + original.pathname + original.search, init);
+          },
+        ),
+    });
+    processors.push(processor);
+    let draft;
+    if (binding.app === 'planner') {
+      draft = await processor.putPreview({
+        tenantId: binding.tenantId,
+        repositoryId: binding.repositoryId,
+        issueNumber: 7,
+        previewText: preview(),
+      });
+    }
+    const command = draft
+      ? `/approve-plan ${draft.version} ${draft.hash}`
+      : '/approve-plan 1 ' + 'a'.repeat(64);
+    const delivery = await fixture.seedDelivery({ binding, body: command });
+    state.comments.push({
+      id: delivery.commentId,
+      issue_url: `https://api.github.com/repos/${binding.owner}/${binding.repo}/issues/7`,
+      user: { id: 123, login: 'fixture-author', type: 'User' },
+      body: command,
+      performed_via_github_app: null,
+    });
+    return {
+      binding,
+      state,
+      processor,
+      draft,
+      delivery,
+      input: { tenantId: binding.tenantId, referenceId: delivery.referenceId },
+    };
+  }
+  const first = await scenario();
+  const startPosts = postCount;
+  const complete = await first.processor.process(first.input);
+  assert.equal(complete.ackable, true);
+  assert.equal(complete.decision, 'dry_run_authorized');
+  const persisted = await fixture.database.transaction(first.binding.tenantId, (q) =>
+    q.query('SELECT state,remote_comment_id FROM planner_receipts WHERE id=$1', [
+      complete.receiptId,
+    ]),
+  );
+  assert.equal(persisted.rows[0]?.state, 'verified');
+  assert.equal(Number(persisted.rows[0]?.remote_comment_id), complete.remoteCommentId);
+  assert.deepEqual(await first.processor.process(first.input), complete);
+  assert.equal(postCount - startPosts, 1);
+  passed.push('verified_receipt_and_replay');
+
+  const uncertain = await scenario();
+  uncertain.state.loseNextPostResponse = true;
+  const beforeUncertain = postCount;
+  assert.equal((await uncertain.processor.process(uncertain.input)).kind, 'uncertain');
+  assert.equal((await uncertain.processor.process(uncertain.input)).ackable, true);
+  assert.equal(postCount - beforeUncertain, 1);
+  passed.push('lost_response_reconciliation');
+
+  const denied = await scenario();
+  denied.state.permission = 'read';
+  const deniedResult = await denied.processor.process(denied.input);
+  assert.equal(deniedResult.ackable, true);
+  assert.equal(deniedResult.decision, 'denied');
+  passed.push('current_permission_denial');
+
+  const stale = await scenario();
+  await stale.processor.putPreview({
+    tenantId: stale.binding.tenantId,
+    repositoryId: stale.binding.repositoryId,
+    issueNumber: 7,
+    previewText: preview('A later synthetic version'),
+  });
+  assert.equal((await stale.processor.process(stale.input)).decision, 'stale');
+  passed.push('stale_preview_denial');
+
+  const otherTenant = await fixture.seedBinding();
+  assert.equal(
+    await fixture.store.loadDelivery({
+      tenantId: otherTenant.tenantId,
+      referenceId: first.delivery.referenceId,
+    }),
+    null,
+  );
+  const beforeAuthority = requestCount;
+  assert.equal(
+    (
+      await first.processor.process({
+        tenantId: randomUUID(),
+        referenceId: first.delivery.referenceId,
+      })
+    ).ackable,
+    false,
+  );
+  assert.equal(
+    (await first.processor.process({ tenantId: first.binding.tenantId, referenceId: randomUUID() }))
+      .ackable,
+    false,
+  );
+  assert.equal(requestCount, beforeAuthority);
+  passed.push('wrong_tenant_and_unknown_reference');
+
+  const wrongApp = await scenario({ app: 'review' });
+  assert.equal((await wrongApp.processor.process(wrongApp.input)).ackable, false);
+  passed.push('wrong_app_namespace');
+
+  const suspended = await scenario();
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('installations')} SET suspended_at=clock_timestamp() WHERE id=$1`,
+    [suspended.binding.installationId],
+  );
+  const beforeSuspended = requestCount;
+  assert.equal((await suspended.processor.process(suspended.input)).ackable, false);
+  assert.equal(requestCount, beforeSuspended);
+  passed.push('suspended_installation');
+
+  const cancelled = await scenario();
+  const held = new Promise((resolve) => {
+    cancelled.state.markHeld = resolve;
+  });
+  cancelled.state.holdComment = cancelled.delivery.commentId;
+  const controller = new globalThis.AbortController();
+  const pending = cancelled.processor.process(cancelled.input, controller.signal);
+  await deadline(held);
+  const beforeCancelled = postCount;
+  controller.abort();
+  assert.equal((await deadline(pending)).ackable, false);
+  assert.equal(postCount, beforeCancelled);
+  cancelled.state.heldResponse?.destroy();
+  passed.push('real_http_cancellation');
+  assert.ifError(serverFault);
+  process.stdout.write(
+    JSON.stringify({ passed, liveGitHub: false, realPostgres: true, realHttp: true }) + '\n',
+  );
+} finally {
+  await Promise.allSettled(processors.map((processor) => processor.close()));
+  server.closeAllConnections();
+  if (server.listening)
+    await new Promise((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  await fixture?.close();
+  if (directory) await rm(directory, { recursive: true, force: true });
+}
