@@ -438,6 +438,20 @@ describe('Anthropic stream lifecycle', () => {
     ).toThrowError(expect.objectContaining({ kind: 'content_filtered' }));
   });
 
+  it('keeps the structured spend-cap discriminator when represented in an SSE error', () => {
+    expect(() =>
+      event(started(), 'error', {
+        error: {
+          type: 'rate_limit_error',
+          details: { error_code: 'enforced_spend_limit_reached' },
+          message: 'synthetic-private-spend-diagnostic',
+        },
+      }),
+    ).toThrowError(
+      expect.objectContaining({ kind: 'quota_exhausted', retryable: false, statusCode: undefined }),
+    );
+  });
+
   it('classifies upfront stream refusal with no content as filtered', () => {
     expect(() =>
       event(started(), 'message_delta', {

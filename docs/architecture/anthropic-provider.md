@@ -51,7 +51,14 @@ HTTP and SSE share one native error translator. `timeout_error` is a retryable
 `timeout` even in an HTTP500 response; `billing_error` maps to nonretryable
 `quota_exhausted`, and `conflict_error` uses the existing `invalid_request` policy.
 HTTP errors retain their actual status. SSE errors do not invent a status from an
-error name. Invalid SSE UTF-8, including an incomplete final sequence, is sanitized
+error name. The exact machine discriminator
+`error.details.error_code = enforced_spend_limit_reached` on a native rate-limit
+error is nonretryable `quota_exhausted` (HTTP 429 retains its status). Other 429
+responses remain retryable `rate_limited`; missing `retry-after`, unknown or
+malformed details and human-facing diagnostic text do not imply spend exhaustion.
+The same discriminator is recognized if represented in an SSE error; local tests
+do not claim that the vendor sends spend-cap errors through SSE.
+Invalid SSE UTF-8, including an incomplete final sequence, is sanitized
 `output_invalid` just like malformed SSE JSON. An explicit null token limit is
 invalid input; only an absent/undefined value receives the default.
 
@@ -157,5 +164,6 @@ Primary protocol references checked 2026-11-13:
 - [Structured output](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
 - [Cache accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
 - [Native errors](https://platform.claude.com/docs/en/api/errors)
+- [Spend-cap discriminator](https://platform.claude.com/docs/en/api/rate-limits#reaching-your-spend-cap)
 - [Default thinking modes](https://platform.claude.com/docs/en/build-with-claude/thinking)
 - [Pinned model IDs](https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions)

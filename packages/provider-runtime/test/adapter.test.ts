@@ -183,6 +183,37 @@ afterEach(async () => {
 
 describe('fixed-origin Anthropic HTTP adapter', () => {
   it.each([
+    ['monthly spend cap', { error_code: 'enforced_spend_limit_reached' }, 'quota_exhausted', false],
+    ['transient ramp limit', { error_code: 'unknown_ramp_limit' }, 'rate_limited', true],
+    ['ordinary limit without details', undefined, 'rate_limited', true],
+    ['malformed details', 'enforced_spend_limit_reached', 'rate_limited', true],
+    ['malformed code', { error_code: ['enforced_spend_limit_reached'] }, 'rate_limited', true],
+  ] as const)(
+    'classifies HTTP429 %s for invoke and stream without parsing diagnostic messages',
+    async (_name, details, kind, retryable) => {
+      const diagnostic = 'sensitive-provider-message-enforced_spend_limit_reached';
+      const server = await fixture((_request, response) => {
+        // Intentionally no retry-after: its absence must not imply exhausted quota.
+        json(response, { error: { type: 'rate_limit_error', message: diagnostic, details } }, 429);
+      });
+      const invoked = await adapter()
+        .invoke(PLAIN)
+        .catch((error: unknown) => error);
+      const streamed = await collected(adapter().stream(PLAIN));
+      for (const error of [invoked, streamed.error]) {
+        expect(error).toBeInstanceOf(ProviderError);
+        expect(error).toMatchObject({ kind, retryable, statusCode: 429 });
+        expect(String(error)).not.toContain(diagnostic);
+        expect(JSON.stringify(error)).not.toContain(diagnostic);
+        expect(JSON.stringify(error)).not.toContain('enforced_spend_limit_reached');
+        expect((error as ProviderError).cause).toBeUndefined();
+      }
+      expect(streamed.events).toEqual([]);
+      expect(server.requests).toHaveLength(2);
+    },
+  );
+
+  it.each([
     'claude-opus-5',
     'claude-sonnet-5',
     'claude-opus-4-6-latest',

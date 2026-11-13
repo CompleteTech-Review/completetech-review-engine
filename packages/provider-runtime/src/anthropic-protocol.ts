@@ -115,8 +115,8 @@ class AnthropicStream implements WireStream {
     const raw = record(value);
     if (raw['type'] !== event) invalid();
     if (event === 'error') {
-      const type = record(raw['error'])['type'];
-      throw nativeAnthropicError(type);
+      const error = record(raw['error']);
+      throw nativeAnthropicError(error['type'], undefined, error['details']);
     }
     if (event === 'ping') return {};
     switch (event) {
