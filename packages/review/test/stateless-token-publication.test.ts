@@ -66,6 +66,16 @@ describe('stateless installation tokens on actual publication surfaces', () => {
       token.replace('b'.repeat(180), '![' + 'b'.repeat(180) + '](https://example.invalid)'),
       titleToken.replace('b'.repeat(20), '![' + 'b'.repeat(20) + '](https://example.invalid)'),
     ],
+    [
+      'removed inline image gap',
+      token.replace('.', '![public hint](https://example.invalid).'),
+      titleToken.replace('.', '![public hint](https://example.invalid).'),
+    ],
+    [
+      'removed reference image gap',
+      token.replace('.', '![public hint][ref].') + '\n\n[ref]: https://example.invalid',
+      titleToken.replace('.', '![public hint][ref].') + '\n\n[ref]: https://example.invalid',
+    ],
     ['raw', token, titleToken],
     [
       'Markdown escaped',
@@ -124,10 +134,49 @@ describe('stateless installation tokens on actual publication surfaces', () => {
       ]) {
         expect(body).toContain('REDACTED');
         expect(body).toContain('Sensitive diagnostic');
-        expect(body).not.toContain('ghs');
-        expect(body).not.toMatch(/a{20}|b{20}|c{20}/);
+        // GitHub shorthand neutralization inserts U+200B in short hex runs.
+        // Normalize those display controls so leaked title segments cannot hide
+        // from the credential oracle while long body fixtures still detect them.
+        const plain = body.replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
+        expect(plain).not.toContain('ghs');
+        expect(plain).not.toMatch(/a{20}|b{20}|c{20}/);
       }
       expect(payload.review.comments[0]!.body).toContain('retained context');
+    },
+  );
+
+  it.each([
+    titleToken.replace('.', '![public hint](https://example.invalid).'),
+    titleToken.replace('.', '![public hint][ref].') + '\n\n[ref]: https://example.invalid',
+  ])(
+    'independently rejects short title credential suffixes after neutralization',
+    async (title) => {
+      const result = await runMockReview(
+        {
+          tenantId: 'tenant-token-regression',
+          repository: 'CompleteTech-Review/sandbox',
+          pullRequestNumber: 1088,
+          headSha,
+          files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+        },
+        new TokenFindingGateway('safe diagnostic', title),
+      );
+      const payload = renderDryRunPayload(result);
+      expect(payload.review.comments).toHaveLength(1);
+      expect(payload.check.output.text).toBe(payload.review.body);
+      for (const value of [
+        payload.review.body,
+        payload.check.output.text,
+        payload.review.comments[0]!.body,
+      ]) {
+        const plain = value.replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
+        expect(plain).toContain('Sensitive diagnostic \\[REDACTED\\]');
+        expect(plain).not.toContain('ghs');
+        expect(plain).not.toMatch(/a{20}|b{20}|c{20}/);
+      }
+      expect(payload.review.comments[0]!.body).toContain(
+        'evidence safe diagnostic retained context',
+      );
     },
   );
 

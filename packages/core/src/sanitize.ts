@@ -293,11 +293,25 @@ interface RedactionSpan {
 /**
  * A link's destination/title or reference label is not visible credential text.
  * Scan each suffix once, including escaped/nested parentheses and quoted titles.
+ * Delimiters owned by HTML or code are not live link syntax.
  * An unfinished suffix consumes the remaining bounded input conservatively.
  */
-function installationLinkSuffixes(input: string): RedactionSpan[] {
+function installationLinkSuffixes(
+  input: string,
+  literal: readonly RedactionSpan[],
+): RedactionSpan[] {
   const spans: RedactionSpan[] = [];
+  let literalIndex = 0;
   for (let index = 0; index < input.length; index++) {
+    while (literalIndex < literal.length && literal[literalIndex]!.end <= index) literalIndex++;
+    if (literalIndex < literal.length && literal[literalIndex]!.start <= index) {
+      index = literal[literalIndex]!.end - 1;
+      continue;
+    }
+    if (input[index] === '\\') {
+      index++;
+      continue;
+    }
     if (input[index] !== ']') continue;
     let start = index + 1;
     while (start < input.length && /[ \t\n]/.test(input[start]!)) start++;
@@ -339,10 +353,81 @@ function installationLinkSuffixes(input: string): RedactionSpan[] {
   return spans;
 }
 
+/** Find exact-run code delimiters once, so label brackets inside code stay literal. */
+function installationCodeSpans(input: string, html: readonly RedactionSpan[]): RedactionSpan[] {
+  const runs = new Map<number, number[]>();
+  for (const match of input.matchAll(/`+/g)) {
+    const positions = runs.get(match[0].length) ?? [];
+    positions.push(match.index);
+    runs.set(match[0].length, positions);
+  }
+  const nextRun = new Map<number, number>();
+  const spans: RedactionSpan[] = [];
+  let htmlIndex = 0;
+  for (let index = 0; index < input.length; index++) {
+    while (htmlIndex < html.length && html[htmlIndex]!.end <= index) htmlIndex++;
+    if (htmlIndex < html.length && html[htmlIndex]!.start <= index) {
+      index = html[htmlIndex]!.end - 1;
+      continue;
+    }
+    if (input[index] === '\\') {
+      index++;
+      continue;
+    }
+    if (input[index] !== '`') continue;
+    let end = index + 1;
+    while (input[end] === '`') end++;
+    const length = end - index;
+    const positions = runs.get(length)!;
+    let next = nextRun.get(length) ?? 0;
+    while (next < positions.length && positions[next]! <= index) next++;
+    nextRun.set(length, next);
+    if (next < positions.length) {
+      const close = positions[next]! + length;
+      spans.push({ start: index, end: close });
+      index = close - 1;
+    } else index = end - 1;
+  }
+  return spans;
+}
+
+/** Additional immutable view for publication's whole-image removal. */
+function installationImageSpans(
+  input: string,
+  literal: readonly RedactionSpan[],
+  suffixes: readonly RedactionSpan[],
+): RedactionSpan[] {
+  const suffixEnds = new Map(suffixes.map((span) => [span.start, span.end]));
+  const opens: { start: number; image: boolean }[] = [];
+  const images: RedactionSpan[] = [];
+  let literalIndex = 0;
+  for (let index = 0; index < input.length; index++) {
+    while (literalIndex < literal.length && literal[literalIndex]!.end <= index) literalIndex++;
+    if (literalIndex < literal.length && literal[literalIndex]!.start <= index) {
+      index = literal[literalIndex]!.end - 1;
+      continue;
+    }
+    if (input[index] === '\\') {
+      index++;
+      continue;
+    }
+    if (input[index] === '[') {
+      const image = index > 0 && input[index - 1] === '!';
+      opens.push({ start: image ? index - 1 : index, image });
+    } else if (input[index] === ']') {
+      const open = opens.pop();
+      if (open?.image) images.push({ start: open.start, end: suffixEnds.get(index) ?? index + 1 });
+    }
+  }
+  return images;
+}
+
 /**
  * Find installation tokens without mutating the input. A literal view protects
  * code/HTML attributes that publication preserves; a flattened view joins visible
- * text across formatting, HTML and link destinations. Both views refer to the
+ * text across formatting, HTML and link destinations. A third view drops images
+ * as a unit, matching publication rather than treating their alt text as prose.
+ * All views refer to the
  * same original source: an early partial match must never destroy the anchor
  * needed by a later, more complete match.
  *
@@ -352,6 +437,7 @@ function installationTokenSpans(
   input: string,
   includeFragments: boolean,
   flattenMarkup: boolean,
+  removeImages = false,
 ): RedactionSpan[] {
   const units: {
     originalStart: number;
@@ -363,7 +449,12 @@ function installationTokenSpans(
   const hidden: RedactionSpan[] = [];
   if (flattenMarkup) {
     removeBlockHtml(input, (start, end) => hidden.push({ start, end }));
-    hidden.push(...installationLinkSuffixes(input));
+    const html = [...hidden];
+    const code = installationCodeSpans(input, html);
+    const literal = [...html, ...code].sort((left, right) => left.start - right.start);
+    const suffixes = installationLinkSuffixes(input, literal);
+    hidden.push(...suffixes);
+    if (removeImages) hidden.push(...installationImageSpans(input, literal, suffixes));
     // Publication also supports this bounded LaTeX-style link normalization.
     // Project its retained label before any prefix match can destroy an anchor.
     for (const match of input.matchAll(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi)) {
@@ -405,7 +496,7 @@ function installationTokenSpans(
     cursor = end;
   };
   const representation = flattenMarkup
-    ? /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};| ?\[link removed\]|\[(?:(?:html|image) removed|content omitted|REDACTED)\]|!\[|[\[\]*`~]/gi
+    ? /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};| ?\[link removed\]|\[(?:(?:html|image) removed|content omitted|REDACTED)\]|!\[|[[\]*`~]/gi
     : /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};/gi;
   for (const match of input.matchAll(representation)) {
     while (hiddenIndex < hidden.length && hidden[hiddenIndex]!.start <= match.index) {
@@ -414,7 +505,7 @@ function installationTokenSpans(
     }
     const formatting =
       flattenMarkup &&
-      (/^[\[\]*`~]$/.test(match[0]) || match[0] === '![' || match[0].trimStart().startsWith('['));
+      (/^[[\]*`~]$/.test(match[0]) || match[0] === '![' || match[0].trimStart().startsWith('['));
     const decoded = formatting ? '' : stripControlCharacters(markdown.utils.unescapeAll(match[0]));
     appendUnit(match.index, match.index + match[0].length, decoded);
   }
@@ -454,6 +545,7 @@ function redactInstallationTokens(input: string, includeFragments: boolean): str
   const spans = [
     ...installationTokenSpans(input, includeFragments, false),
     ...installationTokenSpans(input, includeFragments, true),
+    ...installationTokenSpans(input, includeFragments, true, true),
   ].sort((left, right) => left.start - right.start || right.end - left.end);
   const merged: { start: number; end: number }[] = [];
   for (const span of spans) {

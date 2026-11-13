@@ -109,7 +109,7 @@ describe('GitHub installation token publication redaction', () => {
   it.each([
     ['angle destination with unmatched close', '<https://example.invalid/a)b>'],
     ['angle destination with unmatched open', '<https://example.invalid/a(b>'],
-    ['angle destination with quotes', '<https://example.invalid/a\"b>'],
+    ['angle destination with quotes', '<https://example.invalid/a"b>'],
     ['apostrophe in destination', "https://example.invalid/a'b"],
     ['quote in destination', 'https://example.invalid/a"b'],
     ['escaped parenthesis', 'https://example.invalid/a\\)b'],
@@ -122,6 +122,51 @@ describe('GitHub installation token publication redaction', () => {
       sanitizePublishedText('before ' + input + ' after'),
     );
     expect(rendered).toBe('<p>before [REDACTED] after</p>\n');
+  });
+
+  it.each([
+    ['inline image', '![public hint](https://example.invalid)', ''],
+    ['punctuated alt', '![public: hint / detail](https://example.invalid)', ''],
+    ['formatted alt', '![public **hint**](https://example.invalid)', ''],
+    ['code bracket alt', '![public `]` hint](https://example.invalid)', ''],
+    ['code link-like alt', '![public `]( hint` detail](https://example.invalid)', ''],
+    ['reference image', '![public hint][ref]', '\n\n[ref]: https://example.invalid'],
+    ['collapsed reference image', '![public hint][]', '\n\n[public hint]: https://example.invalid'],
+  ])('projects a removed %s inserted between token parts', (_shape, image, reference) => {
+    const opaque = 'ghs_123_' + 'v'.repeat(30) + '.' + 'y'.repeat(30) + '.' + 'z'.repeat(30);
+    for (const split of [opaque.indexOf('.'), opaque.lastIndexOf('.'), 18]) {
+      const input =
+        'before ' + opaque.slice(0, split) + image + opaque.slice(split) + ' after' + reference;
+      const rendered = new MarkdownIt('commonmark').render(sanitizePublishedText(input));
+      expect(rendered).toBe('<p>before [REDACTED] after</p>\n');
+    }
+  });
+
+  it.each(['<!-- ]( -->', '<!-- ][ -->', '<span title="]( ">', '<span title="][ ">'])(
+    'does not let link-looking hidden HTML consume safe following prose (%s)',
+    (html) => {
+      const opaque = 'ghs_123_' + 'v'.repeat(30) + '.' + 'y'.repeat(30) + '.' + 'z'.repeat(30);
+      for (const split of [opaque.length, opaque.indexOf('.')]) {
+        const input = 'before ' + opaque.slice(0, split) + html + opaque.slice(split) + ' after';
+        const rendered = new MarkdownIt('commonmark').render(sanitizePublishedText(input));
+        expect(rendered).not.toContain('ghs');
+        expect(rendered).not.toMatch(/v{20}|y{20}|z{20}/);
+        expect(rendered).toContain('before [REDACTED]');
+        expect(rendered).toContain(' after');
+      }
+    },
+  );
+
+  it.each([
+    '\\![public hint](https://example.invalid)',
+    '\\![public hint][ref]\n\n[ref]: https://example.invalid',
+  ])('keeps escaped image markers as visible prose (%s)', (literalImage) => {
+    const input = 'before ' + statelessToken + literalImage + ' after';
+    const rendered = new MarkdownIt('commonmark').render(sanitizePublishedText(input));
+    expect(rendered).toContain('before [REDACTED]');
+    expect(rendered).toContain('public hint');
+    expect(rendered).toContain('after');
+    expect(rendered).not.toContain('ghs');
   });
 
   it('redacts token labels before the supported LaTeX-style link cleanup', () => {
