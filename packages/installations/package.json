@@ -1,0 +1,12 @@
+{
+  "name": "@ctr/installations",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": ["dist"],
+  "exports": {".": {"types": "./dist/index.d.ts", "default": "./dist/index.js"}},
+  "bin": {"ctr-installation-reconcile": "dist/cli.js"},
+  "scripts": {"build": "tsc -p tsconfig.build.json", "typecheck": "tsc -p tsconfig.json --noEmit", "lint": "eslint src test", "test": "vitest run", "test:integration": "vitest run test/service-roundtrip.test.ts", "reconcile": "node dist/cli.js"},
+  "dependencies": {"@ctr/db": "workspace:*", "@ctr/github-app": "workspace:*"},
+  "devDependencies": {"@types/node": "^24.10.0", "typescript": "^5.9.3", "vitest": "^5.1.0"}
+}

@@ -241,6 +241,14 @@ jobs:
         env:
           CTR_FIXTURE_TESTS: '1'
 
+      - name: Build installation control integration dependencies
+        run: pnpm --filter @ctr/installations... -r build
+
+      - name: Installation operator HTTP and owned database contract
+        run: pnpm --filter @ctr/installations test:integration --maxWorkers=1
+        env:
+          CTR_INSTALLATION_INTEGRATION: '1'
+
       - name: Check committed migration catalog
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
 

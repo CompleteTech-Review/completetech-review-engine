@@ -1,0 +1,98 @@
+# Authoritative installation reconciliation
+
+This is a bounded implementation under #281. It reconciles an **existing,
+administrator-provisioned** tenant/App/installation binding. It does not infer a
+tenant from a webhook, claim a newly created installation, or complete onboarding.
+The original source specification is unavailable; the decisions below are an
+identified engineering replacement contract.
+
+The `@ctr/installations` operator command and callable runtime obtain their target
+from a separately checked database control login. The caller supplies a delivery
+UUID and trusted mounted configuration, not tenant, organization, repository or
+installation identifiers. The login is mapped by both PostgreSQL role OID and
+role name to one existing binding. Its only application capability is executing
+the narrowly scoped lifecycle read and apply functions; it cannot read or mutate
+tenant tables directly. Ordinary tenant credentials cannot acquire this control
+capability.
+
+Acquisition uses the configured App's signed JWT against the fixed GitHub API
+origin. It verifies the App identity, installation identity and owning account,
+then obtains a fresh metadata-only installation token for bounded repository
+enumeration. Two complete enumerations and a final installation read reject
+observably changing or incomplete captures. This is a consistency check, not an
+atomic GitHub/database snapshot. A verified App's installation 404 disables the
+existing authority as deleted; transport, authorization, rate-limit, parse and
+incomplete-enumeration failures cannot unsuspend or replace state.
+
+The apply capability rechecks the administrator-owned grant and binding under
+locks, validates every observation identity and repository before mutation, and
+compares the revision. It updates this App's repository bindings, installation
+suspension and an immutable canonical observation receipt in one transaction.
+Removing access from one App does not archive a shared repository or delete
+another App's binding. Deleted state cannot be reactivated by this capability.
+Equal delivery replays return the existing receipt; conflicting observations and
+stale new deliveries fail closed. A fresh acquisition is required after a revision
+conflict. The checked client requires a confirmed PostgreSQL COMMIT response
+before reporting an applied or replayed result.
+
+The runtime stops before a later apply after cancellation or timeout. Cancellation
+or connection loss during apply is an uncertain outcome: the command reports
+unavailable, and the operator must reuse the same delivery UUID to reconcile the
+receipt. It does not claim that cancellation can undo a commit that already won.
+Current admissions and executions must recheck active App/binding authority;
+revocation is not proof that already-running remote work was forcibly cancelled.
+
+## Supported operator caller
+
+Build the package and its dependencies, then run:
+
+```sh
+pnpm --filter @ctr/installations... build
+pnpm --filter @ctr/installations reconcile \
+  --config /private/installation-control.json \
+  --delivery 8c388c82-ad6e-4c87-8070-3f23e224ec50
+```
+
+Use a new delivery UUID for a new observation attempt and retain it across
+uncertain retries. The configuration is a regular, caller-owned, absolute-path
+JSON file with no group/other permissions and at most 16 KiB:
+
+```json
+{
+  "app": "review",
+  "clientId": "configured-github-app-client-id",
+  "privateKeyPath": "/private/review-app.pem",
+  "databaseUrl": "postgres://installation_control@localhost/ctr",
+  "schema": "public"
+}
+```
+
+The example contains no private key or password. Real files contain operator
+credentials and must not be committed. The App private-key file is read through
+the existing checked App signing implementation. Diagnostics and stdout contain
+fixed error categories or the receipt status/revision/state, never the database
+URL, App token, raw observation or GitHub response body. There is no configurable
+GitHub origin or production HTTP transport override.
+
+## Provisioning and remaining acceptance
+
+Migration 0034 introduces the administrator-owned control grant and receipt
+contract. Provisioning a control login is a privileged deployment operation: the
+role must be an unprivileged standalone login without inherited memberships,
+schema/database CREATE, tenant table/column grants, or unrelated definer function
+capabilities. The administrator grants only the two lifecycle function signatures
+and inserts the exact role OID/name and existing binding mapping. A dropped and
+recreated role does not inherit a previous OID's capability. Disable or remove the
+grant and revoke EXECUTE to stop future reconciliations; an apply already holding
+the grant lock has its documented transaction ordering.
+
+Actual registered product App credentials and deployed control roles have not
+been demonstrated. Source unit and owned protocol tests do not establish live
+GitHub behavior, production provisioning or complete #281 acceptance. The real
+restricted-role PostgreSQL suite and supported caller roundtrip require separate
+recorded execution. Authenticated bootstrap claim, account ownership verification,
+all lifecycle webhook producers and active-run cancellation remain linked work.
+
+Rollback disables the caller and revokes its function grants first. Preserve
+durable state and immutable replay receipts; the down migration must refuse to
+drop retained lifecycle work rather than silently discarding it.
