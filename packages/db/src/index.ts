@@ -8,6 +8,13 @@ export {
 } from './migrations.js';
 export { writeUnknownTenantDenial, type SecurityDenial } from './security-audit.js';
 export {
+  openAuthorizationAuditStore,
+  writeTenantAuthorization,
+  type AuthorizationAuditStore,
+  type AuthorizationAuditOptions,
+  type TenantAuthorizationEvent,
+} from './authorization-audit.js';
+export {
   openTenantDatabase,
   TenantDatabaseError,
   type TenantDatabase,
