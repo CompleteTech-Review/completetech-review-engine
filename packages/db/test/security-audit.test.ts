@@ -7,6 +7,52 @@ import { Pool } from 'pg';
 import { writeUnknownTenantDenial, type SecurityDenial } from '../src/security-audit.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
 
+async function withAuditFixture<T>(
+  directory: string,
+  use: (fixture: {
+    pool: Pool;
+    owner: Pool;
+    admin: Pool;
+    schema: string;
+    up: () => Promise<void>;
+  }) => Promise<T>,
+): Promise<T> {
+  return withMigrationFixture(directory, async (fixture) => {
+    const password = randomUUID();
+    await fixture.admin.query(`CREATE ROLE ctr_audit LOGIN PASSWORD '${password}'`);
+    await fixture.admin.query(`GRANT USAGE ON SCHEMA "${fixture.schema}" TO ctr_audit`);
+    const pool = new Pool({
+      ...fixture.pool.options,
+      user: 'ctr_audit',
+      password,
+      connectionTimeoutMillis: 2000,
+      options: `-c search_path=${fixture.schema},public`,
+    });
+    const owner = new Pool({
+      ...fixture.pool.options,
+      password: fixture.pool.options.password,
+      connectionTimeoutMillis: 2000,
+      options: `-c search_path=${fixture.schema},public`,
+    });
+    try {
+      return await use({
+        pool,
+        owner,
+        admin: fixture.admin,
+        schema: fixture.schema,
+        up: async () => {
+          await fixture.up();
+          await fixture.admin.query(
+            `GRANT SELECT, INSERT ON "${fixture.schema}".security_audit_events TO ctr_audit`,
+          );
+        },
+      });
+    } finally {
+      await Promise.all([pool.end(), owner.end()]);
+    }
+  });
+}
+
 const directory = fileURLToPath(new URL('../migrations/', import.meta.url));
 const fakeEvents = { on: () => {}, once: () => {}, removeListener: () => {} };
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
@@ -19,13 +65,78 @@ const event = (): SecurityDenial => ({
 });
 
 describe.skipIf(!enabled)('security denial storage', () => {
+  it('rejects migration, owner, bypass and tenant-data credentials before writing', async () => {
+    await withAuditFixture(directory, async ({ pool, owner, admin, schema, up }) => {
+      await up();
+      for (const unsafe of [owner, admin]) {
+        await expect(writeUnknownTenantDenial(unsafe, event())).rejects.toThrow(
+          'Security audit unavailable',
+        );
+      }
+      await admin.query('ALTER ROLE ctr_audit BYPASSRLS');
+      try {
+        await expect(writeUnknownTenantDenial(pool, event())).rejects.toThrow(
+          'Security audit unavailable',
+        );
+      } finally {
+        await admin.query('ALTER ROLE ctr_audit NOBYPASSRLS');
+      }
+      await admin.query(`GRANT SELECT ON "${schema}".tenants TO ctr_audit`);
+      try {
+        await expect(writeUnknownTenantDenial(pool, event())).rejects.toThrow(
+          'Security audit unavailable',
+        );
+      } finally {
+        await admin.query(`REVOKE SELECT ON "${schema}".tenants FROM ctr_audit`);
+      }
+      await admin.query(
+        `CREATE VIEW "${schema}".unsafe_tenant_view AS SELECT * FROM "${schema}".tenants`,
+      );
+      await admin.query(`GRANT SELECT ON "${schema}".unsafe_tenant_view TO ctr_audit`);
+      try {
+        await expect(writeUnknownTenantDenial(pool, event())).rejects.toThrow(
+          'Security audit unavailable',
+        );
+      } finally {
+        await admin.query(`DROP VIEW "${schema}".unsafe_tenant_view`);
+      }
+      expect(
+        (await admin.query(`SELECT count(*)::int AS n FROM "${schema}".security_audit_events`))
+          .rows[0]?.n,
+      ).toBe(0);
+      await writeUnknownTenantDenial(pool, event());
+    });
+  });
+
+  it('rejects column-only access to tenant tables and owner-executed views', async () => {
+    await withAuditFixture(directory, async ({ pool, admin, schema, up }) => {
+      await up();
+      await admin.query(`GRANT SELECT (id) ON "${schema}".tenants TO ctr_audit`);
+      try {
+        await expect(writeUnknownTenantDenial(pool, event())).rejects.toThrow(
+          'Security audit unavailable',
+        );
+      } finally {
+        await admin.query(`REVOKE SELECT (id) ON "${schema}".tenants FROM ctr_audit`);
+      }
+      await admin.query(
+        `CREATE VIEW "${schema}".column_leak AS SELECT id FROM "${schema}".tenants`,
+      );
+      try {
+        await admin.query(`GRANT SELECT (id) ON "${schema}".column_leak TO ctr_audit`);
+        await expect(writeUnknownTenantDenial(pool, event())).rejects.toThrow(
+          'Security audit unavailable',
+        );
+      } finally {
+        await admin.query(`DROP VIEW "${schema}".column_leak`);
+      }
+    });
+  });
+
   it('persists truthful denials, retries safely, and protects the append-only history', async () => {
-    await withMigrationFixture(directory, async ({ pool, schema, up }) => {
+    await withAuditFixture(directory, async ({ pool, owner, schema, up }) => {
       await up();
       pool.options.connectionTimeoutMillis = 2000;
-      pool.on('connect', (client) => {
-        void client.query(`SET search_path TO "${schema}", public`);
-      });
       try {
         const first = event();
         await Promise.all(Array.from({ length: 4 }, () => writeUnknownTenantDenial(pool, first)));
@@ -72,8 +183,10 @@ describe.skipIf(!enabled)('security denial storage', () => {
           'DELETE FROM security_audit_events',
           'TRUNCATE security_audit_events',
           'TRUNCATE security_audit_events CASCADE',
-        ])
-          await expect(pool.query(sql)).rejects.toThrow('append-only');
+        ]) {
+          await expect(pool.query(sql)).rejects.toThrow('permission denied');
+          await expect(owner.query(sql)).rejects.toThrow('append-only');
+        }
         const ambiguous = event();
         const simulated = {
           options: { connectionTimeoutMillis: 2000 },
@@ -185,7 +298,7 @@ describe.skipIf(!enabled)('security denial storage', () => {
         ).toBe(count);
 
         // Hold a conflicting uncommitted row and then an exclusive table lock.
-        const holder = await pool.connect();
+        const holder = await owner.connect();
         try {
           const blocked = event();
           await holder.query('BEGIN');
@@ -247,9 +360,8 @@ describe.skipIf(!enabled)('security denial storage', () => {
         } finally {
           await limited.end();
         }
-        await pool.query(`CREATE TABLE audit_setting_probe (setting text NOT NULL);
-          CREATE FUNCTION audit_setting_probe_fn() RETURNS trigger LANGUAGE plpgsql AS $$
-          BEGIN INSERT INTO audit_setting_probe VALUES (current_setting('synchronous_commit')); RETURN NEW; END $$;
+        await owner.query(`CREATE FUNCTION audit_setting_probe_fn() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN RAISE NOTICE 'audit_setting:%', current_setting('synchronous_commit'); RETURN NEW; END $$;
           CREATE TRIGGER audit_setting_probe_trigger AFTER INSERT ON security_audit_events
           FOR EACH ROW EXECUTE FUNCTION audit_setting_probe_fn()`);
         for (const setting of ['off', 'local', 'remote_write', 'remote_apply']) {
@@ -260,11 +372,14 @@ describe.skipIf(!enabled)('security denial storage', () => {
             options: `-c search_path=${schema},public -c synchronous_commit=${setting}`,
           });
           try {
-            await writeUnknownTenantDenial(configured, event());
-            const observed = await configured.query(
-              'SELECT setting FROM audit_setting_probe ORDER BY ctid DESC LIMIT 1',
+            const notices: string[] = [];
+            configured.on('connect', (client) =>
+              client.on('notice', (notice) => {
+                if (notice.message !== undefined) notices.push(notice.message);
+              }),
             );
-            expect(observed.rows[0].setting).toBe(setting === 'off' ? 'local' : setting);
+            await writeUnknownTenantDenial(configured, event());
+            expect(notices).toContain(`audit_setting:${setting === 'off' ? 'local' : setting}`);
             expect(
               (await configured.query('SHOW synchronous_commit')).rows[0].synchronous_commit,
             ).toBe(setting);
@@ -291,7 +406,7 @@ describe.skipIf(!enabled)('security denial storage', () => {
         // Isolated fault injection: break the actor consistency constraint temporarily
         // so the status predicate is independently observable, then restore it.
         const corrupted = event();
-        await pool.query(
+        await owner.query(
           'ALTER TABLE security_audit_events DROP CONSTRAINT security_audit_events_check',
         );
         try {
@@ -303,14 +418,14 @@ describe.skipIf(!enabled)('security denial storage', () => {
             'Conflicting security denial id',
           );
         } finally {
-          await pool.query(
+          await owner.query(
             'ALTER TABLE security_audit_events DISABLE TRIGGER security_audit_events_append_only',
           );
-          await pool.query('DELETE FROM security_audit_events WHERE id = $1', [corrupted.id]);
-          await pool.query(
+          await owner.query('DELETE FROM security_audit_events WHERE id = $1', [corrupted.id]);
+          await owner.query(
             'ALTER TABLE security_audit_events ENABLE TRIGGER security_audit_events_append_only',
           );
-          await pool.query(
+          await owner.query(
             "ALTER TABLE security_audit_events ADD CONSTRAINT security_audit_events_check CHECK ((actor_status = 'unresolved' AND actor_type IS NULL AND actor_id IS NULL) OR (actor_status = 'verified' AND actor_type IS NOT NULL AND actor_id IS NOT NULL))",
           );
         }
@@ -323,7 +438,7 @@ describe.skipIf(!enabled)('security denial storage', () => {
 
 describe.skipIf(!enabled)('server timeouts and local durability', () => {
   it('uses server lock and statement timeouts and reuses a clean connection', async () => {
-    await withMigrationFixture(directory, async ({ pool, schema, up }) => {
+    await withAuditFixture(directory, async ({ pool, owner, schema, up }) => {
       await up();
       const writer = new Pool({
         ...pool.options,
@@ -332,7 +447,7 @@ describe.skipIf(!enabled)('server timeouts and local durability', () => {
         connectionTimeoutMillis: 2000,
         options: `-c search_path=${schema},public`,
       });
-      const holder = await pool.connect();
+      const holder = await owner.connect();
       try {
         const initial = await writer.query('SELECT pg_backend_pid() AS pid');
         const pid = initial.rows[0].pid;
@@ -375,7 +490,7 @@ describe.skipIf(!enabled)('server timeouts and local durability', () => {
           (await writer.query('SELECT id FROM security_audit_events WHERE id = $1', [locked.id]))
             .rowCount,
         ).toBe(0);
-        await writer.query(`CREATE FUNCTION pause_audit_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(5); RETURN NEW; END $$;
+        await owner.query(`CREATE FUNCTION pause_audit_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(5); RETURN NEW; END $$;
           CREATE TRIGGER pause_audit_insert BEFORE INSERT ON security_audit_events FOR EACH ROW EXECUTE FUNCTION pause_audit_insert()`);
         const slow = event();
         await check(slow, 'Security audit statement canceled', 2400, 3800);
@@ -383,7 +498,7 @@ describe.skipIf(!enabled)('server timeouts and local durability', () => {
           (await writer.query('SELECT id FROM security_audit_events WHERE id = $1', [slow.id]))
             .rowCount,
         ).toBe(0);
-        await writer.query(
+        await owner.query(
           'DROP TRIGGER pause_audit_insert ON security_audit_events; DROP FUNCTION pause_audit_insert()',
         );
         await writeUnknownTenantDenial(writer, event());
@@ -396,7 +511,7 @@ describe.skipIf(!enabled)('server timeouts and local durability', () => {
   });
 
   it('upgrades off to local without waiting for a missing synchronous standby', async () => {
-    await withMigrationFixture(directory, async ({ pool, admin, schema, up }) => {
+    await withAuditFixture(directory, async ({ pool, admin, schema, up }) => {
       await up();
       await admin.query("ALTER SYSTEM SET synchronous_standby_names = 'ghost'");
       await admin.query('SELECT pg_reload_conf()');
@@ -443,9 +558,9 @@ describe.skipIf(!enabled)('server timeouts and local durability', () => {
 describe.skipIf(!enabled)('writer backend failure', () => {
   for (const signal of ['terminate', 'cancel'] as const) {
     it(`safely handles backend ${signal} with no child error handlers`, async () => {
-      await withMigrationFixture(directory, async ({ pool, admin, schema, up }) => {
+      await withAuditFixture(directory, async ({ pool, owner, admin, schema, up }) => {
         await up();
-        const holder = await pool.connect();
+        const holder = await owner.connect();
         const id = randomUUID();
         const child = fork(
           fileURLToPath(new URL('./support/security-audit-signal-child.ts', import.meta.url)),
@@ -541,6 +656,41 @@ describe.skipIf(!enabled)('writer backend failure', () => {
   }
 });
 
+it.each([
+  ['55P03', 'Security audit lock timeout'],
+  ['57014', 'Security audit statement canceled'],
+  ['XX000', 'Security audit unavailable'],
+])('sanitizes driver error %s without retaining nested causes', async (code, message) => {
+  const privateError = Object.assign(
+    new Error('private driver message', { cause: new Error('private nested credential') }),
+    { code, detail: 'private driver detail' },
+  );
+  const fake = {
+    options: { connectionTimeoutMillis: 2000 },
+    connect: async () => ({
+      ...fakeEvents,
+      query: async (sql: string) => {
+        if (sql.includes('ctr_security_role')) return { rows: [{ safe: true }] };
+        if (sql.startsWith('INSERT')) throw privateError;
+        return { rows: [] };
+      },
+      release: () => {},
+    }),
+  } as unknown as Pool;
+  let caught: unknown;
+  try {
+    await writeUnknownTenantDenial(fake, event());
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(Error);
+  expect(caught).not.toBe(privateError);
+  expect((caught as Error).message).toBe(message);
+  expect((caught as Error).cause).toBeUndefined();
+  expect(Object.keys(caught as Error)).toEqual([]);
+  expect(String((caught as Error).stack)).not.toContain('private');
+});
+
 it('discards a client after rollback fails', async () => {
   const commands: string[] = [];
   let discarded: boolean | undefined;
@@ -550,6 +700,7 @@ it('discards a client after rollback fails', async () => {
       ...fakeEvents,
       query: async (sql: string) => {
         commands.push(sql);
+        if (sql.includes('ctr_security_role')) return { rows: [{ safe: true }] };
         if (sql.startsWith('INSERT'))
           throw Object.assign(new Error('private-message'), {
             code: '23514',
@@ -574,7 +725,8 @@ it('discards a client after rollback fails', async () => {
   expect((caught as Error).message).toBe('Security audit unavailable');
   expect(Object.keys(caught as Error)).toEqual([]);
   expect((caught as Error).cause).toBeUndefined();
-  expect(commands[0]).toBe('BEGIN ISOLATION LEVEL READ COMMITTED');
+  expect(commands[0]).toContain('ctr_security_role');
+  expect(commands[1]).toBe('BEGIN ISOLATION LEVEL READ COMMITTED');
   expect(commands.at(-1)).toBe('ROLLBACK');
   expect(discarded).toBe(true);
 });
@@ -600,7 +752,8 @@ it('discards a timed-out client once and retains its guard until end', async () 
   await expect(writeUnknownTenantDenial(fake, event())).rejects.toThrow(
     'Security audit unavailable',
   );
-  expect(commands).toEqual(['BEGIN ISOLATION LEVEL READ COMMITTED']);
+  expect(commands).toHaveLength(1);
+  expect(commands[0]).toContain('ctr_security_role');
   expect(releases).toEqual([true]);
   expect(client.listenerCount('error')).toBe(2);
   client.emit('error', new Error('disconnect after discard'));
@@ -661,7 +814,13 @@ it('bounds the documented operation count on success and failed commit', async (
         query: async (sql: string) => {
           commands.push(sql);
           if (failCommit && sql === 'COMMIT') throw new Error('private commit failure');
-          return { rows: sql.includes('AS matches') ? [{ matches: true }] : [] };
+          return {
+            rows: sql.includes('ctr_security_role')
+              ? [{ safe: true }]
+              : sql.includes('AS matches')
+                ? [{ matches: true }]
+                : [],
+          };
         },
         release: () => {},
       }),
@@ -670,11 +829,11 @@ it('bounds the documented operation count on success and failed commit', async (
       await expect(writeUnknownTenantDenial(fake, event())).rejects.toThrow(
         'Security audit unavailable',
       );
-      expect(commands).toHaveLength(8);
+      expect(commands).toHaveLength(9);
       expect(commands.at(-1)).toBe('ROLLBACK');
     } else {
       await writeUnknownTenantDenial(fake, event());
-      expect(commands).toHaveLength(7);
+      expect(commands).toHaveLength(8);
       expect(commands.at(-1)).toBe('COMMIT');
     }
   }

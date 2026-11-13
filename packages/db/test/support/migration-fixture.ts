@@ -130,7 +130,9 @@ export async function withMigrationFixture<T>(
           throw new MigrationError('disposable migration role state changed');
       } catch (error) {
         if (actionFailed)
-          throw new AggregateError([actionError, error], 'migration and isolation checks failed');
+          throw new AggregateError([actionError, error], 'migration and isolation checks failed', {
+            cause: error,
+          });
         throw error;
       }
       if (actionFailed) throw actionError;
@@ -266,8 +268,8 @@ export async function withMigrationFixture<T>(
             ),
           }));
           // Refuse all data-bearing fixtures. Do not rely on estimated row counts.
-          const tables = await client.query<{ name: string }>(
-            `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          const tables = await client.query<{ name: string; forced: boolean }>(
+            `SELECT c.relname AS name, c.relforcerowsecurity AS forced FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
            WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND c.relname <> 'schema_migrations'`,
             [schema],
           );
@@ -278,7 +280,15 @@ export async function withMigrationFixture<T>(
             for (const table of tables.rows) {
               const name = `"${table.name.replaceAll('"', '""')}"`;
               await client.query(`LOCK TABLE "${schema}".${name} IN ACCESS EXCLUSIVE MODE`);
+              // This is the fixture's migration owner, never an application role.
+              // Inspect every row even with FORCE enabled. The change is inside
+              // this locked transaction and restored before any down migration;
+              // a failure rolls the flag back as well as the migration work.
+              if (table.forced)
+                await client.query(`ALTER TABLE "${schema}".${name} NO FORCE ROW LEVEL SECURITY`);
               const result = await client.query(`SELECT 1 FROM "${schema}".${name} LIMIT 1`);
+              if (table.forced)
+                await client.query(`ALTER TABLE "${schema}".${name} FORCE ROW LEVEL SECURITY`);
               if (result.rowCount !== 0)
                 throw new MigrationError(`fixture table ${table.name} contains data`);
             }

@@ -1,9 +1,19 @@
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
+import { SECURITY_AUDIT_ROLE_CHECK } from './security-audit-role.js';
 
 const ACQUIRE_TIMEOUT_MS = 2000;
 const QUERY_TIMEOUT_MS = 4000;
 
 class AuditConflict extends Error {}
+
+/** Driver errors can contain secrets; only these fixed classifications may escape. */
+function sanitizedAuditFailure(error: unknown): Error {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    if (error.code === '55P03') return new Error('Security audit lock timeout');
+    if (error.code === '57014') return new Error('Security audit statement canceled');
+  }
+  return new Error('Security audit unavailable');
+}
 
 type GuardedClient = { client: PoolClient; broken: boolean; release: (discard: boolean) => void };
 
@@ -152,6 +162,8 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
     }
   };
   try {
+    const role = await query<{ safe: boolean }>(SECURITY_AUDIT_ROLE_CHECK);
+    if (!role.rows[0]?.safe) throw new Error('Security audit unavailable');
     await query('BEGIN ISOLATION LEVEL READ COMMITTED');
     await query("SET LOCAL lock_timeout = '1500ms'");
     await query("SET LOCAL statement_timeout = '3000ms'");
@@ -182,11 +194,7 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
       }
     }
     if (error instanceof AuditConflict) throw error;
-    if (typeof error === 'object' && error !== null && 'code' in error) {
-      if (error.code === '55P03') throw new Error('Security audit lock timeout');
-      if (error.code === '57014') throw new Error('Security audit statement canceled');
-    }
-    throw new Error('Security audit unavailable');
+    throw sanitizedAuditFailure(error);
   } finally {
     if (!released) guarded.release(discard);
   }

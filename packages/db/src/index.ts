@@ -13,3 +13,10 @@ export {
   type AuthorizationAuditStore,
   type TenantAuthorizationEvent,
 } from './authorization-audit.js';
+export {
+  openTenantDatabase,
+  TenantDatabaseError,
+  type TenantDatabase,
+  type TenantDatabaseOptions,
+  type TenantQueries,
+} from './tenant-database.js';
