@@ -77,8 +77,16 @@ run "private_encrypted_substrate" {
     error_message = "Evidence storage must reject public access and ACLs and retain versions."
   }
   assert {
-    condition     = one(one(aws_s3_bucket_server_side_encryption_configuration.evidence.rule).apply_server_side_encryption_by_default).kms_master_key_id == aws_kms_key.data.arn && one(one(aws_s3_bucket_server_side_encryption_configuration.evidence.rule).apply_server_side_encryption_by_default).sse_algorithm == "aws:kms" && aws_kms_key.data.enable_key_rotation && aws_kms_key.data.deletion_window_in_days == 30 && jsondecode(aws_s3_bucket_policy.evidence.policy).Statement[0].Condition.Bool["aws:SecureTransport"] == "false"
+    condition     = one(one(aws_s3_bucket_server_side_encryption_configuration.evidence.rule).apply_server_side_encryption_by_default).kms_master_key_id == aws_kms_key.data.arn && one(one(aws_s3_bucket_server_side_encryption_configuration.evidence.rule).apply_server_side_encryption_by_default).sse_algorithm == "aws:kms" && aws_kms_key.data.enable_key_rotation && aws_kms_key.data.deletion_window_in_days == 30
     error_message = "Storage must use rotating KMS keys and deny insecure transport."
+  }
+  assert {
+    condition = anytrue([for statement in jsondecode(aws_s3_bucket_policy.evidence.policy).Statement :
+      statement.Effect == "Deny" && statement.Principal == "*" && statement.Action == "s3:*" &&
+      toset(statement.Resource) == toset([aws_s3_bucket.evidence.arn, "${aws_s3_bucket.evidence.arn}/*"]) &&
+      statement.Condition == { Bool = { "aws:SecureTransport" = "false" } }
+    ])
+    error_message = "Insecure transport denial must cover all principals, all S3 actions, and both bucket and object resources."
   }
   assert {
     condition     = module.webhook_queue.source_queue_name == "dev-webhook" && module.webhook_queue.dlq_name == "dev-webhook-dlq" && output.database_master_secret_arn == "arn:aws:secretsmanager:us-east-1:123456789012:secret:reference-master"
@@ -163,4 +171,11 @@ run "staging_identity" {
     condition     = aws_db_instance.database.identifier == "ctr-staging-database" && aws_vpc.environment.tags.environment == "staging" && module.webhook_queue.source_queue_name == "staging-webhook" && aws_s3_bucket.evidence.bucket == "ctr-reference-only-staging"
     error_message = "Environment identities must remain distinct while using the same module."
   }
+}
+
+run "reject_account_namespace_bucket" {
+  command = plan
+  module { source = "../modules/environment-substrate" }
+  variables { evidence_bucket_name = "ctr-review-invalid-an" }
+  expect_failures = [var.evidence_bucket_name]
 }

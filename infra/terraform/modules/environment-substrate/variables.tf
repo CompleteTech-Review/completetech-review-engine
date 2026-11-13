@@ -44,7 +44,7 @@ variable "evidence_bucket_name" {
   description = "Globally unique, explicitly supplied evidence bucket name."
   type        = string
   validation {
-    condition     = length(var.evidence_bucket_name) >= 3 && length(var.evidence_bucket_name) <= 63 && can(regex("^[a-z0-9][a-z0-9-]+[a-z0-9]$", var.evidence_bucket_name)) && !startswith(var.evidence_bucket_name, "xn--") && !startswith(var.evidence_bucket_name, "sthree-") && !startswith(var.evidence_bucket_name, "amzn-s3-demo-") && !endswith(var.evidence_bucket_name, "-s3alias") && !endswith(var.evidence_bucket_name, "--ol-s3") && !endswith(var.evidence_bucket_name, "--x-s3") && !endswith(var.evidence_bucket_name, "--table-s3")
+    condition     = length(var.evidence_bucket_name) >= 3 && length(var.evidence_bucket_name) <= 63 && can(regex("^[a-z0-9][a-z0-9-]+[a-z0-9]$", var.evidence_bucket_name)) && !startswith(var.evidence_bucket_name, "xn--") && !startswith(var.evidence_bucket_name, "sthree-") && !startswith(var.evidence_bucket_name, "amzn-s3-demo-") && !endswith(var.evidence_bucket_name, "-s3alias") && !endswith(var.evidence_bucket_name, "--ol-s3") && !endswith(var.evidence_bucket_name, "--x-s3") && !endswith(var.evidence_bucket_name, "--table-s3") && !endswith(var.evidence_bucket_name, "-an")
     error_message = "Supply a standard S3 bucket name using lowercase letters, digits and hyphens, without reserved prefixes/suffixes."
   }
 }

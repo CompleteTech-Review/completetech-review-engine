@@ -24,7 +24,10 @@ output a password, secret value, access token or database connection string.
 Resource encryption in this module is an infrastructure control. It does not implement
 or prove per-tenant envelope encryption, key rewrapping or the object authorization
 contract required by #315 and #316. A storage reference is not permission to read every
-tenant's objects.
+tenant's objects. S3 uses the environment KMS key as its default encryption setting;
+this milestone does not enforce that exact key on uploads that explicitly request
+other encryption. Later upload authorization must establish and test any stronger
+key-use requirement.
 
 Applications, sandbox hosts, runtime IAM grants, database roles and migrations are
 separate work. In particular, an RDS master secret is for controlled administration;
@@ -71,6 +74,19 @@ on `PATH` to check formatting, initialize the locked provider and validate its s
 and mocked plans. The `Environment substrate` GitHub workflow runs the same command
 without cloud credentials. It never runs a live plan or apply.
 
+Here, offline means no AWS service or deployment calls. A clean runner still needs
+network access to Terraform releases and the Terraform Registry/provider distribution
+for tool acquisition and `terraform init`; a plugin cache does not guarantee registry
+access is unnecessary. The script replaces user Terraform CLI configuration, so a
+locally configured provider mirror is not inherited. This command is not an air-gapped
+installation path. Local prerequisites are Terraform 1.14.3, Bash, Python 3 and standard
+Unix copy/temp-directory tools; CI also uses curl, unzip and sha256sum to acquire and
+verify Terraform. Configuration-only destroy guards are checked separately because
+fresh mocked plans have no existing resources whose destruction would be planned.
+The same command exercises removed, false, commented and misplaced guard counterfactuals,
+and runs real mocked plans with narrowed or disabled transport-denial statements to
+prove those regressions fail the intended policy assertion.
+
 Mocked plans can detect incorrect wiring, missing declared protections and rejected
 input cases. They cannot prove AWS account permissions, service quotas, actual network
 reachability, encryption behavior, backup recovery, queue persistence, alarm delivery or
@@ -85,6 +101,10 @@ The following work remains explicit and must not be inferred from a green source
   availability targets, a numeric spending ceiling and a named operations owner.
 - Usable AWS access with reviewed CI OIDC trust and least-privilege plan/apply roles;
   backend bootstrap and a protected, environment-specific apply process.
+- Account-bootstrap ownership and verification that all four **account-level** S3
+  Block Public Access settings are enabled, as required by ADR 0008 rule 5. This
+  reusable environment module manages bucket-level protections only; it does not
+  establish or replace the account-wide control. See the [AWS control description](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html).
 - Current AWS account and regional quota checks, cost assessment and applicable
   data-processing terms.
 - Temporal Cloud account and contract, namespace Regions and residency/support-access
