@@ -46,6 +46,26 @@ class TokenFindingGateway extends MockModelGateway {
 
 describe('stateless installation tokens on actual publication surfaces', () => {
   it.each([
+    [
+      'inline code HTML attribute',
+      '`<img title="' + token + '">`',
+      '`<img title="' + titleToken + '">`',
+    ],
+    [
+      'code fence HTML comment',
+      '\n```html\n<!-- ' + token + ' -->\n```\n',
+      '`<!-- ' + titleToken + ' -->`',
+    ],
+    [
+      'link payload',
+      token.replace('b'.repeat(180), '[' + 'b'.repeat(180) + '](https://example.invalid)'),
+      titleToken.replace('b'.repeat(20), '[' + 'b'.repeat(20) + '](https://example.invalid)'),
+    ],
+    [
+      'image payload',
+      token.replace('b'.repeat(180), '![' + 'b'.repeat(180) + '](https://example.invalid)'),
+      titleToken.replace('b'.repeat(20), '![' + 'b'.repeat(20) + '](https://example.invalid)'),
+    ],
     ['raw', token, titleToken],
     [
       'Markdown escaped',

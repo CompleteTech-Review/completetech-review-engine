@@ -48,6 +48,93 @@ describe('GitHub installation token publication redaction', () => {
     expect(sanitizePublishedText(`before ${token} after`)).toBe('before \\[REDACTED\\] after');
   });
 
+  it.each([
+    ['inline code attribute', (token: string) => '`<img title="' + token + '">`'],
+    ['fenced code attribute', (token: string) => '```html\n<span title="' + token + '">\n```'],
+    ['indented code attribute', (token: string) => '    <img title="' + token + '">'],
+    ['inline code comment', (token: string) => '`<!-- ' + token + ' -->`'],
+    ['fenced code comment', (token: string) => '```html\n<!-- ' + token + ' -->\n```'],
+    [
+      'link payload',
+      (token: string) =>
+        token.replace(/b{20,}/, (payload) => '[' + payload + '](https://example.invalid)'),
+    ],
+    [
+      'link payload and signature',
+      (token: string) =>
+        token.replace(/b{20,}\.[c]+/, (payload) => '[' + payload + '](https://example.invalid)'),
+    ],
+    [
+      'link with title',
+      (token: string) =>
+        token.replace(
+          /b{20,}/,
+          (payload) => '[' + payload + '](https://example.invalid "public hint")',
+        ),
+    ],
+    [
+      'link with nested destination',
+      (token: string) =>
+        token.replace(/b{20,}/, (payload) => '[' + payload + '](https://example.invalid/a_(b))'),
+    ],
+    [
+      'reference link payload',
+      (token: string) =>
+        token.replace(/b{20,}/, (payload) => '[' + payload + '][public reference]') +
+        '\n\n[public reference]: https://example.invalid',
+    ],
+    [
+      'image payload',
+      (token: string) =>
+        token.replace(/b{20,}/, (payload) => '![' + payload + '](https://example.invalid)'),
+    ],
+    [
+      'image payload with title',
+      (token: string) =>
+        token.replace(
+          /b{20,}/,
+          (payload) => '![' + payload + '](https://example.invalid "public hint")',
+        ),
+    ],
+  ])('keeps credentials absent in rendered %s contexts', (_shape, wrap) => {
+    for (const token of [statelessToken, 'ghs_' + 'a'.repeat(36)]) {
+      const result = sanitizePublishedText(wrap(token));
+      const rendered = new MarkdownIt('commonmark').render(result);
+      expect(rendered).not.toContain('ghs');
+      expect(rendered).not.toMatch(/a{20}|b{20}|c{20}/);
+      expect(rendered).toContain('REDACTED');
+    }
+  });
+
+  it.each([
+    ['angle destination with unmatched close', '<https://example.invalid/a)b>'],
+    ['angle destination with unmatched open', '<https://example.invalid/a(b>'],
+    ['angle destination with quotes', '<https://example.invalid/a\"b>'],
+    ['apostrophe in destination', "https://example.invalid/a'b"],
+    ['quote in destination', 'https://example.invalid/a"b'],
+    ['escaped parenthesis', 'https://example.invalid/a\\)b'],
+  ])('preserves surrounding prose with %s', (_shape, destination) => {
+    const input = statelessToken.replace(
+      /b{20,}/,
+      (payload) => '[' + payload + '](' + destination + ')',
+    );
+    const rendered = new MarkdownIt('commonmark').render(
+      sanitizePublishedText('before ' + input + ' after'),
+    );
+    expect(rendered).toBe('<p>before [REDACTED] after</p>\n');
+  });
+
+  it('redacts token labels before the supported LaTeX-style link cleanup', () => {
+    const input = statelessToken.replace(
+      /b{20,}/,
+      (payload) => '\\href{https://example.invalid}{' + payload + '}',
+    );
+    const rendered = new MarkdownIt('commonmark').render(
+      sanitizePublishedText('before ' + input + ' after'),
+    );
+    expect(rendered).toBe('<p>before [REDACTED] after</p>\n');
+  });
+
   it('does not let an adjacent identifier hide the installation-token prefix', () => {
     expect(sanitizePublishedText(`trace_${statelessToken}`)).toBe('trace\\_\\[REDACTED\\]');
   });

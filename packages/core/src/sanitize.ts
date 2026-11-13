@@ -285,14 +285,74 @@ function escapeHtml(text: string): string {
   });
 }
 
+interface RedactionSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
 /**
- * Match on a decoded view while replacing the original source span. Otherwise an
- * early raw-prefix match can remove `ghs_` before a later escaped dot/entity is
- * decoded, leaving a payload/signature that the second pass can no longer identify.
- * This decodes Markdown representation only, never JWT claims or authenticity.
+ * A link's destination/title or reference label is not visible credential text.
+ * Scan each suffix once, including escaped/nested parentheses and quoted titles.
+ * An unfinished suffix consumes the remaining bounded input conservatively.
  */
-function redactInstallationTokens(input: string, includeFragments: boolean): string {
-  if (!/ghs|[&\\*`~<[]/.test(input)) return input;
+function installationLinkSuffixes(input: string): RedactionSpan[] {
+  const spans: RedactionSpan[] = [];
+  for (let index = 0; index < input.length; index++) {
+    if (input[index] !== ']') continue;
+    let start = index + 1;
+    while (start < input.length && /[ \t\n]/.test(input[start]!)) start++;
+    const opener = input[start];
+    if (opener !== '(' && opener !== '[') continue;
+    const closer = opener === '(' ? ')' : ']';
+    let depth = 1;
+    let quote = '';
+    let angleDestination = false;
+    let destinationStart = start + 1;
+    while (/[ \t\n]/.test(input[destinationStart] ?? '')) destinationStart++;
+    let end = start + 1;
+    for (; end < input.length; end++) {
+      const character = input[end];
+      if (character === '\\') {
+        end++;
+      } else if (angleDestination) {
+        if (character === '>') angleDestination = false;
+      } else if (opener === '(' && end === destinationStart && character === '<') {
+        angleDestination = true;
+      } else if (quote) {
+        if (character === quote) quote = '';
+      } else if (
+        opener === '(' &&
+        (character === '"' || character === "'") &&
+        /[ \t\n]/.test(input[end - 1]!)
+      ) {
+        quote = character;
+      } else if (character === opener) {
+        depth++;
+      } else if (character === closer && --depth === 0) {
+        end++;
+        break;
+      }
+    }
+    spans.push({ start: index, end: Math.min(end, input.length) });
+    index = end - 1;
+  }
+  return spans;
+}
+
+/**
+ * Find installation tokens without mutating the input. A literal view protects
+ * code/HTML attributes that publication preserves; a flattened view joins visible
+ * text across formatting, HTML and link destinations. Both views refer to the
+ * same original source: an early partial match must never destroy the anchor
+ * needed by a later, more complete match.
+ *
+ * Decoding is limited to Markdown representation, never JWT claims/authenticity.
+ */
+function installationTokenSpans(
+  input: string,
+  includeFragments: boolean,
+  flattenMarkup: boolean,
+): RedactionSpan[] {
   const units: {
     originalStart: number;
     originalEnd: number;
@@ -300,9 +360,33 @@ function redactInstallationTokens(input: string, includeFragments: boolean): str
     decodedEnd: number;
   }[] = [];
   const chunks: string[] = [];
-  const htmlSpans: { start: number; end: number }[] = [];
-  removeBlockHtml(input, (start, end) => htmlSpans.push({ start, end }));
-  let htmlIndex = 0;
+  const hidden: RedactionSpan[] = [];
+  if (flattenMarkup) {
+    removeBlockHtml(input, (start, end) => hidden.push({ start, end }));
+    hidden.push(...installationLinkSuffixes(input));
+    // Publication also supports this bounded LaTeX-style link normalization.
+    // Project its retained label before any prefix match can destroy an anchor.
+    for (const match of input.matchAll(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi)) {
+      const labelStart = match.index + match[0].length - match[1]!.length - 1;
+      hidden.push(
+        { start: match.index, end: labelStart },
+        { start: match.index + match[0].length - 1, end: match.index + match[0].length },
+      );
+    }
+    hidden.sort((left, right) => left.start - right.start || right.end - left.end);
+    // Overlapping syntax projections must retain the longest hidden tail.
+    // Otherwise a link suffix starting inside an HTML span could be skipped
+    // after the shorter HTML transformation advances the source cursor.
+    let length = 0;
+    for (const span of hidden) {
+      const previous = hidden[length - 1];
+      if (previous && span.start <= previous.end)
+        hidden[length - 1] = { start: previous.start, end: Math.max(previous.end, span.end) };
+      else hidden[length++] = span;
+    }
+    hidden.length = length;
+  }
+  let hiddenIndex = 0;
   let cursor = 0;
   let decodedLength = 0;
   const appendUnit = (start: number, end: number, decoded: string): void => {
@@ -320,22 +404,22 @@ function redactInstallationTokens(input: string, includeFragments: boolean): str
     decodedLength += decoded.length;
     cursor = end;
   };
-  // Merge two ordered scans; tags use the same quote-aware bounded HTML scanner
-  // as publication removal. Formatting/removal markers are invisible only in the
-  // matching view, so a token split across formatting cannot lose its anchor.
-  for (const match of input.matchAll(
-    /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};| ?\[link removed\]|\[(?:(?:html|image) removed|content omitted|REDACTED)\]|[*`~]/gi,
-  )) {
-    while (htmlIndex < htmlSpans.length && htmlSpans[htmlIndex]!.start <= match.index) {
-      const span = htmlSpans[htmlIndex++]!;
+  const representation = flattenMarkup
+    ? /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};| ?\[link removed\]|\[(?:(?:html|image) removed|content omitted|REDACTED)\]|!\[|[\[\]*`~]/gi
+    : /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};/gi;
+  for (const match of input.matchAll(representation)) {
+    while (hiddenIndex < hidden.length && hidden[hiddenIndex]!.start <= match.index) {
+      const span = hidden[hiddenIndex++]!;
       appendUnit(span.start, span.end, '');
     }
-    const formatting = /^[*`~]$/.test(match[0]) || match[0].trimStart().startsWith('[');
+    const formatting =
+      flattenMarkup &&
+      (/^[\[\]*`~]$/.test(match[0]) || match[0] === '![' || match[0].trimStart().startsWith('['));
     const decoded = formatting ? '' : stripControlCharacters(markdown.utils.unescapeAll(match[0]));
     appendUnit(match.index, match.index + match[0].length, decoded);
   }
-  while (htmlIndex < htmlSpans.length) {
-    const span = htmlSpans[htmlIndex++]!;
+  while (hiddenIndex < hidden.length) {
+    const span = hidden[hiddenIndex++]!;
     appendUnit(span.start, span.end, '');
   }
   chunks.push(input.slice(cursor));
@@ -353,16 +437,35 @@ function redactInstallationTokens(input: string, includeFragments: boolean): str
     }
     return index + offset;
   };
-  // A clipped input/parser prefix can contain fewer than 20 token characters.
-  // Conservatively mask recognizable fragments in that case, including ghs_ alone.
+  // Clipped input/parser text can retain fewer than 20 token characters.
   const pattern = includeFragments ? /ghs_[A-Za-z0-9._-]*/g : /ghs_[A-Za-z0-9._-]{20,}/g;
-  const output: string[] = [];
-  cursor = 0;
+  const spans: RedactionSpan[] = [];
   for (const match of view.matchAll(pattern)) {
-    const start = originalIndex(match.index, false);
-    const end = originalIndex(match.index + match[0].length, true);
-    output.push(input.slice(cursor, start), REDACTED);
-    cursor = end;
+    spans.push({
+      start: originalIndex(match.index, false),
+      end: originalIndex(match.index + match[0].length, true),
+    });
+  }
+  return spans;
+}
+
+function redactInstallationTokens(input: string, includeFragments: boolean): string {
+  if (!/ghs|[&\\*`~<[]/.test(input)) return input;
+  const spans = [
+    ...installationTokenSpans(input, includeFragments, false),
+    ...installationTokenSpans(input, includeFragments, true),
+  ].sort((left, right) => left.start - right.start || right.end - left.end);
+  const merged: { start: number; end: number }[] = [];
+  for (const span of spans) {
+    const previous = merged.at(-1);
+    if (previous && span.start <= previous.end) previous.end = Math.max(previous.end, span.end);
+    else merged.push({ ...span });
+  }
+  const output: string[] = [];
+  let cursor = 0;
+  for (const span of merged) {
+    output.push(input.slice(cursor, span.start), REDACTED);
+    cursor = span.end;
   }
   return cursor === 0 ? input : output.join('') + input.slice(cursor);
 }

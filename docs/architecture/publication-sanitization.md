@@ -23,16 +23,19 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   describes both formats, and its
   [October 2026 rollout announcement](https://github.blog/changelog/2026-10-02-stateless-github-app-installation-tokens-rolled-out/)
   confirms the new default. This is text redaction, not installation-token validation.
-  Matching uses a bounded view of decoded Markdown escapes and character references,
-  inline formatting, quote-aware HTML spans and known removal markers, then removes
-  the entire corresponding original span. Selectively encoding a dot or body
-  character, or formatting a payload, cannot make the first pass remove only the
-  token prefix. Unrelated markup retains its original representation. If raw input or a parser prefix was
-  clipped, recognizable `ghs_` fragments are conservatively redacted even below the
-  ordinary 20-character detection floor; this can also hide short token-like prose in
-  an already-truncated input. Decoding is lexical with bounded entity/escape units,
-  uses forward lexical scans and linear offset metadata within the existing input cap, and does not increase
-  the Markdown parser's input or nesting limits.
+  Matching collects spans from both a literal decoded view and a flattened Markdown
+  view of the same bounded input, then merges the spans before removing any source.
+  The literal view retains HTML attributes/comments inside code. The flattened view
+  joins token text across inline formatting, HTML, link destinations/titles and
+  reference labels. Thus a partial match cannot destroy the prefix needed by a
+  complete match in the other view. Escapes and character references are decoded
+  only for matching; unrelated source bytes retain their original representation.
+  If raw input or a parser prefix was clipped, recognizable `ghs_` fragments are
+  conservatively redacted even below the ordinary 20-character detection floor;
+  this can also hide short token-like prose in already-truncated input. Forward
+  lexical scans and offset metadata remain bounded by the existing input cap.
+  Sorting and merging source spans takes O(n log n) time within that cap; it does
+  not increase the Markdown parser input/nesting limits.
 - Redacts nested object and array values after a credential key as a unit, so
   `{"password": {"secret": "..."}}` and `{"password": ["..."]}` do not leave the inner
   value readable. Malformed suffix text between a quoted key and its delimiter is
