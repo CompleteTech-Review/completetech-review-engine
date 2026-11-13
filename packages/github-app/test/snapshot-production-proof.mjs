@@ -21,6 +21,7 @@ import { pathToFileURL } from 'node:url';
 if (process.argv.length !== 3) throw new Error('Supply the built production package directory');
 const root = resolve(process.argv[2]);
 const directory = mkdtempSync(join(tmpdir(), 'ctr-snapshot-production-'));
+const syntheticToken = 'ghs_123_' + 'A'.repeat(180) + '.' + 'B-'.repeat(90) + '.' + 'C_'.repeat(80);
 const headSha = 'a'.repeat(40);
 const baseSha = 'b'.repeat(40);
 const mergeBaseSha = 'c'.repeat(40);
@@ -54,7 +55,7 @@ import assert from 'node:assert/strict';
 import { verify } from 'node:crypto';
 const keys = ${JSON.stringify(publicKeys)};
 const app = process.env.SYNTHETIC_APP;
-const token = 'ghs_123_' + 'A'.repeat(180) + '.' + 'B-'.repeat(90) + '.' + 'C_'.repeat(80);
+const token = ${JSON.stringify(syntheticToken)};
 let step = 0;
 const paths = [
   '/app/installations/11/access_tokens', '/repos/complete/synthetic/pulls/7',
@@ -105,9 +106,14 @@ process.on('exit', () => { if (!process.exitCode && step && step !== paths.lengt
     if (result.error) throw result.error;
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stderr, '');
+    assert.equal(
+      (result.stdout + result.stderr).includes(syntheticToken),
+      false,
+      'Installation credential leaked to command output',
+    );
     assert.doesNotMatch(
       result.stdout + result.stderr,
-      /SYNTHETIC_PRIVATE_RESPONSE_MARKER|ghs_SYNTHETIC|Bearer |-----BEGIN|eyJ/,
+      /SYNTHETIC_PRIVATE_RESPONSE_MARKER|Bearer |-----BEGIN|eyJ/,
     );
     return result.stdout;
   }
@@ -132,7 +138,10 @@ process.on('exit', () => { if (!process.exitCode && step && step !== paths.lengt
         configs[app],
       ),
     );
-    assert.equal(summary.path, join(output, `${summary.contentHash}.json`));
+    assert.deepEqual(summary, {
+      path: join(output, `${summary.contentHash}.json`),
+      contentHash: summary.contentHash,
+    });
     assert.deepEqual(readdirSync(output), [`${summary.contentHash}.json`]);
     assert.equal(statSync(summary.path).mode & 0o777, 0o600);
     const artifact = JSON.parse(readFileSync(summary.path, 'utf8'));
