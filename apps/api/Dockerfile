@@ -14,6 +14,7 @@ COPY apps/web/package.json apps/web/package.json
 COPY packages/core/package.json packages/core/package.json
 COPY packages/config/package.json packages/config/package.json
 COPY packages/db/package.json packages/db/package.json
+COPY packages/review/package.json packages/review/package.json
 COPY packages/queue/package.json packages/queue/package.json
 RUN pnpm install --frozen-lockfile --filter @ctr/api...
 COPY apps/api apps/api
