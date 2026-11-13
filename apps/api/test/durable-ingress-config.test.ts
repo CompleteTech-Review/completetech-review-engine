@@ -47,7 +47,12 @@ describe('ingress runtime configuration (no network)', () => {
     expect(LOCAL_REFERENCE_INGRESS_LIMITS.requestBounds).toMatchObject({
       capacity: 8,
       perPeer: 8,
-      deadlineMs: 30000,
+      deadlineMs: 9500,
+    });
+    expect(LOCAL_REFERENCE_INGRESS_LIMITS.admissionQueue).toEqual({
+      capacity: 64,
+      perPeer: 64,
+      timeoutMs: 4000,
     });
     expect(LOCAL_REFERENCE_DISPATCH_OPTIONS.concurrency).toBe(
       LOCAL_REFERENCE_INGRESS_LIMITS.requestBounds.capacity,
