@@ -22,4 +22,20 @@ export {
   type TenantQueries,
 } from './tenant-database.js';
 
-export { openIdentitySessionStore, IdentitySessionStoreError, type IdentitySessionStore, type IdentitySessionStoreOptions, type IdentityOAuthState, type IdentitySessionRecord, type IdentityMembership, type IdentityCreateSession } from './identity-session-store.js';
+export {
+  openIdentitySessionStore,
+  IdentitySessionStoreError,
+  type IdentitySessionStore,
+  type IdentitySessionStoreOptions,
+  type IdentityOAuthState,
+  type IdentitySessionRecord,
+  type IdentityMembership,
+  type IdentityCreateSession,
+} from './identity-session-store.js';
+export { openIngressMetadata, type IngressMetadata } from './ingress-metadata.js';
+export {
+  createWebhookInbox,
+  type IngressRecord,
+  type IngressLease,
+  type StoredIngress,
+} from './webhook-inbox.js';
