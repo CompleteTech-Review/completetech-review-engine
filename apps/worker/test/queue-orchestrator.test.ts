@@ -1,0 +1,648 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { WorkflowHandoff, WorkflowHandoffStore } from '@ctr/db';
+import {
+  createQueueOrchestrator,
+  type QueueAdmissionPort,
+  type QueueConsumerPort,
+  type QueueTemporalPort,
+} from '../src/queue-orchestrator.js';
+
+const tenantId = '00000000-0000-4000-8000-000000000001';
+const repositoryId = '00000000-0000-4000-8000-000000000002';
+const runId = '00000000-0000-4000-8000-000000000003';
+const snapshotId = '00000000-0000-4000-8000-000000000004';
+const referenceId = '00000000-0000-4000-8000-000000000005';
+const temporalRunId = '00000000-0000-4000-8000-000000000006';
+const otherId = '00000000-0000-4000-8000-000000000007';
+const headSha = 'a'.repeat(40);
+const contentHash = 'b'.repeat(64);
+const inputDigest = 'c'.repeat(64);
+const workflowId = `ctr-queued-review-v1-${runId}`;
+const topology = {
+  namespace: 'ctr-reference',
+  orchestratorQueue: 'reference-orchestrator-v1',
+  agentQueue: 'reference-agents-v1',
+};
+type Phase =
+  | 'receive'
+  | 'resolve'
+  | 'find'
+  | 'admit'
+  | 'prepare'
+  | 'markAttempted'
+  | 'ensureStarted'
+  | 'confirmStarted'
+  | 'delete'
+  | 'visibility';
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((yes) => {
+    resolve = yes;
+  });
+  return { promise, resolve };
+}
+
+function fixture(hooks: Partial<Record<Phase, () => void>> = {}) {
+  const calls: Phase[] = [];
+  const mark = (phase: Phase) => {
+    calls.push(phase);
+    hooks[phase]?.();
+  };
+  const message = {
+    reference: { version: 1 as const, id: referenceId },
+    receipt: 'receipt-original',
+  };
+  const delivery = {
+    referenceId,
+    tenantId,
+    app: 'review' as const,
+    repositoryId,
+    pullNumber: 7,
+    headSha,
+  };
+  const captured = {
+    tenantId,
+    runId,
+    snapshotId,
+    headSha,
+    contentHash,
+    repository: 'owner/repository',
+    pullNumber: 7,
+    replayed: false,
+  };
+  const prepared: WorkflowHandoff = {
+    ...captured,
+    referenceId,
+    ...topology,
+    workflowId,
+    inputDigest,
+    state: 'prepared',
+  };
+  let persisted: WorkflowHandoff | undefined;
+  const queue = {
+    receive: vi.fn<QueueConsumerPort['receive']>(async () => {
+      mark('receive');
+      return { deliveries: [message], rejected: [] };
+    }),
+    delete: vi.fn<QueueConsumerPort['delete']>(async () => {
+      mark('delete');
+    }),
+    changeVisibility: vi.fn<QueueConsumerPort['changeVisibility']>(async () => {
+      mark('visibility');
+    }),
+  } satisfies QueueConsumerPort;
+  const store = {
+    resolve: vi.fn<WorkflowHandoffStore['resolve']>(async () => {
+      mark('resolve');
+      return { kind: 'ready', delivery };
+    }),
+    find: vi.fn<WorkflowHandoffStore['find']>(async () => {
+      mark('find');
+      return persisted;
+    }),
+    prepare: vi.fn<WorkflowHandoffStore['prepare']>(async () => {
+      mark('prepare');
+      persisted = { ...prepared };
+      return persisted;
+    }),
+    markAttempted: vi.fn<WorkflowHandoffStore['markAttempted']>(async (handoff) => {
+      mark('markAttempted');
+      persisted =
+        handoff.state === 'prepared'
+          ? { ...handoff, state: 'starting', attemptedAt: '2026-11-13T12:00:00.000Z' }
+          : handoff;
+      return persisted;
+    }),
+    confirmStarted: vi.fn<WorkflowHandoffStore['confirmStarted']>(async (handoff, actualRunId) => {
+      mark('confirmStarted');
+      persisted = { ...handoff, state: 'started', temporalRunId: actualRunId };
+      return persisted;
+    }),
+    cancelBeforeStart: vi.fn<WorkflowHandoffStore['cancelBeforeStart']>(async () => {
+      throw new Error('Receipt processing must not create a business cancellation');
+    }),
+  } satisfies WorkflowHandoffStore;
+  const admission = {
+    admit: vi.fn<QueueAdmissionPort['admit']>(async () => {
+      mark('admit');
+      return captured;
+    }),
+  } satisfies QueueAdmissionPort;
+  const temporal = {
+    ensureStarted: vi.fn<QueueTemporalPort['ensureStarted']>(async () => {
+      mark('ensureStarted');
+      return { temporalRunId };
+    }),
+  } satisfies QueueTemporalPort;
+  const options = { tenantId, topology: { ...topology }, queue, store, admission, temporal };
+  return {
+    options,
+    queue,
+    store,
+    admission,
+    temporal,
+    calls,
+    message,
+    delivery,
+    captured,
+    prepared,
+    seed: (handoff: WorkflowHandoff) => {
+      persisted = handoff;
+    },
+  };
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe('durable queue-to-Temporal orchestration ordering', () => {
+  it('deletes the receipt only after attempted, verified start and confirmed persistence', async () => {
+    const h = fixture();
+    const result = await createQueueOrchestrator(h.options).pollOnce();
+    expect(result).toEqual({
+      kind: 'handed_off',
+      runId,
+      workflowId,
+      temporalRunId,
+      replayed: false,
+    });
+    expect(h.calls).toEqual([
+      'receive',
+      'resolve',
+      'find',
+      'admit',
+      'prepare',
+      'markAttempted',
+      'ensureStarted',
+      'confirmStarted',
+      'delete',
+    ]);
+    expect(h.admission.admit).toHaveBeenCalledWith(
+      { app: 'review', repositoryId, pullNumber: 7, expectedHeadSha: headSha },
+      expect.any(AbortSignal),
+    );
+    expect(h.store.prepare).toHaveBeenCalledWith(
+      h.delivery,
+      h.captured,
+      topology,
+      expect.any(AbortSignal),
+    );
+    expect(h.temporal.ensureStarted.mock.calls[0]?.[0].state).toBe('starting');
+    expect(h.store.confirmStarted).toHaveBeenCalledWith(
+      expect.objectContaining({ workflowId, inputDigest, state: 'starting' }),
+      temporalRunId,
+      expect.any(AbortSignal),
+    );
+    expect(h.queue.delete).toHaveBeenCalledWith('receipt-original', expect.any(AbortSignal));
+    expect(h.queue.receive).toHaveBeenCalledWith(
+      { maxMessages: 1, waitSeconds: 2, visibilitySeconds: 120 },
+      undefined,
+    );
+    expect(result).not.toHaveProperty('decision');
+  });
+
+  it.each([
+    'resolve',
+    'find',
+    'admit',
+    'prepare',
+    'markAttempted',
+    'ensureStarted',
+    'confirmStarted',
+  ] as const)('retains the receipt and fixed failure result if %s fails', async (phase) => {
+    const secret = 'SYNTHETIC_DATABASE_PASSWORD_DO_NOT_LOG';
+    const h = fixture({
+      [phase]: () => {
+        throw new Error(secret);
+      },
+    });
+    const result = await createQueueOrchestrator(h.options).process(h.message);
+    expect(result).toEqual({ kind: 'unavailable', reason: 'handoff_failed' });
+    expect(JSON.stringify(result)).not.toContain(secret);
+    expect(h.queue.delete).not.toHaveBeenCalled();
+    expect(h.calls.at(-1)).toBe(phase);
+  });
+
+  it('does not acknowledge an unconfirmed or contradictory persistence response', async () => {
+    for (const wrong of [
+      { state: 'starting' as const },
+      { temporalRunId: otherId },
+      { inputDigest: 'd'.repeat(64) },
+      { workflowId: 'another-workflow' },
+    ]) {
+      const h = fixture();
+      h.store.confirmStarted.mockResolvedValueOnce({
+        ...h.prepared,
+        state: 'started',
+        temporalRunId,
+        ...wrong,
+      });
+      expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+        kind: 'unavailable',
+        reason: 'handoff_failed',
+      });
+      expect(h.queue.delete).not.toHaveBeenCalled();
+    }
+  });
+
+  it('keeps the receipt leased while the final persistence operation is still pending', async () => {
+    const h = fixture();
+    const entered = deferred<void>();
+    const committed = deferred<WorkflowHandoff>();
+    h.store.confirmStarted.mockImplementationOnce(async () => {
+      entered.resolve();
+      return await committed.promise;
+    });
+    const pending = createQueueOrchestrator(h.options).process(h.message);
+    await entered.promise;
+    expect(h.queue.delete).not.toHaveBeenCalled();
+    committed.resolve({ ...h.prepared, state: 'started', temporalRunId });
+    expect(await pending).toMatchObject({ kind: 'handed_off' });
+    expect(h.queue.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports an unknown acknowledgement without repeating the admitted run', async () => {
+    const h = fixture({
+      delete: () => {
+        throw new Error('SYNTHETIC_RECEIPT_SECRET');
+      },
+    });
+    const consumer = createQueueOrchestrator(h.options);
+    expect(await consumer.process(h.message)).toEqual({
+      kind: 'unavailable',
+      reason: 'acknowledgement_unknown',
+    });
+    expect(h.admission.admit).toHaveBeenCalledTimes(1);
+    const started = h.store.confirmStarted.mock.results[0];
+    expect(started?.type).toBe('return');
+    h.queue.delete.mockResolvedValueOnce();
+    expect(await consumer.process({ ...h.message, receipt: 'retry-receipt' })).toEqual({
+      kind: 'handed_off',
+      runId,
+      workflowId,
+      temporalRunId,
+      replayed: true,
+    });
+    expect(h.admission.admit).toHaveBeenCalledTimes(1);
+    expect(h.store.prepare).toHaveBeenCalledTimes(1);
+    expect(h.store.resolve).toHaveBeenCalledTimes(2);
+    expect(h.temporal.ensureStarted).toHaveBeenCalledTimes(2);
+    expect(h.temporal.ensureStarted.mock.calls[1]?.[0]).toMatchObject({
+      workflowId,
+      inputDigest,
+      state: 'started',
+      temporalRunId,
+    });
+    expect(h.queue.delete.mock.calls[1]?.[0]).toBe('retry-receipt');
+  });
+
+  it('recovers a durably starting handoff without recapturing immutable inputs', async () => {
+    const h = fixture();
+    h.seed({ ...h.prepared, state: 'starting', attemptedAt: '2026-11-13T12:00:00.000Z' });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toMatchObject({
+      kind: 'handed_off',
+      replayed: true,
+    });
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.store.prepare).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted.mock.calls[0]?.[0]).toMatchObject({
+      workflowId,
+      inputDigest,
+      attemptedAt: '2026-11-13T12:00:00.000Z',
+    });
+  });
+
+  it('acknowledges an already committed pre-start cancellation without creating or starting work', async () => {
+    const h = fixture();
+    h.seed({
+      ...h.prepared,
+      state: 'cancelled',
+      cancelledAt: '2026-11-13T12:00:00.000Z',
+    });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'cancelled_before_start',
+      runId,
+      workflowId,
+    });
+    expect(h.calls).toEqual(['resolve', 'find', 'delete']);
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.store.markAttempted).not.toHaveBeenCalled();
+    expect(h.store.cancelBeforeStart).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    expect(h.queue.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('revalidates current authority on replay before consulting or acknowledging an old handoff', async () => {
+    const h = fixture();
+    h.seed({ ...h.prepared, state: 'started', temporalRunId });
+    h.store.resolve.mockResolvedValueOnce({ kind: 'unavailable', reason: 'invalid_delivery' });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'unavailable',
+      reason: 'unsupported_work',
+    });
+    expect(h.store.find).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('server authority and immutable inputs', () => {
+  it.each([
+    'unsupported_app',
+    'unsupported_tenant',
+    'not_queued',
+    'missing',
+    'unsupported_event',
+  ] as const)(
+    'backs off %s once and reports unavailable without admission or deletion',
+    async (reason) => {
+      const h = fixture();
+      h.store.resolve.mockResolvedValueOnce({ kind: 'unavailable', reason });
+      expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+        kind: 'unavailable',
+        reason: 'unsupported_work',
+      });
+      expect(h.store.resolve).toHaveBeenCalledTimes(1);
+      expect(h.calls).toEqual(['visibility']);
+      expect(h.queue.changeVisibility).toHaveBeenCalledTimes(1);
+      expect(h.queue.changeVisibility).toHaveBeenCalledWith(
+        'receipt-original',
+        30,
+        expect.any(AbortSignal),
+      );
+      expect(h.admission.admit).not.toHaveBeenCalled();
+      expect(h.queue.delete).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([{ tenantId: otherId }, { referenceId: otherId }])(
+    'rejects a routed delivery that contradicts configured authority: %j',
+    async (wrong) => {
+      const h = fixture();
+      h.store.resolve.mockResolvedValueOnce({
+        kind: 'ready',
+        delivery: { ...h.delivery, ...wrong },
+      });
+      expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+        kind: 'unavailable',
+        reason: 'handoff_failed',
+      });
+      expect(h.store.find).not.toHaveBeenCalled();
+      expect(h.admission.admit).not.toHaveBeenCalled();
+      expect(h.queue.delete).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([{ tenantId: otherId }, { headSha: 'd'.repeat(40) }, { pullNumber: 8 }])(
+    'rejects contradictory admission identity: %j',
+    async (wrong) => {
+      const h = fixture();
+      h.admission.admit.mockResolvedValueOnce({ ...h.captured, ...wrong });
+      expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+        kind: 'unavailable',
+        reason: 'handoff_failed',
+      });
+      expect(h.store.prepare).not.toHaveBeenCalled();
+      expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+      expect(h.queue.delete).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { tenantId: otherId },
+    { referenceId: otherId },
+    { headSha: 'd'.repeat(40) },
+    { pullNumber: 8 },
+    { namespace: 'another-namespace' },
+    { orchestratorQueue: 'another-orchestrator' },
+    { agentQueue: 'another-agent-queue' },
+  ])(
+    'refuses a retained handoff with different authority, identity or topology: %j',
+    async (wrong) => {
+      const h = fixture();
+      h.seed({ ...h.prepared, ...wrong });
+      expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+        kind: 'unavailable',
+        reason: 'handoff_failed',
+      });
+      expect(h.admission.admit).not.toHaveBeenCalled();
+      expect(h.store.markAttempted).not.toHaveBeenCalled();
+      expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+      expect(h.queue.delete).not.toHaveBeenCalled();
+    },
+  );
+
+  it('snapshots admission fields once before the next store await', async () => {
+    const h = fixture();
+    let reads = 0;
+    Object.defineProperty(h.captured, 'headSha', {
+      get: () => (++reads === 1 ? headSha : 'd'.repeat(40)),
+    });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toMatchObject({
+      kind: 'handed_off',
+    });
+    const admitted = h.store.prepare.mock.calls[0]?.[1];
+    expect(admitted?.headSha).toBe(headSha);
+    expect(Object.isFrozen(admitted)).toBe(true);
+    expect(reads).toBe(1);
+  });
+
+  it('snapshots the queue reference, receipt and configured topology before asynchronous work', async () => {
+    const gate = deferred<void>();
+    const entered = deferred<void>();
+    const h = fixture();
+    h.store.resolve.mockImplementationOnce(async () => {
+      entered.resolve();
+      await gate.promise;
+      return { kind: 'ready', delivery: h.delivery };
+    });
+    const consumer = createQueueOrchestrator(h.options);
+    const pending = consumer.process(h.message);
+    await entered.promise;
+    h.message.reference.id = otherId;
+    h.message.receipt = 'changed-receipt';
+    h.options.topology.orchestratorQueue = 'changed-orchestrator';
+    h.options.topology.agentQueue = 'changed-agents';
+    gate.resolve();
+    expect(await pending).toMatchObject({ kind: 'handed_off' });
+    expect(h.store.find.mock.calls[0]?.[0]).toBe(referenceId);
+    expect(h.store.prepare.mock.calls[0]?.[2]).toEqual(topology);
+    expect(h.queue.delete.mock.calls[0]?.[0]).toBe('receipt-original');
+  });
+
+  it('copies resolved delivery fields before admission awaits another store operation', async () => {
+    const gate = deferred<void>();
+    const entered = deferred<void>();
+    const h = fixture();
+    h.store.find.mockImplementationOnce(async () => {
+      entered.resolve();
+      await gate.promise;
+      return undefined;
+    });
+    const pending = createQueueOrchestrator(h.options).process(h.message);
+    await entered.promise;
+    h.delivery.repositoryId = otherId;
+    h.delivery.headSha = 'd'.repeat(40);
+    h.delivery.pullNumber = 8;
+    gate.resolve();
+    expect(await pending).toMatchObject({ kind: 'handed_off' });
+    expect(h.admission.admit.mock.calls[0]?.[0]).toEqual({
+      app: 'review',
+      repositoryId,
+      pullNumber: 7,
+      expectedHeadSha: headSha,
+    });
+  });
+});
+
+describe('cancellation and bounded queue work', () => {
+  it('has no external effects if already cancelled', async () => {
+    const h = fixture();
+    const controller = new AbortController();
+    controller.abort();
+    expect(await createQueueOrchestrator(h.options).process(h.message, controller.signal)).toEqual({
+      kind: 'unavailable',
+      reason: 'cancelled',
+    });
+    expect(h.calls).toEqual([]);
+  });
+
+  it.each([
+    'resolve',
+    'find',
+    'admit',
+    'prepare',
+    'markAttempted',
+    'ensureStarted',
+    'confirmStarted',
+    'delete',
+  ] as const)(
+    'stops after cancellation during %s and never reports a completed handoff',
+    async (phase) => {
+      const controller = new AbortController();
+      const h = fixture({ [phase]: () => controller.abort() });
+      expect(
+        await createQueueOrchestrator(h.options).process(h.message, controller.signal),
+      ).toEqual({
+        kind: 'unavailable',
+        reason: 'cancelled',
+      });
+      expect(h.calls.at(-1)).toBe(phase);
+      if (phase !== 'delete') expect(h.queue.delete).not.toHaveBeenCalled();
+      expect(h.store.cancelBeforeStart).not.toHaveBeenCalled();
+    },
+  );
+
+  it('classifies cancellation while backing off unsupported work as cancellation', async () => {
+    const controller = new AbortController();
+    const h = fixture({ visibility: () => controller.abort() });
+    h.store.resolve.mockResolvedValueOnce({ kind: 'unavailable', reason: 'unsupported_app' });
+    expect(await createQueueOrchestrator(h.options).process(h.message, controller.signal)).toEqual({
+      kind: 'unavailable',
+      reason: 'cancelled',
+    });
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
+
+  it('aborts cooperative work at the fixed processing deadline and releases its timer', async () => {
+    vi.useFakeTimers();
+    const h = fixture();
+    h.store.resolve.mockImplementationOnce(async (_, signal) => {
+      return await new Promise((resolve) => {
+        signal?.addEventListener(
+          'abort',
+          () => resolve({ kind: 'unavailable', reason: 'not_queued' }),
+          { once: true },
+        );
+      });
+    });
+    const pending = createQueueOrchestrator({ ...h.options, timeoutMs: 100 }).process(h.message);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await pending).toEqual({ kind: 'unavailable', reason: 'cancelled' });
+    expect(h.queue.delete).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    { reference: { version: 2, id: referenceId }, receipt: 'receipt' },
+    { reference: { version: 1, id: 'not-a-uuid' }, receipt: 'receipt' },
+    { reference: { version: 1, id: referenceId }, receipt: '' },
+    { reference: { version: 1, id: referenceId }, receipt: 'a'.repeat(2049) },
+    { reference: { version: 1, id: referenceId }, receipt: 'receipt\nforged' },
+  ])('rejects malformed queue output before any privileged operation: %j', async (message) => {
+    const h = fixture();
+    const unsafe = message as Parameters<ReturnType<typeof createQueueOrchestrator>['process']>[0];
+    expect(await createQueueOrchestrator(h.options).process(unsafe)).toEqual({
+      kind: 'unavailable',
+      reason: 'invalid_delivery',
+    });
+    expect(h.calls).toEqual([]);
+  });
+
+  it('backs off a rejected queue body without reading tenant data', async () => {
+    const h = fixture();
+    h.queue.receive.mockResolvedValueOnce({
+      deliveries: [],
+      rejected: [{ receipt: 'invalid-body-receipt' }],
+    });
+    expect(await createQueueOrchestrator(h.options).pollOnce()).toEqual({
+      kind: 'unavailable',
+      reason: 'invalid_delivery',
+    });
+    expect(h.queue.changeVisibility).toHaveBeenCalledWith('invalid-body-receipt', 30, undefined);
+    expect(h.store.resolve).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
+
+  it('classifies cancellation during rejected-message backoff as cancellation', async () => {
+    const controller = new AbortController();
+    const h = fixture({ visibility: () => controller.abort() });
+    h.queue.receive.mockResolvedValueOnce({
+      deliveries: [],
+      rejected: [{ receipt: 'invalid-body-receipt' }],
+    });
+    expect(await createQueueOrchestrator(h.options).pollOnce(controller.signal)).toEqual({
+      kind: 'unavailable',
+      reason: 'cancelled',
+    });
+    expect(h.store.resolve).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
+
+  it('rejects unexpected batches without acknowledging any work', async () => {
+    const h = fixture();
+    h.queue.receive.mockResolvedValueOnce({
+      deliveries: [h.message, { ...h.message, receipt: 'second' }],
+      rejected: [],
+    });
+    expect(await createQueueOrchestrator(h.options).pollOnce()).toEqual({
+      kind: 'unavailable',
+      reason: 'invalid_delivery',
+    });
+    expect(h.store.resolve).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes an empty receive from successful processing', async () => {
+    const h = fixture();
+    h.queue.receive.mockResolvedValueOnce({ deliveries: [], rejected: [] });
+    expect(await createQueueOrchestrator(h.options).pollOnce()).toEqual({ kind: 'idle' });
+    expect(h.store.resolve).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { tenantId: 'untrusted' },
+    { timeoutMs: 99 },
+    { timeoutMs: 90_001 },
+    { timeoutMs: Number.NaN },
+    { topology: { ...topology, namespace: '../production' } },
+    { topology: { ...topology, agentQueue: topology.orchestratorQueue } },
+  ])('refuses invalid server configuration: %j', (wrong) => {
+    const h = fixture();
+    expect(() => createQueueOrchestrator({ ...h.options, ...wrong })).toThrow(
+      'Invalid local queue orchestration configuration',
+    );
+    expect(h.calls).toEqual([]);
+  });
+});
