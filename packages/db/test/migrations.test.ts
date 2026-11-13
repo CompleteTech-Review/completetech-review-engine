@@ -59,6 +59,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0022',
       '0023',
       '0024',
+      '0028',
     ]);
   });
 

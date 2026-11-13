@@ -8,6 +8,11 @@ import { LOCAL_REFERENCE_INGRESS_LIMITS, type DurableIngressRuntime } from './du
 const SERVICE_NAME = 'completetech-review-api';
 const SERVICE_VERSION = '0.0.0';
 
+function requestPath(url: string): string {
+  const query = url.indexOf('?');
+  return query === -1 ? url : url.slice(0, query);
+}
+
 /** A log sink that receives serialized JSON lines. Used by tests to capture output. */
 export interface LogSink {
   write(chunk: string): void;
@@ -41,6 +46,22 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     logger: {
       level: options.config.LOG_LEVEL,
       ...(options.logStream === undefined ? {} : { stream: options.logStream }),
+      serializers: {
+        // Preserve Fastify's standard request fields while withholding queries on
+        // every route, including unmatched callbacks and wrong-method requests.
+        req: (request) => {
+          const version = request.headers['accept-version'];
+          const remotePort = request.socket?.remotePort;
+          return {
+            method: request.method,
+            url: requestPath(request.url),
+            ...(typeof version === 'string' ? { version } : {}),
+            host: request.host,
+            remoteAddress: request.ip,
+            ...(remotePort !== undefined ? { remotePort } : {}),
+          };
+        },
+      },
       redact: {
         paths: [
           'req.headers.authorization',
@@ -146,7 +167,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.setNotFoundHandler(async (request, reply) => {
     await reply.status(404).send({
       error: 'not_found',
-      message: `No route for ${request.method} ${request.url}`,
+      message: `No route for ${request.method} ${requestPath(request.url)}`,
     });
   });
 

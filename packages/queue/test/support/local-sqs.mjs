@@ -3,6 +3,7 @@ import { URL } from 'node:url';
 import {
   CreateQueueCommand,
   DeleteQueueCommand,
+  DeleteMessageCommand,
   ReceiveMessageCommand,
   SQSClient,
 } from '@aws-sdk/client-sqs';
@@ -47,6 +48,45 @@ export async function createOwnedLocalQueue(endpoint) {
           }),
         );
         return (result.Messages ?? []).map((m) => ({ body: m.Body, id: m.MessageId }));
+      },
+      async drain() {
+        const signal = globalThis.AbortSignal.timeout(10_000);
+        const bodies = [];
+        let empty = 0;
+        for (let batch = 0; batch < 256 && empty < 3; batch++) {
+          const result = await sdk.send(
+            new ReceiveMessageCommand({
+              QueueUrl: queueUrl,
+              MaxNumberOfMessages: 10,
+              WaitTimeSeconds: 0,
+              VisibilityTimeout: 30,
+            }),
+            { abortSignal: signal },
+          );
+          const messages = result.Messages ?? [];
+          if (messages.length === 0) {
+            empty++;
+            continue;
+          }
+          empty = 0;
+          for (const message of messages) {
+            if (bodies.length >= 2048) throw new Error('Owned queue receipt bound exceeded');
+            bodies.push(
+              typeof message.Body === 'string' && message.Body.length <= 160
+                ? message.Body
+                : 'INVALID',
+            );
+            if (!message.ReceiptHandle) throw new Error('Owned queue receipt missing');
+            await sdk.send(
+              new DeleteMessageCommand({
+                QueueUrl: queueUrl,
+                ReceiptHandle: message.ReceiptHandle,
+              }),
+              { abortSignal: signal },
+            );
+          }
+        }
+        return bodies;
       },
       async close() {
         try {

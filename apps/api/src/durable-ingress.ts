@@ -1,5 +1,5 @@
 import { createWebhookInbox, openIngressMetadata, openTenantDatabase } from '@ctr/db';
-import { createLocalQueue, OutboxDispatcher } from '@ctr/queue';
+import { createLocalQueue, OutboxDispatcher, type OutboxDispatchEvent } from '@ctr/queue';
 import { createWebhookAcceptance, validateWebhookAppIds } from './webhook-acceptance.js';
 import { WEBHOOK_REQUEST_BOUNDS } from './webhook-ingress.js';
 import type { WebhookApp } from './webhook-protocol.js';
@@ -22,6 +22,8 @@ export type DurableIngressRuntime = ReturnType<typeof createDurableIngress>;
 
 export interface DurableIngressOptions {
   readonly mode: 'local-reference' | 'aws';
+  /** Fixed-label operational diagnostics; never receives references, payloads or raw errors. */
+  readonly onDispatchEvent?: (event: Readonly<OutboxDispatchEvent>) => void;
   readonly tenantDatabaseUrl: string;
   readonly metadataDatabaseUrl: string;
   readonly schema?: string;
@@ -53,7 +55,10 @@ export function createDurableIngress(options: DurableIngressOptions) {
   const store = createWebhookInbox(tenant, metadata);
   // Every HTTP sender already occupies a bounded ingress slot; matching dispatch
   // slots avoids rejecting committed work simply because two sends are active.
-  const dispatcher = new OutboxDispatcher(store, local.queue, LOCAL_REFERENCE_DISPATCH_OPTIONS);
+  const dispatcher = new OutboxDispatcher(store, local.queue, {
+    ...LOCAL_REFERENCE_DISPATCH_OPTIONS,
+    ...(options.onDispatchEvent ? { onEvent: options.onDispatchEvent } : {}),
+  });
   const accept = createWebhookAcceptance({
     appIds: options.appIds,
     store,
