@@ -66,6 +66,14 @@ describe('repository configuration v1', () => {
     parity({ schemaVersion: 1, paths: { include: [path], exclude: [] } }, false);
   });
 
+  it.each(['src/', 'a/', '**/'])(
+    'rejects trailing-slash selector %s in either list',
+    (selector) => {
+      parity({ schemaVersion: 1, paths: { include: [selector], exclude: [] } }, false);
+      parity({ schemaVersion: 1, paths: { include: ['src/**'], exclude: [selector] } }, false);
+    },
+  );
+
   it.each(['src/**', 'packages/*/src/**/*.ts', '**/*.test.ts', 'a_b/file-name?.tsx'])(
     'accepts a supported relative selector %s',
     (path) => {
