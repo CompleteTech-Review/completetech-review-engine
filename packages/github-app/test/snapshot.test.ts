@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -201,6 +202,70 @@ describe('immutable expected-head pull request capture', () => {
     await expect(client.capture(request)).rejects.toMatchObject({ reason: 'configuration' });
     expect(transport).not.toHaveBeenCalled();
     client.close();
+  });
+  it.each([
+    ['ASCII', ''],
+    ['CRLF', '\r'],
+    ['U+2028', '\u2028'],
+    ['U+2029', '\u2029'],
+  ])('captures native Git diff with %s function context', async (_label, suffix) => {
+    const root = await mkdtemp(join(directory, 'native-git-'));
+    const filename = 'main.js';
+    const source = `function hi() {${suffix}\n${Array.from({ length: 10 }, (_, index) => `  const x${index} = ${index};\n`).join('')}}\n`;
+    const updated = source.replace('x6 = 6', 'x6 = 7');
+    const git = (args: string[]) =>
+      spawnSync('git', args, {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 5000,
+        env: {
+          PATH: process.env.PATH,
+          LANG: 'C.UTF-8',
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_ATTR_NOSYSTEM: '1',
+        },
+      });
+    try {
+      expect(git(['init', '--quiet', '--template=']).status).toBe(0);
+      await writeFile(join(root, filename), source);
+      expect(git(['-c', 'core.autocrlf=false', 'add', '--', filename]).status).toBe(0);
+      await writeFile(join(root, filename), updated);
+      const native = git([
+        'diff',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--no-color',
+        '--src-prefix=a/',
+        '--dst-prefix=b/',
+        '--',
+        filename,
+      ]);
+      expect(native.status).toBe(0);
+      const header = native.stdout.split('\n').find((line) => line.startsWith('@@'));
+      expect(header).toContain('function hi() {');
+      if (suffix === '\u2028' || suffix === '\u2029') expect(header).toContain(suffix);
+      const sha = gitSha(updated);
+      const { client } = fixture({
+        compare: { ...comparison(), files: [{ ...file(), filename, sha }] },
+        diff: native.stdout,
+        blob: {
+          sha,
+          encoding: 'base64',
+          size: Buffer.byteLength(updated),
+          content: Buffer.from(updated).toString('base64'),
+        },
+      });
+      try {
+        const captured = await client.capture(input);
+        expect(captured.diff).toBe(native.stdout);
+        expect(captured.files[0]?.content).toBe(updated);
+      } finally {
+        client.close();
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
   it('reports invalid trusted binding through the public safe error class', () => {
     expect(() => createSnapshotClientInternal({ ...binding, repositoryId: -1 }, env)).toThrow(

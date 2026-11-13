@@ -119,6 +119,86 @@ describe('private installation-scoped transport', () => {
     other.close();
   });
 
+  it.each([
+    { name: 'legacy', credential: 'ghs_syntheticScopedToken1234567890' },
+    {
+      name: 'current stateless shape over 512 characters',
+      credential: `ghs_123_${'a'.repeat(180)}.${'b-'.repeat(90)}.${'c'.repeat(150)}`,
+    },
+    { name: 'opaque visible punctuation', credential: '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~' },
+    { name: 'one visible character', credential: 'x' },
+    { name: '4096-character ceiling', credential: 'x'.repeat(4096) },
+  ])('accepts opaque header-safe installation credentials: $name', async ({ credential }) => {
+    const transport = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === 'POST') return json(token({ token: credential }), 201);
+      expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${credential}`);
+      return json({ number: 7 });
+    });
+    const client = createInstallationClient(binding, env, transport);
+    try {
+      expect(await client.request(pull)).toEqual({ number: 7 });
+      expect(await client.request(pull)).toEqual({ number: 7 });
+      expect(transport.mock.calls.filter((call) => call[1]?.method === 'POST')).toHaveLength(1);
+      expect(transport).toHaveBeenCalledTimes(3);
+      expect(JSON.stringify(client)).not.toContain(credential);
+    } finally {
+      client.close();
+    }
+  });
+
+  it.each([
+    { name: 'empty', credential: '' },
+    { name: 'space', credential: 'ghs_synthetic token' },
+    { name: 'tab', credential: 'ghs_synthetic\ttoken' },
+    { name: 'newline', credential: 'ghs_synthetic\ntoken' },
+    { name: 'trailing newline', credential: 'ghs_syntheticToken1234567890\n' },
+    { name: 'trailing carriage return', credential: 'ghs_syntheticToken1234567890\r' },
+    { name: 'header injection', credential: 'ghs_synthetic\r\nAuthorization: hostile' },
+    { name: 'NUL', credential: 'ghs_synthetic\0token' },
+    { name: 'DEL', credential: 'ghs_synthetic\x7ftoken' },
+    { name: 'non-ASCII', credential: 'ghs_syntheticé' },
+    { name: 'non-ASCII whitespace', credential: 'ghs_synthetic\u00a0token' },
+    { name: '4097 characters', credential: 'x'.repeat(4097) },
+  ])('rejects unsafe or oversized opaque credentials: $name', async ({ credential }) => {
+    const transport = vi.fn(async () => json(token({ token: credential }), 201));
+    const client = createInstallationClient(binding, env, transport);
+    try {
+      await expect(client.request(pull)).rejects.toMatchObject({
+        reason: 'response',
+        message: 'Snapshot request failed: response',
+      });
+      expect(transport).toHaveBeenCalledTimes(1);
+    } finally {
+      client.close();
+    }
+  });
+
+  it('keeps current opaque credentials out of repository HTTP failures', async () => {
+    const credential = `ghs_123_${'a'.repeat(180)}.${'b-'.repeat(90)}.${'c'.repeat(150)}`;
+    const transport = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === 'POST') return json(token({ token: credential }), 201);
+      expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${credential}`);
+      return new Response(credential, { status: 403 });
+    });
+    const client = createInstallationClient(binding, env, transport);
+    try {
+      const error = await client.request(pull).then(
+        () => undefined,
+        (value: unknown) => value,
+      );
+      expect(error).toMatchObject({
+        reason: 'http',
+        status: 403,
+        message: 'Snapshot request failed: http (403)',
+      });
+      expect(String(error)).not.toContain(credential);
+      expect(JSON.stringify(error)).not.toContain(credential);
+      expect(transport).toHaveBeenCalledTimes(2);
+    } finally {
+      client.close();
+    }
+  });
+
   it('captures configuration and binding before caller mutation', async () => {
     const mutable = { ...binding };
     const variables = { ...env };
