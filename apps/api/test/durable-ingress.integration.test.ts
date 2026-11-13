@@ -8,8 +8,9 @@ import { createServer as createTcpServer, type AddressInfo, type Socket } from '
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseConfig } from '@ctr/config';
+import type { OutboxDispatchEvent } from '@ctr/queue';
 import { buildApp } from '../src/app.js';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDurableIngress } from '../src/durable-ingress.js';
 
 const enabled = process.env.CTR_INGRESS_INTEGRATION === '1';
@@ -36,6 +37,7 @@ type Database = {
 type LocalQueue = {
   queueUrl: string;
   receive(max?: number): Promise<Array<{ body: string; id: string }>>;
+  drain(): Promise<string[]>;
   close(): Promise<void>;
 };
 
@@ -107,6 +109,46 @@ function hostResourceContract() {
     memoryScope:
       'API/test process RSS only; PostgreSQL and LocalStack reside in separate processes',
   };
+}
+
+type StageAggregate = { count: number; totalMs: number; maxMs: number; histogram: number[] };
+const STAGE_BUCKETS_MS = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2000, 4000, 8000];
+function aggregateStage(
+  aggregates: Map<string, StageAggregate>,
+  event: Readonly<OutboxDispatchEvent>,
+) {
+  const key = `${event.phase}:${event.outcome}:${event.reason ?? 'none'}`;
+  const aggregate = aggregates.get(key) ?? {
+    count: 0,
+    totalMs: 0,
+    maxMs: 0,
+    histogram: Array.from({ length: STAGE_BUCKETS_MS.length + 1 }, () => 0),
+  };
+  aggregate.count++;
+  aggregate.totalMs += event.durationMs;
+  aggregate.maxMs = Math.max(aggregate.maxMs, event.durationMs);
+  const bucket = STAGE_BUCKETS_MS.findIndex((edge) => event.durationMs <= edge);
+  aggregate.histogram[bucket < 0 ? STAGE_BUCKETS_MS.length : bucket]!++;
+  aggregates.set(key, aggregate);
+}
+function hostPressureSample() {
+  const pressure: Record<string, number | null> = {};
+  for (const kind of ['cpu', 'memory', 'io']) {
+    let text = '';
+    try {
+      text = readFileSync(`/proc/pressure/${kind}`, 'utf8').slice(0, 4096);
+    } catch {
+      /* Unsupported hosts report missing values. */
+    }
+    for (const scope of ['some', 'full']) {
+      const line = text.split('\n').find((candidate) => candidate.startsWith(`${scope} `));
+      for (const field of ['avg10', 'total']) {
+        const value = line?.match(new RegExp(`(?:^| )${field}=([0-9.]+)`))?.[1];
+        pressure[`${kind}_${scope}_${field}`] = value === undefined ? null : Number(value);
+      }
+    }
+  }
+  return pressure;
 }
 
 function payload(binding: Binding, bytes = 1024): Buffer {
@@ -213,44 +255,80 @@ async function stopChild(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM'
     clearTimeout(force);
   }
 }
-async function proxyService(upstream: string, behavior: 'drop-once' | 'hold') {
+async function proxyService(upstream: string, behavior: 'drop-once' | 'delay-first-eight') {
   let first = true;
   let reached!: () => void;
   const sent = new Promise<void>((resolve) => {
     reached = resolve;
   });
   const sockets = new Set<Socket>();
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const stats = { successfulSends: 0, delayedResponses: 0, delayedResponseRecipientClosed: 0 };
   const server = createServer((request, response) => {
     const forwarded = httpRequest(
       new URL(request.url ?? '/', upstream),
       { method: request.method, headers: { ...request.headers, host: new URL(upstream).host } },
       (reply) => {
         const chunks: Buffer[] = [];
-        reply.on('data', (chunk: Buffer) => chunks.push(chunk));
-        reply.on('end', () => {
-          reached();
-          if (first) {
-            first = false;
-            if (behavior === 'drop-once') response.destroy();
+        let bytes = 0;
+        reply.on('data', (chunk: Buffer) => {
+          bytes += chunk.length;
+          if (bytes > 4096) {
+            reply.destroy();
+            response.destroy();
             return;
           }
-          response.writeHead(reply.statusCode ?? 502, reply.headers);
-          response.end(Buffer.concat(chunks));
+          chunks.push(chunk);
+        });
+        reply.on('error', () => response.destroy());
+        reply.on('end', () => {
+          reached();
+          const target = request.headers['x-amz-target'];
+          const acceptedSend =
+            typeof target === 'string' &&
+            target.endsWith('.SendMessage') &&
+            (reply.statusCode ?? 500) >= 200 &&
+            (reply.statusCode ?? 500) < 300;
+          if (acceptedSend) stats.successfulSends++;
+          const deliver = () => {
+            response.writeHead(reply.statusCode ?? 502, reply.headers);
+            response.end(Buffer.concat(chunks));
+          };
+          if (behavior === 'drop-once' && first) {
+            first = false;
+            response.destroy();
+            return;
+          }
+          if (behavior === 'delay-first-eight' && acceptedSend && stats.delayedResponses < 8) {
+            stats.delayedResponses++;
+            const timer = setTimeout(() => {
+              timers.delete(timer);
+              if (response.destroyed) stats.delayedResponseRecipientClosed++;
+              else deliver();
+            }, 2200);
+            timers.add(timer);
+            return;
+          }
+          deliver();
         });
       },
     );
     forwarded.on('error', () => response.destroy());
     request.pipe(forwarded);
   });
+  server.maxConnections = 16;
   server.on('connection', (socket) => {
     sockets.add(socket);
+    socket.setTimeout(10_000, () => socket.destroy());
     socket.once('close', () => sockets.delete(socket));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
     endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     sent,
+    stats: () => ({ ...stats }),
     async close() {
+      for (const timer of timers) clearTimeout(timer);
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),
@@ -273,23 +351,43 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     const queueModule = (await import(queueHelperUrl.href)) as {
       createOwnedLocalQueue(endpoint: string): Promise<LocalQueue>;
     };
-    database = await dbModule.createIngressDatabaseFixture();
+    createDatabase = dbModule.createIngressDatabaseFixture;
     newQueue = queueModule.createOwnedLocalQueue;
   }, 30_000);
+  let createDatabase: () => Promise<Database>;
+  beforeEach(async () => {
+    // A failed recovery/load case must not leave pending rows in the next case's
+    // acceptance evidence. Each case owns its server, roles and seeded bindings.
+    database = await createDatabase();
+  }, 30_000);
   afterEach(async () => {
-    for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-  });
-  afterAll(async () => {
-    await database?.close();
+    const failures: unknown[] = [];
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      try {
+        await cleanup();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    try {
+      await database?.close();
+    } catch (error) {
+      failures.push(error);
+    }
+    if (failures.length) throw new AggregateError(failures, 'Owned ingress cleanup failed');
   });
 
-  async function setup(queueEndpoint = endpoint!) {
+  async function setup(
+    queueEndpoint = endpoint!,
+    onDispatchEvent?: (event: Readonly<OutboxDispatchEvent>) => void,
+  ) {
     const queue = await newQueue(endpoint!);
     cleanups.push(() => queue.close());
     const queueUrl = new URL(queue.queueUrl);
     queueUrl.host = new URL(queueEndpoint).host;
     const runtime = createDurableIngress({
       mode: 'local-reference',
+      ...(onDispatchEvent ? { onDispatchEvent } : {}),
       tenantDatabaseUrl: database.tenantDatabaseUrl,
       metadataDatabaseUrl: database.metadataDatabaseUrl,
       schema: database.schema,
@@ -508,6 +606,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       { env: { ...syntheticEnvironment(database, queue), PORT: String(port) }, stdio: 'ignore' },
     );
     cleanups.push(() => stopChild(child));
+    let startupOutcome = 'not_attempted';
     await eventually(async () => {
       if (child.exitCode !== null || child.signalCode !== null)
         throw new Error('Owned API entry process exited before readiness');
@@ -516,13 +615,19 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
           signal: AbortSignal.timeout(500),
         });
         const health = (await response.json()) as { service?: unknown; status?: unknown };
-        return response.ok && health.service === 'completetech-review-api' && health.status === 'ok'
-          ? true
-          : undefined;
+        const ready =
+          response.ok && health.service === 'completetech-review-api' && health.status === 'ok';
+        startupOutcome = ready ? 'ready' : 'unexpected_health_response';
+        return ready ? true : undefined;
       } catch {
+        startupOutcome = 'health_request_unavailable';
         return undefined;
       }
-    }, 10_000);
+    }, 10_000).catch(() => {
+      throw new Error(
+        `Owned API entry readiness failed: ${startupOutcome}; exit=${child.exitCode}; signal=${child.signalCode}`,
+      );
+    });
     const response = await send(port, database.bindings[0]!);
     expect(response.status).toBe(202);
     const saved = await database.query(
@@ -540,32 +645,91 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     expect(child.exitCode).toBe(0);
   }, 20_000);
 
-  it('accounts for every offer in the declared engineering reference at ten times sustained and burst rate', async () => {
-    const { port } = await setup();
+  async function exerciseReference(
+    queueEndpoint = endpoint!,
+    variant: 'direct' | 'finite-send-latency' = 'direct',
+    proxyStats?: () => Record<string, number>,
+  ) {
+    const stageAggregates = new Map<string, StageAggregate>();
+    const stageWindows: Array<Map<string, StageAggregate>> = [];
+    let started = 0;
+    let droppedStageWindows = 0;
+    const { port, queue } = await setup(queueEndpoint, (event) => {
+      if (started === 0) return;
+      aggregateStage(stageAggregates, event);
+      const window = Math.floor((performance.now() - started) / 1000);
+      if (window >= 128) {
+        droppedStageWindows++;
+        return;
+      }
+      const aggregates = stageWindows[window] ?? new Map<string, StageAggregate>();
+      stageWindows[window] = aggregates;
+      aggregateStage(aggregates, event);
+    });
     const rssBefore = process.memoryUsage().rss;
     const cpu = process.cpuUsage();
     let peakRss = rssBefore;
     const sample = setInterval(() => {
       peakRss = Math.max(peakRss, process.memoryUsage().rss);
     }, 10);
-    const started = performance.now();
+    started = performance.now();
+    const hostSamples: Array<{
+      atMs: number;
+      timerLagMs: number;
+      rssBytes: number;
+      cpuUserMicros: number;
+      cpuSystemMicros: number;
+      pressure: Record<string, number | null>;
+    }> = [];
+    let sampleTicks = 0;
+    let droppedHostSamples = 0;
+    const captureHost = () => {
+      const usage = process.cpuUsage(cpu);
+      const atMs = performance.now() - started;
+      const captured = {
+        atMs,
+        timerLagMs: atMs - sampleTicks * 1000,
+        rssBytes: process.memoryUsage().rss,
+        cpuUserMicros: usage.user,
+        cpuSystemMicros: usage.system,
+        pressure: hostPressureSample(),
+      };
+      sampleTicks++;
+      if (hostSamples.length < 128) hostSamples.push(captured);
+      else droppedHostSamples++;
+    };
+    captureHost();
+    const hostSampler = setInterval(captureHost, 1000);
     const offers = Array.from({ length: 1000 }, (_, index) => ({
       index,
       at: index < 40 ? index * 25 : 1000 + (index - 40) * 100,
       bytes: index >= 990 ? 1_048_576 : index >= 900 ? 65_536 : 1024,
       binding: database.bindings[(index % 10 < 8 ? 0 : 2) + (index % 2)]!,
     }));
-    let results: ResponseResult[];
+    let results: Array<
+      ResponseResult & { targetAtMs: number; actualOfferAtMs: number; offerLagMs: number }
+    >;
     try {
       results = await Promise.all(
         offers.map(async (offer) => {
           await delay(Math.max(0, offer.at - (performance.now() - started)));
-          return send(port, offer.binding, payload(offer.binding, offer.bytes));
+          const body = payload(offer.binding, offer.bytes);
+          const actualOfferAtMs = performance.now() - started;
+          const response = await send(port, offer.binding, body);
+          return {
+            ...response,
+            targetAtMs: offer.at,
+            actualOfferAtMs,
+            offerLagMs: actualOfferAtMs - offer.at,
+          };
         }),
       );
     } finally {
       clearInterval(sample);
+      clearInterval(hostSampler);
     }
+    const offeredCompletionMs = performance.now() - started;
+    const offerLags = results.map((result) => result.offerLagMs).sort((a, b) => a - b);
     const latencies = results.map((result) => result.latencyMs).sort((a, b) => a - b);
     const statuses = results.reduce<Record<string, number>>((counts, result) => {
       counts[String(result.status)] = (counts[String(result.status)] ?? 0) + 1;
@@ -575,6 +739,55 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       `SELECT count(*)::integer AS queued_count, percentile_cont(0.99) WITHIN GROUP (ORDER BY extract(epoch FROM (o.queued_at-o.created_at))*1000) AS p99_queue_commit_ms, max(extract(epoch FROM (o.queued_at-o.created_at))*1000)::float AS max_queue_commit_ms FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=ANY($1::text[]) AND o.state='queued'`,
       [results.map((result) => result.id)],
     );
+    const expectedReferences = (
+      await database.query(
+        `SELECT o.id FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=ANY($1::text[])`,
+        [results.map((result) => result.id)],
+      )
+    ).rows.map((row) => String(row['id']));
+    let bodies: string[] = [];
+    let receiptProbeUnavailable = false;
+    try {
+      bodies = await queue.drain();
+    } catch {
+      receiptProbeUnavailable = true;
+    }
+    const references = new Set<string>();
+    let invalidReferences = 0;
+    for (const body of bodies) {
+      try {
+        const value = JSON.parse(body) as { version?: unknown; id?: unknown };
+        if (
+          Object.keys(value).length !== 2 ||
+          value.version !== 1 ||
+          typeof value.id !== 'string' ||
+          !/^[a-f0-9-]{36}$/.test(value.id)
+        )
+          throw new Error();
+        references.add(value.id);
+      } catch {
+        invalidReferences++;
+      }
+    }
+    const expectedReferenceSet = new Set(expectedReferences);
+    const receiptEvidence = receiptProbeUnavailable
+      ? {
+          probe: 'unavailable',
+          messageCount: null,
+          uniqueReferences: null,
+          invalidReferences: null,
+          missingExpected: null,
+          unexpectedReferences: null,
+        }
+      : {
+          probe: 'ok',
+          messageCount: bodies.length,
+          uniqueReferences: references.size,
+          invalidReferences,
+          missingExpected: expectedReferences.filter((id) => !references.has(id)).length,
+          unexpectedReferences: [...references].filter((id) => !expectedReferenceSet.has(id))
+            .length,
+        };
     const elapsed = performance.now() - started;
     const cpuUsed = process.cpuUsage(cpu);
     const pending = await database.query(
@@ -586,14 +799,43 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     console.info(
       JSON.stringify({
         profile: 'engineering-reference-not-production-demand',
+        variant,
+        proxyStats: proxyStats?.(),
         resources: hostResourceContract(),
         durableQueueCommitLatency: queueLatency.rows[0],
+        receiptEvidence,
         offered: offers.length,
+        offeredCompletionMs,
         statuses,
+        offerLagMs: {
+          p50: offerLags[499],
+          p95: offerLags[949],
+          p99: offerLags[989],
+          max: offerLags.at(-1),
+        },
+        hostSamples,
+        droppedHostSamples,
+        stageHistogramUpperBoundsMs: [...STAGE_BUCKETS_MS, 'infinity'],
+        stageAggregates: Object.fromEntries(stageAggregates),
+        stageWindows: stageWindows.map((aggregates, index) => ({
+          second: index,
+          stages: Object.fromEntries(aggregates),
+        })),
+        droppedStageWindows,
         failedOffers: results.flatMap((result, index) =>
           result.status === 202
             ? []
-            : [{ index, status: result.status, code: result.code, latencyMs: result.latencyMs }],
+            : [
+                {
+                  index,
+                  status: result.status,
+                  code: result.code,
+                  latencyMs: result.latencyMs,
+                  targetAtMs: result.targetAtMs,
+                  actualOfferAtMs: result.actualOfferAtMs,
+                  offerLagMs: result.offerLagMs,
+                },
+              ],
         ),
         pendingClassification: pendingClassification.rows,
         elapsedMs: elapsed,
@@ -613,10 +855,29 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
         burstOfferedOverOneSecond: 40,
       }),
     );
+    expect(stageAggregates.size).toBeGreaterThan(0);
+    expect(receiptEvidence).toMatchObject({
+      probe: 'ok',
+      uniqueReferences: 1000,
+      invalidReferences: 0,
+      missingExpected: 0,
+      unexpectedReferences: 0,
+    });
     expect(queueLatency.rows[0]?.['queued_count']).toBe(1000);
+    expect(stageAggregates.get('send:ok:none')?.count).toBe(1000);
+    expect(stageAggregates.get('confirm:ok:none')?.count).toBe(1000);
     expect(results).toHaveLength(1000);
     expect(statuses).toEqual({ '202': 1000 });
     expect(latencies.at(-1)).toBeLessThan(10_000);
     expect(pending.rows[0]?.['pending']).toBe(0);
+  }
+  it('accounts for every offer in the declared engineering reference at ten times sustained and burst rate', async () => {
+    await exerciseReference();
+  }, 130_000);
+  it('absorbs a finite real SQS response latency episode while accepting every unchanged engineering reference offer', async () => {
+    const proxy = await proxyService(endpoint!, 'delay-first-eight');
+    cleanups.push(() => proxy.close());
+    await exerciseReference(proxy.endpoint, 'finite-send-latency', proxy.stats);
+    expect(proxy.stats().delayedResponses).toBe(8);
   }, 130_000);
 });
