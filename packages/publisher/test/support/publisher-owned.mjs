@@ -124,6 +124,7 @@ try {
       if (request.method === 'GET' && url.pathname === '/repos/fixture/repo/pulls/1') {
         return send(response, 200, {
           number: 1,
+          state: state.openState,
           head: { sha: state.head },
           base: { repo: { id: state.repositoryId } },
         });
@@ -145,7 +146,14 @@ try {
         state.posts++;
         if (state.rejectNext) {
           state.rejectNext = false;
-          return send(response, 429, { message: 'Fixture throttling' }, { 'Retry-After': '2' });
+          return send(
+            response,
+            429,
+            { message: 'Fixture throttling' },
+            {
+              'Retry-After': String(state.retryAfterSeconds),
+            },
+          );
         }
         assert.equal(body.head_sha, state.expectedHeadSha);
         assert.equal(body.status, 'completed');
@@ -180,6 +188,26 @@ try {
     server.listen(0, '127.0.0.1', resolve);
   });
   baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const preloadPath = join(signingRoot, 'loopback-preload.mjs');
+  // This owned preload is test-only. The actual command retains its production
+  // transport and fixed GitHub origin; no endpoint override enters product code.
+  await writeFile(
+    preloadPath,
+    `
+import assert from 'node:assert/strict';
+import { URL } from 'node:url';
+const originalFetch = globalThis.fetch;
+globalThis.fetch = (input,init) => {
+  const target = new URL(String(input));
+  assert.equal(target.origin,'https://api.github.com');
+  assert.equal(init.redirect,'manual');
+  return originalFetch(${JSON.stringify(baseUrl)} + target.pathname + target.search, {
+    ...init, headers:{...init.headers,Connection:'close'},
+  });
+};
+`,
+    { mode: 0o600 },
+  );
   const transport = (input, init) => {
     const target = new URL(String(input));
     assert.equal(
@@ -237,6 +265,39 @@ try {
   const workerCommand = fileURLToPath(
     new URL('../../../../apps/worker/src/execute-mock.ts', import.meta.url),
   );
+  const publisherDirectory = fileURLToPath(new URL('../../', import.meta.url));
+  const publisherCommand = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
+  async function publisherCli(command, options) {
+    const imports = command === 'dispatch' ? ['--import', preloadPath] : [];
+    const args = [
+      ...imports,
+      '--import',
+      'tsx',
+      publisherCommand,
+      command,
+      options.tenantId,
+      options.runId,
+    ];
+    const childOptions = {
+      cwd: publisherDirectory,
+      timeout: 20_000,
+      maxBuffer: 16_384,
+      env: {
+        ...process.env,
+        ...environment,
+        NODE_ENV: 'test',
+        PUBLISHER_TENANT_DATABASE_URL: connection.href,
+        PUBLISHER_DATABASE_SCHEMA: fixture.schema,
+        PUBLISHER_DASHBOARD_URL: 'https://dashboard.example/',
+      },
+    };
+    try {
+      return { ...(await promisify(execFile)(process.execPath, args, childOptions)), code: 0 };
+    } catch (error) {
+      if (typeof error.code !== 'number' || error.signal || error.killed) throw error;
+      return { stdout: error.stdout, stderr: error.stderr, code: error.code };
+    }
+  }
 
   async function seedRun() {
     const seed = await fixture.seed(clean);
@@ -302,11 +363,13 @@ try {
       installationId: Number(row.github_installation_id),
       repositoryId: Number(row.github_repo_id),
       head: seed.expectedHeadSha,
+      openState: 'open',
       checks: [],
       posts: 0,
       accepted: 0,
       dropNext: false,
       rejectNext: false,
+      retryAfterSeconds: 2,
     };
     installations.set(state.installationId, state);
     preparedReceipts++;
@@ -333,7 +396,10 @@ try {
 
   // Actual worker command -> immutable receipt -> first completed check -> replay.
   const normal = await seedRun();
-  const first = await dispatch(normal.options);
+  const cli = await publisherCli('dispatch', normal.options);
+  assert.equal(cli.code, 0, 'Actual publisher CLI must report confirmed completion');
+  assert.equal(cli.stderr, '');
+  const first = JSON.parse(cli.stdout);
   assert.equal(first.state, 'published');
   assert.equal((await dispatch(normal.options)).remoteId, first.remoteId);
   assert.equal(normal.state.posts, 1);
@@ -418,27 +484,56 @@ try {
 
   const throttled = await seedRun();
   throttled.state.rejectNext = true;
+  throttled.state.retryAfterSeconds = 86401;
+  const observed = (await fixture.postgres.admin.query('SELECT clock_timestamp() AS observed'))
+    .rows[0].observed;
   const delayed = await dispatch(throttled.options);
   assert.equal(delayed.state, 'deferred');
   assert.equal((await dispatch(throttled.options)).state, 'busy');
   const delay = await fixture.postgres.admin.query(
-    `SELECT phase,next_attempt_at>clock_timestamp() AS deferred FROM ${fixture.table('check_publication_dispatch')} WHERE publication_id=$1`,
-    [delayed.publicationId],
+    `SELECT phase,next_attempt_at>clock_timestamp() AS deferred,
+      next_attempt_at >= $2::timestamptz + $3::double precision * interval '1 second' AS full_delay
+      FROM ${fixture.table('check_publication_dispatch')} WHERE publication_id=$1`,
+    [delayed.publicationId, observed, throttled.state.retryAfterSeconds],
   );
   assert.equal(delay.rows[0].phase, 'prepared');
   assert.equal(delay.rows[0].deferred, true);
+  assert.equal(
+    delay.rows[0].full_delay,
+    true,
+    'Retry-After must not be shortened to the old one-day cap',
+  );
   assert.equal(throttled.state.accepted, 0);
-  // Advance only the owned fixture's due timestamp; this is not a wall-clock pacing benchmark.
-  await expire(delayed.publicationId);
-  assert.equal((await dispatch(throttled.options)).state, 'published');
-  assert.equal(throttled.state.posts, 2);
-  assert.equal(throttled.state.accepted, 1);
+  // Abandon through the actual CLI while the future due time remains untouched.
+  // Terminal operator cancellation must not wait a day or reset create eligibility.
+  const abandoned = await publisherCli('abandon', throttled.options);
+  assert.equal(abandoned.code, 2, 'Cancelled is a nonpassing command disposition');
+  assert.equal(abandoned.stderr, '');
+  assert.equal(JSON.parse(abandoned.stdout).state, 'cancelled');
+  assert.equal(await phase(throttled.options, delayed.publicationId), 'cancelled');
+  assert.equal(
+    await store.claim({
+      tenantId: throttled.options.tenantId,
+      publicationId: delayed.publicationId,
+    }),
+    null,
+  );
+  assert.equal(throttled.state.posts, 1);
+  assert.equal(throttled.state.accepted, 0);
   scenarios++;
 
   const stale = await seedRun();
   stale.state.head = 'b'.repeat(40);
   assert.equal((await dispatch(stale.options)).state, 'stale');
   assert.equal(stale.state.posts, 0);
+  scenarios++;
+
+  // The stored PR remains open and the SHA still matches. The live GitHub state
+  // independently prevents publishing a newly closed PR.
+  const closed = await seedRun();
+  closed.state.openState = 'closed';
+  assert.equal((await dispatch(closed.options)).state, 'stale');
+  assert.equal(closed.state.posts, 0);
   scenarios++;
 
   // Hold one actual HTTP request open while the second dispatcher claims the same
@@ -474,9 +569,9 @@ try {
   scenarios++;
 
   assert.equal(serverFailures.length, 0, 'All loopback protocol assertions must pass');
-  assert.equal(preparedReceipts, 9);
-  assert.equal(scenarios, 9);
-  process.stdout.write('publisher joined: 9 actual worker receipts; 9 guarded scenarios\n');
+  assert.equal(preparedReceipts, 10);
+  assert.equal(scenarios, 10);
+  process.stdout.write('publisher joined: 10 actual worker receipts; 10 guarded scenarios\n');
 } catch (error) {
   caught = error;
 } finally {

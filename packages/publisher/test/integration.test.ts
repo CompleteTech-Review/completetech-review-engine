@@ -15,7 +15,7 @@ describe.skipIf(!enabled)('actual worker receipt to durable publisher over HTTP'
     });
     expect(result.stderr).toBe('');
     expect(result.stdout).toContain(
-      'publisher joined: 9 actual worker receipts; 9 guarded scenarios',
+      'publisher joined: 10 actual worker receipts; 10 guarded scenarios',
     );
   }, 120_000);
 });
