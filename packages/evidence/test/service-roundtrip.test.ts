@@ -135,8 +135,10 @@ describe.skipIf(!configuredEndpoint)(
     const bucket = `ctr-evidence-contract-${randomUUID()}`;
     const secretNames = [`ctr-evidence-db-${randomUUID()}`, `ctr-evidence-cap-${randomUUID()}`];
     const capabilityKey = randomBytes(32);
-    const clock = { now: Date.now() };
-    const expiry = new Date(clock.now + 3_600_000).toISOString();
+    // CLI commands use the real clock too. Freezing this verifier at collection
+    // time makes later CLI capabilities appear to have been issued in the future.
+    const clock = { offset: 0 };
+    const expiry = new Date(Date.now() + 3_600_000).toISOString();
     const servers: Server[] = [];
     const runtimes: EvidenceRuntime[] = [];
     const adaptersToClose: ReturnType<typeof createAwsEvidenceAdapters>[] = [];
@@ -183,7 +185,7 @@ describe.skipIf(!configuredEndpoint)(
         metadata,
         capabilityKey,
         downloadOrigin,
-        now: () => clock.now,
+        now: () => Date.now() + clock.offset,
       });
       runtimes.push(actual);
       return actual;
@@ -516,14 +518,14 @@ describe.skipIf(!configuredEndpoint)(
       const authorized = binding();
       await runtime.ingest(ingest(authorized));
       handler = createEvidenceDownloadHandler(runtime, authorized, downloadOrigin);
-      const capability = await runtime.issueDownload(authorized, 1);
+      const capability = await runtime.issueDownload(authorized, 60);
       expect((await httpDownload(capability)).status).toBe(200);
-      const previous = clock.now;
+      const previous = clock.offset;
       try {
-        clock.now += 2000;
+        clock.offset += 61_000;
         expect((await httpDownload(capability)).status).toBe(403);
       } finally {
-        clock.now = previous;
+        clock.offset = previous;
       }
     }, 30_000);
 

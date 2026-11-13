@@ -19,7 +19,8 @@ tool name do not establish authority. The operator profile explicitly attests th
 tool identity/version/tier; normalization alone does not prove execution.
 
 Only SARIF 2.1.0 with 1–10 runs and at most 2,000 total results is accepted. Input
-is UTF-8, at most 4 MiB and structural depth 24. Each run must match the trusted
+is UTF-8, at most 4 MiB and structural depth 24. The runtime checks the byte limit
+before copying caller-owned input. Each run must match the trusted
 tool name and version. Results require a rule ID, literal `message.text`, explicit
 `level`, one primary physical location with a relative repository URI, and positive
 ordered start/end lines. `endLine` defaults to `startLine`. Levels map `error` to
