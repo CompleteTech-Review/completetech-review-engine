@@ -6,8 +6,8 @@
   accepted policy or evidence that a proposed mitigation works in production.
 - **Tracking:** Refs #706 (`CTR-E21-F02-T01`); external penetration test #707.
   Neither acceptance criterion of #706 is satisfied by this document.
-- **Baseline:** `main` `040a876761976f55d18aa66100e0186bd90adc49`, inspected on
-  2026-11-12. This replaces the draft's `75ef490` baseline. Open PRs are excluded.
+- **Baseline:** `main` `93e6f7b4178e8baa2ff80a8d9977e120454429e1`, inspected on
+  2026-11-13. This supersedes the draft's `040a876` baseline. Open PRs are excluded.
 - **Review:** independent human security review remains pending. Technical model reviews
   of this draft must record their exact head; they cannot substitute for that human gate.
 
@@ -21,7 +21,7 @@ made here.
 
 The source requirements are `CTR-REQ-018` (tenant isolation, prompt-injection and
 untrusted execution), `CTR-REQ-019` (phased rollout tests), `CTR-REQ-033` (isolated
-execution without secrets), `CTR-REQ-034` (separate Apps), and `CTR-REQ-038`/`039`
+execution without secrets), `CTR-REQ-034` (separate Apps), and `CTR-REQ-038`/`CTR-REQ-039`
 (planner approval and verified writes), in `planning/requirements.md`.
 Spec v1.2 §§30–31 and the referenced figures are unavailable in this repository (#236).
 Their content is **unverified**; this document does not reconstruct or quote it.
@@ -40,17 +40,17 @@ locate the exact baseline without ambiguous shifted references.
 
 ## 2. System and flows at the baseline
 
-| Component       | Source                                                                  | Current behavior and limit                                                                                                                                         |
-| --------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| API             | `apps/api/src/app.ts`, `webhook-ingress.ts`, `webhook-signature.ts`     | Health routes and bounded, signed review/planner webhook transport. Valid deliveries still return 503.                                                             |
-| Worker          | `apps/worker/src/worker.ts`, `activities.ts`, `workflows.ts`            | Connects to Temporal's `default` namespace. `prepareReview` returns `agentCount: 0`; `completeReview` returns `completed`. It does not invoke the review pipeline. |
-| Dashboard       | `apps/web/app/`                                                         | Pages without a live data source or login. Billing banner uses `connection()` and the startup guard validates billing mode.                                        |
-| Review          | `packages/review/src/pipeline.ts`, `publisher.ts`                       | Separate fixture/heuristic mock pipeline, sanitizer, fingerprints and local dry-run publication. No live review publication.                                       |
-| GitHub metadata | `packages/github-app/src/client.ts`, `cli.ts`                           | Trusted-operator tool signs an App JWT and reads delivery metadata. No installation-token cache, redelivery or live review writes.                                 |
-| Queue           | `packages/queue/src/index.ts`; `infra/terraform/modules/webhook-queue/` | Bounded SQS adapter and Terraform source. Neither ingress nor worker calls the adapter. No deployed AWS queue is established by these files.                       |
-| Database        | `packages/db/migrations/0001_*.sql` through `0021_*.sql`                | Tenant schemas, roles, ledger and audit foundations; no RLS. Unknown-tenant denial writer has no production caller.                                                |
-| Configuration   | `packages/config/src/index.ts`                                          | Startup validation, redaction, separate webhook secrets, disabled billing and planner-write defaults.                                                              |
-| Local services  | `docker-compose.yml`                                                    | Development Postgres, Temporal and LocalStack; not the accepted production deployment.                                                                             |
+| Component       | Source                                                                  | Current behavior and limit                                                                                                                                                                                 |
+| --------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API             | `apps/api/src/app.ts`, `webhook-ingress.ts`, `webhook-signature.ts`     | Health routes and bounded, signed review/planner webhook transport. Valid deliveries still return 503.                                                                                                     |
+| Worker          | `apps/worker/src/worker.ts`, `activities.ts`, `workflows.ts`            | Connects to Temporal's `default` namespace. `prepareReview` returns `agentCount: 0`; `completeReview` returns `incomplete` with `review_execution_not_configured`. It does not invoke the review pipeline. |
+| Dashboard       | `apps/web/app/`                                                         | Pages without a live data source or login. Billing banner uses `connection()` and the startup guard validates billing mode.                                                                                |
+| Review          | `packages/review/src/pipeline.ts`, `publisher.ts`                       | Separate fixture/heuristic mock pipeline, sanitizer, fingerprints and local dry-run publication. No live review publication.                                                                               |
+| GitHub metadata | `packages/github-app/src/client.ts`, `cli.ts`                           | Trusted-operator tool signs an App JWT and reads delivery metadata. No installation-token cache, redelivery or live review writes.                                                                         |
+| Queue           | `packages/queue/src/index.ts`; `infra/terraform/modules/webhook-queue/` | Bounded SQS adapter and Terraform source. Neither ingress nor worker calls the adapter. No deployed AWS queue is established by these files.                                                               |
+| Database        | `packages/db/migrations/0001_*.sql` through `0021_*.sql`                | Tenant schemas, roles, ledger and audit foundations; no RLS. Unknown-tenant denial writer has no production caller.                                                                                        |
+| Configuration   | `packages/config/src/index.ts`                                          | Startup validation, redaction, separate webhook secrets, disabled billing and planner-write defaults.                                                                                                      |
+| Local services  | `docker-compose.yml`                                                    | Development Postgres, Temporal and LocalStack; not the accepted production deployment.                                                                                                                     |
 
 ```mermaid
 flowchart LR
@@ -60,7 +60,7 @@ flowchart LR
   FIX[Local fixtures] --> MOCK[Mock review pipeline]
   MOCK --> OUT[Sanitized dry-run file]
   TEMP[Temporal workflow] --> PREP[Prepare: zero agents]
-  PREP --> COMPLETE[Complete: reports completed]
+  PREP --> COMPLETE[Incomplete: execution not configured]
   API -. durable acceptance missing .-> QUEUE[SQS adapter]
   QUEUE -. consumer missing .-> TEMP
   TEMP -. pipeline invocation missing .-> MOCK
@@ -68,8 +68,9 @@ flowchart LR
 ```
 
 Solid arrows describe source behavior, not a demonstrated deployed end-to-end flow.
-Dotted arrows are missing integration. In particular, the worker's `completed` result
-is not evidence that review work was performed.
+Dotted arrows are missing integration. The worker now truthfully reports an incomplete
+review; its Temporal invocation can finish normally without executing review work or
+persisting a review outcome. See [review-worker.md](review-worker.md).
 
 ### Webhook transport
 
@@ -86,7 +87,8 @@ per process and four per peer; capacity exhaustion yields 503. A 30-second deadl
 aborts the request socket.
 The peer bound uses the socket address, while rate-limit identity uses Fastify's
 `request.ip` and therefore depends on `TRUST_PROXY`. These are process-local engineering
-bounds, not a measured distributed capacity or SLO. See `webhook-signatures.md` and
+bounds, not a measured distributed capacity or SLO. Runtime and image pins now use
+Node 24.22.3; this version change does not establish deployed capacity. See `webhook-signatures.md` and
 `webhook-ingress.md` in this directory.
 
 ### Model, publication and execution
@@ -95,7 +97,10 @@ bounds, not a measured distributed capacity or SLO. See `webhook-signatures.md` 
 `provider.ts` validates named declarative structured-output requests; offline adapter
 contracts exist, but they are not live provider conformance. `renderDryRunPayload`
 sanitizes text and asserts the composed body limit before `storeDryRunPayload` writes
-locally. The API/worker does not connect this path to GitHub.
+locally. Required failed or incomplete work cannot pass through `fail_open`;
+`mapWorkflowStateToCheck` resolves mandatory-affected work to `fail_closed`, and the publisher
+keeps unexplained non-approved decisions non-passing. This is a mock-pipeline control,
+not proof of persisted lifecycle handling. The API/worker does not connect this path to GitHub.
 
 The fingerprint worker parses repository text without executing it. It is a Node worker
 thread, not an OS sandbox. No microVM/gVisor runner, egress proxy, base-branch configuration
@@ -169,14 +174,14 @@ production mitigation. Issue state is a dated snapshot, not ongoing acceptance.
 
 ### Denial of service and false completion
 
-| ID   | Boundary    | Threat                                      | Present control                                                                                                                             | Gap and tracking                                                                                                                                                                                                            |
-| ---- | ----------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-01 | B1, B2      | Slow/large/frequent requests                | 25 MB cap, 60/minute rate limit, eight active/four per peer, 30-second lifetime                                                             | HMAC synchronous and body buffered; process-local limits need production sizing #722                                                                                                                                        |
-| D-02 | B1, B5, B15 | Worker/queue outage loses accepted work     | API accepts nothing yet; SQS source foundation exists                                                                                       | Durable record/enqueue/consumer/retry integration #292, #895; chaos #710                                                                                                                                                    |
-| D-03 | B9          | Tenant monopolizes resources                | Audit acquisition/query/lock bounds exist for denial writer only                                                                            | No general per-tenant fairness or concurrency #722                                                                                                                                                                          |
-| D-04 | B6          | Provider outage/runaway spend               | Mock-only path                                                                                                                              | Budget admission/runtime stops E14; incident tooling #717                                                                                                                                                                   |
-| D-05 | B7          | Fingerprint parser stalls/fails host review | 100 files; 1 MiB/file including path; 8 MiB total; 10,000 specs; four concurrent extractions; five-second timer; 128 MiB old-generation cap | Fail-fast fifth extraction; no tenant fairness. Termination/scheduling can outlast timer. Worker shares host capabilities; no OS isolation. Failure throws and produces no review result or persisted failed run #722, #710 |
-| D-06 | B5, B12     | Work reported completed without review      | No integrated review: worker `completeReview` unconditionally says `completed` after zero-agent preparation                                 | Must connect execution and truthful persisted terminal states; #342. Open #1060 changes required-work mapping only and is excluded from this baseline                                                                       |
+| ID   | Boundary    | Threat                                      | Present control                                                                                                                                                       | Gap and tracking                                                                                                                                                                                                            |
+| ---- | ----------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-01 | B1, B2      | Slow/large/frequent requests                | 25 MB cap, 60/minute rate limit, eight active/four per peer, 30-second lifetime                                                                                       | HMAC synchronous and body buffered; process-local limits need production sizing #722                                                                                                                                        |
+| D-02 | B1, B5, B15 | Worker/queue outage loses accepted work     | API accepts nothing yet; SQS source foundation exists                                                                                                                 | Durable record/enqueue/consumer/retry integration #292, #895; chaos #710                                                                                                                                                    |
+| D-03 | B9          | Tenant monopolizes resources                | Audit acquisition/query/lock bounds exist for denial writer only                                                                                                      | No general per-tenant fairness or concurrency #722                                                                                                                                                                          |
+| D-04 | B6          | Provider outage/runaway spend               | Mock-only path                                                                                                                                                        | Budget admission/runtime stops E14; incident tooling #717                                                                                                                                                                   |
+| D-05 | B7          | Fingerprint parser stalls/fails host review | 100 files; 1 MiB/file including path; 8 MiB total; 10,000 specs; four concurrent extractions; five-second timer; 128 MiB old-generation cap                           | Fail-fast fifth extraction; no tenant fairness. Termination/scheduling can outlast timer. Worker shares host capabilities; no OS isolation. Failure throws and produces no review result or persisted failed run #722, #710 |
+| D-06 | B5, B12     | Work reported completed without review      | Worker scaffold returns `incomplete` with an execution-not-configured reason; mock publisher keeps required failed/incomplete work non-passing even under `fail_open` | Execution, persisted lifecycle and timeout/cancel producers remain unintegrated; #342, #341. Merged #1060 and #1075 supply only the stated bounded controls                                                                 |
 
 `fingerprint-worker.ts` also caps its AST walk at 100,000 nodes/depth 256 and each
 anchor at 65,536 UTF-16 code units; host validates returned anchors. These are bounds,
@@ -226,7 +231,10 @@ The following are recommendations, not approved changes to policy:
 The #706 comments [6615782599](https://github.com/CompleteTech-Review/completetech-review-engine/issues/706#issuecomment-6615782599)
 and [6767326962](https://github.com/CompleteTech-Review/completetech-review-engine/issues/706#issuecomment-6767326962)
 require independent human security review and authorize draft preparation only. Both
-comments were read on 2026-11-12; neither records that review. The issue remains open.
+comments were re-read on 2026-11-13; neither records that review. The issue remains open.
+The current user authorization permits a bounded documentation PR after technical
+review and validation; it does not supply the missing human security review or
+satisfy either #706 acceptance criterion.
 
 Historical records are not current acceptance. The previous draft recorded missing
 pre-merge review pairs for #1047 and #1048, and model-review claims for #1044 from
