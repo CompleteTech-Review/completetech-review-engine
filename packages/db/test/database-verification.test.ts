@@ -10,7 +10,9 @@ async function waitForFile(file: string): Promise<string> {
   const deadline = Date.now() + 12_000;
   while (Date.now() < deadline) {
     try {
-      return await readFile(file, 'utf8');
+      const content = await readFile(file, 'utf8');
+      if (content.trim()) return content;
+      await new Promise((resolve) => setTimeout(resolve, 25));
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
@@ -19,6 +21,7 @@ async function waitForFile(file: string): Promise<string> {
 }
 
 async function expectStopped(pid: number): Promise<void> {
+  if (!Number.isSafeInteger(pid) || pid <= 1) throw new Error('invalid owned process marker');
   const deadline = Date.now() + 12_000;
   while (Date.now() < deadline) {
     try {
@@ -356,11 +359,12 @@ describe.skipIf(!enabled)('owned verification lifecycle', () => {
       new URL('./support/disposable-postgres.ts', import.meta.url),
     );
     const nestedSource = `import { startDisposablePostgres } from ${JSON.stringify(fixtureModule)};
-      import { writeFile } from 'node:fs/promises';
+      import { writeFile, rename } from 'node:fs/promises';
       import { spawn } from 'node:child_process';
       spawn(process.execPath, ['-e', ${JSON.stringify("require('node:fs').writeFileSync(" + JSON.stringify(descendantMarker) + ", String(process.pid)); process.on('SIGTERM', () => {}); setTimeout(() => {}, 15000);")}], {stdio:'ignore'});
       const cluster = await startDisposablePostgres();
-      await writeFile(${JSON.stringify(nestedMarker)}, JSON.stringify({root:cluster.admin.options.host,pid:cluster.serverPid,phase:process.pid}));
+      await writeFile(${JSON.stringify(nestedMarker + '.pending')}, JSON.stringify({root:cluster.admin.options.host,pid:cluster.serverPid,phase:process.pid}));
+      await rename(${JSON.stringify(nestedMarker + '.pending')}, ${JSON.stringify(nestedMarker)});
       await new Promise(() => {});`;
     const source = `import { runDatabaseVerification } from ${JSON.stringify(module)};
       await runDatabaseVerification({cwd:process.cwd(),evidenceParent:${JSON.stringify(root)},temporaryParent:${JSON.stringify(tmpdir())}},
