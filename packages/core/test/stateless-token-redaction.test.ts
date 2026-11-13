@@ -15,6 +15,33 @@ describe('GitHub installation token publication redaction', () => {
     ['trailing allowed hyphen', statelessToken + '-'],
     ['trailing allowed underscore', statelessToken + '_'],
     ['trailing allowed period', statelessToken + '.'],
+    ['selectively escaped dots', statelessToken.replaceAll('.', '\\.')],
+    ['selectively encoded dots', statelessToken.replaceAll('.', '&#46;')],
+    ['selectively hex-encoded dots', statelessToken.replaceAll('.', '&#x2e;')],
+    ['escaped trailing hyphen', statelessToken + '\\-'],
+    ['escaped trailing underscore', statelessToken + '\\_'],
+    ['escaped trailing period', statelessToken + '\\.'],
+    ['encoded trailing underscore', statelessToken + '&#95;'],
+    ['entity inside a raw body', statelessToken.slice(0, 40) + '&#97;' + statelessToken.slice(41)],
+    ['encoded prefix letter', statelessToken.replace('h', '&#104;')],
+    ['encoded invisible separator', statelessToken.replace('_123_', '_12&#x200b;3_')],
+    ['multi-character entity', 'ghs_123_' + 'a'.repeat(20) + '&fjlig;' + 'b'.repeat(36)],
+    ['emphasized body', statelessToken.replace('b'.repeat(180), '**' + 'b'.repeat(180) + '**')],
+    ['code body', statelessToken.replace('b'.repeat(180), '`' + 'b'.repeat(180) + '`')],
+    ['formatted prefix', statelessToken.replace('ghs', 'g**hs**')],
+    ['HTML body', statelessToken.replace('b'.repeat(180), '<em>' + 'b'.repeat(180) + '</em>')],
+    [
+      'HTML body with quoted attributes',
+      statelessToken.replace(
+        'b'.repeat(180),
+        '<span title="public hint">' + 'b'.repeat(180) + '</span>',
+      ),
+    ],
+    ['HTML prefix', statelessToken.replace('ghs', 'g<span title="public hint">hs</span>')],
+    [
+      'comment inside body',
+      statelessToken.replace('b'.repeat(180), '<!-- ignored -->' + 'b'.repeat(180)),
+    ],
     ['legacy installation', 'ghs_' + 'a'.repeat(36)],
     ['legacy twenty-character detection', 'ghs_' + 'a'.repeat(20)],
   ])('redacts the entire %s token and preserves surrounding prose', (_shape, token) => {
@@ -23,6 +50,52 @@ describe('GitHub installation token publication redaction', () => {
 
   it('does not let an adjacent identifier hide the installation-token prefix', () => {
     expect(sanitizePublishedText(`trace_${statelessToken}`)).toBe('trace\\_\\[REDACTED\\]');
+  });
+
+  it.each([
+    statelessToken.replaceAll('.', '\\.'),
+    statelessToken.replaceAll('.', '&#46;'),
+    statelessToken + '\\_',
+  ])('masks a genuine token beside an identifier despite mixed representation', (token) => {
+    expect(sanitizePublishedText(`prefix_${token}`)).toBe('prefix\\_\\[REDACTED\\]');
+  });
+
+  it.each([
+    ['safe &amp; ', ' after &fjlig;', '<p>safe &amp; [REDACTED] after fj</p>\n'],
+    ['safe\\*literal\\* ', ' tail', '<p>safe*literal* [REDACTED] tail</p>\n'],
+    ['😀 &#x1F600; ', ' 🧪', '<p>😀 😀 [REDACTED] 🧪</p>\n'],
+    ['A&#x200b;B ', ' tail', '<p>AB [REDACTED] tail</p>\n'],
+    ['safe &not-a-reference; ', ' tail', '<p>safe &amp;not-a-reference; [REDACTED] tail</p>\n'],
+    [
+      '<em title="public > hint">before</em> ',
+      ' after',
+      '<p>[html removed]before[html removed] [REDACTED] after</p>\n',
+    ],
+  ])(
+    'preserves noncredential output around mapped source spans (%s)',
+    (prefix, suffix, expected) => {
+      const input = prefix + statelessToken.replaceAll('.', '&#46;') + suffix;
+      expect(new MarkdownIt('commonmark').render(sanitizePublishedText(input))).toBe(expected);
+    },
+  );
+
+  it('maps multiple decoded spans and credentials without losing intervening text', () => {
+    const input =
+      'start &fjlig; ' +
+      statelessToken.replaceAll('.', '\\.') +
+      ' | ' +
+      statelessToken.replaceAll('_', '&#95;') +
+      ' &amp; finish';
+    expect(new MarkdownIt('commonmark').render(sanitizePublishedText(input))).toBe(
+      '<p>start fj [REDACTED] | [REDACTED] &amp; finish</p>\n',
+    );
+  });
+
+  it('keeps dense encoded credentials within the existing bounded-input contract', () => {
+    const token = 'ghs_123_' + '&#97;'.repeat(20_000) + '.' + 'b'.repeat(180);
+    expect(sanitizePublishedText(`before ${token} after`, { maxLength: 65535 })).toBe(
+      'before \\[REDACTED\\] after',
+    );
   });
 
   it.each([
@@ -44,6 +117,10 @@ describe('GitHub installation token publication redaction', () => {
     statelessToken.replaceAll('_', '\\_'),
     statelessToken.replaceAll('_', '\\_').replaceAll('.', '\\.'),
     (statelessToken + '-_').replaceAll('_', '\\_').replaceAll('-', '\\-'),
+    statelessToken.replaceAll('.', '\\.'),
+    statelessToken.replaceAll('.', '&#46;'),
+    statelessToken + '\\_',
+    statelessToken.slice(0, 40) + '&#97;' + statelessToken.slice(41),
   ])('keeps the whole credential absent in CommonMark-rendered publication output', (input) => {
     const rendered = new MarkdownIt('commonmark').render(
       sanitizePublishedText(`before ${input} after`),
@@ -59,6 +136,52 @@ describe('GitHub installation token publication redaction', () => {
       expect(sanitized).not.toContain('ghs');
       expect(sanitized).not.toMatch(/a{4}|b{4}/);
     }
+  });
+
+  it('masks a token torn by the raw input boundary before HTML compaction', () => {
+    const sanitized = sanitizePublishedText('<!--' + ' '.repeat(980) + '--> ' + statelessToken, {
+      maxLength: 64,
+    });
+    expect(sanitized).toContain('html removed');
+    expect(sanitized).toContain('REDACTED');
+    expect(sanitized).not.toContain('ghs');
+    expect(sanitized).not.toMatch(/a{3}|b{3}|c{3}/);
+    expect(Array.from(sanitized).length).toBeLessThanOrEqual(64);
+  });
+
+  it.each([500, 4000])(
+    'masks the final torn token after earlier redactions at limit %i',
+    (maxLength) => {
+      const rawLimit = maxLength * 4;
+      const preceding = (statelessToken + ' ').repeat(
+        Math.floor((rawLimit - 12) / (statelessToken.length + 1)),
+      );
+      const input = preceding + ' '.repeat(rawLimit - 12 - preceding.length) + statelessToken;
+      const sanitized = sanitizePublishedText(input, { maxLength });
+      expect(sanitized).toContain('REDACTED');
+      expect(sanitized).not.toContain('ghs');
+      expect(sanitized).not.toMatch(/a{3}|b{3}|c{3}/);
+      expect(Array.from(sanitized).length).toBeLessThanOrEqual(maxLength);
+    },
+  );
+
+  it('protects an encoded prefix crossing the Markdown parser boundary', () => {
+    const input =
+      '<!--' + ' '.repeat(4068) + '--> ' + statelessToken.replaceAll('_', '\\_') + ' after';
+    const sanitized = sanitizePublishedText(input);
+    expect(sanitized).toContain('REDACTED');
+    expect(sanitized).toContain('after');
+    expect(sanitized).not.toContain('ghs');
+    expect(sanitized).not.toMatch(/a{3}|b{3}|c{3}/);
+  });
+
+  it('protects a prefix clipped before invisible characters are removed', () => {
+    const sanitized = sanitizePublishedText('\u200b'.repeat(1990) + statelessToken, {
+      maxLength: 64,
+    });
+    expect(sanitized).toContain('REDACTED');
+    expect(sanitized).not.toContain('ghs');
+    expect(sanitized).not.toContain('aa');
   });
 
   it('preserves ordinary prose and unrelated JWT-shaped identifiers', () => {

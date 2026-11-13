@@ -19,10 +19,6 @@ const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
     /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?|mssql|sqlserver|cockroachdb)(?:\+[a-z0-9]+)?(?:\+srv)?:\/\/[^\s]+/gi,
     REDACTED,
   ],
-  // Installation tokens are opaque, including app-qualified stateless JWTs.
-  // Consume all allowed token characters: a trailing word boundary would leave
-  // allowed punctuation at the end of the credential outside the redaction.
-  [/ghs_[A-Za-z0-9._-]{20,}/g, REDACTED],
   [/\bgh[pour]_[A-Za-z0-9]{20,}\b/g, REDACTED],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, REDACTED],
   [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
@@ -289,8 +285,90 @@ function escapeHtml(text: string): string {
   });
 }
 
-function redactCredentials(input: string): string {
-  let text = input;
+/**
+ * Match on a decoded view while replacing the original source span. Otherwise an
+ * early raw-prefix match can remove `ghs_` before a later escaped dot/entity is
+ * decoded, leaving a payload/signature that the second pass can no longer identify.
+ * This decodes Markdown representation only, never JWT claims or authenticity.
+ */
+function redactInstallationTokens(input: string, includeFragments: boolean): string {
+  if (!/ghs|[&\\*`~<[]/.test(input)) return input;
+  const units: {
+    originalStart: number;
+    originalEnd: number;
+    decodedStart: number;
+    decodedEnd: number;
+  }[] = [];
+  const chunks: string[] = [];
+  const htmlSpans: { start: number; end: number }[] = [];
+  removeBlockHtml(input, (start, end) => htmlSpans.push({ start, end }));
+  let htmlIndex = 0;
+  let cursor = 0;
+  let decodedLength = 0;
+  const appendUnit = (start: number, end: number, decoded: string): void => {
+    if (start < cursor) return;
+    const plain = input.slice(cursor, start);
+    chunks.push(plain);
+    decodedLength += plain.length;
+    units.push({
+      originalStart: start,
+      originalEnd: end,
+      decodedStart: decodedLength,
+      decodedEnd: decodedLength + decoded.length,
+    });
+    chunks.push(decoded);
+    decodedLength += decoded.length;
+    cursor = end;
+  };
+  // Merge two ordered scans; tags use the same quote-aware bounded HTML scanner
+  // as publication removal. Formatting/removal markers are invisible only in the
+  // matching view, so a token split across formatting cannot lose its anchor.
+  for (const match of input.matchAll(
+    /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};| ?\[link removed\]|\[(?:(?:html|image) removed|content omitted|REDACTED)\]|[*`~]/gi,
+  )) {
+    while (htmlIndex < htmlSpans.length && htmlSpans[htmlIndex]!.start <= match.index) {
+      const span = htmlSpans[htmlIndex++]!;
+      appendUnit(span.start, span.end, '');
+    }
+    const formatting = /^[*`~]$/.test(match[0]) || match[0].trimStart().startsWith('[');
+    const decoded = formatting ? '' : stripControlCharacters(markdown.utils.unescapeAll(match[0]));
+    appendUnit(match.index, match.index + match[0].length, decoded);
+  }
+  while (htmlIndex < htmlSpans.length) {
+    const span = htmlSpans[htmlIndex++]!;
+    appendUnit(span.start, span.end, '');
+  }
+  chunks.push(input.slice(cursor));
+  const view = chunks.join('');
+  let unitIndex = 0;
+  let offset = 0;
+  const originalIndex = (index: number, end: boolean): number => {
+    while (unitIndex < units.length && units[unitIndex]!.decodedEnd <= index) {
+      const unit = units[unitIndex++]!;
+      offset = unit.originalEnd - unit.decodedEnd;
+    }
+    const unit = units[unitIndex];
+    if (unit && index > unit.decodedStart && index < unit.decodedEnd) {
+      return end ? unit.originalEnd : unit.originalStart;
+    }
+    return index + offset;
+  };
+  // A clipped input/parser prefix can contain fewer than 20 token characters.
+  // Conservatively mask recognizable fragments in that case, including ghs_ alone.
+  const pattern = includeFragments ? /ghs_[A-Za-z0-9._-]*/g : /ghs_[A-Za-z0-9._-]{20,}/g;
+  const output: string[] = [];
+  cursor = 0;
+  for (const match of view.matchAll(pattern)) {
+    const start = originalIndex(match.index, false);
+    const end = originalIndex(match.index + match[0].length, true);
+    output.push(input.slice(cursor, start), REDACTED);
+    cursor = end;
+  }
+  return cursor === 0 ? input : output.join('') + input.slice(cursor);
+}
+
+function redactCredentials(input: string, includeFragments = false): string {
+  let text = redactInstallationTokens(input, includeFragments);
   for (const [pattern, replacement] of PRE_PATTERNS) text = text.replace(pattern, replacement);
   text = redactCompositeValues(text);
   const quoted = redactQuotedKeyAssignments(text);
@@ -301,7 +379,7 @@ function redactCredentials(input: string): string {
 const markdown = new MarkdownIt({ html: true, linkify: false, typographer: false, maxNesting: 20 });
 
 // HTML block input is already bounded. Scan once, respecting quotes inside tags.
-function removeBlockHtml(input: string): string {
+function removeBlockHtml(input: string, onRemoved?: (start: number, end: number) => void): string {
   let result = '';
   let cursor = 0;
   while (cursor < input.length) {
@@ -312,6 +390,7 @@ function removeBlockHtml(input: string): string {
       const end = input.indexOf('-->', start + 2);
       result += '[html removed]';
       cursor = end < 0 ? input.length : end + 3;
+      onRemoved?.(start, cursor);
       continue;
     }
     const terminator = input.startsWith('<![CDATA[', start)
@@ -325,6 +404,7 @@ function removeBlockHtml(input: string): string {
       const end = input.indexOf(terminator, start + 2);
       result += '[html removed]';
       cursor = end < 0 ? input.length : end + terminator.length;
+      onRemoved?.(start, cursor);
       continue;
     }
     if (!/^<\/?[A-Za-z]/.test(input.slice(start, start + 3))) {
@@ -350,10 +430,12 @@ function removeBlockHtml(input: string): string {
     if (end === input.length) {
       result += '[html removed]';
       cursor = quotedDelimiter < 0 ? input.length : quotedDelimiter + 1;
+      onRemoved?.(start, cursor);
       continue;
     }
     result += '[html removed]';
     cursor = end + 1;
+    onRemoved?.(start, cursor);
   }
   return result;
 }
@@ -515,14 +597,16 @@ export function sanitizePublishedText(
   const rawLimit = Math.min(Math.max(maxLength * 4, 1000), 200_000);
   let text = sliceCodeUnits(input, rawLimit * 2).replace(/\uE000CTRQK\d*\uE001/g, '');
   text = stripControlCharacters(text.replace(/\r\n?/g, '\n'));
+  const beforeTruncate = text;
   text = truncate(text, rawLimit);
+  const inputWasTruncated = input.length > rawLimit * 2 || text !== beforeTruncate;
 
-  text = redactCredentials(text);
+  text = redactCredentials(text, inputWasTruncated);
   // Markdown parsing decodes entities and escapes, which can reveal credential shapes.
   const omitted = text.length > 4096 && /[<[\]`*_!#~>\\&]/.test(text);
   text = removeMarkup(text);
   text = text.replace(/\uE000CTRQK\d*\uE001/g, '');
-  text = redactCredentials(stripControlCharacters(text));
+  text = redactCredentials(stripControlCharacters(text), inputWasTruncated || omitted);
   text = text.replace(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, '$1 [link removed]');
   text = text.replace(/(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi, '[link removed]');
   text = text.replace(/www\.[^\s<>]*/gi, '[link removed]');

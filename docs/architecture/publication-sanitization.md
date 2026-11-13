@@ -23,6 +23,16 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   describes both formats, and its
   [October 2026 rollout announcement](https://github.blog/changelog/2026-10-02-stateless-github-app-installation-tokens-rolled-out/)
   confirms the new default. This is text redaction, not installation-token validation.
+  Matching uses a bounded view of decoded Markdown escapes and character references,
+  inline formatting, quote-aware HTML spans and known removal markers, then removes
+  the entire corresponding original span. Selectively encoding a dot or body
+  character, or formatting a payload, cannot make the first pass remove only the
+  token prefix. Unrelated markup retains its original representation. If raw input or a parser prefix was
+  clipped, recognizable `ghs_` fragments are conservatively redacted even below the
+  ordinary 20-character detection floor; this can also hide short token-like prose in
+  an already-truncated input. Decoding is lexical with bounded entity/escape units,
+  uses forward lexical scans and linear offset metadata within the existing input cap, and does not increase
+  the Markdown parser's input or nesting limits.
 - Redacts nested object and array values after a credential key as a unit, so
   `{"password": {"secret": "..."}}` and `{"password": ["..."]}` do not leave the inner
   value readable. Malformed suffix text between a quoted key and its delimiter is

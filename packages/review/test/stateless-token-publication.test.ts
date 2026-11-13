@@ -57,6 +57,29 @@ describe('stateless installation tokens on actual publication surfaces', () => {
       token.replaceAll('_', '&#95;').replaceAll('.', '&#46;'),
       titleToken.replaceAll('_', '&#95;').replaceAll('.', '&#46;'),
     ],
+    ['selectively escaped dots', token.replaceAll('.', '\\.'), titleToken.replaceAll('.', '\\.')],
+    [
+      'selectively encoded dots',
+      token.replaceAll('.', '&#46;'),
+      titleToken.replaceAll('.', '&#46;'),
+    ],
+    ['escaped tail', token + '\\_', titleToken + '\\_'],
+    [
+      'emphasized body',
+      token.replace('b'.repeat(180), '**' + 'b'.repeat(180) + '**'),
+      titleToken.replace('b'.repeat(20), '**' + 'b'.repeat(20) + '**'),
+    ],
+    ['formatted prefix', token.replace('ghs', 'g**hs**'), titleToken.replace('ghs', 'g**hs**')],
+    [
+      'HTML with quoted attributes',
+      token.replace('b'.repeat(180), '<span title="hint">' + 'b'.repeat(180) + '</span>'),
+      titleToken.replace('b'.repeat(20), '<span title="hint">' + 'b'.repeat(20) + '</span>'),
+    ],
+    [
+      'body entity after raw prefix',
+      token.slice(0, 40) + '&#97;' + token.slice(41),
+      titleToken.slice(0, 25) + '&#97;' + titleToken.slice(26),
+    ],
   ])(
     'redacts the complete %s token from review, check and inline bodies',
     async (_shape, text, title) => {
@@ -87,4 +110,28 @@ describe('stateless installation tokens on actual publication surfaces', () => {
       expect(payload.review.comments[0]!.body).toContain('retained context');
     },
   );
+
+  it('does not expose a raw-boundary token fragment in the actual inline body', async () => {
+    const rawLimit = 16000;
+    const preceding = (token + ' ').repeat(Math.floor((rawLimit - 21) / (token.length + 1)));
+    // The gateway adds the nine-character `evidence ` prefix, so the final token
+    // crosses the same raw boundary that the real publisher's sanitizer applies.
+    const body = preceding + ' '.repeat(rawLimit - 21 - preceding.length) + token;
+    const result = await runMockReview(
+      {
+        tenantId: 'tenant-token-regression',
+        repository: 'CompleteTech-Review/sandbox',
+        pullRequestNumber: 1088,
+        headSha,
+        files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+      },
+      new TokenFindingGateway(body, 'safe title'),
+    );
+    const payload = renderDryRunPayload(result);
+    expect(payload.review.comments).toHaveLength(1);
+    const published = payload.review.comments[0]!.body;
+    expect(published).toContain('REDACTED');
+    expect(published).not.toContain('ghs');
+    expect(published).not.toMatch(/a{3}|b{3}|c{3}/);
+  });
 });
