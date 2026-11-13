@@ -97,6 +97,7 @@ export interface ConsolidatedReviewSummary {
 
 export interface DryRunPayload {
   readonly dryRun: true;
+  readonly fingerprintIdentity: MockReviewResult['fingerprintIdentity'] | null;
   readonly runId: string;
   readonly headSha: string;
   readonly repository: string;
@@ -252,14 +253,14 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
     result.policy.layers
       .map(
         (layer) =>
-          `${layer.scope}@${sanitizePublishedText(layer.version, { maxLength: 50, singleLine: true })}`,
+          `${layer.scope}@\u200B${sanitizePublishedText(layer.version, { maxLength: 50, singleLine: true })}`,
       )
       .join(' → ') || 'default';
   const lines = [
     `## CompleteTech Review — mock run`,
     '',
     `Reviewed \`${result.headSha}\` in ${repository}#${result.pullRequestNumber}.`,
-    `Run: \`${result.runId}\` · agent \`${agent}\``,
+    `Run: \`${result.runId}\` · agent ${agent}`,
     `Policy: ${policy}`,
     '',
     `**Workflow state: ${result.workflowState.state}.**`,
@@ -383,6 +384,7 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
 
   return {
     dryRun: true,
+    fingerprintIdentity: result.fingerprintIdentity ?? null,
     runId: result.runId,
     headSha: result.headSha,
     repository: result.repository,

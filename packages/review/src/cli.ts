@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runMockReview } from './pipeline.js';
+import { FingerprintAnchorError } from './fingerprint-anchor.js';
 import {
   ReviewBodyTooLargeError,
   composeConsolidatedReview,
@@ -67,7 +68,7 @@ export async function runCli(
  * caller should rethrow.
  */
 export function reportCliError(error: unknown): boolean {
-  if (error instanceof ReviewBodyTooLargeError) {
+  if (error instanceof ReviewBodyTooLargeError || error instanceof FingerprintAnchorError) {
     process.stderr.write(`ctr review: ${error.message}\n`);
     process.exitCode = 1;
     return true;

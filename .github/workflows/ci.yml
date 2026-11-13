@@ -21,11 +21,25 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      localstack:
+        image: localstack/localstack:4.2.0
+        env:
+          SERVICES: sqs
+        ports:
+          - 4566:4566
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
+      - name: Validate webhook queue module
+        run: |
+          curl --retry 3 --retry-connrefused -fsSLo "$RUNNER_TEMP/terraform.zip" https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip
+          echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  $RUNNER_TEMP/terraform.zip" | sha256sum -c -
+          unzip -j "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/terraform-bin"
+          PATH="$RUNNER_TEMP/terraform-bin:$PATH" infra/terraform/webhook-queue-validation/check.sh
 
       - name: Install pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -53,6 +67,22 @@ jobs:
 
       - name: Unit tests
         run: pnpm test
+
+      - name: Wait for LocalStack
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
+              exit 0
+            fi
+            echo "Waiting for LocalStack ($attempt/60)"
+            sleep 1
+          done
+          exit 1
+
+      - name: Local SQS contract
+        run: pnpm --filter @ctr/queue test:contract
+        env:
+          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
 
       - name: Build
         run: pnpm build
@@ -136,7 +166,7 @@ jobs:
 
   database:
     name: Database migrations
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
       postgres:
@@ -173,14 +203,26 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install disposable fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+
       - name: Provision shared database extension
         run: psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public'
+
+      - name: Check migration inventory before tests
+        run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --inventory
 
       - name: Run migration tests
         run: pnpm --filter @ctr/db test
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
+
+      - name: Check committed migration catalog
+        run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
 
       - name: Idempotency audit
         run: pnpm idempotency:audit
@@ -190,5 +232,22 @@ jobs:
 
       - name: Run migration CLI
         run: pnpm db:migrate
+        env:
+          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+      - name: Load billing fixtures (proves insertion)
+        run: |
+          pnpm db:fixtures --target ci > "$RUNNER_TEMP/billing-fixtures-load.log"
+          cat "$RUNNER_TEMP/billing-fixtures-load.log"
+          # Matches only a positive insert count, so the first load must insert rows.
+          grep -E 'billing fixtures loaded in schema public \(ci target\): [1-9][0-9]* row\(s\) inserted' "$RUNNER_TEMP/billing-fixtures-load.log"
+        env:
+          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+      - name: Confirm billing fixtures are idempotent
+        run: |
+          pnpm db:fixtures --target ci > "$RUNNER_TEMP/billing-fixtures-rerun.log"
+          cat "$RUNNER_TEMP/billing-fixtures-rerun.log"
+          grep -q 'billing fixtures already present in schema public (ci target): 0 row(s) inserted' "$RUNNER_TEMP/billing-fixtures-rerun.log"
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr

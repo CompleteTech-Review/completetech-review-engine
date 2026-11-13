@@ -24,7 +24,8 @@ cd completetech-review-engine
 pnpm install
 cp .env.example .env
 
-pnpm seed          # starts Postgres, Temporal, Temporal UI and S3, then seeds the bucket
+pnpm seed          # starts Postgres, Temporal, Temporal UI and S3, migrates the database,
+                   # loads the synthetic billing fixtures and seeds the bucket
 pnpm dev           # API :3000, web :3001, worker
 ```
 
@@ -39,14 +40,14 @@ reasonable connection. If your machine already has the images, it takes seconds.
 
 ## 3. Local services
 
-| Service         | Address                 | Credentials                            |
-| --------------- | ----------------------- | -------------------------------------- |
-| Postgres        | `localhost:5432`        | `ctr` / `ctr`, database `ctr`          |
-| Temporal gRPC   | `localhost:7233`        | none                                   |
-| Temporal UI     | <http://localhost:8080> | none                                   |
-| S3 (LocalStack) | <http://localhost:4566> | `test` / `test`, bucket `ctr-evidence` |
-| API             | <http://localhost:3000> | none                                   |
-| Web             | <http://localhost:3001> | none                                   |
+| Service             | Address                 | Credentials                            |
+| ------------------- | ----------------------- | -------------------------------------- |
+| Postgres            | `localhost:5432`        | `ctr` / `ctr`, database `ctr`          |
+| Temporal gRPC       | `localhost:7233`        | none                                   |
+| Temporal UI         | <http://localhost:8080> | none                                   |
+| S3/SQS (LocalStack) | <http://localhost:4566> | `test` / `test`, bucket `ctr-evidence` |
+| API                 | <http://localhost:3000> | none                                   |
+| Web                 | <http://localhost:3001> | none                                   |
 
 The LocalStack credentials are the documented local defaults. They are not secrets
 and must never be reused outside the local stack.
@@ -91,6 +92,7 @@ pnpm format:check   # verify formatting
 pnpm planning:validate  # validate planning/manifest.yaml
 pnpm planning:test      # test the manifest validator
 pnpm review:mock        # run the mock review fixture and write a dry-run payload
+DATABASE_URL=postgres://ctr:ctr@localhost:5432/ctr pnpm db:fixtures --target development  # reload billing fixtures (idempotent)
 pnpm verify         # the full CI gate
 ```
 

@@ -7,12 +7,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { ProviderError, type ProviderRequest } from '@ctr/core';
 import {
   FixtureReviewGateway,
+  FingerprintAnchorError,
   MissingPromptFixtureError,
   MockModelGateway,
   MockProviderAdapter,
   buildReviewRequest,
   definePromptFixtures,
   promptFixtureKey,
+  renderDryRunPayload,
   runMockReview,
   type MockProviderFixture,
   type ReviewInput,
@@ -82,13 +84,206 @@ function bridgeFor(fixtures = reviewFixtures()): FixtureReviewGateway {
 }
 
 describe('FixtureReviewGateway', () => {
+  // Two sequential workers each retain their five-second production deadline.
   it('produces the same findings as the heuristic gateway when a fixture encodes them', async () => {
     const heuristic = await new MockModelGateway().complete({ headSha: HEAD_SHA, files: FILES });
     const bridged = await bridgeFor().complete({ headSha: HEAD_SHA, files: FILES });
 
     expect(heuristic.findings).toHaveLength(2);
     expect(bridged.findings).toEqual(heuristic.findings);
+  }, 15_000);
+
+  it('preserves corrected identities through both gateways and the pipeline', async () => {
+    const contents = [
+      'class C { f(x: any) { eval(`a\nb`); } }',
+      'class C { f(x: string): void; f(x: any) { eval(`a\r\nb`); } }',
+    ];
+    const fingerprints: string[] = [];
+    for (const content of contents) {
+      const files = [{ path: 'src/eval.ts', content }];
+      const heuristic = await new MockModelGateway().complete({ headSha: HEAD_SHA, files });
+      const fixture = await bridgeFor(reviewFixtures(files)).complete({ headSha: HEAD_SHA, files });
+      const pipeline = await runMockReview(reviewInput(files));
+      const find = (findings: typeof heuristic.findings) =>
+        findings.find((f) => f.title === 'Avoid eval() on untrusted input')!.fingerprint;
+      expect(find(fixture.findings)).toBe(find(heuristic.findings));
+      expect(find(pipeline.findings)).toBe(find(heuristic.findings));
+      fingerprints.push(find(heuristic.findings));
+    }
+    expect(fingerprints[0]).toBe(fingerprints[1]);
+  }, 35_000);
+
+  it('rejects duplicate producer findings through the fixture adapter', async () => {
+    const parsed = JSON.parse(REVIEW_FIXTURE_TEXT) as { findings: unknown[] };
+    parsed.findings.push(parsed.findings[0]);
+    const gateway = bridgeFor(
+      reviewFixtures(FILES, {
+        outcome: 'success',
+        text: JSON.stringify(parsed),
+        usage: REVIEW_USAGE,
+      }),
+    );
+    await expect(gateway.complete({ headSha: HEAD_SHA, files: FILES })).rejects.toThrow(
+      'UNANCHORABLE',
+    );
   });
+
+  it('handles mixed repository files and JS-family extensions', async () => {
+    const files = [
+      { path: 'README.md', content: '# Readme' },
+      { path: 'package.json', content: '{}' },
+      ...['js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx'].map((ext) => ({
+        path: `src/a.${ext}`,
+        content: 'eval(1);',
+      })),
+    ];
+    const response = await new MockModelGateway().complete({ headSha: HEAD_SHA, files });
+    expect(
+      response.findings.filter((finding) => finding.title.startsWith('Avoid eval')),
+    ).toHaveLength(8);
+    await expect(
+      new MockModelGateway().complete({
+        headSha: HEAD_SHA,
+        files: [{ path: 'src/b.js', content: 'function (' }],
+      }),
+    ).rejects.toThrow('UNANCHORABLE');
+  }, 15_000);
+
+  it.each([
+    ['line rule bound', { rule: 'r'.repeat(1025), line: 1 }],
+    ['file rule bound', { rule: 'r'.repeat(1025), scope: 'file', discriminator: 'd' }],
+    ['core rule overflow', { rule: 'r'.repeat(65537), scope: 'file', discriminator: 'd' }],
+    ['file with line', { scope: 'file', discriminator: 'd', line: 1 }],
+    ['file with column', { scope: 'file', discriminator: 'd', column: 1 }],
+    ['file without discriminator', { scope: 'file' }],
+    ['unknown file scope', { file: 'absent.ts', scope: 'file', discriminator: 'd' }],
+    ['unknown line scope', { file: 'absent.ts', line: 1 }],
+  ])('rejects %s through the actual adapter', async (_name, fields) => {
+    const spec = {
+      rule: 'generic',
+      file: 'src/eval.ts',
+      title: 'title',
+      body: 'body',
+      severity: 'medium',
+      source: 'model',
+      confidence: 0.6,
+      ...fields,
+    };
+    const gateway = bridgeFor(
+      reviewFixtures(FILES, {
+        outcome: 'success',
+        text: JSON.stringify({ findings: [spec] }),
+        usage: REVIEW_USAGE,
+      }),
+    );
+    const error = await gateway
+      .complete({ headSha: HEAD_SHA, files: FILES })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(FingerprintAnchorError);
+    expect((error as FingerprintAnchorError).code).toBe('INVALID_INPUT');
+  });
+  it('accepts 1024-character rules for both scopes', async () => {
+    const base = {
+      rule: 'r'.repeat(1024),
+      file: 'src/plain.ts',
+      title: 'title',
+      body: 'body',
+      severity: 'medium',
+      source: 'model',
+      confidence: 0.6,
+    };
+    for (const spec of [
+      { ...base, line: 1 },
+      { ...base, scope: 'file', discriminator: 'd' },
+    ]) {
+      const gateway = bridgeFor(
+        reviewFixtures(FILES, {
+          outcome: 'success',
+          text: JSON.stringify({ findings: [spec] }),
+          usage: REVIEW_USAGE,
+        }),
+      );
+      await expect(gateway.complete({ headSha: HEAD_SHA, files: FILES })).resolves.toBeDefined();
+    }
+  }, 15000);
+  it('detects uppercase and mixed-case source extensions with the correct parser', async () => {
+    const files = [
+      { path: 'src/A.JS', content: 'eval(1);' },
+      { path: 'src/B.TsX', content: 'const x = <div/>; eval(2);' },
+      { path: 'src/C.TS', content: 'declare const x: unknown; const y = <string>x; eval(3);' },
+      { path: 'src/D.MtS', content: 'declare const x: unknown; const y = <string>x; eval(4);' },
+    ];
+    const response = await new MockModelGateway().complete({ headSha: HEAD_SHA, files });
+    expect(
+      response.findings
+        .filter((finding) => finding.title.startsWith('Avoid eval'))
+        .map((finding) => finding.file),
+    ).toEqual(['src/A.JS', 'src/B.TsX', 'src/C.TS', 'src/D.MtS']);
+  });
+
+  it('keeps moved source identity across both actual pipelines', async () => {
+    const after = FILES.map((file, index) =>
+      index === 0 ? { ...file, content: `// unrelated\n\n${file.content}` } : file,
+    );
+    const beforeFixture = JSON.parse(REVIEW_FIXTURE_TEXT) as { findings: Array<{ line: number }> };
+    const afterFixture = structuredClone(beforeFixture);
+    afterFixture.findings[0]!.line = 3;
+    const gateway = bridgeFor(
+      definePromptFixtures([
+        {
+          request: buildReviewRequest(FILES),
+          fixture: { outcome: 'success', text: JSON.stringify(beforeFixture), usage: REVIEW_USAGE },
+        },
+        {
+          request: buildReviewRequest(after),
+          fixture: { outcome: 'success', text: JSON.stringify(afterFixture), usage: REVIEW_USAGE },
+        },
+      ]),
+    );
+    const before = await runMockReview(reviewInput(FILES), gateway);
+    const moved = await runMockReview({ ...reviewInput(after), headSha: 'b'.repeat(40) }, gateway);
+    const defaultBefore = await runMockReview(reviewInput(FILES));
+    const defaultAfter = await runMockReview({ ...reviewInput(after), headSha: 'b'.repeat(40) });
+    expect(moved.findings.map((f) => f.fingerprint)).toEqual(
+      before.findings.map((f) => f.fingerprint),
+    );
+    expect(defaultAfter.findings.map((f) => f.fingerprint)).toEqual(
+      defaultBefore.findings.map((f) => f.fingerprint),
+    );
+    expect(defaultAfter.findings).toEqual(moved.findings);
+    expect(defaultAfter.findings[0]?.line).toBe(3);
+    expect(moved.fingerprintIdentity?.algorithm).toBe('ctr-finding/v2');
+    expect(JSON.parse(JSON.stringify(renderDryRunPayload(moved))).fingerprintIdentity).toEqual(
+      moved.fingerprintIdentity,
+    );
+  }, 25_000);
+
+  it('distinguishes a changed eval expression through both pipelines', async () => {
+    const changed = FILES.map((file, index) =>
+      index === 0
+        ? { ...file, content: file.content.replace('eval(code)', 'eval("different")') }
+        : file,
+    );
+    const gateway = bridgeFor(
+      definePromptFixtures([
+        {
+          request: buildReviewRequest(FILES),
+          fixture: { outcome: 'success', text: REVIEW_FIXTURE_TEXT, usage: REVIEW_USAGE },
+        },
+        {
+          request: buildReviewRequest(changed),
+          fixture: { outcome: 'success', text: REVIEW_FIXTURE_TEXT, usage: REVIEW_USAGE },
+        },
+      ]),
+    );
+    const original = await runMockReview(reviewInput(FILES), gateway);
+    const modified = await runMockReview(reviewInput(changed), gateway);
+    const mockOriginal = await runMockReview(reviewInput(FILES));
+    const mockModified = await runMockReview(reviewInput(changed));
+    expect(original.findings[0]?.fingerprint).not.toBe(modified.findings[0]?.fingerprint);
+    expect(mockOriginal.findings[0]?.fingerprint).not.toBe(mockModified.findings[0]?.fingerprint);
+    expect(modified.findings).toEqual(mockModified.findings);
+  }, 25_000);
 
   it('passes the fixture usage through to the review response', async () => {
     const response = await bridgeFor().complete({ headSha: HEAD_SHA, files: FILES });
@@ -165,6 +360,37 @@ describe('FixtureReviewGateway', () => {
   });
 });
 
+describe('model-inferred output through the fixture bridge', () => {
+  // Synthetic output that claims only model judgement. It claims no tool, test or runtime proof.
+  const MODEL_ONLY_TEXT = JSON.stringify({
+    findings: [
+      {
+        rule: 'tests/missing',
+        file: 'src/eval.ts',
+        line: 1,
+        title: 'Changed source file has no adjacent test',
+        body: 'No test accompanies this change.',
+        severity: 'medium',
+        source: 'model',
+        confidence: 0.6,
+      },
+    ],
+  });
+
+  it('keeps a model-sourced finding model_inferred and open through the real pipeline', async () => {
+    const fixtures = reviewFixtures(FILES, {
+      outcome: 'success',
+      text: MODEL_ONLY_TEXT,
+      usage: REVIEW_USAGE,
+    });
+
+    const result = await runMockReview(reviewInput(), bridgeFor(fixtures));
+
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({ evidenceLevel: 'model_inferred', status: 'open' });
+  }, 15_000);
+});
+
 describe('runMockReview with the fixture bridge', () => {
   it('runs the whole pipeline from fixtures and returns the heuristic decision', async () => {
     const heuristic = await runMockReview(reviewInput());
@@ -175,7 +401,7 @@ describe('runMockReview with the fixture bridge', () => {
     expect(bridged.decision.blocking).toBe(heuristic.decision.blocking);
     expect(bridged.execution.usage).toEqual(REVIEW_USAGE);
     expect(bridged.runId).toBe(heuristic.runId);
-  });
+  }, 15_000);
 
   it('gives the same findings and decision on repeated runs', async () => {
     const first = await runMockReview(reviewInput(), bridgeFor());
@@ -183,7 +409,7 @@ describe('runMockReview with the fixture bridge', () => {
 
     expect(second.findings).toEqual(first.findings);
     expect(second.decision).toEqual(first.decision);
-  });
+  }, 15_000);
 
   it('keys the review prompt on file content, not on the head SHA', () => {
     const key = promptFixtureKey(buildReviewRequest(FILES) as ProviderRequest<unknown>);
@@ -223,5 +449,5 @@ describe('runMockReview with the fixture bridge', () => {
     }
 
     expect(attempts).toEqual([]);
-  });
+  }, 15_000);
 });

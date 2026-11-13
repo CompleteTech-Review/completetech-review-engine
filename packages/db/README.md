@@ -31,6 +31,126 @@ The test suite creates a random schema, applies the migrations, exercises the un
 and composite foreign-key invariants, verifies idempotency and checksum protection,
 then drops the schema. It never touches another schema.
 
+## Billing fixtures
+
+`pnpm db:fixtures --target <development|ci> [--schema <name>]` loads synthetic billing
+scenarios into an already migrated database. `pnpm seed` runs the loader with `development`
+after migrating the local Compose database. CI runs it with `ci`: the first load must insert
+rows, and a second run must insert none. Both paths use the same loader
+(`src/fixtures/billing-loader.ts`). The scenario definitions are in
+`src/fixtures/billing-scenarios.ts`.
+
+The named states hold at the reference instant `FIXTURE_TIMELINE.asOf` (2026-11-10 00:00
+UTC). The fixture periods are fixed in time, so a wall-clock read after 2026-12-01 sees the
+same rows with their periods ended. Consumers must evaluate entitlements as of an instant.
+
+| Scenario         | Tenant slug                  | State at the reference instant                                                                                                        |
+| ---------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `paid`           | `ctr-fixture-paid`           | Active paid plan; one settled and one in-flight reservation                                                                           |
+| `free`           | `ctr-fixture-free`           | Active free plan; one settled reservation                                                                                             |
+| `trial`          | `ctr-fixture-trial`          | Trialing paid plan, terminal at the trial end (2026-11-15); no subscription is in force after it                                      |
+| `pending-change` | `ctr-fixture-pending-change` | Paid plan with status `pending_change`: a scheduled downgrade to free at 2026-12-01; the free successor is `active` from that instant |
+| `cancelled`      | `ctr-fixture-cancelled`      | Paid plan cancelled 2026-11-05; entitlements end at the cancellation                                                                  |
+
+Each tenant has one open, authoritative `disabled` billing channel, a billing account, a
+usage-ledger account, and reservation, event and settlement rows. The plans
+`ctr-fixture-free` and `ctr-fixture-paid` are private (`is_public = false`) with zero
+prices. Names, limits and balances are synthetic. They are not prices or production
+entitlement policy.
+
+Identifiers and timestamps:
+
+- Row identifiers are UUID-shaped, version 8. Each is the first 128 bits of a SHA-256 digest
+  over three length-prefixed fields: the domain tag, the namespace and the role name. Distinct
+  tuples produce distinct hash inputs, even when a field contains a NUL byte. The version and
+  variant bits are fixed by the layout, so an identifier carries 122 digest bits. It is a
+  truncated SHA-256 value, not a collision-free identifier, and it is not RFC 4122 version 5,
+  which is SHA-1 based. Idempotency keys carry the prefix `ctr-fixture:v3`.
+- Reservation `created_at`, usage event `occurred_at` and settlement `settled_at` are all the
+  fixture usage instant, 2026-11-03 12:00 UTC. The settlement trigger sets `closed_at` to the
+  database clock at load time. The loader does not check `closed_at`. The test suite asserts
+  that it is not earlier than `created_at` for the freshly loaded fixture, which holds whenever
+  the server clock is past 2026-11-03. That is a property of this generation, not a loader
+  invariant.
+
+Targeting. `--target` is required and has no default. It declares the environment the caller
+expects. It is validated and echoed, but not stored, and it does not change behaviour.
+
+The loopback and `NODE_ENV` checks run in the CLI (`src/load-billing-fixtures.ts`), before any
+connection is opened. `loadBillingFixtures` itself does not check hosts or `NODE_ENV`. It
+trusts the Pool it is given, so programmatic callers own their targeting. For the CLI, the
+guard mirrors node-postgres 8.23 host resolution for URLs it parses without rewriting:
+
+- A URL that contains a space, or a `%` that is not followed by two hex digits, is refused.
+  node-postgres rewrites strings that contain a space, or a `%` followed by a non-hex character
+  (or one hex digit and then a non-hex character), before parsing. After that rewrite a query
+  name or value can resolve to a different host. The guard fails closed rather than reproducing
+  the rewrite. Its refusal is a deliberate superset: a trailing `%` or `%X` is refused too, even
+  though the driver does not rewrite it, because such input is not unambiguously parseable.
+  Percent-encode the value to make the URL acceptable.
+- Only `postgres:` and `postgresql:` URLs are accepted.
+- The effective host is, in order: the last `host` query parameter if it is non-empty; the URL
+  hostname, percent-decoded, if non-empty; `PGHOST` if set; otherwise `localhost`.
+- Each effective host must be exactly `localhost`, `127.0.0.1` or `::1`, or an absolute path
+  (a Unix socket directory). A comma-separated list is accepted only if every entry is local.
+- `hostaddr` (the last URL parameter value) and `PGHOSTADDR` must also be local. node-postgres
+  8.23 ignores both, so this is defense in depth against a driver that honours them, not current
+  target resolution.
+- `NODE_ENV=production` is refused.
+- Refusals never print the URL.
+- Accepted socket forms include `postgres:///db?host=/socket/dir` and
+  `postgresql://%2Fsocket%2Fdir/db`. Refused forms include `socket:` URLs, libpq key/value
+  strings, uppercase `LOCALHOST` and other 127.x addresses. A refusal is never a guess.
+
+The guard checks the address a connection would use. It does not check the identity of the
+listener. The seed's fixed URL, `localhost:5432`, is loopback. It reaches the Compose
+`postgres` service only if `docker compose up` has bound that port for the service first.
+Docker normally refuses a port another process already holds, but whether it does depends on
+Docker's port publishing and on the listener's address family. This repository has not verified
+that behaviour, and the seed has not been run against a live Docker daemon.
+
+Ownership. The guard covers these tables and no others:
+
+- Configuration: `plans` (matched by code) and `tenants` (matched by slug). Under a fixture
+  tenant, `billing_accounts`, `billing_channels`, `subscriptions`, `entitlements` and
+  `usage_ledger_accounts` must hold only fixture rows. A nonfixture row there is refused, and
+  nothing is written.
+- Usage: under a fixture tenant, `usage_reservations`, `usage_events` and `usage_settlements`
+  may hold runtime rows. A nonfixture usage row that carries a `ctr-fixture:` key is refused.
+- Other tables, such as `organizations` and review runs, are outside the guard. A row there
+  under a fixture tenant does not stop a load.
+
+Runtime consumption. Runtime reservations, events and settlements under a fixture tenant are
+accepted, so a reseed still succeeds after consumption. Runtime rows are preserved, and no
+balance is reset. The loader checks invariants, not exact values, for the mutable state:
+
+- Each owned ledger account's review-unit and monetary balances equal its grant less every
+  settlement recorded against that account. Runtime settlements are included, so a runtime
+  settlement moves both balances.
+- Each owned fixture reservation is `settled` if and only if a settlement row exists. This
+  check covers only the fixture's own reservations. Runtime reservations are preserved but not
+  individually audited, so a runtime reservation whose status disagrees with its settlement
+  does not stop a reseed. A released or expired fixture reservation with no settlement is
+  accepted.
+- The fixture's own configuration rows, events and settlements must match exactly.
+
+No balance is reset and no runtime row is changed or deleted. A tampered balance, or a status
+that disagrees with its settlement, fails the load as drift.
+
+Concurrency and atomicity. The load is one transaction at an explicit `READ COMMITTED`
+isolation level, under an advisory lock. Concurrent loaders converge even when the server or
+role defaults to `REPEATABLE READ`. Any failure rolls the whole load back, and nothing is
+updated or deleted.
+
+Stale fixture versions. Rows written by an earlier fixture version, whose keys do not carry
+`ctr-fixture:v3`, are refused with a message that names the reset. The loader does not
+delete them. To clear a local database, run `pnpm dev:infra:reset` (this deletes its volumes),
+then `pnpm seed`.
+
+Not covered. The review runtime does not read `entitlements`, `subscriptions` or the usage
+ledger yet, so these fixtures do not change review behaviour. They prepare data for the work
+that will consume them.
+
 ## Adding a migration
 
 1. Add the next `NNNN_name.sql` file. Never edit an applied file.
@@ -117,38 +237,100 @@ as for any other migration. A later foreign key follows the same flow, with the
 
 ## Disposable rollback fixtures
 
-The test-only helper in `test/support/migration-fixture.ts` creates a randomly named
-schema and owns its lifetime. It checks the complete migration history and matching
+The test-only helper in `test/support/migration-fixture.ts` starts an owned disposable
+PostgreSQL cluster for each fixture and creates a randomly named schema. A watchdog
+directly owns the postmaster and stops it on fixture completion or supervisor death.
+On Linux, `setpriv` supplies a parent-death signal for the postmaster if the watchdog
+is killed after startup; the supervisor then removes its exact owned cluster directory.
+If both supervisor and watchdog are forcibly killed after startup, the parent-death
+signal stops the postmaster but the owned temporary directory can remain. To clean up, identify the exact
+fixture root you own and inspect its `data/postmaster.pid`; verify any recorded live
+process belongs to your user and that exact data directory before stopping it with the
+matching `pg_ctl -D <exact-root>/data -m fast -w stop`. Once it is stopped and the path
+and ownership are verified, remove only that exact root. Do not use wildcard cleanup or
+signal a process based on a pidfile alone.
+An interruption during startup can also leave an incomplete root; verify it the same way.
+Migrations use a separately authenticated restricted role with no database or public
+schema creation privilege, role membership, or elevated role attributes. Preflight
+refuses reachable privileged security-definer routines, and role settings and default
+privileges are checked after operations. The cluster, including any role state left by
+a terminated client, is discarded as a unit. This is a database isolation boundary,
+not an operating-system sandbox for arbitrary SQL or an interface for customer data.
+PostgreSQL executes fixture SQL in an atomic server context, and
+database-wide large objects are detected as unsupported state. Fresh operation sessions,
+UTF-8/C locale and UTC timezone keep catalog capture independent of previous SQL.
+Some future SQL may be valid as a top-level transaction but unsupported in this
+server context; fixture execution then fails rather than falling back to direct SQL.
+Harness queries resolve names through `pg_catalog` and `pg_temp`; protected helper
+functions call qualified PostgreSQL deparsers with the fixture visible only to preserve
+canonical output. Migration and inverse SQL retain their documented fixture paths.
+It checks the complete migration history and matching
 up checksums, requires every corresponding `.down.sql` file, and refuses rollback
 when fixture tables contain data. It serializes with the forward runner and executes
-all down statements and history updates in one transaction. Catalog snapshots omit
-migration history and normalize the generated schema name. The comparison covers
-relations, columns, constraints, indexes, functions and triggers; additional catalog
-object kinds need explicit coverage before using a snapshot as a complete drift gate.
-Down SQL is trusted test input and must not alter shared or database-wide objects.
+all down statements and history updates in one transaction. Each history deletion must
+affect exactly one row or the transaction rolls back, and UTF-8 client encoding is reset
+before every inverse file. Catalog snapshots omit
+migration history and shared extension objects. They include fixture schema ownership,
+ACLs and comments; tables and views, ordered column metadata, constraints, indexes,
+routines and their settings, triggers (including internal trigger state), sequences and
+ownership, composite types, RLS and policies. Unhandled fixture-owned classes and
+features, including domains, enums, aggregates, foreign tables, partitioning, custom
+rules, security labels, schema default privileges, publication membership and names
+that make catalog keys ambiguous, typed tables, and explicit extension dependencies
+fail closed. A literal normalization placeholder or a random fixture identifier in
+user-authored catalog text is refused rather than normalized away. The fixture
+validates migration-history table metadata separately while excluding its rows. Shared
+extension state is outside this fixture comparison. The inventory check runs before CI
+migration tests and rejects unreviewed up-file checksum changes before executing them.
+Review migration SQL and baseline changes for their intended effects as well.
 Down statements use the fixture schema and `pg_catalog` as their search path, and
 row-security filtering is disabled for the empty-table probes. Required extensions
 must already exist outside the fixture schema before applying migrations. Extension
 functions are omitted from catalog snapshots; fixture teardown refuses to drop a
 schema that owns an extension. Extension SQL and other migration SQL remain trusted
-input, not a sandbox.
+input, not an operating-system sandbox.
 
 This is infrastructure for CI fixtures, not a production rollback command. All current migrations have test-only inverses. CI round-trips the actual migration
 directory and each discovered prefix, including comparisons after reversing each
 individual migration. CI also requires a one-to-one match between forward files and
-inverse filenames. There is no committed complete catalog baseline yet, so the
-drift CI gate remains outstanding.
-Production remains forward-only: repair deployed schemas with a new migration.
+inverse filenames. The required database CI job checks the committed up-file inventory before executing
+its database tests, then separately applies the actual migration
+directory in a fresh PostgreSQL 16 fixture and compares its catalog and up-file
+checksums with `test/fixtures/migration-catalog-pg16.json`. A missing or stale baseline,
+unsupported object, or catalog mismatch fails the job. This gate checks a disposable
+fixture at build time; it does not monitor deployed databases. Production remains
+forward-only: repair deployed schemas with a new migration.
+
+Install PostgreSQL server binaries, extension files and Linux `setpriv` locally. Set `CTR_TEST_PG_BINDIR`
+to their absolute binary directory if `pg_config --bindir` does not identify the
+intended version. The database job installs PostgreSQL 16 binaries explicitly; missing
+binaries fail configured fixture tests. The fixture provisions `btree_gist` in its own
+cluster before migrations and never drops it separately.
+Set `CTR_FIXTURE_TESTS=1` to run the fixture suites locally without a caller database;
+`DB_TESTS_REQUIRED=1` also enables them and fails if their binaries are unavailable.
+
+To update the baseline intentionally, use PostgreSQL 16 binaries. After reviewing the
+migration and its inverse, generate a candidate explicitly, format it, inspect the diff
+(including owners, privileges and function bodies) and independently compare a
+schema-only `pg_dump` of the migrated fixture. Never update the baseline automatically
+in CI. The Ubuntu 24.04 database job installs PostgreSQL 16 from its package repository; the current
+baseline was generated with PostgreSQL 16.15. A minor version update may change
+PostgreSQL deparsing and fail the exact comparison. Review the new server version,
+independent dump and baseline diff before intentionally regenerating; never rebless
+only to silence a failure. The catalog command creates its own supervised cluster and
+does not use `DATABASE_URL`:
+
+```bash
+pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --print > packages/db/test/fixtures/migration-catalog-pg16.json
+pnpm exec prettier --write packages/db/test/fixtures/migration-catalog-pg16.json
+pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
+```
 
 `runMigrations` restores the connection's incoming search path on success or failure;
 callers must set their own path for later unqualified queries. Fixture operations
 likewise preserve the incoming path. Required extensions must be preinstalled in
 `public` or `pg_catalog`; fixture preflight and forward migration share the migration
-lock, but unrelated sessions can still change shared extensions. The disposable
-integration database must not already contain `hstore`, which the ownership test
-installs in its generated fixture schema and removes afterward.
+lock. The extension ownership test installs `hstore` only in its owned cluster.
 
-Catalog snapshots omit aggregates as well as extension members. Up and down use
-different search paths, so inverse definitions using `SET search_path FROM CURRENT`
-must explicitly restore the original setting. The catalog is not yet a complete
-schema representation or a committed drift baseline.
+Up and down use different search paths, so inverse definitions using `SET search_path
+FROM CURRENT` must explicitly restore the original setting.

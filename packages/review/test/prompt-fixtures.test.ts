@@ -14,6 +14,7 @@ import {
   promptFixtureKey,
   type MockProviderFixture,
 } from '../src/index.js';
+import { requestReadingNames } from './offline-adapter-contract.js';
 
 const verdictSchema = z.object({ decision: z.enum(['approve', 'block']), score: z.number() });
 
@@ -182,9 +183,53 @@ describe('prompt identity', () => {
     expect(error).toBeInstanceOf(ProviderError);
     expect(kindOf(error)).toBe('invalid_request');
   });
+
+  it('rejects an empty structured output name before hashing', () => {
+    const error = errorOfSync(() => promptFixtureKey(withSchemaOf(verdictSchema, '')));
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(kindOf(error)).toBe('invalid_request');
+  });
+
+  it('keys a structured output by the one name it reads, even when a later read differs', () => {
+    const { request, reads } = requestReadingNames(['verdict', ''], {
+      base,
+      schema: verdictSchema,
+    });
+
+    expect(promptFixtureKey(request)).toBe(promptFixtureKey(withSchemaOf(verdictSchema)));
+    expect(reads()).toBe(1);
+  });
+
+  it('rejects a structured output whose first read is empty, whatever later reads say', () => {
+    const { request } = requestReadingNames(['', 'verdict'], { base, schema: verdictSchema });
+
+    const error = errorOfSync(() => promptFixtureKey(request));
+    expect(kindOf(error)).toBe('invalid_request');
+  });
+
+  it('keeps the v1 digest of a valid name with padding and non-ASCII characters', () => {
+    // Pinned before the name guard existed. A valid name's bytes must not change identity.
+    expect(promptFixtureKey(withSchemaOf(verdictSchema, ' verdicté 🙂 '))).toBe(
+      'sha256:0373cd3a35e55538dec12fc69afcc14fb3a22b5132bb918d844de6e0347af6c9',
+    );
+  });
 });
 
 describe('definePromptFixtures', () => {
+  it('refuses to build a set with an empty structured output name, as a TypeError', () => {
+    expect(() =>
+      definePromptFixtures([{ request: withSchemaOf(verdictSchema, ''), fixture: FIXTURE }]),
+    ).toThrow(TypeError);
+  });
+
+  it('keys a getter-backed entry on the name it read, and holds no key for a later empty read', () => {
+    const { request } = requestReadingNames(['verdict', ''], { base, schema: verdictSchema });
+
+    const set = definePromptFixtures([{ request, fixture: FIXTURE }]);
+
+    expect(set.keys()).toEqual([promptFixtureKey(withSchemaOf(verdictSchema))]);
+  });
+
   it('builds a set with a size and sorted keys', () => {
     const set = definePromptFixtures([
       { request: base, fixture: FIXTURE },

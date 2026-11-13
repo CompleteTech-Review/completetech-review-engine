@@ -10,6 +10,7 @@ import {
   FindingSchema,
   assignEvidenceLevel,
   buildFindingFingerprint,
+  buildFindingFingerprintV2,
   isTerminalReviewState,
 } from '../src/index.js';
 
@@ -88,6 +89,35 @@ describe('blocking policy', () => {
 });
 
 describe('fingerprints', () => {
+  it('preserves the v1 digest and domain-separates canonical v2 tuples', () => {
+    expect(buildFindingFingerprint({ agentId: 'a', rule: 'r', file: 'f.ts', line: 3 })).toBe(
+      'a5dbf71b2e3bc49abdae0be6746012f5',
+    );
+    expect(
+      buildFindingFingerprintV2({
+        agentId: 'a',
+        rule: 'r',
+        file: 'f.ts',
+        identity: ['file', 'singleton'],
+      }),
+    ).toBe('ab4ba49a1548170c3a60505dd8a631c8');
+    expect(
+      buildFindingFingerprintV2({
+        agentId: 'a\u0000b',
+        rule: 'c',
+        file: 'f',
+        identity: ['file', 'x'],
+      }),
+    ).not.toBe(
+      buildFindingFingerprintV2({
+        agentId: 'a',
+        rule: 'b\u0000c',
+        file: 'f',
+        identity: ['file', 'x'],
+      }),
+    );
+  });
+
   it('is stable across message and SHA changes', () => {
     const a = buildFindingFingerprint({ agentId: 'a', rule: 'r', file: 'f.ts', line: 3 });
     const b = buildFindingFingerprint({ agentId: 'a', rule: 'r', file: 'f.ts', line: 3 });

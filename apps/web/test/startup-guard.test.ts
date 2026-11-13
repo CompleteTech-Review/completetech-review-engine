@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   cpSync,
@@ -18,6 +18,18 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { readServingPage } from './support/serving';
+import {
+  launchOwned,
+  type OwnedLaunch,
+  removeFixtureDiagnosed,
+  stopAllOwned,
+  SUITE_TEARDOWN_TIMEOUT_MS,
+  sweepOwned,
+  TEARDOWN_HOOK_TIMEOUT_MS,
+  teardownSuite,
+  throwAggregate,
+} from './support/owned-processes';
 
 // Process-level proof of the startup guard. These tests launch the real `dev` and
 // `start` scripts from package.json and the real container CMD from the Dockerfile
@@ -72,11 +84,7 @@ const ENV_FILE_NAMES = [
   '.env.test.local',
 ];
 
-interface Running {
-  readonly child: ChildProcess;
-  readonly exit: Promise<number | null>;
-  output(): string;
-}
+type Running = OwnedLaunch;
 
 const live = new Set<Running>();
 
@@ -96,64 +104,28 @@ function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   };
 }
 
+/** Launches one process under owner control. It stays tracked until it is stopped. */
 function launch(
   argv: readonly string[],
   options: { cwd: string; env: NodeJS.ProcessEnv },
 ): Running {
-  const [command = '', ...args] = argv;
-  // detached: the child leads its own process group, so stop() can end everything it started.
-  const child = spawn(command, args, {
-    cwd: options.cwd,
-    env: options.env,
-    detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let captured = '';
-  child.stdout?.on('data', (chunk: Buffer) => {
-    captured += chunk.toString('utf8');
-  });
-  child.stderr?.on('data', (chunk: Buffer) => {
-    captured += chunk.toString('utf8');
-  });
-  const exit = new Promise<number | null>((resolve) => {
-    child.once('exit', (code) => resolve(code));
-  });
-  const running: Running = { child, exit, output: () => captured };
+  const running = launchOwned(argv, options);
   live.add(running);
   return running;
 }
 
-function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
-  if (child.pid === undefined) {
-    return;
-  }
-  try {
-    process.kill(-child.pid, signal);
-  } catch {
-    // The group has already exited.
-  }
-}
-
-async function stop(running: Running): Promise<void> {
-  if (running.child.exitCode === null && running.child.signalCode === null) {
-    signalGroup(running.child, 'SIGTERM');
-    const exited = await Promise.race([
-      running.exit.then(() => true),
-      sleep(5_000).then(() => false),
-    ]);
-    if (!exited) {
-      signalGroup(running.child, 'SIGKILL');
-    }
-  }
-  await running.exit;
-  live.delete(running);
-}
-
+/**
+ * Stops every process this test launched. Stops run concurrently and each is bounded, so the hook
+ * budget covers one launch's worst case with margin. Every failure is rethrown, and the survivors
+ * are reported by the helper.
+ */
 afterEach(async () => {
-  for (const running of [...live]) {
-    await stop(running);
+  const { stopped, errors } = await stopAllOwned([...live]);
+  for (const running of stopped) {
+    live.delete(running);
   }
-});
+  throwAggregate(errors, 'stopping test processes failed');
+}, TEARDOWN_HOOK_TIMEOUT_MS);
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -177,36 +149,27 @@ function freePort(): Promise<number> {
   });
 }
 
-async function waitForResponse(port: number, running: Running): Promise<Response> {
-  const deadline = Date.now() + SPAWN_TIMEOUT_MS;
-  for (;;) {
-    if (running.child.exitCode !== null) {
-      // Secrets are redacted: the fake values must never reach a failure message either.
-      const tail = redactSecrets(running.output()).slice(-1_500);
-      throw new Error(
-        `process exited with code ${running.child.exitCode} before it responded:\n${tail}`,
-      );
-    }
-    try {
-      return await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2_000) });
-    } catch (error) {
-      if (Date.now() > deadline) {
-        throw error;
-      }
-      await sleep(250);
-    }
-  }
-}
-
 function redactSecrets(text: string): string {
   return FAKE_SECRETS.reduce((clean, secret) => clean.split(secret).join('[redacted]'), text);
 }
 
 /** A valid mode: the process serves the home page, and the banner appears only for disabled. */
 async function expectServing(running: Running, port: number, banner: boolean): Promise<void> {
-  const response = await waitForResponse(port, running);
-  const body = await response.text();
-  expect(response.status).toBe(200);
+  // The body is read inside each attempt, so a stalled body is retried within the same deadline.
+  const page = await readServingPage(`http://127.0.0.1:${port}/`, {
+    deadlineAt: Date.now() + SPAWN_TIMEOUT_MS,
+    beforeAttempt: () => {
+      if (running.child.exitCode !== null) {
+        // Secrets are redacted: the fake values must never reach a failure message either.
+        const tail = redactSecrets(running.output()).slice(-1_500);
+        throw new Error(
+          `process exited with code ${running.child.exitCode} before it responded:\n${tail}`,
+        );
+      }
+    },
+  });
+  const body = page.body;
+  expect(page.status).toBe(200);
   expect(body).toContain('Reviews that show their evidence.');
   expect(body.includes('aria-label="Test mode"')).toBe(banner);
   for (const secret of FAKE_SECRETS) {
@@ -412,26 +375,45 @@ beforeAll(() => {
   runtimeApp = path.join(runtimeRoot, 'apps', 'web');
 }, 600_000);
 
-afterAll(() => {
-  try {
-    // The checkout's own env files must be exactly as they were before the suite ran.
-    expect(envSnapshot(WEB_DIR)).toEqual(checkoutEnvBefore);
-  } finally {
-    // Remove only what this suite created: its own fixture, its own temp dir, and the
-    // .artifacts directory if it is now empty.
-    if (appFixture !== '') {
-      rmSync(appFixture, { recursive: true, force: true });
-      try {
-        rmdirSync(path.dirname(appFixture));
-      } catch {
-        // Not empty: something else lives there, so leave it alone.
-      }
-    }
-    if (tmpRoot !== '') {
-      rmSync(tmpRoot, { recursive: true, force: true });
-    }
-  }
-});
+/**
+ * Teardown order: stop every owned process, then remove the fixtures only if that sweep succeeded.
+ * A failed sweep keeps the fixtures and the survivor error. The environment check always runs, and
+ * each removal is attempted on its own, so one failure does not hide another.
+ */
+afterAll(async () => {
+  await teardownSuite({
+    sweep: async () => {
+      await sweepOwned();
+    },
+    check: () => {
+      // The checkout's own env files must be exactly as they were before the suite ran.
+      expect(envSnapshot(WEB_DIR)).toEqual(checkoutEnvBefore);
+    },
+    removals: [
+      () => {
+        // Remove only what this suite created: its own fixture, its own temp dir, and the
+        // .artifacts directory if it is now empty. Removal errors stay visible.
+        if (appFixture !== '') {
+          removeFixtureDiagnosed(appFixture, path.join(REPO_ROOT, '.artifacts'), 'web-startup-');
+        }
+      },
+      () => {
+        if (appFixture !== '') {
+          try {
+            rmdirSync(path.dirname(appFixture));
+          } catch {
+            // Not empty: something else lives there, so leave it alone.
+          }
+        }
+      },
+      () => {
+        if (tmpRoot !== '') {
+          removeFixtureDiagnosed(tmpRoot, tmpdir(), 'ctr-web-startup-');
+        }
+      },
+    ],
+  });
+}, SUITE_TEARDOWN_TIMEOUT_MS);
 
 describe('container entrypoint', () => {
   it('runs the startup guard before server.js and copies the guard and @ctr/config into the runtime', () => {

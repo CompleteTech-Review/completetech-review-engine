@@ -1,3 +1,4 @@
+export { FingerprintAnchorError } from './fingerprint-anchor.js';
 export { MOCK_AGENT } from './mock-agent.js';
 export {
   MockModelGateway,
