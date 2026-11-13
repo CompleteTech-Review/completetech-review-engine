@@ -8,6 +8,7 @@ import { createServer as createTcpServer, type AddressInfo, type Socket } from '
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseConfig } from '@ctr/config';
+import type { OutboxDispatchEvent } from '@ctr/queue';
 import { buildApp } from '../src/app.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDurableIngress } from '../src/durable-ingress.js';
@@ -107,6 +108,46 @@ function hostResourceContract() {
     memoryScope:
       'API/test process RSS only; PostgreSQL and LocalStack reside in separate processes',
   };
+}
+
+type StageAggregate = { count: number; totalMs: number; maxMs: number; histogram: number[] };
+const STAGE_BUCKETS_MS = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2000, 4000, 8000];
+function aggregateStage(
+  aggregates: Map<string, StageAggregate>,
+  event: Readonly<OutboxDispatchEvent>,
+) {
+  const key = `${event.phase}:${event.outcome}:${event.reason ?? 'none'}`;
+  const aggregate = aggregates.get(key) ?? {
+    count: 0,
+    totalMs: 0,
+    maxMs: 0,
+    histogram: Array.from({ length: STAGE_BUCKETS_MS.length + 1 }, () => 0),
+  };
+  aggregate.count++;
+  aggregate.totalMs += event.durationMs;
+  aggregate.maxMs = Math.max(aggregate.maxMs, event.durationMs);
+  const bucket = STAGE_BUCKETS_MS.findIndex((edge) => event.durationMs <= edge);
+  aggregate.histogram[bucket < 0 ? STAGE_BUCKETS_MS.length : bucket]!++;
+  aggregates.set(key, aggregate);
+}
+function hostPressureSample() {
+  const pressure: Record<string, number | null> = {};
+  for (const kind of ['cpu', 'memory', 'io']) {
+    let text = '';
+    try {
+      text = readFileSync(`/proc/pressure/${kind}`, 'utf8').slice(0, 4096);
+    } catch {
+      /* Unsupported hosts report missing values. */
+    }
+    for (const scope of ['some', 'full']) {
+      const line = text.split('\n').find((candidate) => candidate.startsWith(`${scope} `));
+      for (const field of ['avg10', 'total']) {
+        const value = line?.match(new RegExp(`(?:^| )${field}=([0-9.]+)`))?.[1];
+        pressure[`${kind}_${scope}_${field}`] = value === undefined ? null : Number(value);
+      }
+    }
+  }
+  return pressure;
 }
 
 function payload(binding: Binding, bytes = 1024): Buffer {
@@ -283,13 +324,17 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     await database?.close();
   });
 
-  async function setup(queueEndpoint = endpoint!) {
+  async function setup(
+    queueEndpoint = endpoint!,
+    onDispatchEvent?: (event: Readonly<OutboxDispatchEvent>) => void,
+  ) {
     const queue = await newQueue(endpoint!);
     cleanups.push(() => queue.close());
     const queueUrl = new URL(queue.queueUrl);
     queueUrl.host = new URL(queueEndpoint).host;
     const runtime = createDurableIngress({
       mode: 'local-reference',
+      ...(onDispatchEvent ? { onDispatchEvent } : {}),
       tenantDatabaseUrl: database.tenantDatabaseUrl,
       metadataDatabaseUrl: database.metadataDatabaseUrl,
       schema: database.schema,
@@ -541,31 +586,85 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
   }, 20_000);
 
   it('accounts for every offer in the declared engineering reference at ten times sustained and burst rate', async () => {
-    const { port } = await setup();
+    const stageAggregates = new Map<string, StageAggregate>();
+    const stageWindows: Array<Map<string, StageAggregate>> = [];
+    let started = 0;
+    let droppedStageWindows = 0;
+    const { port } = await setup(endpoint!, (event) => {
+      if (started === 0) return;
+      aggregateStage(stageAggregates, event);
+      const window = Math.floor((performance.now() - started) / 1000);
+      if (window >= 128) {
+        droppedStageWindows++;
+        return;
+      }
+      const aggregates = stageWindows[window] ?? new Map<string, StageAggregate>();
+      stageWindows[window] = aggregates;
+      aggregateStage(aggregates, event);
+    });
     const rssBefore = process.memoryUsage().rss;
     const cpu = process.cpuUsage();
     let peakRss = rssBefore;
     const sample = setInterval(() => {
       peakRss = Math.max(peakRss, process.memoryUsage().rss);
     }, 10);
-    const started = performance.now();
+    started = performance.now();
+    const hostSamples: Array<{
+      atMs: number;
+      timerLagMs: number;
+      rssBytes: number;
+      cpuUserMicros: number;
+      cpuSystemMicros: number;
+      pressure: Record<string, number | null>;
+    }> = [];
+    let sampleTicks = 0;
+    let droppedHostSamples = 0;
+    const captureHost = () => {
+      const usage = process.cpuUsage(cpu);
+      const atMs = performance.now() - started;
+      const captured = {
+        atMs,
+        timerLagMs: atMs - sampleTicks * 1000,
+        rssBytes: process.memoryUsage().rss,
+        cpuUserMicros: usage.user,
+        cpuSystemMicros: usage.system,
+        pressure: hostPressureSample(),
+      };
+      sampleTicks++;
+      if (hostSamples.length < 128) hostSamples.push(captured);
+      else droppedHostSamples++;
+    };
+    captureHost();
+    const hostSampler = setInterval(captureHost, 1000);
     const offers = Array.from({ length: 1000 }, (_, index) => ({
       index,
       at: index < 40 ? index * 25 : 1000 + (index - 40) * 100,
       bytes: index >= 990 ? 1_048_576 : index >= 900 ? 65_536 : 1024,
       binding: database.bindings[(index % 10 < 8 ? 0 : 2) + (index % 2)]!,
     }));
-    let results: ResponseResult[];
+    let results: Array<
+      ResponseResult & { targetAtMs: number; actualOfferAtMs: number; offerLagMs: number }
+    >;
     try {
       results = await Promise.all(
         offers.map(async (offer) => {
           await delay(Math.max(0, offer.at - (performance.now() - started)));
-          return send(port, offer.binding, payload(offer.binding, offer.bytes));
+          const body = payload(offer.binding, offer.bytes);
+          const actualOfferAtMs = performance.now() - started;
+          const response = await send(port, offer.binding, body);
+          return {
+            ...response,
+            targetAtMs: offer.at,
+            actualOfferAtMs,
+            offerLagMs: actualOfferAtMs - offer.at,
+          };
         }),
       );
     } finally {
       clearInterval(sample);
+      clearInterval(hostSampler);
     }
+    const offerLags = results.map((result) => result.offerLagMs).sort((a, b) => a - b);
     const latencies = results.map((result) => result.latencyMs).sort((a, b) => a - b);
     const statuses = results.reduce<Record<string, number>>((counts, result) => {
       counts[String(result.status)] = (counts[String(result.status)] ?? 0) + 1;
@@ -590,10 +689,35 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
         durableQueueCommitLatency: queueLatency.rows[0],
         offered: offers.length,
         statuses,
+        offerLagMs: {
+          p50: offerLags[499],
+          p95: offerLags[949],
+          p99: offerLags[989],
+          max: offerLags.at(-1),
+        },
+        hostSamples,
+        droppedHostSamples,
+        stageHistogramUpperBoundsMs: [...STAGE_BUCKETS_MS, 'infinity'],
+        stageAggregates: Object.fromEntries(stageAggregates),
+        stageWindows: stageWindows.map((aggregates, index) => ({
+          second: index,
+          stages: Object.fromEntries(aggregates),
+        })),
+        droppedStageWindows,
         failedOffers: results.flatMap((result, index) =>
           result.status === 202
             ? []
-            : [{ index, status: result.status, code: result.code, latencyMs: result.latencyMs }],
+            : [
+                {
+                  index,
+                  status: result.status,
+                  code: result.code,
+                  latencyMs: result.latencyMs,
+                  targetAtMs: result.targetAtMs,
+                  actualOfferAtMs: result.actualOfferAtMs,
+                  offerLagMs: result.offerLagMs,
+                },
+              ],
         ),
         pendingClassification: pendingClassification.rows,
         elapsedMs: elapsed,
@@ -613,7 +737,10 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
         burstOfferedOverOneSecond: 40,
       }),
     );
+    expect(stageAggregates.size).toBeGreaterThan(0);
     expect(queueLatency.rows[0]?.['queued_count']).toBe(1000);
+    expect(stageAggregates.get('send:ok:none')?.count).toBe(1000);
+    expect(stageAggregates.get('confirm:ok:none')?.count).toBe(1000);
     expect(results).toHaveLength(1000);
     expect(statuses).toEqual({ '202': 1000 });
     expect(latencies.at(-1)).toBeLessThan(10_000);

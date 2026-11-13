@@ -16,6 +16,7 @@ export type {
   OutboxStore,
   OutboxDispatcherOptions,
   OutboxDispatchResult,
+  OutboxDispatchEvent,
 } from './outbox-dispatcher.js';
 
 export type Delivery = { reference: Reference; receipt: string };
