@@ -1,0 +1,136 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { AuthorizationAuditStore } from '@ctr/db';
+
+export type ProtectedAction = 'review' | 'tech_writer';
+export interface AuthorizationTarget {
+  readonly tenantId: string;
+  readonly scope: 'tenant' | 'repository';
+  readonly headSha?: string;
+}
+export interface VerifiedPrincipal {
+  readonly tenantId: string;
+  readonly actor: { readonly type: 'user' | 'github_app' | 'system'; readonly id: string };
+  /** Explicit grants resolved from trusted server state, never from request claims. */
+  readonly actions: readonly ProtectedAction[];
+}
+export type RouteAuthorization =
+  | { readonly kind: 'public' | 'webhook' }
+  | {
+      readonly kind: 'protected';
+      readonly action: ProtectedAction;
+      readonly target: (request: FastifyRequest) => AuthorizationTarget;
+    };
+export interface AuthorizationOptions {
+  readonly audit: AuthorizationAuditStore;
+  /** Authenticate and resolve live tenant membership/permissions. No resolver means deny. */
+  readonly resolve?: (
+    request: FastifyRequest,
+    signal: AbortSignal,
+  ) => Promise<VerifiedPrincipal | null>;
+}
+
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    authorization?: RouteAuthorization;
+  }
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const DEADLINE_MS = 5000;
+const MAX_CONCURRENT = 128;
+
+/** Register before all routes. Unknown registered routes deny before reading their bodies. */
+export function registerAuthorization(app: FastifyInstance, options?: AuthorizationOptions): void {
+  let active = 0;
+  app.addHook('onRequest', async (request, reply) => {
+    if (!request.routeOptions.url) return; // No handler exists; retain the ordinary 404 path.
+    const route = request.routeOptions.config.authorization;
+    if (route?.kind === 'public' || route?.kind === 'webhook') return;
+    if (!options || active >= MAX_CONCURRENT) {
+      return reply.code(503).send({ error: 'authorization_unavailable' });
+    }
+    active++;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const decide = async (): Promise<boolean> => {
+        const id = randomUUID();
+        if (!route || route.kind !== 'protected') {
+          await options.audit.writeSecurity({
+            id,
+            actor: { status: 'unresolved' },
+            action: 'unknown',
+            scope: 'unknown',
+            reason: 'unknown_action',
+          });
+          return false;
+        }
+        const target = route.target(request);
+        if (
+          !uuid.test(target.tenantId) ||
+          !['tenant', 'repository'].includes(target.scope) ||
+          !['review', 'tech_writer'].includes(route.action) ||
+          (target.headSha !== undefined && !/^[0-9a-f]{40}$/.test(target.headSha))
+        )
+          throw new Error('Invalid authorization target');
+        const principal = (await options.resolve?.(request, controller.signal)) ?? null;
+        if (controller.signal.aborted) throw new Error('Authorization expired');
+        if (!principal) {
+          await options.audit.writeSecurity({
+            id,
+            actor: { status: 'unresolved' },
+            action: route.action,
+            scope: target.scope,
+            reason: 'unauthenticated',
+          });
+          return false;
+        }
+        if (
+          typeof principal.tenantId !== 'string' ||
+          !uuid.test(principal.tenantId) ||
+          !principal.actor ||
+          !['user', 'github_app', 'system'].includes(principal.actor.type) ||
+          typeof principal.actor.id !== 'string' ||
+          !/^[A-Za-z0-9_.:@-]{1,128}$/.test(principal.actor.id) ||
+          !Array.isArray(principal.actions) ||
+          principal.actions.some((action) => !['review', 'tech_writer'].includes(action))
+        )
+          throw new Error('Invalid verified principal');
+        const sameTenant = principal.tenantId === target.tenantId;
+        const allowed = sameTenant && principal.actions.includes(route.action);
+        await options.audit.writeTenant({
+          id,
+          tenantId: principal.tenantId,
+          actor: principal.actor,
+          action: route.action,
+          scope: target.scope,
+          outcome: allowed ? 'allow' : 'deny',
+          reason: !sameTenant ? 'tenant_mismatch' : allowed ? 'permitted' : 'access_denied',
+          ...(sameTenant && target.headSha !== undefined ? { headSha: target.headSha } : {}),
+        });
+        return allowed;
+      };
+      const decision = decide().finally(() => {
+        active--;
+      });
+      const allowed = await Promise.race([
+        decision,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            reject(new Error('Authorization expired'));
+          }, DEADLINE_MS);
+        }),
+      ]);
+      if (request.raw.aborted || reply.raw.destroyed) return reply;
+      if (!allowed) return reply.code(403).send({ error: 'access_denied' });
+    } catch {
+      // Never expose resolver/DB errors or authorize when an audit commit is unconfirmed.
+      return reply.code(503).send({ error: 'authorization_unavailable' });
+    } finally {
+      if (timer) clearTimeout(timer);
+      controller.abort();
+    }
+  });
+}

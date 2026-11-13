@@ -7,3 +7,9 @@ export {
   type RunMigrationsResult,
 } from './migrations.js';
 export { writeUnknownTenantDenial, type SecurityDenial } from './security-audit.js';
+export {
+  openAuthorizationAuditStore,
+  writeTenantAuthorization,
+  type AuthorizationAuditStore,
+  type TenantAuthorizationEvent,
+} from './authorization-audit.js';
