@@ -1,4 +1,5 @@
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
+import { SECURITY_AUDIT_ROLE_CHECK } from './security-audit-role.js';
 
 const ACQUIRE_TIMEOUT_MS = 2000;
 const QUERY_TIMEOUT_MS = 4000;
@@ -152,6 +153,8 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
     }
   };
   try {
+    const role = await query<{ safe: boolean }>(SECURITY_AUDIT_ROLE_CHECK);
+    if (!role.rows[0]?.safe) throw new Error('Security audit unavailable');
     await query('BEGIN ISOLATION LEVEL READ COMMITTED');
     await query("SET LOCAL lock_timeout = '1500ms'");
     await query("SET LOCAL statement_timeout = '3000ms'");
