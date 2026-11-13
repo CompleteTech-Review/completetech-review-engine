@@ -123,6 +123,12 @@ export class RegistryRuntime {
       } catch {
         throw new RegistryRuntimeError('invalid_request');
       }
+      const admittedRequest: ProviderRequest<T> = {
+        model: request.model,
+        messages: request.messages,
+        maxOutputTokens: request.maxOutputTokens,
+        ...(checked === undefined ? {} : { structuredOutput: checked }),
+      };
       this.active(operationSignal);
       let credential: string | undefined;
       if (provider.requiresCredential) {
@@ -168,7 +174,7 @@ export class RegistryRuntime {
       this.active(operationSignal);
       let response: ProviderResponse<T>;
       try {
-        response = await adapter.invoke(request, { signal: operationSignal });
+        response = await adapter.invoke(admittedRequest, { signal: operationSignal });
       } catch (error) {
         this.active(operationSignal);
         const normalized = normalizeProviderError(provider.providerId, error);
@@ -372,11 +378,12 @@ export class RegistryRuntime {
       maxOutputTokens > selection.model.maxOutputTokens
     )
       throw new RegistryRuntimeError('invalid_request');
+    const structuredOutput = input.structuredOutput;
     return {
       model: selection.model.modelAlias,
       messages: Object.freeze(messages),
       maxOutputTokens,
-      ...(input.structuredOutput === undefined ? {} : { structuredOutput: input.structuredOutput }),
+      ...(structuredOutput === undefined ? {} : { structuredOutput }),
     };
   }
 

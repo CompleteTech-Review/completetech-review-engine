@@ -195,6 +195,80 @@ describe('registry-backed invocation admission', () => {
     expect(result.output).toEqual({ findings: [] });
   });
 
+  it('sends the admitted structured-output snapshot after the caller mutates its declaration during credential resolution', async () => {
+    const h = harness();
+    const entered = deferred<void>();
+    const credential = deferred<string>();
+    const observed: { name: string | undefined; acceptsOriginalShape: boolean }[] = [];
+    const adapter = new MockProviderAdapter({
+      respond: (request) => {
+        observed.push({
+          name: request.structuredOutput?.name,
+          acceptsOriginalShape:
+            request.structuredOutput?.schema.safeParse({ findings: [] }).success ?? false,
+        });
+        return {
+          outcome: 'success',
+          text: request.structuredOutput?.name === 'admitted_findings' ? '{"findings":[]}' : '[]',
+          usage: { inputTokens: 8, outputTokens: 5 },
+        };
+      },
+    });
+    h.createAdapter.mockResolvedValueOnce(adapter);
+    h.resolveCredential.mockImplementationOnce(async () => {
+      entered.resolve();
+      return credential.promise;
+    });
+    const declaration = { name: 'admitted_findings', schema: ReviewFindingsSchema };
+    const input: RegistryInvocation<ReviewFindingSpecs> = {
+      ...PLAIN,
+      structuredOutput: declaration,
+    };
+    const pending = h.runtime.invoke(TENANT, REFERENCE, input).then(
+      (value) => ({ value, error: undefined }),
+      (error: unknown) => ({ value: undefined, error }),
+    );
+    await entered.promise;
+    declaration.name = 'mutated_findings';
+    Reflect.set(declaration, 'schema', ReviewFindingsSchema.shape.findings);
+    credential.resolve(SECRET);
+    const result = await pending;
+    expect(h.createAdapter).toHaveBeenCalledTimes(1);
+    expect(observed).toEqual([{ name: 'admitted_findings', acceptsOriginalShape: true }]);
+    expect(result.error).toBeUndefined();
+    expect(result.value?.output).toEqual({ findings: [] });
+  });
+
+  it('reads a caller structured-output getter once and uses that owned declaration throughout invocation', async () => {
+    const h = harness();
+    let reads = 0;
+    const observed: (string | undefined)[] = [];
+    const adapter = new MockProviderAdapter({
+      respond: (request) => {
+        observed.push(request.structuredOutput?.name);
+        return {
+          outcome: 'success',
+          text: request.structuredOutput?.name === 'admitted_findings' ? '{"findings":[]}' : '[]',
+          usage: { inputTokens: 8, outputTokens: 5 },
+        };
+      },
+    });
+    h.createAdapter.mockResolvedValueOnce(adapter);
+    const input: RegistryInvocation<ReviewFindingSpecs> = { ...PLAIN };
+    Object.defineProperty(input, 'structuredOutput', {
+      get: () => {
+        reads += 1;
+        return reads === 1
+          ? { name: 'admitted_findings', schema: ReviewFindingsSchema }
+          : { name: 'mutated_findings', schema: ReviewFindingsSchema.shape.findings };
+      },
+    });
+    const result = await h.runtime.invoke(TENANT, REFERENCE, input);
+    expect(reads).toBe(1);
+    expect(observed).toEqual(['admitted_findings']);
+    expect(result.output).toEqual({ findings: [] });
+  });
+
   it('never resolves credentials for an explicitly credentialless approved adapter', async () => {
     const h = harness();
     const runtime = new RegistryRuntime({
