@@ -105,6 +105,15 @@ when `python` is on your PATH).
 Run `pnpm verify` before opening a pull request. It runs format, lint, typecheck,
 tests, build and boundaries in the same order as CI.
 
+`pnpm test` also checks that Turbo forwards the database test inputs in strict
+environment mode. Set `DB_TESTS_REQUIRED=1` to require the database suites; a missing
+`DATABASE_URL` then fails instead of skipping them. `CTR_FIXTURE_TESTS=1` enables
+the owned disposable PostgreSQL suites independently, and `CTR_TEST_PG_BINDIR`
+selects their PostgreSQL binary directory. These three inputs are declared on
+`@ctr/db#test` and participate in its cache key; changing them cannot reuse a test
+result from a different database-test mode. Tests remain optional when those flags
+are unset.
+
 ## 6. Configuration
 
 Configuration is validated at process start by `@ctr/config`. Copy `.env.example` to
