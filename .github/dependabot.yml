@@ -33,7 +33,7 @@ updates:
       - dependencies
     open-pull-requests-limit: 5
 
-  # Node base image in apps/*/Dockerfile (node:24.22.2-bookworm-slim@sha256:...).
+  # Node base image in apps/*/Dockerfile (node:24.22.3-bookworm-slim@sha256:...).
   # Dependabot keeps the tag's variant suffix (-bookworm-slim) and proposes only versions that
   # compare equal on it. Patch and minor releases of Node 24 stay eligible, so security
   # releases on the 24.x line can be proposed. Major upgrades are ignored and stay a manual
