@@ -14,3 +14,10 @@ export {
   type TenantDatabaseOptions,
   type TenantQueries,
 } from './tenant-database.js';
+export { openIngressMetadata, type IngressMetadata } from './ingress-metadata.js';
+export {
+  createWebhookInbox,
+  type IngressRecord,
+  type IngressLease,
+  type StoredIngress,
+} from './webhook-inbox.js';

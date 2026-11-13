@@ -8,10 +8,12 @@ handler. The verifier lives in `apps/api/src/webhook-signature.ts`; the route wi
 `apps/api/src/webhook-ingress.ts`. Admission and body bounds are documented in
 [webhook-ingress.md](webhook-ingress.md) and are unchanged here.
 
-This step only verifies. A valid delivery still answers `503`. Nothing is persisted,
-queued or acknowledged until durable acceptance
-([CTR-E04-F01-T03](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292))
-replaces the handler.
+Signature verification alone does not accept a delivery. Without an explicitly
+configured durable adapter, a valid delivery still answers `503`. The
+[durable ingress contract](durable-webhook-ingress.md) connects verified bytes to
+trusted app/installation mapping, committed inbox/outbox state and confirmed SQS
+acceptance before `202`. AWS activation and production capacity qualification
+remain unavailable; the supported local reference exercises this source contract.
 
 ## Algorithm
 
@@ -68,7 +70,9 @@ within its ceiling.
 | Admission capacity or per-peer limit reached                            | `503` `webhook_overloaded`, `Connection: close`                        |
 | App has no current secret (whatever the signature)                      | `503` `webhook_unavailable`                                            |
 | Signature missing, malformed, duplicated, or matching no configured key | `401` `invalid_signature`, `Webhook signature is missing or invalid`   |
-| Signature matches the current or previous secret                        | `503` `webhook_unavailable` (no success response yet)                  |
+| Signature matches the current or previous secret                        | `503` without durable adapter; otherwise durable acceptance outcome    |
+
+The durable adapter returns fixed `400` for malformed delivery metadata, `409` for immutable content conflicts, `503` for unavailable/unmapped/control events, or `202` only after matching committed queued state.
 
 The `401` body is fixed. It echoes neither the header, the digest, the body nor a secret.
 The `429`, `503` `webhook_overloaded`, and pre-parsing admission hook rejections close the

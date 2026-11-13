@@ -1,0 +1,909 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { discoverMigrations, runMigrations } from '../src/migrations.js';
+import { openTenantDatabase, type TenantDatabase } from '../src/tenant-database.js';
+import { openIngressMetadata, type IngressMetadata } from '../src/ingress-metadata.js';
+import { createWebhookInbox, type IngressRecord } from '../src/webhook-inbox.js';
+import { startDisposablePostgres, type DisposablePostgres } from './support/disposable-postgres.js';
+
+const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
+const migrations = fileURLToPath(new URL('../migrations/', import.meta.url));
+const tenants = [randomUUID(), randomUUID()];
+const bindings = tenants.flatMap((tenantId, tenant) =>
+  (['review', 'planner'] as const).map((app, application) => ({
+    tenantId: tenantId!,
+    organizationId: randomUUID(),
+    installationId: randomUUID(),
+    repositoryId: randomUUID(),
+    githubInstallationId: String(1001 + tenant * 10 + application),
+    githubRepositoryId: String(2001 + tenant * 10 + application),
+    app,
+    appId: app === 'review' ? '101' : '202',
+  })),
+);
+type Binding = (typeof bindings)[number];
+
+function record(binding: Binding = bindings[0]!, deliveryId: string = randomUUID()): IngressRecord {
+  const payload = {
+    action: 'opened',
+    installation: { id: Number(binding.githubInstallationId) },
+    repository: { id: Number(binding.githubRepositoryId) },
+  };
+  const rawBody = Buffer.from(JSON.stringify(payload));
+  return {
+    app: binding.app,
+    appId: binding.appId,
+    deliveryId,
+    event: 'pull_request',
+    contentType: 'application/json',
+    headers: {
+      'x-github-delivery': deliveryId,
+      'x-github-event': 'pull_request',
+      'content-type': 'application/json',
+    },
+    rawBody,
+    digest: createHash('sha256').update(rawBody).digest('hex'),
+    payload,
+    installationId: binding.githubInstallationId,
+    repositoryId: binding.githubRepositoryId,
+    keyGeneration: 'current',
+  };
+}
+
+describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL roles', () => {
+  let fixture: DisposablePostgres;
+  let schema: string;
+  let database: TenantDatabase;
+  let metadata: IngressMetadata;
+  let inbox: ReturnType<typeof createWebhookInbox>;
+  const password = randomUUID();
+
+  function connectionString(user: string, secret: string = password): string {
+    const url = new URL('postgresql://localhost/postgres');
+    url.username = user;
+    url.password = secret;
+    url.searchParams.set('host', String(fixture.worker.options.host));
+    url.searchParams.set('port', String(fixture.worker.options.port));
+    return url.toString();
+  }
+
+  beforeAll(async () => {
+    fixture = await startDisposablePostgres();
+    schema = fixture.schema;
+    await runMigrations(fixture.worker, { directory: migrations, schema });
+    for (const role of ['ingress_tenant', 'ingress_metadata']) {
+      await fixture.admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
+      await fixture.admin.query(`GRANT USAGE ON SCHEMA "${schema}" TO ${role}`);
+    }
+    const tables = await fixture.admin.query<{ relname: string }>(
+      `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+       WHERE n.nspname=$1 AND c.relkind='r' AND (c.relname='tenants' OR EXISTS
+        (SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname='tenant_id' AND NOT a.attisdropped))`,
+      [schema],
+    );
+    for (const table of tables.rows)
+      await fixture.admin.query(
+        `GRANT SELECT,INSERT,UPDATE,DELETE ON "${schema}"."${table.relname}" TO ingress_tenant`,
+      );
+    await fixture.admin.query(
+      `GRANT SELECT ON "${schema}".webhook_installation_routes,"${schema}".webhook_dispatch_routes TO ingress_metadata`,
+    );
+    for (const [index, tenant] of tenants.entries())
+      await fixture.admin.query(
+        `INSERT INTO "${schema}".tenants (id,slug,name) VALUES ($1,$2,$3)`,
+        [tenant, `ingress-${index}`, `Ingress ${index}`],
+      );
+    for (const [index, binding] of bindings.entries()) {
+      await fixture.admin.query(
+        `INSERT INTO "${schema}".organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,$3,$4)`,
+        [binding.organizationId, binding.tenantId, 3000 + index, `organization-${index}`],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${schema}".installations (id,tenant_id,organization_id,github_installation_id,app_slug,app_namespace,github_app_id) VALUES ($1,$2,$3,$4,$5,$5,$6)`,
+        [
+          binding.installationId,
+          binding.tenantId,
+          binding.organizationId,
+          binding.githubInstallationId,
+          binding.app,
+          binding.appId,
+        ],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${schema}".repositories (id,tenant_id,organization_id,installation_id,github_repo_id,full_name) VALUES ($1,$2,$3,$4,$5,$6)`,
+        [
+          binding.repositoryId,
+          binding.tenantId,
+          binding.organizationId,
+          binding.installationId,
+          binding.githubRepositoryId,
+          `organization-${index}/repository`,
+        ],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${schema}".repository_installation_bindings (tenant_id,repository_id,installation_id,organization_id,app_namespace,github_app_id) VALUES ($1,$2,$3,$4,$5,$6)`,
+        [
+          binding.tenantId,
+          binding.repositoryId,
+          binding.installationId,
+          binding.organizationId,
+          binding.app,
+          binding.appId,
+        ],
+      );
+    }
+    database = openTenantDatabase({
+      connectionString: connectionString('ingress_tenant'),
+      schema,
+      maxConnections: 4,
+      transactionTimeoutMs: 5000,
+    });
+    metadata = openIngressMetadata({
+      connectionString: connectionString('ingress_metadata'),
+      schema,
+    });
+    inbox = createWebhookInbox(database, metadata);
+  }, 30000);
+
+  afterAll(async () => {
+    await Promise.all([database?.close(), metadata?.close()]);
+    await fixture?.close();
+  });
+
+  async function accepted(value = record()) {
+    const saved = await inbox.accept(value);
+    expect(saved.kind).toBe('ready');
+    if (saved.kind !== 'ready') throw new Error('Expected persisted ingress');
+    return { value, saved };
+  }
+
+  it('joins trusted app routing to tenant-isolated raw bytes and an atomic outbox for both apps and tenants', async () => {
+    for (const binding of bindings) {
+      const { value, saved } = await accepted(record(binding));
+      expect(saved.queued).toBe(false);
+      const persisted = await database.transaction(
+        binding.tenantId,
+        async (q) =>
+          (
+            await q.query(
+              `SELECT d.raw_body,d.raw_sha256,d.retained_headers,d.signature_valid,d.key_generation,d.installation_id,o.state FROM webhook_deliveries d JOIN webhook_outbox o ON o.delivery_id=d.id AND o.tenant_id=d.tenant_id WHERE o.id=$1`,
+              [saved.referenceId],
+            )
+          ).rows,
+      );
+      expect(persisted).toEqual([
+        {
+          raw_body: value.rawBody,
+          raw_sha256: value.digest,
+          retained_headers: value.headers,
+          signature_valid: true,
+          key_generation: 'current',
+          installation_id: binding.installationId,
+          state: 'pending',
+        },
+      ]);
+      const otherTenant = tenants.find((id) => id !== binding.tenantId)!;
+      expect(
+        await database.transaction(
+          otherTenant,
+          async (q) =>
+            (await q.query('SELECT id FROM webhook_outbox WHERE id=$1', [saved.referenceId]))
+              .rowCount,
+        ),
+      ).toBe(0);
+      expect(
+        await metadata.resolve(binding.app, binding.appId, binding.githubInstallationId),
+      ).toEqual({ tenantId: binding.tenantId, installationId: binding.installationId });
+    }
+  });
+
+  it('persists one delivery and outbox under concurrent replay and preserves app-qualified GUID identity', async () => {
+    const value = record();
+    const results = await Promise.all(Array.from({ length: 4 }, () => inbox.accept(value)));
+    expect(results.every((result) => result.kind === 'ready')).toBe(true);
+    expect(
+      new Set(
+        results.filter((result) => result.kind === 'ready').map((result) => result.referenceId),
+      ).size,
+    ).toBe(1);
+    const counts = await fixture.admin.query(
+      `SELECT (SELECT count(*)::integer FROM "${schema}".webhook_deliveries WHERE app_slug=$1 AND delivery_id=$2) AS deliveries,(SELECT count(*)::integer FROM "${schema}".webhook_outbox o JOIN "${schema}".webhook_deliveries d ON d.id=o.delivery_id WHERE d.app_slug=$1 AND d.delivery_id=$2) AS outboxes`,
+      [value.app, value.deliveryId],
+    );
+    expect(counts.rows).toEqual([{ deliveries: 1, outboxes: 1 }]);
+    const second = await accepted(record(bindings[3]!, value.deliveryId));
+    expect(second.saved.referenceId).not.toBe((results[0] as { referenceId: string }).referenceId);
+    expect(await inbox.accept({ ...value, keyGeneration: 'previous' })).toEqual(results[0]);
+  });
+
+  it('accepts the same tenant repository through both apps with the same installation number', async () => {
+    const repositoryId = randomUUID();
+    const shared = (['review', 'planner'] as const).map((app) => ({
+      ...bindings[0]!,
+      app,
+      appId: app === 'review' ? '101' : '202',
+      installationId: randomUUID(),
+      githubInstallationId: '424242',
+      repositoryId,
+      githubRepositoryId: '434343',
+    }));
+    for (const binding of shared)
+      await fixture.admin.query(
+        `INSERT INTO "${schema}".installations (id,tenant_id,organization_id,github_installation_id,app_slug,app_namespace,github_app_id) VALUES ($1,$2,$3,$4,$5,$5,$6)`,
+        [
+          binding.installationId,
+          binding.tenantId,
+          binding.organizationId,
+          binding.githubInstallationId,
+          binding.app,
+          binding.appId,
+        ],
+      );
+    await fixture.admin.query(
+      `INSERT INTO "${schema}".repositories (id,tenant_id,organization_id,installation_id,github_repo_id,full_name) VALUES ($1,$2,$3,$4,$5,'shared/repository')`,
+      [
+        repositoryId,
+        shared[0]!.tenantId,
+        shared[0]!.organizationId,
+        shared[0]!.installationId,
+        shared[0]!.githubRepositoryId,
+      ],
+    );
+    for (const binding of shared)
+      await fixture.admin.query(
+        `INSERT INTO "${schema}".repository_installation_bindings (tenant_id,repository_id,installation_id,organization_id,app_namespace,github_app_id) VALUES ($1,$2,$3,$4,$5,$6)`,
+        [
+          binding.tenantId,
+          repositoryId,
+          binding.installationId,
+          binding.organizationId,
+          binding.app,
+          binding.appId,
+        ],
+      );
+    const deliveryId = randomUUID();
+    const results = await Promise.all(
+      shared.map((binding) => inbox.accept(record(binding, deliveryId))),
+    );
+    expect(results.every((value) => value.kind === 'ready')).toBe(true);
+    expect(
+      new Set(results.filter((value) => value.kind === 'ready').map((value) => value.referenceId))
+        .size,
+    ).toBe(2);
+    for (const binding of shared)
+      expect(
+        await metadata.resolve(binding.app, binding.appId, binding.githubInstallationId),
+      ).toEqual({ tenantId: binding.tenantId, installationId: binding.installationId });
+  });
+
+  it('never acknowledges byte, metadata, or tenant-binding conflicts under an existing GUID', async () => {
+    const { value } = await accepted();
+    const changedBytes = Buffer.concat([value.rawBody, Buffer.from(' ')]);
+    const conflicts: IngressRecord[] = [
+      {
+        ...value,
+        rawBody: changedBytes,
+        digest: createHash('sha256').update(changedBytes).digest('hex'),
+      },
+      { ...value, event: 'issues' },
+      { ...value, headers: { ...value.headers, 'x-github-hook-id': '9' } },
+      record(bindings[2]!, value.deliveryId),
+    ];
+    for (const conflict of conflicts)
+      expect(await inbox.accept(conflict)).toEqual({ kind: 'conflict' });
+  });
+
+  it('leaves historical deliveries without original bytes unaccepted instead of reconstructing them', async () => {
+    const value = record(bindings[0]!, `abcdef12-${randomUUID().slice(9)}`);
+    const historicalGuid = value.deliveryId.toUpperCase();
+    await fixture.admin.query(
+      `INSERT INTO "${schema}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,$2,$3,$4,$5,true)`,
+      [bindings[0]!.tenantId, value.app, historicalGuid, value.event, value.payload],
+    );
+    expect(await inbox.accept(value)).toEqual({ kind: 'conflict' });
+    expect(
+      (
+        await fixture.admin.query(
+          `SELECT delivery_id,raw_body FROM "${schema}".webhook_deliveries WHERE lower(delivery_id)=$1`,
+          [value.deliveryId],
+        )
+      ).rows,
+    ).toEqual([{ delivery_id: historicalGuid, raw_body: null }]);
+    expect(
+      (
+        await fixture.admin.query(
+          `SELECT o.id FROM "${schema}".webhook_outbox o JOIN "${schema}".webhook_deliveries d ON d.id=o.delivery_id WHERE lower(d.delivery_id)=$1`,
+          [value.deliveryId],
+        )
+      ).rowCount,
+    ).toBe(0);
+  });
+
+  it('refuses a destructive downgrade and atomically restores FORCE RLS with retained work intact', async () => {
+    const { value, saved } = await accepted();
+    const inverse = readFileSync(
+      new URL('../migrations/0023_durable_webhook_ingress.down.sql', import.meta.url),
+      'utf8',
+    );
+    const client = await fixture.worker.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL search_path TO "${schema}", public`);
+      await expect(client.query(inverse)).rejects.toThrow(
+        'requires reviewed drain/export before downgrade',
+      );
+    } finally {
+      try {
+        await client.query('ROLLBACK');
+      } finally {
+        client.release();
+      }
+    }
+    const force = await fixture.admin.query(
+      `SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND relname=ANY($2::text[]) ORDER BY relname`,
+      [
+        schema,
+        [
+          'installations',
+          'repositories',
+          'webhook_deliveries',
+          'delivery_reconciliations',
+          'webhook_outbox',
+          'repository_installation_bindings',
+        ],
+      ],
+    );
+    expect(force.rows).toEqual(
+      [
+        'delivery_reconciliations',
+        'installations',
+        'repositories',
+        'repository_installation_bindings',
+        'webhook_deliveries',
+        'webhook_outbox',
+      ].map((relname) => ({ relname, relrowsecurity: true, relforcerowsecurity: true })),
+    );
+    expect(await inbox.accept(value)).toEqual(saved);
+    expect(
+      (
+        await fixture.admin.query(
+          `SELECT raw_body FROM "${schema}".webhook_deliveries WHERE delivery_id=$1`,
+          [value.deliveryId],
+        )
+      ).rows,
+    ).toEqual([{ raw_body: value.rawBody }]);
+    expect(
+      (
+        await fixture.admin.query(`SELECT id FROM "${schema}".webhook_outbox WHERE id=$1`, [
+          saved.referenceId,
+        ])
+      ).rows,
+    ).toEqual([{ id: saved.referenceId }]);
+  });
+
+  it('upgrades existing tenant deliveries and reconciliation keys under the non-superuser migration owner', async () => {
+    const upgradeSchema = `ingress_upgrade_${randomUUID().replaceAll('-', '')}`;
+    const prefixDirectory = mkdtempSync(join(tmpdir(), 'ctr-ingress-upgrade-'));
+    const tenantId = randomUUID();
+    const deliveryId = randomUUID();
+    const reconciliationId = randomUUID();
+    const owner = String(fixture.worker.options.user).replaceAll('"', '""');
+    try {
+      await fixture.admin.query(`CREATE SCHEMA "${upgradeSchema}" AUTHORIZATION "${owner}"`);
+      // Copy the exact historical bytes into an owned temporary migration prefix;
+      // exercise the actual runner, not a fabricated target-version helper.
+      for (const migration of discoverMigrations(migrations))
+        if (migration.version <= '0022')
+          writeFileSync(join(prefixDirectory, migration.name), migration.sql);
+      await runMigrations(fixture.worker, { directory: prefixDirectory, schema: upgradeSchema });
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".tenants (id,slug,name) VALUES ($1,'legacy-tenant','Legacy')`,
+        [tenantId],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,'review',$2,'pull_request','{}',true)`,
+        [tenantId, deliveryId],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".delivery_reconciliations (id,tenant_id,delivery_id,status) VALUES ($1,$2,$3,'pending')`,
+        [reconciliationId, tenantId, deliveryId],
+      );
+      const historicalKey = (
+        await fixture.admin.query(
+          `SELECT idempotency_key FROM "${upgradeSchema}".delivery_reconciliations WHERE id=$1`,
+          [reconciliationId],
+        )
+      ).rows[0]!.idempotency_key;
+      expect(historicalKey).toBeTruthy();
+      const identity = await fixture.worker.query(
+        'SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user',
+      );
+      expect(identity.rows).toEqual([{ rolsuper: false, rolbypassrls: false }]);
+      expect(
+        (await runMigrations(fixture.worker, { directory: migrations, schema: upgradeSchema }))
+          .applied,
+      ).toEqual(['0023']);
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT r.app_slug,r.idempotency_key,d.raw_body,d.raw_sha256 FROM "${upgradeSchema}".delivery_reconciliations r JOIN "${upgradeSchema}".webhook_deliveries d ON d.tenant_id=r.tenant_id AND d.app_slug=r.app_slug AND d.delivery_id=r.delivery_id WHERE r.id=$1`,
+            [reconciliationId],
+          )
+        ).rows,
+      ).toEqual([
+        { app_slug: 'review', idempotency_key: historicalKey, raw_body: null, raw_sha256: null },
+      ]);
+      const policies = await fixture.admin.query(
+        `SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND relname IN ('webhook_deliveries','delivery_reconciliations') ORDER BY relname`,
+        [upgradeSchema],
+      );
+      expect(policies.rows).toEqual([
+        { relname: 'delivery_reconciliations', relrowsecurity: true, relforcerowsecurity: true },
+        { relname: 'webhook_deliveries', relrowsecurity: true, relforcerowsecurity: true },
+      ]);
+    } finally {
+      try {
+        await fixture.admin.query(`DROP SCHEMA IF EXISTS "${upgradeSchema}" CASCADE`);
+      } finally {
+        rmSync(prefixDirectory, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it('fails closed for unknown, mismatched, suspended, archived, and foreign repository bindings', async () => {
+    const value = record();
+    for (const changed of [
+      { ...value, installationId: '999999' },
+      { ...value, appId: '999999' },
+      { ...value, app: 'planner' as const, appId: '202' },
+      { ...value, repositoryId: bindings[2]!.githubRepositoryId },
+    ])
+      expect(await inbox.accept(changed)).toEqual({ kind: 'unmapped' });
+    await fixture.admin.query(
+      `UPDATE "${schema}".installations SET suspended_at=now() WHERE id=$1`,
+      [bindings[0]!.installationId],
+    );
+    try {
+      expect(await inbox.accept(value)).toEqual({ kind: 'unmapped' });
+    } finally {
+      await fixture.admin.query(
+        `UPDATE "${schema}".installations SET suspended_at=NULL WHERE id=$1`,
+        [bindings[0]!.installationId],
+      );
+    }
+    await fixture.admin.query(`UPDATE "${schema}".repositories SET archived=true WHERE id=$1`, [
+      bindings[0]!.repositoryId,
+    ]);
+    try {
+      expect(await inbox.accept(value)).toEqual({ kind: 'unmapped' });
+    } finally {
+      await fixture.admin.query(`UPDATE "${schema}".repositories SET archived=false WHERE id=$1`, [
+        bindings[0]!.repositoryId,
+      ]);
+    }
+    expect(
+      (
+        await fixture.admin.query(
+          `SELECT id FROM "${schema}".webhook_deliveries WHERE delivery_id=$1`,
+          [value.deliveryId],
+        )
+      ).rowCount,
+    ).toBe(0);
+  });
+
+  it('prevents broad-DML runtime credentials from creating or changing trusted routing identity', async () => {
+    const binding = bindings[0]!;
+    const unboundRepository = randomUUID();
+    const legacyInstallation = randomUUID();
+    const trustedUnreferencedInstallation = randomUUID();
+    await fixture.admin.query(
+      `INSERT INTO "${schema}".installations (id,tenant_id,organization_id,github_installation_id,app_slug) VALUES ($1,$2,$3,888999,'review')`,
+      [legacyInstallation, binding.tenantId, binding.organizationId],
+    );
+    await fixture.admin.query(
+      `INSERT INTO "${schema}".installations (id,tenant_id,organization_id,github_installation_id,app_slug,app_namespace,github_app_id) VALUES ($1,$2,$3,999777,'planner','planner',202)`,
+      [trustedUnreferencedInstallation, binding.tenantId, binding.organizationId],
+    );
+    await fixture.admin.query(
+      `INSERT INTO "${schema}".repositories (id,tenant_id,organization_id,installation_id,github_repo_id,full_name) VALUES ($1,$2,$3,$4,999888,'unbound/operator')`,
+      [unboundRepository, binding.tenantId, binding.organizationId, binding.installationId],
+    );
+    expect(
+      await inbox.accept(
+        record({ ...binding, repositoryId: unboundRepository, githubRepositoryId: '999888' }),
+      ),
+    ).toEqual({ kind: 'unmapped' });
+    for (const operation of [
+      async () =>
+        database.transaction(binding.tenantId, async (q) =>
+          q.query(`UPDATE installations SET app_namespace='review',github_app_id=101 WHERE id=$1`, [
+            legacyInstallation,
+          ]),
+        ),
+      async () =>
+        database.transaction(binding.tenantId, async (q) =>
+          q.query(
+            `INSERT INTO installations (tenant_id,organization_id,github_installation_id,app_slug,app_namespace,github_app_id) VALUES ($1,$2,999999,'review','review',101)`,
+            [binding.tenantId, binding.organizationId],
+          ),
+        ),
+      async () =>
+        database.transaction(binding.tenantId, async (q) =>
+          q.query('UPDATE installations SET suspended_at=clock_timestamp() WHERE id=$1', [
+            trustedUnreferencedInstallation,
+          ]),
+        ),
+      async () =>
+        database.transaction(binding.tenantId, async (q) =>
+          q.query('DELETE FROM installations WHERE id=$1', [trustedUnreferencedInstallation]),
+        ),
+      async () =>
+        database.transaction(binding.tenantId, async (q) =>
+          q.query('DELETE FROM webhook_installation_routes WHERE installation_id=$1', [
+            binding.installationId,
+          ]),
+        ),
+      async () =>
+        database.transaction(binding.tenantId, async (q) =>
+          q.query('DELETE FROM repository_installation_bindings WHERE repository_id=$1', [
+            binding.repositoryId,
+          ]),
+        ),
+      async () =>
+        database.transaction(binding.tenantId, async (q) =>
+          q.query(
+            'UPDATE repository_installation_bindings SET organization_id=organization_id WHERE repository_id=$1',
+            [binding.repositoryId],
+          ),
+        ),
+      async () =>
+        database.transaction(binding.tenantId, async (q) =>
+          q.query(
+            `INSERT INTO repository_installation_bindings (tenant_id,repository_id,installation_id,organization_id,app_namespace,github_app_id) VALUES ($1,$2,$3,$4,'review',101)`,
+            [binding.tenantId, unboundRepository, binding.installationId, binding.organizationId],
+          ),
+        ),
+    ])
+      await expect(operation()).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(
+      await metadata.resolve(binding.app, binding.appId, binding.githubInstallationId),
+    ).toEqual({ tenantId: binding.tenantId, installationId: binding.installationId });
+    expect(await metadata.resolve('review', '101', '888999')).toBeUndefined();
+    expect(await metadata.resolve('planner', '202', '999777')).toEqual({
+      tenantId: binding.tenantId,
+      installationId: trustedUnreferencedInstallation,
+    });
+    await fixture.admin.query(`GRANT SELECT ON "${schema}".webhook_deliveries TO ingress_metadata`);
+    try {
+      await expect(
+        metadata.resolve(binding.app, binding.appId, binding.githubInstallationId),
+      ).rejects.toThrow('Ingress metadata unavailable');
+    } finally {
+      await fixture.admin.query(
+        `REVOKE SELECT ON "${schema}".webhook_deliveries FROM ingress_metadata`,
+      );
+    }
+  });
+
+  it('keeps accepted bytes, routing identity and outbox references immutable under broad DML grants', async () => {
+    const { value, saved } = await accepted();
+    for (const operation of [
+      [
+        'UPDATE webhook_deliveries SET raw_body=$2 WHERE delivery_id=$1',
+        [value.deliveryId, Buffer.from('replacement')],
+      ],
+      [
+        'UPDATE webhook_deliveries SET retained_headers=$2 WHERE delivery_id=$1',
+        [value.deliveryId, { 'x-github-event': 'different' }],
+      ],
+      [
+        'UPDATE webhook_deliveries SET payload=$2 WHERE delivery_id=$1',
+        [value.deliveryId, { secret: 'replacement' }],
+      ],
+      [
+        'UPDATE webhook_deliveries SET delivery_id=$2 WHERE delivery_id=$1',
+        [value.deliveryId, randomUUID()],
+      ],
+      ['UPDATE webhook_outbox SET id=$2 WHERE id=$1', [saved.referenceId, randomUUID()]],
+      ['DELETE FROM webhook_outbox WHERE id=$1', [saved.referenceId]],
+      ['DELETE FROM webhook_deliveries WHERE delivery_id=$1', [value.deliveryId]],
+    ] as const)
+      await expect(
+        database.transaction(bindings[0]!.tenantId, async (q) =>
+          q.query(operation[0], [...operation[1]]),
+        ),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+    expect((await inbox.accept(value)).kind).toBe('ready');
+  });
+
+  it('protects repository external identity while allowing ordinary tenant branch preferences', async () => {
+    const binding = bindings[0]!;
+    for (const [sql, values] of [
+      ['UPDATE repositories SET github_repo_id=$2 WHERE id=$1', [binding.repositoryId, '999555']],
+      ['UPDATE repositories SET full_name=$2 WHERE id=$1', [binding.repositoryId, 'unowned/moved']],
+      ['UPDATE repositories SET archived=true WHERE id=$1', [binding.repositoryId]],
+    ] as const)
+      await expect(
+        database.transaction(binding.tenantId, async (q) => q.query(sql, [...values])),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+    try {
+      expect(
+        await database.transaction(
+          binding.tenantId,
+          async (q) =>
+            (
+              await q.query(
+                "UPDATE repositories SET default_branch='integration-branch' WHERE id=$1 RETURNING default_branch",
+                [binding.repositoryId],
+              )
+            ).rows,
+        ),
+      ).toEqual([{ default_branch: 'integration-branch' }]);
+      expect((await inbox.accept(record(binding))).kind).toBe('ready');
+    } finally {
+      await database.transaction(binding.tenantId, async (q) =>
+        q.query("UPDATE repositories SET default_branch='main' WHERE id=$1", [
+          binding.repositoryId,
+        ]),
+      );
+    }
+    expect(
+      (
+        await fixture.admin.query(
+          `SELECT github_repo_id,full_name,archived FROM "${schema}".repositories WHERE id=$1`,
+          [binding.repositoryId],
+        )
+      ).rows,
+    ).toEqual([
+      {
+        github_repo_id: binding.githubRepositoryId,
+        full_name: 'organization-0/repository',
+        archived: false,
+      },
+    ]);
+  });
+
+  it('rejects superuser and migration-owner metadata credentials before resolving a route', async () => {
+    const binding = bindings[0]!;
+    for (const role of [fixture.admin.options, fixture.worker.options]) {
+      const unsafe = openIngressMetadata({
+        connectionString: connectionString(String(role.user), String(role.password)),
+        schema,
+      });
+      try {
+        await expect(
+          unsafe.resolve(binding.app, binding.appId, binding.githubInstallationId),
+        ).rejects.toThrow('Ingress metadata unavailable');
+      } finally {
+        await unsafe.close();
+      }
+    }
+  });
+
+  it('rejects metadata credentials with payload column access or writable routing grants', async () => {
+    const binding = bindings[0]!;
+    for (const [grant, revoke] of [
+      [
+        `GRANT SELECT (raw_body) ON "${schema}".webhook_deliveries TO ingress_metadata`,
+        `REVOKE SELECT (raw_body) ON "${schema}".webhook_deliveries FROM ingress_metadata`,
+      ],
+      [
+        `GRANT SELECT ON "${schema}".webhook_deliveries TO ingress_metadata`,
+        `REVOKE SELECT ON "${schema}".webhook_deliveries FROM ingress_metadata`,
+      ],
+      [
+        `GRANT UPDATE ON "${schema}".webhook_dispatch_routes TO ingress_metadata`,
+        `REVOKE UPDATE ON "${schema}".webhook_dispatch_routes FROM ingress_metadata`,
+      ],
+      [
+        `GRANT UPDATE (due_at) ON "${schema}".webhook_dispatch_routes TO ingress_metadata`,
+        `REVOKE UPDATE (due_at) ON "${schema}".webhook_dispatch_routes FROM ingress_metadata`,
+      ],
+    ]) {
+      await fixture.admin.query(grant!);
+      try {
+        await expect(
+          metadata.resolve(binding.app, binding.appId, binding.githubInstallationId),
+        ).rejects.toThrow('Ingress metadata unavailable');
+      } finally {
+        await fixture.admin.query(revoke!);
+      }
+      // The next pooled checkout must work after removing the unsafe grant.
+      expect(
+        await metadata.resolve(binding.app, binding.appId, binding.githubInstallationId),
+      ).toEqual({ tenantId: binding.tenantId, installationId: binding.installationId });
+    }
+  });
+
+  it('rejects a metadata role able to invoke a security-definer function', async () => {
+    const binding = bindings[0]!;
+    await fixture.admin.query(
+      `CREATE FUNCTION "${schema}".unsafe_metadata_projection() RETURNS integer LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS 'SELECT 1'`,
+    );
+    try {
+      await fixture.admin.query(
+        `REVOKE ALL ON FUNCTION "${schema}".unsafe_metadata_projection() FROM PUBLIC`,
+      );
+      await fixture.admin.query(
+        `GRANT EXECUTE ON FUNCTION "${schema}".unsafe_metadata_projection() TO ingress_metadata`,
+      );
+      await expect(
+        metadata.resolve(binding.app, binding.appId, binding.githubInstallationId),
+      ).rejects.toThrow('Ingress metadata unavailable');
+    } finally {
+      await fixture.admin.query(`DROP FUNCTION "${schema}".unsafe_metadata_projection()`);
+    }
+    expect(
+      await metadata.resolve(binding.app, binding.appId, binding.githubInstallationId),
+    ).toEqual({ tenantId: binding.tenantId, installationId: binding.installationId });
+  });
+
+  it('refuses tenant credentials with table or column access to global routing metadata', async () => {
+    for (const [relation, column] of [
+      ['webhook_installation_routes', 'routing_tenant'],
+      ['webhook_dispatch_routes', 'due_at'],
+    ]) {
+      for (const privilege of ['SELECT', 'UPDATE', `SELECT (${column})`, `UPDATE (${column})`]) {
+        await fixture.admin.query(
+          `GRANT ${privilege} ON "${schema}".${relation} TO ingress_tenant`,
+        );
+        try {
+          await expect(
+            database.transaction(tenants[0]!, async () => undefined),
+          ).rejects.toMatchObject({ reason: 'unsafe_role' });
+        } finally {
+          await fixture.admin.query(
+            `REVOKE ${privilege} ON "${schema}".${relation} FROM ingress_tenant`,
+          );
+        }
+        expect(
+          await database.transaction(
+            tenants[0]!,
+            async (q) => (await q.query('SELECT id FROM tenants')).rows,
+          ),
+        ).toEqual([{ id: tenants[0] }]);
+      }
+    }
+  });
+
+  it('requires a separate capability for future global metadata instead of implicitly widening tenant credentials', async () => {
+    await fixture.admin.query(
+      `CREATE TABLE "${schema}".future_ingress_metadata (id uuid PRIMARY KEY)`,
+    );
+    const check = () =>
+      database.transaction(
+        tenants[0]!,
+        async (q) => (await q.query('SELECT id FROM tenants')).rows,
+      );
+    try {
+      expect(await check()).toEqual([{ id: tenants[0] }]);
+      // A new global table must remain inaccessible even if a later provisioning
+      // script accidentally grants access; no table-name denylist can prove that.
+      for (const privilege of ['SELECT', 'UPDATE (id)']) {
+        await fixture.admin.query(
+          `GRANT ${privilege} ON "${schema}".future_ingress_metadata TO ingress_tenant`,
+        );
+        try {
+          await expect(check()).rejects.toMatchObject({ reason: 'unsafe_role' });
+        } finally {
+          await fixture.admin.query(
+            `REVOKE ${privilege} ON "${schema}".future_ingress_metadata FROM ingress_tenant`,
+          );
+        }
+        expect(await check()).toEqual([{ id: tenants[0] }]);
+      }
+    } finally {
+      await fixture.admin.query(`DROP TABLE "${schema}".future_ingress_metadata`);
+    }
+  });
+
+  it('fences stale senders, persists retry timing, and acknowledges only committed queued state', async () => {
+    const { value, saved } = await accepted();
+    const [first] = await inbox.claim({
+      owner: randomUUID(),
+      limit: 1,
+      leaseMs: 1000,
+      reference: { version: 1, id: saved.referenceId },
+    });
+    expect(first).toMatchObject({ tenantId: bindings[0]!.tenantId, epoch: '1', attempt: 1 });
+    expect(
+      await inbox.claim({
+        owner: randomUUID(),
+        limit: 1,
+        leaseMs: 1000,
+        reference: first!.reference,
+      }),
+    ).toEqual([]);
+    await fixture.admin.query(
+      `UPDATE "${schema}".webhook_outbox SET lease_until=clock_timestamp()-interval '1 second' WHERE id=$1`,
+      [saved.referenceId],
+    );
+    const [second] = await inbox.claim({
+      owner: randomUUID(),
+      limit: 1,
+      leaseMs: 30000,
+      reference: first!.reference,
+    });
+    expect(second).toMatchObject({ epoch: '2', attempt: 2 });
+    expect(await inbox.confirm(first!)).toBe(false);
+    expect(await inbox.defer(first!, { delayMs: 10, outcome: 'unknown' })).toBe(false);
+    expect(await inbox.defer(second!, { delayMs: 60000, outcome: 'unknown' })).toBe(true);
+    expect(await metadata.due(1, saved.referenceId)).toEqual([]);
+    const deferred = await fixture.admin.query(
+      `SELECT state,attempts,last_outcome,lease_owner,lease_until,next_attempt_at>clock_timestamp()+interval '50 seconds' AS delayed FROM "${schema}".webhook_outbox WHERE id=$1`,
+      [saved.referenceId],
+    );
+    expect(deferred.rows).toEqual([
+      {
+        state: 'pending',
+        attempts: 2,
+        last_outcome: 'unknown',
+        lease_owner: null,
+        lease_until: null,
+        delayed: true,
+      },
+    ]);
+    await fixture.admin.query(
+      `UPDATE "${schema}".webhook_outbox SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE id=$1`,
+      [saved.referenceId],
+    );
+    const [third] = await inbox.claim({
+      owner: randomUUID(),
+      limit: 1,
+      leaseMs: 30000,
+      reference: first!.reference,
+    });
+    expect(third).toMatchObject({ epoch: '3', attempt: 3 });
+    expect(await inbox.confirm(third!)).toBe(true);
+    expect(await inbox.confirm(third!)).toBe(false);
+    await expect(
+      database.transaction(bindings[0]!.tenantId, async (q) =>
+        q.query("UPDATE webhook_outbox SET state='pending',queued_at=NULL WHERE id=$1", [
+          saved.referenceId,
+        ]),
+      ),
+    ).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(await inbox.accept(value)).toEqual({
+      kind: 'ready',
+      referenceId: saved.referenceId,
+      queued: true,
+    });
+    expect(await metadata.due(1, saved.referenceId)).toEqual([]);
+  });
+
+  it('cancels a database lock wait without acknowledging or corrupting the pending row', async () => {
+    const { saved } = await accepted();
+    const reference = { version: 1 as const, id: saved.referenceId };
+    const controller = new AbortController();
+    const blocker = await fixture.admin.connect();
+    await blocker.query('BEGIN');
+    await blocker.query(`SELECT id FROM "${schema}".webhook_outbox WHERE id=$1 FOR UPDATE`, [
+      saved.referenceId,
+    ]);
+    try {
+      const claim = inbox.claim(
+        { owner: randomUUID(), limit: 1, leaseMs: 30000, reference },
+        controller.signal,
+      );
+      const timer = setTimeout(() => controller.abort(), 50);
+      try {
+        await expect(claim).rejects.toThrow();
+      } finally {
+        clearTimeout(timer);
+      }
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+    const [lease] = await inbox.claim({ owner: randomUUID(), limit: 1, leaseMs: 30000, reference });
+    expect(lease).toMatchObject({ reference, epoch: '1', attempt: 1 });
+    expect(await inbox.confirm(lease!)).toBe(true);
+    await expect(inbox.accept(record(), AbortSignal.abort())).rejects.toThrow(
+      'Ingress metadata unavailable',
+    );
+  });
+});
