@@ -22,20 +22,73 @@ single tenant.
 
 ## Import
 
-1. Use Grafana 11 or newer with a PostgreSQL data source that has a **read-only** role.
-   The SQL only reads `review_runs`, `review_run_agents`, `agent_manifests`, `findings`,
-   `feedback_signals` and `tenants`.
-2. Import `review-operations.json` and select the Postgres data source.
-3. Select a tenant in the **Tenant** variable. Every panel filters on that tenant slug;
-   the SQL does not expose another tenant's rows.
-4. The dashboard refreshes every minute. The time picker is for navigation; the panels
-   show current-state aggregates.
+Use Grafana 11 or newer with a **separate PostgreSQL datasource for each tenant**.
+A datasource is an administrative capability: restrict access in Grafana to the
+operators authorized for that tenant. Never use a shared migration, owner,
+superuser, `BYPASSRLS`, or general application credential.
+
+1. A trusted database administrator runs the checked-in provisioning script for
+   an existing tenant UUID and a **new** dedicated login. Role names must start
+   with `ctr_dashboard_` followed by 1–40 lowercase letters, digits or underscores.
+   Use an approved connection service/secret reference for the administrator;
+   keep credentials out of command arguments and shell history.
+
+   ```sh
+   psql service=ctr-admin --no-psqlrc \
+     --set database_schema=public \
+     --set dashboard_role=ctr_dashboard_example \
+     --set tenant_id=11111111-1111-1111-1111-111111111111 \
+     --file infra/observability/provision-telemetry-reader.sql
+   ```
+
+2. Configure authentication for the new login through the approved secret
+   manager and database authentication mechanism. The script accepts and emits
+   no password. Configure the corresponding Grafana datasource with that login,
+   TLS with certificate verification, and the intended database. Open a new
+   connection after provisioning so database-specific role defaults take effect.
+3. The script grants only the columns needed by the dashboard. Existing enforced
+   tenant policies remain in place. Additional restrictive `SELECT` policies pin
+   the login to the administrator-selected UUID on every readable tenant table.
+   The default `app.tenant_id` and search path make direct dashboard queries work;
+   changing a session setting cannot authorize another tenant. The read-only
+   transaction default is convenience; the column grants and policies enforce
+   access even if a client changes that default.
+4. Import `review-operations.json` and select the **matching tenant datasource**.
+   Its **Tenant** variable lists only that login's tenant. A dropdown, URL
+   parameter or SQL filter never grants tenant access. Changing it to another
+   tenant returns no matching rows. Missing/malformed tenant state fails closed.
+5. The dashboard refreshes every minute. The time picker is for navigation; the
+   panels show current-state aggregates.
+
+The script is an administrator operation, not a migration or self-service tenant
+selector. Its transaction rolls back for an unknown tenant or an existing role;
+never grant a reader role membership in another role or reuse it for another
+tenant. Keep schema creation and unsafe security-definer functions unavailable
+as required by [the tenant database contract](../architecture/tenant-database.md).
+The login is compatible with the checked tenant factory, though Grafana's direct
+SQL connections do not call that factory.
+
+For credential rotation, issue a new secret through the approved authentication
+mechanism and update the datasource. Reconnect its pool and retire the old secret.
+For revocation, disable the login, terminate its existing sessions, and remove
+its datasource; disabling new logins alone does not revoke existing connections.
+Drop its five named restrictive policies and revoke its grants before dropping
+an unused role. Retain the existing tenant RLS policies. Adding another dashboard
+table requires a reviewed column grant **and** a tenant-pinned restrictive policy
+before exposing it to this credential.
+
+Local PostgreSQL tests execute the shipped script and all panel queries with a
+real restricted login, including client tenant-switch attempts, reconnects,
+mutation and sensitive-column denials, and checked-factory compatibility. They
+do not certify a deployed Grafana installation, secret delivery or production
+operator authorization.
 
 ## Safety and privacy
 
 The dashboard exposes lifecycle status, agent/stage identifiers, finding counts and
 feedback counts. It does not select prompt text, file contents or finding bodies. Keep the
-database role read-only and grant it only the tables above.
+database role restricted to the provisioned columns and tenant. Finding bodies,
+manifest documents and feedback bodies are not granted to this login.
 
 ## Links
 

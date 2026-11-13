@@ -1,8 +1,13 @@
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../src/index.js';
+import { openTenantDatabase } from '../src/tenant-database.js';
 
 const connectionString = process.env['DATABASE_URL'];
 const migrationsDirectory = fileURLToPath(new URL('../migrations', import.meta.url));
@@ -47,9 +52,55 @@ interface Dashboard {
   };
 }
 
+const provisionerPath = fileURLToPath(
+  new URL('../../../infra/observability/provision-telemetry-reader.sql', import.meta.url),
+);
+const execute = promisify(execFile);
+const readerRole = `ctr_dashboard_${randomUUID().replaceAll('-', '')}`;
+const readerPassword = randomUUID();
+
 const dashboard = JSON.parse(readFileSync(dashboardPath, 'utf8')) as Dashboard;
 const runbook = readFileSync(runbookPath, 'utf8');
 const operationsReadme = readFileSync(operationsReadmePath, 'utf8');
+
+async function provisionReader(
+  role: string,
+  tenantId: string,
+  targetSchema: string,
+): Promise<void> {
+  const binary = process.env['CTR_TEST_PG_BINDIR'];
+  const adminUrl = new URL(connectionString!);
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) if (key.startsWith('PG')) delete env[key];
+  Object.assign(env, {
+    PGHOST: adminUrl.searchParams.get('host') ?? adminUrl.hostname,
+    PGPORT: adminUrl.searchParams.get('port') ?? (adminUrl.port || '5432'),
+    PGUSER: decodeURIComponent(adminUrl.username),
+    PGPASSWORD: decodeURIComponent(adminUrl.password),
+    PGDATABASE: decodeURIComponent(adminUrl.pathname.slice(1)),
+    PGSSLMODE: adminUrl.searchParams.get('sslmode') ?? 'prefer',
+  });
+  try {
+    await execute(
+      binary ? join(binary, 'psql') : 'psql',
+      [
+        '--no-psqlrc',
+        '--set',
+        `database_schema=${targetSchema}`,
+        '--set',
+        `dashboard_role=${role}`,
+        '--set',
+        `tenant_id=${tenantId}`,
+        '--file',
+        provisionerPath,
+      ],
+      { timeout: 10000, env },
+    );
+  } catch {
+    // Never include subprocess diagnostics or credential-bearing environment.
+    throw new Error('Telemetry reader provisioning failed');
+  }
+}
 
 function panelSql(title: string): string {
   const panel = dashboard.panels.find((candidate) => candidate.title === title);
@@ -106,6 +157,8 @@ describe('review operations dashboard definition', () => {
 
 describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
   let pool: Pool | undefined;
+  let reader: Pool | undefined;
+  let readerCreated = false;
 
   beforeAll(async () => {
     pool = new Pool({ connectionString, max: 1 });
@@ -116,7 +169,21 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
   }, 30_000);
 
   afterAll(async () => {
+    await reader?.end();
     if (pool !== undefined) {
+      if (readerCreated) {
+        for (const table of [
+          'tenants',
+          'review_runs',
+          'review_run_agents',
+          'findings',
+          'feedback_signals',
+        ]) {
+          await pool.query(`DROP POLICY IF EXISTS "${readerRole}" ON "${schema}"."${table}"`);
+        }
+        await pool.query(`DROP OWNED BY "${readerRole}"`);
+        await pool.query(`DROP ROLE "${readerRole}"`);
+      }
       await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await pool.end();
     }
@@ -233,10 +300,27 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     expect(failedAgentId).not.toBe('');
     expect(completedAgentId).not.toBe('');
 
+    // Exercise the shipped provisioning command and an actual restricted LOGIN,
+    // rather than certifying dashboard SQL only with migration-owner privileges.
+    await provisionReader(readerRole, tenantId, schema);
+    readerCreated = true;
+    await pool!.query(`ALTER ROLE "${readerRole}" PASSWORD '${readerPassword}'`);
+    const readerUrl = new URL(connectionString!);
+    readerUrl.username = readerRole;
+    readerUrl.password = readerPassword;
+    reader = new Pool({ connectionString: readerUrl.toString(), max: 1 });
+    const identity = await reader.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
+      'SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user',
+    );
+    expect(identity.rows).toEqual([{ rolsuper: false, rolbypassrls: false }]);
+    expect((await reader.query('SELECT slug FROM tenants ORDER BY slug')).rows).toEqual([
+      { slug: 'dashboard-tenant' },
+    ]);
+
     const replaceTenant = (sql: string): string =>
       sql.replaceAll('${tenant:sqlstring}', "'dashboard-tenant'");
 
-    const queue = await pool!.query<{ status: string; reviews: string }>(
+    const queue = await reader.query<{ status: string; reviews: string }>(
       replaceTenant(panelSql('Queue depth and status')),
     );
     expect(queue.rows.map((row) => [row.status, Number(row.reviews)])).toEqual([
@@ -244,7 +328,7 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
       ['running', 1],
     ]);
 
-    const agent = await pool!.query<{
+    const agent = await reader.query<{
       agent: string;
       stage: string;
       failures: string;
@@ -260,7 +344,7 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     });
     expect(Number(agent.rows[0]?.failure_rate)).toBe(0.5);
 
-    const falsePositive = await pool!.query<{
+    const falsePositive = await reader.query<{
       false_positive_findings: string;
       findings: string;
       false_positive_rate: string;
@@ -270,5 +354,73 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
       findings: '2',
     });
     expect(Number(falsePositive.rows[0]?.false_positive_rate)).toBe(0.5);
+
+    const otherTenant = await pool!.query<{ id: string }>(
+      `INSERT INTO "${schema}".tenants (slug, name) VALUES ('other-tenant', 'Other') RETURNING id`,
+    );
+    const otherId = otherTenant.rows[0]!.id;
+    // A mutable GUC and client-selected dropdown are not authorization. The
+    // extra restrictive policy pins this login even when either is changed.
+    await reader.query("SELECT set_config('app.tenant_id', $1, false)", [otherId]);
+    expect((await reader.query('SELECT slug FROM tenants')).rows).toEqual([]);
+    expect(
+      (
+        await reader.query(
+          panelSql('Queue depth and status').replaceAll('${tenant:sqlstring}', "'other-tenant'"),
+        )
+      ).rows,
+    ).toEqual([]);
+    await reader.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId]);
+    await expect(reader.query('SELECT body FROM findings')).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(reader.query('SELECT document FROM agent_manifests')).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(reader.query("UPDATE tenants SET slug = 'changed'")).rejects.toMatchObject({
+      code: '25006',
+    });
+    await reader.query('SET default_transaction_read_only = off');
+    await expect(reader.query("UPDATE tenants SET slug = 'changed'")).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(reader.query('SET ROLE ctr')).rejects.toMatchObject({ code: '42501' });
+    // Errors discard Pool.query clients: a new connection still has the pinned
+    // role defaults, independent of the old pooled connection's tenant setting.
+    expect((await reader.query('SELECT slug FROM tenants')).rows).toEqual([
+      { slug: 'dashboard-tenant' },
+    ]);
+    const checked = openTenantDatabase({ connectionString: readerUrl.toString(), schema });
+    try {
+      expect(
+        await checked.transaction(
+          tenantId,
+          async (queries) => (await queries.query('SELECT slug FROM tenants')).rows,
+        ),
+      ).toEqual([{ slug: 'dashboard-tenant' }]);
+      expect(
+        await checked.transaction(
+          otherId,
+          async (queries) => (await queries.query('SELECT slug FROM tenants')).rows,
+        ),
+      ).toEqual([]);
+    } finally {
+      await checked.close();
+    }
+
+    // PUBLIC grants are inherited even by a new role; fail the entire
+    // provisioning transaction instead of silently exposing sensitive columns.
+    const unsafeRole = `${readerRole}_bad`;
+    await pool!.query(`GRANT SELECT (body) ON "${schema}".findings TO PUBLIC`);
+    try {
+      await expect(provisionReader(unsafeRole, tenantId, schema)).rejects.toThrow(
+        'Telemetry reader provisioning failed',
+      );
+      expect(
+        (await pool!.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [unsafeRole])).rows,
+      ).toEqual([]);
+    } finally {
+      await pool!.query(`REVOKE SELECT (body) ON "${schema}".findings FROM PUBLIC`);
+    }
   });
 });

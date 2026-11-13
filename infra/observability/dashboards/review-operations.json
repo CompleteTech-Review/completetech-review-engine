@@ -8,7 +8,7 @@
     {
       "title": "Review operations runbook",
       "type": "link",
-      "url": "https://github.com/CompleteTech-Review/completetech-review/blob/main/docs/operations/review-telemetry-dashboard.md",
+      "url": "https://github.com/CompleteTech-Review/completetech-review-engine/blob/main/docs/operations/review-telemetry-dashboard.md",
       "targetBlank": true
     }
   ],
@@ -139,7 +139,7 @@
         "definition": "SELECT slug FROM tenants ORDER BY slug",
         "hide": 0,
         "includeAll": false,
-        "label": "Tenant",
+        "label": "Tenant (pinned by datasource)",
         "multi": false,
         "name": "tenant",
         "options": [],
