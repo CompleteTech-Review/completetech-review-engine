@@ -473,6 +473,38 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
     }
   });
 
+  it('rejects table and column grants to data outside its configured schema', async () => {
+    const other = 'unprotected_archive';
+    await fixture.admin.query(
+      `CREATE SCHEMA ${other}; GRANT USAGE ON SCHEMA ${other} TO tenant_service`,
+    );
+    try {
+      for (const name of ['tenant_data', 'security_audit_events', 'unclassified_data']) {
+        const column = name === 'unclassified_data' ? 'id' : 'tenant_id';
+        await fixture.admin.query(`CREATE TABLE ${other}.${name} (${column} uuid, secret text)`);
+        await fixture.admin.query(
+          `INSERT INTO ${other}.${name} VALUES ($1,'tenant-a'),($2,'tenant-b')`,
+          [a, b],
+        );
+        for (const privilege of ['SELECT', 'SELECT (secret)']) {
+          await fixture.admin.query(`GRANT ${privilege} ON ${other}.${name} TO tenant_service`);
+          try {
+            expect((await raw.query(`SELECT secret FROM ${other}.${name}`)).rowCount).toBe(2);
+            await expect(
+              database.transaction(a, async (q) => q.query(`SELECT secret FROM ${other}.${name}`)),
+            ).rejects.toMatchObject({ reason: 'unsafe_role' });
+          } finally {
+            await fixture.admin.query(
+              `REVOKE ${privilege} ON ${other}.${name} FROM tenant_service`,
+            );
+          }
+        }
+      }
+    } finally {
+      await fixture.admin.query(`DROP SCHEMA ${other} CASCADE`);
+    }
+  });
+
   it('cannot see or create the unassigned payment ingestion rows', async () => {
     const id = randomUUID();
     await fixture.admin.query(

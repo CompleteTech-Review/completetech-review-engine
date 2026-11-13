@@ -15,6 +15,10 @@ truncate/trigger privileges, unsafe callable security-definer functions, accessi
 tables, and access to the global security audit table. Views can execute with their
 owner’s privileges; they are denied instead of assuming their row policies match.
 These checks include grants on individual columns, not only table-wide grants.
+Tenant credentials may access application base tables only in the configured
+schema. Any table or column grant on a non-system base table in another schema
+is rejected, including tables without a recognizable tenant column and separate
+global audit tables. PostgreSQL catalog access is not restricted by this check.
 
 An administrator can provision a tenant role with these attributes, using its
 deployment-specific authentication mechanism rather than embedding a password:
@@ -27,7 +31,7 @@ GRANT USAGE ON SCHEMA public TO ctr_app;
 ```
 
 Grant `SELECT, INSERT, UPDATE, DELETE` only on the tenant tables; grant read access
-to approved global catalogs separately. Do not use `GRANT ALL` or a blanket grant
+to approved global catalogs in the same configured schema separately. Do not use `GRANT ALL` or a blanket grant
 over all tables. In particular, `TRUNCATE` is not governed by row policies.
 Future table grants need the same review as their policy. RLS does not make a
 PostgreSQL superuser safe, prevent administrators altering policies, or authorize
