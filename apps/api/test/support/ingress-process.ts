@@ -1,8 +1,8 @@
-import Fastify from 'fastify';
+import { parseConfig } from '@ctr/config';
+import { buildApp } from '../../src/app.js';
 import { createWebhookInbox, openIngressMetadata, openTenantDatabase } from '@ctr/db';
 import { createDurableIngress, durableIngressOptionsFromEnv } from '../../src/durable-ingress.js';
 import { createWebhookAcceptance } from '../../src/webhook-acceptance.js';
-import { registerWebhookIngress } from '../../src/webhook-ingress.js';
 
 const options = durableIngressOptionsFromEnv(process.env);
 if (!options) throw new Error('Missing synthetic ingress configuration');
@@ -49,13 +49,14 @@ function checkpointRuntime() {
 }
 const runtime =
   process.env.TEST_PAUSE_AFTER_COMMIT === '1' ? checkpointRuntime() : createDurableIngress(options);
-const server = Fastify({ logger: false });
-registerWebhookIngress(server, {
-  secrets: {
-    review: { current: process.env.TEST_REVIEW_SECRET, previous: undefined },
-    planner: { current: process.env.TEST_PLANNER_SECRET, previous: undefined },
-  },
-  acceptance: runtime.acceptance,
+const server = buildApp({
+  config: parseConfig({
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'silent',
+    GITHUB_WEBHOOK_SECRET: process.env.TEST_REVIEW_SECRET,
+    GITHUB_PLANNER_WEBHOOK_SECRET: process.env.TEST_PLANNER_SECRET,
+  }),
+  durableIngress: runtime,
 });
 await server.listen({ host: '127.0.0.1', port: 0 });
 const address = server.server.address();
@@ -63,7 +64,6 @@ if (!address || typeof address === 'string') throw new Error('Missing synthetic 
 process.send?.({ port: address.port });
 const shutdown = async () => {
   await server.close();
-  await runtime.close();
 };
 process.once('SIGTERM', () => {
   void shutdown();

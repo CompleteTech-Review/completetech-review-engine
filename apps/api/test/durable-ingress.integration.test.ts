@@ -1,16 +1,16 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { fork, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { availableParallelism, totalmem } from 'node:os';
 import { createServer, request as httpRequest } from 'node:http';
-import type { AddressInfo, Socket } from 'node:net';
+import { createServer as createTcpServer, type AddressInfo, type Socket } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import Fastify from 'fastify';
+import { parseConfig } from '@ctr/config';
+import { buildApp } from '../src/app.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createDurableIngress, LOCAL_REFERENCE_INGRESS_LIMITS } from '../src/durable-ingress.js';
-import { registerWebhookIngress } from '../src/webhook-ingress.js';
+import { createDurableIngress } from '../src/durable-ingress.js';
 
 const enabled = process.env.CTR_INGRESS_INTEGRATION === '1';
 const endpoint = process.env.CTR_SQS_TEST_ENDPOINT;
@@ -49,6 +49,44 @@ const queueHelperUrl = new URL(
   import.meta.url,
 );
 const cleanups: Array<() => Promise<unknown>> = [];
+function syntheticEnvironment(database: Database, queue: LocalQueue): NodeJS.ProcessEnv {
+  // Whitelist process startup inputs instead of inheriting caller service credentials.
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of ['PATH', 'HOME', 'LANG', 'TMPDIR', 'XDG_RUNTIME_DIR', 'NODE_COMPILE_CACHE'])
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  return {
+    ...env,
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'silent',
+    HOST: '127.0.0.1',
+    INGRESS_MODE: 'local-reference',
+    INGRESS_TENANT_DATABASE_URL: database.tenantDatabaseUrl,
+    INGRESS_METADATA_DATABASE_URL: database.metadataDatabaseUrl,
+    INGRESS_DATABASE_SCHEMA: database.schema,
+    INGRESS_REVIEW_APP_ID: '101',
+    INGRESS_PLANNER_APP_ID: '202',
+    INGRESS_QUEUE_URL: queue.queueUrl,
+    INGRESS_QUEUE_REGION: 'us-east-1',
+    INGRESS_LOCAL_ENDPOINT: endpoint!,
+    GITHUB_WEBHOOK_SECRET: secrets.review,
+    GITHUB_PLANNER_WEBHOOK_SECRET: secrets.planner,
+    TEST_REVIEW_SECRET: secrets.review,
+    TEST_PLANNER_SECRET: secrets.planner,
+  };
+}
+async function unusedLoopbackPort(): Promise<number> {
+  const reservation = createTcpServer();
+  await new Promise<void>((resolve, reject) => {
+    reservation.once('error', reject);
+    reservation.listen(0, '127.0.0.1', resolve);
+  });
+  const port = (reservation.address() as AddressInfo).port;
+  await new Promise<void>((resolve, reject) =>
+    reservation.close((error) => (error ? reject(error) : resolve())),
+  );
+  return port;
+}
+
 function hostResourceContract() {
   const read = (path: string) => {
     try {
@@ -168,7 +206,12 @@ async function stopChild(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM'
   if (child.exitCode !== null || child.signalCode !== null) return;
   const exited = once(child, 'exit');
   child.kill(signal);
-  await exited;
+  const force = setTimeout(() => child.kill('SIGKILL'), 5000);
+  try {
+    await exited;
+  } finally {
+    clearTimeout(force);
+  }
 }
 async function proxyService(upstream: string, behavior: 'drop-once' | 'hold') {
   let first = true;
@@ -220,6 +263,10 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
   let database: Database;
   let newQueue: (endpoint: string) => Promise<LocalQueue>;
   beforeAll(async () => {
+    if (existsSync(fileURLToPath(new URL('../../../.env', import.meta.url))))
+      throw new Error(
+        'Real ingress process tests require an isolated worktree without dotenv credentials',
+      );
     const dbModule = (await import(databaseHelperUrl.href)) as {
       createIngressDatabaseFixture(): Promise<Database>;
     };
@@ -249,18 +296,24 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       appIds: { review: '101', planner: '202' },
       queue: { queueUrl: queueUrl.toString(), region: 'us-east-1', endpoint: queueEndpoint },
     });
-    cleanups.push(() => runtime.close());
-    const server = Fastify({ logger: false });
-    registerWebhookIngress(server, {
-      ...LOCAL_REFERENCE_INGRESS_LIMITS,
-      acceptance: runtime.acceptance,
-      secrets: {
-        review: { current: secrets.review, previous: 'synthetic-old-review' },
-        planner: { current: secrets.planner, previous: undefined },
-      },
-    });
-    await server.listen({ host: '127.0.0.1', port: 0 });
+    let server;
+    try {
+      server = buildApp({
+        config: parseConfig({
+          NODE_ENV: 'test',
+          LOG_LEVEL: 'silent',
+          GITHUB_WEBHOOK_SECRET: secrets.review,
+          GITHUB_WEBHOOK_SECRET_PREVIOUS: 'synthetic-old-review',
+          GITHUB_PLANNER_WEBHOOK_SECRET: secrets.planner,
+        }),
+        durableIngress: runtime,
+      });
+    } catch (error) {
+      await runtime.close();
+      throw error;
+    }
     cleanups.push(() => server.close());
+    await server.listen({ host: '127.0.0.1', port: 0 });
     return { queue, runtime, server, port: (server.server.address() as AddressInfo).port };
   }
 
@@ -391,21 +444,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
   it('recovers a committed pending outbox after killing the HTTP process using a separate runnable dispatcher', async () => {
     const queue = await newQueue(endpoint!);
     cleanups.push(() => queue.close());
-    const env = {
-      ...process.env,
-      INGRESS_MODE: 'local-reference',
-      INGRESS_TENANT_DATABASE_URL: database.tenantDatabaseUrl,
-      INGRESS_METADATA_DATABASE_URL: database.metadataDatabaseUrl,
-      INGRESS_DATABASE_SCHEMA: database.schema,
-      INGRESS_REVIEW_APP_ID: '101',
-      INGRESS_PLANNER_APP_ID: '202',
-      INGRESS_QUEUE_URL: queue.queueUrl,
-      INGRESS_QUEUE_REGION: 'us-east-1',
-      INGRESS_LOCAL_ENDPOINT: endpoint!,
-      TEST_REVIEW_SECRET: secrets.review,
-      TEST_PLANNER_SECRET: secrets.planner,
-      TEST_PAUSE_AFTER_COMMIT: '1',
-    };
+    const env = { ...syntheticEnvironment(database, queue), TEST_PAUSE_AFTER_COMMIT: '1' };
     const child = fork(
       fileURLToPath(new URL('./support/ingress-process.ts', import.meta.url)),
       [],
@@ -458,6 +497,48 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     await stopChild(dispatcher);
     expect(dispatcher.exitCode).toBe(0);
   }, 25_000);
+
+  it('starts the actual API index from explicit fixture environment and commits a signed request before graceful exit', async () => {
+    const queue = await newQueue(endpoint!);
+    cleanups.push(() => queue.close());
+    const port = await unusedLoopbackPort();
+    const child = spawn(
+      process.execPath,
+      ['--import', tsxLoader, fileURLToPath(new URL('../src/index.ts', import.meta.url))],
+      { env: { ...syntheticEnvironment(database, queue), PORT: String(port) }, stdio: 'ignore' },
+    );
+    cleanups.push(() => stopChild(child));
+    await eventually(async () => {
+      if (child.exitCode !== null || child.signalCode !== null)
+        throw new Error('Owned API entry process exited before readiness');
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/healthz`, {
+          signal: AbortSignal.timeout(500),
+        });
+        const health = (await response.json()) as { service?: unknown; status?: unknown };
+        return response.ok && health.service === 'completetech-review-api' && health.status === 'ok'
+          ? true
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    }, 10_000);
+    const response = await send(port, database.bindings[0]!);
+    expect(response.status).toBe(202);
+    const saved = await database.query(
+      `SELECT o.id,o.state FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=$1`,
+      [response.id],
+    );
+    expect(saved.rows).toHaveLength(1);
+    expect(saved.rows[0]?.['state']).toBe('queued');
+    expect(
+      (await queue.receive()).some(
+        (message) => JSON.parse(message.body).id === saved.rows[0]?.['id'],
+      ),
+    ).toBe(true);
+    await stopChild(child);
+    expect(child.exitCode).toBe(0);
+  }, 20_000);
 
   it('accounts for every offer in the declared engineering reference at ten times sustained and burst rate', async () => {
     const { port } = await setup();

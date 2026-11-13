@@ -18,6 +18,8 @@ export const LOCAL_REFERENCE_DISPATCH_OPTIONS = {
   batchSize: LOCAL_REFERENCE_INGRESS_LIMITS.requestBounds.capacity,
 } as const;
 
+export type DurableIngressRuntime = ReturnType<typeof createDurableIngress>;
+
 export interface DurableIngressOptions {
   readonly mode: 'local-reference' | 'aws';
   readonly tenantDatabaseUrl: string;
@@ -63,6 +65,7 @@ export function createDurableIngress(options: DurableIngressOptions) {
         })
       ).queued === 1,
   });
+  let closing: Promise<void> | undefined;
   return {
     acceptance: (request: Parameters<typeof accept>[0]) =>
       accept({
@@ -72,11 +75,15 @@ export function createDurableIngress(options: DurableIngressOptions) {
           : AbortSignal.timeout(8000),
       }),
     dispatcher,
-    async close() {
-      local.close();
-      const results = await Promise.allSettled([tenant.close(), metadata.close()]);
-      if (results.some((result) => result.status === 'rejected'))
-        throw new Error('Ingress shutdown unavailable');
+    close(): Promise<void> {
+      if (!closing) {
+        local.close();
+        closing = Promise.allSettled([tenant.close(), metadata.close()]).then((results) => {
+          if (results.some((result) => result.status === 'rejected'))
+            throw new Error('Ingress shutdown unavailable');
+        });
+      }
+      return closing;
     },
   };
 }
