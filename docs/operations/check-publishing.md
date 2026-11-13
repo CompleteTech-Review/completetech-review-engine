@@ -109,6 +109,12 @@ JSON output contains publication state, the exact immutable head SHA and confirm
 two, while operational errors exit one. No payloads, private keys, installation
 tokens, connection strings or raw upstream diagnostics are printed.
 
+Database callback failures deliberately cross the checked tenant boundary as a
+fixed `unavailable` error, including missing or cross-tenant records, conflicts
+and lost leases. The dispatcher maps them to its fixed database failure; it does
+not branch on private store guard reasons. Invalid input rejected before opening
+a transaction can report `invalid_input`. Neither path prints SQL or row data.
+
 ## Verification and remaining acceptance
 
 Store tests use real PostgreSQL 16 and a checked tenant login. The joined fixture
