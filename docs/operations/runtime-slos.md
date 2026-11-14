@@ -58,14 +58,15 @@ rollback, retry, concurrency, crash-recovery and cross-tenant cases. This draft 
 not reserve or add that migration. Issue #711 stays open until this capability and
 telemetry-backed SLO evidence exist.
 
-## Qualification still required
+## Qualification and release acceptance
 
-Run the observability config/privacy/measurement tests, actual SDK typecheck and
-build, API hook tests and mock CLI integration with a local capturing collector.
-Verify canaries are absent in exported bytes, disabled mode makes no requests,
-export failure does not alter review results, conflicting global registration is
-cleaned up, partial startup releases resources, repeated shutdown resolves, and
-collector refusal/timeout exits within budget. Full repository gates and independent
+The source includes config/privacy/measurement tests, actual SDK local-collector
+tests, API completion/disconnect hooks and built mock CLI integration. These check
+that canaries are absent in exported bytes, disabled mode makes no requests,
+export failure preserves review results, conflicting global registration and
+partial registration release owned resources, and repeated shutdown and collector
+refusal/timeout remain bounded. Run these with the pinned project toolchain,
+including the API/review dependency builds required by the built CLI tests. Full repository gates and independent
 final-head review remain required. No collector, production probe, production
 traffic, credential, vendor account, on-call adoption or deployment is established
 by this source change. Production dashboards and alert/on-call acceptance remain
