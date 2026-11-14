@@ -153,11 +153,10 @@ function quotedRegionEnd(text: string, mask: Uint8Array, start: number): number 
  * cannot suppress the rest of the body. An unbalanced top-level composite is redacted
  * to the end of the text so truncation cannot leave its contents readable.
  */
-function redactCompositeValues(text: string): string {
+function compositeValueSpans(text: string): readonly RedactionSpan[] {
   const pattern = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
   const stringMask = quotedStringMask(text);
-  let result = '';
-  let cursor = 0;
+  const spans: RedactionSpan[] = [];
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(text)) !== null) {
     const valueStart = match.index + match[0].length;
@@ -176,12 +175,26 @@ function redactCompositeValues(text: string): string {
     if (valueEnd <= valueStart) {
       continue;
     }
-    result += text.slice(cursor, valueStart) + REDACTED;
-    cursor = valueEnd;
+    spans.push({ start: valueStart, end: valueEnd });
     pattern.lastIndex = valueEnd;
+  }
+  return spans;
+}
+
+function redactCompositeValues(text: string): string {
+  let result = '';
+  let cursor = 0;
+  for (const span of compositeValueSpans(text)) {
+    result += text.slice(cursor, span.start) + REDACTED;
+    cursor = span.end;
   }
   return result + text.slice(cursor);
 }
+
+const QUOTED_KEY_PATTERNS: readonly RegExp[] = [
+  /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
+  /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
+];
 
 interface QuotedKeyRedaction {
   readonly text: string;
@@ -196,14 +209,8 @@ function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
     return `\uE000CTRQK${index}\uE001`;
   };
 
-  let result = text.replace(
-    /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
-    replacer,
-  );
-  result = result.replace(
-    /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
-    replacer,
-  );
+  let result = text;
+  for (const pattern of QUOTED_KEY_PATTERNS) result = result.replace(pattern, replacer);
 
   return {
     text: result,
@@ -374,7 +381,7 @@ function installationView(
   for (let index = 0; index < input.text.length; index++) {
     // A conservative representation view also detects visibly spelled-out
     // emphasis/code delimiters; it never assigns ownership to HTML or links.
-    if (omitRepresentation && /[*`~]/.test(input.text[index]!)) continue;
+    if (omitRepresentation && !input.literal[index] && /[*`~]/.test(input.text[index]!)) continue;
     if (!omitHidden || !input.hidden[index]) {
       visible.push(input.text[index]!);
       original.push(index);
@@ -459,7 +466,7 @@ function redactInstallationTokens(
   input: PublicationText,
   includeFragments: boolean,
   compactedAtoms: readonly string[],
-): string {
+): PublicationText {
   const spans: RedactionSpan[] = [];
   for (const [omitHidden, omitRepresentation] of [
     [false, false],
@@ -489,7 +496,7 @@ function redactInstallationTokens(
   return publicationEdits(
     input,
     merged.map((span) => ({ ...span, value: publicationText(REDACTED) })),
-  ).text;
+  );
 }
 
 function redactCredentials(input: string): string {
@@ -498,6 +505,72 @@ function redactCredentials(input: string): string {
   text = redactCompositeValues(text);
   const quoted = redactQuotedKeyAssignments(text);
   return quoted.restore(quoted.text.replace(ASSIGNMENT_PATTERN[0], ASSIGNMENT_PATTERN[1]));
+}
+
+/** Direct canonical projection: only parser-owned hidden bytes are omitted. */
+function credentialView(input: PublicationText): {
+  readonly text: string;
+  readonly positions: readonly number[];
+} {
+  const characters: string[] = [];
+  const positions: number[] = [];
+  for (let index = 0; index < input.text.length; index++) {
+    if (input.hidden[index]) continue;
+    characters.push(input.text[index]!);
+    positions.push(index);
+  }
+  return { text: characters.join(''), positions };
+}
+
+function projectedCredentialReplace(
+  input: PublicationText,
+  pattern: RegExp,
+  replacement: (match: RegExpExecArray) => PublicationText,
+): PublicationText {
+  const view = credentialView(input);
+  return publicationEdits(
+    input,
+    [...view.text.matchAll(pattern)].map((match) => ({
+      start: view.positions[match.index]!,
+      end: view.positions[match.index + match[0].length - 1]! + 1,
+      value: replacement(match),
+    })),
+  );
+}
+
+/**
+ * Preserve canonical offsets through the established generic redaction stages.
+ * A generated removal marker cannot introduce a false whitespace boundary inside
+ * a credential. Literal code and real whitespace remain part of the direct view.
+ */
+function redactPublicationCredentials(input: PublicationText): PublicationText {
+  let value = input;
+  for (const [pattern, replacement] of PRE_PATTERNS) {
+    value = projectedCredentialReplace(value, pattern, () => publicationText(replacement));
+  }
+  const composite = credentialView(value);
+  value = publicationEdits(
+    value,
+    compositeValueSpans(composite.text).map((span) => ({
+      start: composite.positions[span.start]!,
+      end: composite.positions[span.end - 1]! + 1,
+      value: publicationText(REDACTED),
+    })),
+  );
+  // Protect quoted keys until scalar matching is complete, as in the plain-text
+  // path. Otherwise a scalar match inside a quoted key can corrupt its boundary.
+  const saved: PublicationText[] = [];
+  for (const pattern of QUOTED_KEY_PATTERNS) {
+    value = projectedCredentialReplace(value, pattern, (match) => {
+      const index = saved.length;
+      saved.push(publicationText(`${match[1]!}${match[3]!} ${REDACTED}`));
+      return publicationText(`\uE000CTRQK${index}\uE001`);
+    });
+  }
+  value = projectedCredentialReplace(value, ASSIGNMENT_PATTERN[0], (match) =>
+    publicationText(`${match[1]!}=${REDACTED}`),
+  );
+  return publicationReplace(value, /\uE000CTRQK(\d+)\uE001/g, (match) => saved[Number(match[1])]!);
 }
 
 // Parse bounded input locally. Never render parser output as HTML.
@@ -831,14 +904,20 @@ export function sanitizePublishedText(
     const compacted = compactInstallationRuns(text);
     omitted = compacted.text.length > 4096 && /[<[\]`*_!#~>\\&]/.test(compacted.text);
     const publication = cleanPublication(removeMarkup(compacted.text));
-    text = redactInstallationTokens(publication, inputWasTruncated || omitted, compacted.atoms);
+    let redacted = redactInstallationTokens(
+      publication,
+      inputWasTruncated || omitted,
+      compacted.atoms,
+    );
     // These letters were absent from input, its decoded representation and every
     // generated marker. A compacted body must never become publishable merely
     // because a parser transformation removed its original anchor.
     if (compacted.atoms.length) {
-      text = text.replace(new RegExp(compacted.atoms.join('|'), 'gi'), REDACTED);
+      redacted = publicationReplace(redacted, new RegExp(compacted.atoms.join('|'), 'gi'), () =>
+        publicationText(REDACTED),
+      );
     }
-    text = redactCredentials(text);
+    text = redactPublicationCredentials(redacted).text;
   }
   text = text.replace(
     /\b[0-9a-f]{7,40}\b/gi,

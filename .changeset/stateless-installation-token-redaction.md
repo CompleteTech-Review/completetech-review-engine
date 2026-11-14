@@ -10,3 +10,6 @@ input/parser prefixes.
 Use the publication parser's canonical text and syntax provenance for matching,
 preserving literal code and unresolved image evidence while redacting credentials
 joined by removed markup. Keep long-body compaction reference labels distinct.
+
+Preserve complete generic credential values across parser-generated removal markers,
+while retaining literal code punctuation in token-like evidence.

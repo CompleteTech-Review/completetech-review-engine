@@ -28,7 +28,8 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   delimiters carry provenance; literal code remains credential-visible text without
   acquiring HTML, image or link ownership. Four immutable matching views combine
   decoded escapes/entities with retaining or omitting generated markers and retaining
-  or omitting visible emphasis/code delimiters. Matching spans are merged before any
+  or omitting visible emphasis/code delimiters in prose. Literal code punctuation
+  remains evidence and is never omitted by this representation view. Matching spans are merged before any
   credential prefix is removed, so a partial match cannot hide a complete match in
   another view. True whitespace and block breaks remain boundaries.
   Long recognizable bodies can be compacted before parsing without changing their
@@ -72,7 +73,12 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   text bypasses parsing; for markup exceeding 4,096 UTF-16 units, a surrogate-safe
   prefix is parsed and an explicit omission marker is included within the output bound.
   Installation-token matching runs after canonical cleanup and before destructive
-  generic credential redaction. Controls and internal markers are stripped again
+  generic credential redaction. Generic patterns, balanced composite values, quoted
+  keys and scalar assignments use a direct canonical projection omitting only
+  parser-owned hidden syntax and generated markers, with offsets mapped back to
+  canonical text. A removal marker cannot introduce a false whitespace boundary
+  inside a credential value; genuine whitespace and unrelated markers remain.
+  Controls and internal markers are stripped again
   after entity decoding. Recursive containers that reach the parser nesting
   limit receive an omission marker; retained leaf content does not. A bounded, quote-aware
   scan removes multiline HTML block tags, comments, declarations, processing instructions

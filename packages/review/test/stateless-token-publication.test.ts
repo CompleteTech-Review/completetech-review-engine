@@ -180,6 +180,58 @@ describe('stateless installation tokens on actual publication surfaces', () => {
     },
   );
 
+  it.each([
+    'password=prefix<!-- hidden -->syntheticSecretTail9',
+    'password=prefix![x](https://example.invalid)syntheticSecretTail9',
+    'api_key=prefix[hint](https://example.invalid)syntheticSecretTail9',
+    'Bearer prefix<span>syntheticSecretTail9',
+    '{"db/password": "prefix![x](https://example.invalid)syntheticSecretTail9"}',
+  ])(
+    'redacts generic credentials across canonical markers on all actual surfaces (%s)',
+    async (credential) => {
+      const result = await runMockReview(
+        {
+          tenantId: 'tenant-token-regression',
+          repository: 'CompleteTech-Review/sandbox',
+          pullRequestNumber: 1088,
+          headSha,
+          files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+        },
+        new TokenFindingGateway(credential, credential),
+      );
+      const payload = renderDryRunPayload(result);
+      expect(payload.review.comments).toHaveLength(1);
+      expect(payload.check.output.text).toBe(payload.review.body);
+      for (const value of [
+        payload.review.body,
+        payload.check.output.text,
+        payload.review.comments[0]!.body,
+      ]) {
+        expect(value).toContain('REDACTED');
+        expect(value).not.toContain('syntheticSecretTail9');
+      }
+      expect(payload.review.comments[0]!.body).toContain('retained context');
+    },
+  );
+
+  it('retains literal code punctuation evidence in the actual finding body', async () => {
+    const evidence = 'Code `g*hs_' + 'a'.repeat(20) + '` remains evidence';
+    const result = await runMockReview(
+      {
+        tenantId: 'tenant-token-regression',
+        repository: 'CompleteTech-Review/sandbox',
+        pullRequestNumber: 1088,
+        headSha,
+        files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+      },
+      new TokenFindingGateway(evidence, 'safe diagnostic'),
+    );
+    const payload = renderDryRunPayload(result);
+    expect(payload.review.comments).toHaveLength(1);
+    expect(payload.review.comments[0]!.body).toContain('g\\*hs\\_' + 'a'.repeat(20));
+    expect(payload.review.comments[0]!.body).toContain('remains evidence');
+  });
+
   it('does not expose a raw-boundary token fragment in the actual inline body', async () => {
     const rawLimit = 16000;
     const preceding = (token + ' ').repeat(Math.floor((rawLimit - 21) / (token.length + 1)));
