@@ -327,3 +327,25 @@ describe('immutable parser-accepted payload observations', () => {
     }
   });
 });
+
+describe('valueless break tags in pending credentials', () => {
+  it.each(['<br>', '<br/>', '<wbr>', '<wbr/>'])('protects scalar continuations after %s', (tag) => {
+    for (const header of ['<!--password=-->', '<!--Bearer -->'])
+      for (const gap of [' ', '\t', '\n']) {
+        const output = sanitizePublishedText(`before ${header}${tag}${gap}SECRETTARGET SENTINEL`);
+        expect(output).not.toContain('SECRETTARGET');
+        expect(output).toContain('before');
+        expect(output).toContain('SENTINEL');
+      }
+  });
+  it('preserves evidence after established whole URL and completed empty attributes', () => {
+    for (const input of [
+      '<!--password=-->https://safe.test/private "ordinary evidence" SENTINEL',
+      '<input password=""> "ordinary evidence" SENTINEL',
+    ]) {
+      const output = sanitizePublishedText(input);
+      expect(output).toContain('ordinary evidence');
+      expect(output).toContain('SENTINEL');
+    }
+  });
+});

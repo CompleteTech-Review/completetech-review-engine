@@ -347,11 +347,13 @@ function publicationText(text: string, hidden = false, literal = false): Publica
   };
 }
 
-// Only actual parser-owned container tags can be formatting gaps. Void and
-// self-closing tags do not enclose a following value.
-function isHtmlContainerTag(text: string): boolean {
+// Parser-owned container tags and valueless break elements are formatting
+// gaps. Other void and self-closing elements can occupy a value.
+function isHtmlFormattingGap(text: string): boolean {
   const match = /^<\/?([A-Za-z][\w:-]*)(?=\s|>|\/)/.exec(text);
-  if (!match || /\/\s*>$/.test(text)) return false;
+  if (!match) return false;
+  if (/^(?:br|wbr)$/i.test(match[1]!)) return true;
+  if (/\/\s*>$/.test(text)) return false;
   return !/^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i.test(
     match[1]!,
   );
@@ -456,7 +458,7 @@ function removedPublication(
         headers,
         blockBoundary,
         wholeValue: payloads?.length === 0,
-        formattingGap: marker.includes('html removed') && isHtmlContainerTag(text),
+        formattingGap: marker.includes('html removed') && isHtmlFormattingGap(text),
       },
     ],
     rawContext: explicitContext ?? (typeof owned === 'string' ? undefined : owned.rawContext),

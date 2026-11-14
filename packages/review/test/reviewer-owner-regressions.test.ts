@@ -294,3 +294,18 @@ describe('immutable parser-accepted payloads on publication', () => {
     }
   });
 });
+
+describe('valueless break tags on publication', () => {
+  it.each(['<br>', '<br/>', '<wbr>', '<wbr/>'])(
+    'protects pending scalar through %s',
+    async (tag) => {
+      for (const header of ['<!--password=-->', '<!--Bearer -->'])
+        for (const gap of [' ', '\t', '\n']) {
+          const result = await publish(`before ${header}${tag}${gap}SECRETTARGET SENTINEL`);
+          expect(result).not.toContain('SECRETTARGET');
+          expect(result).toContain('before');
+          expect(result).toContain('SENTINEL');
+        }
+    },
+  );
+});
