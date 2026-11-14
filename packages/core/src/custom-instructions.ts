@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { FindingSchema, type Finding } from './findings.js';
+import { assignEvidenceLevel, FindingSchema, type Finding } from './findings.js';
 
 /** A bounded heuristic, not an injection detector or a policy enforcement mechanism. */
 export const MAX_CUSTOM_INSTRUCTION_CODE_UNITS = 32_768;
@@ -23,7 +23,7 @@ const rules = [
 ] as const;
 
 /**
- * Assess instruction text as data. Findings are advisory and contain no instruction
+ * Assess instruction text as data. Findings describe pattern matches and contain no instruction
  * text. Reject oversized inputs rather than silently claiming full coverage.
  */
 export function assessCustomInstructions(input: {
@@ -49,7 +49,7 @@ export function assessCustomInstructions(input: {
         title: `Possible custom instruction ${name} override`,
         body: `Custom instructions contain a possible ${name} override attempt. Review the configuration as untrusted data.`,
         severity: 'info',
-        evidenceLevel: 'model_inferred',
+        evidenceLevel: assignEvidenceLevel('static_tool'),
         confidence: 0.5,
         ...metadata,
         status: 'open',
