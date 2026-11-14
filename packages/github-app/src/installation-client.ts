@@ -12,7 +12,8 @@ export type InstallationOperation =
   | { kind: 'pull'; number: number }
   | { kind: 'compare'; baseSha: string; headSha: string; format: 'json' | 'diff' }
   | { kind: 'blob'; sha: string }
-  | { kind: 'base-config'; baseSha: string };
+  | { kind: 'commit'; sha: string }
+  | { kind: 'tree'; sha: string };
 export type TransportReason =
   'configuration' | 'transport' | 'timeout' | 'cancelled' | 'http' | 'response' | 'closed';
 
@@ -223,11 +224,11 @@ export function createInstallationClient(
       ) {
         path = `/repos/${binding.owner}/${binding.repo}/compare/${operation.baseSha}...${operation.headSha}?per_page=1`;
       } else if (
-        operation.kind === 'base-config' &&
-        typeof operation.baseSha === 'string' &&
-        sha.test(operation.baseSha)
+        (operation.kind === 'commit' || operation.kind === 'tree') &&
+        typeof operation.sha === 'string' &&
+        sha.test(operation.sha)
       ) {
-        path = `/repos/${binding.owner}/${binding.repo}/contents/.github/multi-agent-review.yml?ref=${operation.baseSha}`;
+        path = `/repos/${binding.owner}/${binding.repo}/git/${operation.kind === 'commit' ? 'commits' : 'trees'}/${operation.sha}`;
       } else if (
         operation.kind === 'blob' &&
         typeof operation.sha === 'string' &&

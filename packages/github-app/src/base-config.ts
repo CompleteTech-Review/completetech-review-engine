@@ -58,17 +58,43 @@ export function createBaseConfigClientInternal(
       signal?.addEventListener('abort', abort, { once: true });
       if (signal?.aborted) controller.abort();
       try {
-        const value = await client.request({ kind: 'base-config', baseSha }, controller.signal);
+        const object = (value: unknown): Record<string, unknown> => {
+          if (!value || typeof value !== 'object' || Array.isArray(value))
+            throw new SnapshotError('response');
+          return value as Record<string, unknown>;
+        };
+        const validSha = (value: unknown): value is string =>
+          typeof value === 'string' && sha.test(value);
+        const commit = object(
+          await client.request({ kind: 'commit', sha: baseSha }, controller.signal),
+        );
+        const root = object(commit.tree);
+        if (commit.sha !== baseSha || !validSha(root.sha)) throw new SnapshotError('response');
+        const entry = async (
+          treeSha: string,
+          name: string,
+          mode: string,
+          type: string,
+        ): Promise<string> => {
+          const tree = object(
+            await client.request({ kind: 'tree', sha: treeSha }, controller.signal),
+          );
+          if (tree.sha !== treeSha || tree.truncated !== false || !Array.isArray(tree.tree))
+            throw new SnapshotError('response');
+          const matches = tree.tree.filter((value: unknown) => object(value).path === name);
+          if (matches.length !== 1) throw new SnapshotError('response');
+          const found = object(matches[0]);
+          if (found.mode !== mode || found.type !== type || !validSha(found.sha))
+            throw new SnapshotError('response');
+          return found.sha;
+        };
+        const directorySha = await entry(root.sha, '.github', '040000', 'tree');
+        const blobSha = await entry(directorySha, 'multi-agent-review.yml', '100644', 'blob');
+        const v = object(await client.request({ kind: 'blob', sha: blobSha }, controller.signal));
         if (closed) throw new SnapshotError('closed');
         if (signal?.aborted) throw new SnapshotError('cancelled');
-        if (!value || typeof value !== 'object' || Array.isArray(value))
-          throw new SnapshotError('response');
-        const v = value as Record<string, unknown>;
         if (
-          v.type !== 'file' ||
-          v.path !== path ||
-          typeof v.sha !== 'string' ||
-          !sha.test(v.sha) ||
+          v.sha !== blobSha ||
           v.encoding !== 'base64' ||
           !Number.isSafeInteger(v.size) ||
           (v.size as number) < 0 ||
@@ -82,7 +108,8 @@ export function createBaseConfigClientInternal(
         if (
           bytes.toString('base64') !== encoded ||
           bytes.length !== v.size ||
-          createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex') !== v.sha
+          createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex') !==
+            blobSha
         )
           throw new SnapshotError('response');
         let content: string;
@@ -92,7 +119,7 @@ export function createBaseConfigClientInternal(
           throw new SnapshotError('response');
         }
         if (content.includes('\0')) throw new SnapshotError('response');
-        return Object.freeze({ ...binding, baseBranch, baseSha, path, blobSha: v.sha, content });
+        return Object.freeze({ ...binding, baseBranch, baseSha, path, blobSha, content });
       } catch (error) {
         if (closed) throw new SnapshotError('closed');
         if (signal?.aborted) throw new SnapshotError('cancelled');
