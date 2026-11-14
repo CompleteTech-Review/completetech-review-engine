@@ -13,7 +13,12 @@ const cli = join(dirname(require.resolve('vitest/package.json')), 'vitest.mjs');
 const support = fileURLToPath(new URL('./support/', import.meta.url));
 const helper = fileURLToPath(new URL('./support/webhook-cleanup-diagnostics.ts', import.meta.url));
 
-async function pendingHook(phase: string, instrumented = true) {
+async function pendingHook(
+  phase: string,
+  instrumented = true,
+  mode: 'pending' | 'blocked' | 'body-failure' = 'pending',
+) {
+  const hookTimeout = mode === 'blocked' ? 80 : 40;
   const directory = await mkdtemp(join(support, '.cleanup-diagnostic-probe-'));
   const testFile = join(directory, 'probe.test.ts');
   const configFile = join(directory, 'vitest.config.mjs');
@@ -23,18 +28,24 @@ async function pendingHook(phase: string, instrumented = true) {
   try {
     await writeFile(
       configFile,
-      `export default { test: { include: [${JSON.stringify(testFile)}], hookTimeout: 40 } };`,
+      `export default { test: { include: [${JSON.stringify(testFile)}], hookTimeout: ${hookTimeout} } };`,
     );
     await writeFile(
       testFile,
       `import { afterAll, aroundAll, it } from 'vitest';
 import { webhookCleanupDiagnostics } from ${JSON.stringify(helper)};
 const diagnostics = webhookCleanupDiagnostics();
-const close = (name) => name === ${JSON.stringify(phase)} ? new Promise(() => {}) : Promise.resolve();
+const close = (name) => {
+  if (${JSON.stringify(mode)} === 'blocked' && name === 'fixture close') {
+    const deadline = performance.now() + 120;
+    while (performance.now() < deadline) {}
+  }
+  return name === ${JSON.stringify(phase)} ? new Promise(() => {}) : Promise.resolve();
+};
 let supervisorExited;
 const supervisor = new Promise(resolve => { supervisorExited = resolve; });
-${instrumented ? 'aroundAll(async (runSuite) => { try { await runSuite(); } finally { diagnostics.report(); } });' : ''}
-it('passes its body', () => {});
+${instrumented ? "aroundAll(async (runSuite, {}, suite) => { try { await runSuite(); } finally { diagnostics.report(suite.result?.state === 'fail' && suite.result?.hooks?.afterAll === 'run'); } });" : ''}
+it('passes its body', () => { if (${JSON.stringify(mode)} === 'body-failure') throw new Error('controlled body failure'); });
 afterAll(async () => {
   ${instrumented ? 'diagnostics.observeSupervisor(supervisor);' : ''}
   const run = ${instrumented ? '(name, action) => diagnostics.run(name, action)' : '(_name, action) => action()'};
@@ -101,6 +112,31 @@ it('keeps successful teardown silent', async () => {
   expect(result.output).not.toContain('Webhook cleanup diagnostics:');
 });
 
+it('emits settled phase timings when an event-loop block makes the hook exceed its deadline', async () => {
+  const result = await pendingHook('none', true, 'blocked');
+  expect(result.code).toBe(1);
+  expect(result.output).toContain('Hook timed out in 80ms');
+  const match = /Webhook cleanup diagnostics: (\{[^\n]+\})/.exec(result.output);
+  expect(match).not.toBeNull();
+  const snapshot = JSON.parse(match![1]!) as {
+    hookFailed: boolean;
+    phases: { phase: string; state: string; elapsedMs: number }[];
+  };
+  expect(snapshot.hookFailed).toBe(true);
+  expect(snapshot.phases).toHaveLength(4);
+  expect(snapshot.phases.every((entry) => entry.state === 'passed')).toBe(true);
+  expect(
+    snapshot.phases.find((entry) => entry.phase === 'fixture close')?.elapsedMs,
+  ).toBeGreaterThanOrEqual(120);
+});
+
+it('keeps successful cleanup silent when a test body fails', async () => {
+  const result = await pendingHook('none', true, 'body-failure');
+  expect(result.code).toBe(1);
+  expect(result.output).toContain('controlled body failure');
+  expect(result.output).not.toContain('Webhook cleanup diagnostics:');
+});
+
 it('preserves error identity and excludes exception content from its diagnostic', async () => {
   const snapshots: unknown[] = [];
   const diagnostics = webhookCleanupDiagnostics((snapshot) => snapshots.push(snapshot));
@@ -110,9 +146,12 @@ it('preserves error identity and excludes exception content from its diagnostic'
       throw original;
     }),
   ).rejects.toBe(original);
-  diagnostics.report();
+  diagnostics.report(true);
   expect(snapshots).toEqual([
-    { phases: [{ phase: 'metadata pool close', state: 'failed', elapsedMs: expect.any(Number) }] },
+    {
+      hookFailed: true,
+      phases: [{ phase: 'metadata pool close', state: 'failed', elapsedMs: expect.any(Number) }],
+    },
   ]);
   expect(JSON.stringify(snapshots)).not.toContain(original.message);
 });
@@ -147,9 +186,10 @@ it('distinguishes a settled supervisor from pending fixture cleanup with phase d
   exited();
   await supervisor;
   time = 45;
-  diagnostics.report();
+  diagnostics.report(true);
   expect(snapshots).toEqual([
     {
+      hookFailed: true,
       phases: [
         { phase: 'supervisor exit', state: 'passed', elapsedMs: 30 },
         { phase: 'tenant pool close', state: 'passed', elapsedMs: 12 },
@@ -161,6 +201,6 @@ it('distinguishes a settled supervisor from pending fixture cleanup with phase d
   complete();
   await pending;
   snapshots.length = 0;
-  diagnostics.report();
+  diagnostics.report(false);
   expect(snapshots).toEqual([]);
 });

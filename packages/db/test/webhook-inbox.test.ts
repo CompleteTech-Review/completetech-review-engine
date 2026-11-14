@@ -160,11 +160,17 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
   }, 30000);
 
   const cleanupDiagnostics = webhookCleanupDiagnostics();
-  aroundAll(async (runSuite) => {
+  // eslint-disable-next-line no-empty-pattern -- Vitest requires a fixture destructuring pattern.
+  aroundAll(async (runSuite, {}, suite) => {
     try {
       await runSuite();
     } finally {
-      cleanupDiagnostics.report();
+      // Vitest marks afterAll passed only when the hook fulfills within its
+      // deadline. Rejection and late-settled timeout leave it running and fail
+      // the suite before runSuite returns, even when all close actions settled.
+      cleanupDiagnostics.report(
+        suite.result?.state === 'fail' && suite.result.hooks?.afterAll === 'run',
+      );
     }
   });
 
