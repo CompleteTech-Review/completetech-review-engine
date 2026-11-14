@@ -616,3 +616,26 @@ describe('owned complete credential keys followed by an outside delimiter', () =
     }
   });
 });
+
+describe('escaped quotes at removed destination boundaries', () => {
+  it.each([
+    String.raw`before \href{password="first \"}{} PRIVATETAIL7931" SENTINEL`,
+    String.raw`before [label](password="\") PRIVATETAIL7931" SENTINEL`,
+    String.raw`before ![label](password="\") PRIVATETAIL7931" SENTINEL`,
+    String.raw`before \href{password="first &bsol;"}{} PRIVATETAIL7931" SENTINEL`,
+    String.raw`before \href{password="first \"}{} PRIVATETAIL7931" SENTINEL https://example.test/path user@example.test`,
+  ])('keeps raw pending values private: %s', (input) => {
+    const output = sanitizePublishedText(input);
+    expect(output).not.toContain('PRIVATETAIL7931');
+    expect(output).toContain('SENTINEL');
+  });
+});
+
+it('preserves completed attributes and public prose beside global URL removal', () => {
+  const output = sanitizePublishedText(
+    `before <input password='&quot;'> "ordinary evidence" SENTINEL https://example.test/path user@example.test`,
+  );
+  expect(output).toContain('ordinary evidence');
+  expect(output).toContain('SENTINEL');
+  expect(output).not.toContain('example.test');
+});

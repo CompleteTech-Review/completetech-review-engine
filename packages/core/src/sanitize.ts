@@ -298,6 +298,7 @@ interface RawCause {
   readonly header?: RedactionSpan | undefined;
   readonly headerText: string;
   readonly values: readonly RedactionSpan[];
+  readonly escapedQuote?: boolean;
 }
 interface RawContext {
   readonly length: number;
@@ -1093,6 +1094,9 @@ function redactCredentials(
               : undefined,
             headerText: normalizedHeader(text.slice(headerStart, span.sensitiveStart)),
             values,
+            escapedQuote: /(?:^|[^\\])(?:\\\\)*\\["']/.test(
+              text.slice(span.sensitiveStart, span.end),
+            ),
           });
       }
       chunks.push(text.slice(cursor, span.start), span.value);
@@ -1381,7 +1385,14 @@ function redactOwnedGeneric(input: PublicationText, preserveSensitivity = false)
           if (ranges[middle]!.start <= cause.header.start) low = middle + 1;
           else high = middle;
         }
-        if (low && ranges[low - 1]!.end >= cause.header.end) excluded.add(cause);
+        // A decoded escaped quote can close the semantic value early. Keep the
+        // independent raw cause when its value continues beyond this owner.
+        if (
+          low &&
+          ranges[low - 1]!.end >= cause.header.end &&
+          (!cause.escapedQuote || cause.values.every((value) => value.end <= ranges[low - 1]!.end))
+        )
+          excluded.add(cause);
       }
     if (excluded.size) {
       const raw = Array<boolean>(input.rawContext.length).fill(false);

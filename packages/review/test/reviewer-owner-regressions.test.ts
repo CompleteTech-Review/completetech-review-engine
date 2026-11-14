@@ -485,3 +485,15 @@ describe('owned keys with an outside delimiter on publication', () => {
         }
   });
 });
+
+describe('escaped destination quote publication', () => {
+  it.each([
+    String.raw`before \href{password="first \"}{} PRIVATETAIL7931" SENTINEL`,
+    String.raw`before [label](password="\") PRIVATETAIL7931" SENTINEL`,
+    String.raw`before ![label](password="\") PRIVATETAIL7931" SENTINEL`,
+  ])('protects every publication surface: %s', async (input) => {
+    const output = await publish(input);
+    expect(output).not.toContain('PRIVATETAIL7931');
+    expect(output).toContain('SENTINEL');
+  });
+});
