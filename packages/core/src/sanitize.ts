@@ -1225,6 +1225,30 @@ function redactOwnedGeneric(input: PublicationText, preserveSensitivity = false)
         sensitive[origin] = true;
       });
     });
+    // Decode delimiter representations only in a private recognition view.
+    // Preserve original origins so observations mask the original source.
+    const decodedEdits = [...replay.text.matchAll(/&[a-z#][a-z0-9]{1,31};/gi)]
+      .filter((match) =>
+        [...markdown.utils.unescapeAll(match[0])].some((char) => `"'{}[]`.includes(char)),
+      )
+      .map((match) => ({
+        start: match.index,
+        end: match.index + match[0].length,
+        value: protectedGenericReplacement(
+          replay,
+          match.index,
+          match.index + match[0].length,
+          publicationText(markdown.utils.unescapeAll(match[0])),
+        ),
+      }));
+    if (decodedEdits.length) {
+      const decoded = publicationEdits(replay, decodedEdits);
+      redactPublicationCredentials(decoded, (value, start, end) => {
+        sensitiveOrigins(value, start, end, (origin) => {
+          sensitive[origin] = true;
+        });
+      });
+    }
   }
   // Recognize canonical values against the same immutable input: raw masking
   // must not remove a Bearer/token prefix before a longer joined value matches.
@@ -1292,10 +1316,19 @@ function credentialView(
     if (lastSignificant + 1 < characters.length) suffix += ' ';
     return header.test(suffix);
   };
+  const nextVisible = new Int32Array(input.text.length + 1);
+  let next = input.text.length;
+  for (let index = input.text.length - 1; index >= 0; index--) {
+    if (!input.hidden[index]) next = index;
+    nextVisible[index] = next;
+  }
   let occupied = false;
   for (let index = 0; index < input.text.length; index++) {
     const owner = owners.get(index);
-    if (occupancy && owner && (occupied || completeHeader())) {
+    const continuation = owner ? nextVisible[owner.end]! : input.text.length;
+    const opensValue =
+      continuation < input.text.length && `"'[{`.includes(input.text[continuation]!);
+    if (occupancy && owner && !opensValue && (occupied || completeHeader())) {
       if (occupied) ends[ends.length - 1] = owner.blockBoundary ? owner.start : owner.end;
       else {
         characters.push('A');

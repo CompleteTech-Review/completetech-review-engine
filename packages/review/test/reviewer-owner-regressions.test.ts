@@ -112,3 +112,16 @@ describe('parser accepted destination credentials', () => {
       }
   });
 });
+
+describe('additional owned credential continuations on publication', () => {
+  it.each([
+    '<!--password=&quot;-->FIRSTPART HIDDENSECRETXYZ9&quot; SENTINEL',
+    '<!--password=--><i>"FIRSTPART HIDDENSECRETXYZ9" SENTINEL',
+    'before ![x][ref] FIRSTPART HIDDENSECRETXYZ9" SENTINEL\n\n[ref]: password="',
+    'before [FIRSTPART HIDDENSECRETXYZ9" SENTINEL][ref]\n\n[ref]: password=&quot;',
+  ])('protects actual inline publication', async (input) => {
+    const result = await publish(input);
+    expect(result).not.toContain('HIDDENSECRETXYZ9');
+    expect(result).toContain('SENTINEL');
+  });
+});

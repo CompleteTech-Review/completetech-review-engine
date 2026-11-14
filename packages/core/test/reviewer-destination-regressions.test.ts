@@ -24,3 +24,53 @@ describe('parser accepted destination credentials', () => {
     expect(result).toContain('ORDINARY words SENTINEL');
   });
 });
+
+describe('additional owned credential continuations', () => {
+  it.each(['&quot;', '&#34;'])('recognizes encoded closing delimiter %s', (close) => {
+    const output = sanitizePublishedText(
+      `<!--password=&quot;-->FIRSTPART HIDDENSECRETXYZ9${close} SENTINEL`,
+    );
+    expect(output).not.toContain('HIDDENSECRETXYZ9');
+    expect(output).toContain('SENTINEL');
+  });
+  it('protects a quoted value after an adjacent owner', () => {
+    const output = sanitizePublishedText(
+      '<!--password=--><i>"FIRSTPART HIDDENSECRETXYZ9" SENTINEL',
+    );
+    expect(output).not.toContain('HIDDENSECRETXYZ9');
+    expect(output).toContain('SENTINEL');
+  });
+  it.each(['![x][ref]', '[FIRSTPART HIDDENSECRETXYZ9" SENTINEL][ref]'])(
+    'replays accepted reference destination at %s',
+    (use) => {
+      const output = sanitizePublishedText(
+        `before ${use}${use.startsWith('!') ? ' FIRSTPART HIDDENSECRETXYZ9" SENTINEL' : ''}\n\n[ref]: password="`,
+      );
+      expect(output).not.toContain('HIDDENSECRETXYZ9');
+      expect(output).toContain('SENTINEL');
+    },
+  );
+});
+
+describe('reference definition identity', () => {
+  it.each(['"', '&quot;', '{', '['])(
+    'uses the first normalized definition for opener %s',
+    (opener) => {
+      const closer = opener === '{' ? '}' : opener === '[' ? ']' : '"';
+      for (const before of [true, false]) {
+        const use = `before ![x][  ReF  ] FIRSTPART HIDDENSECRETXYZ9${closer} SENTINEL`;
+        const definition = `[ref]: password=${opener}\n[REF]: safe`;
+        const input = before ? `${definition}\n\n${use}` : `${use}\n\n${definition}`;
+        const output = sanitizePublishedText(input);
+        expect(output).not.toContain('HIDDENSECRETXYZ9');
+        expect(output).toContain('SENTINEL');
+      }
+    },
+  );
+  it('ignores a duplicate sensitive definition when the first definition is safe', () => {
+    const output = sanitizePublishedText(
+      '[ref]: safe\n[REF]: password="\n\nbefore ![x][ref] VISIBLE words SENTINEL',
+    );
+    expect(output).toContain('VISIBLE words SENTINEL');
+  });
+});

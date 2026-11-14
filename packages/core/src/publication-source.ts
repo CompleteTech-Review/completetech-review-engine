@@ -63,6 +63,7 @@ interface ParseContext {
   readonly bits: readonly PublicationSourceUnit[];
   readonly tokens: WeakMap<Token, readonly PublicationSourceUnit[]>;
   inline?: MappedText | undefined;
+  readonly referencePayloads: Map<string, readonly string[]>;
 }
 
 const empty = (length: number): PublicationSourceUnit[] =>
@@ -230,13 +231,20 @@ export function mappedPublicationParser(markdown: MarkdownIt): {
           const last = Math.min(state.src.length, state.eMarks[state.line - 1]! + 1);
           const range = sourceRange(context.bits.slice(lineRange(start).start, last));
           for (const token of state.tokens.slice(firstToken))
-            if (token.type === 'reference_definition')
+            if (token.type === 'reference_definition') {
+              const label = token.meta?.label as unknown;
+              if (typeof label === 'string' && !context.referencePayloads.has(label))
+                context.referencePayloads.set(
+                  label,
+                  fields.fields.filter((field) => field.end <= last).map((field) => field.text),
+                );
               references.set(token, {
                 payloads: fields.fields
                   .filter((field) => field.end <= last)
                   .map((field) => field.text),
                 sources: range ? [range] : [],
               });
+            }
         }
         const produced = state.tokens
           .slice(firstToken)
@@ -433,7 +441,9 @@ export function mappedPublicationParser(markdown: MarkdownIt): {
         )
           payloads.set(
             token,
-            fields.fields.filter((field) => field.end <= state.pos).map((field) => field.text),
+            typeof token.meta?.label === 'string'
+              ? (context.referencePayloads.get(token.meta.label) ?? [])
+              : fields.fields.filter((field) => field.end <= state.pos).map((field) => field.text),
           );
         if (!owned.has(token)) {
           if (token.type === 'image' || token.type === 'html_inline') {
@@ -559,7 +569,7 @@ export function mappedPublicationParser(markdown: MarkdownIt): {
   return {
     parse(text, bits) {
       const env = {};
-      const context: ParseContext = { bits, tokens: new WeakMap() };
+      const context: ParseContext = { bits, tokens: new WeakMap(), referencePayloads: new Map() };
       contexts.set(env, context);
       const tokens = markdown.parse(text, env);
       return {
