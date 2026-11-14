@@ -461,6 +461,21 @@ it.each(['class=""', 'class="diagnostic"', 'id="detail"'])(
 );
 
 describe('overlong credential key after another assignment', () => {
+  it.each([500, 501, 502])('protects neighboring plain assignments at boundary %s', (length) => {
+    const input = `password=one,${'A'.repeat(length)}secret = "TWOPARTSECRET" SENTINEL`;
+    const output = sanitizePublishedText(input, { maxLength: 65535 });
+    expect(output).not.toContain('TWOPARTSECRET');
+    expect(output).not.toContain('one');
+    expect(output).toContain('SENTINEL');
+  });
+  it.each(['=', ':'])('bounds plain overlong key work with delimiter %s', (delimiter) => {
+    const input = 'A'.repeat(190_000) + `password ${delimiter} "SECRETTARGET" SENTINEL`;
+    const start = process.cpuUsage();
+    const output = sanitizePublishedText(input, { maxLength: 65535 });
+    const elapsed = process.cpuUsage(start);
+    expect(output).not.toContain('SECRETTARGET');
+    expect(elapsed.user + elapsed.system).toBeLessThan(1_500_000);
+  });
   it.each([499, 500, 501, 502, 1000, 1100])(
     'protects neighboring values with %s prefix characters',
     (length) => {
@@ -538,6 +553,30 @@ describe('overlong credential keys in projected and owned fields', () => {
 
 describe('owned complete credential keys followed by an outside delimiter', () => {
   it.each([
+    (field: string) => `<!--${field}-->`,
+    (field: string) => `<i a='${field}' b="note">`,
+    (field: string) => `![${field}](x "note")`,
+    (field: string) => `\\href{${field}}{}`,
+    (field: string) => `[](${field})`,
+  ])('recognizes complete quoted keys only with an outside delimiter', (owner) => {
+    for (const quote of ['&quot;', '&#34;', '&#39;', '"'])
+      for (const length of [0, 501])
+        for (const delimiter of ['=', ':']) {
+          const key = `${quote}${'A'.repeat(length)}password${quote}`;
+          const output = sanitizePublishedText(
+            `${owner(key)} ${delimiter} "SECRETTARGET" SENTINEL`,
+            { maxLength: 65535 },
+          );
+          expect(output).not.toContain('SECRETTARGET');
+          expect(output).toContain('SENTINEL');
+          const control = sanitizePublishedText(`${owner(key)} ordinary evidence SENTINEL`, {
+            maxLength: 65535,
+          });
+          expect(control).toContain('ordinary evidence');
+          expect(control).toContain('SENTINEL');
+        }
+  });
+  it.each([
     (field: string) => `<!-- ${field} -->`,
     (field: string) => `<i a="${field}">`,
     (field: string) => `![${field}](x)`,
@@ -561,5 +600,19 @@ describe('owned complete credential keys followed by an outside delimiter', () =
     const result = sanitizePublishedText('<!--password--> ordinary evidence SENTINEL');
     expect(result).toContain('ordinary evidence');
     expect(result).toContain('SENTINEL');
+  });
+  it('retains quoted-key sensitivity when an adjacent installation token consumes the owner', () => {
+    for (const owner of [
+      (field: string) => `<!--${field}-->`,
+      (field: string) => `<i a='${field}'>`,
+      (field: string) => `![${field}](x)`,
+      (field: string) => `\\href{${field}}{}`,
+    ]) {
+      const result = sanitizePublishedText(
+        `ghs_${'A'.repeat(30)}${owner('&quot;password&quot;')} = "SECRETTARGET" SENTINEL`,
+      );
+      expect(result).not.toContain('SECRETTARGET');
+      expect(result).toContain('SENTINEL');
+    }
   });
 });

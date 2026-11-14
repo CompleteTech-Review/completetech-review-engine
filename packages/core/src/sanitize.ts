@@ -479,8 +479,7 @@ function removedPublication(
       // its assignment delimiter remains visible outside it. Only replay this
       // state when that delimiter really follows the owner.
       if (!pending && !blockBoundary) {
-        const lastWord = /[A-Za-z0-9_.-]+$/.exec(observed.trimEnd());
-        if (lastWord && CREDENTIAL_KEY_PRESENT.test(lastWord[0])) {
+        if (CREDENTIAL_KEY_PRESENT.test(observed)) {
           const withDelimiter = normalizeOverlongCredentialKeys(observed + '=');
           if (pendingGeneric(withDelimiter))
             seeds.push({
@@ -2355,6 +2354,28 @@ export function sanitizePublishedText(
   const rawOverlong = overlongCredentialKeys(text);
   if (simpleSyntax && simpleColon && rawOverlong.length === 0) {
     text = redactCredentials(text);
+  } else if (
+    simpleSyntax &&
+    rawOverlong.length > 0 &&
+    !/(?:mailto|xmpp|ftp|data|javascript):/i.test(text)
+  ) {
+    // No parser-owned syntax can change the plain text's meaning. Collect all
+    // sensitivity before editing, including the private overlong-key view,
+    // without running the source-map and ownership projection pipeline.
+    const { sensitive } = rawGenericSensitivity(text, rawOverlong);
+    const chunks: string[] = [];
+    let cursor = 0;
+    for (let index = 0; index < text.length;) {
+      if (!sensitive[index]) {
+        index++;
+        continue;
+      }
+      chunks.push(text.slice(cursor, index), REDACTED);
+      while (sensitive[index]) index++;
+      cursor = index;
+    }
+    chunks.push(text.slice(cursor));
+    text = redactCredentials(chunks.join(''));
   } else {
     // Preserve the anchor and syntax until the actual publication parser decides
     // ownership. Generic/Bearer redaction must not destroy a partial anchor first.

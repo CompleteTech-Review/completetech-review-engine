@@ -444,6 +444,30 @@ describe('overlong projected and owned keys on actual publication', () => {
 });
 
 describe('owned keys with an outside delimiter on publication', () => {
+  it('protects the quoted key next to an installation token in an inline finding', async () => {
+    const result = await publish(
+      `ghs_${'A'.repeat(30)}<!--&quot;password&quot;--> = "SECRETTARGET" SENTINEL`,
+    );
+    expect(result).not.toContain('SECRETTARGET');
+    expect(result).toContain('SENTINEL');
+  });
+  it.each([
+    (field: string) => `<!--${field}-->`,
+    (field: string) => `<i a='${field}' b="note">`,
+    (field: string) => `![${field}](x "note")`,
+    (field: string) => `\\href{${field}}{}`,
+  ])('protects quoted owned keys in an actual finding', async (owner) => {
+    for (const quote of ['&quot;', '&#39;', '"'])
+      for (const length of [0, 501])
+        for (const delimiter of ['=', ':']) {
+          const key = `${quote}${'A'.repeat(length)}password${quote}`;
+          const result = await publish(`${owner(key)} ${delimiter} "SECRETTARGET" SENTINEL`);
+          expect(result).not.toContain('SECRETTARGET');
+          expect(result).toContain('SENTINEL');
+          const control = await publish(`${owner(key)} ordinary evidence SENTINEL`);
+          expect(control).toContain('ordinary evidence');
+        }
+  });
   it.each([
     (field: string) => `<!-- ${field} -->`,
     (field: string) => `<i a="${field}">`,
