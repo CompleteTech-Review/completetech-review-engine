@@ -1,3 +1,4 @@
+import { createBaseConfigClientInternal } from './base-config.js';
 import { listInternal, type App, type Delivery } from './client.js';
 import { createSnapshotClientInternal } from './snapshot.js';
 import type { InstallationBinding } from './installation-client.js';
@@ -29,4 +30,10 @@ export function listDeliveries(app: App, signal?: AbortSignal): Promise<Delivery
 /** Privileged caller supplies a trusted binding; this function does not authorize tenant claims. */
 export function createSnapshotClient(binding: InstallationBinding) {
   return createSnapshotClientInternal(binding, process.env, fetch);
+}
+
+export type { BaseConfigClient, BaseConfigRequest, BaseConfigSource } from './base-config.js';
+/** Privileged caller supplies a trusted installation binding and pinned base identity. */
+export function createBaseConfigClient(binding: InstallationBinding) {
+  return createBaseConfigClientInternal(binding, process.env, fetch);
 }
