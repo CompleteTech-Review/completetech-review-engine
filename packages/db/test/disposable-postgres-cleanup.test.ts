@@ -27,7 +27,11 @@ describe('disposable PostgreSQL cleanup errors', () => {
   it('keeps arbitrary failure details out of a bounded aggregate message', () => {
     const marker = 'synthetic-sensitive-marker';
     const sensitiveError = new Error(marker + 'x'.repeat(100_000));
-    const otherFailure = { toString: () => { throw new Error('must not stringify'); } };
+    const otherFailure = {
+      toString: () => {
+        throw new Error('must not stringify');
+      },
+    };
 
     let result: unknown;
     try {
