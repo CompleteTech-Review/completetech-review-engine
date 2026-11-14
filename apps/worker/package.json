@@ -26,7 +26,9 @@
     "@temporalio/worker": "^1.25.0",
     "@temporalio/workflow": "^1.25.0",
     "@ctr/db": "workspace:*",
-    "@ctr/review": "workspace:*"
+    "@ctr/review": "workspace:*",
+    "@ctr/queue": "workspace:*",
+    "@temporalio/client": "1.25.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
