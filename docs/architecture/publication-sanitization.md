@@ -26,10 +26,10 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   Matching uses the canonical publication text emitted by the existing bounded
   Markdown parser and cleanup steps. Generated removal markers and actual formatting
   delimiters carry provenance; literal code remains credential-visible text without
-  acquiring HTML, image or link ownership. Four immutable matching views combine
-  decoded escapes/entities with retaining or omitting generated markers and retaining
-  or omitting visible emphasis/code delimiters in prose, including unmatched
-  delimiters. Literal code punctuation is not omitted by this representation view.
+  acquiring HTML, image or link ownership. Six immutable matching views combine decoded escapes/entities with retaining or
+  omitting hidden syntax, generated removal markers, and visible emphasis/code
+  delimiters in prose, including unmatched delimiters. Generated markers can be
+  omitted while parser-owned formatting underscores remain available for matching. Literal code punctuation is not omitted by this representation view.
   Entity and backslash spellings of a recognized credential are still conservatively
   decoded for matching inside inline, fenced and indented code; this can hide a
   credential-like code example. This recognition never grants decoded punctuation

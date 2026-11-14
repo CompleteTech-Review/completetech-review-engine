@@ -241,3 +241,37 @@ describe('partially hidden quoted credentials on publication', () => {
         }
   });
 });
+
+describe('formatting and escaped payloads on publication', () => {
+  it('protects installation credentials across an emphasized link label', async () => {
+    const result = await publish(
+      'before ghs[_123_](x)AbCdEf0123456789AbCdEf.PAYLOADsecretXYZ987.SIGNATUREsecretXYZ987 SENTINEL',
+    );
+    expect(result).not.toContain('secretXYZ987');
+    expect(result).toContain('before');
+    expect(result).toContain('SENTINEL');
+  });
+  it.each(['&bsol;', '&#92;', '&#x5c;'])('protects escaped quote state for %s', async (escape) => {
+    for (const prefix of ['', 'ghs_' + 'a'.repeat(24)]) {
+      const result = await publish(
+        `before ${prefix}\\href{password="first ${escape}"inner }{} SECRETTARGET" SENTINEL`,
+      );
+      expect(result).not.toContain('SECRETTARGET');
+      expect(result).toContain('SENTINEL');
+    }
+  });
+  it.each(['<!--password=-->', '<!--Bearer -->', '![password=](x)', '<i title="password=">'])(
+    'protects a scalar after attributed formatting for %s',
+    async (owner) => {
+      for (const attr of ['class=""', 'class="diagnostic"'])
+        for (const gap of [' ', '\t', '\n']) {
+          const result = await publish(
+            `before ${owner}<span ${attr}>${gap}HIDDENSECRETXYZ9</span> SENTINEL`,
+          );
+          expect(result).not.toContain('HIDDENSECRETXYZ9');
+          expect(result).toContain('before');
+          expect(result).toContain('SENTINEL');
+        }
+    },
+  );
+});

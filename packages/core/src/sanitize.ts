@@ -347,6 +347,16 @@ function publicationText(text: string, hidden = false, literal = false): Publica
   };
 }
 
+// Only actual parser-owned container tags can be formatting gaps. Void and
+// self-closing tags do not enclose a following value.
+function isHtmlContainerTag(text: string): boolean {
+  const match = /^<\/?([A-Za-z][\w:-]*)(?=\s|>|\/)/.exec(text);
+  if (!match || /\/\s*>$/.test(text)) return false;
+  return !/^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i.test(
+    match[1]!,
+  );
+}
+
 /** Only actual owned content contributes recognition evidence; never publish it. */
 function removedPublication(
   marker: string,
@@ -403,7 +413,7 @@ function removedPublication(
   }
   for (const payload of payloads ??
     (marker.includes('html removed') ? htmlPayloads(text) : [text])) {
-    const prefix = installationView(publicationText(payload), false).text;
+    const prefix = installationView(publicationText(payload), false, false, false, true).text;
     if (!blockBoundary) {
       let longest = '';
       for (const match of prefix.matchAll(/[A-Za-z0-9._-]+/g))
@@ -440,8 +450,7 @@ function removedPublication(
         headers,
         blockBoundary,
         wholeValue: payloads?.length === 0,
-        formattingGap:
-          marker.includes('html removed') && /^<\/?[A-Za-z][\w:-]*\s*\/?\s*>$/.test(text),
+        formattingGap: marker.includes('html removed') && isHtmlContainerTag(text),
       },
     ],
     rawContext: explicitContext ?? (typeof owned === 'string' ? undefined : owned.rawContext),
@@ -646,6 +655,8 @@ function installationView(
   omitHidden: boolean,
   omitRepresentation = false,
   preserveGenericSyntax = false,
+  preserveEscapedQuote = false,
+  omitGeneratedOwners = false,
 ): {
   readonly text: string;
   readonly starts: readonly number[];
@@ -653,7 +664,13 @@ function installationView(
 } {
   const visible: string[] = [];
   const original: number[] = [];
+  let ownerIndex = 0;
   for (let index = 0; index < input.text.length; index++) {
+    if (omitGeneratedOwners) {
+      while (input.removed[ownerIndex] && input.removed[ownerIndex]!.end <= index) ownerIndex++;
+      const owner = input.removed[ownerIndex];
+      if (owner && owner.start <= index && input.hidden[index]) continue;
+    }
     // A conservative representation view also detects visibly spelled-out
     // emphasis/code delimiters; it never assigns ownership to HTML or links.
     if (omitRepresentation && !input.literal[index] && /[*`~]/.test(input.text[index]!)) continue;
@@ -690,7 +707,10 @@ function installationView(
   )) {
     for (; cursor < match.index; cursor++) append(cursor, cursor + 1, text[cursor]!);
     const decoded = markdown.utils.unescapeAll(match[0]);
-    if (preserveGenericSyntax && /["'\\{}[\]]/.test(decoded)) {
+    if (
+      (preserveGenericSyntax && /["'\\{}[\]]/.test(decoded)) ||
+      (preserveEscapedQuote && match[0].startsWith('\\') && /["'\\]/.test(decoded))
+    ) {
       for (let index = match.index; index < match.index + match[0].length; index++)
         append(index, index + 1, text[index]!);
     } else append(match.index, match.index + match[0].length, decoded);
@@ -809,13 +829,22 @@ function redactInstallationTokens(
   compactedAtoms: readonly string[],
 ): PublicationText {
   const spans: RedactionSpan[] = [];
-  for (const [omitHidden, omitRepresentation] of [
-    [false, false],
-    [true, false],
-    [false, true],
-    [true, true],
+  for (const [omitHidden, omitRepresentation, omitGeneratedOwners] of [
+    [false, false, false],
+    [true, false, false],
+    [false, true, false],
+    [true, true, false],
+    [false, false, true],
+    [false, true, true],
   ] as const) {
-    const view = installationView(input, omitHidden, omitRepresentation);
+    const view = installationView(
+      input,
+      omitHidden,
+      omitRepresentation,
+      false,
+      false,
+      omitGeneratedOwners,
+    );
     const owners = new Set(input.removed.map((owner) => owner.id));
     const runEnds = new Uint32Array(view.text.length + 1);
     for (let index = view.text.length - 1; index >= 0; index--)

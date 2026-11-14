@@ -273,3 +273,37 @@ describe('partially hidden quoted credentials', () => {
           }
   });
 });
+
+describe('formatting and escaped payload recognition', () => {
+  it('retains token underscores in formatted link labels', () => {
+    const output = sanitizePublishedText(
+      'before ghs[_123_](x)AbCdEf0123456789AbCdEf.PAYLOADsecretXYZ987.SIGNATUREsecretXYZ987 SENTINEL',
+    );
+    expect(output).not.toContain('secretXYZ987');
+    expect(output).toContain('before');
+    expect(output).toContain('SENTINEL');
+  });
+  it.each(['&bsol;', '&#92;', '&#x5c;'])('protects escaped quote state with %s', (escape) => {
+    for (const prefix of ['', 'ghs_' + 'a'.repeat(24)]) {
+      const output = sanitizePublishedText(
+        `before ${prefix}\\href{password="first ${escape}"inner }{} SECRETTARGET" SENTINEL`,
+      );
+      expect(output).not.toContain('SECRETTARGET');
+      expect(output).toContain('SENTINEL');
+    }
+  });
+  it.each(['<!--password=-->', '<!--Bearer -->', '![password=](x)', '<i title="password=">'])(
+    'protects scalars after attributed formatting for %s',
+    (owner) => {
+      for (const attr of ['class=""', 'class="diagnostic"'])
+        for (const gap of [' ', '\t', '\n']) {
+          const output = sanitizePublishedText(
+            `before ${owner}<span ${attr}>${gap}HIDDENSECRETXYZ9</span> SENTINEL`,
+          );
+          expect(output).not.toContain('HIDDENSECRETXYZ9');
+          expect(output).toContain('before');
+          expect(output).toContain('SENTINEL');
+        }
+    },
+  );
+});
