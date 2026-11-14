@@ -256,6 +256,17 @@ async function stopChild(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM'
   }
 }
 async function proxyService(upstream: string, behavior: 'drop-once' | 'delay-first-eight') {
+  const destination = new URL(upstream);
+  if (
+    destination.protocol !== 'http:' ||
+    !['127.0.0.1', '[::1]', 'localhost'].includes(destination.hostname) ||
+    destination.username ||
+    destination.password ||
+    destination.search ||
+    destination.hash ||
+    destination.pathname !== '/'
+  )
+    throw new Error('Owned queue proxy requires a loopback root endpoint');
   let first = true;
   let reached!: () => void;
   const sent = new Promise<void>((resolve) => {
@@ -265,9 +276,16 @@ async function proxyService(upstream: string, behavior: 'drop-once' | 'delay-fir
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const stats = { successfulSends: 0, delayedResponses: 0, delayedResponseRecipientClosed: 0 };
   const server = createServer((request, response) => {
+    // SQS JSON RPC uses POST /. Never resolve a client target against the upstream:
+    // absolute-form or network-path targets must not select a different authority.
+    if (request.method !== 'POST' || request.url !== '/') {
+      response.writeHead(400, { Connection: 'close' });
+      response.end();
+      return;
+    }
     const forwarded = httpRequest(
-      new URL(request.url ?? '/', upstream),
-      { method: request.method, headers: { ...request.headers, host: new URL(upstream).host } },
+      destination,
+      { method: 'POST', headers: { ...request.headers, host: destination.host } },
       (reply) => {
         const chunks: Buffer[] = [];
         let bytes = 0;
@@ -336,6 +354,42 @@ async function proxyService(upstream: string, behavior: 'drop-once' | 'delay-fir
     },
   };
 }
+
+describe('owned queue fault proxy boundary', () => {
+  it('rejects client-selected targets while forwarding root JSON RPC to the fixed owned upstream', async () => {
+    let upstreamRequests = 0;
+    const upstream = createServer((request, response) => {
+      upstreamRequests++;
+      request.resume();
+      response.end('{}');
+    });
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+    const proxy = await proxyService(origin, 'delay-first-eight');
+    const send = (path: string) =>
+      new Promise<number>((resolve, reject) => {
+        const request = httpRequest(proxy.endpoint, { method: 'POST', path }, (reply) => {
+          reply.resume();
+          reply.once('end', () => resolve(reply.statusCode ?? 0));
+        });
+        request.once('error', reject);
+        request.end('{}');
+      });
+    try {
+      expect(await send(`${origin}/other-authority`)).toBe(400);
+      expect(await send(`//127.0.0.1:${(upstream.address() as AddressInfo).port}/other`)).toBe(400);
+      expect(await send('/other-path')).toBe(400);
+      expect(upstreamRequests).toBe(0);
+      expect(await send('/')).toBe(200);
+      expect(upstreamRequests).toBe(1);
+    } finally {
+      await proxy.close();
+      await new Promise<void>((resolve, reject) =>
+        upstream.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  });
+});
 
 describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported local SQS', () => {
   let database: Database;

@@ -114,7 +114,12 @@
     {
       "version": "0023",
       "name": "0023_durable_webhook_ingress.sql",
-      "checksum": "1dae8a31632ed045ef5b84839a8fe931f6f403cea4baf3ba061d2ac49a54ba9c"
+      "checksum": "d4a28466b001c75d51ffc9a16792e05e46a72b6f7388bdc70f15056085072dea"
+    },
+    {
+      "version": "0024",
+      "name": "0024_review_execution_evidence.sql",
+      "checksum": "4db76c05a42a37dc095dae57f140917ade4738ae60ac666377b00a40d8248c92"
     }
   ],
   "catalog": [
@@ -277,6 +282,11 @@
       "kind": "array_type",
       "name": "_review_checks",
       "definition": ["review_checks", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_review_execution_evidence",
+      "definition": ["review_execution_evidence", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -2131,6 +2141,52 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "delivery_reconciliations.reconciliation_creation_status",
+      "definition": [
+        9,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "delivery_reconciliations.reconciliation_keyless",
+      "definition": [
+        10,
+        "boolean",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -8121,6 +8177,282 @@
     },
     {
       "kind": "column",
+      "name": "review_execution_evidence.configuration",
+      "definition": [
+        8,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.configuration_digest",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.created_at",
+      "definition": [
+        12,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.decision",
+      "definition": [
+        11,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.evidence_digest",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.execution_status",
+      "definition": [
+        10,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.head_sha",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.input_digest",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.input_document",
+      "definition": [
+        7,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.outcome",
+      "definition": [
+        9,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.review_run_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "review_run_agents.agent_manifest_id",
       "definition": [
         4,
@@ -10950,6 +11282,29 @@
     },
     {
       "kind": "column",
+      "name": "webhook_deliveries.delivery_guid",
+      "definition": [
+        14,
+        "uuid",
+        false,
+        "\nCASE\n    WHEN (delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text) THEN (delivery_id)::uuid\n    ELSE NULL::uuid\nEND",
+        "",
+        "s",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "webhook_deliveries.delivery_id",
       "definition": [
         4,
@@ -10998,7 +11353,7 @@
       "kind": "column",
       "name": "webhook_deliveries.github_app_id",
       "definition": [
-        15,
+        16,
         "bigint",
         false,
         null,
@@ -11044,7 +11399,7 @@
       "kind": "column",
       "name": "webhook_deliveries.installation_id",
       "definition": [
-        14,
+        15,
         "uuid",
         false,
         null,
@@ -11067,7 +11422,7 @@
       "kind": "column",
       "name": "webhook_deliveries.key_generation",
       "definition": [
-        19,
+        20,
         "text",
         false,
         null,
@@ -11159,7 +11514,7 @@
       "kind": "column",
       "name": "webhook_deliveries.raw_body",
       "definition": [
-        16,
+        17,
         "bytea",
         false,
         null,
@@ -11182,7 +11537,7 @@
       "kind": "column",
       "name": "webhook_deliveries.raw_sha256",
       "definition": [
-        17,
+        18,
         "text",
         false,
         null,
@@ -11228,7 +11583,7 @@
       "kind": "column",
       "name": "webhook_deliveries.retained_headers",
       "definition": [
-        18,
+        19,
         "jsonb",
         false,
         null,
@@ -12486,6 +12841,11 @@
     {
       "kind": "composite_type",
       "name": "review_checks",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "review_execution_evidence",
       "definition": ["ctr", null, null]
     },
     {
@@ -15116,6 +15476,157 @@
     },
     {
       "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check",
+      "definition": [
+        "CHECK (execution_status = 'completed'::text OR decision = 'incomplete'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check1",
+      "definition": [
+        "CHECK ((outcome ->> 'status'::text) IS NOT NULL AND (outcome ->> 'status'::text) = execution_status)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check2",
+      "definition": [
+        "CHECK ((outcome ->> 'decision'::text) IS NOT NULL AND (outcome ->> 'decision'::text) = decision)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_configuration_check",
+      "definition": [
+        "CHECK (jsonb_typeof(configuration) = 'object'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_configuration_digest_check",
+      "definition": [
+        "CHECK (configuration_digest ~ '^[0-9a-f]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_decision_check",
+      "definition": [
+        "CHECK (decision = ANY (ARRAY['blocking'::text, 'non_blocking'::text, 'incomplete'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_evidence_digest_check",
+      "definition": ["CHECK (evidence_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_execution_status_check",
+      "definition": [
+        "CHECK (execution_status = ANY (ARRAY['completed'::text, 'failed'::text, 'cancelled'::text, 'timed_out'::text, 'incomplete'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_digest_check",
+      "definition": ["CHECK (input_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_document_check",
+      "definition": [
+        "CHECK (jsonb_typeof(input_document) = 'object'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_document_check1",
+      "definition": [
+        "CHECK (octet_length(input_document::text) <= 20971520)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_outcome_check",
+      "definition": ["CHECK (jsonb_typeof(outcome) = 'object'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_outcome_check1",
+      "definition": ["CHECK (octet_length(outcome::text) <= 16777216)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, review_run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, head_sha, tenant_id) REFERENCES review_runs(id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "review_run_agents.review_run_agents_agent_manifest_id_fkey",
       "definition": [
         "FOREIGN KEY (agent_manifest_id) REFERENCES agent_manifests(id) ON DELETE RESTRICT",
@@ -16415,7 +16926,7 @@
       "kind": "function",
       "name": "assign_app_reconciliation_key()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.assign_app_reconciliation_key()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.idempotency_key IS NULL THEN NEW.idempotency_key :=\n    'db:reconciliation:v2:' || NEW.tenant_id::text || ':' || NEW.app_slug || ':' || NEW.delivery_id || ':' || NEW.status;\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.assign_app_reconciliation_key()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  existing record;\n  old_key text;\n  keyless boolean := NEW.idempotency_key IS NULL;\n  selected_old boolean := false;\n  candidate_base text;\n  attempt integer;\nBEGIN\n  NEW.reconciliation_creation_status := NEW.status;\n  NEW.reconciliation_keyless := keyless;\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status)::text, 0));\n  IF keyless THEN\n    -- A recorded choice always wins over an explicit old-format key inserted later.\n    EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND reconciliation_creation_status=$4 AND reconciliation_keyless', TG_TABLE_SCHEMA)\n      INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status;\n    IF NEW.idempotency_key IS NULL THEN\n      old_key := 'db:reconciliation:' || NEW.tenant_id::text || ':' || NEW.delivery_id || ':' || NEW.status;\n      -- This is the predecessor's exact-key convention, not a provenance claim.\n      EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND idempotency_key=$4 AND (reconciliation_creation_status IS NULL OR reconciliation_creation_status=$5)', TG_TABLE_SCHEMA)\n        INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, old_key, NEW.status;\n      selected_old := NEW.idempotency_key IS NOT NULL;\n    END IF;\n    IF NEW.idempotency_key IS NULL THEN\n      candidate_base := 'db:reconciliation:v3:' ||\n        pg_catalog.jsonb_build_array(NEW.tenant_id::text, NEW.app_slug, NEW.delivery_id, NEW.status)::text;\n      -- Explicit keys occupy the same unrestricted namespace. Lock each candidate\n      -- before inspecting it so an explicit insert cannot race allocation.\n      FOR attempt IN 0..15 LOOP\n        NEW.idempotency_key := candidate_base || CASE WHEN attempt = 0 THEN '' ELSE ':' || attempt::text END;\n        PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n          pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));\n        EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)\n          INTO old_key USING NEW.tenant_id, NEW.idempotency_key;\n        EXIT WHEN old_key IS NULL;\n        NEW.idempotency_key := NULL;\n      END LOOP;\n      IF NEW.idempotency_key IS NULL THEN\n        RAISE EXCEPTION 'reconciliation key allocation exhausted after 16 candidates' USING ERRCODE='23505';\n      END IF;\n    END IF;\n  END IF;\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));\n  EXECUTE pg_catalog.format('SELECT app_slug, delivery_id, reconciliation_creation_status, reconciliation_keyless FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)\n    INTO existing USING NEW.tenant_id, NEW.idempotency_key;\n  IF existing.app_slug IS NOT NULL AND (ROW(existing.app_slug, existing.delivery_id)\n      IS DISTINCT FROM ROW(NEW.app_slug, NEW.delivery_id)\n      OR (existing.reconciliation_creation_status IS NOT NULL AND existing.reconciliation_creation_status IS DISTINCT FROM NEW.status)\n      OR (keyless AND NOT selected_old AND existing.reconciliation_keyless IS DISTINCT FROM true)\n      OR (NOT keyless AND existing.reconciliation_keyless IS TRUE)) THEN\n    RAISE EXCEPTION 'reconciliation idempotency key belongs to another identity' USING ERRCODE='23505';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -16476,6 +16987,16 @@
       "name": "freeze_suppression()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.freeze_suppression()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.id IS DISTINCT FROM OLD.id\n     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id\n     OR NEW.repository_id IS DISTINCT FROM OLD.repository_id\n     OR NEW.finding_id IS DISTINCT FROM OLD.finding_id\n     OR NEW.fingerprint IS DISTINCT FROM OLD.fingerprint\n     OR NEW.rule_key IS DISTINCT FROM OLD.rule_key\n     OR NEW.scope IS DISTINCT FROM OLD.scope\n     OR NEW.reason IS DISTINCT FROM OLD.reason\n     OR NEW.created_by IS DISTINCT FROM OLD.created_by\n     OR NEW.audit_event_id IS DISTINCT FROM OLD.audit_event_id\n     OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key\n     OR NEW.expires_at IS DISTINCT FROM OLD.expires_at\n     OR NEW.details IS DISTINCT FROM OLD.details\n     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN\n    RAISE EXCEPTION 'suppression % is immutable', OLD.id;\n  END IF;\n  IF OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at THEN\n    RAISE EXCEPTION 'suppression % is already revoked', OLD.id;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "preserve_reconciliation_identity()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_reconciliation_identity()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF ROW(NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.reconciliation_creation_status, NEW.reconciliation_keyless)\n     IS DISTINCT FROM ROW(OLD.tenant_id, OLD.app_slug, OLD.delivery_id, OLD.reconciliation_creation_status, OLD.reconciliation_keyless) THEN\n    RAISE EXCEPTION 'reconciliation identity is immutable';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -16626,6 +17147,16 @@
       "name": "prevent_resolution_event_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_resolution_event_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'resolution_events are append-only';\n  RETURN NULL;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_review_execution_evidence_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_execution_evidence_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review execution evidence is immutable' USING ERRCODE = '23514';\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -16845,7 +17376,7 @@
       "kind": "function",
       "name": "webhook_installation_identity_guard()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_installation_identity_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE changed boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN changed := OLD.app_namespace IS NOT NULL;\n  ELSIF TG_OP = 'INSERT' THEN changed := NEW.app_namespace IS NOT NULL;\n  ELSE changed := ROW(NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.id, NEW.suspended_at)\n    IS DISTINCT FROM ROW(OLD.app_namespace, OLD.github_app_id, OLD.github_installation_id, OLD.tenant_id, OLD.id, OLD.suspended_at); END IF;\n  IF changed AND NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n    WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n  ) THEN RAISE EXCEPTION 'installation routing identity requires operator provisioning' USING ERRCODE = '42501'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_installation_identity_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE changed boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN changed := OLD.app_namespace IS NOT NULL;\n  ELSIF TG_OP = 'INSERT' THEN changed := NEW.app_namespace IS NOT NULL;\n  ELSE changed := ROW(NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.organization_id, NEW.id, NEW.suspended_at)\n    IS DISTINCT FROM ROW(OLD.app_namespace, OLD.github_app_id, OLD.github_installation_id, OLD.tenant_id, OLD.organization_id, OLD.id, OLD.suspended_at); END IF;\n  IF changed AND NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n    WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n  ) THEN RAISE EXCEPTION 'installation routing identity requires operator provisioning' USING ERRCODE = '42501'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -17331,6 +17862,21 @@
       "name": "delivery_reconciliations_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX delivery_reconciliations_id_tenant_id_key ON <fixture_schema>.delivery_reconciliations USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "delivery_reconciliations_keyless_identity_idx",
+      "definition": [
+        "CREATE UNIQUE INDEX delivery_reconciliations_keyless_identity_idx ON <fixture_schema>.delivery_reconciliations USING btree (tenant_id, app_slug, delivery_id, reconciliation_creation_status) WHERE reconciliation_keyless",
         true,
         true,
         true,
@@ -19188,6 +19734,21 @@
     },
     {
       "kind": "index",
+      "name": "review_execution_evidence_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX review_execution_evidence_pkey ON <fixture_schema>.review_execution_evidence USING btree (tenant_id, review_run_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "review_run_agents_agent_manifest_idx",
       "definition": [
         "CREATE INDEX review_run_agents_agent_manifest_idx ON <fixture_schema>.review_run_agents USING btree (agent_manifest_id)",
@@ -19985,7 +20546,7 @@
       "kind": "index",
       "name": "webhook_deliveries_app_guid_key",
       "definition": [
-        "CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON <fixture_schema>.webhook_deliveries USING btree (app_slug, lower(delivery_id)) WHERE (delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text)",
+        "CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON <fixture_schema>.webhook_deliveries USING btree (app_slug, delivery_guid)",
         true,
         true,
         true,
@@ -21820,6 +22381,98 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.2",
+      "definition": [
+        "app_slug",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.3",
+      "definition": [
+        "delivery_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.4",
+      "definition": [
+        "reconciliation_creation_status",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -28041,6 +28694,52 @@
     },
     {
       "kind": "index_column",
+      "name": "review_execution_evidence_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_execution_evidence_pkey.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "review_run_agents_agent_manifest_idx.1",
       "definition": [
         "agent_manifest_id",
@@ -30527,16 +31226,16 @@
       "kind": "index_column",
       "name": "webhook_deliveries_app_guid_key.2",
       "definition": [
-        "lower",
-        "text",
+        "delivery_guid",
+        "uuid",
         false,
         "",
         "",
-        "\"default\"",
+        null,
         null,
         0,
         -1,
-        "x",
+        "p",
         "",
         null,
         true,
@@ -32744,6 +33443,26 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "review_run_agents.finding_votes_review_run_agent_id_review_run_id_agent_mani_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -32880,6 +33599,16 @@
     {
       "kind": "internal_trigger",
       "name": "review_runs.review_checks_review_run_id_head_sha_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -33350,6 +34079,16 @@
     {
       "kind": "internal_trigger",
       "name": "tenants.review_checks_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.review_execution_evidence_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.review_execution_evidence_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -34514,6 +35253,30 @@
     },
     {
       "kind": "policy",
+      "name": "review_execution_evidence.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_execution_evidence.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "review_run_agents.ctr_tenant_access",
       "definition": [
         "*",
@@ -35514,6 +36277,26 @@
     },
     {
       "kind": "relation",
+      "name": "review_execution_evidence",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "review_run_agents",
       "definition": [
         "r",
@@ -35987,6 +36770,15 @@
     },
     {
       "kind": "trigger",
+      "name": "delivery_reconciliations.delivery_reconciliations_identity_immutable",
+      "definition": [
+        "CREATE TRIGGER delivery_reconciliations_identity_immutable BEFORE UPDATE ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION preserve_reconciliation_identity()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "delivery_reconciliations.delivery_reconciliations_key_immutable",
       "definition": [
         "CREATE TRIGGER delivery_reconciliations_key_immutable BEFORE UPDATE ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION prevent_idempotency_key_change()",
@@ -36215,6 +37007,15 @@
       "name": "resolution_events.resolution_events_prevent_truncate",
       "definition": [
         "CREATE TRIGGER resolution_events_prevent_truncate BEFORE TRUNCATE ON resolution_events FOR EACH STATEMENT EXECUTE FUNCTION prevent_resolution_event_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_execution_evidence.review_execution_evidence_immutable",
+      "definition": [
+        "CREATE TRIGGER review_execution_evidence_immutable BEFORE DELETE OR UPDATE ON review_execution_evidence FOR EACH ROW EXECUTE FUNCTION prevent_review_execution_evidence_mutation()",
         "O",
         null
       ]

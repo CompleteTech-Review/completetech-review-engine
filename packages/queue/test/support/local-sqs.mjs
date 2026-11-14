@@ -120,6 +120,7 @@ export async function createOwnedLocalQueue(endpoint) {
       throw new AggregateError(
         [error, new Error('Owned queue cleanup unavailable')],
         'Owned queue fixture setup failed',
+        { cause: error },
       );
     throw error;
   }

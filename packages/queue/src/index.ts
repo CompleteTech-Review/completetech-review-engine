@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   ChangeMessageVisibilityCommand,
   DeleteMessageCommand,
@@ -281,4 +282,3 @@ export function createLocalQueue(options: QueueOptions & { endpoint: string }): 
     throw new Error('Invalid local queue configuration');
   }
 }
-import { createHash } from 'node:crypto';
