@@ -1,6 +1,7 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Pool, type PoolConfig } from 'pg';
+import { drainFixturePools, PoolDrain } from './pool-drain.js';
 
 type Startup =
   | {
@@ -22,6 +23,7 @@ export interface DisposablePostgres {
   watchdogPid: number;
   serverPid: number;
   supervisorExited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
+  registerPool(pool: Pool): void;
   close(): Promise<void>;
 }
 
@@ -60,18 +62,9 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   const admin = new Pool({ ...startup.admin, connectionTimeoutMillis: 1000 });
   const worker = new Pool(startup.worker);
   const operations = new Pool(startup.worker);
-  let closing = false;
-  let connectionFailed = false;
-  for (const pool of [admin, worker, operations]) {
-    pool.on('error', () => {
-      if (!closing) connectionFailed = true;
-    });
-    pool.on('connect', (client) => {
-      client.on('error', () => {
-        if (!closing) connectionFailed = true;
-      });
-    });
-  }
+  const drain = new PoolDrain();
+  const pools = [worker, operations];
+  for (const pool of [admin, ...pools]) drain.track(pool);
   return {
     admin,
     worker,
@@ -81,35 +74,42 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     watchdogPid: startup.watchdogPid,
     serverPid: startup.serverPid,
     supervisorExited,
+    registerPool: (pool) => {
+      pools.push(pool);
+      drain.track(pool);
+    },
     close: async () => {
-      closing = true;
-      const drained = Promise.allSettled([admin.end(), worker.end(), operations.end()]);
-      if (child.exitCode !== null || child.signalCode !== null || !child.connected)
-        throw new Error('disposable PostgreSQL supervisor exited early');
-      const exited = new Promise<void>((resolve, reject) => {
-        child.once('exit', (code) => {
-          if (code === 0) resolve();
-          else
-            reject(new Error(`disposable PostgreSQL supervisor exited (${code}): ${diagnostic}`));
+      const failures: unknown[] = [];
+      try {
+        await drainFixturePools(drain, pools, admin);
+      } catch (error) {
+        failures.push(error);
+      }
+      try {
+        drain.assertHealthy();
+      } catch (error) {
+        failures.push(error);
+      }
+      if (child.exitCode !== null || child.signalCode !== null || !child.connected) {
+        failures.push(new Error('disposable PostgreSQL supervisor exited early'));
+      } else {
+        const exited = new Promise<void>((resolve, reject) => {
+          child.once('exit', (code) => {
+            if (code === 0) resolve();
+            else
+              reject(new Error(`disposable PostgreSQL supervisor exited (${code}): ${diagnostic}`));
+          });
         });
-      });
-      child.disconnect();
-      await exited;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const pools = await Promise.race([
-        drained,
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error('fixture connections were not released')),
-            1000,
-          );
-        }),
-      ]).finally(() => {
-        if (timer) clearTimeout(timer);
-      });
-      const failedPool = pools.find((result) => result.status === 'rejected');
-      if (failedPool?.status === 'rejected') throw failedPool.reason;
-      if (connectionFailed) throw new Error('disposable PostgreSQL connection failed');
+        child.disconnect();
+        try {
+          await exited;
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      if (failures.length === 1) throw failures[0];
+      if (failures.length > 1)
+        throw new AggregateError(failures, 'disposable PostgreSQL cleanup failed');
     },
   };
 }

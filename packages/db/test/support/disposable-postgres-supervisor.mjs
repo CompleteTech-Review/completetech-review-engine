@@ -112,6 +112,11 @@ try {
   await pool.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
   await pool.query('CREATE EXTENSION btree_gist WITH SCHEMA public');
   await pool.query(`CREATE SCHEMA "${schema}" AUTHORIZATION ctr`);
+  // The controller waits for all non-admin sessions before disconnecting us.
+  // Release the setup session before announcing readiness to avoid a teardown
+  // dependency cycle between that wait and shutdown().
+  await pool.end();
+  pool = undefined;
   if (!process.connected || stopRequested) throw new Error('fixture controller disconnected');
   process.send({
     admin,

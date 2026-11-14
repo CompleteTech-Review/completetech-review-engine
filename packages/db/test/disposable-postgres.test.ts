@@ -148,6 +148,18 @@ describe.skipIf(!fixtureTestsEnabled)('disposable migration isolation', () => {
     }
   });
 
+  it('releases the supervisor setup session before the fixture is ready', async () => {
+    const cluster = await startDisposablePostgres();
+    try {
+      const result = await cluster.admin.query<{ remaining: string }>(
+        "SELECT count(*)::text AS remaining FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()",
+      );
+      expect(result.rows[0]?.remaining).toBe('0');
+    } finally {
+      await cluster.close();
+    }
+  });
+
   it('stops its cluster even when a fixture client fails to release a connection', async () => {
     const cluster = await startDisposablePostgres();
     const root = dirname(String(cluster.worker.options.host));

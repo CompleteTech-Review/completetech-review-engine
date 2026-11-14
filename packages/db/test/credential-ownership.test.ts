@@ -80,11 +80,13 @@ describe.skipIf(!enabled)('checked credentials reject retained ownership', () =>
       });
     tenantRaw = raw('tenant');
     security = raw('security');
+    fixture.registerPool(tenantRaw);
+    fixture.registerPool(security);
   }, 30_000);
 
   afterAll(async () => {
     try {
-      await Promise.all([tenant?.close(), tenantRaw?.end(), security?.end()]);
+      await tenant?.close();
     } finally {
       await fixture?.close();
     }
