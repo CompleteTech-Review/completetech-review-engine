@@ -16,6 +16,24 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'review_workflow_handoffs',
+    mechanism: 'natural_key',
+    keyColumns: ['run_id'],
+    note: 'One canonical immutable handoff per admitted run; transitions retain its identity.',
+  },
+  {
+    table: 'webhook_workflow_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['reference_id'],
+    note: 'Each queued reference links to one retained handoff; conflicting reuse is rejected.',
+  },
+  {
+    table: 'webhook_consumer_routes',
+    mechanism: 'natural_key',
+    keyColumns: ['reference_id'],
+    note: 'The outbox trigger creates one metadata-only tenant route per queued reference.',
+  },
+  {
     table: 'review_execution_evidence',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'review_run_id'],

@@ -67,3 +67,17 @@ export {
   type CapturedPullRequest,
   type SnapshotAdmissionReceipt,
 } from './commit-snapshot-store.js';
+
+export {
+  openWorkflowConsumerRouting,
+  ConsumerRoutingError,
+  type ConsumerRouting,
+} from './workflow-consumer-routing.js';
+export {
+  openWorkflowHandoffStore,
+  cancelWorkflowHandoffBeforeStart,
+  WorkflowHandoffError,
+  type WorkflowHandoffStore,
+  type QueuedReviewDelivery,
+  type DeliveryResolution,
+} from './workflow-handoff.js';
