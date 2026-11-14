@@ -171,6 +171,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       // the suite before runSuite returns, even when all close actions settled.
       cleanupDiagnostics.report(
         suite.result?.state === 'fail' && suite.result.hooks?.afterAll === 'run',
+        fixture?.cleanupPhases,
       );
     }
   });
