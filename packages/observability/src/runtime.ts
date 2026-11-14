@@ -105,6 +105,9 @@ export async function startRuntimeTelemetry(
     };
     const traceTransport = new OTLPTraceExporter({
       ...exporterOptions,
+      // BSP drains up to four queued batches concurrently with one automatic
+      // export. Permit that bounded drain; the owned agent still uses one socket.
+      concurrencyLimit: 5,
       url: `${config.collectorUrl}/v1/traces`,
       httpAgentOptions: () => traceAgent,
     });
@@ -271,14 +274,30 @@ export async function startRuntimeTelemetry(
         shutdown,
         async flush() {
           if (closed) return false;
+          let timer: ReturnType<typeof setTimeout> | undefined;
           try {
-            await Promise.all([
-              tracer.forceFlush({ timeoutMillis: 4000 }),
-              meter.forceFlush({ timeoutMillis: 4000 }),
+            const completed = await Promise.race([
+              (async () => {
+                await Promise.all([
+                  tracer.forceFlush({ timeoutMillis: 4000 }),
+                  meter.forceFlush({ timeoutMillis: 4000 }),
+                ]);
+                // BSP forceFlush only drains its buffer. An automatic export
+                // already in flight is owned by the transport, not that buffer.
+                await Promise.all([traceTransport.forceFlush(), metricTransport.forceFlush()]);
+                return true;
+              })(),
+              new Promise<false>((resolve) => {
+                timer = setTimeout(() => resolve(false), 4000);
+              }),
             ]);
-            return health.traceExportFailures === 0 && health.metricExportFailures === 0;
+            return (
+              completed && health.traceExportFailures === 0 && health.metricExportFailures === 0
+            );
           } catch {
             return false;
+          } finally {
+            if (timer) clearTimeout(timer);
           }
         },
       };

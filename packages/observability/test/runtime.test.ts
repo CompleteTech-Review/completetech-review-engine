@@ -4,7 +4,11 @@ import { metrics, trace } from '@opentelemetry/api';
 import { describe, expect, it } from 'vitest';
 import { startRuntimeTelemetry } from '../src/runtime.js';
 
-async function collector(status = 200, hang = false) {
+async function collector(
+  status = 200,
+  hang = false,
+  traceResponse?: { status: number; delayMs: number },
+) {
   const requests: { path: string; headers: Record<string, unknown>; body: string }[] = [];
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -16,8 +20,15 @@ async function collector(status = 200, hang = false) {
         body: Buffer.concat(chunks).toString('utf8'),
       });
       if (hang) return;
-      response.writeHead(status, { 'content-type': 'application/json' });
-      response.end('{}');
+      const respond = () => {
+        response.writeHead(
+          request.url === '/v1/traces' && traceResponse ? traceResponse.status : status,
+          { 'content-type': 'application/json' },
+        );
+        response.end('{}');
+      };
+      if (request.url === '/v1/traces' && traceResponse) setTimeout(respond, traceResponse.delayMs);
+      else respond();
     });
   });
   server.listen(0, '127.0.0.1');
@@ -113,6 +124,56 @@ describe('actual runtime SDK', () => {
       expect(await runtime.shutdown()).toBe(true);
       expect(await runtime.shutdown()).toBe(true);
       expect(await runtime.flush()).toBe(false);
+    } finally {
+      await runtime.shutdown();
+      await local.close();
+    }
+  });
+
+  it.each(
+    [16, 31, 64, 80].flatMap((count) =>
+      (['flush', 'shutdown'] as const).map((action) => ({ count, action })),
+    ),
+  )('drains $count spans to a healthy collector during $action', async ({ count, action }) => {
+    const local = await collector();
+    const runtime = await startRuntimeTelemetry({
+      mode: 'local_reference',
+      service: 'api',
+      collectorUrl: local.url,
+    });
+    try {
+      for (let i = 0; i < count; i++) runtime.measurements.beginHttp('health', 'GET').finish(200);
+      expect(await runtime[action]()).toBe(true);
+      const spans = local.requests
+        .filter((request) => request.path === '/v1/traces')
+        .flatMap((request) =>
+          (
+            JSON.parse(request.body) as {
+              resourceSpans: { scopeSpans: { spans: unknown[] }[] }[];
+            }
+          ).resourceSpans.flatMap((resource) =>
+            resource.scopeSpans.flatMap((scope) => scope.spans),
+          ),
+        );
+      expect(spans).toHaveLength(count);
+      expect(runtime.health().traceExportFailures).toBe(0);
+    } finally {
+      await runtime.shutdown();
+      await local.close();
+    }
+  });
+
+  it('waits for an active automatic trace export before reporting flush success', async () => {
+    const local = await collector(200, false, { status: 400, delayMs: 150 });
+    const runtime = await startRuntimeTelemetry({
+      mode: 'local_reference',
+      service: 'api',
+      collectorUrl: local.url,
+    });
+    try {
+      for (let i = 0; i < 16; i++) runtime.measurements.beginHttp('health', 'GET').finish(200);
+      expect(await runtime.flush()).toBe(false);
+      expect(runtime.health().traceExportFailures).toBe(1);
     } finally {
       await runtime.shutdown();
       await local.close();

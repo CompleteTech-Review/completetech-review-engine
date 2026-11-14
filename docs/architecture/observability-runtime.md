@@ -31,7 +31,9 @@ bounds spans (64), scopes (2), streams (16), points (128 per stream) and histogr
 boundaries (64). HTTP labels are fixed route categories, known methods, status
 classes and outcomes. Unknown request paths become `other`; query strings and
 webhook app identifiers never become labels. Span queue size is 64 and export batch
-size is 16. This intentionally sacrifices diagnostic detail and complete delivery
+size is 16. The trace transport permits five pending exports to drain four queued
+batches and an active automatic batch; its owned HTTP agent uses one socket. Flush
+waits for active transport exports before reporting success. This intentionally sacrifices diagnostic detail and complete delivery
 under overload. These streams are operational observations, not a durable ledger.
 
 API completion and disconnect hooks finish a measurement at most once. Aborts are
