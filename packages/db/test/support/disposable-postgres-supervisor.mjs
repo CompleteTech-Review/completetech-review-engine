@@ -8,6 +8,11 @@ import process from 'node:process';
 import { setTimeout } from 'node:timers';
 import pg from 'pg';
 
+// Losing the controller's diagnostic pipe must not interrupt owned cleanup.
+process.stderr.on('error', (error) => {
+  if (error.code !== 'EPIPE') throw error;
+});
+
 const watchdog = fork(
   fileURLToPath(new URL('./disposable-postgres-watchdog.mjs', import.meta.url)),
   [],

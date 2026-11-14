@@ -20,7 +20,7 @@ it('filters split and oversized stderr, bounds events, and exposes only fixed la
   expect(JSON.stringify(phases.snapshot())).not.toContain('secret-password');
 });
 
-it.each(['pool', 'watchdog'])(
+it.each(['pool', 'watchdog', 'epipe', 'epipe-fallback'])(
   'reports the %s stall while the supervisor is still pending',
   async (fault) => {
     const dir = await mkdtemp(join(tmpdir(), 'ctr-phase-test-'));
@@ -28,6 +28,9 @@ it.each(['pool', 'watchdog'])(
       new URL('./support/disposable-postgres-supervisor.mjs', import.meta.url),
     );
     const release = join(dir, 'release');
+    const root = await mkdtemp(join(tmpdir(), 'ctrpg-'));
+    const killTrigger = join(dir, 'kill-watchdog');
+    const watchdogExit = join(dir, 'watchdog-exited');
     await mkdir(join(dir, 'node_modules', 'pg'), { recursive: true });
     await writeFile(
       join(dir, 'node_modules', 'pg', 'package.json'),
@@ -38,7 +41,7 @@ it.each(['pool', 'watchdog'])(
       `
     import { access } from 'node:fs/promises'; import { setTimeout as delay } from 'node:timers/promises';
     export default { Pool: class { on() {} async query() {} async end() {
-      if (process.env.FAULT === 'pool') for (;;) { try { await access(process.env.RELEASE); return; } catch { await delay(10); } }
+      if (process.env.FAULT !== 'watchdog') for (;;) { try { await access(process.env.RELEASE); return; } catch { await delay(10); } }
     } } };
   `,
     );
@@ -47,16 +50,52 @@ it.each(['pool', 'watchdog'])(
       join(dir, 'disposable-postgres-watchdog.mjs'),
       `
     import { access } from 'node:fs/promises'; import { setTimeout as delay } from 'node:timers/promises';
-    process.send({host:'/tmp/ctrpg-ABCDE/socket',serverPid:process.pid});
+    process.send({host:${JSON.stringify(join(root, 'socket'))},serverPid:process.pid});
+    if (process.env.FAULT === 'epipe-fallback') {
+      const timer = setInterval(async () => { try { await access(process.env.KILL_TRIGGER); clearInterval(timer); process.kill(process.pid, 'SIGKILL'); } catch {} }, 10);
+    }
     process.on('disconnect', async () => {
       process.stderr.write('CTR_FIXTURE_PHASE watchdog stop\\n');
       if (process.env.FAULT === 'watchdog') for (;;) { try { await access(process.env.RELEASE); break; } catch { await delay(10); } }
     });
   `,
     );
+    const marker = join(dir, 'epipe-injected');
+    const preload = join(dir, 'inject.cjs');
+    await writeFile(
+      preload,
+      `
+      const fs = require('node:fs');
+      const ChildProcess = require('node:child_process').ChildProcess;
+      const originalEmit = ChildProcess.prototype.emit;
+      ChildProcess.prototype.emit = function(event, ...args) {
+        const result = originalEmit.call(this, event, ...args);
+        if (event === 'exit' && args[1] === 'SIGKILL') fs.writeFileSync(process.env.WATCHDOG_EXIT, 'exited');
+        return result;
+      };
+      const write = process.stderr.write.bind(process.stderr);
+      process.stderr.write = (chunk, ...args) => {
+        if (String(chunk).includes('CTR_FIXTURE_PHASE supervisor pool-end')) {
+          process.nextTick(() => {
+            fs.writeFileSync(process.env.EPIPE_MARKER, 'injected');
+            process.stderr.emit('error', Object.assign(new Error('injected'), { code: 'EPIPE' }));
+          });
+        }
+        return write(chunk, ...args);
+      };
+    `,
+    );
     const child = fork(join(dir, 'disposable-postgres-supervisor.mjs'), [], {
+      execArgv: fault.startsWith('epipe') ? ['--require', preload] : [],
       stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-      env: { ...process.env, FAULT: fault, RELEASE: release },
+      env: {
+        ...process.env,
+        FAULT: fault,
+        RELEASE: release,
+        EPIPE_MARKER: marker,
+        KILL_TRIGGER: killTrigger,
+        WATCHDOG_EXIT: watchdogExit,
+      },
     });
     const phases = fixturePhases();
     child.stderr?.on('data', (chunk: Buffer) => phases.add(chunk.toString()));
@@ -76,8 +115,8 @@ it.each(['pool', 'watchdog'])(
         }),
       ]);
       child.disconnect();
-      const expected = fault === 'pool' ? 'supervisor pool-start' : 'watchdog stop';
-      const forbidden = fault === 'pool' ? 'supervisor pool-end' : 'supervisor watchdog-exit';
+      const expected = fault === 'watchdog' ? 'watchdog stop' : 'supervisor pool-start';
+      const forbidden = fault === 'watchdog' ? 'supervisor watchdog-exit' : 'supervisor pool-end';
       for (let i = 0; i < 200 && !phases.snapshot().some((event) => event.phase === expected); i++)
         await delay(10);
       expect(phases.snapshot().map((event) => event.phase)).toContain(expected);
@@ -93,6 +132,18 @@ it.each(['pool', 'watchdog'])(
         }),
       ]);
       expect(child.exitCode).toBeNull();
+      if (fault === 'epipe-fallback') {
+        await writeFile(killTrigger, 'kill');
+        for (let i = 0; i < 200; i++) {
+          try {
+            await access(watchdogExit);
+            break;
+          } catch {
+            await delay(10);
+          }
+        }
+        await access(watchdogExit);
+      }
     } finally {
       await writeFile(release, 'release');
       const result = await Promise.race([
@@ -102,6 +153,10 @@ it.each(['pool', 'watchdog'])(
         }),
       ]);
       expect(result).toEqual({ code: 0, signal: null });
+      if (fault.startsWith('epipe')) await expect(access(marker)).resolves.toBeUndefined();
+      if (fault === 'epipe-fallback')
+        await expect(access(root)).rejects.toMatchObject({ code: 'ENOENT' });
+      else await rm(root, { recursive: true, force: true });
       await rm(dir, { recursive: true, force: true });
     }
   },
@@ -114,51 +169,74 @@ it('continues watchdog cleanup when the supervisor stderr reader disappears', as
   const finished = join(bin, 'finished');
   await writeFile(join(bin, 'initdb'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   await writeFile(
-    join(bin, 'postgres'),
-    `#!/usr/bin/node
-const fs = require('node:fs');
+    join(bin, 'fake-postgres.cjs'),
+    `const fs = require('node:fs');
 process.on('SIGINT', () => { fs.writeFileSync(process.env.FAKE_FINISHED, 'done'); process.exit(0); });
 fs.writeFileSync(process.env.FAKE_READY, 'ready');
 setInterval(() => {}, 1000);
 `,
-    { mode: 0o755 },
   );
+  await writeFile(join(bin, 'postgres'), '#!/bin/sh\nexec "$FAKE_NODE" "$FAKE_SCRIPT"\n', {
+    mode: 0o755,
+  });
   const script = fileURLToPath(
     new URL('./support/disposable-postgres-watchdog.mjs', import.meta.url),
   );
   const watchdog = fork(script, [], {
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-    env: { ...process.env, CTR_TEST_PG_BINDIR: bin, FAKE_READY: ready, FAKE_FINISHED: finished },
+    env: {
+      ...process.env,
+      CTR_TEST_PG_BINDIR: bin,
+      FAKE_READY: ready,
+      FAKE_FINISHED: finished,
+      FAKE_NODE: process.execPath,
+      FAKE_SCRIPT: join(bin, 'fake-postgres.cjs'),
+    },
   });
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) =>
     watchdog.once('exit', (code, signal) => resolve({ code, signal })),
   );
-  const startup = await Promise.race([
-    new Promise<{ host?: string; error?: string }>((resolve) => watchdog.once('message', resolve)),
-    delay(5000).then(() => {
-      throw new Error('test watchdog startup timed out');
-    }),
-  ]);
-  if (startup.error || !startup.host) throw new Error('test watchdog startup failed');
-  for (let i = 0; i < 500; i++) {
-    try {
-      await access(ready);
-      break;
-    } catch {
-      await delay(10);
+  let result: { code: number | null; signal: NodeJS.Signals | null } | undefined;
+  try {
+    const startup = await Promise.race([
+      new Promise<{ host?: string; error?: string }>((resolve) =>
+        watchdog.once('message', resolve),
+      ),
+      exited.then(() => {
+        throw new Error('test watchdog exited before startup');
+      }),
+      delay(5000).then(() => {
+        throw new Error('test watchdog startup timed out');
+      }),
+    ]);
+    if (startup.error || !startup.host) throw new Error('test watchdog startup failed');
+    for (let i = 0; i < 500; i++) {
+      try {
+        await access(ready);
+        break;
+      } catch {
+        if (watchdog.exitCode !== null || watchdog.signalCode !== null)
+          throw new Error('fake postmaster exited before readiness');
+        await delay(10);
+      }
     }
+    await access(ready);
+    watchdog.stderr?.destroy();
+    watchdog.disconnect();
+    result = await Promise.race([
+      exited,
+      delay(5000).then(() => {
+        throw new Error('test watchdog did not exit');
+      }),
+    ]);
+    expect(result).toEqual({ code: 0, signal: null });
+    await expect(access(finished)).resolves.toBeUndefined();
+    await expect(access(dirname(startup.host))).rejects.toMatchObject({ code: 'ENOENT' });
+  } finally {
+    if (watchdog.connected) watchdog.disconnect();
+    result ??= await Promise.race([exited, delay(5000).then(() => undefined)]);
+    // Retain the test executable when shutdown cannot be proved.
+    if (result?.code === 0 && result.signal === null)
+      await rm(bin, { recursive: true, force: true });
   }
-  await access(ready);
-  watchdog.stderr?.destroy();
-  watchdog.disconnect();
-  const result = await Promise.race([
-    exited,
-    delay(5000).then(() => {
-      throw new Error('test watchdog did not exit');
-    }),
-  ]);
-  expect(result).toEqual({ code: 0, signal: null });
-  await expect(access(finished)).resolves.toBeUndefined();
-  await expect(access(dirname(startup.host))).rejects.toMatchObject({ code: 'ENOENT' });
-  await rm(bin, { recursive: true, force: true });
 }, 15000);
