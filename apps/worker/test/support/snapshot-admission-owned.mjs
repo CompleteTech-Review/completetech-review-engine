@@ -723,6 +723,194 @@ try {
     await control.close();
   }
 
+  {
+    // Rebinding committed between the unlocked admission hint and its locks must
+    // never authorize a capture under either the old or new installation.
+    const reboundSeed = await fixture.seedBinding();
+    register(reboundSeed);
+    const replacementInstallation = randomUUID();
+    await fixture.postgres.admin.query(
+      `INSERT INTO ${fixture.table('installations')}(id,tenant_id,organization_id,github_installation_id,app_slug,app_namespace,github_app_id)
+     VALUES($1,$2,$3,$4,'replacement','review',$5)`,
+      [
+        replacementInstallation,
+        reboundSeed.tenantId,
+        reboundSeed.organizationId,
+        900001,
+        reboundSeed.githubAppId,
+      ],
+    );
+    let reboundHint;
+    let releaseRebound;
+    const reboundHinted = new Promise((resolve) => {
+      reboundHint = resolve;
+    });
+    const reboundRelease = new Promise((resolve) => {
+      releaseRebound = resolve;
+    });
+    const reboundDatabase = {
+      transaction(tenantId, operation, signal) {
+        return fixture.database.transaction(
+          tenantId,
+          (queries) =>
+            operation({
+              async query(sql, parameters) {
+                const result = await queries.query(sql, parameters);
+                if (sql.includes('FROM repositories r JOIN') && !sql.includes('FOR SHARE')) {
+                  reboundHint();
+                  await reboundRelease;
+                }
+                return result;
+              },
+            }),
+          signal,
+        );
+      },
+      async close() {},
+    };
+    const callsBeforeRebind = requests;
+    const reboundAdmission = service(reboundSeed, reboundDatabase)
+      .admit(input(reboundSeed))
+      .then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      );
+    try {
+      await reboundHinted;
+      const changed = await fixture.postgres.admin.query(
+        `UPDATE ${fixture.table('repository_installation_bindings')} SET installation_id=$1
+       WHERE tenant_id=$2 AND repository_id=$3 AND app_namespace=$4`,
+        [replacementInstallation, reboundSeed.tenantId, reboundSeed.repositoryId, reboundSeed.app],
+      );
+      assert.equal(changed.rowCount, 1);
+    } finally {
+      releaseRebound();
+    }
+    const reboundResult = await reboundAdmission;
+    assert.equal(reboundResult.value, undefined);
+    assert.equal(reboundResult.error?.reason, 'admission_failed');
+    assert.equal(requests, callsBeforeRebind);
+    for (const table of [
+      'pull_requests',
+      'commit_snapshots',
+      'review_runs',
+      'review_execution_evidence',
+    ])
+      assert.equal(await count(table, reboundSeed.tenantId), 0);
+
+    // The execution hint is not authority either: retarget an admitted run to
+    // another valid snapshot after the hint, while retaining the requested name.
+    const sourceSeed = await fixture.seedBinding();
+    const targetSeed = await fixture.seedBinding({ tenantId: sourceSeed.tenantId });
+    register(sourceSeed);
+    register(targetSeed);
+    const sourceAdmission = await service(sourceSeed).admit(input(sourceSeed));
+    const targetAdmission = await service(targetSeed).admit(input(targetSeed));
+    const targetRun = (
+      await fixture.postgres.admin.query(
+        `SELECT pull_request_id FROM ${fixture.table('review_runs')} WHERE id=$1`,
+        [targetAdmission.runId],
+      )
+    ).rows[0];
+    let coordinateHint;
+    let releaseCoordinate;
+    const coordinateHinted = new Promise((resolve) => {
+      coordinateHint = resolve;
+    });
+    const coordinateRelease = new Promise((resolve) => {
+      releaseCoordinate = resolve;
+    });
+    let coordinateGuard;
+    let selectedRetargeted = false;
+    const coordinateDatabase = {
+      transaction(tenantId, operation, signal) {
+        return fixture.database.transaction(
+          tenantId,
+          async (queries) => {
+            try {
+              return await operation({
+                async query(sql, parameters) {
+                  const result = await queries.query(sql, parameters);
+                  if (sql.includes('SELECT r.repository_id,p.github_pr_number AS pull_number')) {
+                    coordinateHint();
+                    await coordinateRelease;
+                  }
+                  if (sql.includes('FROM review_runs r JOIN commit_snapshots')) {
+                    assert.equal(result.rows[0]?.repository_id, targetSeed.repositoryId);
+                    selectedRetargeted = true;
+                  }
+                  return result;
+                },
+              });
+            } catch (error) {
+              coordinateGuard = error.reason;
+              throw error;
+            }
+          },
+          signal,
+        );
+      },
+      async close() {},
+    };
+    const coordinateExecution = createMockReviewExecutor(
+      mockConfiguration(sourceSeed),
+      coordinateDatabase,
+    )
+      .execute(await prepared(sourceSeed, sourceAdmission))
+      .then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      );
+    try {
+      await coordinateHinted;
+      const client = await fixture.postgres.admin.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`UPDATE ${fixture.table('repositories')} SET full_name=$1 WHERE id=$2`, [
+          `retired-${sourceSeed.repositoryId}/repo`,
+          sourceSeed.repositoryId,
+        ]);
+        await client.query(`UPDATE ${fixture.table('repositories')} SET full_name=$1 WHERE id=$2`, [
+          `${sourceSeed.owner}/${sourceSeed.repo}`,
+          targetSeed.repositoryId,
+        ]);
+        const moved = await client.query(
+          `UPDATE ${fixture.table('review_runs')} SET repository_id=$1,pull_request_id=$2,commit_snapshot_id=$3
+         WHERE id=$4`,
+          [
+            targetSeed.repositoryId,
+            targetRun.pull_request_id,
+            targetAdmission.snapshotId,
+            sourceAdmission.runId,
+          ],
+        );
+        assert.equal(moved.rowCount, 1);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    } finally {
+      releaseCoordinate();
+    }
+    const coordinateResult = await coordinateExecution;
+    assert.equal(coordinateResult.value, undefined);
+    assert.equal(coordinateResult.error?.name, 'TenantDatabaseError');
+    assert.equal(coordinateResult.error?.reason, 'unavailable');
+    assert.equal(selectedRetargeted, true);
+    assert.equal(coordinateGuard, 'conflict');
+    const afterCoordinate = await fixture.postgres.admin.query(
+      `SELECT status,decision,started_at,completed_at FROM ${fixture.table('review_runs')} WHERE id=$1`,
+      [sourceAdmission.runId],
+    );
+    assert.deepEqual(afterCoordinate.rows, [
+      { status: 'admitted', decision: null, started_at: null, completed_at: null },
+    ]);
+    assert.equal(await count('review_execution_evidence', sourceSeed.tenantId), 0);
+  }
+
   // Exercise the actual production CLI/public capture wrapper using a preload
   // transport forwarder loaded as static source; the origin is runtime data.
   const preload = fileURLToPath(new URL('./snapshot-admission-preload.mjs', import.meta.url));
