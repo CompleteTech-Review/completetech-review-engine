@@ -9,12 +9,17 @@ boundary and replaces the earlier proposal.
 
 Operators must provision distinct migration, tenant-service and global-audit
 credentials through the approved secret manager. A superuser, `BYPASSRLS` role,
-schema/table owner, or a login with role memberships is not a tenant-service
+database/schema/table owner, or a login with role memberships is not a tenant-service
 credential. The factory rejects them, along with schema creation, protected-table
 truncate/trigger privileges, unsafe callable security-definer functions, accessible views/materialized views/foreign
 tables, and access to the global security audit table. Views can execute with their
 owner’s privileges; they are denied instead of assuming their row policies match.
 These checks include grants on individual columns, not only table-wide grants.
+Ownership is checked independently of ordinary CREATE grants: revoking CREATE from
+an owner does not remove its power to restore privileges or destroy owned objects.
+The current database and durable non-system schemas must be administrator-owned.
+Effective ownership also covers the implicit `pg_database_owner` role; temporary
+schemas remain available for transaction-local scratch data and are reset on reuse.
 Tenant credentials may access application base tables only in the configured
 schema. Any table or column grant on a non-system base table in another schema
 is rejected, including tables without a recognizable tenant column and separate
@@ -80,10 +85,18 @@ reported with the fixed database error, without driver diagnostics or credential
 Cancellation prevents further use of the query facade; it does not cancel
 arbitrary external side effects performed by callback code.
 
-The repository's API/worker entrypoints currently create no database pools. This
-change supplies the enforced data boundary, not a claim that pending identity,
-authorization or webhook integrations already use it. Every future service
-factory must use the checked boundary and separate global-audit credentials.
+The API optionally constructs the authorization audit store when both explicit
+`AUTHORIZATION_TENANT_DATABASE_URL` and `AUTHORIZATION_SECURITY_DATABASE_URL` are
+configured. Tenant decisions use this checked factory; unresolved denials use
+separate global-audit credentials. Neither connection falls back to the migration
+`DATABASE_URL`. See [the authorization boundary](authorization-boundary.md) for
+the configured caller, fixed schema and fail-closed behavior.
+
+This integration does not supply live identity/session handling, membership or
+role grants, deployment credentials, or coverage of every sensitive endpoint and
+command. Worker and pending webhook callers must adopt the checked boundary and
+separate global-audit credentials when integrated. Restricted deployment grants
+still require provisioning and verification.
 
 ## Verification and rollout
 
