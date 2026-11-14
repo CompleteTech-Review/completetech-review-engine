@@ -23,9 +23,10 @@
   },
   "dependencies": {
     "@ctr/core": "workspace:*",
+    "@ctr/observability": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
-    "zod": "^4.6.7",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

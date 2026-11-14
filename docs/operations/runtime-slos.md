@@ -1,0 +1,72 @@
+# Runtime SLO definitions and readiness
+
+Issue #711 requests published SLOs for first review (p50/p95), availability and
+webhook acknowledgement, measured from telemetry. The following are initial
+engineering objectives for a rolling 30-day window. They require operating-owner
+adoption and production evidence before release acceptance; no compliance is claimed.
+
+| Indicator               | Objective                                                                  | Current measurement                                                        |
+| ----------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| API availability        | At least 99.9% successful eligible requests                                | `ctr.runtime.http.requests`, fixed route/outcome/status categories         |
+| Webhook acknowledgement | At least 99% of eligible accepted deliveries acknowledged within 8 seconds | `ctr.runtime.http.duration`, webhook category, POST, 2xx, ok               |
+| Time to first PR review | p50 at most 60 seconds; p95 at most 300 seconds                            | Unsupported until actual review publication has a durable receipt contract |
+
+Availability includes POST requests to configured review/planner webhook ingress,
+excluding caller failures (4xx); 5xx and disconnects remain failures. Count
+`outcome=ok,status_class=2xx` as successes and include 5xx/none failures in the
+denominator. Unknown routes, health and readiness endpoints are separate streams.
+This is process-observed availability. It misses DNS, routing, TLS and process-down
+failures and therefore needs an external probe before it represents service
+availability. Missing data is unknown, never 100% available.
+
+Acknowledgement measures receipt in the API `onRequest` hook to completion of the
+response. For accepted webhook requests, divide cumulative histogram observations
+at the 8-second bucket by count over the same window. A success percentile by itself
+hides rejected deliveries: report 5xx/disconnect counts and availability alongside
+it. Ingress rejection, duplicate handling, signature failures and validation errors
+are distinct outcomes, not completed reviews. Export loss and restarts must be
+accounted for by the collector; cumulative SDK observations are not a ledger.
+Collector naming/prefix conventions must be verified before writing backend queries.
+
+## Authoritative first-review contract
+
+An eligible unit is one accepted review run for an immutable repository, pull
+request and head binding. Start at its durable admission time. Finish only when an
+actual GitHub PR review for that binding has a verified durable receipt. First means
+the earliest confirmed receipt for that eligible unit. Duplicate deliveries,
+workflow replay and publisher retries contribute once. Completed model execution,
+mock CLI results, composer dry-run payloads and CheckRuns do not satisfy this event.
+Unfinished eligible runs must appear as pending/late or failed; publishing only
+successful durations would conceal missing reviews. Report cohort size, pending,
+failed and late counts with p50/p95; an empty cohort yields no percentile.
+
+The current main schema (`0012_publication_schema.sql`) permits mutable
+`github_publications` of kind `review`, `check_run` or `status`. A non-null
+`published_at` does not prove a verified PR-review receipt or preserve its first
+transition. The separately proposed publisher dispatch lane currently writes only
+CheckRuns from dry-run composition evidence. Its `kind='check_run'` timestamps are
+ineligible. There is no supported actual-review producer in this slice.
+
+Decision: this package deliberately exposes no first-publication recorder or
+first-review metric. An after-COMMIT callback can be lost on crash, and re-emitting
+callbacks can double count retries; neither is authoritative. A future producer must
+persist immutable receipt evidence atomically with publication confirmation, bound
+to durable admission and the exact head, and expose replayable cohort reporting or
+an outbox with deduplicated consumption. Any schema/capability change must be
+reserved in the shared migration sequence and qualified with actual PostgreSQL
+rollback, retry, concurrency, crash-recovery and cross-tenant cases. This draft does
+not reserve or add that migration. Issue #711 stays open until this capability and
+telemetry-backed SLO evidence exist.
+
+## Qualification still required
+
+Run the observability config/privacy/measurement tests, actual SDK typecheck and
+build, API hook tests and mock CLI integration with a local capturing collector.
+Verify canaries are absent in exported bytes, disabled mode makes no requests,
+export failure does not alter review results, conflicting global registration is
+cleaned up, partial startup releases resources, repeated shutdown resolves, and
+collector refusal/timeout exits within budget. Full repository gates and independent
+final-head review remain required. No collector, production probe, production
+traffic, credential, vendor account, on-call adoption or deployment is established
+by this source change. Production dashboards and alert/on-call acceptance remain
+separate work.
