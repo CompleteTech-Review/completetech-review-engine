@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Pool, type PoolClient, type QueryResult } from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openInstallationControlDatabase } from '../src/installation-lifecycle.js';
@@ -369,6 +370,37 @@ describe.skipIf(!enabled)('installation control with actual restricted PostgreSQ
       `SELECT r.archived FROM "${fixture.schema}".repository_installation_bindings b JOIN "${fixture.schema}".repositories r ON r.id=b.repository_id WHERE b.app_namespace='planner'`,
     );
     expect(planner.rows).toEqual([{ archived: false }]);
+  });
+  it('refuses lifecycle downgrade with retained evidence and restores forced RLS', async () => {
+    const store = await active();
+    const inverse = readFileSync(
+      new URL('../migrations/0034_installation_lifecycle.down.sql', import.meta.url),
+      'utf8',
+    );
+    const client = await fixture.owner.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL search_path TO "${fixture.schema}", public`);
+      await expect(client.query(inverse)).rejects.toThrow(
+        'installation lifecycle data must be retained',
+      );
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
+    expect((await store.read()).revision).toBe('1');
+    const tables = await fixture.admin.query(
+      `SELECT relname, relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND relname=ANY($2::text[]) ORDER BY relname`,
+      [fixture.schema, ['installation_lifecycle_receipts', 'installation_lifecycle_state']],
+    );
+    expect(tables.rows).toEqual([
+      { relname: 'installation_lifecycle_receipts', relforcerowsecurity: true },
+      { relname: 'installation_lifecycle_state', relforcerowsecurity: true },
+    ]);
+    const receipts = await fixture.admin.query(
+      `SELECT count(*)::int AS count FROM "${fixture.schema}".installation_lifecycle_receipts`,
+    );
+    expect(receipts.rows).toEqual([{ count: 1 }]);
   });
   it('records deletion irreversibly and rejects subsequent active observation', async () => {
     const store = fixture.store();
