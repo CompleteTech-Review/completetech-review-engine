@@ -1,0 +1,57 @@
+# Repository configuration contract v1
+
+Tracking: #618, `CTR-E17-F02-T01`, CTR-REQ-023.
+
+This contract describes `.github/multi-agent-review.yml` in a repository. It is a
+new replacement engineering contract derived from the issue and existing
+policy resolver. The original §11/§15 text is unavailable (#236); these fields and
+limits are not claimed to reproduce it. The published JSON Schema validates the
+JSON-compatible value obtained after YAML decoding. A YAML decoder must reject
+duplicate mapping keys, unsupported tags, aliases with excessive expansion, and
+non-JSON values before schema validation. This module does not parse YAML or fetch
+GitHub files. Trusted base-branch retrieval remains #619; parsing a value does not
+establish its origin.
+
+## Fields
+
+Only `schemaVersion: 1` is required. Unknown fields at every object level are
+rejected. Omitted settings inherit policy; they do not reset defaults.
+
+| Field                | Meaning and engineering limit                                                                                                                                                                                                                                                                                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agents`             | Up to 30 nonempty registry keys; selected agents become mandatory in policy composition. Keys use lowercase letters/digits separated by hyphens, up to 63 characters. The registry must separately verify that keys exist.                                                                                                                                                  |
+| `paths`              | Explicit `include` (1–128) and `exclude` (0–128) lists. Selectors are repository-relative restricted globs, up to 256 characters each. Letters, digits, `_`, `.`, `-`, `/`, `*`, `?` only; absolute paths, empty path segments (including trailing slashes) and `.`/`..` segments are rejected. `**` must be a whole path segment. No shell or regex execution is provided. |
+| `thresholds`         | Existing policy fields: evidence floor, severity, confidence, comment cap, verifier/isolation requirements, positive review-unit cap and provider allowlist (at most 64 registry keys). Values must subsequently tighten inherited policy.                                                                                                                                  |
+| `preset`             | Registry key plus pinned numeric three-part version; registry lookup and workflow execution are separate.                                                                                                                                                                                                                                                                   |
+| `customInstructions` | At most 16,384 Unicode code points of untrusted text. It grants no permission and cannot override policy, choose tools or run commands.                                                                                                                                                                                                                                     |
+
+`resolveRepositoryPolicy` validates the configuration and composes its thresholds
+and mandatory agents through the existing `resolvePolicy` engine. Supply the
+trusted source revision as `sourceVersion` for policy provenance. The engine
+rejects relaxed confidence/evidence/severity thresholds, expanded provider or
+budget limits, disabled inherited security flags, and removed mandatory agents.
+The schema cannot compare against organization policy by itself. A plain successful
+schema parse is never authorization. Path exclusions and presets cannot suppress
+organization-mandatory review work; a future selection consumer must preserve that
+invariant. No selection or inference execution is implemented in this slice.
+
+The schema itself forbids `model_inferred` as a blocking evidence floor. Optional
+text remains untrusted even when it is valid configuration. No instruction is
+executed, interpolated into shell commands, fetched as a URL or treated as a grant.
+
+## Published artifacts
+
+User configuration examples live under `schemas/examples/`, separately from
+`policies/examples/`, which OPA loads as executable policy and shared data.
+
+- [JSON Schema](../../schemas/repository-policy-v1.schema.json)
+- [JSON example](../../schemas/examples/repository-policy-v1.json)
+- [YAML example](../../schemas/examples/repository-policy-v1.yml)
+
+Example selectors concern optional work only. An empty provider allowlist denies
+all providers; omission inherits the existing allowlist. Repeated selectors or
+agent keys are harmless redundant data, not deduplicated by this parser.
+
+Validation: targeted `repository-policy.test.ts`, generated-schema drift check,
+and inherited-policy rejection tests. Revert the schema/export/artifacts together
+to roll back. No runtime route or repository-fetch behavior changes here.

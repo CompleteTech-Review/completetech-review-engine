@@ -15,7 +15,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "execute:mock": "tsx src/execute-mock.ts"
   },
   "dependencies": {
     "@ctr/config": "workspace:*",
@@ -23,7 +24,11 @@
     "@temporalio/activity": "^1.25.0",
     "@temporalio/common": "^1.25.0",
     "@temporalio/worker": "^1.25.0",
-    "@temporalio/workflow": "^1.25.0"
+    "@temporalio/workflow": "^1.25.0",
+    "@ctr/db": "workspace:*",
+    "@ctr/review": "workspace:*",
+    "@ctr/queue": "workspace:*",
+    "@temporalio/client": "1.25.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

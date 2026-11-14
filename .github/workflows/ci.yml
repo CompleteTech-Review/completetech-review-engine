@@ -19,7 +19,8 @@ env:
 jobs:
   verify:
     name: Lint, typecheck, test, build
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       localstack:
@@ -83,6 +84,18 @@ jobs:
         run: pnpm --filter @ctr/queue test:contract
         env:
           CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
+
+      - name: Install ingress fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+
+      - name: Joined durable ingress integration
+        run: pnpm --filter @ctr/api test:integration
+        env:
+          CTR_INGRESS_INTEGRATION: '1'
+          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
 
       - name: Build
         run: pnpm build
@@ -220,6 +233,30 @@ jobs:
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
+
+      - name: Build authorization integration dependencies
+        run: pnpm --filter @ctr/api... -r build
+
+      - name: Authorization HTTP and owned database contract
+        run: pnpm --filter @ctr/api exec vitest run test/authorization-integration.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
+      - name: Build persisted mock execution dependencies
+        run: pnpm exec turbo run build --filter=@ctr/worker...
+
+      - name: Exercise persisted mock worker execution with real tenant roles
+        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
+      - name: Build installation control integration dependencies
+        run: pnpm --filter @ctr/installations... -r build
+
+      - name: Installation operator HTTP and owned database contract
+        run: pnpm --filter @ctr/installations test:integration --maxWorkers=1
+        env:
+          CTR_INSTALLATION_INTEGRATION: '1'
 
       - name: Check committed migration catalog
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
