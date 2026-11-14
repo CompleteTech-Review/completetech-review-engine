@@ -75,6 +75,8 @@ after its last read; no cross-service atomicity is claimed.
 This worker-compatible profile permits at most 100 files, 512 KiB per decoded
 file, 4 MiB total decoded text and 2 MiB per response body. Capture-only supports
 up to 300 files; the canonical persisted document is additionally limited to 10 MiB.
+Admission also rejects captures whose exact worker input, including duplicated
+JSON-escaped text, exceeds 10 MiB before creating a snapshot or run.
 Admission deliberately rejects the larger unsupported worker
 profile. Removed files have explicit null head contents and are excluded from
 head scanning. Binary, malformed, oversized or incomplete acquisition fails.

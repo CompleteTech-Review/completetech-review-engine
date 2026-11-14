@@ -160,6 +160,8 @@ async function respond(request, response) {
   const state = tokens.get(request.headers.authorization.slice(7));
   assert.ok(state);
   assert.equal(request.headers.authorization, `Bearer ${tokenFor(state)}`);
+  const activeFiles = state.files ?? files;
+  const activeDiff = state.diff ?? diff;
   const root = `/repos/${state.seed.owner}/${state.seed.repo}`;
   if (url.pathname === `${root}/pulls/7`) {
     assert.equal(request.headers.accept, 'application/vnd.github+json');
@@ -175,7 +177,7 @@ async function respond(request, response) {
       user: { login: 'actual-github-author' },
       state: 'open',
       merged: false,
-      changed_files: files.length,
+      changed_files: activeFiles.length,
       base: { sha: state.baseSha, ref: 'main', repo: { id: state.seed.githubRepositoryId } },
       head: {
         sha: state.staleAt && state.pullReads >= state.staleAt ? 'f'.repeat(40) : headSha,
@@ -188,13 +190,13 @@ async function respond(request, response) {
     assert.equal(url.search, '?per_page=1');
     if (request.headers.accept === 'application/vnd.github.diff') {
       response.writeHead(200, { 'content-type': 'text/plain' });
-      response.end(diff);
+      response.end(activeDiff);
     } else {
       assert.equal(request.headers.accept, 'application/vnd.github+json');
       json({
         base_commit: { sha: state.baseSha },
         merge_base_commit: { sha: 'c'.repeat(40) },
-        files: files.map((file) => ({
+        files: activeFiles.map((file) => ({
           filename: file.filename,
           status: 'added',
           sha: file.sha,
@@ -206,7 +208,7 @@ async function respond(request, response) {
     }
     return;
   }
-  const file = files.find((entry) => url.pathname === `${root}/git/blobs/${entry.sha}`);
+  const file = activeFiles.find((entry) => url.pathname === `${root}/git/blobs/${entry.sha}`);
   assert.ok(file);
   assert.equal(request.headers.accept, 'application/vnd.github+json');
   json({
@@ -1148,6 +1150,85 @@ try {
   assert.equal(resumedReplay.status, 'completed');
   assert.equal(resumedReplay.replayed, true);
   assert.equal(resumedReplay.evidenceDigest, first.execution.evidenceDigest);
+  // Acquisition accepts escaped text within its own byte profile. Admission
+  // must enforce the exact worker projection before creating durable rows.
+  for (const [fileCount, accepted] of [
+    [6, false],
+    [5, true],
+  ]) {
+    const sized = await fixture.seedBinding();
+    const sizedState = register(sized);
+    const sizedContent = '\t'.repeat(512 * 1024 - 2048) + '\ndone\n';
+    const sizedBytes = Buffer.from(sizedContent);
+    const blobSha = createHash('sha1')
+      .update(`blob ${sizedBytes.length}\0`)
+      .update(sizedBytes)
+      .digest('hex');
+    sizedState.files = Array.from({ length: fileCount }, (_, index) => ({
+      filename: `src/size${index}.ts`,
+      content: sizedContent,
+      sha: blobSha,
+    }));
+    sizedState.diff = sizedState.files
+      .map(
+        (file) =>
+          `diff --git a/${file.filename} b/${file.filename}\n--- /dev/null\n+++ b/${file.filename}\n@@ -0,0 +1 @@\n+done\n`,
+      )
+      .join('');
+    const captureClient = createAdmissionCaptureClientInternal(
+      {
+        app: sized.app,
+        installationId: sized.githubInstallationId,
+        repositoryId: sized.githubRepositoryId,
+        githubAppId: sized.githubAppId,
+        owner: sized.owner,
+        repo: sized.repo,
+      },
+      keys.get(sized.app).environment,
+      transport,
+    );
+    let captured;
+    try {
+      captured = await captureClient.capture({ pullNumber: 7, expectedHeadSha: headSha });
+    } finally {
+      captureClient.close();
+    }
+    assert.equal(captured.snapshot.files.length, fileCount);
+    assert.ok(Buffer.byteLength(JSON.stringify(captured.snapshot)) < 10 * 1024 * 1024);
+    const projected = {
+      tenantId: sized.tenantId,
+      repository: `${sized.owner}/${sized.repo}`,
+      pullRequestNumber: 7,
+      headSha,
+      files: captured.snapshot.files.map((file) => ({
+        path: file.filename,
+        content: file.content,
+      })),
+      sourceFiles: captured.snapshot.files,
+    };
+    const projectedBytes = Buffer.byteLength(JSON.stringify(projected));
+    if (accepted) {
+      assert.ok(projectedBytes < 10 * 1024 * 1024 && projectedBytes > 10 * 1024 * 1024 - 65536);
+      const result = await service(sized).admitAndExecuteMock(
+        input(sized),
+        mockConfiguration(sized),
+        fixture.database,
+      );
+      assert.equal(result.admission.replayed, false);
+      assert.equal(result.execution.status, 'completed');
+      assert.equal(await count('review_execution_evidence', sized.tenantId), 1);
+    } else {
+      assert.ok(projectedBytes > 10 * 1024 * 1024);
+      await assert.rejects(service(sized).admit(input(sized)), { reason: 'admission_failed' });
+      for (const table of [
+        'pull_requests',
+        'commit_snapshots',
+        'review_runs',
+        'review_execution_evidence',
+      ])
+        assert.equal(await count(table, sized.tenantId), 0);
+    }
+  }
   assert.equal(protocolFailure, undefined);
 } catch (error) {
   operationFailure = error;

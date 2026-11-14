@@ -200,7 +200,10 @@ interface RunRow {
   [key: string]: unknown;
 }
 
-function snapshotFor(row: RunRow, tenantId: string): ReviewExecutionSnapshot {
+export function snapshotFor(
+  row: Pick<RunRow, 'files' | 'repository' | 'pull_request_number' | 'head_sha'>,
+  tenantId: string,
+): ReviewExecutionSnapshot {
   if (!Array.isArray(row.files) || row.files.length > 100)
     throw new ReviewExecutionStoreError('invalid_input');
   const paths = new Set<string>();

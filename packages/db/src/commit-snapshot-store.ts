@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 import { lockSnapshotPullRequest } from './snapshot-lock.js';
+import { snapshotFor } from './review-execution-store.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
@@ -230,6 +231,21 @@ function checkCapture(
       content: file.content,
     };
   });
+  // Enforce the exact duplicated, JSON-escaped worker input budget before
+  // creating a PR, snapshot or run. The executor uses the same projection.
+  try {
+    snapshotFor(
+      {
+        files,
+        repository: `${binding.owner}/${binding.repo}`,
+        pull_request_number: request.pullNumber,
+        head_sha: request.expectedHeadSha,
+      },
+      request.tenantId,
+    );
+  } catch {
+    return fail('invalid_input');
+  }
   const content = {
     schemaVersion: 1,
     app: binding.app,
