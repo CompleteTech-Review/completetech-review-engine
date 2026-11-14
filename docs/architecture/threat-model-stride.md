@@ -5,7 +5,7 @@
 - **Status: DRAFT.** Refs #706 (`CTR-E21-F02-T01`); informs external penetration test #707.
   This inventory is not security approval, an accepted security policy, or proof of deployment.
   Neither #706 acceptance criterion is satisfied by this draft.
-- **Baseline:** source at `main` `dc2b5ebeebdc51f5b2b3275ce09a9017b8dc548b`.
+- **Baseline:** source at `main` `f5fb917efda85f48b3a9e270670b1db83c9f9c5f`.
   Open PRs and deployment state are excluded. Source presence does not establish production operation.
 - **Review:** independent human security review by someone who did not author the model remains
   required. Independent technical model reviews and exact-head checks are also required by the
