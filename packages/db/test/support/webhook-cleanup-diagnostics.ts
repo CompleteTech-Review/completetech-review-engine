@@ -41,12 +41,16 @@ export function webhookCleanupDiagnostics(
         () => finish(entry, 'failed'),
       );
     },
-    report(hookFailed: boolean): void {
+    report(
+      hookFailed: boolean,
+      cleanupPhases?: () => { phase: string; elapsedMs: number }[],
+    ): void {
       // Called by aroundAll after the runner has processed afterAll, including
       // its timeout. No additional timer competes with the unchanged hook limit.
       if (!hookFailed) return;
       emit({
         hookFailed,
+        ...(cleanupPhases ? { fixturePhases: cleanupPhases() } : {}),
         phases: phases.map((entry) => ({
           phase: entry.phase,
           state: entry.state,
