@@ -350,7 +350,12 @@ function publicationText(text: string, hidden = false, literal = false): Publica
 // Parser-owned nonvoid tags, empty comments, and valueless break elements are
 // formatting gaps. Other void elements can occupy a value.
 function isHtmlFormattingGap(text: string): boolean {
-  if (/^<!--\s*-->$/.test(text)) return true;
+  if (text.startsWith('<!--') && text.endsWith('-->')) {
+    // The parser has already established comment ownership. Normalize only its
+    // payload to distinguish a recognition-empty gap from an occupied value.
+    const payload = text.slice(4, -3);
+    return installationView(publicationText(payload), false).text.trim().length === 0;
+  }
   const match = /^<\/?([A-Za-z][\w:-]*)(?=\s|>|\/)/.exec(text);
   if (!match) return false;
   if (/^(?:br|wbr)$/i.test(match[1]!)) return true;

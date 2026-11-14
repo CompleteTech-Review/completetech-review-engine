@@ -326,3 +326,25 @@ describe('empty formatting gaps on publication', () => {
     },
   );
 });
+
+describe('recognition-empty owned comments on publication', () => {
+  it.each(['&#x200b;', '&#32;', '&Tab;', '&#9;', '&#xE000;CTRQK0&#xE001;'])(
+    'protects continuation after %s',
+    async (payload) => {
+      for (const header of ['password=', 'Bearer ', 'pass&#119;ord=', 'B&#101;arer '])
+        for (const prefix of ['', 'ghs_' + 'a'.repeat(24)]) {
+          const result = await publish(
+            `before ${prefix}<!--${header}--><!--${payload}--> SECRETTARGET SENTINEL`,
+          );
+          expect(result).not.toContain('SECRETTARGET');
+          expect(result).toContain('before');
+          expect(result).toContain('SENTINEL');
+        }
+    },
+  );
+  it('preserves evidence following an established nonempty removed comment value', async () => {
+    const result = await publish('before <!--password=--><!--ordinary--> FOLLOWING SENTINEL');
+    expect(result).toContain('FOLLOWING');
+    expect(result).toContain('SENTINEL');
+  });
+});

@@ -367,3 +367,28 @@ describe('empty parser-owned formatting gaps', () => {
     },
   );
 });
+
+describe('recognition-empty owned comments', () => {
+  it.each(['&#x200b;', '&#32;', '&#x20;', '&Tab;', '&#9;', '&#10;', '&#xE000;CTRQK0&#xE001;'])(
+    'protects continuation after %s',
+    (payload) => {
+      for (const header of ['password=', 'Bearer ', 'pass&#119;ord=', 'B&#101;arer '])
+        for (const prefix of ['', 'ghs_' + 'a'.repeat(24)])
+          for (const gap of [' ', '\t', '\n']) {
+            const output = sanitizePublishedText(
+              `before ${prefix}<!--${header}--><!--${payload}-->${gap}SECRETTARGET SENTINEL`,
+            );
+            expect(output).not.toContain('SECRETTARGET');
+            expect(output).toContain('before');
+            expect(output).toContain('SENTINEL');
+          }
+    },
+  );
+  it('keeps a nonempty comment distinct from an empty formatting gap', () => {
+    const output = sanitizePublishedText(
+      'before <!--password=--><!--ordinary--> FOLLOWING SENTINEL',
+    );
+    expect(output).toContain('FOLLOWING');
+    expect(output).toContain('SENTINEL');
+  });
+});
