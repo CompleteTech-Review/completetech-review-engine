@@ -152,26 +152,30 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
     if (
       !request ||
       typeof request !== 'object' ||
-      unsupportedFields(request, ['model', 'messages', 'maxOutputTokens', 'structuredOutput']) ||
-      !Array.isArray(request.messages) ||
-      request.messages.length > 128 ||
-      request.messages.some(
-        (message) =>
-          !message ||
-          typeof message !== 'object' ||
-          unsupportedFields(message, ['role', 'content']),
-      )
+      unsupportedFields(request, ['model', 'messages', 'maxOutputTokens', 'structuredOutput'])
     )
       throw failure('invalid_request');
+    // Own each caller-supplied property once. Validate and transmit these same
+    // values, including array entries, so accessors cannot swap in unchecked data.
+    const model = request.model;
+    const messages = request.messages;
     const structured = request.structuredOutput;
     const outputTokenLimit = request.maxOutputTokens;
+    if (!Array.isArray(messages) || messages.length > 128) throw failure('invalid_request');
+    const ownedMessages = Array.from(messages, (message) => {
+      if (
+        !message ||
+        typeof message !== 'object' ||
+        unsupportedFields(message, ['role', 'content'])
+      )
+        throw failure('invalid_request');
+      const role = message.role;
+      const content = message.content;
+      return Object.freeze({ role, content });
+    });
     const owned = {
-      model: request.model,
-      messages: Object.freeze(
-        request.messages.map((message) =>
-          Object.freeze({ role: message?.role, content: message?.content }),
-        ),
-      ),
+      model,
+      messages: Object.freeze(ownedMessages),
       maxOutputTokens: outputTokenLimit === undefined ? 1024 : outputTokenLimit,
       ...(structured === undefined ? {} : { structuredOutput: structured }),
     };

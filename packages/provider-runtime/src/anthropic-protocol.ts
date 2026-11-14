@@ -168,7 +168,7 @@ class AnthropicStream implements WireStream {
       }
       case 'message_delta': {
         if (
-          this.phase === 'initial' ||
+          (this.phase !== 'content' && this.phase !== 'delta') ||
           this.block !== undefined ||
           !this.tokens ||
           !this.inputUsage

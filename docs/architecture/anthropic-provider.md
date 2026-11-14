@@ -124,9 +124,12 @@ JavaScript private field so normal object enumeration/serialization omits it.
 ## Explicit capability probe
 
 `probeProviderCapabilities(adapter, canonicalModel, signal)` is an operator action,
-not a construction/import side effect or a step before ordinary calls. It can
-make two billable requests: one schema-constrained invocation and one text stream.
-Invalid-request and pre-cancel rejection checks run before them. It independently
+not a construction/import side effect or a step before ordinary calls. It performs
+four adapter operations: invalid-request and pre-cancel rejection checks, then a
+schema-constrained invocation and a text stream. A conforming adapter rejects the
+first two before transport, leaving two potentially billable requests. An adapter
+under test may be faulty and send all four operations; the probe does not enforce
+a transport-level request or spend cap. Budget and authorize that possibility. It independently
 validates the returned text/output identity, usage and completion, under an overall
 30-second deadline. Each actual adapter operation retains its own smaller deadline.
 The registry must admit this action against enabled, unrevoked, current terms

@@ -519,3 +519,37 @@ describe('Anthropic stream lifecycle', () => {
     );
   });
 });
+
+describe('review regression: terminal delta ownership', () => {
+  it.each([null, 'end_turn', 'max_tokens', 'refusal'])(
+    'rejects any later semantic delta (%s)',
+    (stopReason) => {
+      const stream = final();
+      expectInvalid(() =>
+        event(stream, 'message_delta', {
+          delta: { stop_reason: stopReason },
+          usage: { output_tokens: 3 },
+        }),
+      );
+    },
+  );
+
+  it('preserves repeated nonterminal updates before the unique terminal delta', () => {
+    const stream = contentClosed();
+    for (const outputTokens of [2, 3])
+      event(stream, 'message_delta', {
+        delta: { stop_reason: null },
+        usage: { output_tokens: outputTokens },
+      });
+    event(stream, 'message_delta', {
+      delta: { stop_reason: 'end_turn' },
+      usage: { output_tokens: 4 },
+    });
+    expect(event(stream, 'ping')).toEqual({});
+    expect(event(stream, 'message_stop').completed?.usage).toEqual({
+      inputTokens: 8,
+      outputTokens: 4,
+    });
+    expect(() => stream.finish()).not.toThrow();
+  });
+});

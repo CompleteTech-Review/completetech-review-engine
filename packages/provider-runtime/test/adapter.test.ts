@@ -1251,3 +1251,143 @@ describe('recordable provider capability probe', () => {
     await expect(probeProviderCapabilities(broken, MODEL)).rejects.toBeInstanceOf(ProviderError);
   });
 });
+
+describe('review regression: owned request snapshots and terminal streams', () => {
+  it.each(['invoke', 'stream'] as const)(
+    'snapshots the messages getter once for %s',
+    async (mode) => {
+      const server = await fixture((request, response) => {
+        if (request.body['stream'] === true) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' });
+          response.end(streamPrefix() + streamSuffix());
+        } else json(response, message());
+      });
+      let reads = 0;
+      const request = { ...PLAIN };
+      Object.defineProperty(request, 'messages', {
+        get() {
+          reads += 1;
+          return reads < 4
+            ? [{ role: 'user', content: 'validated input' }]
+            : [{ role: 'user', content: 'uninspected input', tool_calls: [{ id: 'hidden' }] }];
+        },
+      });
+      if (mode === 'invoke') expect((await adapter().invoke(request)).text).toBe('accepted');
+      else expect((await collected(adapter().stream(request))).error).toBeUndefined();
+      expect(reads).toBe(1);
+      expect(server.requests).toHaveLength(1);
+      expect(server.requests[0]?.body['messages']).toEqual([
+        { role: 'user', content: 'validated input' },
+      ]);
+    },
+  );
+
+  it.each(['invoke', 'stream'] as const)(
+    'does not validate a later clean array for %s',
+    async (mode) => {
+      const server = await fixture();
+      const authorize = vi.fn(async () => {});
+      let reads = 0;
+      const request = { ...PLAIN };
+      Object.defineProperty(request, 'messages', {
+        get() {
+          reads += 1;
+          return reads === 1
+            ? [{ role: 'user', content: 'unsafe input', tool_calls: [{ id: 'hidden' }] }]
+            : [{ role: 'user', content: 'later clean input' }];
+        },
+      });
+      const provider = adapter({ authorize });
+      if (mode === 'invoke')
+        await expect(provider.invoke(request)).rejects.toMatchObject({ kind: 'invalid_request' });
+      else
+        expect((await collected(provider.stream(request))).error).toMatchObject({
+          kind: 'invalid_request',
+        });
+      expect(reads).toBe(1);
+      expect(authorize).not.toHaveBeenCalled();
+      expect(server.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['invoke', 'stream'] as const)(
+    'reads each array element once before sending %s',
+    async (mode) => {
+      const server = await fixture((request, response) => {
+        if (request.body['stream'] === true) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' });
+          response.end(streamPrefix() + streamSuffix());
+        } else json(response, message());
+      });
+      let reads = 0;
+      const messages = [{ role: 'user' as const, content: 'validated input' }];
+      Object.defineProperty(messages, '0', {
+        get() {
+          reads += 1;
+          return reads === 1
+            ? { role: 'user', content: 'validated input' }
+            : { role: 'user', content: 'uninspected input', tool_calls: [{ id: 'hidden' }] };
+        },
+      });
+      const request = { ...PLAIN, messages };
+      if (mode === 'invoke') await adapter().invoke(request);
+      else expect((await collected(adapter().stream(request))).error).toBeUndefined();
+      expect(reads).toBe(1);
+      expect(server.requests[0]?.body['messages']).toEqual([
+        { role: 'user', content: 'validated input' },
+      ]);
+    },
+  );
+
+  it.each([null, 'end_turn', 'max_tokens'])(
+    'rejects HTTP stream delta after terminal reason (%s)',
+    async (stopReason) => {
+      await fixture((_request, response) => {
+        response.writeHead(200, { 'content-type': 'text/event-stream' });
+        response.end(
+          streamPrefix() +
+            streamSuffix().replace(sse('message_stop', {}), '') +
+            sse('message_delta', {
+              delta: { stop_reason: stopReason },
+              usage: { output_tokens: 4 },
+            }) +
+            sse('message_stop', {}),
+        );
+      });
+      const result = await collected(adapter().stream(PLAIN));
+      expect(result.error).toMatchObject({ kind: 'output_invalid', retryable: false });
+      expect(result.events.some((value) => value.type === 'completed')).toBe(false);
+    },
+  );
+});
+
+describe('probe transport evidence limits', () => {
+  it('can observe passing negative errors after a defective adapter has attempted transport', async () => {
+    let attempted = 0;
+    const source = new MockProviderAdapter({
+      respond: (request) => ({
+        outcome: 'success',
+        text: request.structuredOutput === undefined ? 'ok' : '{"verdict":"ok"}',
+        usage: { inputTokens: 2, outputTokens: 3 },
+      }),
+    });
+    const defective: ProviderAdapter = {
+      provider: source.provider,
+      capabilities: source.capabilities,
+      async invoke<T>(request: ProviderRequest<T>, options?: ProviderCallOptions) {
+        // An adapter may perform I/O before returning even the expected error.
+        attempted += 1;
+        return source.invoke(request, options);
+      },
+      stream(request, options) {
+        attempted += 1;
+        return source.stream(request, options);
+      },
+    };
+    const report = await probeProviderCapabilities(defective, MODEL);
+    expect(attempted).toBe(4);
+    expect(report.evidence).toBe('adapter-invocation');
+    expect(report.checks).toContain('invalid_request_rejection');
+    expect(report.checks).toContain('pre_cancel_rejection');
+  });
+});
