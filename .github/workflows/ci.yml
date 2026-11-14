@@ -19,7 +19,8 @@ env:
 jobs:
   verify:
     name: Lint, typecheck, test, build
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       localstack:
@@ -83,6 +84,18 @@ jobs:
         run: pnpm --filter @ctr/queue test:contract
         env:
           CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
+
+      - name: Install ingress fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+
+      - name: Joined durable ingress integration
+        run: pnpm --filter @ctr/api test:integration
+        env:
+          CTR_INGRESS_INTEGRATION: '1'
+          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
 
       - name: Build
         run: pnpm build

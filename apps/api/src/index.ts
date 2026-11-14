@@ -7,6 +7,7 @@ import {
 } from '@ctr/observability';
 import { loadEnvFile, parseConfig } from '@ctr/config';
 import { buildApp } from './app.js';
+import { createDurableIngress, durableIngressOptionsFromEnv } from './durable-ingress.js';
 
 loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
 
@@ -33,8 +34,11 @@ const shutdown = (signal: string): Promise<void> => {
 try {
   const config = parseConfig();
   telemetry = await startRuntimeTelemetry(parseObservabilityConfiguration('api'));
+  const ingressOptions = durableIngressOptionsFromEnv(process.env);
+  const durableIngress = ingressOptions ? createDurableIngress(ingressOptions) : undefined;
   app = buildApp({
     config,
+    ...(durableIngress ? { durableIngress } : {}),
     ...(telemetry.enabled ? { telemetry: telemetry.measurements } : {}),
   });
   process.once('SIGINT', () => {
