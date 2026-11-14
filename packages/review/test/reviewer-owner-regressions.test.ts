@@ -181,3 +181,20 @@ describe('formatted hidden installation bodies and complete HTML attributes', ()
     },
   );
 });
+
+describe('nested image alt on actual publication', () => {
+  it.each([
+    [
+      'before ghs_123_![![AAA**BBB**.CCC**DDD**.EEE**FFF**](x)](x)SECRETTAIL9 SENTINEL',
+      'SECRETTAIL9',
+    ],
+    ['before ![![pass**word**=](x)](x)HIDDENSECRETXYZ9 SENTINEL', 'HIDDENSECRETXYZ9'],
+    ['before ![![pass`word`=](x)](x)HIDDENSECRETXYZ9 SENTINEL', 'HIDDENSECRETXYZ9'],
+    ['before ![![B**earer** ](x)](x)HIDDENSECRETXYZ9 SENTINEL', 'HIDDENSECRETXYZ9'],
+  ])('protects a nested image credential', async (input, secret) => {
+    const result = await publish(input);
+    expect(result).not.toContain(secret);
+    expect(result).toContain('before');
+    expect(result).toContain('SENTINEL');
+  });
+});

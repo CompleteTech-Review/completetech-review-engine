@@ -168,3 +168,46 @@ it.each(['"', '&quot;', '&#x200b;'])(
     expect(output).toContain('SENTINEL');
   },
 );
+
+describe('nested image alt recognition', () => {
+  it('protects installation bodies through nested parsed formatting', () => {
+    for (const body of [
+      'AAA**BBB**.CCC**DDD**.EEE**FFF**',
+      'AAA**BBB**.CCC**DDD**.EEE**FFF**'.repeat(25),
+    ]) {
+      const input = `before ghs_123_![![${body}](x)](x)SECRETTAIL9 SENTINEL`;
+      const output = sanitizePublishedText(input);
+      expect(output).not.toContain('SECRETTAIL9');
+      expect(output).not.toContain('ghs');
+      expect(output).toContain('before');
+      expect(output).toContain('SENTINEL');
+    }
+  });
+  it.each(['pass**word**=', 'pass`word`=', 'B**earer** '])(
+    'protects generic header %s in nested alt',
+    (header) => {
+      const output = sanitizePublishedText(`before ![![${header}](x)](x)HIDDENSECRETXYZ9 SENTINEL`);
+      expect(output).not.toContain('HIDDENSECRETXYZ9');
+      expect(output).toContain('before');
+      expect(output).toContain('SENTINEL');
+    },
+  );
+});
+
+it.each(['pass[**word**](x)=', 'pass`word`='])(
+  'recognizes %s through three nested images',
+  (header) => {
+    const output = sanitizePublishedText(
+      `before ![![![${header}](x)](x)](x)HIDDENSECRETXYZ9 SENTINEL`,
+    );
+    expect(output).not.toContain('HIDDENSECRETXYZ9');
+    expect(output).toContain('SENTINEL');
+  },
+);
+it('does not remove literal code punctuation or whitespace to invent hidden body length', () => {
+  for (const body of ['ABC`***`DEF', 'ABC DEF']) {
+    const output = sanitizePublishedText(`before ghs_1![![${body}](x)](x)TAIL SENTINEL`);
+    expect(output).toContain('TAIL');
+    expect(output).toContain('SENTINEL');
+  }
+});

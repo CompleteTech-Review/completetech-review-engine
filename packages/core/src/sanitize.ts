@@ -1691,6 +1691,35 @@ function removeMarkup(raw: PublicationText): PublicationText {
     })),
   );
   const tokens = parsed.tokens;
+  // Follow the pinned renderer's image-alt token semantics without recursively
+  // traversing the JavaScript stack. All images in a unit share this budget.
+  let altWork = 0;
+  const imageAlt = (
+    children: NonNullable<(typeof tokens)[number]['children']>,
+  ): string | undefined => {
+    const stack: { tokens: typeof children; index: number }[] = [{ tokens: children, index: 0 }];
+    const chunks: string[] = [];
+    while (stack.length) {
+      const frame = stack[stack.length - 1]!;
+      if (frame.index === frame.tokens.length) {
+        stack.pop();
+        continue;
+      }
+      const child = frame.tokens[frame.index++]!;
+      if (++altWork > 32768) return undefined;
+      if (child.type === 'image') {
+        if (!child.children) return undefined;
+        stack.push({ tokens: child.children, index: 0 });
+      } else if (
+        ['text', 'text_special', 'code_inline', 'html_inline', 'html_block'].includes(child.type)
+      ) {
+        altWork += child.content.length;
+        if (altWork > 32768) return undefined;
+        chunks.push(child.content);
+      } else if (child.type === 'softbreak' || child.type === 'hardbreak') chunks.push('\n');
+    }
+    return chunks.join('');
+  };
   const tokenText = (
     token: (typeof tokens)[number],
     hidden = false,
@@ -1761,7 +1790,9 @@ function removeMarkup(raw: PublicationText): PublicationText {
           output.push(linkMarkers.pop() ?? publicationText(' [link removed]', true));
           continue;
         }
-        if (token.type === 'image')
+        if (token.type === 'image') {
+          const alt = token.children ? imageAlt(token.children) : undefined;
+          if (alt === undefined) return publicationText('[content omitted]', true);
           output.push(
             removedPublication(
               '[image removed]',
@@ -1769,7 +1800,7 @@ function removeMarkup(raw: PublicationText): PublicationText {
               [
                 // Parsed alt children remove only parser-owned formatting;
                 // code and literal punctuation remain in their content.
-                ...(token.children ? [token.children.map((child) => child.content).join('')] : []),
+                alt,
                 token.content,
                 ...parsed.payloads(token),
                 ...(token.attrs?.map((attribute) => String(attribute[1])) ?? []),
@@ -1778,7 +1809,7 @@ function removeMarkup(raw: PublicationText): PublicationText {
               raw.rawContext,
             ),
           );
-        else if (token.type === 'html_inline') {
+        } else if (token.type === 'html_inline') {
           if (
             /^<(?:void|string|number|boolean|unknown|never|any)>$/.test(token.content) &&
             /\bPromise$/.test(output.at(-1)?.text ?? '')
