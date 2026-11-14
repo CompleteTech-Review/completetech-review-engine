@@ -308,6 +308,7 @@ interface RemovedOwner extends RedactionSpan {
   readonly blockBoundary: boolean;
   readonly wholeValue: boolean;
   readonly formattingGap: boolean;
+  readonly emptyFormattingGap: boolean;
   readonly id: object;
 }
 interface InstallationSeed {
@@ -350,10 +351,12 @@ function publicationText(text: string, hidden = false, literal = false): Publica
 // Parser-owned nonvoid tags, empty comments, and valueless break elements are
 // formatting gaps. Other void elements can occupy a value.
 function isHtmlFormattingGap(text: string): boolean {
-  if (text.startsWith('<!--') && text.endsWith('-->')) {
-    // The parser has already established comment ownership. Normalize only its
-    // payload to distinguish a recognition-empty gap from an occupied value.
-    const payload = text.slice(4, -3);
+  const isComment = text.startsWith('<!--') && text.endsWith('-->');
+  const isCdata = text.startsWith('<![CDATA[') && text.endsWith(']]>');
+  if (isComment || isCdata) {
+    // Ownership is already established. Normalize only the owned payload to
+    // distinguish a recognition-empty gap from an occupied value.
+    const payload = text.slice(isComment ? 4 : 9, -3);
     return installationView(publicationText(payload), false).text.trim().length === 0;
   }
   const match = /^<\/?([A-Za-z][\w:-]*)(?=\s|>|\/)/.exec(text);
@@ -418,8 +421,9 @@ function removedPublication(
       });
     }
   }
-  for (const payload of payloads ??
-    (marker.includes('html removed') ? htmlPayloads(text) : [text])) {
+  const semanticPayloads =
+    payloads ?? (marker.includes('html removed') ? htmlPayloads(text) : [text]);
+  for (const payload of semanticPayloads) {
     const prefix = installationView(publicationText(payload), false, false, false, true).text;
     if (!blockBoundary) {
       let longest = '';
@@ -450,6 +454,12 @@ function removedPublication(
       }
     }
   }
+  const formattingGap = marker.includes('html removed') && isHtmlFormattingGap(text);
+  const emptyFormattingGap =
+    formattingGap &&
+    semanticPayloads.every(
+      (payload) => installationView(publicationText(payload), false).text.trim().length === 0,
+    );
   const unique = new Map<string, RecognitionSeed>();
   for (const seed of seeds) unique.set(seedKey(seed), seed);
   return {
@@ -463,7 +473,8 @@ function removedPublication(
         headers,
         blockBoundary,
         wholeValue: payloads?.length === 0,
-        formattingGap: marker.includes('html removed') && isHtmlFormattingGap(text),
+        formattingGap,
+        emptyFormattingGap,
       },
     ],
     rawContext: explicitContext ?? (typeof owned === 'string' ? undefined : owned.rawContext),
@@ -1430,7 +1441,15 @@ function credentialView(
     const continuation = owner ? nextVisible[owner.end]! : input.text.length;
     const opensValue =
       continuation < input.text.length && `"'[{`.includes(input.text[continuation]!);
-    if (occupancy && owner && !opensValue && (occupied || completeHeader())) {
+    // Visible headers skip only recognition-empty gaps. An attributed
+    // removed node can still represent a complete value in this projection.
+    if (
+      occupancy &&
+      owner &&
+      !owner.emptyFormattingGap &&
+      !opensValue &&
+      (occupied || completeHeader())
+    ) {
       if (occupied) ends[ends.length - 1] = owner.blockBoundary ? owner.start : owner.end;
       else {
         characters.push('A');

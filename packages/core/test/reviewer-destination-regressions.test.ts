@@ -392,3 +392,56 @@ describe('recognition-empty owned comments', () => {
     expect(output).toContain('SENTINEL');
   });
 });
+
+describe('visible headers and recognition-empty CDATA', () => {
+  it.each(['password=', 'Bearer ', 'pass**word**=', 'B**earer** '])(
+    'protects %s through empty formatting',
+    (header) => {
+      for (const owner of ['<!---->', '<i>', '<br>', '<!--&#32;-->'])
+        for (const gap of [' ', '\t', '\n'])
+          for (const value of header.replaceAll('*', '').startsWith('Bearer')
+            ? ['SECRETTARGET']
+            : ['SECRETTARGET', '"FIRSTPART SECRETTARGET"']) {
+            const output = sanitizePublishedText(`before ${header}${owner}${gap}${value} SENTINEL`);
+            expect(output).not.toContain('SECRETTARGET');
+            expect(output).toContain('before');
+            expect(output).toContain('SENTINEL');
+          }
+    },
+  );
+  it.each(['', ' ', '&#32;', '&#x200b;', '&#xE000;CTRQK0&#xE001;'])(
+    'protects a pending value through empty CDATA %s',
+    (payload) => {
+      for (const header of ['password=', 'Bearer ', 'pass&#119;ord='])
+        for (const prefix of ['', 'ghs_' + 'a'.repeat(24)])
+          for (const gap of [' ', '\t', '\n']) {
+            const output = sanitizePublishedText(
+              `before ${prefix}<!--${header}--><![CDATA[${payload}]]>${gap}SECRETTARGET SENTINEL`,
+            );
+            expect(output).not.toContain('SECRETTARGET');
+            expect(output).toContain('before');
+            expect(output).toContain('SENTINEL');
+          }
+    },
+  );
+  it('preserves evidence after established removed values', () => {
+    for (const input of [
+      'password=https://safe.test/private "ordinary evidence" SENTINEL',
+      '<!--password=-->https://safe.test/private "ordinary evidence" SENTINEL',
+      '<input password=""> "ordinary evidence" SENTINEL',
+      '<!--password=-->person@example.test "ordinary evidence" SENTINEL',
+    ]) {
+      const output = sanitizePublishedText(input);
+      expect(output).toContain('ordinary evidence');
+      expect(output).toContain('SENTINEL');
+    }
+  });
+});
+
+it('preserves following evidence after a nonempty CDATA value', () => {
+  const output = sanitizePublishedText(
+    'before <!--password=--><![CDATA[ordinary]]> FOLLOWING SENTINEL',
+  );
+  expect(output).toContain('FOLLOWING');
+  expect(output).toContain('SENTINEL');
+});

@@ -348,3 +348,36 @@ describe('recognition-empty owned comments on publication', () => {
     expect(result).toContain('SENTINEL');
   });
 });
+
+describe('visible headers and recognition-empty CDATA on publication', () => {
+  it.each(['password=', 'Bearer ', 'pass**word**=', 'B**earer** '])(
+    'protects %s through empty formatting',
+    async (header) => {
+      for (const owner of ['<!---->', '<i>', '<br>', '<!--&#32;-->'])
+        for (const gap of [' ', '\t', '\n'])
+          for (const value of header.replaceAll('*', '').startsWith('Bearer')
+            ? ['SECRETTARGET']
+            : ['SECRETTARGET', '"FIRSTPART SECRETTARGET"']) {
+            const result = await publish(`before ${header}${owner}${gap}${value} SENTINEL`);
+            expect(result).not.toContain('SECRETTARGET');
+            expect(result).toContain('before');
+            expect(result).toContain('SENTINEL');
+          }
+    },
+  );
+  it.each(['', ' ', '&#32;', '&#x200b;', '&#xE000;CTRQK0&#xE001;'])(
+    'protects a pending value through empty CDATA %s',
+    async (payload) => {
+      for (const header of ['password=', 'Bearer ', 'pass&#119;ord='])
+        for (const prefix of ['', 'ghs_' + 'a'.repeat(24)])
+          for (const gap of [' ', '\t', '\n']) {
+            const result = await publish(
+              `before ${prefix}<!--${header}--><![CDATA[${payload}]]>${gap}SECRETTARGET SENTINEL`,
+            );
+            expect(result).not.toContain('SECRETTARGET');
+            expect(result).toContain('before');
+            expect(result).toContain('SENTINEL');
+          }
+    },
+  );
+});
