@@ -307,3 +307,23 @@ describe('formatting and escaped payload recognition', () => {
     },
   );
 });
+
+describe('immutable parser-accepted payload observations', () => {
+  const owners = [
+    (prefix: string) =>
+      `${prefix}\\href{password=&quot;first &amp;quot; }{} SECRETTARGET" SENTINEL`,
+    (prefix: string) =>
+      `${prefix}![x](x "password=&quot;first &amp;quot; ") SECRETTARGET" SENTINEL`,
+    (prefix: string) => `${prefix}[x](x "password=&quot;first &amp;quot; ") SECRETTARGET" SENTINEL`,
+    (prefix: string) =>
+      `${prefix}![x][ref] SECRETTARGET" SENTINEL\n\n[ref]: x "password=&quot;first &amp;quot; "`,
+  ];
+  it.each(owners)('protects the original unfinished quoted state', (owner) => {
+    for (const prefix of ['', 'ghs_' + 'a'.repeat(24)]) {
+      const output = sanitizePublishedText(`before ${owner(prefix)}`);
+      expect(output).not.toContain('SECRETTARGET');
+      expect(output).toContain('before');
+      expect(output).toContain('SENTINEL');
+    }
+  });
+});

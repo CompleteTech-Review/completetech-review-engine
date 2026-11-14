@@ -275,3 +275,22 @@ describe('formatting and escaped payloads on publication', () => {
     },
   );
 });
+
+describe('immutable parser-accepted payloads on publication', () => {
+  it.each([
+    (prefix: string) =>
+      `${prefix}\\href{password=&quot;first &amp;quot; }{} SECRETTARGET" SENTINEL`,
+    (prefix: string) =>
+      `${prefix}![x](x "password=&quot;first &amp;quot; ") SECRETTARGET" SENTINEL`,
+    (prefix: string) => `${prefix}[x](x "password=&quot;first &amp;quot; ") SECRETTARGET" SENTINEL`,
+    (prefix: string) =>
+      `${prefix}![x][ref] SECRETTARGET" SENTINEL\n\n[ref]: x "password=&quot;first &amp;quot; "`,
+  ])('protects a real inline finding', async (owner) => {
+    for (const prefix of ['', 'ghs_' + 'a'.repeat(24)]) {
+      const result = await publish(`before ${owner(prefix)}`);
+      expect(result).not.toContain('SECRETTARGET');
+      expect(result).toContain('before');
+      expect(result).toContain('SENTINEL');
+    }
+  });
+});

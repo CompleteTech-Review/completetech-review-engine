@@ -427,14 +427,20 @@ function removedPublication(
           body: longest.slice(0, 20),
         });
     }
-    const payloadHeaders = new Set<string>();
-    const pending = pendingGeneric(prefix, '', payloadHeaders);
-    const completeHeader = new RegExp(`(?:${COMPOSITE_ASSIGNMENT_PATTERN.source})$`, 'i');
-    const occupied = wholePrivateURL(prefix) && completeHeader.test(prefix) ? prefix + 'A' : prefix;
-    const continuation = occupied + (blockBoundary ? '\n' : '');
-    if (pending && (!blockBoundary || pendingGeneric(continuation))) {
-      for (const header of payloadHeaders) headers.add(header);
-      seeds.push({ kind: 'generic', owner, at: marker.length, prefix: continuation });
+    // Parser-accepted fields can already be decoded. Observe their original
+    // spelling as well as the additional representation view before either
+    // can suppress independent pending quoted-value state.
+    for (const observed of new Set([payload, prefix])) {
+      const payloadHeaders = new Set<string>();
+      const pending = pendingGeneric(observed, '', payloadHeaders);
+      const completeHeader = new RegExp(`(?:${COMPOSITE_ASSIGNMENT_PATTERN.source})$`, 'i');
+      const occupied =
+        wholePrivateURL(observed) && completeHeader.test(observed) ? observed + 'A' : observed;
+      const continuation = occupied + (blockBoundary ? '\n' : '');
+      if (pending && (!blockBoundary || pendingGeneric(continuation))) {
+        for (const header of payloadHeaders) headers.add(header);
+        seeds.push({ kind: 'generic', owner, at: marker.length, prefix: continuation });
+      }
     }
   }
   const unique = new Map<string, RecognitionSeed>();
