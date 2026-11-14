@@ -1020,3 +1020,46 @@ describe('removed recognition metadata transformations', () => {
     expect(result).toContain('content omitted');
   });
 });
+
+describe('original target evidence in syntax-owned hrefs', () => {
+  const tail = '.PAYLOADsynthetic999.SIGNATUREsynthetic999';
+  it.each([
+    ['ghs&#95;Ab', ''],
+    ['g&#104;s_Ab', ''],
+    ['ghs\\_Ab', ''],
+    ['gh&#x200b;s_Ab', ''],
+    ['ghs&#95;', 'Ab'],
+    ['g&#104;', 's_Ab'],
+    ['g&#x200b;h', 's_Ab'],
+  ])(
+    'redacts the entire continuation after an original encoded target: %s',
+    (target, labelPrefix) => {
+      const result = sanitizePublishedText(
+        `\\href{${target}}{${labelPrefix}${tail} retained evidence} SENTINEL`,
+      );
+      expect(result).not.toContain('PAYLOAD');
+      expect(result).not.toContain('SIGNATURE');
+      expect(result).toContain('retained evidence');
+      expect(result).toContain('SENTINEL');
+    },
+  );
+  it.each(['&#92;href{ghs&#95;Ab}{', '\\href&#123;ghs&#95;Ab}{', '\\href{ghs&#95;Ab&#125;{'])(
+    'does not turn decoded href punctuation into ownership: %s',
+    (opener) => {
+      const result = sanitizePublishedText(opener + tail + ' retained evidence} SENTINEL');
+      expect(result).toContain('PAYLOAD');
+      expect(result).toContain('SIGNATURE');
+      expect(result).toContain('retained evidence');
+      expect(result).not.toContain('link removed');
+    },
+  );
+  it('keeps code punctuation from granting hidden-anchor ownership', () => {
+    const result = sanitizePublishedText(
+      '`\\href{ghs&#95;Ab}{' + tail + ' retained evidence}` SENTINEL',
+    );
+    expect(result).toContain('PAYLOAD');
+    expect(result).toContain('SIGNATURE');
+    expect(result).toContain('retained evidence');
+    expect(result).not.toContain('link removed');
+  });
+});

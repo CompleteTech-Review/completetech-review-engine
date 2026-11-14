@@ -45,6 +45,36 @@ class TokenFindingGateway extends MockModelGateway {
 }
 
 describe('stateless installation tokens on actual publication surfaces', () => {
+  it.each(['ghs&#95;Ab', 'g&#104;s_Ab', 'ghs\\_Ab', 'gh&#x200b;s_Ab', 'g&#104;', 'g&#x200b;h'])(
+    'keeps encoded href target anchors effective on composed surfaces: %s',
+    async (target) => {
+      const prefix = target === 'g&#104;' || target === 'g&#x200b;h' ? 's_Ab' : '';
+      const text = `\\href{${target}}{${prefix}.PAYLOADsynthetic999.SIGNATUREsynthetic999 retained evidence} SENTINEL`;
+      const result = await runMockReview(
+        {
+          tenantId: 'tenant-token-regression',
+          repository: 'CompleteTech-Review/sandbox',
+          pullRequestNumber: 1088,
+          headSha,
+          files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+        },
+        new TokenFindingGateway(text, text),
+      );
+      const payload = renderDryRunPayload(result);
+      expect(payload.review.comments).toHaveLength(1);
+      expect(payload.check.output.text).toBe(payload.review.body);
+      for (const value of [
+        payload.review.body,
+        payload.check.output.text,
+        payload.review.comments[0]!.body,
+      ]) {
+        expect(value).not.toContain('PAYLOAD');
+        expect(value).not.toContain('SIGNATURE');
+        expect(value).toContain('retained evidence');
+        expect(value).toContain('SENTINEL');
+      }
+    },
+  );
   it.each([
     [
       'whole removed generic value',

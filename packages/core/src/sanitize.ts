@@ -329,7 +329,7 @@ function publicationText(text: string, hidden = false, literal = false): Publica
 function removedPublication(marker: string, owned: string | PublicationText): PublicationText {
   const value = publicationText(marker, true);
   const owner = {};
-  const text = typeof owned === 'string' ? owned : owned.text;
+  const text = stripControlCharacters(typeof owned === 'string' ? owned : owned.text);
   const seeds: InstallationSeed[] = [];
   // Keep only bounded recognition summaries, including partial prefix splits.
   // Representation decoding cannot create ownership: this content is already owned.
@@ -1147,7 +1147,13 @@ function cleanPublication(input: PublicationText): PublicationText {
   const hrefInput = value;
   value = publicationSyntaxReplace(value, /\\href\s*\{([^{}\n]*)\}\s*\{([^{}\n]*)\}/gi, (match) => {
     const start = match.index + match[0].length - match[2]!.length - 1;
-    const removed = removedPublication(' [link removed]', match[1]!);
+    // The syntax view masks decoded literal bytes only to decide ownership.
+    // Recognition must use original target bytes and surviving metadata.
+    const targetStart = match.index + match[0].indexOf('{') + 1;
+    const removed = removedPublication(
+      ' [link removed]',
+      publicationSlice(hrefInput, targetStart, targetStart + match[1]!.length),
+    );
     return publicationJoin([
       { ...publicationText(''), seeds: removed.seeds.map((seed) => ({ ...seed, at: 0 })) },
       publicationSlice(hrefInput, start, start + match[2]!.length),
