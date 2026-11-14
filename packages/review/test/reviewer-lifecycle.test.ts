@@ -22,11 +22,22 @@ class Gateway extends MockModelGateway {
 
   override async complete(): Promise<MockGatewayResponse> {
     return {
-      findings: [{
-        id: 'lifecycle', fingerprint: 'lifecycle', agentId: MOCK_AGENT.key,
-        title: 'lifecycle', body: this.input, severity: 'blocker', evidenceLevel: 'static_tool',
-        confidence: 1, file: 'src/example.ts', line: 1, status: 'open', headSha,
-      }],
+      findings: [
+        {
+          id: 'lifecycle',
+          fingerprint: 'lifecycle',
+          agentId: MOCK_AGENT.key,
+          title: 'lifecycle',
+          body: this.input,
+          severity: 'blocker',
+          evidenceLevel: 'static_tool',
+          confidence: 1,
+          file: 'src/example.ts',
+          line: 1,
+          status: 'open',
+          headSha,
+        },
+      ],
       usage: { inputTokens: 1, outputTokens: 1 },
     };
   }
@@ -36,10 +47,16 @@ describe('generic recognition on the actual publication surface', () => {
   it.each(owners)('protects quoted continuations owned by %s', async (owner) => {
     for (const prefix of ['', 'ghs_' + 'a'.repeat(24)]) {
       const input = `before ${prefix}${owner}FIRSTPART syntheticSecretTail9" SENTINEL`;
-      const result = await runMockReview({
-        tenantId: 'reviewer', repository: 'CompleteTech-Review/sandbox', pullRequestNumber: 1088,
-        headSha, files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
-      }, new Gateway(input));
+      const result = await runMockReview(
+        {
+          tenantId: 'reviewer',
+          repository: 'CompleteTech-Review/sandbox',
+          pullRequestNumber: 1088,
+          headSha,
+          files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+        },
+        new Gateway(input),
+      );
       const payload = renderDryRunPayload(result);
       expect(payload.review.comments).toHaveLength(1);
       const body = payload.review.comments[0]!.body;
