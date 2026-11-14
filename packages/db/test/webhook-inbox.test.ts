@@ -573,6 +573,10 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0023_durable_webhook_ingress.down.sql', import.meta.url),
       'utf8',
     );
+    const handoffInverse = readFileSync(
+      new URL('../migrations/0035_workflow_handoff.down.sql', import.meta.url),
+      'utf8',
+    );
     const lifecycleInverse = readFileSync(
       new URL('../migrations/0034_installation_lifecycle.down.sql', import.meta.url),
       'utf8',
@@ -712,6 +716,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         await client.query(`SET LOCAL search_path TO "${target}", public`);
         // Reverse the full later chain in order. Each inverse retains its guard.
         // A rejected 0023 downgrade rolls every preceding inverse back atomically.
+        await client.query(handoffInverse);
         await client.query(lifecycleInverse);
         await client.query(snapshotInverse);
         await client.query(executionInverse);
@@ -737,6 +742,16 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           client.release();
         }
       }
+      const handoffTables = await fixture.admin.query(
+        'SELECT to_regclass($1) AS handoff, to_regclass($2) AS routes, to_regclass($3) AS receipts',
+        [
+          `${target}.review_workflow_handoffs`,
+          `${target}.webhook_consumer_routes`,
+          `${target}.webhook_workflow_receipts`,
+        ],
+      );
+      for (const value of Object.values(handoffTables.rows[0]!))
+        expect(value === null).toBe(scenario === 'roundtrip');
       const lifecycleTable = await fixture.admin.query(`SELECT to_regclass($1) AS object`, [
         `${target}.installation_lifecycle_receipts`,
       ]);
@@ -989,7 +1004,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       expect(
         (await runMigrations(fixture.worker, { directory: migrations, schema: upgradeSchema }))
           .applied,
-      ).toEqual(['0023', '0024', '0028', '0034']);
+      ).toEqual(['0023', '0024', '0028', '0034', '0035']);
       expect(
         (
           await fixture.admin.query(
