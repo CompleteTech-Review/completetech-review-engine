@@ -1334,8 +1334,17 @@ function credentialView(
   const header = new RegExp(`(?:${COMPOSITE_ASSIGNMENT_PATTERN.source}|\\bBearer\\s+)$`, 'i');
   let lastSignificant = -1;
   let previousSignificant = -1;
+  // Hidden owners do not change the projected characters. Reuse the grammar
+  // result until the projection grows, including for whitespace and occupancy.
+  let cachedHeaderLength = -1;
+  let cachedHeader = false;
   const completeHeader = (): boolean => {
-    if (lastSignificant < 0) return false;
+    if (cachedHeaderLength === characters.length) return cachedHeader;
+    cachedHeaderLength = characters.length;
+    if (lastSignificant < 0) {
+      cachedHeader = false;
+      return false;
+    }
     const delimiter = characters[lastSignificant]!;
     let suffix: string;
     if (delimiter === ':' || delimiter === '=') {
@@ -1349,7 +1358,8 @@ function credentialView(
         .slice(Math.max(0, lastSignificant + 1 - 2200), lastSignificant + 1)
         .join('');
     if (lastSignificant + 1 < characters.length) suffix += ' ';
-    return header.test(suffix);
+    cachedHeader = header.test(suffix);
+    return cachedHeader;
   };
   const nextVisible = new Int32Array(input.text.length + 1);
   let next = input.text.length;
