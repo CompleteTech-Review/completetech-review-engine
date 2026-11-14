@@ -175,6 +175,9 @@ importers:
       '@types/node':
         specifier: ^24.10.0
         version: 24.19.2
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
