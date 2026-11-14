@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Pool, type PoolClient, type QueryResult } from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openInstallationControlDatabase } from '../src/installation-lifecycle.js';
 import { startInstallationLifecycleFixture } from './support/installation-lifecycle-fixture.js';
 
@@ -54,25 +54,14 @@ describe('installation control options', () => {
 
 describe.skipIf(!enabled)('installation control with actual restricted PostgreSQL login', () => {
   let fixture: Awaited<ReturnType<typeof startInstallationLifecycleFixture>>;
-  beforeAll(async () => {
-    fixture = await startInstallationLifecycleFixture();
-  }, 30000);
-  afterAll(async () => {
-    await fixture?.close();
-  });
+  // Each test owns a fresh disposable cluster. Durable suppression and lifecycle
+  // evidence are never cleared through cascading table operations.
   beforeEach(async () => {
-    // This is an owned disposable cluster, never a shared service or production credential.
-    await fixture.admin.query(
-      `TRUNCATE TABLE "${fixture.schema}".installation_lifecycle_receipts,"${fixture.schema}".installation_lifecycle_state,"${fixture.schema}".repository_installation_bindings,"${fixture.schema}".repositories CASCADE`,
-    );
-    await fixture.admin.query(`DELETE FROM "${fixture.schema}".installations WHERE id<>$1`, [
-      fixture.installationId,
-    ]);
-    await fixture.admin.query(
-      `UPDATE "${fixture.schema}".installations SET suspended_at=NULL WHERE id=$1`,
-      [fixture.installationId],
-    );
-  });
+    fixture = await startInstallationLifecycleFixture();
+  }, 30_000);
+  afterEach(async () => {
+    await fixture?.close();
+  }, 30_000);
   async function active() {
     const store = fixture.store();
     const expectedBinding = await store.read();
