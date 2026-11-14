@@ -42,8 +42,8 @@ export interface BuildAppOptions {
  */
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = Fastify({
-    // Defense in depth. Fastify's default request serializer records no headers,
-    // so this list is not exercised by request logs today. It still censors
+    // Defense in depth. The request serializer omits the headers object but logs
+    // host and accept-version as request fields. This list still censors
     // these fields in any log call, or any serializer, that carries them.
     // Tests exercise it through a header-preserving child logger.
     logger: {

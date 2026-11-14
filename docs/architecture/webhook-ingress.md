@@ -122,14 +122,14 @@ verifies these same bytes, unchanged, in `preHandler`; see
 - Webhook-scoped error responses use fixed messages. They do not echo the request body, a header value
   (including `X-Hub-Signature-256`), a digest, a secret, or the requested URL. The `401` body is
   the fixed `invalid_signature` message.
-- Request logs carry Fastify's standard request fields (method, URL, remote address). Fastify's
-  request serializer records no headers, so no header value is logged. The rejection path
+- Request logs carry method, URL, host, remote address and port, and `accept-version` when present
+  as `version`. The serializer omits the raw headers object. The rejection path
   logs only the error code and status. The configured request serializer removes the
   query string before logging every request URL. Not-found responses also omit queries,
   including outside the webhook prefix. No body or signature value appears in any log line.
 - The logger redacts `Authorization`, `Cookie`, `X-Hub-Signature-256` and `X-Hub-Signature` in
-  any log record that carries them. Fastify's default request serializer records no headers,
-  so request logs do not reach that list today. It is defense in depth. The regression test in
+  any log record that carries them. The request serializer omits the headers object, so
+  request logs do not reach that list today. It is defense in depth. The regression test in
   `apps/api/test/logger-redaction.test.ts` exercises it through a child of the configured
   logger with a header-preserving serializer, and fails if the list is removed.
 - Parser-level client errors log only a fixed classification, never the error or raw packet.
