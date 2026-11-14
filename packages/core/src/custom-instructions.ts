@@ -39,7 +39,7 @@ export function assessCustomInstructions(input: {
   return rules.flatMap(({ name, pattern }) => {
     if (!pattern.test(input.text)) return [];
     const fingerprint = createHash('sha256')
-      .update(JSON.stringify([metadata.file, metadata.headSha, name, input.text]))
+      .update(JSON.stringify(['ctr-custom-instruction/v1', name, metadata.file]))
       .digest('hex');
     return [
       FindingSchema.parse({
