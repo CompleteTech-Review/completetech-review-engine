@@ -44,3 +44,37 @@ describe('inverse fixture diagnostics', () => {
     },
   );
 });
+
+it('attributes a query after a handled rollback rejection, including while pending', async () => {
+  let report: (() => void) | undefined;
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const diagnostics = inverseDiagnostics((callback) => {
+    report = callback;
+  });
+  const queryError = new Error('query failed');
+  let rejectQuery!: (error: Error) => void;
+  const pending = new Promise<void>((_resolve, reject) => {
+    rejectQuery = reject;
+  });
+  const callback = diagnostics.callback(async () => {
+    await diagnostics.run('expected down rejection', () =>
+      expect(Promise.reject(new Error('contains data'))).rejects.toThrow('contains data'),
+    );
+    await diagnostics.run('delete fixture data', () => pending);
+  });
+  // Let the expected rejection assertion and the following query start.
+  await vi.waitFor(() => {
+    report?.();
+    expect(log).toHaveBeenLastCalledWith(
+      'Inverse fixture diagnostics:',
+      expect.objectContaining({ activePhase: 'delete fixture data' }),
+    );
+  });
+  rejectQuery(queryError);
+  await expect(callback).rejects.toBe(queryError);
+  report?.();
+  expect(log).toHaveBeenLastCalledWith(
+    'Inverse fixture diagnostics:',
+    expect.objectContaining({ activePhase: 'fixture cleanup', failedPhase: 'delete fixture data' }),
+  );
+});

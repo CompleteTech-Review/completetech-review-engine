@@ -60,16 +60,24 @@ describe.skipIf(!fixtureTestsEnabled)('repository migration inverses', () => {
             await up();
             const applied = await catalog();
             if (migration.version === '0009') {
-              await pool.query(
-                `INSERT INTO "${fixture.schema}".tenants (slug, name) VALUES ('example', 'Example')`,
+              await diagnostics.run('insert fixture data', () =>
+                pool.query(
+                  `INSERT INTO "${fixture.schema}".tenants (slug, name) VALUES ('example', 'Example')`,
+                ),
               );
-              await expect(down()).rejects.toThrow('contains data');
-              await pool.query(`DELETE FROM "${fixture.schema}".tenants`);
+              await diagnostics.run('expected down rejection', () =>
+                expect(fixture.down()).rejects.toThrow('contains data'),
+              );
+              await diagnostics.run('delete fixture data', () =>
+                pool.query(`DELETE FROM "${fixture.schema}".tenants`),
+              );
             }
             if (Number(migration.version) >= 15) {
               const downFile = migration.name.replace(/\.sql$/, '.down.sql');
               rmSync(join(directory, downFile));
-              await expect(down(1)).rejects.toThrow(downFile);
+              await diagnostics.run('expected down rejection', () =>
+                expect(fixture.down(1)).rejects.toThrow(downFile),
+              );
               expect(await catalog()).toEqual(applied);
               copyFileSync(join(source, downFile), join(directory, downFile));
             }
