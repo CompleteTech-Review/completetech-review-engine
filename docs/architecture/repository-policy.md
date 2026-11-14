@@ -2,7 +2,8 @@
 
 Tracking: #618, `CTR-E17-F02-T01`, CTR-REQ-023.
 
-This is a new replacement engineering contract derived from the issue and existing
+This contract describes `.github/multi-agent-review.yml` in a repository. It is a
+new replacement engineering contract derived from the issue and existing
 policy resolver. The original §11/§15 text is unavailable (#236); these fields and
 limits are not claimed to reproduce it. The published JSON Schema validates the
 JSON-compatible value obtained after YAML decoding. A YAML decoder must reject
