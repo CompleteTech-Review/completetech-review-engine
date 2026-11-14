@@ -128,6 +128,7 @@ export function mappedPublicationParser(markdown: MarkdownIt): {
     readonly tokens: Token[];
     readonly sensitivity: (token: Token) => readonly PublicationSourceUnit[] | undefined;
     readonly ownedSources: (token: Token) => readonly PublicationSourceRange[];
+    readonly payloads: (token: Token) => readonly string[];
     readonly reference: (token: Token) => ReferencePayload | undefined;
   };
 } {
@@ -136,6 +137,7 @@ export function mappedPublicationParser(markdown: MarkdownIt): {
   const contexts = new WeakMap<object, ParseContext>();
   const owned = new WeakMap<Token, readonly PublicationSourceRange[]>();
   const references = new WeakMap<Token, ReferencePayload>();
+  const payloads = new WeakMap<Token, readonly string[]>();
   const frames = new WeakMap<StateBlock, MappedText[][]>();
   const originalBlockState = markdown.block.State;
   markdown.block.State = class extends originalBlockState {
@@ -424,6 +426,15 @@ export function mappedPublicationParser(markdown: MarkdownIt): {
       if (!context || !bits) return result;
       let cursor = start;
       for (const token of state.tokens.slice(first)) {
+        if (
+          fields.enabled &&
+          ((name === 'image' && token.type === 'image') ||
+            (name === 'link' && token.type === 'link_open'))
+        )
+          payloads.set(
+            token,
+            fields.fields.filter((field) => field.end <= state.pos).map((field) => field.text),
+          );
         if (!owned.has(token)) {
           if (token.type === 'image' || token.type === 'html_inline') {
             const range = sourceRange(bits.slice(start, state.pos));
@@ -555,6 +566,7 @@ export function mappedPublicationParser(markdown: MarkdownIt): {
         tokens,
         sensitivity: (token) => context.tokens.get(token),
         ownedSources: (token) => owned.get(token) ?? [],
+        payloads: (token) => payloads.get(token) ?? [],
         reference: (token) => references.get(token),
       };
     },

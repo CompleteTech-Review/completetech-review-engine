@@ -92,3 +92,23 @@ describe('owned generic boundaries on actual publication', () => {
       }
   });
 });
+
+describe('parser accepted destination credentials', () => {
+  it.each(['![]', '[]'])('protects %s destination continuations on publication', async (label) => {
+    for (const [opener, closer] of [
+      ['"', '"'],
+      ['&quot;', '"'],
+      ['{', '}'],
+      ['[', ']'],
+    ])
+      for (const gap of [' ', '\t', '\n']) {
+        const result = await publish(
+          `before ${label}(password=${opener})${gap}FIRSTPART HIDDENSECRETXYZ9${closer} SENTINEL`,
+        );
+        expect(result).not.toContain('FIRSTPART');
+        expect(result).not.toContain('HIDDENSECRETXYZ9');
+        expect(result).toContain('before');
+        expect(result).toContain('SENTINEL');
+      }
+  });
+});

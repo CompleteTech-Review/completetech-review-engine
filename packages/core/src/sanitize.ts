@@ -1677,7 +1677,11 @@ function removeMarkup(raw: PublicationText): PublicationText {
           const removed = removedPublication(
             ' [link removed]',
             (token.attrGet('href') ?? '') + ' ' + (token.attrGet('title') ?? ''),
-            [String(token.attrGet('href') ?? ''), String(token.attrGet('title') ?? '')],
+            [
+              ...parsed.payloads(token),
+              String(token.attrGet('href') ?? ''),
+              String(token.attrGet('title') ?? ''),
+            ],
             parsed.ownedSources(token),
             raw.rawContext,
           );
@@ -1698,7 +1702,11 @@ function removeMarkup(raw: PublicationText): PublicationText {
             removedPublication(
               '[image removed]',
               token.content + ' ' + token.attrs?.map((attribute) => String(attribute[1])).join(' '),
-              [token.content, ...(token.attrs?.map((attribute) => String(attribute[1])) ?? [])],
+              [
+                token.content,
+                ...parsed.payloads(token),
+                ...(token.attrs?.map((attribute) => String(attribute[1])) ?? []),
+              ],
               parsed.ownedSources(token),
               raw.rawContext,
             ),
