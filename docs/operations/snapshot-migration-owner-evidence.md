@@ -94,7 +94,7 @@ repository root. SHA-256:
 | `after-final.log`    | `321594729363554050c1896613a530e446854af76831bbade7bebf0df3e4f531` |
 | `after-selected.log` | `87993463f1f9e903a5852a20ea4b3fb1f1a6af8f8666cbcb4557d58a503c222a` |
 
-No canonical catalog was edited. The missing0025–0027 predecessor integration,
-actual current0023 catalog acceptance, final canonical inventory/catalog generation,
-complete CI and two fresh exact-head reviews remain required. No merge, deployed
+At the time of this historical run, the canonical catalog and predecessor integration
+remained pending. The current ordered chain and regenerated catalog, complete CI,
+and two fresh exact-head reviews still require final validation. No merge, deployed
 migration, production lock-duration qualification or self-review is claimed.

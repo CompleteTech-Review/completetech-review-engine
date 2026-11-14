@@ -114,7 +114,17 @@
     {
       "version": "0023",
       "name": "0023_durable_webhook_ingress.sql",
-      "checksum": "1dae8a31632ed045ef5b84839a8fe931f6f403cea4baf3ba061d2ac49a54ba9c"
+      "checksum": "d4a28466b001c75d51ffc9a16792e05e46a72b6f7388bdc70f15056085072dea"
+    },
+    {
+      "version": "0024",
+      "name": "0024_review_execution_evidence.sql",
+      "checksum": "1f724233c6d9be4909b85b640887cfb3a732b5e05b0c78091ab3786c2d0f3781"
+    },
+    {
+      "version": "0034",
+      "name": "0034_installation_lifecycle.sql",
+      "checksum": "76daf01f71e2020f5d7b1c10b1e2d60e1e491676a461e859cee38e42ed0cab27"
     }
   ],
   "catalog": [
@@ -200,6 +210,21 @@
     },
     {
       "kind": "array_type",
+      "name": "_installation_control_grants",
+      "definition": ["installation_control_grants", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_installation_lifecycle_receipts",
+      "definition": ["installation_lifecycle_receipts", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_installation_lifecycle_state",
+      "definition": ["installation_lifecycle_state", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
       "name": "_installations",
       "definition": ["installations", "ctr", null, null]
     },
@@ -277,6 +302,11 @@
       "kind": "array_type",
       "name": "_review_checks",
       "definition": ["review_checks", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_review_execution_evidence",
+      "definition": ["review_execution_evidence", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -2131,6 +2161,52 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "delivery_reconciliations.reconciliation_creation_status",
+      "definition": [
+        9,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "delivery_reconciliations.reconciliation_keyless",
+      "definition": [
+        10,
+        "boolean",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -4247,6 +4323,489 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.app_namespace",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.enabled",
+      "definition": [
+        8,
+        "boolean",
+        true,
+        "true",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.github_app_id",
+      "definition": [
+        7,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.installation_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.organization_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.role_name",
+      "definition": [
+        2,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.role_oid",
+      "definition": [
+        1,
+        "oid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.routing_tenant",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.created_at",
+      "definition": [
+        9,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.delivery_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.expected_revision",
+      "definition": [
+        4,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.installation_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.observation",
+      "definition": [
+        5,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.observation_sha256",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.revision",
+      "definition": [
+        7,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.state",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_state.installation_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_state.revision",
+      "definition": [
+        3,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_state.state",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_state.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -8121,6 +8680,282 @@
     },
     {
       "kind": "column",
+      "name": "review_execution_evidence.configuration",
+      "definition": [
+        8,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.configuration_digest",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.created_at",
+      "definition": [
+        12,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.decision",
+      "definition": [
+        11,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.evidence_digest",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.execution_status",
+      "definition": [
+        10,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.head_sha",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.input_digest",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.input_document",
+      "definition": [
+        7,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.outcome",
+      "definition": [
+        9,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.review_run_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "review_run_agents.agent_manifest_id",
       "definition": [
         4,
@@ -10950,6 +11785,29 @@
     },
     {
       "kind": "column",
+      "name": "webhook_deliveries.delivery_guid",
+      "definition": [
+        14,
+        "uuid",
+        false,
+        "\nCASE\n    WHEN (delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text) THEN (delivery_id)::uuid\n    ELSE NULL::uuid\nEND",
+        "",
+        "s",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "webhook_deliveries.delivery_id",
       "definition": [
         4,
@@ -10998,7 +11856,7 @@
       "kind": "column",
       "name": "webhook_deliveries.github_app_id",
       "definition": [
-        15,
+        16,
         "bigint",
         false,
         null,
@@ -11044,7 +11902,7 @@
       "kind": "column",
       "name": "webhook_deliveries.installation_id",
       "definition": [
-        14,
+        15,
         "uuid",
         false,
         null,
@@ -11067,7 +11925,7 @@
       "kind": "column",
       "name": "webhook_deliveries.key_generation",
       "definition": [
-        19,
+        20,
         "text",
         false,
         null,
@@ -11159,7 +12017,7 @@
       "kind": "column",
       "name": "webhook_deliveries.raw_body",
       "definition": [
-        16,
+        17,
         "bytea",
         false,
         null,
@@ -11182,7 +12040,7 @@
       "kind": "column",
       "name": "webhook_deliveries.raw_sha256",
       "definition": [
-        17,
+        18,
         "text",
         false,
         null,
@@ -11228,7 +12086,7 @@
       "kind": "column",
       "name": "webhook_deliveries.retained_headers",
       "definition": [
-        18,
+        19,
         "jsonb",
         false,
         null,
@@ -12410,6 +13268,21 @@
     },
     {
       "kind": "composite_type",
+      "name": "installation_control_grants",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "installation_lifecycle_receipts",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "installation_lifecycle_state",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "installations",
       "definition": ["ctr", null, null]
     },
@@ -12486,6 +13359,11 @@
     {
       "kind": "composite_type",
       "name": "review_checks",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "review_execution_evidence",
       "definition": ["ctr", null, null]
     },
     {
@@ -13790,6 +14668,156 @@
       "kind": "constraint",
       "name": "github_publications.github_publications_tenant_id_idempotency_key_key",
       "definition": ["UNIQUE (tenant_id, idempotency_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_app_namespace_check",
+      "definition": [
+        "CHECK (app_namespace = ANY (ARRAY['review'::text, 'planner'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_github_app_id_check",
+      "definition": ["CHECK (github_app_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_installation_id_organization_i_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, organization_id, routing_tenant) REFERENCES installations(id, organization_id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_installation_id_routing_tenant_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, routing_tenant, app_namespace, github_app_id) REFERENCES installations(id, tenant_id, app_namespace, github_app_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_pkey",
+      "definition": ["PRIMARY KEY (role_oid)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_role_name_key",
+      "definition": ["UNIQUE (role_name)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_expected_revision_check",
+      "definition": ["CHECK (expected_revision >= 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_installation_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, tenant_id) REFERENCES installations(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_observation_check",
+      "definition": [
+        "CHECK (jsonb_typeof(observation) = 'object'::text AND octet_length(observation::text) <= 524288)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_observation_sha256_check",
+      "definition": [
+        "CHECK (observation_sha256 ~ '^[a-f0-9]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_pkey",
+      "definition": [
+        "PRIMARY KEY (tenant_id, installation_id, delivery_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_revision_check",
+      "definition": ["CHECK (revision >= 1)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_state_check",
+      "definition": [
+        "CHECK (state = ANY (ARRAY['active'::text, 'suspended'::text, 'deleted'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_installation_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, tenant_id) REFERENCES installations(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, installation_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_revision_check",
+      "definition": ["CHECK (revision >= 1)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_state_check",
+      "definition": [
+        "CHECK (state = ANY (ARRAY['active'::text, 'suspended'::text, 'deleted'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -15116,6 +16144,157 @@
     },
     {
       "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check",
+      "definition": [
+        "CHECK (execution_status = 'completed'::text OR decision = 'incomplete'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check1",
+      "definition": [
+        "CHECK ((outcome ->> 'status'::text) IS NOT NULL AND (outcome ->> 'status'::text) = execution_status)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check2",
+      "definition": [
+        "CHECK ((outcome ->> 'decision'::text) IS NOT NULL AND (outcome ->> 'decision'::text) = decision)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_configuration_check",
+      "definition": [
+        "CHECK (jsonb_typeof(configuration) = 'object'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_configuration_digest_check",
+      "definition": [
+        "CHECK (configuration_digest ~ '^[0-9a-f]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_decision_check",
+      "definition": [
+        "CHECK (decision = ANY (ARRAY['blocking'::text, 'non_blocking'::text, 'incomplete'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_evidence_digest_check",
+      "definition": ["CHECK (evidence_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_execution_status_check",
+      "definition": [
+        "CHECK (execution_status = ANY (ARRAY['completed'::text, 'failed'::text, 'cancelled'::text, 'timed_out'::text, 'incomplete'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_digest_check",
+      "definition": ["CHECK (input_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_document_check",
+      "definition": [
+        "CHECK (jsonb_typeof(input_document) = 'object'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_document_check1",
+      "definition": [
+        "CHECK (octet_length(input_document::text) <= 20971520)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_outcome_check",
+      "definition": ["CHECK (jsonb_typeof(outcome) = 'object'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_outcome_check1",
+      "definition": ["CHECK (octet_length(outcome::text) <= 16777216)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, review_run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, head_sha, tenant_id) REFERENCES review_runs(id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "review_run_agents.review_run_agents_agent_manifest_id_fkey",
       "definition": [
         "FOREIGN KEY (agent_manifest_id) REFERENCES agent_manifests(id) ON DELETE RESTRICT",
@@ -16415,7 +17594,7 @@
       "kind": "function",
       "name": "assign_app_reconciliation_key()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.assign_app_reconciliation_key()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.idempotency_key IS NULL THEN NEW.idempotency_key :=\n    'db:reconciliation:v2:' || NEW.tenant_id::text || ':' || NEW.app_slug || ':' || NEW.delivery_id || ':' || NEW.status;\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.assign_app_reconciliation_key()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  existing record;\n  old_key text;\n  keyless boolean := NEW.idempotency_key IS NULL;\n  selected_old boolean := false;\n  candidate_base text;\n  attempt integer;\nBEGIN\n  NEW.reconciliation_creation_status := NEW.status;\n  NEW.reconciliation_keyless := keyless;\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status)::text, 0));\n  IF keyless THEN\n    -- A recorded choice always wins over an explicit old-format key inserted later.\n    EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND reconciliation_creation_status=$4 AND reconciliation_keyless', TG_TABLE_SCHEMA)\n      INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status;\n    IF NEW.idempotency_key IS NULL THEN\n      old_key := 'db:reconciliation:' || NEW.tenant_id::text || ':' || NEW.delivery_id || ':' || NEW.status;\n      -- This is the predecessor's exact-key convention, not a provenance claim.\n      EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND idempotency_key=$4 AND (reconciliation_creation_status IS NULL OR reconciliation_creation_status=$5)', TG_TABLE_SCHEMA)\n        INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, old_key, NEW.status;\n      selected_old := NEW.idempotency_key IS NOT NULL;\n    END IF;\n    IF NEW.idempotency_key IS NULL THEN\n      candidate_base := 'db:reconciliation:v3:' ||\n        pg_catalog.jsonb_build_array(NEW.tenant_id::text, NEW.app_slug, NEW.delivery_id, NEW.status)::text;\n      -- Explicit keys occupy the same unrestricted namespace. Lock each candidate\n      -- before inspecting it so an explicit insert cannot race allocation.\n      FOR attempt IN 0..15 LOOP\n        NEW.idempotency_key := candidate_base || CASE WHEN attempt = 0 THEN '' ELSE ':' || attempt::text END;\n        PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n          pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));\n        EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)\n          INTO old_key USING NEW.tenant_id, NEW.idempotency_key;\n        EXIT WHEN old_key IS NULL;\n        NEW.idempotency_key := NULL;\n      END LOOP;\n      IF NEW.idempotency_key IS NULL THEN\n        RAISE EXCEPTION 'reconciliation key allocation exhausted after 16 candidates' USING ERRCODE='23505';\n      END IF;\n    END IF;\n  END IF;\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));\n  EXECUTE pg_catalog.format('SELECT app_slug, delivery_id, reconciliation_creation_status, reconciliation_keyless FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)\n    INTO existing USING NEW.tenant_id, NEW.idempotency_key;\n  IF existing.app_slug IS NOT NULL AND (ROW(existing.app_slug, existing.delivery_id)\n      IS DISTINCT FROM ROW(NEW.app_slug, NEW.delivery_id)\n      OR (existing.reconciliation_creation_status IS NOT NULL AND existing.reconciliation_creation_status IS DISTINCT FROM NEW.status)\n      OR (keyless AND NOT selected_old AND existing.reconciliation_keyless IS DISTINCT FROM true)\n      OR (NOT keyless AND existing.reconciliation_keyless IS TRUE)) THEN\n    RAISE EXCEPTION 'reconciliation idempotency key belongs to another identity' USING ERRCODE='23505';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -16476,6 +17655,56 @@
       "name": "freeze_suppression()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.freeze_suppression()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.id IS DISTINCT FROM OLD.id\n     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id\n     OR NEW.repository_id IS DISTINCT FROM OLD.repository_id\n     OR NEW.finding_id IS DISTINCT FROM OLD.finding_id\n     OR NEW.fingerprint IS DISTINCT FROM OLD.fingerprint\n     OR NEW.rule_key IS DISTINCT FROM OLD.rule_key\n     OR NEW.scope IS DISTINCT FROM OLD.scope\n     OR NEW.reason IS DISTINCT FROM OLD.reason\n     OR NEW.created_by IS DISTINCT FROM OLD.created_by\n     OR NEW.audit_event_id IS DISTINCT FROM OLD.audit_event_id\n     OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key\n     OR NEW.expires_at IS DISTINCT FROM OLD.expires_at\n     OR NEW.details IS DISTINCT FROM OLD.details\n     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN\n    RAISE EXCEPTION 'suppression % is immutable', OLD.id;\n  END IF;\n  IF OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at THEN\n    RAISE EXCEPTION 'suppression % is already revoked', OLD.id;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "installation_lifecycle_apply(target_schema text, delivery uuid, expected_revision bigint, expected_binding jsonb, observation jsonb)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.installation_lifecycle_apply(target_schema text, delivery uuid, expected_revision bigint, expected_binding jsonb, observation jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE binding jsonb; grant_row record; prior record; repository jsonb; repository_uuid uuid; next_revision bigint; new_state text; selected bigint[]:=ARRAY[]::bigint[]; function_oid oid; owner_oid oid; name_conflict boolean;\nBEGIN\n  IF target_schema IS NULL OR target_schema !~ '^[a-z_][a-z0-9_]{0,62}$' THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  SELECT p.oid,p.proowner INTO function_oid,owner_oid FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=target_schema AND p.proname='installation_lifecycle_apply'\n    AND pg_catalog.pg_get_function_identity_arguments(p.oid)='target_schema text, delivery uuid, expected_revision bigint, expected_binding jsonb, observation jsonb' AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']::text[];\n  IF function_oid IS NULL OR NOT pg_catalog.has_function_privilege(session_user,function_oid,'EXECUTE') OR owner_oid<>(SELECT oid FROM pg_catalog.pg_roles WHERE rolname=current_user)\n    OR EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=target_schema AND c.relname IN ('installation_control_grants','installations','organizations','repositories','repository_installation_bindings','installation_lifecycle_state','installation_lifecycle_receipts') AND c.relowner<>owner_oid)\n  THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  -- Serialize on the administrator-owned grant, then installation. Revocation waits\n  -- for any earlier application; an acquisition never owns either database lock.\n  EXECUTE pg_catalog.format('SELECT g.* FROM %I.installation_control_grants g JOIN pg_catalog.pg_roles r ON r.oid=g.role_oid AND r.rolname=g.role_name WHERE r.rolname=session_user AND g.enabled FOR SHARE OF g',target_schema) INTO grant_row;\n  IF grant_row.role_oid IS NULL THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  PERFORM pg_catalog.set_config('app.tenant_id',grant_row.routing_tenant::text,true);\n  EXECUTE pg_catalog.format('SELECT id FROM %I.installations WHERE id=$1 AND tenant_id=$2 FOR UPDATE',target_schema) INTO repository_uuid USING grant_row.installation_id,grant_row.routing_tenant;\n  EXECUTE pg_catalog.format('SELECT %I.installation_lifecycle_read($1)',target_schema) INTO binding USING target_schema;\n  IF binding IS NULL OR expected_binding IS NULL OR pg_catalog.jsonb_typeof(expected_binding)<>'object'\n    OR (expected_binding-'state') IS DISTINCT FROM (binding-'revision'-'state') OR NOT (expected_binding ? 'state') OR expected_binding->>'state' NOT IN ('active','suspended','deleted') OR delivery IS NULL OR expected_revision IS NULL OR expected_revision<0 OR expected_revision>=9223372036854775807\n    OR observation IS NULL OR pg_catalog.jsonb_typeof(observation)<>'object' OR pg_catalog.octet_length(observation::text)>524288\n    OR (SELECT pg_catalog.array_agg(key ORDER BY key) FROM pg_catalog.jsonb_object_keys(observation) key)<>ARRAY['accountId','appId','installationId','repositories','state','suspendedAt']::text[]\n    OR pg_catalog.jsonb_typeof(observation->'state')<>'string' OR pg_catalog.jsonb_typeof(observation->'installationId')<>'string' OR pg_catalog.jsonb_typeof(observation->'appId')<>'string' OR pg_catalog.jsonb_typeof(observation->'accountId')<>'string'\n    OR observation->>'installationId' IS DISTINCT FROM binding->>'githubInstallationId' OR observation->>'appId' IS DISTINCT FROM binding->>'githubAppId' OR observation->>'accountId' IS DISTINCT FROM binding->>'organizationGithubId'\n    OR observation->>'state' NOT IN ('active','suspended','deleted') OR pg_catalog.jsonb_typeof(observation->'repositories')<>'array' OR pg_catalog.jsonb_array_length(observation->'repositories')>200\n    OR (observation->>'state' IN ('active','deleted') AND observation->'suspendedAt'<>'null'::jsonb)\n    OR (observation->>'state'='suspended' AND (pg_catalog.jsonb_typeof(observation->'suspendedAt')<>'string' OR observation->>'suspendedAt' !~ '^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d'))\n    OR (observation->>'state'<>'active' AND pg_catalog.jsonb_array_length(observation->'repositories')<>0)\n  THEN RAISE EXCEPTION 'invalid installation observation' USING ERRCODE='22023'; END IF;\n  EXECUTE pg_catalog.format('SELECT * FROM %I.installation_lifecycle_receipts WHERE tenant_id=$1 AND installation_id=$2 AND delivery_id=$3',target_schema) INTO prior USING grant_row.routing_tenant,grant_row.installation_id,delivery;\n  IF prior.delivery_id IS NOT NULL THEN\n    IF prior.observation<>observation THEN RAISE EXCEPTION 'installation receipt conflict' USING ERRCODE='23505'; END IF;\n    RETURN pg_catalog.jsonb_build_object('status','replayed','revision',prior.revision::text,'state',prior.state);\n  END IF;\n  IF expected_binding->>'state' IS DISTINCT FROM binding->>'state' THEN RAISE EXCEPTION 'installation state changed' USING ERRCODE='40001'; END IF;\n  IF (binding->>'revision')::bigint<>expected_revision THEN RAISE EXCEPTION 'installation revision changed' USING ERRCODE='40001'; END IF;\n  new_state:=observation->>'state'; next_revision:=expected_revision+1;\n  IF binding->>'state'='deleted' AND new_state<>'deleted' THEN RAISE EXCEPTION 'deleted installation cannot reactivate' USING ERRCODE='22023'; END IF;\n  -- Validate every repository before any mutation, including exact numeric identity.\n  FOR repository IN SELECT value FROM pg_catalog.jsonb_array_elements(observation->'repositories') LOOP\n    IF pg_catalog.jsonb_typeof(repository)<>'object' OR (SELECT pg_catalog.array_agg(key ORDER BY key) FROM pg_catalog.jsonb_object_keys(repository) key)<>ARRAY['archived','defaultBranch','fullName','id','ownerId']::text[]\n      OR pg_catalog.jsonb_typeof(repository->'id')<>'string' OR pg_catalog.jsonb_typeof(repository->'ownerId')<>'string' OR pg_catalog.jsonb_typeof(repository->'fullName')<>'string'\n      OR repository->>'id' !~ '^[1-9][0-9]{0,15}$' OR (repository->>'id')::numeric>9007199254740991\n      OR repository->>'ownerId' IS DISTINCT FROM binding->>'organizationGithubId'\n      OR repository->>'fullName' !~ '^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$'\n      OR pg_catalog.jsonb_typeof(repository->'defaultBranch')<>'string' OR pg_catalog.octet_length(repository->>'defaultBranch') NOT BETWEEN 1 AND 255 OR repository->>'defaultBranch' ~ '[[:cntrl:]]'\n      OR pg_catalog.jsonb_typeof(repository->'archived')<>'boolean' OR (repository->>'id')::bigint=ANY(selected)\n    THEN RAISE EXCEPTION 'invalid installation repository' USING ERRCODE='22023'; END IF;\n    selected:=pg_catalog.array_append(selected,(repository->>'id')::bigint);\n  END LOOP;\n  -- Vacate names for renamed identities and unbound retained identities. A\n  -- reserved spelling outside GitHub's accepted name grammar preserves row IDs.\n  -- Never retarget an identity belonging to another organization or binding.\n  EXECUTE pg_catalog.format('SELECT EXISTS(SELECT 1 FROM %I.repositories r JOIN pg_catalog.jsonb_array_elements($1->''repositories'') j ON r.full_name=j->>''fullName'' AND r.github_repo_id<>(j->>''id'')::bigint WHERE r.tenant_id=$2 AND (r.organization_id<>$3 OR EXISTS(SELECT 1 FROM %I.repository_installation_bindings b WHERE b.repository_id=r.id AND b.tenant_id=r.tenant_id AND b.installation_id<>$4)))',target_schema,target_schema)\n    INTO STRICT name_conflict USING observation,grant_row.routing_tenant,grant_row.organization_id,grant_row.installation_id;\n  IF name_conflict THEN RAISE EXCEPTION 'repository authority conflict' USING ERRCODE='23505'; END IF;\n  EXECUTE pg_catalog.format('UPDATE %I.repositories r SET full_name=''~ctr-retired/''||r.id::text WHERE r.tenant_id=$1 AND r.organization_id=$2 AND EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements($3->''repositories'') j WHERE (r.full_name=j->>''fullName'' AND r.github_repo_id<>(j->>''id'')::bigint) OR (r.github_repo_id=(j->>''id'')::bigint AND r.full_name<>j->>''fullName''))',target_schema)\n    USING grant_row.routing_tenant,grant_row.organization_id,observation;\n  FOR repository IN SELECT value FROM pg_catalog.jsonb_array_elements(observation->'repositories') LOOP\n    EXECUTE pg_catalog.format('INSERT INTO %I.repositories(tenant_id,organization_id,installation_id,github_repo_id,full_name,default_branch,archived) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(tenant_id,github_repo_id) DO UPDATE SET full_name=EXCLUDED.full_name,default_branch=EXCLUDED.default_branch,archived=EXCLUDED.archived WHERE repositories.organization_id=EXCLUDED.organization_id RETURNING id',target_schema)\n      INTO repository_uuid USING grant_row.routing_tenant,grant_row.organization_id,grant_row.installation_id,(repository->>'id')::bigint,repository->>'fullName',repository->>'defaultBranch',(repository->>'archived')::boolean;\n    IF repository_uuid IS NULL THEN RAISE EXCEPTION 'repository authority conflict' USING ERRCODE='23505'; END IF;\n    EXECUTE pg_catalog.format('INSERT INTO %I.repository_installation_bindings(tenant_id,repository_id,installation_id,organization_id,app_namespace,github_app_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(tenant_id,repository_id,app_namespace) DO UPDATE SET installation_id=EXCLUDED.installation_id,organization_id=EXCLUDED.organization_id,github_app_id=EXCLUDED.github_app_id WHERE repository_installation_bindings.installation_id=EXCLUDED.installation_id RETURNING repository_id',target_schema)\n      INTO repository_uuid USING grant_row.routing_tenant,repository_uuid,grant_row.installation_id,grant_row.organization_id,grant_row.app_namespace,grant_row.github_app_id;\n    IF repository_uuid IS NULL THEN RAISE EXCEPTION 'repository installation conflict' USING ERRCODE='23505'; END IF;\n  END LOOP;\n  EXECUTE pg_catalog.format('DELETE FROM %I.repository_installation_bindings b USING %I.repositories r WHERE b.repository_id=r.id AND b.tenant_id=r.tenant_id AND b.installation_id=$1 AND b.tenant_id=$2 AND b.app_namespace=$3 AND NOT(r.github_repo_id=ANY($4))',target_schema,target_schema)\n    USING grant_row.installation_id,grant_row.routing_tenant,grant_row.app_namespace,selected;\n  EXECUTE pg_catalog.format('UPDATE %I.installations SET suspended_at=CASE WHEN $1=''active'' THEN NULL WHEN $1=''suspended'' THEN $2::timestamptz ELSE COALESCE(suspended_at,pg_catalog.now()) END WHERE id=$3 AND tenant_id=$4',target_schema)\n    USING new_state,observation->>'suspendedAt',grant_row.installation_id,grant_row.routing_tenant;\n  EXECUTE pg_catalog.format('INSERT INTO %I.installation_lifecycle_state(tenant_id,installation_id,revision,state) VALUES($1,$2,$3,$4) ON CONFLICT(tenant_id,installation_id) DO UPDATE SET revision=EXCLUDED.revision,state=EXCLUDED.state',target_schema)\n    USING grant_row.routing_tenant,grant_row.installation_id,next_revision,new_state;\n  EXECUTE pg_catalog.format('INSERT INTO %I.installation_lifecycle_receipts(tenant_id,installation_id,delivery_id,expected_revision,observation,observation_sha256,revision,state) VALUES($1,$2,$3,$4,$5,pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to($5::text,''UTF8'')),''hex''),$6,$7)',target_schema)\n    USING grant_row.routing_tenant,grant_row.installation_id,delivery,expected_revision,observation,next_revision,new_state;\n  RETURN pg_catalog.jsonb_build_object('status','applied','revision',next_revision::text,'state',new_state);\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "installation_lifecycle_owner_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.installation_lifecycle_owner_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user)\n  THEN RAISE EXCEPTION 'installation control requires owner authority' USING ERRCODE='42501'; END IF;\n  IF TG_TABLE_NAME='installation_lifecycle_receipts' AND TG_OP<>'INSERT'\n  THEN RAISE EXCEPTION 'installation receipt is immutable' USING ERRCODE='42501'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "installation_lifecycle_read(target_schema text)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.installation_lifecycle_read(target_schema text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE grant_row record; installation_row record; state_row record; owner_oid oid; function_oid oid;\nBEGIN\n  IF target_schema IS NULL OR target_schema !~ '^[a-z_][a-z0-9_]{0,62}$' THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  SELECT p.oid,p.proowner INTO function_oid,owner_oid FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace\n    WHERE n.nspname=target_schema AND p.proname='installation_lifecycle_read' AND pg_catalog.pg_get_function_identity_arguments(p.oid)='target_schema text'\n      AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']::text[];\n  IF function_oid IS NULL OR NOT pg_catalog.has_function_privilege(session_user,function_oid,'EXECUTE')\n    OR owner_oid<>(SELECT oid FROM pg_catalog.pg_roles WHERE rolname=current_user)\n    OR EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=target_schema\n      AND c.relname IN ('installation_control_grants','installations','organizations','installation_lifecycle_state') AND c.relowner<>owner_oid)\n  THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  EXECUTE pg_catalog.format('SELECT g.* FROM %I.installation_control_grants g JOIN pg_catalog.pg_roles r ON r.oid=g.role_oid AND r.rolname=g.role_name WHERE r.rolname=session_user AND g.enabled',target_schema) INTO grant_row;\n  IF grant_row.role_oid IS NULL THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  PERFORM pg_catalog.set_config('app.tenant_id',grant_row.routing_tenant::text,true);\n  EXECUTE pg_catalog.format('SELECT i.*,o.github_org_id FROM %I.installations i JOIN %I.organizations o ON o.id=i.organization_id AND o.tenant_id=i.tenant_id WHERE i.id=$1 AND i.tenant_id=$2 AND i.organization_id=$3 AND i.app_namespace=$4 AND i.github_app_id=$5',target_schema,target_schema)\n    INTO installation_row USING grant_row.installation_id,grant_row.routing_tenant,grant_row.organization_id,grant_row.app_namespace,grant_row.github_app_id;\n  IF installation_row.id IS NULL THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  EXECUTE pg_catalog.format('SELECT revision,state FROM %I.installation_lifecycle_state WHERE tenant_id=$1 AND installation_id=$2',target_schema)\n    INTO state_row USING grant_row.routing_tenant,grant_row.installation_id;\n  RETURN pg_catalog.jsonb_build_object('tenantId',grant_row.routing_tenant,'organizationId',grant_row.organization_id,\n    'organizationGithubId',installation_row.github_org_id::text,'installationId',grant_row.installation_id,\n    'githubInstallationId',installation_row.github_installation_id::text,'app',grant_row.app_namespace,'githubAppId',grant_row.github_app_id::text,\n    'revision',COALESCE(state_row.revision,0)::text,'state',CASE WHEN state_row.state='deleted' THEN 'deleted' WHEN installation_row.suspended_at IS NULL THEN 'active' ELSE 'suspended' END);\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "installation_receipt_truncate_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.installation_receipt_truncate_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$ BEGIN RAISE EXCEPTION 'installation receipt is immutable' USING ERRCODE='42501'; END $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "preserve_reconciliation_identity()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_reconciliation_identity()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF ROW(NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.reconciliation_creation_status, NEW.reconciliation_keyless)\n     IS DISTINCT FROM ROW(OLD.tenant_id, OLD.app_slug, OLD.delivery_id, OLD.reconciliation_creation_status, OLD.reconciliation_keyless) THEN\n    RAISE EXCEPTION 'reconciliation identity is immutable';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -16626,6 +17855,16 @@
       "name": "prevent_resolution_event_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_resolution_event_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'resolution_events are append-only';\n  RETURN NULL;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_review_execution_evidence_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_execution_evidence_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review execution evidence is immutable' USING ERRCODE = '23514';\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -16845,7 +18084,7 @@
       "kind": "function",
       "name": "webhook_installation_identity_guard()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_installation_identity_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE changed boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN changed := OLD.app_namespace IS NOT NULL;\n  ELSIF TG_OP = 'INSERT' THEN changed := NEW.app_namespace IS NOT NULL;\n  ELSE changed := ROW(NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.id, NEW.suspended_at)\n    IS DISTINCT FROM ROW(OLD.app_namespace, OLD.github_app_id, OLD.github_installation_id, OLD.tenant_id, OLD.id, OLD.suspended_at); END IF;\n  IF changed AND NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n    WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n  ) THEN RAISE EXCEPTION 'installation routing identity requires operator provisioning' USING ERRCODE = '42501'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_installation_identity_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE changed boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN changed := OLD.app_namespace IS NOT NULL;\n  ELSIF TG_OP = 'INSERT' THEN changed := NEW.app_namespace IS NOT NULL;\n  ELSE changed := ROW(NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.organization_id, NEW.id, NEW.suspended_at)\n    IS DISTINCT FROM ROW(OLD.app_namespace, OLD.github_app_id, OLD.github_installation_id, OLD.tenant_id, OLD.organization_id, OLD.id, OLD.suspended_at); END IF;\n  IF changed AND NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n    WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n  ) THEN RAISE EXCEPTION 'installation routing identity requires operator provisioning' USING ERRCODE = '42501'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -17331,6 +18570,21 @@
       "name": "delivery_reconciliations_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX delivery_reconciliations_id_tenant_id_key ON <fixture_schema>.delivery_reconciliations USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "delivery_reconciliations_keyless_identity_idx",
+      "definition": [
+        "CREATE UNIQUE INDEX delivery_reconciliations_keyless_identity_idx ON <fixture_schema>.delivery_reconciliations USING btree (tenant_id, app_slug, delivery_id, reconciliation_creation_status) WHERE reconciliation_keyless",
         true,
         true,
         true,
@@ -18051,6 +19305,66 @@
       "name": "github_publications_tenant_state_idx",
       "definition": [
         "CREATE INDEX github_publications_tenant_state_idx ON <fixture_schema>.github_publications USING btree (tenant_id, state, created_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "installation_control_grants_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX installation_control_grants_pkey ON <fixture_schema>.installation_control_grants USING btree (role_oid)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "installation_control_grants_role_name_key",
+      "definition": [
+        "CREATE UNIQUE INDEX installation_control_grants_role_name_key ON <fixture_schema>.installation_control_grants USING btree (role_name)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "installation_lifecycle_receipts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX installation_lifecycle_receipts_pkey ON <fixture_schema>.installation_lifecycle_receipts USING btree (tenant_id, installation_id, delivery_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "installation_lifecycle_state_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX installation_lifecycle_state_pkey ON <fixture_schema>.installation_lifecycle_state USING btree (tenant_id, installation_id)",
         true,
         true,
         true,
@@ -19188,6 +20502,21 @@
     },
     {
       "kind": "index",
+      "name": "review_execution_evidence_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX review_execution_evidence_pkey ON <fixture_schema>.review_execution_evidence USING btree (tenant_id, review_run_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "review_run_agents_agent_manifest_idx",
       "definition": [
         "CREATE INDEX review_run_agents_agent_manifest_idx ON <fixture_schema>.review_run_agents USING btree (agent_manifest_id)",
@@ -19985,7 +21314,7 @@
       "kind": "index",
       "name": "webhook_deliveries_app_guid_key",
       "definition": [
-        "CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON <fixture_schema>.webhook_deliveries USING btree (app_slug, lower(delivery_id)) WHERE (delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text)",
+        "CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON <fixture_schema>.webhook_deliveries USING btree (app_slug, delivery_guid)",
         true,
         true,
         true,
@@ -21820,6 +23149,98 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.2",
+      "definition": [
+        "app_slug",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.3",
+      "definition": [
+        "delivery_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.4",
+      "definition": [
+        "reconciliation_creation_status",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -24181,6 +25602,167 @@
       "definition": [
         "created_at",
         "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_control_grants_pkey.1",
+      "definition": [
+        "role_oid",
+        "oid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_control_grants_role_name_key.1",
+      "definition": [
+        "role_name",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_lifecycle_receipts_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_lifecycle_receipts_pkey.2",
+      "definition": [
+        "installation_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_lifecycle_receipts_pkey.3",
+      "definition": [
+        "delivery_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_lifecycle_state_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_lifecycle_state_pkey.2",
+      "definition": [
+        "installation_id",
+        "uuid",
         false,
         "",
         "",
@@ -28041,6 +29623,52 @@
     },
     {
       "kind": "index_column",
+      "name": "review_execution_evidence_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_execution_evidence_pkey.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "review_run_agents_agent_manifest_idx.1",
       "definition": [
         "agent_manifest_id",
@@ -30527,16 +32155,16 @@
       "kind": "index_column",
       "name": "webhook_deliveries_app_guid_key.2",
       "definition": [
-        "lower",
-        "text",
+        "delivery_guid",
+        "uuid",
         false,
         "",
         "",
-        "\"default\"",
+        null,
         null,
         0,
         -1,
-        "x",
+        "p",
         "",
         null,
         true,
@@ -32134,6 +33762,96 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "installation_control_grants.installation_control_grants_installation_id_organization_i_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_control_grants.installation_control_grants_installation_id_organization_i_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_control_grants.installation_control_grants_installation_id_routing_tenant_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_control_grants.installation_control_grants_installation_id_routing_tenant_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_installation_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_installation_id_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_installation_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_installation_id_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_control_grants_installation_id_organization_i_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_control_grants_installation_id_organization_i_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_control_grants_installation_id_routing_tenant_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_control_grants_installation_id_routing_tenant_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_lifecycle_receipts_installation_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_lifecycle_receipts_installation_id_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_lifecycle_state_installation_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_lifecycle_state_installation_id_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "installations.installations_organization_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -32744,6 +34462,26 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "review_run_agents.finding_votes_review_run_agent_id_review_run_id_agent_mani_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -32880,6 +34618,16 @@
     {
       "kind": "internal_trigger",
       "name": "review_runs.review_checks_review_run_id_head_sha_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -33214,6 +34962,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "tenants.installation_lifecycle_state_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.installation_lifecycle_state_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "tenants.installations_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -33350,6 +35108,16 @@
     {
       "kind": "internal_trigger",
       "name": "tenants.review_checks_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.review_execution_evidence_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.review_execution_evidence_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -34154,6 +35922,54 @@
     },
     {
       "kind": "policy",
+      "name": "installation_lifecycle_receipts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "installation_lifecycle_receipts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "installation_lifecycle_state.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "installation_lifecycle_state.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "installations.ctr_tenant_access",
       "definition": [
         "*",
@@ -34503,6 +36319,30 @@
     {
       "kind": "policy",
       "name": "review_checks.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_execution_evidence.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_execution_evidence.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -35194,6 +37034,66 @@
     },
     {
       "kind": "relation",
+      "name": "installation_control_grants",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        false,
+        false,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "installation_lifecycle_receipts",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "installation_lifecycle_state",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "installations",
       "definition": [
         "r",
@@ -35495,6 +37395,26 @@
     {
       "kind": "relation",
       "name": "review_checks",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "review_execution_evidence",
       "definition": [
         "r",
         null,
@@ -35987,6 +37907,15 @@
     },
     {
       "kind": "trigger",
+      "name": "delivery_reconciliations.delivery_reconciliations_identity_immutable",
+      "definition": [
+        "CREATE TRIGGER delivery_reconciliations_identity_immutable BEFORE UPDATE ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION preserve_reconciliation_identity()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "delivery_reconciliations.delivery_reconciliations_key_immutable",
       "definition": [
         "CREATE TRIGGER delivery_reconciliations_key_immutable BEFORE UPDATE ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION prevent_idempotency_key_change()",
@@ -36071,6 +38000,42 @@
       "name": "findings.findings_touch_updated_at",
       "definition": [
         "CREATE TRIGGER findings_touch_updated_at BEFORE UPDATE ON findings FOR EACH ROW EXECUTE FUNCTION touch_finding_updated_at()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "installation_control_grants.installation_control_owner_guard",
+      "definition": [
+        "CREATE TRIGGER installation_control_owner_guard BEFORE INSERT OR DELETE OR UPDATE ON installation_control_grants FOR EACH ROW EXECUTE FUNCTION installation_lifecycle_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "installation_lifecycle_receipts.installation_receipt_owner_guard",
+      "definition": [
+        "CREATE TRIGGER installation_receipt_owner_guard BEFORE INSERT OR DELETE OR UPDATE ON installation_lifecycle_receipts FOR EACH ROW EXECUTE FUNCTION installation_lifecycle_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "installation_lifecycle_receipts.installation_receipt_truncate_guard",
+      "definition": [
+        "CREATE TRIGGER installation_receipt_truncate_guard BEFORE TRUNCATE ON installation_lifecycle_receipts FOR EACH STATEMENT EXECUTE FUNCTION installation_receipt_truncate_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "installation_lifecycle_state.installation_state_owner_guard",
+      "definition": [
+        "CREATE TRIGGER installation_state_owner_guard BEFORE INSERT OR DELETE OR UPDATE ON installation_lifecycle_state FOR EACH ROW EXECUTE FUNCTION installation_lifecycle_owner_guard()",
         "O",
         null
       ]
@@ -36215,6 +38180,24 @@
       "name": "resolution_events.resolution_events_prevent_truncate",
       "definition": [
         "CREATE TRIGGER resolution_events_prevent_truncate BEFORE TRUNCATE ON resolution_events FOR EACH STATEMENT EXECUTE FUNCTION prevent_resolution_event_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_execution_evidence.review_execution_evidence_immutable",
+      "definition": [
+        "CREATE TRIGGER review_execution_evidence_immutable BEFORE DELETE OR UPDATE ON review_execution_evidence FOR EACH ROW EXECUTE FUNCTION prevent_review_execution_evidence_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_execution_evidence.review_execution_evidence_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_execution_evidence_prevent_truncate BEFORE TRUNCATE ON review_execution_evidence FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_execution_evidence_mutation()",
         "O",
         null
       ]

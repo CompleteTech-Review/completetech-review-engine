@@ -12,7 +12,9 @@ export type InstallationOperation =
   | { kind: 'app' }
   | { kind: 'pull'; number: number }
   | { kind: 'compare'; baseSha: string; headSha: string; format: 'json' | 'diff' }
-  | { kind: 'blob'; sha: string };
+  | { kind: 'blob'; sha: string }
+  | { kind: 'commit'; sha: string }
+  | { kind: 'tree'; sha: string };
 export type TransportReason =
   'configuration' | 'transport' | 'timeout' | 'cancelled' | 'http' | 'response' | 'closed';
 
@@ -232,6 +234,12 @@ export function createInstallationClient(
         (operation.format === 'json' || operation.format === 'diff')
       ) {
         path = `/repos/${binding.owner}/${binding.repo}/compare/${operation.baseSha}...${operation.headSha}?per_page=1`;
+      } else if (
+        (operation.kind === 'commit' || operation.kind === 'tree') &&
+        typeof operation.sha === 'string' &&
+        sha.test(operation.sha)
+      ) {
+        path = `/repos/${binding.owner}/${binding.repo}/git/${operation.kind === 'commit' ? 'commits' : 'trees'}/${operation.sha}`;
       } else if (
         operation.kind === 'blob' &&
         typeof operation.sha === 'string' &&

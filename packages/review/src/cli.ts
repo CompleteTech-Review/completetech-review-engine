@@ -1,4 +1,9 @@
 import { readFileSync } from 'node:fs';
+import {
+  parseObservabilityConfiguration,
+  startRuntimeTelemetry,
+  type RuntimeTelemetry,
+} from '@ctr/observability';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runMockReview } from './pipeline.js';
@@ -81,12 +86,17 @@ const invokedDirectly =
 
 if (invokedDirectly) {
   const fixturePath = resolve(process.argv[2] ?? defaultFixturePath);
+  let telemetry: RuntimeTelemetry | undefined;
   try {
+    telemetry = await startRuntimeTelemetry(parseObservabilityConfiguration('worker'));
     const summary = await runCli(fixturePath, defaultArtifactDirectory);
     process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
   } catch (error) {
     if (!reportCliError(error)) {
       throw error;
     }
+  } finally {
+    if ((await telemetry?.shutdown()) === false)
+      process.stderr.write('Review telemetry export failed\n');
   }
 }

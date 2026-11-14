@@ -30,6 +30,24 @@ export {
   type ReviewExecutionOutcome,
   type ReviewExecutionReceipt,
 } from './review-execution-store.js';
+export { openIngressMetadata, type IngressMetadata } from './ingress-metadata.js';
+export {
+  createWebhookInbox,
+  type IngressRecord,
+  type IngressLease,
+  type StoredIngress,
+} from './webhook-inbox.js';
+export {
+  openInstallationControlDatabase,
+  InstallationControlDatabaseError,
+} from './installation-lifecycle.js';
+export type {
+  InstallationControlDatabase,
+  LifecycleControlBinding,
+  LifecycleControlObservation,
+  LifecycleControlResult,
+} from './installation-lifecycle.js';
+
 export {
   openCommitSnapshotStore,
   SnapshotAdmissionError,
@@ -38,10 +56,3 @@ export {
   type CapturedPullRequest,
   type SnapshotAdmissionReceipt,
 } from './commit-snapshot-store.js';
-export { openIngressMetadata, type IngressMetadata } from './ingress-metadata.js';
-export {
-  createWebhookInbox,
-  type IngressRecord,
-  type IngressLease,
-  type StoredIngress,
-} from './webhook-inbox.js';

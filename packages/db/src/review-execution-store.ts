@@ -435,7 +435,7 @@ export function openReviewExecutionStore(database: TenantDatabase): {
           if (!['admitted', 'queued'].includes(row.status))
             throw new ReviewExecutionStoreError('conflict');
           await queries.query(
-            'UPDATE review_runs SET status=$1,started_at=now() WHERE id=$2 AND tenant_id=$3',
+            'UPDATE review_runs SET status=$1,started_at=clock_timestamp() WHERE id=$2 AND tenant_id=$3',
             ['running', request.runId, request.tenantId],
           );
           const rawOutcome = await operation(snapshot);
@@ -482,8 +482,8 @@ async function persist(
 ): Promise<void> {
   await queries.query(
     `INSERT INTO review_execution_evidence(tenant_id,review_run_id,head_sha,input_digest,configuration_digest,
-      evidence_digest,input_document,configuration,outcome,execution_status,decision)
-     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11)`,
+      evidence_digest,input_document,configuration,outcome,execution_status,decision,created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,clock_timestamp())`,
     [
       request.tenantId,
       request.runId,
@@ -499,7 +499,7 @@ async function persist(
     ],
   );
   const updated = await queries.query(
-    'UPDATE review_runs SET status=$1,decision=$2,completed_at=now() WHERE id=$3 AND tenant_id=$4 AND status=$5',
+    'UPDATE review_runs SET status=$1,decision=$2,completed_at=clock_timestamp() WHERE id=$3 AND tenant_id=$4 AND status=$5',
     [
       outcome.status === 'timed_out'
         ? 'failed'

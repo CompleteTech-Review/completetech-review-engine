@@ -88,7 +88,7 @@ const execution = createMockReviewExecutor(configuration,database).execute(prepa
   mode === 'cancel' ? controller.signal : undefined).then(
     value => {settled=true;return {value};}, error => {settled=true;return {error};});
 try {
-  await until(() => state.queries.some(sql => sql.includes('status=$1,started_at=now()')),
+  await until(() => state.queries.some(sql => sql.includes('status=$1,started_at=clock_timestamp()')),
     'actual factory must admit the stage through the fake transport');
   await nextTurn();
   if (mode === 'cancel') controller.abort();

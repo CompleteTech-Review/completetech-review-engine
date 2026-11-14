@@ -20,7 +20,7 @@ configuration is a privileged operator action. No public request selects its
 tenant, installation or credential. Dashboard OAuth and installation bootstrap
 remain separate work.
 
-Apply migrations through 0028 with the migration owner. The runtime connection
+Apply the complete ordered migration chain with the migration owner (including 0028 and 0034). The runtime connection
 must pass `openTenantDatabase`: non-owner, no bypass/superuser/role memberships,
 no schema creation, FORCE RLS with tenant guards, and no global security-audit
 access. Grant schema USAGE; SELECT/UPDATE on installations, repositories and
@@ -139,9 +139,8 @@ The owner regression uses actual PostgreSQL16, two populated tenants and a
 separately authenticated non-owner runtime role. It checks up/down/reapply, policy
 and constraint preservation, tenant isolation, both exclusive locks during the
 temporary state, and FORCE restoration after deliberate up/down DDL failures.
-This does not replace final predecessor-chain integration or the canonical catalog
-gate. Migrations0025–0027 and the updated0023 catalog acceptance remain pending in
-this branch; do not hand-edit the stale catalog to claim completion.
+This does not replace the canonical migration catalog gate. Regenerate and validate
+the catalog for the complete ordered chain; do not hand-edit it to claim completion.
 
 See [owner migration evidence](snapshot-migration-owner-evidence.md) for the
 original42501 reproduction, the final120-case no-alias PostgreSQL run, and the

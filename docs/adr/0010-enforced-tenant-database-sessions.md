@@ -77,17 +77,6 @@ inspects all rows with filtering disabled, restores the flag, then applies down
 migrations. Any error rolls the whole operation back. It never accepts a caller
 database and never changes the privilege of the restricted fixture owner.
 
-Migration0028 uses the same bounded owner DDL authority for its new foreign key
-validation (#1107). Under the runner's existing per-file transaction, it acquires
-`ACCESS EXCLUSIVE` locks on `commit_snapshots` and `installations`, temporarily
-removes `FORCE` on those two tables, creates and validates the foreign key across
-all tenants, then immediately restores `FORCE`. RLS remains enabled and policies
-are unchanged. Locks remain held until transaction completion; an error restores
-the original flags and schema on rollback. This permits a non-superuser,
-`NOBYPASSRLS` table owner to migrate without tenant context. It grants no runtime
-privilege and does not change service credentials. Direct SQL application must
-preserve the atomic transaction wrapper; autocommit execution is unsupported.
-
 ## Verification and limitations
 
 Real PostgreSQL 16 tests exercise non-owner service logins, forced owner access,
@@ -107,7 +96,7 @@ Refs #292 and #895. The delegated implementation authority permits this narrow
 extension; no independent human security approval is claimed. Durable ingress
 requires a tenant identity lookup before payload access and discovery of due opaque
 references across tenants. Neither capability is granted to the tenant role.
-Migration0023 introduces metadata-only routing projections, maintained atomically
+Migration 0023 introduces metadata-only routing projections, maintained atomically
 by trigger entry points revoked from PUBLIC. Their definer search path is fixed
 and relation references are schema-qualified. The separate read-only metadata
 credential is checked against exact relation/column capabilities on each checkout.
