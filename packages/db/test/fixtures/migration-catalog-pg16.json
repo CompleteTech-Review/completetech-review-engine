@@ -119,7 +119,7 @@
     {
       "version": "0024",
       "name": "0024_review_execution_evidence.sql",
-      "checksum": "4db76c05a42a37dc095dae57f140917ade4738ae60ac666377b00a40d8248c92"
+      "checksum": "1f724233c6d9be4909b85b640887cfb3a732b5e05b0c78091ab3786c2d0f3781"
     },
     {
       "version": "0034",
@@ -38189,6 +38189,15 @@
       "name": "review_execution_evidence.review_execution_evidence_immutable",
       "definition": [
         "CREATE TRIGGER review_execution_evidence_immutable BEFORE DELETE OR UPDATE ON review_execution_evidence FOR EACH ROW EXECUTE FUNCTION prevent_review_execution_evidence_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_execution_evidence.review_execution_evidence_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_execution_evidence_prevent_truncate BEFORE TRUNCATE ON review_execution_evidence FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_execution_evidence_mutation()",
         "O",
         null
       ]
