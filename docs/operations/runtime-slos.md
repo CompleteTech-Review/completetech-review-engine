@@ -66,8 +66,13 @@ that canaries are absent in exported bytes, disabled mode makes no requests,
 export failure preserves review results, conflicting global registration and
 partial registration release owned resources, and repeated shutdown and collector
 refusal/timeout remain bounded. Run these with the pinned project toolchain,
-including the API/review dependency builds required by the built CLI tests. Full repository gates and independent
-final-head review remain required. No collector, production probe, production
+including the API/review dependency builds required by the built CLI tests. Full
+repository gates and independent final-head review remain required. No collector, production probe, production
 traffic, credential, vendor account, on-call adoption or deployment is established
 by this source change. Production dashboards and alert/on-call acceptance remain
 separate work.
+
+Issue #719 is closed in GitHub. That historical disposition does not establish
+production telemetry coverage for this new SDK host. This slice adds API and mock
+CLI instrumentation; worker/publisher instrumentation, external probes, operational
+adoption and production qualification remain acceptance work under #711 and #721.
