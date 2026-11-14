@@ -70,9 +70,11 @@ export async function writeTenantAuthorization(
       tenantId,
       async (queries) => {
         await queries.query("SET LOCAL lock_timeout = '1500ms'");
+        // Both id and (id, tenant_id) are unique. Arbitrate either insertion race;
+        // the persisted payload check below still rejects conflicting retries.
         await queries.query(
           `INSERT INTO audit_events (id, tenant_id, actor_type, actor_id, action, scope, head_sha, details)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT (id) DO NOTHING`,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT DO NOTHING`,
           values,
         );
         const result = await queries.query<{ matches: boolean }>(

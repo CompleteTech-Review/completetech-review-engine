@@ -9,12 +9,17 @@ boundary and replaces the earlier proposal.
 
 Operators must provision distinct migration, tenant-service and global-audit
 credentials through the approved secret manager. A superuser, `BYPASSRLS` role,
-schema/table owner, or a login with role memberships is not a tenant-service
+database/schema/table owner, or a login with role memberships is not a tenant-service
 credential. The factory rejects them, along with schema creation, protected-table
 truncate/trigger privileges, unsafe callable security-definer functions, accessible views/materialized views/foreign
 tables, and access to the global security audit table. Views can execute with their
 owner’s privileges; they are denied instead of assuming their row policies match.
 These checks include grants on individual columns, not only table-wide grants.
+Ownership is checked independently of ordinary CREATE grants: revoking CREATE from
+an owner does not remove its power to restore privileges or destroy owned objects.
+The current database and durable non-system schemas must be administrator-owned.
+Effective ownership also covers the implicit `pg_database_owner` role; temporary
+schemas remain available for transaction-local scratch data and are reset on reuse.
 Tenant credentials may access application base tables only in the configured
 schema. Any table or column grant on a non-system base table in another schema
 is rejected, including tables without a recognizable tenant column and separate

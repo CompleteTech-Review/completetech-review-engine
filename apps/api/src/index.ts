@@ -1,24 +1,68 @@
 import { fileURLToPath } from 'node:url';
+import type { FastifyInstance } from 'fastify';
+import {
+  parseObservabilityConfiguration,
+  startRuntimeTelemetry,
+  type RuntimeTelemetry,
+} from '@ctr/observability';
 import { loadEnvFile, parseConfig } from '@ctr/config';
 import { buildApp } from './app.js';
 
 loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
 
-const config = parseConfig();
-const app = buildApp({ config });
-
-const shutdown = async (signal: string): Promise<void> => {
-  app.log.info({ signal }, 'shutting down');
-  await app.close();
-  process.exit(0);
+let app: FastifyInstance | undefined;
+let telemetry: RuntimeTelemetry | undefined;
+let shuttingDown: Promise<void> | undefined;
+const shutdown = (signal: string): Promise<void> => {
+  if (shuttingDown) return shuttingDown;
+  shuttingDown = (async () => {
+    app?.log.info({ signal }, 'shutting down');
+    try {
+      await app?.close();
+    } finally {
+      const exported = await telemetry?.shutdown();
+      if (exported === false)
+        app?.log.warn(
+          { classification: 'telemetry_export_failed' },
+          'telemetry shutdown incomplete',
+        );
+    }
+  })();
+  return shuttingDown;
 };
-
-process.on('SIGINT', () => void shutdown('SIGINT'));
-process.on('SIGTERM', () => void shutdown('SIGTERM'));
-
 try {
+  const config = parseConfig();
+  telemetry = await startRuntimeTelemetry(parseObservabilityConfiguration('api'));
+  app = buildApp({
+    config,
+    ...(telemetry.enabled ? { telemetry: telemetry.measurements } : {}),
+  });
+  process.once('SIGINT', () => {
+    void shutdown('SIGINT').then(
+      () => {
+        process.exitCode = 0;
+      },
+      () => {
+        process.exitCode = 1;
+      },
+    );
+  });
+  process.once('SIGTERM', () => {
+    void shutdown('SIGTERM').then(
+      () => {
+        process.exitCode = 0;
+      },
+      () => {
+        process.exitCode = 1;
+      },
+    );
+  });
   await app.listen({ host: config.HOST, port: config.PORT });
-} catch (error) {
-  app.log.error({ err: error }, 'failed to start');
-  process.exit(1);
+} catch {
+  // Startup failures may contain an endpoint, credential or environment value.
+  // Fixed diagnostics preserve the established privacy boundary.
+  if (app) app.log.error({ classification: 'startup_failed' }, 'failed to start');
+  else process.stderr.write('API startup failed\n');
+  await shutdown('startup_failure').catch(() => undefined);
+  process.exitCode = 1;
 }
