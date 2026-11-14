@@ -366,6 +366,26 @@ function publicationReplace(
   );
 }
 
+/** Keep parser-decoded punctuation opaque to fallback syntax recognition. */
+function publicationSyntaxReplace(
+  input: PublicationText,
+  pattern: RegExp,
+  replacement: (match: RegExpExecArray) => PublicationText,
+): PublicationText {
+  const syntax = input.text
+    .split('')
+    .map((character, index) => (input.literal[index] ? '\uFFFD' : character))
+    .join('');
+  return publicationEdits(
+    input,
+    [...syntax.matchAll(pattern)].map((match) => ({
+      start: match.index,
+      end: match.index + match[0].length,
+      value: replacement(match),
+    })),
+  );
+}
+
 /** Decode representation only; this does not guess ownership of HTML, images or links. */
 function installationView(
   input: PublicationText,
@@ -738,7 +758,9 @@ function removeMarkup(input: string): PublicationText {
             for (let j = 0; j < value.length; j++) positions.push(proseLength + j);
             proseParts.push(publicationText(value, false, literal));
             proseLength += value.length;
-            plain += value;
+            // Escapes/entities stay visible, but their decoded bytes cannot
+            // become tag openers, attribute delimiters or quote boundaries.
+            plain += literal ? '\uFFFD'.repeat(value.length) : value;
           };
           appendText(token.content, token.type === 'text_special');
           while (i + 1 < block.children.length) {
@@ -754,7 +776,7 @@ function removeMarkup(input: string): PublicationText {
           }
           const prose = removeInlineUnfinished(plain, publicationJoin(proseParts), positions);
           output.push(
-            publicationReplace(
+            publicationSyntaxReplace(
               prose,
               /(!?)\[([^\]\n]*)\]\(\s*(?:[a-z][a-z0-9+.-]{0,63}:|\/\/)[^\n)]*(?:\)|$)/gi,
               (match) => {

@@ -214,6 +214,35 @@ describe('stateless installation tokens on actual publication surfaces', () => {
     },
   );
 
+  it.each([
+    ['&lt;x title="safe" after', 'title="safe"', 'html removed'],
+    ['&#33;[public hint](https://example.invalid after', 'public hint', 'image removed'],
+  ])(
+    'retains decoded literal syntax on actual publication surfaces (%s)',
+    async (text, evidence, absentMarker) => {
+      const result = await runMockReview(
+        {
+          tenantId: 'tenant-token-regression',
+          repository: 'CompleteTech-Review/sandbox',
+          pullRequestNumber: 1088,
+          headSha,
+          files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+        },
+        new TokenFindingGateway(text, text),
+      );
+      const payload = renderDryRunPayload(result);
+      expect(payload.review.comments).toHaveLength(1);
+      for (const value of [
+        payload.review.body,
+        payload.check.output.text,
+        payload.review.comments[0]!.body,
+      ]) {
+        expect(value).toContain(evidence);
+        expect(value).not.toContain(absentMarker);
+      }
+    },
+  );
+
   it('retains literal code punctuation evidence in the actual finding body', async () => {
     const evidence = 'Code `g*hs_' + 'a'.repeat(20) + '` remains evidence';
     const result = await runMockReview(

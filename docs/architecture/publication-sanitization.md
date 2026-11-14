@@ -28,8 +28,13 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   delimiters carry provenance; literal code remains credential-visible text without
   acquiring HTML, image or link ownership. Four immutable matching views combine
   decoded escapes/entities with retaining or omitting generated markers and retaining
-  or omitting visible emphasis/code delimiters in prose. Literal code punctuation
-  remains evidence and is never omitted by this representation view. Matching spans are merged before any
+  or omitting visible emphasis/code delimiters in prose, including unmatched
+  delimiters. Literal code punctuation is not omitted by this representation view.
+  Entity and backslash spellings of a recognized credential are still conservatively
+  decoded for matching inside inline, fenced and indented code; this can hide a
+  credential-like code example. This recognition never grants decoded punctuation
+  HTML, image or link ownership. Fallback cleanup masks parser-decoded literal bytes
+  while identifying syntax and keeps their visible content and original offsets. Matching spans are merged before any
   credential prefix is removed, so a partial match cannot hide a complete match in
   another view. True whitespace and block breaks remain boundaries.
   Long recognizable bodies can be compacted before parsing without changing their

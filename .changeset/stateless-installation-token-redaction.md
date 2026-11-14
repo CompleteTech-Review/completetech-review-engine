@@ -13,3 +13,7 @@ joined by removed markup. Keep long-body compaction reference labels distinct.
 
 Preserve complete generic credential values across parser-generated removal markers,
 while retaining literal code punctuation in token-like evidence.
+
+Preserve escaped and entity-decoded punctuation as literal evidence in malformed
+markup cleanup. Document and test conservative encoded credential recognition
+inside code and unmatched prose representation delimiters.
