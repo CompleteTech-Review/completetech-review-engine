@@ -267,8 +267,7 @@ interface BindingRow {
 }
 
 async function resolve(queries: TenantQueries, request: SnapshotAdmissionRequest) {
-  const selected = await queries.query<BindingRow>(
-    `SELECT i.id AS installation_id,i.github_installation_id::text,r.github_repo_id::text,
+  const select = `SELECT i.id AS installation_id,i.github_installation_id::text,r.github_repo_id::text,
       i.github_app_id::text,r.full_name
      FROM repositories r JOIN repository_installation_bindings b
        ON b.repository_id=r.id AND b.tenant_id=r.tenant_id AND b.organization_id=r.organization_id
@@ -277,18 +276,33 @@ async function resolve(queries: TenantQueries, request: SnapshotAdmissionRequest
        AND i.github_app_id=b.github_app_id
      WHERE r.tenant_id=$1 AND r.id=$2 AND b.app_namespace=$3
        AND NOT r.archived AND i.suspended_at IS NULL
-     FOR SHARE OF r,b,i`,
-    [request.tenantId, request.repositoryId, request.app],
+     `;
+  const parameters = [request.tenantId, request.repositoryId, request.app];
+  // The unlocked lookup is only a lock target hint, never authority.
+  const hint = await queries.query<BindingRow>(select, parameters);
+  const installationId = hint.rows[0]?.installation_id;
+  if (!installationId || hint.rows.length !== 1) return fail('missing_binding');
+  const installation = await queries.query<{ id: string }>(
+    'SELECT id FROM installations WHERE tenant_id=$1 AND id=$2 FOR SHARE',
+    [request.tenantId, installationId],
   );
+  if (installation.rows.length !== 1) return fail('missing_binding');
+  const repository = await queries.query<{ id: string }>(
+    'SELECT id FROM repositories WHERE tenant_id=$1 AND id=$2 FOR SHARE',
+    [request.tenantId, request.repositoryId],
+  );
+  if (repository.rows.length !== 1) return fail('missing_binding');
+  const selected = await queries.query<BindingRow>(`${select} FOR SHARE OF b`, parameters);
   const row = selected.rows[0];
-  if (!row || selected.rows.length !== 1) return fail('missing_binding');
+  if (!row || selected.rows.length !== 1 || row.installation_id !== installationId)
+    return fail('missing_binding');
   const names = row.full_name.split('/');
-  const installationId = Number(row.github_installation_id);
+  const githubInstallationId = Number(row.github_installation_id);
   const repositoryId = Number(row.github_repo_id);
   const githubAppId = Number(row.github_app_id);
   if (
     !UUID.test(row.installation_id) ||
-    !positive(installationId) ||
+    !positive(githubInstallationId) ||
     !positive(repositoryId) ||
     !positive(githubAppId) ||
     names.length !== 2 ||
@@ -299,7 +313,7 @@ async function resolve(queries: TenantQueries, request: SnapshotAdmissionRequest
     internalInstallationId: row.installation_id,
     binding: Object.freeze({
       app: request.app,
-      installationId,
+      installationId: githubInstallationId,
       repositoryId,
       githubAppId,
       owner: names[0]!,

@@ -11,6 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
 import { promisify } from 'node:util';
 import { startSnapshotAdmissionFixture } from '../../../../packages/db/test/support/snapshot-admission-fixture.ts';
+import { openInstallationControlDatabase } from '../../../../packages/db/src/installation-lifecycle.ts';
 import { createAdmissionCaptureClientInternal } from '../../../../packages/github-app/src/admission-capture.ts';
 import {
   createSnapshotAdmissionServiceInternal,
@@ -521,6 +522,206 @@ try {
   assert.equal(retriedAdmission.value.replayed, true);
   assert.equal(executedReplay.value.replayed, true);
   assert.equal(executedReplay.value.evidenceDigest, first.execution.evidenceDigest);
+
+  // Lifecycle and execution share installation -> repository -> binding lock order.
+  // Pause actual execution after the installation lock, then prove the actual
+  // lifecycle capability blocks on that installation before it can update the repo.
+  const concurrentSeed = await fixture.seedBinding();
+  register(concurrentSeed);
+  const concurrentAdmission = await service(concurrentSeed).admit(input(concurrentSeed));
+  const controlRole = 'snapshot_lifecycle_control';
+  const controlPassword = randomUUID();
+  await fixture.postgres.admin.query(
+    `CREATE ROLE ${controlRole} LOGIN PASSWORD '${controlPassword}'`,
+  );
+  await fixture.postgres.admin.query(`GRANT USAGE ON SCHEMA "${fixture.schema}" TO ${controlRole}`);
+  await fixture.postgres.admin.query(
+    `GRANT EXECUTE ON FUNCTION ${fixture.table('installation_lifecycle_read')}(text),${fixture.table('installation_lifecycle_apply')}(text,uuid,bigint,jsonb,jsonb) TO ${controlRole}`,
+  );
+  await fixture.postgres.worker.query(
+    `INSERT INTO ${fixture.table('installation_control_grants')}(role_oid,role_name,routing_tenant,organization_id,installation_id,app_namespace,github_app_id)
+     SELECT oid,rolname,$1,$2,$3,$4,$5 FROM pg_roles WHERE rolname=$6`,
+    [
+      concurrentSeed.tenantId,
+      concurrentSeed.organizationId,
+      concurrentSeed.installationId,
+      concurrentSeed.app,
+      concurrentSeed.githubAppId,
+      controlRole,
+    ],
+  );
+  const controlUrl = new URL(fixture.serviceConnectionString);
+  controlUrl.username = controlRole;
+  controlUrl.password = controlPassword;
+  controlUrl.searchParams.set('application_name', 'snapshot-lifecycle-race');
+  const control = openInstallationControlDatabase({
+    connectionString: controlUrl.toString(),
+    schema: fixture.schema,
+  });
+  try {
+    for (const phase of ['execution', 'replay', 'admission']) {
+      const lifecycleBinding = await control.read();
+      let reached;
+      let release;
+      const locked = new Promise((resolve) => {
+        reached = resolve;
+      });
+      const resume = new Promise((resolve) => {
+        release = resolve;
+      });
+      const barrierDatabase = {
+        transaction(tenantId, operation, signal) {
+          return fixture.database.transaction(
+            tenantId,
+            (queries) =>
+              operation({
+                async query(sql, parameters) {
+                  const result = await queries.query(sql, parameters);
+                  if (sql.startsWith('SELECT id FROM installations') && sql.includes('FOR SHARE')) {
+                    reached();
+                    await resume;
+                  }
+                  return result;
+                },
+              }),
+            signal,
+          );
+        },
+        async close() {},
+      };
+      const operation =
+        phase === 'admission'
+          ? service(concurrentSeed, barrierDatabase).admit(input(concurrentSeed))
+          : createMockReviewExecutor(mockConfiguration(concurrentSeed), barrierDatabase).execute(
+              await prepared(concurrentSeed, concurrentAdmission),
+            );
+      const early = operation.then(
+        () => 'settled',
+        () => 'settled',
+      );
+      const barrier = await Promise.race([
+        locked.then(() => 'locked'),
+        early,
+        delay(5000).then(() => 'timeout'),
+      ]);
+      if (barrier !== 'locked') {
+        release();
+        await operation.catch(() => {});
+        throw new Error(
+          `${phase} did not acquire installation lock before continuing (${barrier})`,
+        );
+      }
+      let lifecycleSettled = false;
+      const lifecycle = control
+        .apply({
+          deliveryId: randomUUID(),
+          expectedRevision: lifecycleBinding.revision,
+          expectedBinding: lifecycleBinding,
+          observation: {
+            state: 'active',
+            installationId: String(concurrentSeed.githubInstallationId),
+            appId: String(concurrentSeed.githubAppId),
+            accountId: lifecycleBinding.organizationGithubId,
+            suspendedAt: null,
+            repositories: [
+              {
+                id: String(concurrentSeed.githubRepositoryId),
+                ownerId: lifecycleBinding.organizationGithubId,
+                fullName: `${concurrentSeed.owner}/${concurrentSeed.repo}`,
+                defaultBranch: 'main',
+                archived: false,
+              },
+            ],
+          },
+        })
+        .finally(() => {
+          lifecycleSettled = true;
+        });
+      try {
+        const deadline = Date.now() + 5000;
+        let waiting = false;
+        while (Date.now() < deadline && !lifecycleSettled) {
+          const activity = await fixture.postgres.admin.query(
+            `SELECT wait_event_type FROM pg_catalog.pg_stat_activity WHERE application_name=$1`,
+            ['snapshot-lifecycle-race'],
+          );
+          if (activity.rows.some((row) => row.wait_event_type === 'Lock')) {
+            waiting = true;
+            break;
+          }
+          await delay(10);
+        }
+        assert.ok(waiting, 'Lifecycle must wait on the admission or execution installation lock');
+      } finally {
+        release();
+      }
+      const [result, applied] = await Promise.all([operation, lifecycle]);
+      assert.equal(result.replayed, phase !== 'execution');
+      assert.equal(applied.status, 'applied');
+    }
+    // A lifecycle change after the unlocked hint must be observed by the
+    // locked recheck; the hint cannot authorize capture or receipt replay.
+    const beforeSuspension = await control.read();
+    let hintReached;
+    let resumeHint;
+    const hinted = new Promise((resolve) => {
+      hintReached = resolve;
+    });
+    const hintRelease = new Promise((resolve) => {
+      resumeHint = resolve;
+    });
+    const staleDatabase = {
+      transaction(tenantId, operation, signal) {
+        return fixture.database.transaction(
+          tenantId,
+          (queries) =>
+            operation({
+              async query(sql, parameters) {
+                const result = await queries.query(sql, parameters);
+                if (sql.includes('FROM repositories r JOIN') && !sql.includes('FOR SHARE')) {
+                  hintReached();
+                  await hintRelease;
+                }
+                return result;
+              },
+            }),
+          signal,
+        );
+      },
+      async close() {},
+    };
+    const staleAdmission = service(concurrentSeed, staleDatabase)
+      .admit(input(concurrentSeed))
+      .then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      );
+    try {
+      await hinted;
+      const suspended = await control.apply({
+        deliveryId: randomUUID(),
+        expectedRevision: beforeSuspension.revision,
+        expectedBinding: beforeSuspension,
+        observation: {
+          state: 'suspended',
+          installationId: String(concurrentSeed.githubInstallationId),
+          appId: String(concurrentSeed.githubAppId),
+          accountId: beforeSuspension.organizationGithubId,
+          suspendedAt: '2026-01-01T00:00:00Z',
+          repositories: [],
+        },
+      });
+      assert.equal(suspended.status, 'applied');
+    } finally {
+      resumeHint();
+    }
+    const staleResult = await staleAdmission;
+    assert.ok(staleResult.error);
+    assert.equal(staleResult.value, undefined);
+    assert.equal(await count('review_runs', concurrentSeed.tenantId), 1);
+  } finally {
+    await control.close();
+  }
 
   // Exercise the actual production CLI/public capture wrapper using a preload
   // transport forwarder loaded as static source; the origin is runtime data.

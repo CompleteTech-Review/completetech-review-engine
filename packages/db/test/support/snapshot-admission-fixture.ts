@@ -96,6 +96,7 @@ export async function startSnapshotAdmissionFixture() {
         tenantId,
         repositoryId,
         installationId,
+        organizationId,
         githubRepositoryId,
         githubInstallationId,
         githubAppId,

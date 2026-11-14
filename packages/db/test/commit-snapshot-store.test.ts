@@ -104,6 +104,11 @@ function model() {
               full_name: 'fixture/repo',
             },
           ];
+        else if (
+          sql.startsWith('SELECT id FROM installations') ||
+          sql.startsWith('SELECT id FROM repositories')
+        )
+          rows = [{ id: internalInstallationId }];
         else if (sql.startsWith('INSERT INTO pull_requests')) rows = [{ id: pullRequestId }];
         else if (sql.startsWith('INSERT INTO commit_snapshots')) {
           if (!stagedSnapshot) {
@@ -168,7 +173,10 @@ describe('snapshot admission source boundary', () => {
     expect(Object.isFrozen(result)).toBe(true);
     expect(acquire).toHaveBeenCalledOnce();
     expect(fixture.statements[0]).toContain('pg_advisory_xact_lock');
-    expect(fixture.statements[1]).toContain('FOR SHARE OF r,b,i');
+    expect(fixture.statements[1]).toContain('FROM repositories r JOIN');
+    expect(fixture.statements[2]).toContain('FROM installations');
+    expect(fixture.statements[3]).toContain('FROM repositories');
+    expect(fixture.statements[4]).toContain('FOR SHARE OF b');
     const pr =
       fixture.values[
         fixture.statements.findIndex((sql) => sql.startsWith('INSERT INTO pull_requests'))

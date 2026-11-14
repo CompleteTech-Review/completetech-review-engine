@@ -55,7 +55,9 @@ never full text, HTTP response bodies, keys or database diagnostics.
 The database store resolves and locks the current active installation,
 app-qualified repository grant and nonarchived repository under checked tenant
 RLS. Same-PR admissions and executions take the same transaction advisory lock before
-PR/run row locks, preventing retry/execution lock inversion. Acquisition
+PR/run row locks, preventing retry/execution lock inversion. Admission and verified
+execution lock the installation before the repository and binding, matching lifecycle
+updates, then recheck the active authority under those locks. Acquisition
 runs within that bounded transaction so binding revocation/suspension cannot
 race the commit. Network capability is server-owned and fixed to GitHub.com;
 caller-supplied transports/origins are unavailable in the production entrypoint.

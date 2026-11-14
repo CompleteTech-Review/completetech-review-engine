@@ -22,12 +22,13 @@ class Client extends EventEmitter {
     state.queries.push(sql);
     if (sql.includes('WITH protected AS')) return { rows: [{safe:true}], rowCount:1, command:'SELECT', fields:[] };
     if (sql.includes('SELECT r.repository_id,p.github_pr_number AS pull_number')) return { rows: [{
-      repository_id:'00000000-0000-4000-8000-000000000003', pull_number:1
+      repository_id:'00000000-0000-4000-8000-000000000003', pull_number:1, capture_installation_id:null
     }], rowCount:1, command:'SELECT', fields:[] };
     if (sql.includes('FROM review_runs r JOIN commit_snapshots')) return { rows: [{
       id:'00000000-0000-4000-8000-000000000002', status:'admitted', decision:null,
       head_sha:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', repository:'fixture/repo',
-      pull_request_number:1, files:[{path:'safe.txt',content:'owned snapshot'}]
+      pull_request_number:1, repository_id:'00000000-0000-4000-8000-000000000003',
+      capture_installation_id:null, files:[{path:'safe.txt',content:'owned snapshot'}]
     }], rowCount:1, command:'SELECT', fields:[] };
     if (sql.startsWith('SELECT * FROM review_execution_evidence')) return {rows:[],rowCount:0,command:'SELECT',fields:[]};
     return {rows:[],rowCount:1,command:sql === 'COMMIT' ? 'COMMIT' : 'UPDATE',fields:[]};
