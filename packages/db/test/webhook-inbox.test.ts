@@ -553,6 +553,10 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0023_durable_webhook_ingress.down.sql', import.meta.url),
       'utf8',
     );
+    const lifecycleInverse = readFileSync(
+      new URL('../migrations/0034_installation_lifecycle.down.sql', import.meta.url),
+      'utf8',
+    );
     const owner = String(fixture.worker.options.user).replaceAll('"', '""');
     const target = `inverse_${randomUUID().replaceAll('-', '')}`;
     const tenant = randomUUID();
@@ -678,6 +682,9 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       try {
         await client.query('BEGIN');
         await client.query(`SET LOCAL search_path TO "${target}", public`);
+        // Reverse later migrations first; 0034 refuses to discard retained data.
+        // On rejected 0023 downgrades, the transaction also restores 0034.
+        await client.query(lifecycleInverse);
         if (scenario === 'roundtrip') {
           await client.query(inverse);
           await client.query('COMMIT');
@@ -700,6 +707,10 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           client.release();
         }
       }
+      const lifecycleTable = await fixture.admin.query(`SELECT to_regclass($1) AS object`, [
+        `${target}.installation_lifecycle_receipts`,
+      ]);
+      expect(lifecycleTable.rows[0]?.object === null).toBe(scenario === 'roundtrip');
       const forced = (
         await fixture.admin.query(
           `SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND relname=ANY($2::text[]) ORDER BY relname`,
@@ -940,7 +951,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       expect(
         (await runMigrations(fixture.worker, { directory: migrations, schema: upgradeSchema }))
           .applied,
-      ).toEqual(['0023']);
+      ).toEqual(['0023', '0034']);
       expect(
         (
           await fixture.admin.query(
