@@ -375,6 +375,91 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     }
   });
 
+  it.each(['recover', 'conflict', 'exhaust', 'cancel'] as const)(
+    'bounds concurrent duplicate lock waits and handles %s',
+    async (scenario) => {
+      let release!: () => void;
+      let inserted!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const insertedSignal = new Promise<void>((resolve) => {
+        inserted = resolve;
+      });
+      const controller = new AbortController();
+      let held = false;
+      let lockTimeouts = 0;
+      const traced = {
+        transaction<T>(
+          tenantId: string,
+          operation: (q: TenantQueries) => Promise<T>,
+          signal?: AbortSignal,
+        ) {
+          return database.transaction(
+            tenantId,
+            (q) =>
+              operation({
+                async query<R extends QueryResultRow>(
+                  sql: string,
+                  values?: unknown[],
+                ): Promise<QueryResult<R>> {
+                  try {
+                    const result = await q.query<R>(sql, values);
+                    if (sql.startsWith('INSERT INTO webhook_deliveries') && !held) {
+                      held = true;
+                      inserted();
+                      await gate;
+                    }
+                    return result;
+                  } catch (error) {
+                    if ((error as { code?: string }).code === '55P03') {
+                      lockTimeouts++;
+                      if (scenario === 'recover' || scenario === 'conflict') release();
+                      if (scenario === 'cancel') controller.abort();
+                    }
+                    throw error;
+                  }
+                },
+              }),
+            signal,
+          );
+        },
+        close: async () => {},
+      } satisfies TenantDatabase;
+      const value = record();
+      const contender = createWebhookInbox(traced, metadata);
+      const first = contender.accept(value);
+      await insertedSignal;
+      try {
+        const second = contender.accept(
+          scenario === 'conflict' ? { ...value, event: 'different' } : value,
+          controller.signal,
+        );
+        if (scenario === 'recover') {
+          const [winner, replay] = await Promise.all([first, second]);
+          expect(replay).toEqual(winner);
+          expect(lockTimeouts).toBe(1);
+        } else if (scenario === 'conflict') {
+          expect(await second).toEqual({ kind: 'conflict' });
+          expect(lockTimeouts).toBe(1);
+        } else {
+          await expect(second).rejects.toMatchObject({ reason: 'unavailable' });
+          expect(lockTimeouts).toBe(scenario === 'exhaust' ? 3 : 1);
+        }
+      } finally {
+        release();
+        await first;
+      }
+      const counts = await fixture.admin.query(
+        `SELECT (SELECT count(*)::int FROM "${schema}".webhook_deliveries WHERE app_slug=$1 AND delivery_guid=$2::uuid) AS deliveries,
+                (SELECT count(*)::int FROM "${schema}".webhook_outbox o JOIN "${schema}".webhook_deliveries d ON d.id=o.delivery_id WHERE d.app_slug=$1 AND d.delivery_guid=$2::uuid) AS outboxes`,
+        [value.app, value.deliveryId],
+      );
+      expect(counts.rows).toEqual([{ deliveries: 1, outboxes: 1 }]);
+      expect((await inbox.accept(value)).kind).toBe('ready');
+    },
+  );
+
   it('persists one delivery and outbox under concurrent replay and preserves app-qualified GUID identity', async () => {
     const value = record();
     const results = await Promise.all(Array.from({ length: 4 }, () => inbox.accept(value)));
