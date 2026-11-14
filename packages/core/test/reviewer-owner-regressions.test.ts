@@ -44,3 +44,17 @@ describe('removed owner credential recognition', () => {
     expect(sanitizePublishedText('before ghs_123_short SENTINEL')).toContain('ghs\\_123\\_short');
   });
 });
+
+describe('owned generic header boundaries', () => {
+  it.each(owners)('keeps an independent field boundary after a long visible run', (owner) => {
+    for (const length of [500, 501, 700])
+      for (const header of ['password=', 'pass&#119;ord=', 'api_key=', 'password=&quot;']) {
+        const result = sanitizePublishedText(
+          `${'a'.repeat(length)}${owner(header)}HIDDENSECRETXYZ9" SENTINEL`,
+        );
+        expect(result).not.toContain('HIDDENSECRETXYZ9');
+        expect(result).toContain('a'.repeat(length));
+        expect(result).toContain('SENTINEL');
+      }
+  });
+});

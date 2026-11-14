@@ -1202,7 +1202,9 @@ function redactOwnedGeneric(input: PublicationText, preserveSensitivity = false)
         ...publicationSlice(input, 0, seed.at),
         origins: Array.from({ length: seed.at }, (_, index) => (input.hidden[index] ? -1 : index)),
       },
-      publicationText(/^\s*bearer\b/i.test(seed.prefix) ? ` ${seed.prefix}` : seed.prefix),
+      // The owner is an independent field; its source boundary must not be
+      // joined to the preceding visible key or word in the private replay.
+      publicationText(` ${seed.prefix}`),
       {
         ...publicationSlice(input, seed.at),
         origins: Array.from({ length: input.text.length - seed.at }, (_, index) =>

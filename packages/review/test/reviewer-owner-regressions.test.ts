@@ -78,3 +78,17 @@ describe('removed owners in actual publication', () => {
     expect(result).toContain('SENTINEL');
   });
 });
+
+describe('owned generic boundaries on actual publication', () => {
+  it.each(owners)('protects assignments after long preceding text', async (owner) => {
+    for (const length of [500, 501, 700])
+      for (const header of ['password=', 'pass&#119;ord=', 'api_key=', 'password=&quot;']) {
+        const result = await publish(
+          `${'a'.repeat(length)}${owner(header)}HIDDENSECRETXYZ9" SENTINEL`,
+        );
+        expect(result).not.toContain('HIDDENSECRETXYZ9');
+        expect(result).toContain('a'.repeat(length));
+        expect(result).toContain('SENTINEL');
+      }
+  });
+});
