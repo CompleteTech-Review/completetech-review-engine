@@ -1,4 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { RuntimeMeasurements } from '@ctr/observability';
+import { registerApiTelemetry } from './telemetry.js';
 import type { RuntimeConfig } from '@ctr/config';
 import { registerWebhookIngress } from './webhook-ingress.js';
 import { openAuthorizationAuditStore } from '@ctr/db';
@@ -20,6 +22,7 @@ export interface LogSink {
 
 export interface BuildAppOptions {
   readonly config: RuntimeConfig;
+  readonly telemetry?: RuntimeMeasurements;
   readonly authorization?: AuthorizationOptions;
   /** Server-constructed durable runtime; absent means webhook acceptance stays unavailable. */
   readonly durableIngress?: Pick<DurableIngressRuntime, 'acceptance' | 'close'>;
@@ -106,6 +109,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     },
     trustProxy: options.config.TRUST_PROXY,
   });
+
+  if (options.telemetry) registerApiTelemetry(app, options.telemetry);
 
   const audit =
     options.authorization === undefined &&

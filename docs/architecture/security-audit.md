@@ -23,8 +23,12 @@ transaction coordination. This writer itself performs no protected operation.
 
 The writer needs INSERT and narrowly restricted SELECT to compare retries. It now
 checks the current connection before beginning its write: superuser, BYPASSRLS,
-owner, role-escalating, schema-creating, privileged-function and broader table
-credentials are rejected. A dedicated audit login receives only INSERT and SELECT
+database/schema/table-owner, role-escalating, schema-creating, privileged-function and broader table
+credentials are rejected. Ownership is checked independently of ordinary CREATE
+grants, including effective ownership through `pg_database_owner`: an owner can
+restore revoked privileges and destroy a schema containing tables owned by others.
+The current database and durable non-system schemas must remain administrator-owned.
+A dedicated audit login receives only INSERT and SELECT
 on this global table, separate from tenant-service credentials. Restrict
 access to trusted service and authorized security operators; no public audit reader or
 new deployment grants are provided. Update, delete and truncate triggers protect normal
