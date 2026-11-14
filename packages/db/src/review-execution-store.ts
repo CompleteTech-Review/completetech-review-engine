@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
+import { lockSnapshotPullRequest } from './snapshot-lock.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
@@ -190,10 +191,19 @@ interface RunRow {
   files: unknown;
   repository: string;
   pull_request_number: number;
+  repository_id: string;
+  capture_verified: boolean;
+  capture_installation_id: string | null;
+  capture_app_namespace: string | null;
+  capture_github_app_id: string | null;
+  commit_snapshot_id: string;
   [key: string]: unknown;
 }
 
-function snapshotFor(row: RunRow, tenantId: string): ReviewExecutionSnapshot {
+export function snapshotFor(
+  row: Pick<RunRow, 'files' | 'repository' | 'pull_request_number' | 'head_sha'>,
+  tenantId: string,
+): ReviewExecutionSnapshot {
   if (!Array.isArray(row.files) || row.files.length > 100)
     throw new ReviewExecutionStoreError('invalid_input');
   const paths = new Set<string>();
@@ -309,9 +319,40 @@ export function openReviewExecutionStore(database: TenantDatabase): {
       return database.transaction(
         request.tenantId,
         async (queries) => {
+          const identity = await queries.query<{
+            repository_id: string;
+            pull_number: number;
+            capture_installation_id: string | null;
+          }>(
+            `SELECT r.repository_id,p.github_pr_number AS pull_number,s.capture_installation_id
+             FROM review_runs r JOIN pull_requests p ON p.id=r.pull_request_id AND p.tenant_id=r.tenant_id
+             JOIN commit_snapshots s ON s.id=r.commit_snapshot_id AND s.tenant_id=r.tenant_id
+             WHERE r.id=$1 AND r.tenant_id=$2 AND r.head_sha=$3`,
+            [request.runId, request.tenantId, request.expectedHeadSha],
+          );
+          const coordinate = identity.rows[0];
+          if (!coordinate || coordinate.pull_number !== request.expectedPullRequestNumber)
+            throw new ReviewExecutionStoreError('missing_run');
+          await lockSnapshotPullRequest(
+            queries,
+            request.tenantId,
+            coordinate.repository_id,
+            coordinate.pull_number,
+          );
+          // Lifecycle locks installation before repository and binding. This hint
+          // is revalidated against the locked snapshot and active binding below.
+          if (coordinate.capture_installation_id) {
+            const installation = await queries.query<{ id: string }>(
+              'SELECT id FROM installations WHERE tenant_id=$1 AND id=$2 FOR SHARE',
+              [request.tenantId, coordinate.capture_installation_id],
+            );
+            if (installation.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
+          }
           const selected = await queries.query<RunRow>(
             `SELECT r.id,r.status,r.decision,r.head_sha,s.files,p.github_pr_number AS pull_request_number,
-                  repo.full_name AS repository
+                  repo.full_name AS repository,r.repository_id,r.commit_snapshot_id,
+                  (s.capture_document IS NOT NULL) AS capture_verified,
+                  s.capture_installation_id,s.capture_app_namespace,s.capture_github_app_id::text
            FROM review_runs r JOIN commit_snapshots s ON s.id=r.commit_snapshot_id AND s.tenant_id=r.tenant_id
            JOIN pull_requests p ON p.id=r.pull_request_id AND p.tenant_id=r.tenant_id
            JOIN repositories repo ON repo.id=r.repository_id AND repo.tenant_id=r.tenant_id
@@ -327,6 +368,39 @@ export function openReviewExecutionStore(database: TenantDatabase): {
           );
           const row = selected.rows[0];
           if (!row) throw new ReviewExecutionStoreError('missing_run');
+          if (
+            row.repository_id !== coordinate.repository_id ||
+            row.capture_installation_id !== coordinate.capture_installation_id
+          )
+            throw new ReviewExecutionStoreError('conflict');
+          // Admission is a historical event. A queued verified capture must still
+          // have the same active, operator-provisioned binding when it executes.
+          // Legacy operator-owned mock fixture rows retain their existing contract.
+          if (row.capture_verified) {
+            const active = await queries.query<{ installation_id: string }>(
+              `SELECT i.id AS installation_id FROM repository_installation_bindings b
+               JOIN installations i ON i.id=b.installation_id AND i.tenant_id=b.tenant_id
+               JOIN repositories repo ON repo.id=b.repository_id AND repo.tenant_id=b.tenant_id
+               JOIN commit_snapshots s ON s.id=$6 AND s.tenant_id=b.tenant_id
+               WHERE b.tenant_id=$1 AND b.repository_id=$2 AND b.installation_id=$3
+                 AND b.app_namespace=$4 AND b.github_app_id=$5
+                 AND i.app_namespace=b.app_namespace AND i.github_app_id=b.github_app_id
+                 AND i.github_installation_id::text=s.capture_document::jsonb->>'installationId'
+                 AND repo.github_repo_id::text=s.capture_document::jsonb->>'repositoryId'
+                 AND repo.full_name=(s.capture_document::jsonb->>'owner') || '/' || (s.capture_document::jsonb->>'repo')
+                 AND i.suspended_at IS NULL AND NOT repo.archived
+               FOR SHARE OF b`,
+              [
+                request.tenantId,
+                row.repository_id,
+                row.capture_installation_id,
+                row.capture_app_namespace,
+                row.capture_github_app_id,
+                row.commit_snapshot_id,
+              ],
+            );
+            if (active.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
+          }
           const snapshot = snapshotFor(row, request.tenantId);
           const inputText = json(snapshot, 10_485_760);
           const inputDigest = digest(inputText);

@@ -17,6 +17,7 @@ COPY packages/db/package.json packages/db/package.json
 COPY packages/review/package.json packages/review/package.json
 COPY packages/observability/package.json packages/observability/package.json
 COPY packages/queue/package.json packages/queue/package.json
+COPY packages/github-app/package.json packages/github-app/package.json
 RUN pnpm install --frozen-lockfile --filter @ctr/web... --filter @ctr/core
 COPY apps/web apps/web
 COPY packages/core packages/core
