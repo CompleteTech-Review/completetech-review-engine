@@ -19,6 +19,7 @@ import {
 import { createWebhookInbox, type IngressRecord } from '../src/webhook-inbox.js';
 import { startDisposablePostgres, type DisposablePostgres } from './support/disposable-postgres.js';
 import { webhookCleanupDiagnostics } from './support/webhook-cleanup-diagnostics.js';
+import { replayDiagnostics } from './support/replay-diagnostics.js';
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
 const migrations = fileURLToPath(new URL('../migrations/', import.meta.url));
@@ -461,7 +462,13 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
 
   it('persists one delivery and outbox under concurrent replay and preserves app-qualified GUID identity', async () => {
     const value = record();
-    const results = await Promise.all(Array.from({ length: 4 }, () => inbox.accept(value)));
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => {
+        const diagnostic = replayDiagnostics(database, (line) => console.error(line));
+        const tracedInbox = createWebhookInbox(diagnostic.database, metadata);
+        return diagnostic.run(() => tracedInbox.accept(value));
+      }),
+    );
     expect(results.every((result) => result.kind === 'ready')).toBe(true);
     expect(
       new Set(
