@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import {
   AGENT_MANIFEST_V1_JSON_SCHEMA,
   AgentManifestSchema,
@@ -11,8 +12,31 @@ function readJson(path: string): unknown {
 }
 
 const dedicated = AgentManifestV1Schema.parse(readJson('schemas/examples/agent-dedicated.v1.json'));
+const validate = new Ajv2020({ strict: true }).compile(AGENT_MANIFEST_V1_JSON_SCHEMA);
 
 describe('replacement agent manifest contract v1', () => {
+  it.each([64, 65])(
+    'bounds agent and nested reference versions at 64 characters (%i)',
+    (length) => {
+      const version = `${'1'.repeat(length - 4)}.0.0`;
+      for (const input of [
+        { ...dedicated, version },
+        { ...dedicated, rubricRef: { ...dedicated.rubricRef, version } },
+      ]) {
+        expect(AgentManifestV1Schema.safeParse(input).success).toBe(length === 64);
+        expect(validate(input)).toBe(length === 64);
+      }
+    },
+  );
+
+  it.each([100, 101])('bounds severity rule count at 100 (%i)', (count) => {
+    const severityMap = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`rule-${i}`, 'high']),
+    );
+    const input = { ...dedicated, severityMap };
+    expect(AgentManifestV1Schema.safeParse(input).success).toBe(count === 100);
+    expect(validate(input)).toBe(count === 100);
+  });
   it('publishes the JSON Schema generated from the runtime validator', () => {
     expect(readJson('schemas/agent-manifest.v1.schema.json')).toEqual(
       AGENT_MANIFEST_V1_JSON_SCHEMA,

@@ -21,7 +21,10 @@ const ManifestKeySchema = z.string().regex(/^[a-z0-9][a-z0-9-]{1,63}$/);
 // Language IDs are independent of persisted manifest/reference keys. The final
 // assertion requires the absolute end, including when input contains a newline.
 const LanguageIdentifierSchema = z.string().regex(/^[a-z][a-z0-9.+#-]{0,63}(?![\s\S])/);
-const ManifestVersionSchema = z.string().regex(/^\d+\.\d+\.\d+$/);
+const ManifestVersionSchema = z
+  .string()
+  .max(64)
+  .regex(/^\d+\.\d+\.\d+$/);
 const ManifestTextSchema = z.string().min(1).max(2000).regex(/\S/);
 const VersionedReferenceSchema = z.strictObject({
   key: ManifestKeySchema,
@@ -40,13 +43,17 @@ const SeverityMapSchema = z
         message: 'The reserved rule key __proto__ is not permitted',
       });
     }
+    if (typeof input === 'object' && input !== null && Object.keys(input).length > 100) {
+      context.addIssue({ code: 'custom', message: 'At most 100 severity rules are permitted' });
+    }
   })
   .pipe(
     z.record(
       ManifestTextSchema.regex(/^(?!__proto__$)/),
       z.enum(['blocker', 'high', 'medium', 'low', 'info']),
     ),
-  );
+  )
+  .meta({ maxProperties: 100 });
 
 /**
  * Replacement engineering contract v1; not a reconstruction of unavailable §6A.

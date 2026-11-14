@@ -54,7 +54,8 @@ resolve the declared identifiers; this contract provides no alias mapping.
 Manifest and reference keys retain their separate two-character minimum.
 
 Unknown properties are rejected at every object boundary. Contract-level ceilings
-(100 turns, ten million tokens per direction, one hour; 100 list entries and 2,000
+(100 turns, ten million tokens per direction, one hour; 100 list entries and severity
+rules, 64 characters per version, and 2,000
 characters per descriptive string) bound these fields and catch mistakes. These
 are engineering validation ceilings, not purchased quotas, recommended spending
 levels or authorization. More restrictive organization/runtime limits take

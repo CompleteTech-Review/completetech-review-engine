@@ -18,6 +18,7 @@
     },
     "version": {
       "type": "string",
+      "maxLength": 64,
       "pattern": "^\\d+\\.\\d+\\.\\d+$"
     },
     "scope": {
@@ -109,6 +110,7 @@
         },
         "version": {
           "type": "string",
+          "maxLength": 64,
           "pattern": "^\\d+\\.\\d+\\.\\d+$"
         }
       },
@@ -126,6 +128,7 @@
             },
             "version": {
               "type": "string",
+              "maxLength": 64,
               "pattern": "^\\d+\\.\\d+\\.\\d+$"
             }
           },
@@ -138,6 +141,7 @@
       ]
     },
     "severityMap": {
+      "maxProperties": 100,
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -211,6 +215,7 @@
         },
         "version": {
           "type": "string",
+          "maxLength": 64,
           "pattern": "^\\d+\\.\\d+\\.\\d+$"
         }
       },
@@ -226,6 +231,7 @@
         },
         "version": {
           "type": "string",
+          "maxLength": 64,
           "pattern": "^\\d+\\.\\d+\\.\\d+$"
         }
       },
