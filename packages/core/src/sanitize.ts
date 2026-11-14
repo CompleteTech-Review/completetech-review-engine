@@ -1084,7 +1084,7 @@ function pendingGeneric(prefix: string, gap = '', headers?: Set<string>): boolea
 }
 
 const MAX_PENDING_GENERIC_WORK = 262_144;
-function redactOwnedGeneric(input: PublicationText): PublicationText {
+function redactOwnedGeneric(input: PublicationText, preserveSensitivity = false): PublicationText {
   let sensitive = [...input.sensitive];
   let work = 0;
   if (input.rawContext && input.sourceStarts && input.sourceEnds) {
@@ -1125,7 +1125,9 @@ function redactOwnedGeneric(input: PublicationText): PublicationText {
         if (!excluded.has(cause))
           for (const span of cause.values) raw.fill(true, span.start, span.end);
       sensitive = input.sourceStarts.map(
-        (start, index) => start >= 0 && raw.slice(start, input.sourceEnds![index]!).some(Boolean),
+        (start, index) =>
+          (preserveSensitivity && sensitive[index]) ||
+          (start >= 0 && raw.slice(start, input.sourceEnds![index]!).some(Boolean)),
       );
     }
   }
@@ -1187,7 +1189,7 @@ function redactOwnedGeneric(input: PublicationText): PublicationText {
       sensitive[origin] = true;
     });
   });
-  return { ...input, sensitive, seeds: [] };
+  return { ...input, sensitive, seeds: input.seeds.filter((seed) => seed.kind === 'installation') };
 }
 
 function redactSensitivePublication(input: PublicationText): PublicationText {
@@ -1936,8 +1938,10 @@ export function sanitizePublishedText(
     );
     omitted = compacted.text.length > 4096 && /[<[\]`*_!#~>\\&]/.test(compacted.text);
     const publication = cleanPublication(removeMarkup(compacted.publication));
+    // Collect generic sensitivity while parser-owned headers still exist.
+    // Installation edits can consume those owners and their following value.
     let redacted = redactInstallationTokens(
-      publication,
+      redactOwnedGeneric(publication),
       inputWasTruncated || omitted,
       compacted.atoms,
     );
@@ -1949,8 +1953,9 @@ export function sanitizePublishedText(
         publicationText(REDACTED),
       );
     }
+    // Recheck the edited publication without losing the earlier observations.
     text = redactSensitivePublication(
-      redactPublicationCredentials(redactOwnedGeneric(redacted)),
+      redactPublicationCredentials(redactOwnedGeneric(redacted, true)),
     ).text;
   }
   text = text.replace(
