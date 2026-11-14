@@ -44,6 +44,17 @@ describe('trusted workflow and worker queue composition', () => {
     ).toThrow('binding rejected');
     expect(reviewWorkerTaskQueue(b, 'deployment-2')).not.toBe(queueB);
   });
+  it('requires removal of the routing key as well when disabling mock execution', () => {
+    const disabledEnvironment = { CTR_MOCK_TASK_QUEUE_KEY: 'deployment-1' };
+    const disabled = readMockWorkerConfiguration(disabledEnvironment);
+    expect(disabled).toBeUndefined();
+    expect(() =>
+      reviewWorkerTaskQueue(disabled, disabledEnvironment.CTR_MOCK_TASK_QUEUE_KEY),
+    ).toThrow('routing configuration');
+    expect(reviewWorkerTaskQueue(readMockWorkerConfiguration({}), undefined)).toBe(
+      'completetech-review',
+    );
+  });
   it('fails closed for missing, malformed, or misapplied route settings', () => {
     for (const route of [undefined, '', '../invalid', 'UPPER', 'x'.repeat(49)]) {
       expect(() => reviewWorkerTaskQueue(configuration(tenantA), route)).toThrow(

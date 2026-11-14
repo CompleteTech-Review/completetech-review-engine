@@ -130,8 +130,10 @@ uncommitted work. Operator inspection should distinguish those cases.
 
 ## Rollback and remaining acceptance
 
-Disable explicit mock execution by removing all five mock configuration variables;
-the worker returns to its incomplete scaffold behavior. Stop admitting mock runs
+Disable explicit mock execution by removing all five execution variables in the
+configuration table and `CTR_MOCK_TASK_QUEUE_KEY` from the worker environment.
+With all six removed, the worker returns to its incomplete scaffold behavior;
+leaving the queue key set causes startup to fail closed. Stop admitting mock runs
 before deploying an older binary. Retain receipts for audit; do not drop the table
 or delete evidence to roll back application behavior. Migration0024 down deletes
 the receipt table and is only suitable for disposable test databases; production
