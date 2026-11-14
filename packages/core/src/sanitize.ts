@@ -33,10 +33,12 @@ const GLOBAL_URL_PATTERNS = [
   /(?:mailto:|xmpp:|ftp:|data:|javascript:)[^\s<>()]+/gi,
 ] as const;
 function wholePrivateURL(text: string): boolean {
-  return GLOBAL_URL_PATTERNS.some((pattern) =>
-    [...text.matchAll(pattern)].some(
-      (match) => match.index === 0 && match[0].length === text.length,
-    ),
+  return GLOBAL_URL_PATTERNS.some(
+    (pattern, index) =>
+      (index !== 0 || text.includes('://')) &&
+      [...text.matchAll(pattern)].some(
+        (match) => match.index === 0 && match[0].length === text.length,
+      ),
   );
 }
 
@@ -1843,7 +1845,9 @@ function cleanPublication(input: PublicationText): PublicationText {
   value = removePrivatePublicationText(value);
   // URL/email removal is a global text privacy policy, including literal code;
   // unlike the syntax cleanups above, it does not assert a parsed link exists.
-  for (const pattern of GLOBAL_URL_PATTERNS) {
+  for (const [index, pattern] of GLOBAL_URL_PATTERNS.entries()) {
+    // The scheme pattern requires this delimiter in the canonical text it consumes.
+    if (index === 0 && !value.text.includes('://')) continue;
     const source = value;
     value = publicationReplace(value, pattern, (match) =>
       removedPublication(
