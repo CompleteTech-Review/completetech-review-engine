@@ -161,6 +161,28 @@ describe.skipIf(!enabled)(
       expect(Object.isFrozen(operation.mock.calls[0]?.[0].files)).toBe(true);
     });
 
+    it('records execution and receipt timestamps after delayed work', async () => {
+      const run = await fixture.seed();
+      await store.run({ ...run, configuration }, async (snapshot) => {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        return completed(snapshot);
+      });
+      const result = await fixture.postgres.admin.query(
+        `SELECT EXTRACT(EPOCH FROM (r.completed_at - r.started_at)) AS duration,
+                EXTRACT(EPOCH FROM (e.created_at - r.started_at)) AS receipt_delay,
+                e.created_at <= r.completed_at AS receipt_before_completion
+         FROM ${fixture.table('review_runs')} r
+         JOIN ${fixture.table('review_execution_evidence')} e
+           ON e.review_run_id=r.id AND e.tenant_id=r.tenant_id
+         WHERE r.id=$1`,
+        [run.runId],
+      );
+      expect(result.rows).toHaveLength(1);
+      expect(Number(result.rows[0].duration)).toBeGreaterThanOrEqual(0.2);
+      expect(Number(result.rows[0].receipt_delay)).toBeGreaterThanOrEqual(0.2);
+      expect(result.rows[0].receipt_before_completion).toBe(true);
+    });
+
     it('serializes concurrent delivery callbacks and commits one receipt', async () => {
       const run = await fixture.seed();
       const operation = vi.fn(async (snapshot: ReviewExecutionSnapshot) => {
