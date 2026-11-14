@@ -54,6 +54,8 @@ END $$;
 CREATE TRIGGER installation_control_owner_guard BEFORE INSERT OR UPDATE OR DELETE ON installation_control_grants FOR EACH ROW EXECUTE FUNCTION installation_lifecycle_owner_guard();
 CREATE TRIGGER installation_state_owner_guard BEFORE INSERT OR UPDATE OR DELETE ON installation_lifecycle_state FOR EACH ROW EXECUTE FUNCTION installation_lifecycle_owner_guard();
 CREATE TRIGGER installation_receipt_owner_guard BEFORE INSERT OR UPDATE OR DELETE ON installation_lifecycle_receipts FOR EACH ROW EXECUTE FUNCTION installation_lifecycle_owner_guard();
+CREATE FUNCTION installation_receipt_truncate_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN RAISE EXCEPTION 'installation receipt is immutable' USING ERRCODE='42501'; END $$;
+CREATE TRIGGER installation_receipt_truncate_guard BEFORE TRUNCATE ON installation_lifecycle_receipts FOR EACH STATEMENT EXECUTE FUNCTION installation_receipt_truncate_guard();
 
 -- The namespace is explicit and checked against the caller's exact function grant.
 -- It is never a tenant selector. Data scope comes solely from session_user's grant.
@@ -86,7 +88,7 @@ END $$;
 
 CREATE FUNCTION installation_lifecycle_apply(target_schema text,delivery uuid,expected_revision bigint,expected_binding jsonb,observation jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE binding jsonb; grant_row record; prior record; repository jsonb; repository_uuid uuid; next_revision bigint; new_state text; selected bigint[]:=ARRAY[]::bigint[]; function_oid oid; owner_oid oid;
+DECLARE binding jsonb; grant_row record; prior record; repository jsonb; repository_uuid uuid; next_revision bigint; new_state text; selected bigint[]:=ARRAY[]::bigint[]; function_oid oid; owner_oid oid; name_conflict boolean;
 BEGIN
   IF target_schema IS NULL OR target_schema !~ '^[a-z_][a-z0-9_]{0,62}$' THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;
   SELECT p.oid,p.proowner INTO function_oid,owner_oid FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=target_schema AND p.proname='installation_lifecycle_apply'
@@ -102,7 +104,7 @@ BEGIN
   EXECUTE pg_catalog.format('SELECT id FROM %I.installations WHERE id=$1 AND tenant_id=$2 FOR UPDATE',target_schema) INTO repository_uuid USING grant_row.installation_id,grant_row.routing_tenant;
   EXECUTE pg_catalog.format('SELECT %I.installation_lifecycle_read($1)',target_schema) INTO binding USING target_schema;
   IF binding IS NULL OR expected_binding IS NULL OR pg_catalog.jsonb_typeof(expected_binding)<>'object'
-    OR expected_binding IS DISTINCT FROM (binding-'revision') OR delivery IS NULL OR expected_revision IS NULL OR expected_revision<0 OR expected_revision>=9223372036854775807
+    OR (expected_binding-'state') IS DISTINCT FROM (binding-'revision'-'state') OR NOT (expected_binding ? 'state') OR expected_binding->>'state' NOT IN ('active','suspended','deleted') OR delivery IS NULL OR expected_revision IS NULL OR expected_revision<0 OR expected_revision>=9223372036854775807
     OR observation IS NULL OR pg_catalog.jsonb_typeof(observation)<>'object' OR pg_catalog.octet_length(observation::text)>524288
     OR (SELECT pg_catalog.array_agg(key ORDER BY key) FROM pg_catalog.jsonb_object_keys(observation) key)<>ARRAY['accountId','appId','installationId','repositories','state','suspendedAt']::text[]
     OR pg_catalog.jsonb_typeof(observation->'state')<>'string' OR pg_catalog.jsonb_typeof(observation->'installationId')<>'string' OR pg_catalog.jsonb_typeof(observation->'appId')<>'string' OR pg_catalog.jsonb_typeof(observation->'accountId')<>'string'
@@ -117,6 +119,7 @@ BEGIN
     IF prior.observation<>observation THEN RAISE EXCEPTION 'installation receipt conflict' USING ERRCODE='23505'; END IF;
     RETURN pg_catalog.jsonb_build_object('status','replayed','revision',prior.revision::text,'state',prior.state);
   END IF;
+  IF expected_binding->>'state' IS DISTINCT FROM binding->>'state' THEN RAISE EXCEPTION 'installation state changed' USING ERRCODE='40001'; END IF;
   IF (binding->>'revision')::bigint<>expected_revision THEN RAISE EXCEPTION 'installation revision changed' USING ERRCODE='40001'; END IF;
   new_state:=observation->>'state'; next_revision:=expected_revision+1;
   IF binding->>'state'='deleted' AND new_state<>'deleted' THEN RAISE EXCEPTION 'deleted installation cannot reactivate' USING ERRCODE='22023'; END IF;
@@ -132,6 +135,14 @@ BEGIN
     THEN RAISE EXCEPTION 'invalid installation repository' USING ERRCODE='22023'; END IF;
     selected:=pg_catalog.array_append(selected,(repository->>'id')::bigint);
   END LOOP;
+  -- Vacate names for renamed identities and unbound retained identities. A
+  -- reserved spelling outside GitHub's accepted name grammar preserves row IDs.
+  -- Never retarget an identity belonging to another organization or binding.
+  EXECUTE pg_catalog.format('SELECT EXISTS(SELECT 1 FROM %I.repositories r JOIN pg_catalog.jsonb_array_elements($1->''repositories'') j ON r.full_name=j->>''fullName'' AND r.github_repo_id<>(j->>''id'')::bigint WHERE r.tenant_id=$2 AND (r.organization_id<>$3 OR EXISTS(SELECT 1 FROM %I.repository_installation_bindings b WHERE b.repository_id=r.id AND b.tenant_id=r.tenant_id AND b.installation_id<>$4)))',target_schema,target_schema)
+    INTO STRICT name_conflict USING observation,grant_row.routing_tenant,grant_row.organization_id,grant_row.installation_id;
+  IF name_conflict THEN RAISE EXCEPTION 'repository authority conflict' USING ERRCODE='23505'; END IF;
+  EXECUTE pg_catalog.format('UPDATE %I.repositories r SET full_name=''~ctr-retired/''||r.id::text WHERE r.tenant_id=$1 AND r.organization_id=$2 AND EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements($3->''repositories'') j WHERE (r.full_name=j->>''fullName'' AND r.github_repo_id<>(j->>''id'')::bigint) OR (r.github_repo_id=(j->>''id'')::bigint AND r.full_name<>j->>''fullName''))',target_schema)
+    USING grant_row.routing_tenant,grant_row.organization_id,observation;
   FOR repository IN SELECT value FROM pg_catalog.jsonb_array_elements(observation->'repositories') LOOP
     EXECUTE pg_catalog.format('INSERT INTO %I.repositories(tenant_id,organization_id,installation_id,github_repo_id,full_name,default_branch,archived) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(tenant_id,github_repo_id) DO UPDATE SET full_name=EXCLUDED.full_name,default_branch=EXCLUDED.default_branch,archived=EXCLUDED.archived WHERE repositories.organization_id=EXCLUDED.organization_id RETURNING id',target_schema)
       INTO repository_uuid USING grant_row.routing_tenant,grant_row.organization_id,grant_row.installation_id,(repository->>'id')::bigint,repository->>'fullName',repository->>'defaultBranch',(repository->>'archived')::boolean;

@@ -402,6 +402,112 @@ describe.skipIf(!enabled)('installation control with actual restricted PostgreSQ
     );
     expect(receipts.rows).toEqual([{ count: 1 }]);
   });
+  it('replays exact transition requests, including after deletion', async () => {
+    const store = fixture.store();
+    for (const observation of [
+      fixture.observation({
+        state: 'suspended',
+        suspendedAt: '2026-11-13T12:00:00.000Z',
+        repositories: [],
+      }),
+      fixture.observation(),
+      fixture.observation({ state: 'deleted', repositories: [] }),
+    ]) {
+      const expectedBinding = await store.read();
+      const request = {
+        deliveryId: randomUUID(),
+        expectedRevision: expectedBinding.revision,
+        expectedBinding,
+        observation,
+      };
+      const result = await store.apply(request);
+      expect(await store.apply(request)).toEqual({ ...result, status: 'replayed' });
+    }
+  });
+  it('retains repository identities while reusing a removed name', async () => {
+    const store = await active();
+    for (const repositories of [
+      [],
+      [
+        {
+          id: '302',
+          ownerId: '42',
+          fullName: 'installation-org/example',
+          defaultBranch: 'main',
+          archived: false,
+        },
+      ],
+    ]) {
+      const expectedBinding = await store.read();
+      await store.apply({
+        deliveryId: randomUUID(),
+        expectedRevision: expectedBinding.revision,
+        expectedBinding,
+        observation: fixture.observation({ repositories }),
+      });
+    }
+    const rows = await fixture.admin.query(
+      `SELECT github_repo_id::text,full_name FROM "${fixture.schema}".repositories ORDER BY github_repo_id`,
+    );
+    expect(rows.rows[0].full_name).toMatch(/^~ctr-retired\//);
+    expect(rows.rows[1]).toEqual({ github_repo_id: '302', full_name: 'installation-org/example' });
+  });
+  it('handles a rename and reuse in one complete snapshot', async () => {
+    const store = await active();
+    const expectedBinding = await store.read();
+    await store.apply({
+      deliveryId: randomUUID(),
+      expectedRevision: expectedBinding.revision,
+      expectedBinding,
+      observation: fixture.observation({
+        repositories: [
+          {
+            id: '302',
+            ownerId: '42',
+            fullName: 'installation-org/example',
+            defaultBranch: 'main',
+            archived: false,
+          },
+          {
+            id: '301',
+            ownerId: '42',
+            fullName: 'installation-org/renamed',
+            defaultBranch: 'main',
+            archived: false,
+          },
+        ],
+      }),
+    });
+    const rows = await fixture.admin.query(
+      `SELECT github_repo_id::text,full_name FROM "${fixture.schema}".repositories ORDER BY github_repo_id`,
+    );
+    expect(rows.rows).toEqual([
+      { github_repo_id: '301', full_name: 'installation-org/renamed' },
+      { github_repo_id: '302', full_name: 'installation-org/example' },
+    ]);
+  });
+  it('rejects database ownership despite revoked CREATE privilege', async () => {
+    const db = await fixture.admin.query<{ name: string; owner: string }>(
+      'SELECT datname AS name, pg_get_userbyid(datdba) AS owner FROM pg_database WHERE datname=current_database()',
+    );
+    const quote = (v: string) => `"${v.replaceAll('"', '""')}"`;
+    const { name, owner } = db.rows[0]!;
+    await fixture.admin.query(`ALTER DATABASE ${quote(name)} OWNER TO ${fixture.role}`);
+    await fixture.admin.query(`REVOKE CREATE ON DATABASE ${quote(name)} FROM ${fixture.role}`);
+    try {
+      await expect(fixture.store().read()).rejects.toMatchObject({ reason: 'unsafe_role' });
+    } finally {
+      await fixture.admin.query(`ALTER DATABASE ${quote(name)} OWNER TO ${quote(owner)}`);
+    }
+  });
+  it('rejects direct and cascading receipt truncation', async () => {
+    await active();
+    for (const sql of [
+      `TRUNCATE "${fixture.schema}".installation_lifecycle_receipts`,
+      `TRUNCATE "${fixture.schema}".installations CASCADE`,
+    ])
+      await expect(fixture.owner.query(sql)).rejects.toThrow('installation receipt is immutable');
+  });
   it('records deletion irreversibly and rejects subsequent active observation', async () => {
     const store = fixture.store();
     const expectedBinding = await store.read();

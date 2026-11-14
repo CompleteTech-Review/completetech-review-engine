@@ -96,3 +96,10 @@ all lifecycle webhook producers and active-run cancellation remain linked work.
 Rollback disables the caller and revokes its function grants first. Preserve
 durable state and immutable replay receipts; the down migration must refuse to
 drop retained lifecycle work rather than silently discarding it.
+
+Retained repository rows keep their numeric identity and references when GitHub
+reuses a name. Reconciliation vacates an obsolete name to the reserved
+`~ctr-retired/<repository UUID>` spelling, which cannot be a GitHub full name,
+before assigning the current name. A name held by another organization or a
+binding to another installation is refused for operator resolution. This does
+not delete historical rows or reassign their numeric identities.

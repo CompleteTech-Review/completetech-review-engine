@@ -37,9 +37,34 @@ function message(child: ChildProcess, expected: string): Promise<Record<string, 
   });
 }
 
+function protectFixture(child: ChildProcess): void {
+  child.on('error', () => {});
+}
+function requestStop(child: ChildProcess): void {
+  if (child.connected) child.send({ type: 'stop' }, () => {});
+}
+
 describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
   'actual installation operator roundtrip',
   () => {
+    it('cleans up after a failed fixture startup without an unhandled IPC error', async () => {
+      const fixturePath = fileURLToPath(
+        new URL('../../db/test/support/installation-service-fixture.ts', import.meta.url),
+      );
+      const loader = fileURLToPath(
+        new URL('../../db/node_modules/tsx/dist/loader.mjs', import.meta.url),
+      );
+      const child = fork(fixturePath, [], {
+        execArgv: ['--import', loader],
+        env: { ...process.env, CTR_TEST_PG_BINDIR: '/nonexistent/ctr-pg' },
+        stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      });
+      protectFixture(child);
+      const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+      await expect(message(child, 'ready')).rejects.toThrow('Owned fixture exited');
+      requestStop(child);
+      await exited;
+    }, 30_000);
     it('acquires from real HTTP, commits under a restricted login, and replays the actual CLI', async () => {
       const root = await mkdtemp(join(tmpdir(), 'installation-joined-'));
       const fixturePath = fileURLToPath(
@@ -54,6 +79,8 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
         stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
       });
       fixture.stderr?.resume();
+      // An IPC pipe may close after connected is checked; consume asynchronous send errors.
+      protectFixture(fixture);
       const fixtureExit = new Promise<number | null>((resolve) => fixture.once('exit', resolve));
       const server = createServer();
       let calls = 0;
@@ -211,12 +238,12 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
         expect(serverFailure).toBe(false);
         expect(calls).toBe(12);
         const inspected = message(fixture, 'inspection');
-        fixture.send({ type: 'inspect' });
+        fixture.send({ type: 'inspect' }, () => {});
         expect(await inspected).toMatchObject({ receipts: 1, repositories: 1, revision: '1' });
       } finally {
         server.closeAllConnections();
         if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
-        if (fixture.connected) fixture.send({ type: 'stop' });
+        requestStop(fixture);
         const kill = setTimeout(() => fixture.kill('SIGTERM'), 10_000);
         await fixtureExit.finally(() => clearTimeout(kill));
         await rm(root, { recursive: true, force: true });

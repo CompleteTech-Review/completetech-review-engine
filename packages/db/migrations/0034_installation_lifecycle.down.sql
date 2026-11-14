@@ -9,3 +9,4 @@ DROP FUNCTION installation_lifecycle_apply(text,uuid,bigint,jsonb,jsonb);
 DROP FUNCTION installation_lifecycle_read(text);
 DROP TABLE installation_lifecycle_receipts,installation_lifecycle_state,installation_control_grants;
 DROP FUNCTION installation_lifecycle_owner_guard();
+DROP FUNCTION installation_receipt_truncate_guard();

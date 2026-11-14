@@ -78,9 +78,10 @@ async function assertControlRole(q: Queries, schema: string): Promise<void> {
       AND NOT(r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
       AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid)
       AND NOT pg_catalog.has_database_privilege(current_user,current_database(),'CREATE')
+      AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_database d WHERE d.datname=current_database() AND pg_catalog.pg_has_role(current_user,d.datdba,'USAGE'))
       AND EXISTS(SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname=$1)
       AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname !~ '^pg_(toast|temp)'
-        AND (n.nspowner=r.oid OR pg_catalog.has_schema_privilege(current_user,n.oid,'CREATE')))
+        AND (pg_catalog.pg_has_role(current_user,n.nspowner,'USAGE') OR pg_catalog.has_schema_privilege(current_user,n.oid,'CREATE')))
       AND (SELECT count(*) FROM capabilities)=2
       AND NOT EXISTS(SELECT 1 FROM capabilities p WHERE NOT p.prosecdef OR p.proowner=r.oid OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog']::text[] OR NOT pg_catalog.has_function_privilege(current_user,p.oid,'EXECUTE'))
       AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
