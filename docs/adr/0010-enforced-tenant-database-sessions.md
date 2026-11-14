@@ -77,6 +77,17 @@ inspects all rows with filtering disabled, restores the flag, then applies down
 migrations. Any error rolls the whole operation back. It never accepts a caller
 database and never changes the privilege of the restricted fixture owner.
 
+Migration0028 uses the same bounded owner DDL authority for its new foreign key
+validation (#1107). Under the runner's existing per-file transaction, it acquires
+`ACCESS EXCLUSIVE` locks on `commit_snapshots` and `installations`, temporarily
+removes `FORCE` on those two tables, creates and validates the foreign key across
+all tenants, then immediately restores `FORCE`. RLS remains enabled and policies
+are unchanged. Locks remain held until transaction completion; an error restores
+the original flags and schema on rollback. This permits a non-superuser,
+`NOBYPASSRLS` table owner to migrate without tenant context. It grants no runtime
+privilege and does not change service credentials. Direct SQL application must
+preserve the atomic transaction wrapper; autocommit execution is unsupported.
+
 ## Verification and limitations
 
 Real PostgreSQL 16 tests exercise non-owner service logins, forced owner access,

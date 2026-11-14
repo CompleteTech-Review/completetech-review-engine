@@ -22,10 +22,19 @@ ALTER TABLE commit_snapshots ADD CONSTRAINT commit_snapshots_capture_shape CHECK
     AND capture_github_app_id > 0 AND merge_base_sha ~ '^[0-9a-f]{40}$'
     AND base_sha IS NOT NULL AND diff IS NOT NULL)
 );
+-- The runner executes this file atomically. FK validation scans both tables and
+-- must see all tenants even for the non-BYPASSRLS migration/table owner. Keep
+-- runtime sessions out until FORCE has been restored; rollback restores it too.
+-- Policies stay enabled throughout, so non-owner services never gain a bypass.
+LOCK TABLE commit_snapshots, installations IN ACCESS EXCLUSIVE MODE;
+ALTER TABLE commit_snapshots NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE installations NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE commit_snapshots ADD CONSTRAINT commit_snapshots_capture_installation_fk
   FOREIGN KEY (capture_installation_id, tenant_id, capture_app_namespace, capture_github_app_id)
   REFERENCES installations (id, tenant_id, app_namespace, github_app_id)
   ON DELETE RESTRICT;
+ALTER TABLE installations FORCE ROW LEVEL SECURITY;
+ALTER TABLE commit_snapshots FORCE ROW LEVEL SECURITY;
 
 CREATE FUNCTION guard_commit_snapshot_capture() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$

@@ -124,3 +124,27 @@ Owned loopback GitHub protocol and real PostgreSQL acceptance tests cover the
 joined caller, wrong authority, stale/uncertain outcomes, immutable replay and
 suspension after admission. Their execution evidence must be recorded separately;
 test source, skipped cases and synthetic credentials do not establish acceptance.
+
+Migration owner compatibility (#1107): migration0028 must run in the normal
+migration runner's atomic transaction under the table owner (or a separately
+approved migration administrator). It holds exclusive locks on the snapshot and
+installation tables while temporarily removing FORCE only for cross-tenant FK
+validation, then restores FORCE before commit. Keep the transaction wrapper for
+any manual application. The checked tenant credential receives no owner or bypass
+authority. This is the existing plain transactional fresh-database migration path;
+it does not qualify lock duration or an online rollout on populated production
+tables. Plan the maintenance window using the migration guidance in the DB README.
+
+The owner regression uses actual PostgreSQL16, two populated tenants and a
+separately authenticated non-owner runtime role. It checks up/down/reapply, policy
+and constraint preservation, tenant isolation, both exclusive locks during the
+temporary state, and FORCE restoration after deliberate up/down DDL failures.
+This does not replace final predecessor-chain integration or the canonical catalog
+gate. Migrations0025–0027 and the updated0023 catalog acceptance remain pending in
+this branch; do not hand-edit the stale catalog to claim completion.
+
+See [owner migration evidence](snapshot-migration-owner-evidence.md) for the
+original42501 reproduction, the final120-case no-alias PostgreSQL run, and the
+remaining integration limits. Runtime integrity tests assert sanitized facade
+errors and unchanged rows, then independently verify native SQLSTATE using the
+actual restricted service login with explicit tenant-local transactions.
