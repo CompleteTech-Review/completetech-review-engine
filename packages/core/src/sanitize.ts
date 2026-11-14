@@ -1076,6 +1076,12 @@ function pendingGeneric(prefix: string, gap = '', headers?: Set<string>): boolea
   for (let length = 1; length <= 20; length++) {
     const candidate = prefix + gap + 'Q'.repeat(length);
     probe(candidate, prefix.length + gap.length, candidate.length);
+    // A whitespace-leading quoted value is only recognized after its closing
+    // quote appears. Probe both delimiters before ruling out this continuation.
+    if (gap && !pending) {
+      for (const quote of ['"', "'"])
+        probe(candidate + quote, prefix.length + gap.length, candidate.length);
+    }
     if (pending && !headers) return true;
   }
   const suffix = '\nQQ\n-----END PRIVATE KEY-----';

@@ -12,13 +12,18 @@ const installation = 'ghs_' + 'a'.repeat(24);
 describe('generic recognition before installation replacement', () => {
   it.each(owners)('protects a quoted continuation owned by %s', (owner) => {
     for (const prefix of ['', installation]) {
-      const result = sanitizePublishedText(
-        `before ${prefix}${owner}FIRSTPART syntheticSecretTail9" SENTINEL`,
-      );
-      expect(result).not.toContain('FIRSTPART');
-      expect(result).not.toContain('syntheticSecretTail9');
-      expect(result).toContain('before');
-      expect(result).toContain('SENTINEL');
+      for (const gap of ['', ' ', '\t', '\n']) {
+        for (const quote of ['&quot;', '"']) {
+          const variant = owner.replace('&quot;', quote);
+          const result = sanitizePublishedText(
+            `before ${prefix}${variant}${gap}FIRSTPART syntheticSecretTail9" SENTINEL`,
+          );
+          expect(result).not.toContain('FIRSTPART');
+          expect(result).not.toContain('syntheticSecretTail9');
+          expect(result).toContain('before');
+          expect(result).toContain('SENTINEL');
+        }
+      }
     }
   });
 });
