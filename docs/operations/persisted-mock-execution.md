@@ -46,8 +46,23 @@ A non-completed stage, blocking/incomplete decision or persistence failure exits
 can have a blocking or incomplete decision; execution completion is distinct from
 merge permission. No remote check is created by this command.
 
-Starting the normal worker with the same explicit environment selects the actual
-configured completion activity. Trusted workflow input must contain `persistedRunId`
+Starting the worker with the explicit environment selects the configured completion
+activity. Set `CTR_MOCK_TASK_QUEUE_KEY` to a trusted deployment identifier of 1–48
+lowercase letters, digits or hyphens, beginning with a letter or digit. Each distinct
+database/schema and execution configuration for a tenant must have its own key;
+only workers with identical trusted configuration may share it. The worker fails
+startup if the key is missing or invalid. Unconfigured workers must omit the key.
+
+A trusted workflow producer must use `reviewWorkflowTaskQueue(configuration, key, input)`
+from `apps/worker/src/task-routing.ts` to select the workflow task queue with the
+same validated configuration and key as the intended worker. It checks the tenant
+and requires a persisted run ID; the executor independently checks the full binding.
+The workflow and its activities use that queue. The tenant-specific queue is distinct
+from the unconfigured queue and other tenants' queues. Queue names are routing,
+not authorization: trusted deployment controls must prevent arbitrary pollers and
+producers from using them. No workflow producer is implemented in this slice.
+
+Trusted workflow input must contain `persistedRunId`
 in addition to its tenant, repository, PR number and expected head. Without that
 binding the configured activity rejects the request. Temporal's activity cancellation
 signal reaches the stage and database transaction. The configured activity heartbeats

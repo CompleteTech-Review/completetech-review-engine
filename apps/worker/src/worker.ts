@@ -5,10 +5,9 @@ import * as activities from './activities.js';
 import { createMockCompletionActivity } from './mock-activity.js';
 import { openTenantDatabase } from '@ctr/db';
 import { createMockReviewExecutor, readMockWorkerConfiguration } from './mock-execution.js';
+import { reviewWorkerTaskQueue } from './task-routing.js';
 
 loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
-
-const TASK_QUEUE = 'completetech-review';
 
 const config = parseConfig();
 if (config.TEMPORAL_ADDRESS === undefined) {
@@ -17,6 +16,7 @@ if (config.TEMPORAL_ADDRESS === undefined) {
 }
 
 const mockConfiguration = readMockWorkerConfiguration(process.env);
+const taskQueue = reviewWorkerTaskQueue(mockConfiguration, process.env['CTR_MOCK_TASK_QUEUE_KEY']);
 const tenantDatabase = mockConfiguration
   ? openTenantDatabase({
       connectionString: mockConfiguration.connectionString,
@@ -37,7 +37,7 @@ try {
   worker = await Worker.create({
     connection,
     namespace: 'default',
-    taskQueue: TASK_QUEUE,
+    taskQueue,
     workflowsPath: fileURLToPath(new URL('./workflows.js', import.meta.url)),
     activities: mockExecutor
       ? {
@@ -48,7 +48,7 @@ try {
   });
   process.once('SIGINT', interrupt);
   process.once('SIGTERM', interrupt);
-  console.info(`worker listening on task queue ${TASK_QUEUE}`);
+  console.info(`worker listening on task queue ${taskQueue}`);
   await worker.run();
 } finally {
   process.removeListener('SIGINT', interrupt);
