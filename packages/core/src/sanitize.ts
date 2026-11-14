@@ -884,8 +884,7 @@ function redactCredentials(
   let protection = -2;
   const expanded = (origin: number): readonly number[] =>
     origin >= 0 ? [origin] : (protectedOrigins.get(origin) ?? []);
-  let origins =
-    observe || observeCause ? Array.from({ length: input.length }, (_, index) => index) : undefined;
+  let origins: number[] | undefined;
   const edits = (
     spans: readonly {
       start: number;
@@ -896,6 +895,8 @@ function redactCredentials(
     }[],
   ): void => {
     if (!spans.length) return;
+    if (!origins && (observe || observeCause))
+      origins = Array.from({ length: input.length }, (_, index) => index);
     const chunks: string[] = [];
     const mapped: number[] | undefined = origins ? [] : undefined;
     let cursor = 0;
