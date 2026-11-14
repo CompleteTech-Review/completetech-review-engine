@@ -11,7 +11,8 @@ export type InstallationBinding = Readonly<{
 export type InstallationOperation =
   | { kind: 'pull'; number: number }
   | { kind: 'compare'; baseSha: string; headSha: string; format: 'json' | 'diff' }
-  | { kind: 'blob'; sha: string };
+  | { kind: 'blob'; sha: string }
+  | { kind: 'base-config'; baseSha: string };
 export type TransportReason =
   'configuration' | 'transport' | 'timeout' | 'cancelled' | 'http' | 'response' | 'closed';
 
@@ -221,6 +222,12 @@ export function createInstallationClient(
         (operation.format === 'json' || operation.format === 'diff')
       ) {
         path = `/repos/${binding.owner}/${binding.repo}/compare/${operation.baseSha}...${operation.headSha}?per_page=1`;
+      } else if (
+        operation.kind === 'base-config' &&
+        typeof operation.baseSha === 'string' &&
+        sha.test(operation.baseSha)
+      ) {
+        path = `/repos/${binding.owner}/${binding.repo}/contents/.github/multi-agent-review.yml?ref=${operation.baseSha}`;
       } else if (
         operation.kind === 'blob' &&
         typeof operation.sha === 'string' &&
