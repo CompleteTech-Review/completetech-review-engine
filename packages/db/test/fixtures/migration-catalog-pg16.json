@@ -114,7 +114,7 @@
     {
       "version": "0023",
       "name": "0023_durable_webhook_ingress.sql",
-      "checksum": "19ab0ad417c753d3f51467ba78186ac29a15ff6052dcd1152991f1234ca8238d"
+      "checksum": "272171443ea6fa6bad25400f1a90d273d3e0f234b1f19fdff696f0401e1d3612"
     }
   ],
   "catalog": [
@@ -16438,7 +16438,7 @@
       "kind": "function",
       "name": "assign_app_reconciliation_key()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.assign_app_reconciliation_key()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.idempotency_key IS NULL THEN NEW.idempotency_key :=\n    'db:reconciliation:v2:' || NEW.tenant_id::text || ':' || NEW.app_slug || ':' || NEW.delivery_id || ':' || NEW.status;\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.assign_app_reconciliation_key()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  existing record;\n  old_key text;\nBEGIN\n  -- Serialize same-identity inserts so a keyless retry can observe a committed\n  -- predecessor key. Explicit keys remain independent operations.\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status)::text, 0));\n  IF NEW.idempotency_key IS NULL THEN\n    old_key := 'db:reconciliation:' || NEW.tenant_id::text || ':' || NEW.delivery_id || ':' || NEW.status;\n    EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND status=$4 AND idempotency_key=$5', TG_TABLE_SCHEMA)\n      INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status, old_key;\n    IF NEW.idempotency_key IS NULL THEN\n      NEW.idempotency_key := 'db:reconciliation:v3:' ||\n        pg_catalog.jsonb_build_array(NEW.tenant_id::text, NEW.app_slug, NEW.delivery_id, NEW.status)::text;\n    END IF;\n  END IF;\n  -- The predecessor allowed every explicit string, including strings that look\n  -- generated. Refuse a cross-identity collision even with ON CONFLICT DO NOTHING.\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));\n  EXECUTE pg_catalog.format('SELECT app_slug, delivery_id, status FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)\n    INTO existing USING NEW.tenant_id, NEW.idempotency_key;\n  IF existing.app_slug IS NOT NULL AND ROW(existing.app_slug, existing.delivery_id, existing.status)\n      IS DISTINCT FROM ROW(NEW.app_slug, NEW.delivery_id, NEW.status) THEN\n    RAISE EXCEPTION 'reconciliation idempotency key belongs to another identity' USING ERRCODE='23505';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -16868,7 +16868,7 @@
       "kind": "function",
       "name": "webhook_installation_identity_guard()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_installation_identity_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE changed boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN changed := OLD.app_namespace IS NOT NULL;\n  ELSIF TG_OP = 'INSERT' THEN changed := NEW.app_namespace IS NOT NULL;\n  ELSE changed := ROW(NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.id, NEW.suspended_at)\n    IS DISTINCT FROM ROW(OLD.app_namespace, OLD.github_app_id, OLD.github_installation_id, OLD.tenant_id, OLD.id, OLD.suspended_at); END IF;\n  IF changed AND NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n    WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n  ) THEN RAISE EXCEPTION 'installation routing identity requires operator provisioning' USING ERRCODE = '42501'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_installation_identity_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE changed boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN changed := OLD.app_namespace IS NOT NULL;\n  ELSIF TG_OP = 'INSERT' THEN changed := NEW.app_namespace IS NOT NULL;\n  ELSE changed := ROW(NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.organization_id, NEW.id, NEW.suspended_at)\n    IS DISTINCT FROM ROW(OLD.app_namespace, OLD.github_app_id, OLD.github_installation_id, OLD.tenant_id, OLD.organization_id, OLD.id, OLD.suspended_at); END IF;\n  IF changed AND NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n    WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n  ) THEN RAISE EXCEPTION 'installation routing identity requires operator provisioning' USING ERRCODE = '42501'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
         "ctr",
         null,
         null

@@ -538,6 +538,226 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     ).toEqual([{ id: saved.referenceId }]);
   });
 
+  it.each([
+    'installation',
+    'binding',
+    'retained',
+    'outbox',
+    'duplicate',
+    'missing-key',
+    'roundtrip',
+  ] as const)('preserves inverse migration invariants for %s', async (scenario) => {
+    const inverse = readFileSync(
+      new URL('../migrations/0023_durable_webhook_ingress.down.sql', import.meta.url),
+      'utf8',
+    );
+    const owner = String(fixture.worker.options.user).replaceAll('"', '""');
+    const target = `inverse_${randomUUID().replaceAll('-', '')}`;
+    const tenant = randomUUID();
+    const delivery = randomUUID();
+    try {
+      await fixture.admin.query(`CREATE SCHEMA "${target}" AUTHORIZATION "${owner}"`);
+      await runMigrations(fixture.worker, { directory: migrations, schema: target });
+      await fixture.admin.query(
+        `INSERT INTO "${target}".tenants (id,slug,name) VALUES ($1,'inverse','Inverse')`,
+        [tenant],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${target}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,'review',$2,'push','{}',true)`,
+        [tenant, delivery],
+      );
+      if (['installation', 'binding', 'retained', 'outbox'].includes(scenario)) {
+        const org = randomUUID();
+        const installation = randomUUID();
+        const repository = randomUUID();
+        await fixture.admin.query(
+          `INSERT INTO "${target}".organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,1,'inverse-org')`,
+          [org, tenant],
+        );
+        await fixture.admin.query(
+          `INSERT INTO "${target}".installations (id,tenant_id,organization_id,github_installation_id,app_slug,app_namespace,github_app_id) VALUES ($1,$2,$3,1,'review','review',1)`,
+          [installation, tenant, org],
+        );
+        if (scenario === 'binding') {
+          await fixture.admin.query(
+            `INSERT INTO "${target}".repositories (id,tenant_id,organization_id,installation_id,github_repo_id,full_name) VALUES ($1,$2,$3,$4,1,'inverse/repo')`,
+            [repository, tenant, org, installation],
+          );
+          await fixture.admin.query(
+            `INSERT INTO "${target}".repository_installation_bindings (tenant_id,repository_id,installation_id,organization_id,app_namespace,github_app_id) VALUES ($1,$2,$3,$4,'review',1)`,
+            [tenant, repository, installation, org],
+          );
+        }
+        if (scenario === 'retained' || scenario === 'outbox') {
+          const retainedId = randomUUID();
+          await fixture.admin.query(
+            `INSERT INTO "${target}".webhook_deliveries (id,tenant_id,app_slug,delivery_id,event,payload,signature_valid,installation_id,github_app_id,raw_body,raw_sha256,retained_headers,key_generation) VALUES ($1,$2,'review',$3,'push','{}',true,$4,1,$5,$6,'{}','current')`,
+            [
+              retainedId,
+              tenant,
+              randomUUID(),
+              installation,
+              Buffer.from('retained'),
+              'a'.repeat(64),
+            ],
+          );
+          if (scenario === 'outbox')
+            await fixture.admin.query(
+              `INSERT INTO "${target}".webhook_outbox (tenant_id,delivery_id,installation_id,app_namespace) VALUES ($1,$2,$3,'review')`,
+              [tenant, retainedId, installation],
+            );
+        }
+      }
+      if (scenario === 'duplicate')
+        await fixture.admin.query(
+          `INSERT INTO "${target}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,'planner',$2,'push','{}',true)`,
+          [tenant, delivery],
+        );
+      if (scenario !== 'duplicate')
+        await fixture.admin.query(
+          `INSERT INTO "${target}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status,idempotency_key) VALUES ($1,'review',$2,'pending',$3)`,
+          [
+            tenant,
+            delivery,
+            scenario === 'missing-key'
+              ? 'independent'
+              : `db:reconciliation:${tenant}:${delivery}:pending`,
+          ],
+        );
+      const before = (
+        await fixture.admin.query(`SELECT * FROM "${target}".delivery_reconciliations ORDER BY id`)
+      ).rows;
+      const deliveriesBefore = (
+        await fixture.admin.query(`SELECT * FROM "${target}".webhook_deliveries ORDER BY id`)
+      ).rows;
+      const snapshots = new Map<string, unknown>();
+      for (const table of [
+        'installations',
+        'repositories',
+        'repository_installation_bindings',
+        'webhook_outbox',
+      ])
+        snapshots.set(
+          table,
+          (
+            await fixture.admin.query(
+              `SELECT row_to_json(t)::text AS row FROM "${target}"."${table}" t ORDER BY row_to_json(t)::text`,
+            )
+          ).rows,
+        );
+      const client = await fixture.worker.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL search_path TO "${target}", public`);
+        if (scenario === 'roundtrip') {
+          await client.query(inverse);
+          await client.query('COMMIT');
+        } else {
+          await expect(client.query(inverse)).rejects.toThrow(
+            scenario === 'duplicate'
+              ? 'globally unique delivery IDs'
+              : scenario === 'missing-key'
+                ? 'keyless retry identities'
+                : 'requires reviewed drain/export',
+          );
+          await client.query('ROLLBACK');
+        }
+      } finally {
+        try {
+          await client.query('ROLLBACK');
+        } finally {
+          client.release();
+        }
+      }
+      const forced = (
+        await fixture.admin.query(
+          `SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND relname=ANY($2::text[]) ORDER BY relname`,
+          [
+            target,
+            scenario === 'roundtrip'
+              ? ['installations', 'repositories', 'webhook_deliveries', 'delivery_reconciliations']
+              : [
+                  'installations',
+                  'repositories',
+                  'webhook_deliveries',
+                  'delivery_reconciliations',
+                  'webhook_outbox',
+                  'repository_installation_bindings',
+                ],
+          ],
+        )
+      ).rows;
+      expect(forced).toHaveLength(scenario === 'roundtrip' ? 4 : 6);
+      expect(forced.every((row) => row.relrowsecurity && row.relforcerowsecurity)).toBe(true);
+      if (scenario !== 'roundtrip') {
+        expect(
+          (
+            await fixture.admin.query(
+              `SELECT * FROM "${target}".delivery_reconciliations ORDER BY id`,
+            )
+          ).rows,
+        ).toEqual(before);
+        expect(
+          (await fixture.admin.query(`SELECT * FROM "${target}".webhook_deliveries ORDER BY id`))
+            .rows,
+        ).toEqual(deliveriesBefore);
+        for (const [table, rows] of snapshots)
+          expect(
+            (
+              await fixture.admin.query(
+                `SELECT row_to_json(t)::text AS row FROM "${target}"."${table}" t ORDER BY row_to_json(t)::text`,
+              )
+            ).rows,
+          ).toEqual(rows);
+        expect(
+          (
+            await fixture.admin.query(
+              `SELECT 1 FROM pg_trigger WHERE tgrelid=$1::regclass AND tgname='delivery_reconciliations_assign_key' AND NOT tgisinternal`,
+              [`${target}.delivery_reconciliations`],
+            )
+          ).rowCount,
+        ).toBe(1);
+        expect(
+          (
+            await fixture.admin.query(
+              `SELECT 1 FROM information_schema.columns WHERE table_schema=$1 AND table_name='delivery_reconciliations' AND column_name='app_slug'`,
+              [target],
+            )
+          ).rowCount,
+        ).toBe(1);
+      } else {
+        expect(
+          (
+            await fixture.admin.query(
+              `SELECT id,idempotency_key FROM "${target}".delivery_reconciliations`,
+            )
+          ).rows,
+        ).toEqual(before.map((row) => ({ id: row.id, idempotency_key: row.idempotency_key })));
+        expect(
+          (await fixture.admin.query(`SELECT id,delivery_id FROM "${target}".webhook_deliveries`))
+            .rows,
+        ).toEqual(deliveriesBefore.map((row) => ({ id: row.id, delivery_id: row.delivery_id })));
+        expect(
+          (
+            await fixture.admin.query(`SELECT to_regclass($1) AS object`, [
+              `${target}.webhook_outbox`,
+            ])
+          ).rows,
+        ).toEqual([{ object: null }]);
+        await fixture.admin.query(
+          `INSERT INTO "${target}".delivery_reconciliations (tenant_id,delivery_id,status) VALUES ($1,$2,'pending') ON CONFLICT (tenant_id,idempotency_key) DO NOTHING`,
+          [tenant, delivery],
+        );
+        expect(
+          (await fixture.admin.query(`SELECT id FROM "${target}".delivery_reconciliations`))
+            .rowCount,
+        ).toBe(1);
+      }
+    } finally {
+      await fixture.admin.query(`DROP SCHEMA IF EXISTS "${target}" CASCADE`);
+    }
+  });
+
   it('upgrades existing tenant deliveries and reconciliation keys under the non-superuser migration owner', async () => {
     const upgradeSchema = `ingress_upgrade_${randomUUID().replaceAll('-', '')}`;
     const prefixDirectory = mkdtempSync(join(tmpdir(), 'ctr-ingress-upgrade-'));
@@ -565,6 +785,70 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         `INSERT INTO "${upgradeSchema}".delivery_reconciliations (id,tenant_id,delivery_id,status) VALUES ($1,$2,$3,'pending')`,
         [reconciliationId, tenantId, deliveryId],
       );
+      const otherTenant = randomUUID();
+      const otherDelivery = randomUUID();
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".tenants (id,slug,name) VALUES ($1,'other-legacy','Other')`,
+        [otherTenant],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,'planner',$2,'push','{}',true)`,
+        [otherTenant, otherDelivery],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,delivery_id,status) VALUES ($1,$2,'pending')`,
+        [otherTenant, otherDelivery],
+      );
+      const otherKey = (
+        await fixture.admin.query(
+          `SELECT idempotency_key FROM "${upgradeSchema}".delivery_reconciliations WHERE tenant_id=$1`,
+          [otherTenant],
+        )
+      ).rows[0]!.idempotency_key;
+      // A distinct, membership-free role demonstrates the predecessor's plain INSERT contract.
+      await fixture.admin.query(`CREATE ROLE ingress_insert_only LOGIN PASSWORD '${password}'`);
+      await fixture.admin.query(`GRANT USAGE ON SCHEMA "${upgradeSchema}" TO ingress_insert_only`);
+      await fixture.admin.query(
+        `GRANT INSERT ON "${upgradeSchema}".delivery_reconciliations TO ingress_insert_only`,
+      );
+      const insertOnly = new Pool({
+        connectionString: connectionString('ingress_insert_only'),
+        max: 1,
+      });
+      const insertClient = await insertOnly.connect();
+      try {
+        expect(
+          (
+            await insertClient.query(
+              'SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user',
+            )
+          ).rows,
+        ).toEqual([{ rolsuper: false, rolbypassrls: false }]);
+        expect(
+          (
+            await insertClient.query(
+              'SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)',
+            )
+          ).rowCount,
+        ).toBe(0);
+        for (const explicit of [false, true]) {
+          await insertClient.query('BEGIN');
+          await insertClient.query(`SELECT set_config('app.tenant_id',$1,true)`, [tenantId]);
+          await insertClient.query(
+            `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,delivery_id,status${explicit ? ',idempotency_key' : ''}) VALUES ($1,$2,'failed'${explicit ? ",'insert-only'" : ''})`,
+            [tenantId, deliveryId],
+          );
+          await insertClient.query('ROLLBACK');
+        }
+      } finally {
+        insertClient.release();
+        await insertOnly.end();
+      }
+      // Both strings were legal explicit keys in 0019, even for the same row identity.
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,delivery_id,status,idempotency_key) VALUES ($1,$2,'pending',$3),($1,$2,'pending','independent')`,
+        [tenantId, deliveryId, `db:reconciliation:v2:${tenantId}:review:${deliveryId}:pending`],
+      );
       const historicalKey = (
         await fixture.admin.query(
           `SELECT idempotency_key FROM "${upgradeSchema}".delivery_reconciliations WHERE id=$1`,
@@ -590,6 +874,294 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       ).toEqual([
         { app_slug: 'review', idempotency_key: historicalKey, raw_body: null, raw_sha256: null },
       ]);
+      await fixture.admin.query(`GRANT USAGE ON SCHEMA "${upgradeSchema}" TO ingress_tenant`);
+      await fixture.admin.query(
+        `GRANT SELECT,INSERT ON "${upgradeSchema}".delivery_reconciliations TO ingress_tenant`,
+      );
+      const grantPool = new Pool({
+        connectionString: connectionString('ingress_insert_only'),
+        max: 1,
+      });
+      const grantClient = await grantPool.connect();
+      try {
+        for (const selectGranted of [false, true]) {
+          if (selectGranted)
+            await fixture.admin.query(
+              `GRANT SELECT ON "${upgradeSchema}".delivery_reconciliations TO ingress_insert_only`,
+            );
+          for (const explicit of [false, true]) {
+            await grantClient.query('BEGIN');
+            await grantClient.query(`SELECT set_config('app.tenant_id',$1,true)`, [tenantId]);
+            const query = grantClient.query(
+              `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status${explicit ? ',idempotency_key' : ''}) VALUES ($1,'review',$2,'failed'${explicit ? ",'insert-only'" : ''})`,
+              [tenantId, deliveryId],
+            );
+            if (selectGranted) await query;
+            else await expect(query).rejects.toMatchObject({ code: '42501' });
+            await grantClient.query('ROLLBACK');
+          }
+        }
+      } finally {
+        await grantClient.query('ROLLBACK');
+        grantClient.release();
+        await grantPool.end();
+      }
+      await fixture.admin.query(
+        `GRANT SELECT ON "${upgradeSchema}".webhook_deliveries TO ingress_tenant`,
+      );
+      const isolationPool = new Pool({
+        connectionString: connectionString('ingress_tenant'),
+        max: 1,
+      });
+      const isolated = await isolationPool.connect();
+      try {
+        expect(
+          (
+            await isolated.query(
+              'SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user',
+            )
+          ).rows,
+        ).toEqual([{ rolsuper: false, rolbypassrls: false }]);
+        for (const [tenant, delivery, app, key] of [
+          [tenantId, deliveryId, 'review', historicalKey],
+          [otherTenant, otherDelivery, 'planner', otherKey],
+        ]) {
+          await isolated.query('BEGIN');
+          await isolated.query(`SELECT set_config('app.tenant_id',$1,true)`, [tenant]);
+          expect(
+            (
+              await isolated.query(
+                `SELECT tenant_id,app_slug,delivery_id FROM "${upgradeSchema}".webhook_deliveries`,
+              )
+            ).rows,
+          ).toEqual([{ tenant_id: tenant, app_slug: app, delivery_id: delivery }]);
+          const rows = (
+            await isolated.query(
+              `SELECT tenant_id,app_slug,idempotency_key FROM "${upgradeSchema}".delivery_reconciliations`,
+            )
+          ).rows;
+          expect(rows.every((row) => row.tenant_id === tenant && row.app_slug === app)).toBe(true);
+          expect(rows).toContainEqual({ tenant_id: tenant, app_slug: app, idempotency_key: key });
+          await isolated.query('ROLLBACK');
+        }
+        for (const context of [null, 'invalid', tenantId]) {
+          for (const operation of ['select', 'insert']) {
+            if (context === tenantId && operation === 'select') continue;
+            await isolated.query('BEGIN');
+            if (context !== null)
+              await isolated.query(`SELECT set_config('app.tenant_id',$1,true)`, [context]);
+            const query =
+              operation === 'select'
+                ? isolated.query(`SELECT * FROM "${upgradeSchema}".delivery_reconciliations`)
+                : isolated.query(
+                    `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status) VALUES ($1,'planner',$2,'pending')`,
+                    [otherTenant, otherDelivery],
+                  );
+            await expect(query).rejects.toMatchObject({ code: '42501' });
+            await isolated.query('ROLLBACK');
+          }
+        }
+      } finally {
+        await isolated.query('ROLLBACK');
+        isolated.release();
+        await isolationPool.end();
+      }
+      const retryPool = new Pool({ connectionString: connectionString('ingress_tenant'), max: 8 });
+      try {
+        await Promise.all(
+          Array.from({ length: 8 }, async () => {
+            const client = await retryPool.connect();
+            try {
+              await client.query('BEGIN');
+              await client.query(`SELECT set_config('app.tenant_id',$1,true)`, [tenantId]);
+              await client.query(
+                `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status) VALUES ($1,'review',$2,'pending') ON CONFLICT (tenant_id,idempotency_key) DO NOTHING`,
+                [tenantId, deliveryId],
+              );
+              await client.query('COMMIT');
+            } finally {
+              client.release();
+            }
+          }),
+        );
+      } finally {
+        await retryPool.end();
+      }
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT id,idempotency_key FROM "${upgradeSchema}".delivery_reconciliations WHERE tenant_id=$1`,
+            [tenantId],
+          )
+        ).rows,
+      ).toEqual(expect.arrayContaining([{ id: reconciliationId, idempotency_key: historicalKey }]));
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,'planner',$2,'pull_request','{}',true)`,
+        [tenantId, deliveryId],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status) VALUES ($1,'planner',$2,'pending'),($1,'review',$2,'pending') ON CONFLICT DO NOTHING`,
+        [tenantId, deliveryId],
+      );
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT app_slug FROM "${upgradeSchema}".delivery_reconciliations WHERE tenant_id=$1 ORDER BY app_slug`,
+            [tenantId],
+          )
+        ).rows,
+      ).toEqual([
+        { app_slug: 'planner' },
+        { app_slug: 'review' },
+        { app_slug: 'review' },
+        { app_slug: 'review' },
+      ]);
+      // Colons in predecessor text components must not alias generated keys.
+      for (const [app, delivery] of [
+        ['review', 'planner:x'],
+        ['review:planner', 'x'],
+      ]) {
+        await fixture.admin.query(
+          `INSERT INTO "${upgradeSchema}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,$2,$3,'pull_request','{}',true)`,
+          [tenantId, app, delivery],
+        );
+        await fixture.admin.query(
+          `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status) VALUES ($1,$2,$3,'pending') ON CONFLICT (tenant_id,idempotency_key) DO NOTHING`,
+          [tenantId, app, delivery],
+        );
+      }
+      const colonKeys = await fixture.admin.query(
+        `SELECT idempotency_key FROM "${upgradeSchema}".delivery_reconciliations WHERE tenant_id=$1 AND delivery_id IN ('planner:x','x')`,
+        [tenantId],
+      );
+      expect(new Set(colonKeys.rows.map((row) => row.idempotency_key)).size).toBe(2);
+      await expect(
+        fixture.admin.query(
+          `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status,idempotency_key) VALUES ($1,'review','planner:x','pending',$2) ON CONFLICT (tenant_id,idempotency_key) DO NOTHING`,
+          [
+            tenantId,
+            colonKeys.rows.find((row) => row.idempotency_key.includes('review:planner'))!
+              .idempotency_key,
+          ],
+        ),
+      ).rejects.toMatchObject({
+        code: '23505',
+        message: expect.stringContaining('another identity'),
+      });
+      const raceDelivery = randomUUID();
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,'review',$2,'pull_request','{}',true)`,
+        [tenantId, raceDelivery],
+      );
+      const legacyRaceKey = `db:reconciliation:${tenantId}:${raceDelivery}:pending`;
+      await Promise.all([
+        fixture.admin.query(
+          `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status,idempotency_key) VALUES ($1,'review',$2,'pending',$3) ON CONFLICT DO NOTHING`,
+          [tenantId, raceDelivery, legacyRaceKey],
+        ),
+        fixture.admin.query(
+          `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status) VALUES ($1,'review',$2,'pending') ON CONFLICT DO NOTHING`,
+          [tenantId, raceDelivery],
+        ),
+      ]);
+      await fixture.admin.query(
+        `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status,idempotency_key) VALUES ($1,'review',$2,'pending','explicit-independent')`,
+        [tenantId, raceDelivery],
+      );
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT idempotency_key FROM "${upgradeSchema}".delivery_reconciliations WHERE tenant_id=$1 AND delivery_id=$2`,
+            [tenantId, raceDelivery],
+          )
+        ).rowCount,
+      ).toBeGreaterThanOrEqual(2);
+      // Hold the first transaction open until PostgreSQL reports the wait.
+      const racePool = new Pool({ connectionString: connectionString('ingress_tenant'), max: 2 });
+      try {
+        for (const [firstExplicit, rollbackFirst] of [
+          [true, false],
+          [false, false],
+          [true, true],
+          [false, true],
+        ] as const) {
+          const racedId = randomUUID();
+          await fixture.admin.query(
+            `INSERT INTO "${upgradeSchema}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,'review',$2,'pull_request','{}',true)`,
+            [tenantId, racedId],
+          );
+          const first = await racePool.connect();
+          const second = await racePool.connect();
+          let pending: Promise<{ code?: string; constraint?: string } | null> | undefined;
+          try {
+            for (const client of [first, second]) {
+              await client.query('BEGIN');
+              await client.query("SET LOCAL statement_timeout = '10s'");
+              await client.query("SET LOCAL lock_timeout = '8s'");
+              await client.query(`SELECT set_config('app.tenant_id',$1,true)`, [tenantId]);
+            }
+            const insert = (explicit: boolean) =>
+              `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status${explicit ? ',idempotency_key' : ''}) VALUES ($1,'review',$2,'pending'${explicit ? ',$3' : ''}) ON CONFLICT (tenant_id,idempotency_key) DO NOTHING`;
+            const params = (explicit: boolean) =>
+              explicit
+                ? [tenantId, racedId, `db:reconciliation:${tenantId}:${racedId}:pending`]
+                : [tenantId, racedId];
+            await first.query(insert(firstExplicit), params(firstExplicit));
+            const pid = (await second.query<{ pid: number }>('SELECT pg_backend_pid() AS pid'))
+              .rows[0]!.pid;
+            pending = second.query(insert(!firstExplicit), params(!firstExplicit)).then(
+              () => null,
+              (error: { code?: string; constraint?: string }) => error,
+            );
+            const deadline = Date.now() + 5000;
+            let blocked = false;
+            while (Date.now() < deadline) {
+              const result = await fixture.admin.query<{ blocked: boolean }>(
+                'SELECT cardinality(pg_blocking_pids($1)) > 0 AS blocked',
+                [pid],
+              );
+              if (result.rows[0]!.blocked) {
+                blocked = true;
+                break;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 10));
+            }
+            expect(blocked).toBe(true);
+            await first.query(rollbackFirst ? 'ROLLBACK' : 'COMMIT');
+            expect(await pending).toBeNull();
+            await second.query('COMMIT');
+            expect(
+              (
+                await fixture.admin.query(
+                  `SELECT id FROM "${upgradeSchema}".delivery_reconciliations WHERE tenant_id=$1 AND delivery_id=$2`,
+                  [tenantId, racedId],
+                )
+              ).rowCount,
+            ).toBe(rollbackFirst ? 1 : firstExplicit ? 1 : 2);
+            if (rollbackFirst) {
+              const rows = await fixture.admin.query(
+                `SELECT idempotency_key FROM "${upgradeSchema}".delivery_reconciliations WHERE tenant_id=$1 AND delivery_id=$2`,
+                [tenantId, racedId],
+              );
+              expect(rows.rows).toEqual([
+                {
+                  idempotency_key: firstExplicit
+                    ? `db:reconciliation:v3:${JSON.stringify([tenantId, 'review', racedId, 'pending']).replaceAll(',', ', ')}`
+                    : `db:reconciliation:${tenantId}:${racedId}:pending`,
+                },
+              ]);
+            }
+          } finally {
+            await first.query('ROLLBACK');
+            if (pending) await pending;
+            await second.query('ROLLBACK');
+            first.release();
+            second.release();
+          }
+        }
+      } finally {
+        await racePool.end();
+      }
       const policies = await fixture.admin.query(
         `SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND relname IN ('webhook_deliveries','delivery_reconciliations') ORDER BY relname`,
         [upgradeSchema],
@@ -601,9 +1173,163 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     } finally {
       try {
         await fixture.admin.query(`DROP SCHEMA IF EXISTS "${upgradeSchema}" CASCADE`);
+        await fixture.admin.query('DROP ROLE IF EXISTS ingress_insert_only');
       } finally {
         rmSync(prefixDirectory, { recursive: true, force: true });
       }
+    }
+  });
+
+  it('preserves pre-0019 duplicate keys and refuses unsafe downgrade', async () => {
+    const target = `edge_${randomUUID().replaceAll('-', '')}`;
+    const prefix = mkdtempSync(join(tmpdir(), 'ctr-edge-'));
+    const owner = String(fixture.worker.options.user).replaceAll('"', '""');
+    const tenant = randomUUID();
+    try {
+      await fixture.admin.query(`CREATE SCHEMA "${target}" AUTHORIZATION "${owner}"`);
+      for (const m of discoverMigrations(migrations))
+        if (m.version <= '0018') writeFileSync(join(prefix, m.name), m.sql);
+      await runMigrations(fixture.worker, { directory: prefix, schema: target });
+      await fixture.admin.query(
+        `INSERT INTO "${target}".tenants (id,slug,name) VALUES ($1,'edge','Edge')`,
+        [tenant],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${target}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,'custom-app','legacy-delivery','push','{}',true)`,
+        [tenant],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${target}".delivery_reconciliations (tenant_id,delivery_id,status) VALUES ($1,'legacy-delivery','pending'),($1,'legacy-delivery','pending')`,
+        [tenant],
+      );
+      for (const m of discoverMigrations(migrations))
+        if (m.version > '0018' && m.version <= '0022') writeFileSync(join(prefix, m.name), m.sql);
+      await runMigrations(fixture.worker, { directory: prefix, schema: target });
+      await fixture.admin.query(
+        `INSERT INTO "${target}".delivery_reconciliations (tenant_id,delivery_id,status,idempotency_key) VALUES ($1,'legacy-delivery','pending','explicit-independent')`,
+        [tenant],
+      );
+      const before = (
+        await fixture.admin.query(
+          `SELECT id,idempotency_key FROM "${target}".delivery_reconciliations ORDER BY id`,
+        )
+      ).rows;
+      expect(before).toHaveLength(3);
+      expect(before.filter((row) => row.idempotency_key.startsWith('legacy:'))).toHaveLength(2);
+      await runMigrations(fixture.worker, { directory: migrations, schema: target });
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT id,idempotency_key FROM "${target}".delivery_reconciliations ORDER BY id`,
+          )
+        ).rows,
+      ).toEqual(before);
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT DISTINCT app_slug FROM "${target}".delivery_reconciliations`,
+          )
+        ).rows,
+      ).toEqual([{ app_slug: 'custom-app' }]);
+      await fixture.admin.query(
+        `INSERT INTO "${target}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status) VALUES ($1,'custom-app','legacy-delivery','pending') ON CONFLICT (tenant_id,idempotency_key) DO NOTHING`,
+        [tenant],
+      );
+      expect(
+        (await fixture.admin.query(`SELECT id FROM "${target}".delivery_reconciliations`)).rowCount,
+      ).toBe(4);
+      const inverse = readFileSync(
+        new URL('../migrations/0023_durable_webhook_ingress.down.sql', import.meta.url),
+        'utf8',
+      );
+      const client = await fixture.worker.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL search_path TO "${target}", public`);
+        await expect(client.query(inverse)).rejects.toThrow(
+          'downgrade requires reconciliation of keyless retry identities',
+        );
+        await client.query('ROLLBACK');
+      } finally {
+        client.release();
+      }
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT relforcerowsecurity FROM pg_class WHERE oid=$1::regclass`,
+            [`${target}.delivery_reconciliations`],
+          )
+        ).rows,
+      ).toEqual([{ relforcerowsecurity: true }]);
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT id,idempotency_key FROM "${target}".delivery_reconciliations WHERE id=ANY($1::uuid[]) ORDER BY id`,
+            [before.map((row) => row.id)],
+          )
+        ).rows,
+      ).toEqual(before);
+    } finally {
+      await fixture.admin.query(`DROP SCHEMA IF EXISTS "${target}" CASCADE`);
+      rmSync(prefix, { recursive: true, force: true });
+    }
+  });
+
+  it('diagnoses cross-tenant GUID case collisions and rolls back the migration', async () => {
+    const target = `edge_${randomUUID().replaceAll('-', '')}`;
+    const prefix = mkdtempSync(join(tmpdir(), 'ctr-edge-'));
+    const owner = String(fixture.worker.options.user).replaceAll('"', '""');
+    const guid = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    try {
+      await fixture.admin.query(`CREATE SCHEMA "${target}" AUTHORIZATION "${owner}"`);
+      for (const m of discoverMigrations(migrations))
+        if (m.version <= '0022') writeFileSync(join(prefix, m.name), m.sql);
+      await runMigrations(fixture.worker, { directory: prefix, schema: target });
+      for (const [i, delivery] of [guid, guid.toUpperCase()].entries()) {
+        const tenant = randomUUID();
+        await fixture.admin.query(
+          `INSERT INTO "${target}".tenants (id,slug,name) VALUES ($1,$2,'Legacy')`,
+          [tenant, `collision-${i}`],
+        );
+        await fixture.admin.query(
+          `INSERT INTO "${target}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,'review',$2,'push','{}',true)`,
+          [tenant, delivery],
+        );
+      }
+      await expect(
+        runMigrations(fixture.worker, { directory: migrations, schema: target }),
+      ).rejects.toThrow('case-insensitive GUID collision within app');
+      expect(
+        (await fixture.admin.query(`SELECT delivery_id FROM "${target}".webhook_deliveries`)).rows
+          .map((row) => row.delivery_id)
+          .sort(),
+      ).toEqual([guid, guid.toUpperCase()].sort());
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT relforcerowsecurity FROM pg_class WHERE oid=$1::regclass`,
+            [`${target}.webhook_deliveries`],
+          )
+        ).rows,
+      ).toEqual([{ relforcerowsecurity: true }]);
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT version FROM "${target}".schema_migrations WHERE version='0023'`,
+          )
+        ).rowCount,
+      ).toBe(0);
+      expect(
+        (
+          await fixture.admin.query(
+            `SELECT 1 FROM information_schema.columns WHERE table_schema=$1 AND table_name='webhook_deliveries' AND column_name='delivery_guid'`,
+            [target],
+          )
+        ).rowCount,
+      ).toBe(0);
+    } finally {
+      await fixture.admin.query(`DROP SCHEMA IF EXISTS "${target}" CASCADE`);
+      rmSync(prefix, { recursive: true, force: true });
     }
   });
 
@@ -653,6 +1379,11 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     const unboundRepository = randomUUID();
     const legacyInstallation = randomUUID();
     const trustedUnreferencedInstallation = randomUUID();
+    const otherOrganization = randomUUID();
+    await fixture.admin.query(
+      `INSERT INTO "${schema}".organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,999776,'other-operator-org')`,
+      [otherOrganization, binding.tenantId],
+    );
     await fixture.admin.query(
       `INSERT INTO "${schema}".installations (id,tenant_id,organization_id,github_installation_id,app_slug) VALUES ($1,$2,$3,888999,'review')`,
       [legacyInstallation, binding.tenantId, binding.organizationId],
@@ -683,6 +1414,13 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
             `INSERT INTO installations (tenant_id,organization_id,github_installation_id,app_slug,app_namespace,github_app_id) VALUES ($1,$2,999999,'review','review',101)`,
             [binding.tenantId, binding.organizationId],
           ),
+        ),
+      async () =>
+        database.transaction(binding.tenantId, async (q) =>
+          q.query('UPDATE installations SET organization_id=$1 WHERE id=$2', [
+            otherOrganization,
+            trustedUnreferencedInstallation,
+          ]),
         ),
       async () =>
         database.transaction(binding.tenantId, async (q) =>
@@ -722,6 +1460,18 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         ),
     ])
       await expect(operation()).rejects.toMatchObject({ reason: 'unavailable' });
+    await fixture.admin.query(
+      `UPDATE "${schema}".installations SET organization_id=$1 WHERE id=$2`,
+      [otherOrganization, trustedUnreferencedInstallation],
+    );
+    expect(
+      (
+        await fixture.admin.query(
+          `SELECT organization_id FROM "${schema}".installations WHERE id=$1`,
+          [trustedUnreferencedInstallation],
+        )
+      ).rows,
+    ).toEqual([{ organization_id: otherOrganization }]);
     expect(
       await metadata.resolve(binding.app, binding.appId, binding.githubInstallationId),
     ).toEqual({ tenantId: binding.tenantId, installationId: binding.installationId });

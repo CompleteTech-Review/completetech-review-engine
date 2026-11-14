@@ -12,6 +12,16 @@ DO $$ BEGIN
     OR EXISTS (SELECT 1 FROM repository_installation_bindings) OR EXISTS (SELECT 1 FROM installations WHERE app_namespace IS NOT NULL) THEN
     RAISE EXCEPTION 'durable ingress requires reviewed drain/export before downgrade';
   END IF;
+  IF EXISTS (SELECT 1 FROM webhook_deliveries GROUP BY delivery_id HAVING count(*) > 1) THEN
+    RAISE EXCEPTION 'downgrade requires globally unique delivery IDs across apps';
+  END IF;
+  IF EXISTS (SELECT 1 FROM delivery_reconciliations r WHERE NOT EXISTS (
+    SELECT 1 FROM delivery_reconciliations old WHERE old.tenant_id=r.tenant_id
+      AND old.app_slug=r.app_slug AND old.delivery_id=r.delivery_id AND old.status=r.status
+      AND old.idempotency_key='db:reconciliation:' || r.tenant_id::text || ':' || r.delivery_id || ':' || r.status
+  )) THEN
+    RAISE EXCEPTION 'downgrade requires reconciliation of keyless retry identities';
+  END IF;
 END $$;
 DROP TRIGGER preserve_webhook_acceptance ON webhook_deliveries;
 DROP FUNCTION preserve_webhook_acceptance();
