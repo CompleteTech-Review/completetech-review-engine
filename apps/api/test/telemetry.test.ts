@@ -56,6 +56,10 @@ describe('API telemetry privacy boundary', () => {
     const observations: { status: number | undefined; outcome: string | undefined }[] = [];
     let enter: () => void = () => undefined;
     let disconnect: () => void = () => undefined;
+    let release: () => void = () => undefined;
+    const responseGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const entered = new Promise<void>((resolve) => {
       enter = resolve;
     });
@@ -81,7 +85,7 @@ describe('API telemetry privacy boundary', () => {
     });
     app.get('/slow', async () => {
       enter();
-      await setTimeout(30);
+      await responseGate;
       return {};
     });
     try {
@@ -89,11 +93,15 @@ describe('API telemetry privacy boundary', () => {
       const request = get(`${url}/slow`);
       request.on('error', () => undefined);
       await entered;
+      // A delayed client must not let the handler complete before disconnection.
+      await setTimeout(60);
       request.destroy();
       await disconnected;
+      release();
       await setTimeout(50);
       expect(observations).toEqual([{ status: undefined, outcome: 'aborted' }]);
     } finally {
+      release();
       await app.close();
     }
   });
