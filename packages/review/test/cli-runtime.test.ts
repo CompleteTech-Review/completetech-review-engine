@@ -1,20 +1,21 @@
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { ownedChild } from './support/owned-child.js';
 
 const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
 const fixture = fileURLToPath(new URL('../../../fixtures/mock-pr.json', import.meta.url));
 
 async function run(mode: string, collectorUrl?: string) {
-  const child = spawn(process.execPath, [cli, fixture], {
+  const { child, closed } = ownedChild(process.execPath, [cli, fixture], {
     env: {
       CTR_OBSERVABILITY_MODE: mode,
       ...(collectorUrl ? { CTR_OBSERVABILITY_COLLECTOR_URL: collectorUrl } : {}),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  if (!child.stdout || !child.stderr) throw new Error('Expected child output pipes');
   let stdout = '',
     stderr = '';
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
@@ -23,13 +24,9 @@ async function run(mode: string, collectorUrl?: string) {
   child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
     stderr += chunk;
   });
-  const timer = setTimeout(() => child.kill('SIGKILL'), 8000);
-  try {
-    const [code] = await once(child, 'close');
-    return { code, stdout, stderr };
-  } finally {
-    clearTimeout(timer);
-  }
+  const result = await closed;
+  if (result.error) throw result.error;
+  return { code: result.code, stdout, stderr };
 }
 
 describe('built mock CLI runtime telemetry', () => {
@@ -51,11 +48,17 @@ describe('built mock CLI runtime telemetry', () => {
         response.end('{}');
       });
     });
+    onTestFinished(async () => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }, 4000);
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('collector did not bind');
-    try {
+    {
       const result = await run('local_reference', `http://127.0.0.1:${address.port}`);
       expect(result.code).toBe(0);
       expect(result.stderr).toBe('');
@@ -68,11 +71,6 @@ describe('built mock CLI runtime telemetry', () => {
       expect(exported).not.toContain('ctr.tenant_id');
       expect(exported).not.toContain('first_review');
       expect(exported).not.toContain('first_publication');
-    } finally {
-      server.closeAllConnections();
-      await new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      );
     }
   });
 
