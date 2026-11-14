@@ -10,9 +10,15 @@ async function stop(): Promise<void> {
   await fixture?.close();
   if (process.connected) process.disconnect();
 }
-process.once('disconnect', () => { void stop(); });
-process.once('SIGINT', () => { void stop(); });
-process.once('SIGTERM', () => { void stop(); });
+process.once('disconnect', () => {
+  void stop();
+});
+process.once('SIGINT', () => {
+  void stop();
+});
+process.once('SIGTERM', () => {
+  void stop();
+});
 try {
   fixture = await startInstallationLifecycleFixture();
   if (stopping || !process.connected) {
@@ -37,7 +43,11 @@ try {
         });
       }
     });
-    process.send?.({ type: 'ready', connectionString: fixture.connectionString, schema: fixture.schema });
+    process.send?.({
+      type: 'ready',
+      connectionString: fixture.connectionString,
+      schema: fixture.schema,
+    });
   }
 } catch {
   process.exitCode = 1;
