@@ -37,6 +37,17 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   while identifying syntax and keeps their visible content and original offsets. Matching spans are merged before any
   credential prefix is removed, so a partial match cannot hide a complete match in
   another view. True whitespace and block breaks remain boundaries.
+  Actual removals also carry private bounded recognition summaries and value
+  occupancy. A URL/image/HTML/email removed as an entire credential value occupies
+  that value's slot, preserving following whitespace-separated evidence; formatting
+  gaps still permit split keys and partial values to match. Removed installation
+  anchors, including partial `ghs_` prefix fragments, can recognize an immediately
+  adjacent visible suffix. These summaries contain at most a prefix fragment and
+  twenty body characters per candidate, never the raw removed node. Href targets
+  seed the boundary before their retained label independently of the trailing
+  removal marker, so unrelated label evidence stays outside redaction intervals.
+  Summaries are transported with canonical UTF-16 offsets through cleanup and
+  retired after installation matching; only canonical text reaches output escaping.
   Long recognizable bodies can be compacted before parsing without changing their
   prefix or punctuation: distinct case-normalized alphanumeric runs receive distinct
   ASCII letters absent from the input, decoded input and generated marker vocabulary.

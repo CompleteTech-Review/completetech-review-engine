@@ -21,3 +21,7 @@ inside code and unmatched prose representation delimiters.
 Require syntax provenance for LaTeX-style href cleanup, retaining literal arguments
 while still redacting credentials. Resolve ownership before deleting decoded private
 markers or controls so their removal cannot synthesize href/reference-image syntax.
+
+Preserve evidence after entirely removed credential values and redact visible JWT
+suffixes whose installation anchor or partial prefix was inside a real removal.
+Keep href label continuation ranges separate from their trailing owner markers.

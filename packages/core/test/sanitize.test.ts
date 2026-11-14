@@ -867,3 +867,156 @@ describe('published text sanitizer', () => {
     expect(() => sanitizePublishedText('x', { maxLength: 1.5 })).toThrow();
   });
 });
+
+describe('owned removed-content boundaries', () => {
+  const tail = '.PAYLOADsynthetic999.SIGNATUREsynthetic999';
+  const nodes = [
+    ['image', (value: string) => `![${value}](https://example.invalid/x)`],
+    ['attribute', (value: string) => `<span title="${value}">`],
+    ['comment', (value: string) => `<!--${value}-->`],
+    ['href', (value: string) => `\\href{${value}}{}`],
+  ] as const;
+  it.each([
+    'https://example.invalid/private',
+    'someone@example.invalid',
+    '![private](https://example.invalid/x)',
+    '<span title="private">',
+    '\\href{private}{}',
+  ])('retains following evidence after a complete removed value: %s', (node) => {
+    for (const header of ['password=', 'password= ', '"api_key": ', 'Bearer ']) {
+      for (const sentinel of [
+        ' SENTINEL evidence',
+        ' {ordinary} SENTINEL',
+        ' [ordinary] SENTINEL',
+        ' "ordinary" SENTINEL',
+        '\nSENTINEL evidence',
+        '; token=nextSecret SENTINEL',
+      ]) {
+        const result = sanitizePublishedText(header + node + sentinel);
+        expect(result).toContain('SENTINEL');
+        expect(result).not.toContain('nextSecret');
+        if (sentinel.includes('ordinary')) expect(result).toContain('ordinary');
+      }
+    }
+  });
+  it.each(nodes)('redacts a hidden installation anchor in %s', (_name, node) => {
+    for (const body of ['Ab'.repeat(10), 'Ab'.repeat(300), 'Ab']) {
+      const result = sanitizePublishedText(
+        'before ' + node('ghs_' + body) + tail + ' SENTINEL evidence',
+      );
+      expect(result).not.toContain('PAYLOAD');
+      expect(result).not.toContain('SIGNATURE');
+      expect(result).toContain('SENTINEL');
+    }
+  });
+  it.each(nodes)('recognizes every partial prefix boundary in %s', (_name, node) => {
+    for (let start = 0; start < 4; start++) {
+      for (let end = start + 1; end <= 4; end++) {
+        const input =
+          'ghs_'.slice(0, start) + node('ghs_'.slice(start, end)) + 'ghs_'.slice(end) + tail;
+        const result = sanitizePublishedText('before ' + input + ' SENTINEL');
+        expect(result).not.toContain('PAYLOAD');
+        expect(result).not.toContain('SIGNATURE');
+        expect(result).toContain('SENTINEL');
+      }
+    }
+  });
+  it.each(nodes)('does not bridge real whitespace after hidden content in %s', (_name, node) => {
+    for (const gap of [' ', '\n', '\n\n']) {
+      expect(
+        sanitizePublishedText(node('ghs_' + 'Ab'.repeat(10)) + gap + 'PUBLICevidence'),
+      ).toContain('PUBLICevidence');
+    }
+  });
+  it('keeps the href label tail after disjoint credential ranges', () => {
+    const result = sanitizePublishedText(
+      '\\href{ghs_' + 'Ab'.repeat(100) + '}{' + tail + ' retained evidence} SENTINEL',
+    );
+    expect(result).not.toContain('PAYLOAD');
+    expect(result).not.toContain('SIGNATURE');
+    expect(result).toContain('retained evidence');
+    expect(result).toContain('SENTINEL');
+  });
+  it('retains exact-length fixed credentials and generic partial values through removals', () => {
+    for (const input of [
+      'pass<img title="gap">word=secretValue SENTINEL',
+      'password=pre<img title="gap">tail SENTINEL',
+      'Bearer pre<img title="gap">tail SENTINEL',
+      'AKIA12345678<img title="gap">12345678 SENTINEL',
+      'ghp_' + 'a'.repeat(10) + '<img title="gap">' + 'b'.repeat(10) + ' SENTINEL',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).toContain('REDACTED');
+      expect(result).not.toContain('secretValue');
+      expect(result).not.toContain('pretail');
+      expect(result).toContain('SENTINEL');
+    }
+  });
+  it('does not turn literal syntax into owned hidden anchors', () => {
+    for (const input of [
+      '`![ghs_Ab](destination)` PUBLICevidence',
+      '&lt;span title="ghs_Ab"&gt; PUBLICevidence',
+      '\\![ghs_Ab](destination) PUBLICevidence',
+      '&#92;href{ghs_Ab}{PUBLICevidence}',
+      '![ghs_Ab][unresolved] PUBLICevidence',
+    ])
+      expect(sanitizePublishedText(input)).toContain('PUBLICevidence');
+  });
+  it('keeps candidate thresholds local and survives adjacent removals and non-BMP offsets', () => {
+    const result = sanitizePublishedText(
+      '😀 password=![x](https://example.invalid)<i title="y"> SENTINEL ' +
+        nodes[0][1]('ghs_') +
+        'abc short evidence ghs_' +
+        'Ab'.repeat(100),
+    );
+    expect(result).toContain('SENTINEL');
+    expect(result).toContain('abc short evidence');
+    expect(result).toContain('😀');
+  });
+});
+
+describe('removed recognition metadata transformations', () => {
+  const tail = '.PAYLOADsynthetic999.SIGNATUREsynthetic999';
+  it.each([
+    '![g**hs**_Ab](https://example.invalid)' + tail,
+    '<div title="ghs_Ab">' + tail + '</div>',
+    '<span title="ghs_Ab"' + tail,
+    '\\href{ghs_Ab}{<span title="public">' + tail + ' retained evidence}',
+    '\\href{ghs_Ab}{' + tail + ' https://example.invalid retained evidence}',
+    '\\href{ghs_Ab}{' + tail + ' someone@example.invalid retained evidence}',
+    '😀![ghs_Ab](https://example.invalid)' + tail,
+  ])('keeps the entire hidden-anchor continuation private: %s', (input) => {
+    const result = sanitizePublishedText(input + ' SENTINEL');
+    expect(result).not.toContain('PAYLOAD');
+    expect(result).not.toContain('SIGNATURE');
+    expect(result).toContain('SENTINEL');
+    if (input.includes('retained evidence')) expect(result).toContain('retained evidence');
+  });
+  it('recognizes prefix fragments distributed across adjacent actual removals', () => {
+    for (const input of [
+      '![g](x)![h](x)![s](x)![_](x)' + tail,
+      '<i title="g"><i title="h"><i title="s"><i title="_">' + tail,
+      '![g](x)<i title="hs">![_](x)' + tail,
+    ]) {
+      const result = sanitizePublishedText(input + ' SENTINEL');
+      expect(result).not.toContain('PAYLOAD');
+      expect(result).not.toContain('SIGNATURE');
+      expect(result).toContain('SENTINEL');
+    }
+  });
+  it('does not bridge separate blocks or let compaction license unrelated short mentions', () => {
+    const result = sanitizePublishedText(
+      '![ghs_](https://example.invalid)short mention\n\nPUBLICevidence ghs_' + 'Ab'.repeat(100),
+    );
+    expect(result).toContain('short mention');
+    expect(result).toContain('PUBLICevidence');
+  });
+  it('bounds recognition of a hidden anchor at parser clipping', () => {
+    const input =
+      'ordinary '.repeat(445) + '![ghs_Ab](https://example.invalid)' + tail + ' end '.repeat(300);
+    const result = sanitizePublishedText(input, { maxLength: 10000 });
+    expect(result).not.toContain('PAYLOAD');
+    expect(result).not.toContain('SIGNATURE');
+    expect(result).toContain('content omitted');
+  });
+});

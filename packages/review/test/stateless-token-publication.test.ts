@@ -47,6 +47,58 @@ class TokenFindingGateway extends MockModelGateway {
 describe('stateless installation tokens on actual publication surfaces', () => {
   it.each([
     [
+      'whole removed generic value',
+      'password=![private](https://example.invalid) SENTINEL evidence',
+      '',
+    ],
+    [
+      'hidden image anchor',
+      '![ghs_' +
+        'Ab'.repeat(30) +
+        '](https://example.invalid).PAYLOADsynthetic999.SIGNATUREsynthetic999 SENTINEL evidence',
+      'PAYLOAD',
+    ],
+    [
+      'hidden href anchor',
+      '\\href{ghs_' +
+        'Ab'.repeat(30) +
+        '}{.PAYLOADsynthetic999.SIGNATUREsynthetic999 SENTINEL evidence}',
+      'PAYLOAD',
+    ],
+    [
+      'partial hidden prefix',
+      '![gh](https://example.invalid)s_.PAYLOADsynthetic999.SIGNATUREsynthetic999 SENTINEL evidence',
+      'PAYLOAD',
+    ],
+  ])(
+    'preserves evidence and credential privacy on composed surfaces: %s',
+    async (_name, text, absent) => {
+      const result = await runMockReview(
+        {
+          tenantId: 'tenant-token-regression',
+          repository: 'CompleteTech-Review/sandbox',
+          pullRequestNumber: 1088,
+          headSha,
+          files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+        },
+        new TokenFindingGateway(text, text),
+      );
+      const payload = renderDryRunPayload(result);
+      expect(payload.review.comments).toHaveLength(1);
+      expect(payload.check.output.text).toBe(payload.review.body);
+      for (const value of [
+        payload.review.body,
+        payload.check.output.text,
+        payload.review.comments[0]!.body,
+      ]) {
+        expect(value).toContain('SENTINEL evidence');
+        expect(value).not.toContain('SIGNATURE');
+        if (absent) expect(value).not.toContain(absent);
+      }
+    },
+  );
+  it.each([
+    [
       'inline code HTML attribute',
       '`<img title="' + token + '">`',
       '`<img title="' + titleToken + '">`',
