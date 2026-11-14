@@ -251,3 +251,25 @@ it('preserves evidence after a completed nested HTML credential attribute', () =
   expect(output).toContain('PUBLIC\\_EVIDENCE');
   expect(output).toContain('SENTINEL');
 });
+
+describe('partially hidden quoted credentials', () => {
+  const owners = [
+    (value: string) => `<!--${value}-->`,
+    (value: string) => `<i a="${value.replaceAll('"', '&quot;')}">`,
+    (value: string) => `![${value}](x)`,
+    (value: string) => `\\href{${value}}{}`,
+  ];
+  it.each(owners)('protects quoted continuations after a partially hidden value', (owner) => {
+    for (const quote of ['"', "'", '&quot;', '&#39;'])
+      for (const inner of [' ', '\t', '\n'])
+        for (const prefix of ['', 'ghs_' + 'a'.repeat(24)])
+          for (const gap of ['', ' ', '\t', '\n']) {
+            const close = quote === '&quot;' ? '"' : quote === '&#39;' ? "'" : quote;
+            const input = `before ${prefix}${owner(`password=${quote}first${inner}part `)}${gap}SECRETTARGET${close} SENTINEL`;
+            const output = sanitizePublishedText(input);
+            expect(output).not.toContain('SECRETTARGET');
+            expect(output).toContain('before');
+            expect(output).toContain('SENTINEL');
+          }
+  });
+});

@@ -417,12 +417,15 @@ function removedPublication(
           body: longest.slice(0, 20),
         });
     }
-    const pending = pendingGeneric(prefix, '', headers);
+    const payloadHeaders = new Set<string>();
+    const pending = pendingGeneric(prefix, '', payloadHeaders);
     const completeHeader = new RegExp(`(?:${COMPOSITE_ASSIGNMENT_PATTERN.source})$`, 'i');
     const occupied = wholePrivateURL(prefix) && completeHeader.test(prefix) ? prefix + 'A' : prefix;
     const continuation = occupied + (blockBoundary ? '\n' : '');
-    if (pending && (!blockBoundary || pendingGeneric(continuation)))
+    if (pending && (!blockBoundary || pendingGeneric(continuation))) {
+      for (const header of payloadHeaders) headers.add(header);
       seeds.push({ kind: 'generic', owner, at: marker.length, prefix: continuation });
+    }
   }
   const unique = new Map<string, RecognitionSeed>();
   for (const seed of seeds) unique.set(seedKey(seed), seed);
@@ -660,6 +663,17 @@ function installationView(
     }
   }
   const text = visible.join('');
+  // Printable ASCII without escape introducers cannot decode or lose private
+  // units, so source offsets already describe the final recognition view.
+  let plainAscii = true;
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if ((code < 32 && code !== 9 && code !== 10) || code > 126 || code === 38 || code === 92) {
+      plainAscii = false;
+      break;
+    }
+  }
+  if (plainAscii) return { text, starts: original, ends: original.map((index) => index + 1) };
   const chunks: string[] = [];
   const starts: number[] = [];
   const ends: number[] = [];
@@ -1128,12 +1142,13 @@ function pendingGeneric(prefix: string, gap = '', headers?: Set<string>): boolea
     );
     if (sensitive.slice(start, end).some(Boolean)) pending = true;
   };
+  const canCloseQuote = gap !== '' || /["']/.test(prefix);
   for (let length = 1; length <= 20; length++) {
     const candidate = prefix + gap + 'Q'.repeat(length);
     probe(candidate, prefix.length + gap.length, candidate.length);
-    // A whitespace-leading quoted value is only recognized after its closing
-    // quote appears. Probe both delimiters before ruling out this continuation.
-    if (gap && !pending) {
+    // An unfinished quoted value may already contain whitespace inside the
+    // owned prefix. It can match only after a later closing delimiter appears.
+    if (!pending && canCloseQuote) {
       for (const quote of ['"', "'"])
         probe(candidate + quote, prefix.length + gap.length, candidate.length);
     }
@@ -1969,6 +1984,9 @@ function removeMarkup(raw: PublicationText): PublicationText {
 
 /** Shared canonical order: remove complete private markers before controls. */
 function privateTextRemovalSpans(text: string): RedactionSpan[] {
+  // ASCII units are retained (controls become spaces later); private markers
+  // require non-ASCII delimiters.
+  if (!/[^\p{ASCII}]/u.test(text)) return [];
   const markers = [...text.matchAll(/\uE000CTRQK\d*\uE001/g)].map((match) => ({
     start: match.index,
     end: match.index + match[0].length,

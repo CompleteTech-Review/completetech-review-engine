@@ -220,3 +220,24 @@ describe('nested fields and empty formatting gaps on publication', () => {
     expect(result).toContain('SENTINEL');
   });
 });
+
+describe('partially hidden quoted credentials on publication', () => {
+  it.each([
+    (value: string) => `<!--${value}-->`,
+    (value: string) => `<i a="${value.replaceAll('"', '&quot;')}">`,
+    (value: string) => `![${value}](x)`,
+    (value: string) => `\\href{${value}}{}`,
+  ])('protects a quoted continuation on the actual inline surface', async (owner) => {
+    for (const quote of ['"', "'", '&quot;', '&#39;'])
+      for (const gap of ['', ' ', '\t', '\n'])
+        for (const prefix of ['', 'ghs_' + 'a'.repeat(24)]) {
+          const close = quote === '&quot;' ? '"' : quote === '&#39;' ? "'" : quote;
+          const result = await publish(
+            `before ${prefix}${owner(`password=${quote}first part `)}${gap}SECRETTARGET${close} SENTINEL`,
+          );
+          expect(result).not.toContain('SECRETTARGET');
+          expect(result).toContain('before');
+          expect(result).toContain('SENTINEL');
+        }
+  });
+});
