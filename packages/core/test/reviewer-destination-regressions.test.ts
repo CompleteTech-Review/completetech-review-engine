@@ -459,3 +459,50 @@ it.each(['class=""', 'class="diagnostic"', 'id="detail"'])(
     }
   },
 );
+
+describe('overlong credential key after another assignment', () => {
+  it.each([499, 500, 501, 502, 1000, 1100])(
+    'protects neighboring values with %s prefix characters',
+    (length) => {
+      for (const separator of [',', ';'])
+        for (const quote of ['"', "'"]) {
+          const input = `before password=one${separator}${'A'.repeat(length)}secret = ${quote}SECRETTARGET${quote} SENTINEL`;
+          const output = sanitizePublishedText(input, { maxLength: 65535 });
+          expect(output).not.toContain('one');
+          expect(output).not.toContain('SECRETTARGET');
+          expect(output).toContain('before');
+          expect(output).toContain('SENTINEL');
+        }
+    },
+  );
+});
+
+it.each([501, 1000])(
+  'protects overlong quoted and suffix credential names of length %s',
+  (length) => {
+    for (const name of ['A'.repeat(length) + 'secret', 'secret' + 'A'.repeat(length)])
+      for (const key of [name, `"${name}"`, `'${name}'`]) {
+        const output = sanitizePublishedText(
+          `before password=one,${key} = "SECRETTARGET" SENTINEL`,
+          { maxLength: 65535 },
+        );
+        expect(output).not.toContain('SECRETTARGET');
+        expect(output).toContain('before');
+        expect(output).toContain('SENTINEL');
+      }
+  },
+);
+
+it('protects an overlong credential key revealed by an entity without dropping later evidence', () => {
+  const input = `before password=one,${'A'.repeat(500)}&#65;secret = "SECRETTARGET" SENTINEL`;
+  const output = sanitizePublishedText(input, { maxLength: 65535 });
+  expect(output).not.toContain('SECRETTARGET');
+  expect(output).toContain('before');
+  expect(output).toContain('SENTINEL');
+});
+it('preserves an unrelated overlong ordinary key', () => {
+  const input = `before ${'A'.repeat(501)}ordinary = "PUBLIC_EVIDENCE" SENTINEL`;
+  const output = sanitizePublishedText(input, { maxLength: 65535 });
+  expect(output).toContain('PUBLIC\\_EVIDENCE');
+  expect(output).toContain('SENTINEL');
+});

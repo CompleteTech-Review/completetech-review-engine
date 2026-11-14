@@ -12,7 +12,9 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   `password`/`secret`/`token`/`api_key` assignments. Names may be prefixed or suffixed
   (for example `DB_PASSWORD`, `AWS_SECRET_ACCESS_KEY`, `PASSWORD_HASH_VALUE`) up to 500
   characters on either side of the keyword, and JSON-quoted keys such as
-  `{"password": "..."}` are covered. Names beyond the 500-character bound are outside the
+  `{"password": "..."}` are covered. Overlong ASCII credential-shaped assignment
+  names also receive a conservative private recognition pass to prevent an earlier
+  assignment from consuming their headers. Other names beyond the 500-character bound are outside the
   redaction contract; the bound keeps the matcher linear.
 - Redacts complete opaque GitHub installation tokens, including the app-qualified
   `ghs_APPID_JWT` format with underscores, periods and hyphens. Matching does not decode

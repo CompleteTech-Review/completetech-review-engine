@@ -395,3 +395,19 @@ it.each(['class=""', 'class="diagnostic"', 'id="detail"'])(
     }
   },
 );
+
+describe('overlong credential key on actual publication', () => {
+  it.each([499, 500, 501, 502, 1000, 1100])(
+    'protects neighboring assignment values at %s characters',
+    async (length) => {
+      for (const separator of [',', ';']) {
+        const result = await publish(
+          `before password=one${separator}${'A'.repeat(length)}secret = "SECRETTARGET" SENTINEL`,
+        );
+        expect(result).not.toContain('SECRETTARGET');
+        expect(result).toContain('before');
+        expect(result).toContain('SENTINEL');
+      }
+    },
+  );
+});

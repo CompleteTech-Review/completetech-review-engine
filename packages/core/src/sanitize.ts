@@ -1122,8 +1122,32 @@ function redactCredentials(
   );
 }
 
+/** Find credential-shaped assignment keys beyond the normal 500-unit grammar. */
+function overlongCredentialKeys(input: string): RedactionSpan[] {
+  if (!CREDENTIAL_KEY_PRESENT.test(input) || !/[A-Za-z0-9_.-]{501}/.test(input)) return [];
+  const spans: RedactionSpan[] = [];
+  for (const match of input.matchAll(/[A-Za-z0-9_.-]+/g)) {
+    const key = match[0];
+    if (key.length <= 500) continue;
+    const credential = CREDENTIAL_KEY_PRESENT.exec(key);
+    if (!credential) continue;
+    if (credential.index <= 500 && key.length - credential.index - credential[0].length <= 500)
+      continue;
+    let end = match.index + key.length;
+    const opener = input[match.index - 1];
+    if ((opener === '"' || opener === "'") && input[end] === opener) end++;
+    while (end < input.length && /\s/.test(input[end]!)) end++;
+    if (input[end] === ':' || input[end] === '=')
+      spans.push({ start: match.index, end: match.index + key.length });
+  }
+  return spans;
+}
+
 /** Add one decoded recognition view without changing raw parser bytes. */
-function rawGenericSensitivity(input: string): {
+function rawGenericSensitivity(
+  input: string,
+  rawOverlong: readonly RedactionSpan[],
+): {
   readonly sensitive: readonly boolean[];
   readonly context: RawContext;
 } {
@@ -1142,6 +1166,57 @@ function rawGenericSensitivity(input: string): {
         values: cause.values.map(mapped),
       });
     });
+  // Normalize overlong credential-shaped keys only in a private recognition
+  // view. Observe values before ordinary redaction can consume their headers.
+  // These raw causes are not retired by ownership of an unrelated header.
+  const observeOverlong = (
+    source: string,
+    spans: readonly RedactionSpan[],
+    sourceStart: (index: number) => number,
+    sourceEnd: (index: number) => number,
+  ): void => {
+    if (!spans.length) return;
+    const chunks: string[] = [];
+    const origins: number[] = [];
+    let cursor = 0;
+    for (const span of spans) {
+      chunks.push(source.slice(cursor, span.start), 'password');
+      for (let index = cursor; index < span.start; index++) origins.push(index);
+      for (let index = 0; index < 'password'.length; index++) origins.push(-1);
+      cursor = span.end;
+    }
+    chunks.push(source.slice(cursor));
+    for (let index = cursor; index < source.length; index++) origins.push(index);
+    const observed = Array<boolean>(input.length).fill(false);
+    redactCredentials(chunks.join(''), (index) => {
+      const origin = origins[index] ?? -1;
+      if (origin >= 0) observed.fill(true, sourceStart(origin), sourceEnd(origin));
+    });
+    const values: RedactionSpan[] = [];
+    for (let index = 0; index < observed.length;) {
+      if (!observed[index]) {
+        index++;
+        continue;
+      }
+      const start = index++;
+      while (observed[index]) index++;
+      values.push({ start, end: index });
+    }
+    if (values.length) causes.push({ headerText: '', values });
+  };
+  observeOverlong(
+    input,
+    rawOverlong,
+    (index) => index,
+    (index) => index + 1,
+  );
+  if (view.text !== input)
+    observeOverlong(
+      view.text,
+      overlongCredentialKeys(view.text),
+      (index) => view.starts[index]!,
+      (index) => view.ends[index]!,
+    );
   const sensitive = Array<boolean>(input.length).fill(false);
   for (const cause of causes)
     for (const span of cause.values) sensitive.fill(true, span.start, span.end);
@@ -2203,12 +2278,13 @@ export function sanitizePublishedText(
     (!/(?:mailto|xmpp|ftp|data|javascript):/i.test(text) &&
       !CREDENTIAL_KEY_PRESENT.test(text) &&
       !/\b(?:Bearer\b|gh[pour]_|github_pat_|AKIA|xox[baprs]-|BEGIN\b)/i.test(text));
-  if (simpleSyntax && simpleColon) {
+  const rawOverlong = overlongCredentialKeys(text);
+  if (simpleSyntax && simpleColon && rawOverlong.length === 0) {
     text = redactCredentials(text);
   } else {
     // Preserve the anchor and syntax until the actual publication parser decides
     // ownership. Generic/Bearer redaction must not destroy a partial anchor first.
-    const rawSensitivity = rawGenericSensitivity(text);
+    const rawSensitivity = rawGenericSensitivity(text, rawOverlong);
     const compacted = compactInstallationRuns(
       text,
       rawSensitivity.sensitive,
