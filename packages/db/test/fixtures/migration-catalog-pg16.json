@@ -110,6 +110,26 @@
       "version": "0022",
       "name": "0022_tenant_row_security.sql",
       "checksum": "1ce69c6d6e97e47b106961de30837a41952247f82394bbd075f8c36060dc69e5"
+    },
+    {
+      "version": "0023",
+      "name": "0023_durable_webhook_ingress.sql",
+      "checksum": "d4a28466b001c75d51ffc9a16792e05e46a72b6f7388bdc70f15056085072dea"
+    },
+    {
+      "version": "0024",
+      "name": "0024_review_execution_evidence.sql",
+      "checksum": "1f724233c6d9be4909b85b640887cfb3a732b5e05b0c78091ab3786c2d0f3781"
+    },
+    {
+      "version": "0028",
+      "name": "0028_immutable_commit_snapshots.sql",
+      "checksum": "451c2c72e97606c4d5d7e1df45087173ec83a1ca51ceaad17516dc8b547379e1"
+    },
+    {
+      "version": "0034",
+      "name": "0034_installation_lifecycle.sql",
+      "checksum": "76daf01f71e2020f5d7b1c10b1e2d60e1e491676a461e859cee38e42ed0cab27"
     }
   ],
   "catalog": [
@@ -195,6 +215,21 @@
     },
     {
       "kind": "array_type",
+      "name": "_installation_control_grants",
+      "definition": ["installation_control_grants", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_installation_lifecycle_receipts",
+      "definition": ["installation_lifecycle_receipts", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_installation_lifecycle_state",
+      "definition": ["installation_lifecycle_state", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
       "name": "_installations",
       "definition": ["installations", "ctr", null, null]
     },
@@ -260,6 +295,11 @@
     },
     {
       "kind": "array_type",
+      "name": "_repository_installation_bindings",
+      "definition": ["repository_installation_bindings", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
       "name": "_resolution_events",
       "definition": ["resolution_events", "ctr", null, null]
     },
@@ -267,6 +307,11 @@
       "kind": "array_type",
       "name": "_review_checks",
       "definition": ["review_checks", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_review_execution_evidence",
+      "definition": ["review_execution_evidence", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -327,6 +372,21 @@
       "kind": "array_type",
       "name": "_webhook_deliveries",
       "definition": ["webhook_deliveries", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_webhook_dispatch_routes",
+      "definition": ["webhook_dispatch_routes", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_webhook_installation_routes",
+      "definition": ["webhook_installation_routes", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_webhook_outbox",
+      "definition": ["webhook_outbox", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -1426,6 +1486,121 @@
     },
     {
       "kind": "column",
+      "name": "commit_snapshots.capture_app_namespace",
+      "definition": [
+        12,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.capture_content_hash",
+      "definition": [
+        11,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.capture_document",
+      "definition": [
+        10,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.capture_github_app_id",
+      "definition": [
+        14,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.capture_installation_id",
+      "definition": [
+        13,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "commit_snapshots.captured_at",
       "definition": [
         9,
@@ -1531,6 +1706,29 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.merge_base_sha",
+      "definition": [
+        15,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -1978,6 +2176,29 @@
     },
     {
       "kind": "column",
+      "name": "delivery_reconciliations.app_slug",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "delivery_reconciliations.checked_at",
       "definition": [
         5,
@@ -2083,6 +2304,52 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "delivery_reconciliations.reconciliation_creation_status",
+      "definition": [
+        9,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "delivery_reconciliations.reconciliation_keyless",
+      "definition": [
+        10,
+        "boolean",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -4209,6 +4476,512 @@
     },
     {
       "kind": "column",
+      "name": "installation_control_grants.app_namespace",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.enabled",
+      "definition": [
+        8,
+        "boolean",
+        true,
+        "true",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.github_app_id",
+      "definition": [
+        7,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.installation_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.organization_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.role_name",
+      "definition": [
+        2,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.role_oid",
+      "definition": [
+        1,
+        "oid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_control_grants.routing_tenant",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.created_at",
+      "definition": [
+        9,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.delivery_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.expected_revision",
+      "definition": [
+        4,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.installation_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.observation",
+      "definition": [
+        5,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.observation_sha256",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.revision",
+      "definition": [
+        7,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.state",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_receipts.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_state.installation_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_state.revision",
+      "definition": [
+        3,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_state.state",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installation_lifecycle_state.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installations.app_namespace",
+      "definition": [
+        10,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "installations.app_slug",
       "definition": [
         5,
@@ -4238,6 +5011,29 @@
         "timestamp with time zone",
         true,
         "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "installations.github_app_id",
+      "definition": [
+        11,
+        "bigint",
+        false,
+        null,
         "",
         "",
         null,
@@ -7222,6 +8018,144 @@
     },
     {
       "kind": "column",
+      "name": "repository_installation_bindings.app_namespace",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "repository_installation_bindings.github_app_id",
+      "definition": [
+        6,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "repository_installation_bindings.installation_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "repository_installation_bindings.organization_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "repository_installation_bindings.repository_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "repository_installation_bindings.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "resolution_events.actor_id",
       "definition": [
         8,
@@ -7872,6 +8806,282 @@
         "timestamp with time zone",
         true,
         "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.configuration",
+      "definition": [
+        8,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.configuration_digest",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.created_at",
+      "definition": [
+        12,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.decision",
+      "definition": [
+        11,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.evidence_digest",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.execution_status",
+      "definition": [
+        10,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.head_sha",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.input_digest",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.input_document",
+      "definition": [
+        7,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.outcome",
+      "definition": [
+        9,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.review_run_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
         "",
         "",
         null,
@@ -10718,6 +11928,29 @@
     },
     {
       "kind": "column",
+      "name": "webhook_deliveries.delivery_guid",
+      "definition": [
+        14,
+        "uuid",
+        false,
+        "\nCASE\n    WHEN (delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text) THEN (delivery_id)::uuid\n    ELSE NULL::uuid\nEND",
+        "",
+        "s",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "webhook_deliveries.delivery_id",
       "definition": [
         4,
@@ -10764,6 +11997,29 @@
     },
     {
       "kind": "column",
+      "name": "webhook_deliveries.github_app_id",
+      "definition": [
+        16,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "webhook_deliveries.id",
       "definition": [
         1,
@@ -10777,6 +12033,52 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_deliveries.installation_id",
+      "definition": [
+        15,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_deliveries.key_generation",
+      "definition": [
+        20,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -10856,6 +12158,52 @@
     },
     {
       "kind": "column",
+      "name": "webhook_deliveries.raw_body",
+      "definition": [
+        17,
+        "bytea",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_deliveries.raw_sha256",
+      "definition": [
+        18,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "webhook_deliveries.received_at",
       "definition": [
         12,
@@ -10869,6 +12217,29 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_deliveries.retained_headers",
+      "definition": [
+        19,
+        "jsonb",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -10926,6 +12297,512 @@
     {
       "kind": "column",
       "name": "webhook_deliveries.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_dispatch_routes.due_at",
+      "definition": [
+        3,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_dispatch_routes.reference_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_dispatch_routes.routing_tenant",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_installation_routes.app_namespace",
+      "definition": [
+        1,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_installation_routes.github_app_id",
+      "definition": [
+        2,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_installation_routes.github_installation_id",
+      "definition": [
+        3,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_installation_routes.installation_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_installation_routes.routing_tenant",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.app_namespace",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.attempts",
+      "definition": [
+        7,
+        "integer",
+        true,
+        "0",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.created_at",
+      "definition": [
+        13,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.delivery_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.installation_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.last_outcome",
+      "definition": [
+        12,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.lease_epoch",
+      "definition": [
+        10,
+        "bigint",
+        true,
+        "0",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.lease_owner",
+      "definition": [
+        9,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.lease_until",
+      "definition": [
+        11,
+        "timestamp with time zone",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.next_attempt_at",
+      "definition": [
+        8,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.queued_at",
+      "definition": [
+        14,
+        "timestamp with time zone",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.state",
+      "definition": [
+        6,
+        "text",
+        true,
+        "'pending'::text",
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_outbox.tenant_id",
       "definition": [
         2,
         "uuid",
@@ -11534,6 +13411,21 @@
     },
     {
       "kind": "composite_type",
+      "name": "installation_control_grants",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "installation_lifecycle_receipts",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "installation_lifecycle_state",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "installations",
       "definition": ["ctr", null, null]
     },
@@ -11599,12 +13491,22 @@
     },
     {
       "kind": "composite_type",
+      "name": "repository_installation_bindings",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "resolution_events",
       "definition": ["ctr", null, null]
     },
     {
       "kind": "composite_type",
       "name": "review_checks",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "review_execution_evidence",
       "definition": ["ctr", null, null]
     },
     {
@@ -11665,6 +13567,21 @@
     {
       "kind": "composite_type",
       "name": "webhook_deliveries",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "webhook_dispatch_routes",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "webhook_installation_routes",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "webhook_outbox",
       "definition": ["ctr", null, null]
     },
     {
@@ -11952,6 +13869,28 @@
     },
     {
       "kind": "constraint",
+      "name": "commit_snapshots.commit_snapshots_capture_installation_fk",
+      "definition": [
+        "FOREIGN KEY (capture_installation_id, tenant_id, capture_app_namespace, capture_github_app_id) REFERENCES installations(id, tenant_id, app_namespace, github_app_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "commit_snapshots.commit_snapshots_capture_shape",
+      "definition": [
+        "CHECK (capture_document IS NULL AND capture_content_hash IS NULL AND capture_app_namespace IS NULL AND capture_installation_id IS NULL AND capture_github_app_id IS NULL AND merge_base_sha IS NULL OR capture_document IS NOT NULL AND capture_content_hash IS NOT NULL AND capture_app_namespace IS NOT NULL AND capture_installation_id IS NOT NULL AND capture_github_app_id IS NOT NULL AND merge_base_sha IS NOT NULL AND octet_length(capture_document) <= 10485760 AND capture_content_hash ~ '^[0-9a-f]{64}$'::text AND (capture_app_namespace = ANY (ARRAY['review'::text, 'planner'::text])) AND capture_github_app_id > 0 AND merge_base_sha ~ '^[0-9a-f]{40}$'::text AND base_sha IS NOT NULL AND diff IS NOT NULL)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "commit_snapshots.commit_snapshots_head_sha_check",
       "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
     },
@@ -12144,6 +14083,17 @@
     },
     {
       "kind": "constraint",
+      "name": "delivery_reconciliations.delivery_reconciliations_app_delivery_fk",
+      "definition": [
+        "FOREIGN KEY (tenant_id, app_slug, delivery_id) REFERENCES webhook_deliveries(tenant_id, app_slug, delivery_id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "delivery_reconciliations.delivery_reconciliations_id_tenant_id_key",
       "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
     },
@@ -12162,17 +14112,6 @@
       "name": "delivery_reconciliations.delivery_reconciliations_status_check",
       "definition": [
         "CHECK (status = ANY (ARRAY['pending'::text, 'reconciled'::text, 'missing'::text, 'failed'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "delivery_reconciliations.delivery_reconciliations_tenant_id_delivery_id_fkey",
-      "definition": [
-        "FOREIGN KEY (tenant_id, delivery_id) REFERENCES webhook_deliveries(tenant_id, delivery_id) ON DELETE CASCADE",
         false,
         false,
         true,
@@ -12897,8 +14836,185 @@
     },
     {
       "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_app_namespace_check",
+      "definition": [
+        "CHECK (app_namespace = ANY (ARRAY['review'::text, 'planner'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_github_app_id_check",
+      "definition": ["CHECK (github_app_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_installation_id_organization_i_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, organization_id, routing_tenant) REFERENCES installations(id, organization_id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_installation_id_routing_tenant_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, routing_tenant, app_namespace, github_app_id) REFERENCES installations(id, tenant_id, app_namespace, github_app_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_pkey",
+      "definition": ["PRIMARY KEY (role_oid)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_control_grants.installation_control_grants_role_name_key",
+      "definition": ["UNIQUE (role_name)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_expected_revision_check",
+      "definition": ["CHECK (expected_revision >= 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_installation_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, tenant_id) REFERENCES installations(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_observation_check",
+      "definition": [
+        "CHECK (jsonb_typeof(observation) = 'object'::text AND octet_length(observation::text) <= 524288)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_observation_sha256_check",
+      "definition": [
+        "CHECK (observation_sha256 ~ '^[a-f0-9]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_pkey",
+      "definition": [
+        "PRIMARY KEY (tenant_id, installation_id, delivery_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_revision_check",
+      "definition": ["CHECK (revision >= 1)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_state_check",
+      "definition": [
+        "CHECK (state = ANY (ARRAY['active'::text, 'suspended'::text, 'deleted'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_installation_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, tenant_id) REFERENCES installations(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, installation_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_revision_check",
+      "definition": ["CHECK (revision >= 1)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_state_check",
+      "definition": [
+        "CHECK (state = ANY (ARRAY['active'::text, 'suspended'::text, 'deleted'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installations.installations_app_identity_pair",
+      "definition": [
+        "CHECK ((app_namespace IS NULL) = (github_app_id IS NULL))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "installations.installations_app_namespace_check",
+      "definition": [
+        "CHECK (app_namespace = ANY (ARRAY['review'::text, 'planner'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "installations.installations_app_slug_check",
       "definition": ["CHECK (length(app_slug) > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installations.installations_github_app_id_check",
+      "definition": ["CHECK (github_app_id > 0)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -12914,6 +15030,17 @@
       "kind": "constraint",
       "name": "installations.installations_id_tenant_id_key",
       "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "installations.installations_identity_key",
+      "definition": [
+        "UNIQUE (id, tenant_id, app_namespace, github_app_id)",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -12933,9 +15060,9 @@
     },
     {
       "kind": "constraint",
-      "name": "installations.installations_tenant_id_fkey",
+      "name": "installations.installations_tenant_app_github_key",
       "definition": [
-        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE",
+        "UNIQUE (tenant_id, app_namespace, github_installation_id)",
         false,
         false,
         true,
@@ -12944,8 +15071,14 @@
     },
     {
       "kind": "constraint",
-      "name": "installations.installations_tenant_id_github_installation_id_key",
-      "definition": ["UNIQUE (tenant_id, github_installation_id)", false, false, true, null]
+      "name": "installations.installations_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -13772,6 +15905,11 @@
     },
     {
       "kind": "constraint",
+      "name": "repositories.repositories_org_binding_key",
+      "definition": ["UNIQUE (id, organization_id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "repositories.repositories_organization_id_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (organization_id, tenant_id) REFERENCES organizations(id, tenant_id) ON DELETE CASCADE",
@@ -13854,6 +15992,61 @@
       "name": "repository_config_snapshots.repository_config_snapshots_tenant_id_repository_id_source__key",
       "definition": [
         "UNIQUE (tenant_id, repository_id, source_branch, source_sha)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "repository_installation_bindings.repository_installation_bindi_installation_id_organization_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, organization_id, tenant_id) REFERENCES installations(id, organization_id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "repository_installation_bindings.repository_installation_bindi_installation_id_tenant_id_ap_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, tenant_id, app_namespace, github_app_id) REFERENCES installations(id, tenant_id, app_namespace, github_app_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "repository_installation_bindings.repository_installation_bindi_repository_id_organization_i_fkey",
+      "definition": [
+        "FOREIGN KEY (repository_id, organization_id, tenant_id) REFERENCES repositories(id, organization_id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "repository_installation_bindings.repository_installation_bindings_app_namespace_check",
+      "definition": [
+        "CHECK (app_namespace = ANY (ARRAY['review'::text, 'planner'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "repository_installation_bindings.repository_installation_bindings_pkey",
+      "definition": [
+        "PRIMARY KEY (tenant_id, repository_id, app_namespace)",
         false,
         false,
         true,
@@ -14113,6 +16306,157 @@
       "kind": "constraint",
       "name": "review_checks.review_checks_tenant_id_review_run_id_name_key",
       "definition": ["UNIQUE (tenant_id, review_run_id, name)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check",
+      "definition": [
+        "CHECK (execution_status = 'completed'::text OR decision = 'incomplete'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check1",
+      "definition": [
+        "CHECK ((outcome ->> 'status'::text) IS NOT NULL AND (outcome ->> 'status'::text) = execution_status)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check2",
+      "definition": [
+        "CHECK ((outcome ->> 'decision'::text) IS NOT NULL AND (outcome ->> 'decision'::text) = decision)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_configuration_check",
+      "definition": [
+        "CHECK (jsonb_typeof(configuration) = 'object'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_configuration_digest_check",
+      "definition": [
+        "CHECK (configuration_digest ~ '^[0-9a-f]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_decision_check",
+      "definition": [
+        "CHECK (decision = ANY (ARRAY['blocking'::text, 'non_blocking'::text, 'incomplete'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_evidence_digest_check",
+      "definition": ["CHECK (evidence_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_execution_status_check",
+      "definition": [
+        "CHECK (execution_status = ANY (ARRAY['completed'::text, 'failed'::text, 'cancelled'::text, 'timed_out'::text, 'incomplete'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_digest_check",
+      "definition": ["CHECK (input_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_document_check",
+      "definition": [
+        "CHECK (jsonb_typeof(input_document) = 'object'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_document_check1",
+      "definition": [
+        "CHECK (octet_length(input_document::text) <= 20971520)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_outcome_check",
+      "definition": ["CHECK (jsonb_typeof(outcome) = 'object'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_outcome_check1",
+      "definition": ["CHECK (octet_length(outcome::text) <= 16777216)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, review_run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, head_sha, tenant_id) REFERENCES review_runs(id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -15003,6 +17347,11 @@
     },
     {
       "kind": "constraint",
+      "name": "webhook_deliveries.webhook_deliveries_app_delivery_key",
+      "definition": ["UNIQUE (app_slug, delivery_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "webhook_deliveries.webhook_deliveries_app_slug_check",
       "definition": ["CHECK (length(app_slug) > 0)", false, false, true, null]
     },
@@ -15018,11 +17367,6 @@
     },
     {
       "kind": "constraint",
-      "name": "webhook_deliveries.webhook_deliveries_delivery_id_key",
-      "definition": ["UNIQUE (delivery_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
       "name": "webhook_deliveries.webhook_deliveries_event_check",
       "definition": ["CHECK (length(event) > 0)", false, false, true, null]
     },
@@ -15033,8 +17377,51 @@
     },
     {
       "kind": "constraint",
+      "name": "webhook_deliveries.webhook_deliveries_installation_fk",
+      "definition": [
+        "FOREIGN KEY (installation_id, tenant_id, app_slug, github_app_id) REFERENCES installations(id, tenant_id, app_namespace, github_app_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_deliveries.webhook_deliveries_key_generation_check",
+      "definition": [
+        "CHECK (key_generation = ANY (ARRAY['current'::text, 'previous'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_deliveries.webhook_deliveries_outbox_binding",
+      "definition": ["UNIQUE (id, tenant_id, installation_id, app_slug)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "webhook_deliveries.webhook_deliveries_pkey",
       "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_deliveries.webhook_deliveries_raw_contract",
+      "definition": [
+        "CHECK (raw_body IS NULL AND raw_sha256 IS NULL AND retained_headers IS NULL AND key_generation IS NULL AND installation_id IS NULL AND github_app_id IS NULL OR raw_body IS NOT NULL AND octet_length(raw_body) <= 25000000 AND raw_sha256 IS NOT NULL AND retained_headers IS NOT NULL AND key_generation IS NOT NULL AND installation_id IS NOT NULL AND github_app_id IS NOT NULL AND signature_valid)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_deliveries.webhook_deliveries_raw_sha256_check",
+      "definition": ["CHECK (raw_sha256 ~ '^[a-f0-9]{64}$'::text)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -15049,8 +17436,8 @@
     },
     {
       "kind": "constraint",
-      "name": "webhook_deliveries.webhook_deliveries_tenant_id_delivery_id_key",
-      "definition": ["UNIQUE (tenant_id, delivery_id)", false, false, true, null]
+      "name": "webhook_deliveries.webhook_deliveries_tenant_app_delivery_key",
+      "definition": ["UNIQUE (tenant_id, app_slug, delivery_id)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -15062,6 +17449,135 @@
         true,
         null
       ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_dispatch_routes.webhook_dispatch_routes_pkey",
+      "definition": ["PRIMARY KEY (reference_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_dispatch_routes.webhook_dispatch_routes_reference_id_fkey",
+      "definition": [
+        "FOREIGN KEY (reference_id) REFERENCES webhook_outbox(id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_installation_routes.webhook_installation_routes_installation_id_routing_tenant_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, routing_tenant, app_namespace, github_app_id) REFERENCES installations(id, tenant_id, app_namespace, github_app_id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_installation_routes.webhook_installation_routes_pkey",
+      "definition": [
+        "PRIMARY KEY (app_namespace, github_installation_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_app_namespace_check",
+      "definition": [
+        "CHECK (app_namespace = ANY (ARRAY['review'::text, 'planner'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_attempts_check",
+      "definition": ["CHECK (attempts >= 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_check",
+      "definition": [
+        "CHECK ((lease_owner IS NULL) = (lease_until IS NULL))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_check1",
+      "definition": [
+        "CHECK ((state = 'queued'::text) = (queued_at IS NOT NULL))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_delivery_id_key",
+      "definition": ["UNIQUE (delivery_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_delivery_id_tenant_id_installation_id_app_n_fkey",
+      "definition": [
+        "FOREIGN KEY (delivery_id, tenant_id, installation_id, app_namespace) REFERENCES webhook_deliveries(id, tenant_id, installation_id, app_slug)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_last_outcome_check",
+      "definition": [
+        "CHECK (last_outcome = ANY (ARRAY['failed'::text, 'unknown'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_lease_epoch_check",
+      "definition": ["CHECK (lease_epoch >= 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_state_check",
+      "definition": [
+        "CHECK (state = ANY (ARRAY['pending'::text, 'queued'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -15241,6 +17757,16 @@
     },
     {
       "kind": "function",
+      "name": "assign_app_reconciliation_key()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.assign_app_reconciliation_key()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  existing record;\n  old_key text;\n  keyless boolean := NEW.idempotency_key IS NULL;\n  selected_old boolean := false;\n  candidate_base text;\n  attempt integer;\nBEGIN\n  NEW.reconciliation_creation_status := NEW.status;\n  NEW.reconciliation_keyless := keyless;\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status)::text, 0));\n  IF keyless THEN\n    -- A recorded choice always wins over an explicit old-format key inserted later.\n    EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND reconciliation_creation_status=$4 AND reconciliation_keyless', TG_TABLE_SCHEMA)\n      INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status;\n    IF NEW.idempotency_key IS NULL THEN\n      old_key := 'db:reconciliation:' || NEW.tenant_id::text || ':' || NEW.delivery_id || ':' || NEW.status;\n      -- This is the predecessor's exact-key convention, not a provenance claim.\n      EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND idempotency_key=$4 AND (reconciliation_creation_status IS NULL OR reconciliation_creation_status=$5)', TG_TABLE_SCHEMA)\n        INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, old_key, NEW.status;\n      selected_old := NEW.idempotency_key IS NOT NULL;\n    END IF;\n    IF NEW.idempotency_key IS NULL THEN\n      candidate_base := 'db:reconciliation:v3:' ||\n        pg_catalog.jsonb_build_array(NEW.tenant_id::text, NEW.app_slug, NEW.delivery_id, NEW.status)::text;\n      -- Explicit keys occupy the same unrestricted namespace. Lock each candidate\n      -- before inspecting it so an explicit insert cannot race allocation.\n      FOR attempt IN 0..15 LOOP\n        NEW.idempotency_key := candidate_base || CASE WHEN attempt = 0 THEN '' ELSE ':' || attempt::text END;\n        PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n          pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));\n        EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)\n          INTO old_key USING NEW.tenant_id, NEW.idempotency_key;\n        EXIT WHEN old_key IS NULL;\n        NEW.idempotency_key := NULL;\n      END LOOP;\n      IF NEW.idempotency_key IS NULL THEN\n        RAISE EXCEPTION 'reconciliation key allocation exhausted after 16 candidates' USING ERRCODE='23505';\n      END IF;\n    END IF;\n  END IF;\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));\n  EXECUTE pg_catalog.format('SELECT app_slug, delivery_id, reconciliation_creation_status, reconciliation_keyless FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)\n    INTO existing USING NEW.tenant_id, NEW.idempotency_key;\n  IF existing.app_slug IS NOT NULL AND (ROW(existing.app_slug, existing.delivery_id)\n      IS DISTINCT FROM ROW(NEW.app_slug, NEW.delivery_id)\n      OR (existing.reconciliation_creation_status IS NOT NULL AND existing.reconciliation_creation_status IS DISTINCT FROM NEW.status)\n      OR (keyless AND NOT selected_old AND existing.reconciliation_keyless IS DISTINCT FROM true)\n      OR (NOT keyless AND existing.reconciliation_keyless IS TRUE)) THEN\n    RAISE EXCEPTION 'reconciliation idempotency key belongs to another identity' USING ERRCODE='23505';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "assign_consensus_revision()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.assign_consensus_revision()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  next_revision integer;\nBEGIN\n  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.finding_id::text, 0));\n  EXECUTE format(\n    'SELECT COALESCE(MAX(revision), 0) + 1\n       FROM %I.consensus_decisions\n      WHERE tenant_id = $1 AND finding_id = $2',\n    TG_TABLE_SCHEMA\n  ) INTO next_revision USING NEW.tenant_id, NEW.finding_id;\n  NEW.revision := next_revision;\n  RETURN NEW;\nEND;\n$function$\n",
@@ -15294,6 +17820,86 @@
       "name": "freeze_suppression()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.freeze_suppression()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.id IS DISTINCT FROM OLD.id\n     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id\n     OR NEW.repository_id IS DISTINCT FROM OLD.repository_id\n     OR NEW.finding_id IS DISTINCT FROM OLD.finding_id\n     OR NEW.fingerprint IS DISTINCT FROM OLD.fingerprint\n     OR NEW.rule_key IS DISTINCT FROM OLD.rule_key\n     OR NEW.scope IS DISTINCT FROM OLD.scope\n     OR NEW.reason IS DISTINCT FROM OLD.reason\n     OR NEW.created_by IS DISTINCT FROM OLD.created_by\n     OR NEW.audit_event_id IS DISTINCT FROM OLD.audit_event_id\n     OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key\n     OR NEW.expires_at IS DISTINCT FROM OLD.expires_at\n     OR NEW.details IS DISTINCT FROM OLD.details\n     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN\n    RAISE EXCEPTION 'suppression % is immutable', OLD.id;\n  END IF;\n  IF OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at THEN\n    RAISE EXCEPTION 'suppression % is already revoked', OLD.id;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "guard_commit_snapshot_capture()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_commit_snapshot_capture()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE\n  document jsonb;\n  bound boolean;\n  operator_owned boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.capture_document IS NOT NULL THEN\n      SELECT EXISTS (\n        SELECT 1 FROM pg_catalog.pg_roles r\n        JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n        WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n      ) INTO operator_owned;\n      IF NOT operator_owned THEN\n        RAISE EXCEPTION 'verified snapshot deletion requires retention administration'\n          USING ERRCODE = '42501';\n      END IF;\n    END IF;\n    RETURN OLD;\n  END IF;\n  IF TG_OP = 'UPDATE' THEN\n    IF OLD.capture_document IS NOT NULL OR NEW.capture_document IS NOT NULL THEN\n      RAISE EXCEPTION 'verified snapshot provenance is immutable'\n        USING ERRCODE = '23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF NEW.capture_document IS NULL THEN RETURN NEW; END IF;\n  IF octet_length(NEW.capture_document) > 10485760 THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END IF;\n  BEGIN\n    document := NEW.capture_document::jsonb;\n  EXCEPTION WHEN data_exception THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END;\n  IF jsonb_typeof(document) IS DISTINCT FROM 'object'\n    OR jsonb_typeof(NEW.files) IS DISTINCT FROM 'array' THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END IF;\n  IF NOT coalesce(\n    jsonb_typeof(document) = 'object'\n    AND (SELECT count(*) = 12 FROM jsonb_object_keys(document))\n    AND document->'schemaVersion' = '1'::jsonb\n    AND document->'app' = to_jsonb(NEW.capture_app_namespace)\n    AND document->'headSha' = to_jsonb(NEW.head_sha)\n    AND document->'baseSha' = to_jsonb(NEW.base_sha)\n    AND document->'mergeBaseSha' = to_jsonb(NEW.merge_base_sha)\n    AND document->'diff' = to_jsonb(NEW.diff)\n    AND document->'files' = NEW.files AND jsonb_typeof(NEW.files) = 'array'\n    AND jsonb_array_length(NEW.files) <= 300\n    AND jsonb_typeof(document->'owner') = 'string'\n    AND jsonb_typeof(document->'repo') = 'string'\n    AND jsonb_typeof(document->'installationId') = 'number'\n    AND jsonb_typeof(document->'repositoryId') = 'number'\n    AND jsonb_typeof(document->'pullNumber') = 'number'\n    AND NEW.capture_content_hash = encode(sha256(convert_to(NEW.capture_document, 'UTF8')), 'hex'),\n    false\n  ) THEN\n    RAISE EXCEPTION 'snapshot capture integrity mismatch' USING ERRCODE = '23514';\n  END IF;\n\n  -- Invoker rights preserve RLS. The FK authenticates installation identity;\n  -- this query also binds its GitHub IDs, repository grant and actual PR number.\n  EXECUTE format(\n    'SELECT EXISTS (\n       SELECT 1 FROM %1$I.repositories r\n       JOIN %1$I.pull_requests p ON p.repository_id = r.id AND p.tenant_id = r.tenant_id\n       JOIN %1$I.repository_installation_bindings b ON b.repository_id = r.id AND b.tenant_id = r.tenant_id\n       JOIN %1$I.installations i ON i.id = b.installation_id AND i.tenant_id = b.tenant_id\n       WHERE r.id = $1 AND r.tenant_id = $2 AND p.id = $3\n         AND NOT r.archived AND i.suspended_at IS NULL\n         AND b.installation_id = $4 AND b.app_namespace = $5 AND b.github_app_id = $6\n         AND i.app_namespace = b.app_namespace AND i.github_app_id = b.github_app_id\n         AND $7->''installationId'' = to_jsonb(i.github_installation_id)\n         AND $7->''repositoryId'' = to_jsonb(r.github_repo_id)\n         AND $7->''pullNumber'' = to_jsonb(p.github_pr_number)\n         AND (($7->>''owner'') || ''/'' || ($7->>''repo'')) = r.full_name\n     )', TG_TABLE_SCHEMA)\n    INTO bound USING NEW.repository_id, NEW.tenant_id, NEW.pull_request_id,\n      NEW.capture_installation_id, NEW.capture_app_namespace, NEW.capture_github_app_id, document;\n  IF NOT coalesce(bound, false) THEN\n    RAISE EXCEPTION 'snapshot capture binding mismatch' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "installation_lifecycle_apply(target_schema text, delivery uuid, expected_revision bigint, expected_binding jsonb, observation jsonb)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.installation_lifecycle_apply(target_schema text, delivery uuid, expected_revision bigint, expected_binding jsonb, observation jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE binding jsonb; grant_row record; prior record; repository jsonb; repository_uuid uuid; next_revision bigint; new_state text; selected bigint[]:=ARRAY[]::bigint[]; function_oid oid; owner_oid oid; name_conflict boolean;\nBEGIN\n  IF target_schema IS NULL OR target_schema !~ '^[a-z_][a-z0-9_]{0,62}$' THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  SELECT p.oid,p.proowner INTO function_oid,owner_oid FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=target_schema AND p.proname='installation_lifecycle_apply'\n    AND pg_catalog.pg_get_function_identity_arguments(p.oid)='target_schema text, delivery uuid, expected_revision bigint, expected_binding jsonb, observation jsonb' AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']::text[];\n  IF function_oid IS NULL OR NOT pg_catalog.has_function_privilege(session_user,function_oid,'EXECUTE') OR owner_oid<>(SELECT oid FROM pg_catalog.pg_roles WHERE rolname=current_user)\n    OR EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=target_schema AND c.relname IN ('installation_control_grants','installations','organizations','repositories','repository_installation_bindings','installation_lifecycle_state','installation_lifecycle_receipts') AND c.relowner<>owner_oid)\n  THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  -- Serialize on the administrator-owned grant, then installation. Revocation waits\n  -- for any earlier application; an acquisition never owns either database lock.\n  EXECUTE pg_catalog.format('SELECT g.* FROM %I.installation_control_grants g JOIN pg_catalog.pg_roles r ON r.oid=g.role_oid AND r.rolname=g.role_name WHERE r.rolname=session_user AND g.enabled FOR SHARE OF g',target_schema) INTO grant_row;\n  IF grant_row.role_oid IS NULL THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  PERFORM pg_catalog.set_config('app.tenant_id',grant_row.routing_tenant::text,true);\n  EXECUTE pg_catalog.format('SELECT id FROM %I.installations WHERE id=$1 AND tenant_id=$2 FOR UPDATE',target_schema) INTO repository_uuid USING grant_row.installation_id,grant_row.routing_tenant;\n  EXECUTE pg_catalog.format('SELECT %I.installation_lifecycle_read($1)',target_schema) INTO binding USING target_schema;\n  IF binding IS NULL OR expected_binding IS NULL OR pg_catalog.jsonb_typeof(expected_binding)<>'object'\n    OR (expected_binding-'state') IS DISTINCT FROM (binding-'revision'-'state') OR NOT (expected_binding ? 'state') OR expected_binding->>'state' NOT IN ('active','suspended','deleted') OR delivery IS NULL OR expected_revision IS NULL OR expected_revision<0 OR expected_revision>=9223372036854775807\n    OR observation IS NULL OR pg_catalog.jsonb_typeof(observation)<>'object' OR pg_catalog.octet_length(observation::text)>524288\n    OR (SELECT pg_catalog.array_agg(key ORDER BY key) FROM pg_catalog.jsonb_object_keys(observation) key)<>ARRAY['accountId','appId','installationId','repositories','state','suspendedAt']::text[]\n    OR pg_catalog.jsonb_typeof(observation->'state')<>'string' OR pg_catalog.jsonb_typeof(observation->'installationId')<>'string' OR pg_catalog.jsonb_typeof(observation->'appId')<>'string' OR pg_catalog.jsonb_typeof(observation->'accountId')<>'string'\n    OR observation->>'installationId' IS DISTINCT FROM binding->>'githubInstallationId' OR observation->>'appId' IS DISTINCT FROM binding->>'githubAppId' OR observation->>'accountId' IS DISTINCT FROM binding->>'organizationGithubId'\n    OR observation->>'state' NOT IN ('active','suspended','deleted') OR pg_catalog.jsonb_typeof(observation->'repositories')<>'array' OR pg_catalog.jsonb_array_length(observation->'repositories')>200\n    OR (observation->>'state' IN ('active','deleted') AND observation->'suspendedAt'<>'null'::jsonb)\n    OR (observation->>'state'='suspended' AND (pg_catalog.jsonb_typeof(observation->'suspendedAt')<>'string' OR observation->>'suspendedAt' !~ '^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d'))\n    OR (observation->>'state'<>'active' AND pg_catalog.jsonb_array_length(observation->'repositories')<>0)\n  THEN RAISE EXCEPTION 'invalid installation observation' USING ERRCODE='22023'; END IF;\n  EXECUTE pg_catalog.format('SELECT * FROM %I.installation_lifecycle_receipts WHERE tenant_id=$1 AND installation_id=$2 AND delivery_id=$3',target_schema) INTO prior USING grant_row.routing_tenant,grant_row.installation_id,delivery;\n  IF prior.delivery_id IS NOT NULL THEN\n    IF prior.observation<>observation THEN RAISE EXCEPTION 'installation receipt conflict' USING ERRCODE='23505'; END IF;\n    RETURN pg_catalog.jsonb_build_object('status','replayed','revision',prior.revision::text,'state',prior.state);\n  END IF;\n  IF expected_binding->>'state' IS DISTINCT FROM binding->>'state' THEN RAISE EXCEPTION 'installation state changed' USING ERRCODE='40001'; END IF;\n  IF (binding->>'revision')::bigint<>expected_revision THEN RAISE EXCEPTION 'installation revision changed' USING ERRCODE='40001'; END IF;\n  new_state:=observation->>'state'; next_revision:=expected_revision+1;\n  IF binding->>'state'='deleted' AND new_state<>'deleted' THEN RAISE EXCEPTION 'deleted installation cannot reactivate' USING ERRCODE='22023'; END IF;\n  -- Validate every repository before any mutation, including exact numeric identity.\n  FOR repository IN SELECT value FROM pg_catalog.jsonb_array_elements(observation->'repositories') LOOP\n    IF pg_catalog.jsonb_typeof(repository)<>'object' OR (SELECT pg_catalog.array_agg(key ORDER BY key) FROM pg_catalog.jsonb_object_keys(repository) key)<>ARRAY['archived','defaultBranch','fullName','id','ownerId']::text[]\n      OR pg_catalog.jsonb_typeof(repository->'id')<>'string' OR pg_catalog.jsonb_typeof(repository->'ownerId')<>'string' OR pg_catalog.jsonb_typeof(repository->'fullName')<>'string'\n      OR repository->>'id' !~ '^[1-9][0-9]{0,15}$' OR (repository->>'id')::numeric>9007199254740991\n      OR repository->>'ownerId' IS DISTINCT FROM binding->>'organizationGithubId'\n      OR repository->>'fullName' !~ '^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$'\n      OR pg_catalog.jsonb_typeof(repository->'defaultBranch')<>'string' OR pg_catalog.octet_length(repository->>'defaultBranch') NOT BETWEEN 1 AND 255 OR repository->>'defaultBranch' ~ '[[:cntrl:]]'\n      OR pg_catalog.jsonb_typeof(repository->'archived')<>'boolean' OR (repository->>'id')::bigint=ANY(selected)\n    THEN RAISE EXCEPTION 'invalid installation repository' USING ERRCODE='22023'; END IF;\n    selected:=pg_catalog.array_append(selected,(repository->>'id')::bigint);\n  END LOOP;\n  -- Vacate names for renamed identities and unbound retained identities. A\n  -- reserved spelling outside GitHub's accepted name grammar preserves row IDs.\n  -- Never retarget an identity belonging to another organization or binding.\n  EXECUTE pg_catalog.format('SELECT EXISTS(SELECT 1 FROM %I.repositories r JOIN pg_catalog.jsonb_array_elements($1->''repositories'') j ON r.full_name=j->>''fullName'' AND r.github_repo_id<>(j->>''id'')::bigint WHERE r.tenant_id=$2 AND (r.organization_id<>$3 OR EXISTS(SELECT 1 FROM %I.repository_installation_bindings b WHERE b.repository_id=r.id AND b.tenant_id=r.tenant_id AND b.installation_id<>$4)))',target_schema,target_schema)\n    INTO STRICT name_conflict USING observation,grant_row.routing_tenant,grant_row.organization_id,grant_row.installation_id;\n  IF name_conflict THEN RAISE EXCEPTION 'repository authority conflict' USING ERRCODE='23505'; END IF;\n  EXECUTE pg_catalog.format('UPDATE %I.repositories r SET full_name=''~ctr-retired/''||r.id::text WHERE r.tenant_id=$1 AND r.organization_id=$2 AND EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements($3->''repositories'') j WHERE (r.full_name=j->>''fullName'' AND r.github_repo_id<>(j->>''id'')::bigint) OR (r.github_repo_id=(j->>''id'')::bigint AND r.full_name<>j->>''fullName''))',target_schema)\n    USING grant_row.routing_tenant,grant_row.organization_id,observation;\n  FOR repository IN SELECT value FROM pg_catalog.jsonb_array_elements(observation->'repositories') LOOP\n    EXECUTE pg_catalog.format('INSERT INTO %I.repositories(tenant_id,organization_id,installation_id,github_repo_id,full_name,default_branch,archived) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(tenant_id,github_repo_id) DO UPDATE SET full_name=EXCLUDED.full_name,default_branch=EXCLUDED.default_branch,archived=EXCLUDED.archived WHERE repositories.organization_id=EXCLUDED.organization_id RETURNING id',target_schema)\n      INTO repository_uuid USING grant_row.routing_tenant,grant_row.organization_id,grant_row.installation_id,(repository->>'id')::bigint,repository->>'fullName',repository->>'defaultBranch',(repository->>'archived')::boolean;\n    IF repository_uuid IS NULL THEN RAISE EXCEPTION 'repository authority conflict' USING ERRCODE='23505'; END IF;\n    EXECUTE pg_catalog.format('INSERT INTO %I.repository_installation_bindings(tenant_id,repository_id,installation_id,organization_id,app_namespace,github_app_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(tenant_id,repository_id,app_namespace) DO UPDATE SET installation_id=EXCLUDED.installation_id,organization_id=EXCLUDED.organization_id,github_app_id=EXCLUDED.github_app_id WHERE repository_installation_bindings.installation_id=EXCLUDED.installation_id RETURNING repository_id',target_schema)\n      INTO repository_uuid USING grant_row.routing_tenant,repository_uuid,grant_row.installation_id,grant_row.organization_id,grant_row.app_namespace,grant_row.github_app_id;\n    IF repository_uuid IS NULL THEN RAISE EXCEPTION 'repository installation conflict' USING ERRCODE='23505'; END IF;\n  END LOOP;\n  EXECUTE pg_catalog.format('DELETE FROM %I.repository_installation_bindings b USING %I.repositories r WHERE b.repository_id=r.id AND b.tenant_id=r.tenant_id AND b.installation_id=$1 AND b.tenant_id=$2 AND b.app_namespace=$3 AND NOT(r.github_repo_id=ANY($4))',target_schema,target_schema)\n    USING grant_row.installation_id,grant_row.routing_tenant,grant_row.app_namespace,selected;\n  EXECUTE pg_catalog.format('UPDATE %I.installations SET suspended_at=CASE WHEN $1=''active'' THEN NULL WHEN $1=''suspended'' THEN $2::timestamptz ELSE COALESCE(suspended_at,pg_catalog.now()) END WHERE id=$3 AND tenant_id=$4',target_schema)\n    USING new_state,observation->>'suspendedAt',grant_row.installation_id,grant_row.routing_tenant;\n  EXECUTE pg_catalog.format('INSERT INTO %I.installation_lifecycle_state(tenant_id,installation_id,revision,state) VALUES($1,$2,$3,$4) ON CONFLICT(tenant_id,installation_id) DO UPDATE SET revision=EXCLUDED.revision,state=EXCLUDED.state',target_schema)\n    USING grant_row.routing_tenant,grant_row.installation_id,next_revision,new_state;\n  EXECUTE pg_catalog.format('INSERT INTO %I.installation_lifecycle_receipts(tenant_id,installation_id,delivery_id,expected_revision,observation,observation_sha256,revision,state) VALUES($1,$2,$3,$4,$5,pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to($5::text,''UTF8'')),''hex''),$6,$7)',target_schema)\n    USING grant_row.routing_tenant,grant_row.installation_id,delivery,expected_revision,observation,next_revision,new_state;\n  RETURN pg_catalog.jsonb_build_object('status','applied','revision',next_revision::text,'state',new_state);\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "installation_lifecycle_owner_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.installation_lifecycle_owner_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user)\n  THEN RAISE EXCEPTION 'installation control requires owner authority' USING ERRCODE='42501'; END IF;\n  IF TG_TABLE_NAME='installation_lifecycle_receipts' AND TG_OP<>'INSERT'\n  THEN RAISE EXCEPTION 'installation receipt is immutable' USING ERRCODE='42501'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "installation_lifecycle_read(target_schema text)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.installation_lifecycle_read(target_schema text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE grant_row record; installation_row record; state_row record; owner_oid oid; function_oid oid;\nBEGIN\n  IF target_schema IS NULL OR target_schema !~ '^[a-z_][a-z0-9_]{0,62}$' THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  SELECT p.oid,p.proowner INTO function_oid,owner_oid FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace\n    WHERE n.nspname=target_schema AND p.proname='installation_lifecycle_read' AND pg_catalog.pg_get_function_identity_arguments(p.oid)='target_schema text'\n      AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']::text[];\n  IF function_oid IS NULL OR NOT pg_catalog.has_function_privilege(session_user,function_oid,'EXECUTE')\n    OR owner_oid<>(SELECT oid FROM pg_catalog.pg_roles WHERE rolname=current_user)\n    OR EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=target_schema\n      AND c.relname IN ('installation_control_grants','installations','organizations','installation_lifecycle_state') AND c.relowner<>owner_oid)\n  THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  EXECUTE pg_catalog.format('SELECT g.* FROM %I.installation_control_grants g JOIN pg_catalog.pg_roles r ON r.oid=g.role_oid AND r.rolname=g.role_name WHERE r.rolname=session_user AND g.enabled',target_schema) INTO grant_row;\n  IF grant_row.role_oid IS NULL THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  PERFORM pg_catalog.set_config('app.tenant_id',grant_row.routing_tenant::text,true);\n  EXECUTE pg_catalog.format('SELECT i.*,o.github_org_id FROM %I.installations i JOIN %I.organizations o ON o.id=i.organization_id AND o.tenant_id=i.tenant_id WHERE i.id=$1 AND i.tenant_id=$2 AND i.organization_id=$3 AND i.app_namespace=$4 AND i.github_app_id=$5',target_schema,target_schema)\n    INTO installation_row USING grant_row.installation_id,grant_row.routing_tenant,grant_row.organization_id,grant_row.app_namespace,grant_row.github_app_id;\n  IF installation_row.id IS NULL THEN RAISE EXCEPTION 'installation capability unavailable' USING ERRCODE='42501'; END IF;\n  EXECUTE pg_catalog.format('SELECT revision,state FROM %I.installation_lifecycle_state WHERE tenant_id=$1 AND installation_id=$2',target_schema)\n    INTO state_row USING grant_row.routing_tenant,grant_row.installation_id;\n  RETURN pg_catalog.jsonb_build_object('tenantId',grant_row.routing_tenant,'organizationId',grant_row.organization_id,\n    'organizationGithubId',installation_row.github_org_id::text,'installationId',grant_row.installation_id,\n    'githubInstallationId',installation_row.github_installation_id::text,'app',grant_row.app_namespace,'githubAppId',grant_row.github_app_id::text,\n    'revision',COALESCE(state_row.revision,0)::text,'state',CASE WHEN state_row.state='deleted' THEN 'deleted' WHEN installation_row.suspended_at IS NULL THEN 'active' ELSE 'suspended' END);\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "installation_receipt_truncate_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.installation_receipt_truncate_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$ BEGIN RAISE EXCEPTION 'installation receipt is immutable' USING ERRCODE='42501'; END $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "preserve_reconciliation_identity()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_reconciliation_identity()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF ROW(NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.reconciliation_creation_status, NEW.reconciliation_keyless)\n     IS DISTINCT FROM ROW(OLD.tenant_id, OLD.app_slug, OLD.delivery_id, OLD.reconciliation_creation_status, OLD.reconciliation_keyless) THEN\n    RAISE EXCEPTION 'reconciliation identity is immutable';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "preserve_webhook_acceptance()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_webhook_acceptance()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.raw_body IS NOT NULL THEN RAISE EXCEPTION 'retained webhook acceptance cannot be deleted'; END IF;\n    RETURN OLD;\n  END IF;\n  IF OLD.raw_body IS NOT NULL AND ROW(NEW.id,NEW.tenant_id,NEW.app_slug,NEW.delivery_id,NEW.event,NEW.action,NEW.payload,NEW.signature_valid,NEW.installation_id,NEW.github_app_id,NEW.raw_body,NEW.raw_sha256,NEW.retained_headers,NEW.key_generation,NEW.received_at)\n    IS DISTINCT FROM ROW(OLD.id,OLD.tenant_id,OLD.app_slug,OLD.delivery_id,OLD.event,OLD.action,OLD.payload,OLD.signature_valid,OLD.installation_id,OLD.github_app_id,OLD.raw_body,OLD.raw_sha256,OLD.retained_headers,OLD.key_generation,OLD.received_at)\n  THEN RAISE EXCEPTION 'retained webhook acceptance is immutable'; END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "preserve_webhook_outbox_identity()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_webhook_outbox_identity()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'durable outbox cannot be deleted'; END IF;\n  IF ROW(NEW.id,NEW.tenant_id,NEW.delivery_id,NEW.installation_id,NEW.app_namespace,NEW.created_at)\n    IS DISTINCT FROM ROW(OLD.id,OLD.tenant_id,OLD.delivery_id,OLD.installation_id,OLD.app_namespace,OLD.created_at)\n    OR (OLD.state='queued' AND NEW IS DISTINCT FROM OLD)\n  THEN RAISE EXCEPTION 'durable outbox identity is immutable'; END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -15431,6 +18037,16 @@
     },
     {
       "kind": "function",
+      "name": "prevent_review_execution_evidence_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_execution_evidence_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review execution evidence is immutable' USING ERRCODE = '23514';\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "prevent_role_key_change()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_role_key_change()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.key IS DISTINCT FROM OLD.key OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN\n    RAISE EXCEPTION 'role key is immutable';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
@@ -15504,6 +18120,26 @@
       "name": "record_model_invocation_usage()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.record_model_invocation_usage()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  EXECUTE format(\n    'INSERT INTO %I.usage_events\n       (tenant_id, reservation_id, review_run_id, kind, units, cost_micros,\n        idempotency_key, details)\n     VALUES ($1, $2, $3, ''model'', $4, $5, $6, $7)',\n    TG_TABLE_SCHEMA\n  ) USING\n    NEW.tenant_id,\n    NEW.reservation_id,\n    NEW.review_run_id,\n    NEW.billable_units,\n    NEW.cost_micros,\n    'model-invocation:' || NEW.id,\n    jsonb_build_object(\n      'invocation_id', NEW.id,\n      'provider', NEW.provider,\n      'model', NEW.model,\n      'input_tokens', NEW.input_tokens,\n      'output_tokens', NEW.output_tokens,\n      'cache_read_tokens', NEW.cache_read_tokens,\n      'cache_write_tokens', NEW.cache_write_tokens\n    );\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "repository_external_identity_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.repository_external_identity_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF ROW(NEW.id,NEW.tenant_id,NEW.organization_id,NEW.installation_id,NEW.github_repo_id,NEW.full_name,NEW.archived)\n    IS DISTINCT FROM ROW(OLD.id,OLD.tenant_id,OLD.organization_id,OLD.installation_id,OLD.github_repo_id,OLD.full_name,OLD.archived)\n    AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid=TG_RELID WHERE r.rolname=current_user AND (r.rolsuper OR r.oid=c.relowner))\n  THEN RAISE EXCEPTION 'repository source identity requires operator provisioning' USING ERRCODE='42501'; END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "repository_installation_operator_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.repository_installation_operator_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid=TG_RELID WHERE r.rolname=current_user AND (r.rolsuper OR r.oid=c.relowner))\n  THEN RAISE EXCEPTION 'repository installation bindings require operator provisioning' USING ERRCODE='42501'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -15606,6 +18242,36 @@
         "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_consensus_vote_counts()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  actual_for integer;\n  actual_against integer;\n  actual_abstain integer;\nBEGIN\n  EXECUTE format(\n    'SELECT\n       count(*) FILTER (WHERE vote = ''agree''),\n       count(*) FILTER (WHERE vote = ''disagree''),\n       count(*) FILTER (WHERE vote = ''abstain'')\n     FROM %I.finding_votes\n     WHERE tenant_id = $1 AND finding_id = $2',\n    TG_TABLE_SCHEMA\n  ) INTO actual_for, actual_against, actual_abstain\n    USING NEW.tenant_id, NEW.finding_id;\n\n  IF NEW.votes_for <> actual_for\n     OR NEW.votes_against <> actual_against\n     OR NEW.votes_abstain <> actual_abstain THEN\n    RAISE EXCEPTION 'consensus vote counts do not match stored votes';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
         "ctr",
         null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "webhook_dispatch_route_sync()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_dispatch_route_sync()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP='DELETE' THEN\n    EXECUTE pg_catalog.format('DELETE FROM %I.webhook_dispatch_routes WHERE reference_id=$1', TG_TABLE_SCHEMA) USING OLD.id;\n  ELSIF NEW.state='queued' THEN\n    EXECUTE pg_catalog.format('DELETE FROM %I.webhook_dispatch_routes WHERE reference_id=$1', TG_TABLE_SCHEMA) USING NEW.id;\n  ELSE\n    EXECUTE pg_catalog.format('INSERT INTO %I.webhook_dispatch_routes VALUES ($1,$2,$3) ON CONFLICT (reference_id) DO UPDATE SET due_at=EXCLUDED.due_at', TG_TABLE_SCHEMA)\n      USING NEW.id, NEW.tenant_id, GREATEST(NEW.next_attempt_at,COALESCE(NEW.lease_until,NEW.next_attempt_at));\n  END IF;\n  RETURN NULL;\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "webhook_installation_identity_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_installation_identity_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE changed boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN changed := OLD.app_namespace IS NOT NULL;\n  ELSIF TG_OP = 'INSERT' THEN changed := NEW.app_namespace IS NOT NULL;\n  ELSE changed := ROW(NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.organization_id, NEW.id, NEW.suspended_at)\n    IS DISTINCT FROM ROW(OLD.app_namespace, OLD.github_app_id, OLD.github_installation_id, OLD.tenant_id, OLD.organization_id, OLD.id, OLD.suspended_at); END IF;\n  IF changed AND NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n    WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n  ) THEN RAISE EXCEPTION 'installation routing identity requires operator provisioning' USING ERRCODE = '42501'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "webhook_installation_route_sync()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_installation_route_sync()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP <> 'INSERT' THEN\n    EXECUTE pg_catalog.format('DELETE FROM %I.webhook_installation_routes WHERE installation_id=$1', TG_TABLE_SCHEMA) USING OLD.id;\n  END IF;\n  IF TG_OP <> 'DELETE' AND NEW.app_namespace IS NOT NULL AND NEW.suspended_at IS NULL THEN\n    EXECUTE pg_catalog.format('INSERT INTO %I.webhook_installation_routes VALUES ($1,$2,$3,$4,$5)', TG_TABLE_SCHEMA)\n      USING NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.id;\n  END IF;\n  RETURN NULL;\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
         null
       ]
     },
@@ -16079,6 +18745,21 @@
       "name": "delivery_reconciliations_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX delivery_reconciliations_id_tenant_id_key ON <fixture_schema>.delivery_reconciliations USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "delivery_reconciliations_keyless_identity_idx",
+      "definition": [
+        "CREATE UNIQUE INDEX delivery_reconciliations_keyless_identity_idx ON <fixture_schema>.delivery_reconciliations USING btree (tenant_id, app_slug, delivery_id, reconciliation_creation_status) WHERE reconciliation_keyless",
         true,
         true,
         true,
@@ -16811,6 +19492,66 @@
     },
     {
       "kind": "index",
+      "name": "installation_control_grants_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX installation_control_grants_pkey ON <fixture_schema>.installation_control_grants USING btree (role_oid)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "installation_control_grants_role_name_key",
+      "definition": [
+        "CREATE UNIQUE INDEX installation_control_grants_role_name_key ON <fixture_schema>.installation_control_grants USING btree (role_name)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "installation_lifecycle_receipts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX installation_lifecycle_receipts_pkey ON <fixture_schema>.installation_lifecycle_receipts USING btree (tenant_id, installation_id, delivery_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "installation_lifecycle_state_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX installation_lifecycle_state_pkey ON <fixture_schema>.installation_lifecycle_state USING btree (tenant_id, installation_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "installations_id_organization_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX installations_id_organization_id_tenant_id_key ON <fixture_schema>.installations USING btree (id, organization_id, tenant_id)",
@@ -16841,6 +19582,36 @@
     },
     {
       "kind": "index",
+      "name": "installations_identity_key",
+      "definition": [
+        "CREATE UNIQUE INDEX installations_identity_key ON <fixture_schema>.installations USING btree (id, tenant_id, app_namespace, github_app_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "installations_legacy_github_key",
+      "definition": [
+        "CREATE UNIQUE INDEX installations_legacy_github_key ON <fixture_schema>.installations USING btree (tenant_id, github_installation_id) WHERE (app_namespace IS NULL)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "installations_pkey",
       "definition": [
         "CREATE UNIQUE INDEX installations_pkey ON <fixture_schema>.installations USING btree (id)",
@@ -16856,9 +19627,9 @@
     },
     {
       "kind": "index",
-      "name": "installations_tenant_id_github_installation_id_key",
+      "name": "installations_tenant_app_github_key",
       "definition": [
-        "CREATE UNIQUE INDEX installations_tenant_id_github_installation_id_key ON <fixture_schema>.installations USING btree (tenant_id, github_installation_id)",
+        "CREATE UNIQUE INDEX installations_tenant_app_github_key ON <fixture_schema>.installations USING btree (tenant_id, app_namespace, github_installation_id)",
         true,
         true,
         true,
@@ -17591,6 +20362,21 @@
     },
     {
       "kind": "index",
+      "name": "repositories_org_binding_key",
+      "definition": [
+        "CREATE UNIQUE INDEX repositories_org_binding_key ON <fixture_schema>.repositories USING btree (id, organization_id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "repositories_pkey",
       "definition": [
         "CREATE UNIQUE INDEX repositories_pkey ON <fixture_schema>.repositories USING btree (id)",
@@ -17699,6 +20485,21 @@
       "name": "repository_config_snapshots_tenant_repository_idx",
       "definition": [
         "CREATE INDEX repository_config_snapshots_tenant_repository_idx ON <fixture_schema>.repository_config_snapshots USING btree (tenant_id, repository_id, captured_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "repository_installation_bindings_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX repository_installation_bindings_pkey ON <fixture_schema>.repository_installation_bindings USING btree (tenant_id, repository_id, app_namespace)",
         true,
         true,
         true,
@@ -17864,6 +20665,21 @@
       "name": "review_checks_tenant_run_idx",
       "definition": [
         "CREATE INDEX review_checks_tenant_run_idx ON <fixture_schema>.review_checks USING btree (tenant_id, review_run_id, status)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_execution_evidence_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX review_execution_evidence_pkey ON <fixture_schema>.review_execution_evidence USING btree (tenant_id, review_run_id)",
         true,
         true,
         true,
@@ -18656,9 +21472,24 @@
     },
     {
       "kind": "index",
-      "name": "webhook_deliveries_delivery_id_key",
+      "name": "webhook_deliveries_app_delivery_key",
       "definition": [
-        "CREATE UNIQUE INDEX webhook_deliveries_delivery_id_key ON <fixture_schema>.webhook_deliveries USING btree (delivery_id)",
+        "CREATE UNIQUE INDEX webhook_deliveries_app_delivery_key ON <fixture_schema>.webhook_deliveries USING btree (app_slug, delivery_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "webhook_deliveries_app_guid_key",
+      "definition": [
+        "CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON <fixture_schema>.webhook_deliveries USING btree (app_slug, delivery_guid)",
         true,
         true,
         true,
@@ -18686,6 +21517,21 @@
     },
     {
       "kind": "index",
+      "name": "webhook_deliveries_outbox_binding",
+      "definition": [
+        "CREATE UNIQUE INDEX webhook_deliveries_outbox_binding ON <fixture_schema>.webhook_deliveries USING btree (id, tenant_id, installation_id, app_slug)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "webhook_deliveries_pkey",
       "definition": [
         "CREATE UNIQUE INDEX webhook_deliveries_pkey ON <fixture_schema>.webhook_deliveries USING btree (id)",
@@ -18701,9 +21547,9 @@
     },
     {
       "kind": "index",
-      "name": "webhook_deliveries_tenant_id_delivery_id_key",
+      "name": "webhook_deliveries_tenant_app_delivery_key",
       "definition": [
-        "CREATE UNIQUE INDEX webhook_deliveries_tenant_id_delivery_id_key ON <fixture_schema>.webhook_deliveries USING btree (tenant_id, delivery_id)",
+        "CREATE UNIQUE INDEX webhook_deliveries_tenant_app_delivery_key ON <fixture_schema>.webhook_deliveries USING btree (tenant_id, app_slug, delivery_id)",
         true,
         true,
         true,
@@ -18719,6 +21565,96 @@
       "name": "webhook_deliveries_tenant_status_idx",
       "definition": [
         "CREATE INDEX webhook_deliveries_tenant_status_idx ON <fixture_schema>.webhook_deliveries USING btree (tenant_id, status, received_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "webhook_dispatch_routes_due_idx",
+      "definition": [
+        "CREATE INDEX webhook_dispatch_routes_due_idx ON <fixture_schema>.webhook_dispatch_routes USING btree (due_at, reference_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "webhook_dispatch_routes_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX webhook_dispatch_routes_pkey ON <fixture_schema>.webhook_dispatch_routes USING btree (reference_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "webhook_installation_routes_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX webhook_installation_routes_pkey ON <fixture_schema>.webhook_installation_routes USING btree (app_namespace, github_installation_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "webhook_outbox_delivery_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX webhook_outbox_delivery_id_key ON <fixture_schema>.webhook_outbox USING btree (delivery_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "webhook_outbox_due_idx",
+      "definition": [
+        "CREATE INDEX webhook_outbox_due_idx ON <fixture_schema>.webhook_outbox USING btree (next_attempt_at, id) WHERE (state = 'pending'::text)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "webhook_outbox_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX webhook_outbox_pkey ON <fixture_schema>.webhook_outbox USING btree (id)",
         true,
         true,
         true,
@@ -20388,6 +23324,98 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.2",
+      "definition": [
+        "app_slug",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.3",
+      "definition": [
+        "delivery_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.4",
+      "definition": [
+        "reconciliation_creation_status",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -22768,6 +25796,167 @@
     },
     {
       "kind": "index_column",
+      "name": "installation_control_grants_pkey.1",
+      "definition": [
+        "role_oid",
+        "oid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_control_grants_role_name_key.1",
+      "definition": [
+        "role_name",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_lifecycle_receipts_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_lifecycle_receipts_pkey.2",
+      "definition": [
+        "installation_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_lifecycle_receipts_pkey.3",
+      "definition": [
+        "delivery_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_lifecycle_state_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installation_lifecycle_state_pkey.2",
+      "definition": [
+        "installation_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "installations_id_organization_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -22883,6 +26072,144 @@
     },
     {
       "kind": "index_column",
+      "name": "installations_identity_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installations_identity_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installations_identity_key.3",
+      "definition": [
+        "app_namespace",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installations_identity_key.4",
+      "definition": [
+        "github_app_id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installations_legacy_github_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installations_legacy_github_key.2",
+      "definition": [
+        "github_installation_id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "installations_pkey.1",
       "definition": [
         "id",
@@ -22906,7 +26233,7 @@
     },
     {
       "kind": "index_column",
-      "name": "installations_tenant_id_github_installation_id_key.1",
+      "name": "installations_tenant_app_github_key.1",
       "definition": [
         "tenant_id",
         "uuid",
@@ -22929,7 +26256,30 @@
     },
     {
       "kind": "index_column",
-      "name": "installations_tenant_id_github_installation_id_key.2",
+      "name": "installations_tenant_app_github_key.2",
+      "definition": [
+        "app_namespace",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "installations_tenant_app_github_key.3",
       "definition": [
         "github_installation_id",
         "bigint",
@@ -25344,6 +28694,75 @@
     },
     {
       "kind": "index_column",
+      "name": "repositories_org_binding_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "repositories_org_binding_key.2",
+      "definition": [
+        "organization_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "repositories_org_binding_key.3",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "repositories_pkey.1",
       "definition": [
         "id",
@@ -25724,6 +29143,75 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "repository_installation_bindings_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "repository_installation_bindings_pkey.2",
+      "definition": [
+        "repository_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "repository_installation_bindings_pkey.3",
+      "definition": [
+        "app_namespace",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -26299,6 +29787,52 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_execution_evidence_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_execution_evidence_pkey.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -28725,7 +32259,30 @@
     },
     {
       "kind": "index_column",
-      "name": "webhook_deliveries_delivery_id_key.1",
+      "name": "webhook_deliveries_app_delivery_key.1",
+      "definition": [
+        "app_slug",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_deliveries_app_delivery_key.2",
       "definition": [
         "delivery_id",
         "text",
@@ -28737,6 +32294,52 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_deliveries_app_guid_key.1",
+      "definition": [
+        "app_slug",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_deliveries_app_guid_key.2",
+      "definition": [
+        "delivery_guid",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -28794,6 +32397,98 @@
     },
     {
       "kind": "index_column",
+      "name": "webhook_deliveries_outbox_binding.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_deliveries_outbox_binding.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_deliveries_outbox_binding.3",
+      "definition": [
+        "installation_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_deliveries_outbox_binding.4",
+      "definition": [
+        "app_slug",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "webhook_deliveries_pkey.1",
       "definition": [
         "id",
@@ -28817,7 +32512,7 @@
     },
     {
       "kind": "index_column",
-      "name": "webhook_deliveries_tenant_id_delivery_id_key.1",
+      "name": "webhook_deliveries_tenant_app_delivery_key.1",
       "definition": [
         "tenant_id",
         "uuid",
@@ -28840,7 +32535,30 @@
     },
     {
       "kind": "index_column",
-      "name": "webhook_deliveries_tenant_id_delivery_id_key.2",
+      "name": "webhook_deliveries_tenant_app_delivery_key.2",
+      "definition": [
+        "app_slug",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_deliveries_tenant_app_delivery_key.3",
       "definition": [
         "delivery_id",
         "text",
@@ -28913,6 +32631,213 @@
       "definition": [
         "received_at",
         "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_dispatch_routes_due_idx.1",
+      "definition": [
+        "due_at",
+        "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_dispatch_routes_due_idx.2",
+      "definition": [
+        "reference_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_dispatch_routes_pkey.1",
+      "definition": [
+        "reference_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_installation_routes_pkey.1",
+      "definition": [
+        "app_namespace",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_installation_routes_pkey.2",
+      "definition": [
+        "github_installation_id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_outbox_delivery_id_key.1",
+      "definition": [
+        "delivery_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_outbox_due_idx.1",
+      "definition": [
+        "next_attempt_at",
+        "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_outbox_due_idx.2",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_outbox_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
         false,
         "",
         "",
@@ -29592,6 +33517,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "commit_snapshots.commit_snapshots_capture_installation_fk.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "commit_snapshots.commit_snapshots_capture_installation_fk.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "commit_snapshots.commit_snapshots_pull_request_id_repository_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -29662,12 +33597,12 @@
     },
     {
       "kind": "internal_trigger",
-      "name": "delivery_reconciliations.delivery_reconciliations_tenant_id_delivery_id_fkey.17",
+      "name": "delivery_reconciliations.delivery_reconciliations_app_delivery_fk.17",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
     {
       "kind": "internal_trigger",
-      "name": "delivery_reconciliations.delivery_reconciliations_tenant_id_delivery_id_fkey.5",
+      "name": "delivery_reconciliations.delivery_reconciliations_app_delivery_fk.5",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -30012,6 +33947,106 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "installation_control_grants.installation_control_grants_installation_id_organization_i_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_control_grants.installation_control_grants_installation_id_organization_i_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_control_grants.installation_control_grants_installation_id_routing_tenant_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_control_grants.installation_control_grants_installation_id_routing_tenant_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_installation_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_receipts.installation_lifecycle_receipts_installation_id_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_installation_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_installation_id_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installation_lifecycle_state.installation_lifecycle_state_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.commit_snapshots_capture_installation_fk.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.commit_snapshots_capture_installation_fk.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_control_grants_installation_id_organization_i_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_control_grants_installation_id_organization_i_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_control_grants_installation_id_routing_tenant_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_control_grants_installation_id_routing_tenant_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_lifecycle_receipts_installation_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_lifecycle_receipts_installation_id_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_lifecycle_state_installation_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.installation_lifecycle_state_installation_id_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "installations.installations_organization_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -30038,6 +34073,46 @@
     {
       "kind": "internal_trigger",
       "name": "installations.repositories_installation_id_organization_id_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.repository_installation_bindi_installation_id_organization_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.repository_installation_bindi_installation_id_organization_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.repository_installation_bindi_installation_id_tenant_id_ap_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.repository_installation_bindi_installation_id_tenant_id_ap_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.webhook_deliveries_installation_fk.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.webhook_deliveries_installation_fk.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.webhook_installation_routes_installation_id_routing_tenant_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.webhook_installation_routes_installation_id_routing_tenant_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
     },
     {
@@ -30452,6 +34527,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "repositories.repository_installation_bindi_repository_id_organization_i_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "repositories.repository_installation_bindi_repository_id_organization_i_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "repositories.review_runs_repository_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -30488,6 +34573,36 @@
     {
       "kind": "internal_trigger",
       "name": "repository_config_snapshots.repository_config_snapshots_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "repository_installation_bindings.repository_installation_bindi_installation_id_organization_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "repository_installation_bindings.repository_installation_bindi_installation_id_organization_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "repository_installation_bindings.repository_installation_bindi_installation_id_tenant_id_ap_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "repository_installation_bindings.repository_installation_bindi_installation_id_tenant_id_ap_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "repository_installation_bindings.repository_installation_bindi_repository_id_organization_i_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "repository_installation_bindings.repository_installation_bindi_repository_id_organization_i_fkey.5",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -30538,6 +34653,26 @@
     {
       "kind": "internal_trigger",
       "name": "review_checks.review_checks_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey.5",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -30678,6 +34813,16 @@
     {
       "kind": "internal_trigger",
       "name": "review_runs.review_checks_review_run_id_head_sha_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -31012,6 +35157,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "tenants.installation_lifecycle_state_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.installation_lifecycle_state_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "tenants.installations_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -31152,6 +35307,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "tenants.review_execution_evidence_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.review_execution_evidence_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "tenants.review_run_agents_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -31249,6 +35414,16 @@
       "kind": "internal_trigger",
       "name": "tenants.webhook_deliveries_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.webhook_outbox_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.webhook_outbox_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -31422,13 +35597,23 @@
     },
     {
       "kind": "internal_trigger",
-      "name": "webhook_deliveries.delivery_reconciliations_tenant_id_delivery_id_fkey.17",
+      "name": "webhook_deliveries.delivery_reconciliations_app_delivery_fk.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
     {
       "kind": "internal_trigger",
-      "name": "webhook_deliveries.delivery_reconciliations_tenant_id_delivery_id_fkey.9",
+      "name": "webhook_deliveries.delivery_reconciliations_app_delivery_fk.9",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_deliveries.webhook_deliveries_installation_fk.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_deliveries.webhook_deliveries_installation_fk.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -31438,6 +35623,66 @@
     {
       "kind": "internal_trigger",
       "name": "webhook_deliveries.webhook_deliveries_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_deliveries.webhook_outbox_delivery_id_tenant_id_installation_id_app_n_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_deliveries.webhook_outbox_delivery_id_tenant_id_installation_id_app_n_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_dispatch_routes.webhook_dispatch_routes_reference_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_dispatch_routes.webhook_dispatch_routes_reference_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_installation_routes.webhook_installation_routes_installation_id_routing_tenant_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_installation_routes.webhook_installation_routes_installation_id_routing_tenant_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.webhook_dispatch_routes_reference_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.webhook_dispatch_routes_reference_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.webhook_outbox_delivery_id_tenant_id_installation_id_app_n_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.webhook_outbox_delivery_id_tenant_id_installation_id_app_n_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.webhook_outbox_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.webhook_outbox_tenant_id_fkey.5",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -31872,6 +36117,54 @@
     },
     {
       "kind": "policy",
+      "name": "installation_lifecycle_receipts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "installation_lifecycle_receipts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "installation_lifecycle_state.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "installation_lifecycle_state.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "installations.ctr_tenant_access",
       "definition": [
         "*",
@@ -32160,6 +36453,30 @@
     },
     {
       "kind": "policy",
+      "name": "repository_installation_bindings.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "repository_installation_bindings.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "resolution_events.ctr_tenant_access",
       "definition": [
         "*",
@@ -32197,6 +36514,30 @@
     {
       "kind": "policy",
       "name": "review_checks.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_execution_evidence.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_execution_evidence.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -32461,6 +36802,30 @@
     {
       "kind": "policy",
       "name": "webhook_deliveries.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "webhook_outbox.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "webhook_outbox.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -32864,6 +37229,66 @@
     },
     {
       "kind": "relation",
+      "name": "installation_control_grants",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        false,
+        false,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "installation_lifecycle_receipts",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "installation_lifecycle_state",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "installations",
       "definition": [
         "r",
@@ -33124,6 +37549,26 @@
     },
     {
       "kind": "relation",
+      "name": "repository_installation_bindings",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "resolution_events",
       "definition": [
         "r",
@@ -33145,6 +37590,26 @@
     {
       "kind": "relation",
       "name": "review_checks",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "review_execution_evidence",
       "definition": [
         "r",
         null,
@@ -33404,6 +37869,66 @@
     },
     {
       "kind": "relation",
+      "name": "webhook_dispatch_routes",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        false,
+        false,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "webhook_installation_routes",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        false,
+        false,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "webhook_outbox",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "workflow_stages",
       "definition": [
         "r",
@@ -33532,6 +38057,15 @@
     },
     {
       "kind": "trigger",
+      "name": "commit_snapshots.commit_snapshots_capture_guard",
+      "definition": [
+        "CREATE TRIGGER commit_snapshots_capture_guard BEFORE INSERT OR DELETE OR UPDATE ON commit_snapshots FOR EACH ROW EXECUTE FUNCTION guard_commit_snapshot_capture()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "consensus_decisions.consensus_decisions_append_only",
       "definition": [
         "CREATE TRIGGER consensus_decisions_append_only BEFORE DELETE OR UPDATE ON consensus_decisions FOR EACH ROW EXECUTE FUNCTION prevent_consensus_decision_mutation()",
@@ -33570,7 +38104,16 @@
       "kind": "trigger",
       "name": "delivery_reconciliations.delivery_reconciliations_assign_key",
       "definition": [
-        "CREATE TRIGGER delivery_reconciliations_assign_key BEFORE INSERT ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION assign_idempotency_key()",
+        "CREATE TRIGGER delivery_reconciliations_assign_key BEFORE INSERT ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION assign_app_reconciliation_key()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "delivery_reconciliations.delivery_reconciliations_identity_immutable",
+      "definition": [
+        "CREATE TRIGGER delivery_reconciliations_identity_immutable BEFORE UPDATE ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION preserve_reconciliation_identity()",
         "O",
         null
       ]
@@ -33667,6 +38210,60 @@
     },
     {
       "kind": "trigger",
+      "name": "installation_control_grants.installation_control_owner_guard",
+      "definition": [
+        "CREATE TRIGGER installation_control_owner_guard BEFORE INSERT OR DELETE OR UPDATE ON installation_control_grants FOR EACH ROW EXECUTE FUNCTION installation_lifecycle_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "installation_lifecycle_receipts.installation_receipt_owner_guard",
+      "definition": [
+        "CREATE TRIGGER installation_receipt_owner_guard BEFORE INSERT OR DELETE OR UPDATE ON installation_lifecycle_receipts FOR EACH ROW EXECUTE FUNCTION installation_lifecycle_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "installation_lifecycle_receipts.installation_receipt_truncate_guard",
+      "definition": [
+        "CREATE TRIGGER installation_receipt_truncate_guard BEFORE TRUNCATE ON installation_lifecycle_receipts FOR EACH STATEMENT EXECUTE FUNCTION installation_receipt_truncate_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "installation_lifecycle_state.installation_state_owner_guard",
+      "definition": [
+        "CREATE TRIGGER installation_state_owner_guard BEFORE INSERT OR DELETE OR UPDATE ON installation_lifecycle_state FOR EACH ROW EXECUTE FUNCTION installation_lifecycle_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "installations.webhook_installation_identity_guard",
+      "definition": [
+        "CREATE TRIGGER webhook_installation_identity_guard BEFORE INSERT OR DELETE OR UPDATE ON installations FOR EACH ROW EXECUTE FUNCTION webhook_installation_identity_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "installations.webhook_installation_route_sync",
+      "definition": [
+        "CREATE TRIGGER webhook_installation_route_sync AFTER INSERT OR DELETE OR UPDATE ON installations FOR EACH ROW EXECUTE FUNCTION webhook_installation_route_sync()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "member_roles.member_roles_audit",
       "definition": [
         "CREATE TRIGGER member_roles_audit AFTER INSERT OR DELETE ON member_roles FOR EACH ROW EXECUTE FUNCTION audit_member_role_change()",
@@ -33748,6 +38345,24 @@
     },
     {
       "kind": "trigger",
+      "name": "repositories.repository_external_identity_guard",
+      "definition": [
+        "CREATE TRIGGER repository_external_identity_guard BEFORE UPDATE ON repositories FOR EACH ROW EXECUTE FUNCTION repository_external_identity_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "repository_installation_bindings.repository_installation_operator_guard",
+      "definition": [
+        "CREATE TRIGGER repository_installation_operator_guard BEFORE INSERT OR DELETE OR UPDATE ON repository_installation_bindings FOR EACH ROW EXECUTE FUNCTION repository_installation_operator_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "resolution_events.resolution_events_append_only",
       "definition": [
         "CREATE TRIGGER resolution_events_append_only BEFORE DELETE OR UPDATE ON resolution_events FOR EACH ROW EXECUTE FUNCTION prevent_resolution_event_mutation()",
@@ -33769,6 +38384,24 @@
       "name": "resolution_events.resolution_events_prevent_truncate",
       "definition": [
         "CREATE TRIGGER resolution_events_prevent_truncate BEFORE TRUNCATE ON resolution_events FOR EACH STATEMENT EXECUTE FUNCTION prevent_resolution_event_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_execution_evidence.review_execution_evidence_immutable",
+      "definition": [
+        "CREATE TRIGGER review_execution_evidence_immutable BEFORE DELETE OR UPDATE ON review_execution_evidence FOR EACH ROW EXECUTE FUNCTION prevent_review_execution_evidence_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_execution_evidence.review_execution_evidence_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_execution_evidence_prevent_truncate BEFORE TRUNCATE ON review_execution_evidence FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_execution_evidence_mutation()",
         "O",
         null
       ]
@@ -33976,6 +38609,33 @@
       "name": "usage_settlements.usage_settlements_settle",
       "definition": [
         "CREATE TRIGGER usage_settlements_settle BEFORE INSERT ON usage_settlements FOR EACH ROW EXECUTE FUNCTION settle_ledger_usage()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "webhook_deliveries.preserve_webhook_acceptance",
+      "definition": [
+        "CREATE TRIGGER preserve_webhook_acceptance BEFORE DELETE OR UPDATE ON webhook_deliveries FOR EACH ROW EXECUTE FUNCTION preserve_webhook_acceptance()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "webhook_outbox.preserve_webhook_outbox_identity",
+      "definition": [
+        "CREATE TRIGGER preserve_webhook_outbox_identity BEFORE DELETE OR UPDATE ON webhook_outbox FOR EACH ROW EXECUTE FUNCTION preserve_webhook_outbox_identity()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "webhook_outbox.webhook_dispatch_route_sync",
+      "definition": [
+        "CREATE TRIGGER webhook_dispatch_route_sync AFTER INSERT OR DELETE OR UPDATE ON webhook_outbox FOR EACH ROW EXECUTE FUNCTION webhook_dispatch_route_sync()",
         "O",
         null
       ]

@@ -23,23 +23,23 @@ and version. When two sources disagree, the authority order in section 3 decides
 The spec, figures and mockups are level 1 but not yet present in the repository.
 Until #236 is resolved, the manifest and the issues generated from it are the
 practical source for day-to-day work. This gap is recorded, not hidden. The separately authored
-[replacement engineering contract v1.1](../spec/replacement-contract-v1.md)
+[replacement engineering contract v1.2](../spec/replacement-contract-v1.md)
 provides traced integration and acceptance boundaries without claiming to import
 the originals or complete #236.
 
 ## 2. Level 2 — derived and governance sources
 
-| Source                           | Owner            | Location                                 | Version                                                 | Notes                                                                              |
-| -------------------------------- | ---------------- | ---------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Requirements register            | Program owner    | `planning/requirements.md`               | manifest v1                                             | CTR-REQ and CTR-OPS identifiers                                                    |
-| Coverage matrix                  | Program owner    | `planning/coverage.md`                   | manifest v1                                             | Task-to-requirement mapping                                                        |
-| Charter                          | CompleteTech LLC | `docs/governance/01-charter.md`          | 1.0                                                     | Owner-reviewed                                                                     |
-| Glossary                         | CompleteTech LLC | `docs/governance/02-glossary.md`         | 1.0                                                     | Cites spec sections                                                                |
-| Definition of Ready              | Engineering      | `docs/governance/definition-of-ready.md` | 1.0                                                     | Applies to new work                                                                |
-| Definition of Done               | Engineering      | `docs/governance/definition-of-done.md`  | 1.0                                                     | Applies to every PR                                                                |
-| ADRs                             | CompleteTech LLC | `docs/adr/`                              | 0001–0006 proposed; 0007 superseded; 0008–0010 accepted | Accepted ADRs bind decisions                                                       |
-| Runbooks and SLOs                | Operations       | `docs/operations/README.md`              | Individual documents                                    | Operational guides present; completeness and drills remain tracked by their issues |
-| Replacement engineering contract | Engineering      | `docs/spec/replacement-contract-v1.md`   | 1.1                                                     | New derivation; original spec and figures remain unavailable                       |
+| Source                           | Owner            | Location                                 | Version                                                          | Notes                                                                              |
+| -------------------------------- | ---------------- | ---------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Requirements register            | Program owner    | `planning/requirements.md`               | manifest v1                                                      | CTR-REQ and CTR-OPS identifiers                                                    |
+| Coverage matrix                  | Program owner    | `planning/coverage.md`                   | manifest v1                                                      | Task-to-requirement mapping                                                        |
+| Charter                          | CompleteTech LLC | `docs/governance/01-charter.md`          | 1.0                                                              | Owner-reviewed                                                                     |
+| Glossary                         | CompleteTech LLC | `docs/governance/02-glossary.md`         | 1.0                                                              | Cites spec sections                                                                |
+| Definition of Ready              | Engineering      | `docs/governance/definition-of-ready.md` | 1.0                                                              | Applies to new work                                                                |
+| Definition of Done               | Engineering      | `docs/governance/definition-of-done.md`  | 1.0                                                              | Applies to every PR                                                                |
+| ADRs                             | CompleteTech LLC | `docs/adr/`                              | 0001–0006 proposed; 0007 superseded; 0008–0010 and 0012 accepted | Accepted ADRs bind decisions                                                       |
+| Runbooks and SLOs                | Operations       | `docs/operations/README.md`              | Individual documents                                             | Operational guides present; completeness and drills remain tracked by their issues |
+| Replacement engineering contract | Engineering      | `docs/spec/replacement-contract-v1.md`   | 1.2                                                              | New derivation; original spec and figures remain unavailable                       |
 
 ## 3. Authority order
 
