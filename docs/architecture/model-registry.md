@@ -39,7 +39,9 @@ table, `provider_activation_reviews`. Every reference includes the tenant,
 identifier and exact positive
 integer version. There is no implicit latest-version selection. Repeating an
 identical registration reads back that version; different content at the same
-identity is a conflict. A change to an endpoint, vault reference, alias or declared
+identity is a conflict. Concurrent first registration handles both the primary
+identity and its generated provider-fingerprint uniqueness constraint, then
+compares the complete stored definition before returning. A change to an endpoint, vault reference, alias or declared
 capability requires a new version.
 
 | Record                | Fields                                                                                                                                                                                                             |
@@ -140,7 +142,9 @@ and can be configured as an integer from 100 milliseconds to 30 seconds. Explici
 a 30-second registry deadline; each adapter operation retains its five-second
 deadline, including admission, response and stream consumption. Requests contain
 at most 128 messages and one million bytes of serialized messages; response text
-is limited to two million bytes. The adapter can impose tighter wire limits.
+is limited to two million bytes. Message roles and content are snapshotted as
+primitives, with aggregate content checked before JSON serialization and the exact
+serialized byte cap checked afterward. The adapter can impose tighter wire limits.
 An omitted output-token limit uses the registered model's limit. An explicit
 limit must be a positive integer no larger than that limit; `null` is invalid
 rather than an instruction to use the default. These bounds do not replace

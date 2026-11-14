@@ -314,6 +314,115 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
     expect(committed.rows[0]?.count).toBe(1);
   });
 
+  it('converges concurrent first registrations across every actual unique arbiter', async () => {
+    const indexes = await fixture.admin.query(
+      `SELECT indexdef FROM pg_indexes WHERE schemaname=$1 AND tablename='provider_connection_versions'`,
+      [schema],
+    );
+    expect(indexes.rows.map((row) => row.indexdef).join('\n')).toContain(
+      '(tenant_id, id, version, provider_fingerprint)',
+    );
+    expect(indexes.rows.map((row) => row.indexdef).join('\n')).toContain(
+      '(tenant_id, id, version)',
+    );
+    const connectionString = directPool.options.connectionString;
+    if (!connectionString) throw new Error('restricted connection string missing');
+    const concurrentDatabase = openTenantDatabase({
+      connectionString,
+      schema,
+      maxConnections: 4,
+    });
+    let arrived = 0;
+    let release: () => void = () => {};
+    let gate: Promise<void>;
+    const databaseFailures: { code: unknown; constraint: unknown }[] = [];
+    const concurrentStore = createModelRegistryStore({
+      close: () => concurrentDatabase.close(),
+      transaction: (tenant, use, signal) =>
+        concurrentDatabase.transaction(
+          tenant,
+          async (q) => {
+            if (++arrived === 4) release();
+            await gate;
+            try {
+              return await use(q);
+            } catch (error) {
+              if (error && typeof error === 'object' && 'code' in error) {
+                databaseFailures.push({
+                  code: error.code,
+                  constraint: 'constraint' in error ? error.constraint : undefined,
+                });
+              }
+              throw error;
+            }
+          },
+          signal,
+        ),
+    });
+    const failures: string[] = [];
+    try {
+      for (const providerId of ['mock', 'openai', 'anthropic'] as const) {
+        for (let iteration = 0; iteration < 40; iteration++) {
+          const value: RegistryConnectionInput = {
+            ...connection,
+            id: randomUUID(),
+            providerId,
+            endpointOrigin:
+              providerId === 'mock'
+                ? 'mock://local'
+                : providerId === 'openai'
+                  ? 'https://api.openai.com'
+                  : 'https://api.anthropic.com',
+          };
+          arrived = 0;
+          gate = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          const results = await Promise.allSettled(
+            Array.from({ length: 4 }, () => concurrentStore.registerConnection(tenantA, value)),
+          );
+          const expected = {
+            ...value,
+            providerFingerprint: registryProviderFingerprint(providerId),
+            enabled: false,
+            revoked: false,
+          };
+          for (const result of results) {
+            if (result.status === 'rejected') failures.push(String(result.reason));
+            else expect(result.value).toEqual(expected);
+          }
+          for (const table of ['provider_connection_versions', 'provider_connection_states']) {
+            const rows = await direct(
+              directPool,
+              tenantA,
+              `SELECT count(*)::int AS count FROM ${table} WHERE tenant_id=$1 AND id=$2 AND version=$3`,
+              [tenantA, value.id, value.version],
+            );
+            expect(rows.rows[0]?.count).toBe(1);
+          }
+          await expect(
+            store.registerConnection(tenantA, {
+              ...value,
+              vaultReference: 'vault://changed/reference',
+            }),
+          ).rejects.toMatchObject({ reason: 'conflict' });
+          await expect(
+            store.registerConnection(tenantA, {
+              ...value,
+              providerId: providerId === 'mock' ? 'openai' : 'mock',
+              endpointOrigin: providerId === 'mock' ? 'https://api.openai.com' : 'mock://local',
+            }),
+          ).rejects.toMatchObject({ reason: 'conflict' });
+          expect(await store.registerConnection(tenantA, value)).toEqual(expected);
+        }
+      }
+      expect(databaseFailures).toEqual([]);
+      expect(failures, '480 equal registrations across 120 fresh identities').toEqual([]);
+    } finally {
+      await concurrentDatabase.close();
+    }
+  }, 30_000);
+
   it('rejects conflicting immutable versions without overwriting prior values', async () => {
     await expect(
       store.registerConnection(tenantA, {

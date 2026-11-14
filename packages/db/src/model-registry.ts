@@ -421,10 +421,13 @@ export function createModelRegistryStore(database: TenantDatabase): ModelRegistr
       return transaction(
         tenantId,
         async (q) => {
+          // Both the primary key and its fingerprint identity extension can
+          // arbitrate equal speculative inserts. Read back and compare the full
+          // immutable payload after either conflict; never overwrite a version.
           await q.query(
             `INSERT INTO provider_connection_versions
           (tenant_id,id,version,provider_id,endpoint_origin,vault_reference) VALUES ($1,$2,$3,$4,$5,$6)
-          ON CONFLICT (tenant_id,id,version) DO NOTHING`,
+          ON CONFLICT DO NOTHING`,
             [
               tenantId,
               input.id,

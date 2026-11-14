@@ -506,23 +506,33 @@ export class RegistryRuntime {
     selection: RegistrySelection,
     input: RegistryInvocation<T>,
   ): ProviderRequest<T> {
+    if (!input || input.promptCompatibility !== selection.model.promptCompatibility)
+      throw new RegistryRuntimeError('invalid_request');
+    const suppliedMessages = input.messages;
     if (
-      !input ||
-      input.promptCompatibility !== selection.model.promptCompatibility ||
-      !Array.isArray(input.messages) ||
-      input.messages.length < 1 ||
-      input.messages.length > 128
+      !Array.isArray(suppliedMessages) ||
+      suppliedMessages.length < 1 ||
+      suppliedMessages.length > 128
     )
       throw new RegistryRuntimeError('invalid_request');
-    if (input.messages.some((message) => !message || typeof message !== 'object'))
-      throw new RegistryRuntimeError('invalid_request');
-    const messages = input.messages.map((message) =>
-      Object.freeze({ role: message.role, content: message.content }),
-    );
-    if (
-      messages.some((message) => typeof message.content !== 'string') ||
-      Buffer.byteLength(JSON.stringify(messages)) > 1_000_000
-    )
+    let contentBytes = 0;
+    const messages = suppliedMessages.map((message) => {
+      if (!message || typeof message !== 'object')
+        throw new RegistryRuntimeError('invalid_request');
+      const role = message.role;
+      const content = message.content;
+      if (
+        (role !== 'system' && role !== 'user' && role !== 'assistant') ||
+        typeof content !== 'string'
+      )
+        throw new RegistryRuntimeError('invalid_request');
+      // Bound both the scan and the eventual serialization allocation. UTF-8
+      // content alone is a lower bound; JSON escaping and fields are checked below.
+      if (content.length > 1_000_000 || (contentBytes += Buffer.byteLength(content)) > 1_000_000)
+        throw new RegistryRuntimeError('invalid_request');
+      return Object.freeze({ role, content });
+    });
+    if (Buffer.byteLength(JSON.stringify(messages)) > 1_000_000)
       throw new RegistryRuntimeError('invalid_request');
     const requestedMaxOutputTokens = input.maxOutputTokens;
     const maxOutputTokens =

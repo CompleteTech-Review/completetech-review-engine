@@ -456,6 +456,104 @@ describe('registry-backed invocation admission', () => {
     },
   );
 
+  it.each([
+    ['ASCII', ['x'.repeat(1_000_001)]],
+    ['UTF-8', ['é'.repeat(500_001)]],
+    ['aggregate', ['x'.repeat(500_000), 'y'.repeat(500_001)]],
+  ])(
+    'rejects oversized %s messages before allocating their JSON representation',
+    async (_name, contents) => {
+      const h = harness();
+      const stringify = vi.spyOn(JSON, 'stringify');
+      await expect(
+        h.runtime.invoke(TENANT, REFERENCE, {
+          ...PLAIN,
+          messages: contents.map((content) => ({ role: 'user', content })),
+        }),
+      ).rejects.toMatchObject({ reason: 'invalid_request' });
+      expect(
+        stringify.mock.calls.some(
+          ([value]) =>
+            Array.isArray(value) &&
+            value.some(
+              (message: unknown) =>
+                message !== null &&
+                typeof message === 'object' &&
+                'content' in message &&
+                contents.includes(message.content as string),
+            ),
+        ),
+      ).toBe(false);
+      expect(h.resolveCredential).not.toHaveBeenCalled();
+      expect(h.createAdapter).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects a nonprimitive message role without invoking its JSON serializer', async () => {
+    const h = harness();
+    const serializeRole = vi.fn(() => 'user');
+    await expect(
+      h.runtime.invoke(TENANT, REFERENCE, {
+        ...PLAIN,
+        messages: [{ role: { toJSON: serializeRole } as unknown as 'user', content: 'synthetic' }],
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid_request' });
+    expect(serializeRole).not.toHaveBeenCalled();
+    expect(h.resolveCredential).not.toHaveBeenCalled();
+  });
+
+  it('snapshots the message array and primitive fields exactly once before serialization', async () => {
+    const h = harness();
+    const role = vi.fn(() => 'user' as const);
+    const content = vi.fn(() => 'Synthetic review request');
+    const messages = vi.fn(() => [
+      {
+        get role() {
+          return role();
+        },
+        get content() {
+          return content();
+        },
+      },
+    ]);
+    await expect(
+      h.runtime.invoke(TENANT, REFERENCE, {
+        promptCompatibility: 'plain-text/v1',
+        get messages() {
+          return messages();
+        },
+      }),
+    ).resolves.toMatchObject({ model: 'registered-review-model' });
+    expect(messages).toHaveBeenCalledTimes(1);
+    expect(role).toHaveBeenCalledTimes(1);
+    expect(content).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['"', '\\', '\u0001'])(
+    'retains the exact JSON byte cap for escaping expansion of %j',
+    async (character) => {
+      const h = harness();
+      await expect(
+        h.runtime.invoke(TENANT, REFERENCE, {
+          ...PLAIN,
+          messages: [{ role: 'user', content: character.repeat(500_001) }],
+        }),
+      ).rejects.toMatchObject({ reason: 'invalid_request' });
+      expect(h.resolveCredential).not.toHaveBeenCalled();
+    },
+  );
+
+  it('accepts an exact one-million-byte serialized message array', async () => {
+    const h = harness();
+    const overhead = Buffer.byteLength(JSON.stringify([{ role: 'user', content: '' }]));
+    await expect(
+      h.runtime.invoke(TENANT, REFERENCE, {
+        ...PLAIN,
+        messages: [{ role: 'user', content: 'x'.repeat(1_000_000 - overhead) }],
+      }),
+    ).resolves.toMatchObject({ model: 'registered-review-model' });
+  });
+
   it('rejects a structured request not approved in the persisted capability profile before resolution', async () => {
     const s = selection();
     const h = harness({
