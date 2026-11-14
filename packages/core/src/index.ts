@@ -295,3 +295,11 @@ export {
   type ProviderUsage,
   type StructuredOutputRequest,
 } from './provider.js';
+
+export {
+  RepositoryPolicySchema,
+  RepositoryPolicyThresholdsSchema,
+  REPOSITORY_POLICY_JSON_SCHEMA,
+  resolveRepositoryPolicy,
+  type RepositoryPolicy,
+} from './repository-policy.js';

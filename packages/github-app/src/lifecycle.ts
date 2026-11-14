@@ -12,13 +12,22 @@ export async function captureConfiguredInstallationLifecycle(
   signal?: AbortSignal,
 ): Promise<LifecycleObservation> {
   try {
-    if (!binding || !['review', 'planner'].includes(binding.app) ||
-      !configuration || typeof configuration !== 'object' ||
-      Object.keys(configuration).sort().join(',') !== 'clientId,privateKeyPath')
+    if (
+      !binding ||
+      !['review', 'planner'].includes(binding.app) ||
+      !configuration ||
+      typeof configuration !== 'object' ||
+      Object.keys(configuration).sort().join(',') !== 'clientId,privateKeyPath'
+    )
       throw new LifecycleCaptureError('configuration');
     const { clientId, privateKeyPath } = configuration;
-    if (typeof clientId !== 'string' || !/^[A-Za-z0-9_.]{1,128}$/.test(clientId) ||
-      typeof privateKeyPath !== 'string' || !privateKeyPath.startsWith('/') || privateKeyPath.length > 4096)
+    if (
+      typeof clientId !== 'string' ||
+      !/^[A-Za-z0-9_.]{1,128}$/.test(clientId) ||
+      typeof privateKeyPath !== 'string' ||
+      !privateKeyPath.startsWith('/') ||
+      privateKeyPath.length > 4096
+    )
       throw new LifecycleCaptureError('configuration');
     const prefix = binding.app === 'review' ? 'CTR_REVIEW_APP' : 'CTR_PLANNER_APP';
     return await captureInstallationLifecycle(

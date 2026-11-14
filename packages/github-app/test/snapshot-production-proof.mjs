@@ -5,18 +5,31 @@ import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import {
+  closeSync,
+  constants,
+  fstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   readdirSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+
+// Read file metadata and contents from one no-follow descriptor.
+function readArtifact(path) {
+  const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    return { bytes: readFileSync(file), info: fstatSync(file) };
+  } finally {
+    closeSync(file);
+  }
+}
 
 if (process.argv.length !== 3) throw new Error('Supply the built production package directory');
 const root = resolve(process.argv[2]);
@@ -143,8 +156,9 @@ process.on('exit', () => { if (!process.exitCode && step && step !== paths.lengt
       contentHash: summary.contentHash,
     });
     assert.deepEqual(readdirSync(output), [`${summary.contentHash}.json`]);
-    assert.equal(statSync(summary.path).mode & 0o777, 0o600);
-    const artifact = JSON.parse(readFileSync(summary.path, 'utf8'));
+    const published = readArtifact(summary.path);
+    assert.equal(published.info.mode & 0o777, 0o600);
+    const artifact = JSON.parse(published.bytes.toString('utf8'));
     const { contentHash, ...content } = artifact;
     assert.equal(contentHash, summary.contentHash);
     assert.equal(createHash('sha256').update(JSON.stringify(content)).digest('hex'), contentHash);

@@ -70,11 +70,15 @@ const timestamp = (value: unknown): string => {
       ? /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.exec(value)
       : null;
   if (
-    typeof value !== 'string' || !match ||
-    Number(match[2]) < 1 || Number(match[2]) > 12 ||
+    typeof value !== 'string' ||
+    !match ||
+    Number(match[2]) < 1 ||
+    Number(match[2]) > 12 ||
     Number(match[3]) < 1 ||
     Number(match[3]) > new Date(Date.UTC(Number(match[1]), Number(match[2]), 0)).getUTCDate() ||
-    Number(match[4]) > 23 || Number(match[5]) > 59 || Number(match[6]) > 59 ||
+    Number(match[4]) > 23 ||
+    Number(match[5]) > 59 ||
+    Number(match[6]) > 59 ||
     !Number.isFinite(Date.parse(value))
   )
     return fail('response');
@@ -88,8 +92,7 @@ function copyBinding(input: LifecycleBinding): LifecycleBinding {
       (value) => typeof value === 'string' && uuidPattern.test(value),
     ) ||
     ![binding.organizationGithubId, binding.githubInstallationId, binding.githubAppId].every(
-      (id) =>
-        typeof id === 'string' && idPattern.test(id) && Number.isSafeInteger(Number(id)),
+      (id) => typeof id === 'string' && idPattern.test(id) && Number.isSafeInteger(Number(id)),
     ) ||
     (binding.app !== 'review' && binding.app !== 'planner') ||
     typeof binding.revision !== 'string' ||
@@ -276,12 +279,23 @@ export async function captureInstallationLifecycle(
     const initial = installation(first);
     let repositories: readonly LifecycleRepository[] = Object.freeze([]);
     if (initial.suspendedAt === null) {
-      const token = object(await request(`${path}/access_tokens`, appJwt, { permissions: { metadata: 'read' } }));
-      if (typeof token.token !== 'string' || token.token.length < 1 || token.token.length > 4096 ||
-        [...token.token].some((character) => character.charCodeAt(0) < 33 || character.charCodeAt(0) > 126))
+      const token = object(
+        await request(`${path}/access_tokens`, appJwt, { permissions: { metadata: 'read' } }),
+      );
+      if (
+        typeof token.token !== 'string' ||
+        token.token.length < 1 ||
+        token.token.length > 4096 ||
+        [...token.token].some(
+          (character) => character.charCodeAt(0) < 33 || character.charCodeAt(0) > 126,
+        )
+      )
         return fail('response');
       const expires = timestamp(token.expires_at);
-      if (Date.parse(expires) <= Date.now() + maxTotalMs || Date.parse(expires) > Date.now() + 65 * 60000)
+      if (
+        Date.parse(expires) <= Date.now() + maxTotalMs ||
+        Date.parse(expires) > Date.now() + 65 * 60000
+      )
         return fail('response');
       const permissions = object(token.permissions);
       if (
@@ -296,7 +310,9 @@ export async function captureInstallationLifecycle(
         const names = new Set<string>();
         let total: number | undefined;
         for (let page = 1; page <= 2; page++) {
-          const value = object(await request(`/installation/repositories?per_page=100&page=${page}`, credential));
+          const value = object(
+            await request(`/installation/repositories?per_page=100&page=${page}`, credential),
+          );
           if (
             typeof value.total_count !== 'number' ||
             !Number.isInteger(value.total_count) ||
@@ -326,7 +342,9 @@ export async function captureInstallationLifecycle(
               typeof repo.default_branch !== 'string' ||
               Buffer.byteLength(repo.default_branch) < 1 ||
               Buffer.byteLength(repo.default_branch) > 255 ||
-              [...repo.default_branch].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127) ||
+              [...repo.default_branch].some(
+                (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+              ) ||
               typeof repo.archived !== 'boolean' ||
               seen.has(id) ||
               names.has((repo.full_name as string).toLowerCase())
@@ -334,17 +352,28 @@ export async function captureInstallationLifecycle(
               return fail('response');
             seen.add(id);
             names.add((repo.full_name as string).toLowerCase());
-            rows.push(Object.freeze({ id, ownerId, fullName: repo.full_name, defaultBranch: repo.default_branch, archived: repo.archived }));
+            rows.push(
+              Object.freeze({
+                id,
+                ownerId,
+                fullName: repo.full_name,
+                defaultBranch: repo.default_branch,
+                archived: repo.archived,
+              }),
+            );
           }
-          if (rows.length === total) return Object.freeze(rows.sort((a, b) => Number(a.id) - Number(b.id)));
+          if (rows.length === total)
+            return Object.freeze(rows.sort((a, b) => Number(a.id) - Number(b.id)));
         }
         return fail('response');
       }
       repositories = await enumerate();
-      if (JSON.stringify(repositories) !== JSON.stringify(await enumerate())) return fail('changed');
+      if (JSON.stringify(repositories) !== JSON.stringify(await enumerate()))
+        return fail('changed');
     }
     const last = await request(path, appJwt, undefined, true);
-    if (last === null || JSON.stringify(initial) !== JSON.stringify(installation(last))) return fail('changed');
+    if (last === null || JSON.stringify(initial) !== JSON.stringify(installation(last)))
+      return fail('changed');
     check();
     return Object.freeze({
       state: initial.suspendedAt === null ? 'active' : 'suspended',

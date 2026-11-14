@@ -34,11 +34,12 @@ async function main(): Promise<void> {
     });
     result = await reconcileInstallation(
       control,
-      (binding, signal) => captureConfiguredInstallationLifecycle(
-        binding,
-        { clientId: configuration.clientId, privateKeyPath: configuration.privateKeyPath },
-        signal,
-      ),
+      (binding, signal) =>
+        captureConfiguredInstallationLifecycle(
+          binding,
+          { clientId: configuration.clientId, privateKeyPath: configuration.privateKeyPath },
+          signal,
+        ),
       configuration,
       { deliveryId: args[3]! },
       lifetime.signal,

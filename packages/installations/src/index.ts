@@ -1,7 +1,4 @@
-export {
-  InstallationConfigurationError,
-  readInstallationConfiguration,
-} from './configuration.js';
+export { InstallationConfigurationError, readInstallationConfiguration } from './configuration.js';
 export type { InstallationConfiguration } from './configuration.js';
 export {
   InstallationReconciliationError,

@@ -39,17 +39,24 @@ describe('installation reconciliation caller', () => {
     const p = ports();
     let commit!: () => void;
     p.apply.mockImplementationOnce(async () => {
-      await new Promise<void>((resolve) => { commit = resolve; });
+      await new Promise<void>((resolve) => {
+        commit = resolve;
+      });
       return applied;
     });
     let finished = false;
     const pending = reconcileInstallation(p.control, p.acquire, { app: 'review' }, { deliveryId });
-    void pending.then(() => { finished = true; });
+    void pending.then(() => {
+      finished = true;
+    });
     await vi.waitFor(() => expect(p.apply).toHaveBeenCalledTimes(1));
     expect(finished).toBe(false);
     expect(p.acquire.mock.calls[0]?.[0]).toEqual(binding);
     expect(p.apply.mock.calls[0]?.[0]).toEqual({
-      deliveryId, expectedRevision: '3', expectedBinding: binding, observation,
+      deliveryId,
+      expectedRevision: '3',
+      expectedBinding: binding,
+      observation,
     });
     commit();
     expect(await pending).toEqual(applied);
@@ -57,8 +64,9 @@ describe('installation reconciliation caller', () => {
 
   it('does not acquire or apply through a different configured app', async () => {
     const p = ports();
-    await expect(reconcileInstallation(p.control, p.acquire, { app: 'planner' }, { deliveryId }))
-      .rejects.toMatchObject({ reason: 'configuration' });
+    await expect(
+      reconcileInstallation(p.control, p.acquire, { app: 'planner' }, { deliveryId }),
+    ).rejects.toMatchObject({ reason: 'configuration' });
     expect(p.acquire).not.toHaveBeenCalled();
     expect(p.apply).not.toHaveBeenCalled();
   });
@@ -67,8 +75,15 @@ describe('installation reconciliation caller', () => {
     const p = ports();
     const controller = new AbortController();
     controller.abort();
-    await expect(reconcileInstallation(p.control, p.acquire, { app: 'review' }, { deliveryId }, controller.signal))
-      .rejects.toMatchObject({ reason: 'cancelled' });
+    await expect(
+      reconcileInstallation(
+        p.control,
+        p.acquire,
+        { app: 'review' },
+        { deliveryId },
+        controller.signal,
+      ),
+    ).rejects.toMatchObject({ reason: 'cancelled' });
     expect(p.read).not.toHaveBeenCalled();
     expect(p.apply).not.toHaveBeenCalled();
   });
@@ -76,9 +91,20 @@ describe('installation reconciliation caller', () => {
   it('refuses late acquisition after cancellation even if that port ignores its signal', async () => {
     const p = ports();
     let finish!: (value: typeof observation) => void;
-    const acquire: InstallationAcquisition = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+    const acquire: InstallationAcquisition = vi.fn<InstallationAcquisition>(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
     const controller = new AbortController();
-    const pending = reconcileInstallation(p.control, acquire, { app: 'review' }, { deliveryId }, controller.signal);
+    const pending = reconcileInstallation(
+      p.control,
+      acquire,
+      { app: 'review' },
+      { deliveryId },
+      controller.signal,
+    );
     const rejected = expect(pending).rejects.toMatchObject({ reason: 'cancelled' });
     await vi.waitFor(() => expect(acquire).toHaveBeenCalledTimes(1));
     controller.abort();
@@ -92,7 +118,10 @@ describe('installation reconciliation caller', () => {
     vi.useFakeTimers();
     const p = ports();
     let finish!: (value: typeof observation) => void;
-    const acquire: InstallationAcquisition = () => new Promise((resolve) => { finish = resolve; });
+    const acquire: InstallationAcquisition = () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      });
     const pending = reconcileInstallation(p.control, acquire, { app: 'review' }, { deliveryId });
     const rejected = expect(pending).rejects.toMatchObject({ reason: 'timeout' });
     await vi.advanceTimersByTimeAsync(45_000);
@@ -107,10 +136,18 @@ describe('installation reconciliation caller', () => {
     const controller = new AbortController();
     let finish!: () => void;
     p.apply.mockImplementationOnce(async () => {
-      await new Promise<void>((resolve) => { finish = resolve; });
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
       return applied;
     });
-    const pending = reconcileInstallation(p.control, p.acquire, { app: 'review' }, { deliveryId }, controller.signal);
+    const pending = reconcileInstallation(
+      p.control,
+      p.acquire,
+      { app: 'review' },
+      { deliveryId },
+      controller.signal,
+    );
     const rejected = expect(pending).rejects.toMatchObject({ reason: 'cancelled' });
     await vi.waitFor(() => expect(p.apply).toHaveBeenCalledTimes(1));
     controller.abort();
@@ -130,8 +167,9 @@ describe('installation reconciliation caller', () => {
   it('preserves confirmed replay rather than presenting it as a new change', async () => {
     const p = ports();
     p.apply.mockResolvedValueOnce({ ...applied, status: 'replayed' });
-    await expect(reconcileInstallation(p.control, p.acquire, { app: 'review' }, { deliveryId }))
-      .resolves.toMatchObject({ status: 'replayed', revision: '4' });
+    await expect(
+      reconcileInstallation(p.control, p.acquire, { app: 'review' }, { deliveryId }),
+    ).resolves.toMatchObject({ status: 'replayed', revision: '4' });
   });
 
   it('pins delivery ID and configuration before asynchronous work', async () => {

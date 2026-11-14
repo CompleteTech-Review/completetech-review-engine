@@ -158,3 +158,10 @@ stale identities, token expiry, cancellation, malformed responses and artifact
 collisions. Unified diff validation requires complete supported hunks and file
 sections whose addition/deletion totals match the comparison metadata; malformed,
 truncated or binary diff representations fail the text-only profile.
+
+The loopback HTTP suite additionally runs native `fetch` against a disposable
+local server through the internal test transport seam. It verifies streamed body
+limits, redirect rejection, stale final metadata, error privacy and a complete
+scoped capture with token reuse. This proves local HTTP behavior with generated
+keys and synthetic responses; it does not contact GitHub or establish live App
+permissions, tenant authorization or production TLS behavior.

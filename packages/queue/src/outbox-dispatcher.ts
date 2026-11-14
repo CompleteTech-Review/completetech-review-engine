@@ -18,7 +18,7 @@ export interface OutboxStore {
   claim(
     options: { owner: string; limit: number; leaseMs: number; reference?: Reference },
     signal?: AbortSignal,
-  ): Promise<OutboxLease[]>;
+  ): Promise<OutboxLease[] & { unavailable?: boolean }>;
   /** False means this sender no longer holds the current lease. */
   confirm(lease: OutboxLease, signal?: AbortSignal): Promise<boolean>;
   defer(
@@ -152,7 +152,7 @@ export class OutboxDispatcher {
     const deadline = AbortSignal.timeout(this.options.deadlineMs);
     const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
     try {
-      let leases: OutboxLease[];
+      let leases: OutboxLease[] & { unavailable?: boolean };
       const claimStarted = performance.now();
       try {
         leases = await this.store.claim(
@@ -174,7 +174,13 @@ export class OutboxDispatcher {
         this.observe('claim', 'failed', claimStarted, 'store');
         return { ...result, recoverable: leases.length, unavailable: true };
       }
-      this.observe('claim', 'ok', claimStarted);
+      if (leases.unavailable) result.unavailable = true;
+      this.observe(
+        'claim',
+        leases.unavailable ? 'unavailable' : 'ok',
+        claimStarted,
+        ...(leases.unavailable ? ['store' as const] : []),
+      );
       let next = 0;
       const worker = async () => {
         while (next < leases.length) {

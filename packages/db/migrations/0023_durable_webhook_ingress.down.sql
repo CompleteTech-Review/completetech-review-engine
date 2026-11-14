@@ -12,11 +12,27 @@ DO $$ BEGIN
     OR EXISTS (SELECT 1 FROM repository_installation_bindings) OR EXISTS (SELECT 1 FROM installations WHERE app_namespace IS NOT NULL) THEN
     RAISE EXCEPTION 'durable ingress requires reviewed drain/export before downgrade';
   END IF;
+  IF EXISTS (SELECT 1 FROM webhook_deliveries GROUP BY delivery_id HAVING count(*) > 1) THEN
+    RAISE EXCEPTION 'downgrade requires globally unique delivery IDs across apps';
+  END IF;
+  IF EXISTS (SELECT 1 FROM delivery_reconciliations r WHERE (r.reconciliation_creation_status IS NOT NULL AND r.reconciliation_creation_status <> r.status)
+    OR (r.reconciliation_keyless AND r.idempotency_key <> 'db:reconciliation:' || r.tenant_id::text || ':' || r.delivery_id || ':' || r.reconciliation_creation_status)
+    OR NOT EXISTS (
+    SELECT 1 FROM delivery_reconciliations old WHERE old.tenant_id=r.tenant_id
+      AND old.app_slug=r.app_slug AND old.delivery_id=r.delivery_id AND old.status=r.status
+      AND old.idempotency_key='db:reconciliation:' || r.tenant_id::text || ':' || r.delivery_id || ':' || r.status
+  )) THEN
+    RAISE EXCEPTION 'downgrade requires reconciliation of keyless retry identities';
+  END IF;
 END $$;
 DROP TRIGGER preserve_webhook_acceptance ON webhook_deliveries;
 DROP FUNCTION preserve_webhook_acceptance();
 DROP TRIGGER preserve_webhook_outbox_identity ON webhook_outbox;
 DROP FUNCTION preserve_webhook_outbox_identity();
+DROP TRIGGER delivery_reconciliations_identity_immutable ON delivery_reconciliations;
+DROP FUNCTION preserve_reconciliation_identity();
+DROP INDEX delivery_reconciliations_keyless_identity_idx;
+ALTER TABLE delivery_reconciliations DROP COLUMN reconciliation_creation_status, DROP COLUMN reconciliation_keyless;
 DROP TRIGGER delivery_reconciliations_assign_key ON delivery_reconciliations;
 DROP FUNCTION assign_app_reconciliation_key();
 CREATE TRIGGER delivery_reconciliations_assign_key BEFORE INSERT ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION assign_idempotency_key();
@@ -37,6 +53,7 @@ ALTER TABLE delivery_reconciliations DROP CONSTRAINT delivery_reconciliations_ap
 ALTER TABLE webhook_deliveries DROP CONSTRAINT webhook_deliveries_tenant_app_delivery_key;
 ALTER TABLE webhook_deliveries DROP CONSTRAINT webhook_deliveries_app_delivery_key;
 DROP INDEX webhook_deliveries_app_guid_key;
+ALTER TABLE webhook_deliveries DROP COLUMN delivery_guid;
 ALTER TABLE webhook_deliveries ADD UNIQUE (delivery_id), ADD UNIQUE (tenant_id, delivery_id);
 ALTER TABLE delivery_reconciliations DROP COLUMN app_slug;
 ALTER TABLE delivery_reconciliations ADD FOREIGN KEY (tenant_id, delivery_id) REFERENCES webhook_deliveries(tenant_id, delivery_id) ON DELETE CASCADE;

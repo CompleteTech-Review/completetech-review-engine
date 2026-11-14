@@ -28,11 +28,16 @@ export async function createOwnedLocalQueue(endpoint) {
     maxAttempts: 1,
     useQueueUrlAsEndpoint: false,
   });
+  const queueName = `ctr-ingress-${randomUUID()}`;
   let queueUrl;
+  const ownedPath = () => {
+    if (typeof queueUrl !== 'string') return undefined;
+    const path = /^https?:\/\/[^/]+(\/[^?#]+)$/.exec(queueUrl)?.[1];
+    return path?.endsWith(`/${queueName}`) ? path : undefined;
+  };
   try {
-    queueUrl = (
-      await sdk.send(new CreateQueueCommand({ QueueName: `ctr-ingress-${randomUUID()}` }))
-    ).QueueUrl;
+    queueUrl = (await sdk.send(new CreateQueueCommand({ QueueName: queueName }))).QueueUrl;
+    if (!ownedPath()) throw new Error('Unrecognized owned queue URL');
     const local = new URL(queueUrl);
     local.host = url.host;
     queueUrl = local.toString();
@@ -97,7 +102,26 @@ export async function createOwnedLocalQueue(endpoint) {
       },
     };
   } catch (error) {
-    sdk.destroy();
+    let cleanupFailed = false;
+    try {
+      // The SDK is pinned to the owned endpoint, including when the returned
+      // queue URL is malformed for WHATWG parsing but SQS can still delete it.
+      const path = ownedPath();
+      if (path)
+        await sdk.send(new DeleteQueueCommand({ QueueUrl: `${url.origin}${path}` }), {
+          abortSignal: globalThis.AbortSignal.timeout(2000),
+        });
+    } catch {
+      cleanupFailed = true;
+    } finally {
+      sdk.destroy();
+    }
+    if (cleanupFailed)
+      throw new AggregateError(
+        [error, new Error('Owned queue cleanup unavailable')],
+        'Owned queue fixture setup failed',
+        { cause: error },
+      );
     throw error;
   }
 }
