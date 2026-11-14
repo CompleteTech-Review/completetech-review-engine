@@ -319,3 +319,8 @@ export {
   resolveRepositoryPolicy,
   type RepositoryPolicy,
 } from './repository-policy.js';
+
+export {
+  assessCustomInstructions,
+  MAX_CUSTOM_INSTRUCTION_CODE_UNITS,
+} from './custom-instructions.js';
