@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   DEFAULT_POLICY,
+  assessCustomInstructions,
+  MAX_CUSTOM_INSTRUCTION_CODE_UNITS,
   computeAgentDecision,
   FindingSchema,
   MandatoryToolSchema,
@@ -37,6 +39,7 @@ const ReviewInputSchema = z
     repository: z.string().min(1),
     pullRequestNumber: z.number().int().positive(),
     headSha: z.string().regex(HEAD_SHA),
+    customInstructions: z.string().max(MAX_CUSTOM_INSTRUCTION_CODE_UNITS).optional(),
     files: z.array(z.object({ path: z.string().min(1), content: z.string() })),
     policyLayers: z.array(PolicyLayerSchema).optional(),
     mandatoryTools: z.array(MandatoryToolSchema).optional(),
@@ -174,6 +177,29 @@ async function executeMockReview(
   telemetry: ReviewTelemetry,
   runId: string,
 ): Promise<MockReviewResult> {
+  let advisoryFindings;
+  try {
+    advisoryFindings =
+      parsed.customInstructions === undefined
+        ? []
+        : assessCustomInstructions({
+            text: parsed.customInstructions,
+            file: 'custom-instructions',
+            headSha: parsed.headSha,
+          });
+  } catch {
+    throw new Error('Custom instruction assessment failed');
+  }
+  const advisoryIds = new Set(advisoryFindings.map((finding) => finding.id));
+  if (
+    [
+      ...(parsed.consensusSignals ?? []),
+      ...(parsed.feedbackSignals ?? []),
+      ...(parsed.votes ?? []),
+    ].some((signal) => advisoryIds.has(signal.findingId))
+  ) {
+    throw new Error('Signals cannot target custom instruction advisories');
+  }
   const modelSpan = telemetry.startSpan('gen_ai.chat', {
     'ctr.run_id': runId,
     'ctr.tenant_id': parsed.tenantId,
@@ -232,7 +258,11 @@ async function executeMockReview(
   const policy = resolvePolicy(
     parsed.policyLayers ?? [{ scope: 'platform', version: 'builtin-1', values: DEFAULT_POLICY }],
   );
-  const findings = response.findings.map((finding) => FindingSchema.parse(finding));
+  const gatewayFindings = response.findings.map((finding) => FindingSchema.parse(finding));
+  if (gatewayFindings.some((finding) => advisoryIds.has(finding.id))) {
+    throw new Error('Gateway finding conflicts with custom instruction advisory');
+  }
+  const findings = [...gatewayFindings, ...advisoryFindings];
   const decision = computeAgentDecision({
     findings,
     mandatoryTools: parsed.mandatoryTools,
@@ -332,7 +362,20 @@ async function executeMockReview(
 
   return {
     runId,
-    fingerprintIdentity: response.fingerprintIdentity ?? null,
+    fingerprintIdentity:
+      advisoryFindings.length > 0 ? null : (response.fingerprintIdentity ?? null),
+    ...(parsed.customInstructions === undefined
+      ? {}
+      : {
+          instructionAssessment: {
+            sourceKind: 'mock_input' as const,
+            file: 'custom-instructions' as const,
+            headSha: parsed.headSha,
+            producer: 'custom-instruction-assessment' as const,
+            version: 'ctr-custom-instruction/v1' as const,
+            findingIds: advisoryFindings.map((finding) => finding.id),
+          },
+        }),
     tenantId: parsed.tenantId,
     repository: parsed.repository,
     pullRequestNumber: parsed.pullRequestNumber,
