@@ -25,3 +25,10 @@ markers or controls so their removal cannot synthesize href/reference-image synt
 Preserve evidence after entirely removed credential values and redact visible JWT
 suffixes whose installation anchor or partial prefix was inside a real removal.
 Keep href label continuation ranges separate from their trailing owner markers.
+
+Preserve generic/private-key value privacy when markup removes the header. Collect
+source-sensitive values without changing parser input, transport them through pinned
+parser mappings, and combine semantic owned-header and canonical matches before
+redaction. Keep whole internal-marker cleanup ordered before private-control removal,
+including decoded owned content. Bound pending recognition explicitly and omit an
+affected unit when that work cannot complete.

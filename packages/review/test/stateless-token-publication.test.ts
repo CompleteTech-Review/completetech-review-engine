@@ -45,6 +45,42 @@ class TokenFindingGateway extends MockModelGateway {
 }
 
 describe('stateless installation tokens on actual publication surfaces', () => {
+  it.each([
+    '\\href{gh&#xE000;CTRQK0&#xE001;s_Ab}{.PAYLOADsynthetic999.SIGNATUREsynthetic999 retained evidence} SENTINEL',
+    '![gh&#57344;CTRQK42&#57345;s_Ab](x).PAYLOADsynthetic999.SIGNATUREsynthetic999 retained evidence SENTINEL',
+    '<!--password=-->syntheticSecretTail9 retained evidence SENTINEL',
+    '<i title="password=">syntheticSecretTail9 "retained evidence SENTINEL"',
+    '<i title="pass&#119;ord=">syntheticSecretTail9 "retained evidence SENTINEL"',
+    '<i title="Bearer ">syntheticSecretTail9 retained evidence SENTINEL',
+    'before\n\n<!-- -----BEGIN RSA PRIVATE KEY----- -->\nSYNTHETIC_PRIVATE_KEY_BODY_99\n-----END RSA PRIVATE KEY-----\n\nretained evidence SENTINEL',
+  ])('preserves complete hidden credential headers on composed surfaces: %s', async (text) => {
+    const result = await runMockReview(
+      {
+        tenantId: 'tenant-token-regression',
+        repository: 'CompleteTech-Review/sandbox',
+        pullRequestNumber: 1088,
+        headSha,
+        files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+      },
+      new TokenFindingGateway(text, text),
+    );
+    const payload = renderDryRunPayload(result);
+    expect(payload.review.comments).toHaveLength(1);
+    expect(payload.check.output.text).toBe(payload.review.body);
+    for (const output of [
+      payload.review.body,
+      payload.check.output.text,
+      payload.review.comments[0]!.body,
+    ]) {
+      const value = output.replace(/\\/g, '');
+      expect(value).not.toContain('PAYLOAD');
+      expect(value).not.toContain('SIGNATURE');
+      expect(value).not.toContain('syntheticSecretTail9');
+      expect(value).not.toContain('SYNTHETIC_PRIVATE_KEY_BODY_99');
+      expect(value).toContain('retained evidence');
+      expect(value).toContain('SENTINEL');
+    }
+  });
   it.each(['ghs&#95;Ab', 'g&#104;s_Ab', 'ghs\\_Ab', 'gh&#x200b;s_Ab', 'g&#104;', 'g&#x200b;h'])(
     'keeps encoded href target anchors effective on composed surfaces: %s',
     async (target) => {

@@ -37,12 +37,12 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   while identifying syntax and keeps their visible content and original offsets. Matching spans are merged before any
   credential prefix is removed, so a partial match cannot hide a complete match in
   another view. True whitespace and block breaks remain boundaries.
-  Actual removals also carry private bounded recognition summaries and value
+  Actual removals also carry private bounded installation summaries and value
   occupancy. A URL/image/HTML/email removed as an entire credential value occupies
   that value's slot, preserving following whitespace-separated evidence; formatting
   gaps still permit split keys and partial values to match. Removed installation
   anchors, including partial `ghs_` prefix fragments, can recognize an immediately
-  adjacent visible suffix. These summaries contain at most a prefix fragment and
+  adjacent visible suffix. These installation summaries contain at most a prefix fragment and
   twenty body characters per candidate, never the raw removed node. Href targets
   seed the boundary before their retained label independently of the trailing
   removal marker, so unrelated label evidence stays outside redaction intervals.
@@ -126,6 +126,93 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   composer throws `ReviewBodyTooLargeError` instead of returning an over-limit payload;
   `assertReviewBodyWithinLimit` is the shared assertion the live publisher must call, and
   the bound counts code points so a non-BMP character counts once.
+
+## Generic source recognition and owned headers
+
+Installation recognition still finishes before any destructive generic redaction.
+Generic privacy uses three observations of the same immutable publication input:
+
+1. The existing complete staged generic grammar runs on a private raw shadow before
+   compaction. It records sensitive value intervals and protected replacement
+   footprints without changing parser input. A decoded recognition view may add
+   intervals; it preserves quote, backslash and bracket spellings so representation
+   decoding cannot discard an enclosing generic string boundary.
+2. Actual parser-owned payloads can retain pending generic headers. Image alt,
+   destination and title fields, HTML comment/attribute payloads, and href targets
+   remain separate fields. The same grammar tests continuation eligibility and
+   replays a bounded normalized field prefix on a private canonical shadow. This
+   retains quoted/composite value state without introducing a second regex grammar.
+   It does not assert a new arbitrary partial-prefix policy for every provider.
+3. Canonical generic matching observes complete values assembled through actual
+   formatting/removal gaps. Whole-value occupancy remains active in every private
+   replay, including when both a header and its first value were removed.
+
+All sensitive intervals are unioned before generic output changes. Quoted-key
+protection placeholders retain only private source-index footprints, so matching a
+protected key as another credential's value cannot lose the original value bytes.
+The generic output stages run once, carrying sensitivity through retained untrusted
+key/header text. Remaining sensitive bytes are then replaced. No private projection,
+probe byte, source coordinate, raw cause or pending prefix is returned or escaped.
+
+Raw causes retain their source header/value intervals. A raw cause can be superseded
+only when its entire header is inside an actual removed owner and the same header
+is recognized by the shared semantic grammar for that owner. This avoids treating
+an HTML attribute's closing quote as a credential value's opening quote and
+consuming following quoted prose. Independent raw causes remain protected. Global
+URL/email cleanup creates value occupancy and installation evidence, but does not
+promote a fresh semantic generic header from literal code. A complete URL payload
+with an empty nested assignment occupies its value before unrelated following prose.
+
+`publication-source.ts` adapts the pinned markdown-it 15.0.3 parser decisions:
+
+| Parser operation                     | Private mapping                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Paragraphs/setext headings           | Live `getLines` indentation/tab mapping and the parser's ASCII trim                                                             |
+| Fenced/indented code and HTML blocks | Actual `getLines` range; the extra indented-code newline is synthetic                                                           |
+| ATX headings                         | Confirmed heading slice and closing-hash boundaries                                                                             |
+| Tables                               | Confirmed row/cell boundaries, escaped-pipe normalization and cell trim                                                         |
+| Lists/block quotes                   | Nested rules use their live line arrays; generated list numbers have no source                                                  |
+| Inline text/pending fallback         | Actual rule cursor positions and pending-text append/trim operations                                                            |
+| Escapes/entities                     | Consumed source range; both units of a decoded character map to that range                                                      |
+| Inline code and breaks               | Actual delimiter slice, newline-to-space/edge-space normalization, consumed break range                                         |
+| Emphasis/strikethrough               | Actual delimiter tokens; strong pairs retain both source units; moved tokens keep identity                                      |
+| Adjacent text fragments              | The parser's join, with source arrays concatenated once per run                                                                 |
+| Links/images                         | Actual recursive label parsing and accepted destination/title helper ranges                                                     |
+| Reference definitions                | Confirmed non-rendered definitions retain block-boundary occupancy and their own parsed fields, including duplicate definitions |
+
+Adapters verify emitted content against their consumed ranges; they never search
+for repeated token text or assign a whole block's taint to each leaf. An unmapped
+publication unit becomes `[content omitted]`. For example, an autolink label whose
+percent/punycode normalization is not an identity mapping is omitted explicitly.
+Parser HTML is never rendered. Reference-definition boundaries cannot seed a new
+installation token across a real block break; generic private-key bodies can still
+span blocks under the existing grammar.
+
+## Recognition work and omission
+
+The existing raw-input, 4,096-unit parser, nesting and output bounds remain. Source
+maps, raw causes, protected footprints and private owned prefixes remain bounded by
+that input and the fixed number of generic stages. Ordinary fields are rejected
+from pending replay by the full shared grammar, without enumerating combinations
+of unrelated payload fields. 100 distinct benign images, comments or attributes do
+not require omission.
+
+Pending replay has a separate 262,144-unit work limit. Each owner/header protection
+entry charges one unit; each replay charges its normalized prefix length plus the
+canonical publication length, measured in UTF-16 units, before allocating the
+replay. Header eligibility uses the existing grammar with one-to-twenty-character
+alphanumeric probes (covering the current generic detection floors) and a private-key
+END probe. These probe scans are bounded passes over actual owned fields, not
+unbounded suffix copies. Real whitespace is retained; bounded header lookbehind
+compresses only whitespace immediately around a complete delimiter, not quoted-key
+contents. Source-range lookup and interval union are indexed/sorted.
+
+If pending recognition cannot finish within its work limit, the affected publication
+unit is replaced with `[content omitted]`; partial recognition results are never
+published. This can discard evidence in adversarially complex units with many
+independent pending headers. It is distinct from parser clipping and final display
+truncation. The output bound may shorten the omission marker. The work limit is a
+measured bound, not a claim that replay adds an unrestricted O(n log n) algorithm.
 
 ## Rules
 

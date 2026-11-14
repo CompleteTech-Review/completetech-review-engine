@@ -1063,3 +1063,78 @@ describe('original target evidence in syntax-owned hrefs', () => {
     expect(result).not.toContain('link removed');
   });
 });
+
+describe('complete canonical recognition inside actual removals', () => {
+  const tail = '.PAYLOADsynthetic999.SIGNATUREsynthetic999';
+  const nodes = [
+    ['href', (value: string) => `\\href{${value}}{}`],
+    ['image', (value: string) => `![${value}](x)`],
+    ['attribute', (value: string) => `<i title="${value}">`],
+    ['comment', (value: string) => `<!--${value}-->`],
+  ] as const;
+  it.each(nodes)('applies whole private-marker cleanup before controls in %s', (_name, node) => {
+    for (const digits of ['', '0', '42', '12345678901234567890']) {
+      for (const [open, close] of [
+        ['&#xE000;', '&#xE001;'],
+        ['&#57344;', '&#57345;'],
+        ['&#57344;', '&#xE001;'],
+      ]) {
+        for (const cf of ['', '&#x200b;', '&shy;']) {
+          const marker = open + 'CTRQK' + digits + close;
+          for (const [anchor, following] of [
+            ['gh' + marker + cf + 's_Ab', tail],
+            ['g' + marker + cf + 'h', 's_Ab' + tail],
+          ] as const) {
+            const result = sanitizePublishedText(node(anchor) + following + ' SENTINEL');
+            expect(result).not.toContain('PAYLOAD');
+            expect(result).not.toContain('SIGNATURE');
+            expect(result).toContain('SENTINEL');
+          }
+        }
+      }
+    }
+  });
+  it.each(nodes)(
+    'does not count private-marker interior bytes toward the body floor in %s',
+    (_name, node) => {
+      const marker = '&#xE000;CTRQK12345678901234567890&#xE001;';
+      expect(sanitizePublishedText(node('ghs_Ab' + marker) + 'short SENTINEL')).toContain(
+        'short SENTINEL',
+      );
+      expect(
+        sanitizePublishedText(node('ghs_' + 'Ab'.repeat(9) + marker) + '9Q SENTINEL'),
+      ).not.toContain('9Q');
+    },
+  );
+  it('does not let private-marker deletion create syntax ownership', () => {
+    for (const text of [
+      '&#92;href{gh&#xE000;CTRQK0&#xE001;s_Ab}{',
+      '\\hr&#xE000;CTRQK0&#xE001;ef{ghs_Ab}{',
+      '\\href&#123;gh&#xE000;CTRQK0&#xE001;s_Ab}{',
+    ]) {
+      const result = sanitizePublishedText(text + tail + ' retained evidence} SENTINEL');
+      expect(result).toContain('PAYLOAD');
+      expect(result).toContain('retained evidence');
+      expect(result).not.toContain('link removed');
+    }
+  });
+});
+
+describe('credential headers inside actual removals', () => {
+  it.each([
+    '<!--password=-->syntheticSecretTail9 SENTINEL',
+    '<i title="password=">syntheticSecretTail9 SENTINEL',
+    '<i title="password=">syntheticSecretTail9 "SENTINEL evidence"',
+    '![password=](x)syntheticSecretTail9 SENTINEL',
+    '\\href{password=}{}syntheticSecretTail9 SENTINEL',
+    '<!--Bearer -->syntheticSecretTail9 SENTINEL',
+    '<i title="Bearer ">syntheticSecretTail9 SENTINEL',
+    'before\n\n<!-- -----BEGIN RSA PRIVATE KEY----- -->\nSYNTHETIC_PRIVATE_KEY_BODY_99\n-----END RSA PRIVATE KEY-----\n\nSENTINEL',
+  ])('preserves credential privacy and unrelated evidence: %s', (input) => {
+    const result = sanitizePublishedText(input).replace(/\\/g, '');
+    expect(result).not.toContain('syntheticSecretTail9');
+    expect(result).not.toContain('SYNTHETIC_PRIVATE_KEY_BODY_99');
+    expect(result).not.toContain('END RSA PRIVATE KEY');
+    expect(result).toContain('SENTINEL');
+  });
+});

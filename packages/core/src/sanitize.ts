@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import { mappedPublicationParser, type PublicationSourceRange } from './publication-source.js';
 
 export const DEFAULT_PUBLISHED_TEXT_LIMIT = 4000;
 export const MAX_PUBLISHED_TEXT_LIMIT = 65535;
@@ -25,6 +26,19 @@ const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
 ];
+
+const GLOBAL_URL_PATTERNS = [
+  /(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi,
+  /www\.[^\s<>]*/gi,
+  /(?:mailto:|xmpp:|ftp:|data:|javascript:)[^\s<>()]+/gi,
+] as const;
+function wholePrivateURL(text: string): boolean {
+  return GLOBAL_URL_PATTERNS.some((pattern) =>
+    [...text.matchAll(pattern)].some(
+      (match) => match.index === 0 && match[0].length === text.length,
+    ),
+  );
+}
 
 const CREDENTIAL_KEY_SOURCE =
   'password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url';
@@ -175,52 +189,16 @@ function compositeValueSpans(text: string): readonly RedactionSpan[] {
     if (valueEnd <= valueStart) {
       continue;
     }
-    spans.push({ start: valueStart, end: valueEnd });
+    spans.push({ start: valueStart, end: valueEnd, headerStart: match.index });
     pattern.lastIndex = valueEnd;
   }
   return spans;
-}
-
-function redactCompositeValues(text: string): string {
-  let result = '';
-  let cursor = 0;
-  for (const span of compositeValueSpans(text)) {
-    result += text.slice(cursor, span.start) + REDACTED;
-    cursor = span.end;
-  }
-  return result + text.slice(cursor);
 }
 
 const QUOTED_KEY_PATTERNS: readonly RegExp[] = [
   /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
   /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
 ];
-
-interface QuotedKeyRedaction {
-  readonly text: string;
-  readonly restore: (value: string) => string;
-}
-
-function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
-  const saved: string[] = [];
-  const replacer = (_match: string, prefix: string, _key: string, delimiter: string): string => {
-    const index = saved.length;
-    saved.push(`${prefix}${delimiter} [REDACTED]`);
-    return `\uE000CTRQK${index}\uE001`;
-  };
-
-  let result = text;
-  for (const pattern of QUOTED_KEY_PATTERNS) result = result.replace(pattern, replacer);
-
-  return {
-    text: result,
-    restore: (value) =>
-      value.replace(
-        /\uE000CTRQK(\d+)\uE001/g,
-        (_match, index: string) => saved[Number(index)] ?? _match,
-      ),
-  };
-}
 
 function stripControlCharacters(text: string): string {
   let result = '';
@@ -295,13 +273,40 @@ function escapeHtml(text: string): string {
 interface RedactionSpan {
   readonly start: number;
   readonly end: number;
+  readonly headerStart?: number;
+}
+
+interface RawCause {
+  readonly header?: RedactionSpan | undefined;
+  readonly headerText: string;
+  readonly values: readonly RedactionSpan[];
+}
+interface RawContext {
+  readonly length: number;
+  readonly causes: readonly RawCause[];
+}
+const normalizedHeader = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ');
+
+interface GenericSeed {
+  readonly kind: 'generic';
+  readonly owner: object;
+  readonly at: number;
+  readonly prefix: string;
+}
+type RecognitionSeed = InstallationSeed | GenericSeed;
+function seedKey(seed: RecognitionSeed): string {
+  return seed.kind === 'installation' ? `i:${seed.prefix}:${seed.body}` : `g:${seed.prefix}`;
 }
 
 /** Canonical publication bytes and syntax the actual parser removes from visible text. */
 interface RemovedOwner extends RedactionSpan {
+  readonly sources: readonly PublicationSourceRange[];
+  readonly headers: ReadonlySet<string>;
+  readonly blockBoundary: boolean;
   readonly id: object;
 }
 interface InstallationSeed {
+  readonly kind: 'installation';
   readonly owner: object;
   readonly at: number;
   readonly prefix: string;
@@ -311,8 +316,14 @@ interface PublicationText {
   readonly text: string;
   readonly hidden: readonly boolean[];
   readonly literal: readonly boolean[];
+  readonly sensitive: readonly boolean[];
+  readonly origins: readonly number[] | undefined;
+  readonly protectedOrigins: Map<number, readonly number[]> | undefined;
+  readonly sourceStarts: readonly number[] | undefined;
+  readonly sourceEnds: readonly number[] | undefined;
+  readonly rawContext: RawContext | undefined;
   readonly removed: readonly RemovedOwner[];
-  readonly seeds: readonly InstallationSeed[];
+  readonly seeds: readonly RecognitionSeed[];
 }
 
 function publicationText(text: string, hidden = false, literal = false): PublicationText {
@@ -320,26 +331,64 @@ function publicationText(text: string, hidden = false, literal = false): Publica
     text,
     removed: [],
     seeds: [],
+    sensitive: Array<boolean>(text.length).fill(false),
+    origins: undefined,
+    protectedOrigins: undefined,
+    sourceStarts: undefined,
+    sourceEnds: undefined,
+    rawContext: undefined,
     hidden: Array<boolean>(text.length).fill(hidden),
     literal: Array<boolean>(text.length).fill(literal),
   };
 }
 
 /** Only actual owned content contributes recognition evidence; never publish it. */
-function removedPublication(marker: string, owned: string | PublicationText): PublicationText {
-  const value = publicationText(marker, true);
+function removedPublication(
+  marker: string,
+  owned: string | PublicationText,
+  payloads?: readonly string[],
+  explicitSources?: readonly PublicationSourceRange[],
+  explicitContext?: RawContext,
+  blockBoundary = false,
+): PublicationText {
+  const value = publicationText(marker, !blockBoundary);
   const owner = {};
-  const text = stripControlCharacters(typeof owned === 'string' ? owned : owned.text);
-  const seeds: InstallationSeed[] = [];
+  const text = typeof owned === 'string' ? owned : owned.text;
+  const seeds: RecognitionSeed[] = [];
+  const headers = new Set<string>();
+  const sources: PublicationSourceRange[] = [...(explicitSources ?? [])];
+  if (typeof owned !== 'string') {
+    if (owned.sourceStarts && owned.sourceEnds) {
+      let first = Infinity;
+      let last = -1;
+      for (let index = 0; index < owned.text.length; index++)
+        if (owned.sourceStarts[index]! >= 0) {
+          first = Math.min(first, owned.sourceStarts[index]!);
+          last = Math.max(last, owned.sourceEnds[index]!);
+        }
+      if (last >= 0) sources.push({ start: first, end: last });
+    }
+    for (const old of owned.removed) {
+      sources.push(...old.sources);
+      for (const header of old.headers) headers.add(header);
+    }
+  }
+  const mergedSources: { start: number; end: number }[] = [];
+  for (const source of sources.sort((left, right) => left.start - right.start)) {
+    const old = mergedSources.at(-1);
+    if (old && source.start <= old.end) old.end = Math.max(old.end, source.end);
+    else mergedSources.push({ ...source });
+  }
   // Keep only bounded recognition summaries, including partial prefix splits.
   // Representation decoding cannot create ownership: this content is already owned.
-  for (const omitRepresentation of [false, true]) {
+  for (const omitRepresentation of blockBoundary ? [] : [false, true]) {
     const decoded = installationView(publicationText(text), false, omitRepresentation).text;
     for (const match of decoded.matchAll(
       /ghs_[A-Za-z0-9._-]*|ghs(?![A-Za-z0-9_])|gh(?![A-Za-z0-9_])|g(?![A-Za-z0-9_])|hs(?![A-Za-z0-9_])|h(?![A-Za-z0-9_])|s(?![A-Za-z0-9_])|hs_[A-Za-z0-9._-]*|s_[A-Za-z0-9._-]*|_[A-Za-z0-9._-]*/gi,
     )) {
       const underscore = match[0].indexOf('_');
       seeds.push({
+        kind: 'installation',
         owner,
         at: marker.length,
         prefix: underscore < 0 ? match[0] : match[0].slice(0, underscore + 1),
@@ -347,14 +396,24 @@ function removedPublication(marker: string, owned: string | PublicationText): Pu
       });
     }
   }
-  if (typeof owned !== 'string') {
-    for (const seed of owned.seeds) seeds.push({ ...seed, owner, at: marker.length });
+  for (const payload of payloads ??
+    (marker.includes('html removed') ? htmlPayloads(text) : [text])) {
+    const prefix = installationView(publicationText(payload), false).text;
+    const pending = pendingGeneric(prefix, '', headers);
+    const completeHeader = new RegExp(`(?:${COMPOSITE_ASSIGNMENT_PATTERN.source})$`, 'i');
+    const occupied = wholePrivateURL(prefix) && completeHeader.test(prefix) ? prefix + 'A' : prefix;
+    const continuation = occupied + (blockBoundary ? '\n' : '');
+    if (pending && (!blockBoundary || pendingGeneric(continuation)))
+      seeds.push({ kind: 'generic', owner, at: marker.length, prefix: continuation });
   }
-  const unique = new Map<string, InstallationSeed>();
-  for (const seed of seeds) unique.set(`${seed.prefix}:${seed.body}`, seed);
+  const unique = new Map<string, RecognitionSeed>();
+  for (const seed of seeds) unique.set(seedKey(seed), seed);
   return {
     ...value,
-    removed: [{ id: owner, start: 0, end: marker.length }],
+    removed: [
+      { id: owner, start: 0, end: marker.length, sources: mergedSources, headers, blockBoundary },
+    ],
+    rawContext: explicitContext ?? (typeof owned === 'string' ? undefined : owned.rawContext),
     seeds: [...unique.values()],
   };
 }
@@ -391,7 +450,7 @@ function publicationSlice(
     if (value.seeds[middle]!.at < start) low = middle + 1;
     else high = middle;
   }
-  const seeds: InstallationSeed[] = [];
+  const seeds: RecognitionSeed[] = [];
   for (let index = low; index < value.seeds.length; index++) {
     const seed = value.seeds[index]!;
     if (seed.at > end || (seed.at === end && end !== value.text.length)) break;
@@ -399,6 +458,12 @@ function publicationSlice(
   }
   return {
     text: value.text.slice(start, end),
+    sensitive: value.sensitive.slice(start, end),
+    origins: value.origins?.slice(start, end),
+    protectedOrigins: value.protectedOrigins,
+    sourceStarts: value.sourceStarts?.slice(start, end),
+    sourceEnds: value.sourceEnds?.slice(start, end),
+    rawContext: value.rawContext,
     removed,
     seeds,
     hidden: value.hidden.slice(start, end),
@@ -409,7 +474,7 @@ function publicationSlice(
 function publicationJoin(values: readonly PublicationText[]): PublicationText {
   let offset = 0;
   const removed: RemovedOwner[] = [];
-  const seeds: InstallationSeed[] = [];
+  const seeds: RecognitionSeed[] = [];
   for (const value of values) {
     for (const owner of value.removed)
       removed.push({ ...owner, start: owner.start + offset, end: owner.end + offset });
@@ -420,6 +485,24 @@ function publicationJoin(values: readonly PublicationText[]): PublicationText {
     removed,
     seeds: seeds.sort((left, right) => left.at - right.at),
     text: values.map((value) => value.text).join(''),
+    sensitive: values.flatMap((value) => [...value.sensitive]),
+    sourceStarts: values.some((value) => value.sourceStarts)
+      ? values.flatMap((value) =>
+          value.sourceStarts ? [...value.sourceStarts] : Array<number>(value.text.length).fill(-1),
+        )
+      : undefined,
+    sourceEnds: values.some((value) => value.sourceEnds)
+      ? values.flatMap((value) =>
+          value.sourceEnds ? [...value.sourceEnds] : Array<number>(value.text.length).fill(-1),
+        )
+      : undefined,
+    rawContext: values.find((value) => value.rawContext)?.rawContext,
+    protectedOrigins: values.find((value) => value.protectedOrigins)?.protectedOrigins,
+    origins: values.some((value) => value.origins !== undefined)
+      ? values.flatMap((value) =>
+          value.origins ? [...value.origins] : Array<number>(value.text.length).fill(-1),
+        )
+      : undefined,
     hidden: values.flatMap((value) => [...value.hidden]),
     literal: values.flatMap((value) => [...value.literal]),
   };
@@ -481,7 +564,7 @@ function publicationEdits(
     seeds: seeds
       .sort((left, right) => left.at - right.at)
       .filter((seed) => {
-        const key = `${seed.at}:${seed.prefix}:${seed.body}`;
+        const key = `${seed.at}:${seedKey(seed)}`;
         const keys = seen.get(seed.owner) ?? new Set<string>();
         seen.set(seed.owner, keys);
         if (keys.has(key)) return false;
@@ -531,6 +614,7 @@ function installationView(
   input: PublicationText,
   omitHidden: boolean,
   omitRepresentation = false,
+  preserveGenericSyntax = false,
 ): {
   readonly text: string;
   readonly starts: readonly number[];
@@ -563,15 +647,30 @@ function installationView(
     /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]|&[a-z#][a-z0-9]{1,31};/gi,
   )) {
     for (; cursor < match.index; cursor++) append(cursor, cursor + 1, text[cursor]!);
-    append(
-      match.index,
-      match.index + match[0].length,
-      stripControlCharacters(markdown.utils.unescapeAll(match[0])),
-    );
+    const decoded = markdown.utils.unescapeAll(match[0]);
+    if (preserveGenericSyntax && /["'\\{}[\]]/.test(decoded)) {
+      for (let index = match.index; index < match.index + match[0].length; index++)
+        append(index, index + 1, text[index]!);
+    } else append(match.index, match.index + match[0].length, decoded);
     cursor = match.index + match[0].length;
   }
   for (; cursor < text.length; cursor++) append(cursor, cursor + 1, text[cursor]!);
-  return { text: chunks.join(''), starts, ends };
+  const decoded = chunks.join('');
+  const removals = privateTextRemovalSpans(decoded);
+  const cleaned: string[] = [];
+  const cleanStarts: number[] = [];
+  const cleanEnds: number[] = [];
+  let removal = 0;
+  for (let index = 0; index < decoded.length; index++) {
+    while (removals[removal] && removals[removal]!.end <= index) removal++;
+    if (removals[removal] && removals[removal]!.start <= index) continue;
+    // Preserve the existing representation policy for C0 controls (spaces),
+    // after whole internal markers and removable controls have been discarded.
+    cleaned.push(stripControlCharacters(decoded[index]!));
+    cleanStarts.push(starts[index]!);
+    cleanEnds.push(ends[index]!);
+  }
+  return { text: cleaned.join(''), starts: cleanStarts, ends: cleanEnds };
 }
 
 /**
@@ -580,9 +679,15 @@ function installationView(
  * input. This preserves word flanking and reference-label equality. If no safe
  * character remains, the normal parser bound applies rather than inventing one.
  */
-function compactInstallationRuns(input: string): {
+function compactInstallationRuns(
+  input: string,
+  sensitivity: readonly boolean[],
+  rawContext: RawContext,
+): {
   readonly text: string;
   readonly atoms: readonly string[];
+  readonly sensitive: readonly boolean[];
+  readonly publication: PublicationText;
 } {
   const view = installationView(publicationText(input), false);
   const reserved = (
@@ -614,11 +719,36 @@ function compactInstallationRuns(input: string): {
       edits.push({
         start: view.starts[start]!,
         end: view.ends[start + run[0].length - 1]!,
-        value: publicationText(atom),
+        value: {
+          ...publicationText(atom),
+          sourceStarts: [view.starts[start]!],
+          sourceEnds: [view.ends[start + run[0].length - 1]!],
+          rawContext,
+          sensitive: [
+            sensitivity
+              .slice(view.starts[start]!, view.ends[start + run[0].length - 1]!)
+              .some(Boolean),
+          ],
+        },
       });
     }
   }
-  return { text: publicationEdits(publicationText(input), edits).text, atoms: [...atoms.values()] };
+  const compacted = publicationEdits(
+    {
+      ...publicationText(input),
+      sensitive: sensitivity,
+      sourceStarts: Array.from({ length: input.length }, (_, index) => index),
+      sourceEnds: Array.from({ length: input.length }, (_, index) => index + 1),
+      rawContext,
+    },
+    edits,
+  );
+  return {
+    text: compacted.text,
+    sensitive: compacted.sensitive,
+    atoms: [...atoms.values()],
+    publication: compacted,
+  };
 }
 
 /** Match all immutable canonical views before replacing any credential prefix. */
@@ -642,7 +772,7 @@ function redactInstallationTokens(
     let previousBoundary = -1;
     const fragments = new Map<string, object>();
     for (const seed of input.seeds) {
-      if (!owners.has(seed.owner)) continue;
+      if (seed.kind !== 'installation' || !owners.has(seed.owner)) continue;
       let low = 0;
       let high = view.starts.length;
       while (low < high) {
@@ -718,15 +848,347 @@ function redactInstallationTokens(
     input,
     merged.map((span) => ({ ...span, value: publicationText(REDACTED) })),
   );
-  return { ...redacted, seeds: [] };
+  return { ...redacted, seeds: redacted.seeds.filter((seed) => seed.kind === 'generic') };
 }
 
-function redactCredentials(input: string): string {
+type SensitiveObserver = (input: PublicationText, start: number, end: number) => void;
+
+function assignmentValueOffset(match: RegExpExecArray): number {
+  return match[1]!.length + /^\s*[:=]\s*/.exec(match[0].slice(match[1]!.length))![0].length;
+}
+function quotedValueOffset(match: RegExpExecArray): number {
+  const prefix = match[1]!.length + match[3]!.length;
+  return prefix + /^\s*/.exec(match[0].slice(prefix))![0].length;
+}
+
+/** Shared raw/plain staged grammar, with source origins allocated only for observation. */
+function redactCredentials(
+  input: string,
+  observe?: (origin: number) => void,
+  observeCause?: (cause: RawCause) => void,
+): string {
   let text = input;
-  for (const [pattern, replacement] of PRE_PATTERNS) text = text.replace(pattern, replacement);
-  text = redactCompositeValues(text);
-  const quoted = redactQuotedKeyAssignments(text);
-  return quoted.restore(quoted.text.replace(ASSIGNMENT_PATTERN[0], ASSIGNMENT_PATTERN[1]));
+  const protectedOrigins = new Map<number, readonly number[]>();
+  let protection = -2;
+  const expanded = (origin: number): readonly number[] =>
+    origin >= 0 ? [origin] : (protectedOrigins.get(origin) ?? []);
+  let origins =
+    observe || observeCause ? Array.from({ length: input.length }, (_, index) => index) : undefined;
+  const edits = (
+    spans: readonly {
+      start: number;
+      end: number;
+      value: string;
+      sensitiveStart: number;
+      headerStart?: number;
+    }[],
+  ): void => {
+    if (!spans.length) return;
+    const chunks: string[] = [];
+    const mapped: number[] | undefined = origins ? [] : undefined;
+    let cursor = 0;
+    for (const span of spans) {
+      if (origins && observe)
+        for (let index = span.sensitiveStart; index < span.end; index++) {
+          for (const origin of expanded(origins[index]!)) observe(origin);
+        }
+      if (origins && observeCause) {
+        const mappedSpans = (first: number, last: number): RedactionSpan[] => {
+          const unique = new Set<number>();
+          for (let index = first; index < last; index++)
+            for (const origin of expanded(origins![index]!)) unique.add(origin);
+          const ranges: { start: number; end: number }[] = [];
+          for (const origin of [...unique].sort((left, right) => left - right)) {
+            const old = ranges.at(-1);
+            if (old && old.end === origin) old.end++;
+            else ranges.push({ start: origin, end: origin + 1 });
+          }
+          return ranges;
+        };
+        const values = mappedSpans(span.sensitiveStart, span.end);
+        const headerStart = span.headerStart ?? span.start;
+        const header = mappedSpans(headerStart, span.sensitiveStart);
+        if (values.length)
+          observeCause({
+            header: header.length
+              ? { start: header[0]!.start, end: header.at(-1)!.end }
+              : undefined,
+            headerText: normalizedHeader(text.slice(headerStart, span.sensitiveStart)),
+            values,
+          });
+      }
+      chunks.push(text.slice(cursor, span.start), span.value);
+      if (mapped && origins) {
+        for (let index = cursor; index < span.start; index++) mapped.push(origins[index]!);
+        const footprint = new Set<number>();
+        for (let index = span.start; index < span.end; index++)
+          for (const origin of expanded(origins[index]!)) footprint.add(origin);
+        const identity = footprint.size ? protection-- : -1;
+        if (footprint.size) protectedOrigins.set(identity, [...footprint]);
+        for (let index = 0; index < span.value.length; index++) mapped.push(identity);
+      }
+      cursor = span.end;
+    }
+    chunks.push(text.slice(cursor));
+    if (mapped && origins)
+      for (let index = cursor; index < text.length; index++) mapped.push(origins[index]!);
+    text = chunks.join('');
+    origins = mapped;
+  };
+  const replace = (
+    pattern: RegExp,
+    replacement: (match: RegExpExecArray) => string,
+    offset: (match: RegExpExecArray) => number = () => 0,
+  ): void => {
+    edits(
+      [...text.matchAll(pattern)].map((match) => ({
+        start: match.index,
+        end: match.index + match[0].length,
+        value: replacement(match),
+        sensitiveStart: match.index + offset(match),
+      })),
+    );
+  };
+  for (const [pattern, replacement] of PRE_PATTERNS)
+    replace(
+      pattern,
+      () => replacement,
+      (match) => (pattern.source.includes('Bearer') ? /^Bearer\s+/i.exec(match[0])![0].length : 0),
+    );
+  edits(
+    compositeValueSpans(text).map((span) => ({
+      ...span,
+      value: REDACTED,
+      sensitiveStart: span.start,
+    })),
+  );
+  const saved: string[] = [];
+  for (const pattern of QUOTED_KEY_PATTERNS)
+    replace(
+      pattern,
+      (match) => {
+        const index = saved.length;
+        saved.push(`${match[1]!}${match[3]!} ${REDACTED}`);
+        return `\uE000CTRQK${index}\uE001`;
+      },
+      quotedValueOffset,
+    );
+  replace(ASSIGNMENT_PATTERN[0], (match) => `${match[1]!}=${REDACTED}`, assignmentValueOffset);
+  return text.replace(
+    /\uE000CTRQK(\d+)\uE001/g,
+    (_match, index: string) => saved[Number(index)] ?? _match,
+  );
+}
+
+/** Add one decoded recognition view without changing raw parser bytes. */
+function rawGenericSensitivity(input: string): {
+  readonly sensitive: readonly boolean[];
+  readonly context: RawContext;
+} {
+  const causes: RawCause[] = [];
+  redactCredentials(input, undefined, (cause) => causes.push(cause));
+  const view = installationView(publicationText(input), false, false, true);
+  if (view.text !== input)
+    redactCredentials(view.text, undefined, (cause) => {
+      const mapped = (span: RedactionSpan): RedactionSpan => ({
+        start: view.starts[span.start]!,
+        end: view.ends[span.end - 1]!,
+      });
+      causes.push({
+        ...cause,
+        header: cause.header ? mapped(cause.header) : undefined,
+        values: cause.values.map(mapped),
+      });
+    });
+  const sensitive = Array<boolean>(input.length).fill(false);
+  for (const cause of causes)
+    for (const span of cause.values) sensitive.fill(true, span.start, span.end);
+  return { sensitive, context: { length: input.length, causes } };
+}
+
+/** These are payloads of an already parser-owned HTML node, never ownership guesses. */
+function htmlPayloads(text: string): readonly string[] {
+  if (text.startsWith('<!--')) return [text.slice(4, text.endsWith('-->') ? -3 : undefined)];
+  if (text.startsWith('<![CDATA[')) return [text.slice(9, text.endsWith(']]>') ? -3 : undefined)];
+  const tag = /^<\/?[A-Za-z][\w:-]*/.exec(text);
+  if (!tag) return [text];
+  const payloads: string[] = [];
+  let cursor = tag[0].length;
+  while (cursor < text.length) {
+    while (/\s/.test(text[cursor] ?? '') && cursor < text.length) cursor++;
+    if (text[cursor] === '>' || text[cursor] === '/') break;
+    const name = /^[A-Za-z_:][\w:.-]*/.exec(text.slice(cursor));
+    if (!name) break;
+    cursor += name[0].length;
+    while (/\s/.test(text[cursor] ?? '') && cursor < text.length) cursor++;
+    if (text[cursor] !== '=') continue;
+    cursor++;
+    while (/\s/.test(text[cursor] ?? '') && cursor < text.length) cursor++;
+    const quote = text[cursor];
+    const first = cursor + (quote === '"' || quote === "'" ? 1 : 0);
+    cursor = first;
+    if (quote === '"' || quote === "'")
+      while (cursor < text.length && text[cursor] !== quote) cursor++;
+    else while (cursor < text.length && !/[\s>]/.test(text[cursor]!)) cursor++;
+    const value = text.slice(first, cursor);
+    payloads.push(value);
+    if (pendingGeneric(`${name[0]}=`)) payloads.push(`${name[0]}=${value}`);
+    if (quote === '"' || quote === "'") cursor++;
+  }
+  return payloads;
+}
+
+/** Complete-grammar probes select only owners that can still affect a continuation. */
+function pendingGeneric(prefix: string, gap = '', headers?: Set<string>): boolean {
+  if (!prefix) return false;
+  let pending = false;
+  const probe = (candidate: string, start: number, end: number): void => {
+    const sensitive = Array<boolean>(candidate.length).fill(false);
+    redactCredentials(
+      candidate,
+      (origin) => {
+        sensitive[origin] = true;
+      },
+      headers
+        ? (cause) => {
+            if (cause.headerText) headers.add(cause.headerText);
+          }
+        : undefined,
+    );
+    if (sensitive.slice(start, end).some(Boolean)) pending = true;
+  };
+  for (let length = 1; length <= 20; length++) {
+    const candidate = prefix + gap + 'Q'.repeat(length);
+    probe(candidate, prefix.length + gap.length, candidate.length);
+    if (pending && !headers) return true;
+  }
+  const suffix = '\nQQ\n-----END PRIVATE KEY-----';
+  probe(prefix + gap + suffix, prefix.length + gap.length + 1, prefix.length + gap.length + 3);
+  return pending;
+}
+
+const MAX_PENDING_GENERIC_WORK = 262_144;
+function redactOwnedGeneric(input: PublicationText): PublicationText {
+  let sensitive = [...input.sensitive];
+  let work = 0;
+  if (input.rawContext && input.sourceStarts && input.sourceEnds) {
+    const protections = new Map<string, { start: number; end: number }[]>();
+    for (const owner of input.removed)
+      for (const header of owner.headers)
+        for (const source of owner.sources) {
+          if (++work > MAX_PENDING_GENERIC_WORK) return publicationText('[content omitted]', true);
+          const ranges = protections.get(header) ?? [];
+          ranges.push({ ...source });
+          protections.set(header, ranges);
+        }
+    for (const [header, ranges] of protections) {
+      const merged: { start: number; end: number }[] = [];
+      for (const range of ranges.sort((left, right) => left.start - right.start)) {
+        const old = merged.at(-1);
+        if (old && range.start <= old.end) old.end = Math.max(old.end, range.end);
+        else merged.push(range);
+      }
+      protections.set(header, merged);
+    }
+    const excluded = new Set<RawCause>();
+    for (const cause of input.rawContext.causes)
+      if (cause.header) {
+        const ranges = protections.get(cause.headerText) ?? [];
+        let low = 0;
+        let high = ranges.length;
+        while (low < high) {
+          const middle = (low + high) >>> 1;
+          if (ranges[middle]!.start <= cause.header.start) low = middle + 1;
+          else high = middle;
+        }
+        if (low && ranges[low - 1]!.end >= cause.header.end) excluded.add(cause);
+      }
+    if (excluded.size) {
+      const raw = Array<boolean>(input.rawContext.length).fill(false);
+      for (const cause of input.rawContext.causes)
+        if (!excluded.has(cause))
+          for (const span of cause.values) raw.fill(true, span.start, span.end);
+      sensitive = input.sourceStarts.map(
+        (start, index) => start >= 0 && raw.slice(start, input.sourceEnds![index]!).some(Boolean),
+      );
+    }
+  }
+  const view = credentialView(input, true);
+  const owners = new Map(input.removed.map((owner) => [owner.id, owner]));
+  const whitespace = new Uint32Array(view.text.length + 1);
+  for (let index = view.text.length - 1; index >= 0; index--)
+    whitespace[index] = /\s/.test(view.text[index]!) ? whitespace[index + 1]! + 1 : 0;
+  for (const seed of input.seeds) {
+    if (seed.kind !== 'generic') continue;
+    const owner = owners.get(seed.owner);
+    if (!owner) continue;
+    let low = 0;
+    let high = view.positions.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (view.positions[middle]! < seed.at) low = middle + 1;
+      else high = middle;
+    }
+    if (whitespace[low] && !pendingGeneric(seed.prefix, ' ')) continue;
+    const cost = seed.prefix.length + input.text.length;
+    if (work + cost > MAX_PENDING_GENERIC_WORK) return publicationText('[content omitted]', true);
+    work += cost;
+    const shadow = publicationJoin([
+      {
+        ...publicationSlice(input, 0, seed.at),
+        origins: Array.from({ length: seed.at }, (_, index) => (input.hidden[index] ? -1 : index)),
+      },
+      publicationText(seed.prefix),
+      {
+        ...publicationSlice(input, seed.at),
+        origins: Array.from({ length: input.text.length - seed.at }, (_, index) =>
+          input.hidden[index + seed.at] ? -1 : index + seed.at,
+        ),
+      },
+    ]);
+    const replay = {
+      ...shadow,
+      sourceStarts: undefined,
+      sourceEnds: undefined,
+      rawContext: undefined,
+      removed: shadow.removed.filter((candidate) => candidate.id !== seed.owner),
+      seeds: [],
+    };
+    redactPublicationCredentials(replay, (value, start, end) => {
+      sensitiveOrigins(value, start, end, (origin) => {
+        sensitive[origin] = true;
+      });
+    });
+  }
+  // Recognize canonical values against the same immutable input: raw masking
+  // must not remove a Bearer/token prefix before a longer joined value matches.
+  const canonical = {
+    ...input,
+    origins: Array.from({ length: input.text.length }, (_, index) => index),
+  };
+  redactPublicationCredentials(canonical, (value, start, end) => {
+    sensitiveOrigins(value, start, end, (origin) => {
+      sensitive[origin] = true;
+    });
+  });
+  return { ...input, sensitive, seeds: [] };
+}
+
+function redactSensitivePublication(input: PublicationText): PublicationText {
+  const spans: RedactionSpan[] = [];
+  for (let index = 0; index < input.text.length;) {
+    if (!input.sensitive[index]) {
+      index++;
+      continue;
+    }
+    const start = index++;
+    while (input.sensitive[index]) index++;
+    spans.push({ start, end: index });
+  }
+  return publicationEdits(
+    input,
+    spans.map((span) => ({ ...span, value: publicationText(REDACTED) })),
+  );
 }
 
 /** Direct canonical projection: only parser-owned hidden bytes are omitted. */
@@ -737,50 +1199,154 @@ function credentialView(
   readonly text: string;
   readonly positions: readonly number[];
   readonly ends: readonly number[];
+  readonly virtual: readonly boolean[];
 } {
   const characters: string[] = [];
   const positions: number[] = [];
   const ends: number[] = [];
+  const virtual: boolean[] = [];
   const owners = new Map(input.removed.map((owner) => [owner.start, owner]));
   const header = new RegExp(`(?:${COMPOSITE_ASSIGNMENT_PATTERN.source}|\\bBearer\\s+)$`, 'i');
-  let suffix = '';
+  let lastSignificant = -1;
+  let previousSignificant = -1;
+  const completeHeader = (): boolean => {
+    if (lastSignificant < 0) return false;
+    const delimiter = characters[lastSignificant]!;
+    let suffix: string;
+    if (delimiter === ':' || delimiter === '=') {
+      const keyEnd = previousSignificant + 1;
+      suffix =
+        characters.slice(Math.max(0, keyEnd - 2200), keyEnd).join('') +
+        (keyEnd < lastSignificant ? ' ' : '') +
+        delimiter;
+    } else
+      suffix = characters
+        .slice(Math.max(0, lastSignificant + 1 - 2200), lastSignificant + 1)
+        .join('');
+    if (lastSignificant + 1 < characters.length) suffix += ' ';
+    return header.test(suffix);
+  };
   let occupied = false;
   for (let index = 0; index < input.text.length; index++) {
     const owner = owners.get(index);
-    if (occupancy && owner && (occupied || header.test(suffix))) {
-      if (occupied) ends[ends.length - 1] = owner.end;
+    if (occupancy && owner && (occupied || completeHeader())) {
+      if (occupied) ends[ends.length - 1] = owner.blockBoundary ? owner.start : owner.end;
       else {
         characters.push('A');
+        virtual.push(true);
         positions.push(owner.start);
-        ends.push(owner.end);
-        suffix = (suffix + 'A').slice(-2200);
+        ends.push(owner.blockBoundary ? owner.start : owner.end);
+        previousSignificant = lastSignificant;
+        lastSignificant = characters.length - 1;
       }
       occupied = true;
     }
     if (input.hidden[index]) continue;
     occupied = false;
     characters.push(input.text[index]!);
+    virtual.push(false);
     positions.push(index);
     ends.push(index + 1);
-    suffix = (suffix + input.text[index]!).slice(-2200);
+    if (!/\s/.test(input.text[index]!)) {
+      previousSignificant = lastSignificant;
+      lastSignificant = characters.length - 1;
+    }
   }
-  return { text: characters.join(''), positions, ends };
+  return { text: characters.join(''), positions, ends, virtual };
+}
+
+function sensitiveOrigins(
+  input: PublicationText,
+  start: number,
+  end: number,
+  visit: (origin: number) => void,
+): void {
+  const expanded = new Set<number>();
+  for (let index = start; index < end; index++) {
+    const origin = input.origins?.[index] ?? -1;
+    if (origin >= 0) visit(origin);
+    else if (origin < -1 && !expanded.has(origin)) {
+      expanded.add(origin);
+      for (const item of input.protectedOrigins?.get(origin) ?? []) visit(item);
+    }
+  }
+}
+function protectedGenericReplacement(
+  input: PublicationText,
+  start: number,
+  end: number,
+  replacement: PublicationText,
+): PublicationText {
+  if (!input.origins) return replacement;
+  const footprint = new Set<number>();
+  sensitiveOrigins(input, start, end, (origin) => footprint.add(origin));
+  if (!footprint.size) return replacement;
+  const protections = input.protectedOrigins ?? new Map<number, readonly number[]>();
+  const identity = -2 - protections.size;
+  protections.set(identity, [...footprint]);
+  const origins = replacement.origins
+    ? replacement.origins.map((origin) => (origin === -1 ? identity : origin))
+    : Array<number>(replacement.text.length).fill(identity);
+  return { ...replacement, protectedOrigins: protections, origins };
 }
 
 function projectedCredentialReplace(
   input: PublicationText,
   pattern: RegExp,
-  replacement: (match: RegExpExecArray) => PublicationText,
+  replacement: (
+    match: RegExpExecArray,
+    retain: (prefix: string, offset: number, suffix: string) => PublicationText,
+  ) => PublicationText,
   occupancy = false,
+  observer?: SensitiveObserver,
+  sensitiveOffset: (match: RegExpExecArray) => number = () => 0,
 ): PublicationText {
   const view = credentialView(input, occupancy);
   return publicationEdits(
     input,
-    [...view.text.matchAll(pattern)].map((match) => ({
-      start: view.positions[match.index]!,
-      end: view.ends[match.index + match[0].length - 1]!,
-      value: replacement(match),
-    })),
+    [...view.text.matchAll(pattern)].map((match) => {
+      const sensitiveStart = match.index + sensitiveOffset(match);
+      if (sensitiveStart < match.index + match[0].length)
+        observer?.(
+          input,
+          view.positions[sensitiveStart]!,
+          view.ends[match.index + match[0].length - 1]!,
+        );
+      const retain = (prefix: string, offset: number, suffix: string): PublicationText => {
+        const indices = Array.from({ length: prefix.length }, (_, index) => index).filter(
+          (index) => !view.virtual[match.index + offset + index],
+        );
+        const positions = indices.map((index) => view.positions[match.index + offset + index]!);
+        const retained = indices.map((index) => prefix[index]!).join('');
+        return {
+          ...publicationText(retained + suffix),
+          sensitive: [
+            ...positions.map((position) => input.sensitive[position] ?? false),
+            ...Array<boolean>(suffix.length).fill(false),
+          ],
+          literal: [
+            ...positions.map((position) => input.literal[position] ?? false),
+            ...Array<boolean>(suffix.length).fill(false),
+          ],
+          origins: input.origins
+            ? [
+                ...positions.map((position) => input.origins![position] ?? -1),
+                ...Array<number>(suffix.length).fill(-1),
+              ]
+            : undefined,
+        };
+      };
+      return {
+        start: view.positions[match.index]!,
+        end: view.ends[match.index + match[0].length - 1]!,
+        value: protectedGenericReplacement(
+          input,
+          view.positions[match.index]!,
+          view.ends[match.index + match[0].length - 1]!,
+          replacement(match, retain),
+        ),
+      };
+    }),
   );
 }
 
@@ -789,24 +1355,42 @@ function projectedCredentialReplace(
  * A generated removal marker cannot introduce a false whitespace boundary inside
  * a credential. Literal code and real whitespace remain part of the direct view.
  */
-function redactPublicationCredentials(input: PublicationText): PublicationText {
-  let value = input;
+function redactPublicationCredentials(
+  input: PublicationText,
+  observer?: SensitiveObserver,
+): PublicationText {
+  let value = input.origins
+    ? { ...input, protectedOrigins: input.protectedOrigins ?? new Map<number, readonly number[]>() }
+    : input;
   for (const [pattern, replacement] of PRE_PATTERNS) {
     value = projectedCredentialReplace(
       value,
       pattern,
-      () => publicationText(replacement),
+      (match, retain) =>
+        pattern.source.includes('Bearer')
+          ? retain('Bearer', 0, ` ${REDACTED}`)
+          : publicationText(replacement),
       pattern.source.includes('Bearer'),
+      observer,
+      (match) => (pattern.source.includes('Bearer') ? /^Bearer\s+/i.exec(match[0])![0].length : 0),
     );
   }
   const composite = credentialView(value, true);
   value = publicationEdits(
     value,
-    compositeValueSpans(composite.text).map((span) => ({
-      start: composite.positions[span.start]!,
-      end: composite.ends[span.end - 1]!,
-      value: publicationText(REDACTED),
-    })),
+    compositeValueSpans(composite.text).map((span) => {
+      observer?.(value, composite.positions[span.start]!, composite.ends[span.end - 1]!);
+      return {
+        start: composite.positions[span.start]!,
+        end: composite.ends[span.end - 1]!,
+        value: protectedGenericReplacement(
+          value,
+          composite.positions[span.start]!,
+          composite.ends[span.end - 1]!,
+          publicationText(REDACTED),
+        ),
+      };
+    }),
   );
   // Protect quoted keys until scalar matching is complete, as in the plain-text
   // path. Otherwise a scalar match inside a quoted key can corrupt its boundary.
@@ -815,19 +1399,23 @@ function redactPublicationCredentials(input: PublicationText): PublicationText {
     value = projectedCredentialReplace(
       value,
       pattern,
-      (match) => {
+      (match, retain) => {
         const index = saved.length;
-        saved.push(publicationText(`${match[1]!}${match[3]!} ${REDACTED}`));
+        saved.push(retain(`${match[1]!}${match[3]!}`, 0, ` ${REDACTED}`));
         return publicationText(`\uE000CTRQK${index}\uE001`);
       },
       true,
+      observer,
+      quotedValueOffset,
     );
   }
   value = projectedCredentialReplace(
     value,
     ASSIGNMENT_PATTERN[0],
-    (match) => publicationText(`${match[1]!}=${REDACTED}`),
+    (match, retain) => retain(match[1]!, 0, `=${REDACTED}`),
     true,
+    observer,
+    assignmentValueOffset,
   );
   return publicationReplace(value, /\uE000CTRQK(\d+)\uE001/g, (match) => saved[Number(match[1])]!);
 }
@@ -837,22 +1425,24 @@ const markdown = new MarkdownIt({ html: true, linkify: false, typographer: false
 // Retain the parser's escape/entity provenance before its normal text coalescing.
 // Decoded punctuation must not acquire fresh image or reference ownership.
 markdown.core.ruler.disable('text_join');
+const publicationParser = mappedPublicationParser(markdown);
 
 // Used only for parser-confirmed HTML blocks, never for literal code contents.
-function removeBlockHtml(input: string): PublicationText {
+function removeBlockHtml(raw: PublicationText): PublicationText {
+  const input = raw.text;
   const output: PublicationText[] = [];
   let cursor = 0;
   while (cursor < input.length) {
     const start = input.indexOf('<', cursor);
     if (start < 0) {
-      output.push(publicationText(input.slice(cursor)));
+      output.push(publicationSlice(raw, cursor));
       return publicationJoin(output);
     }
-    output.push(publicationText(input.slice(cursor, start)));
+    output.push(publicationSlice(raw, cursor, start));
     if (input.startsWith('<!--', start)) {
       const end = input.indexOf('-->', start + 2);
       cursor = end < 0 ? input.length : end + 3;
-      output.push(removedPublication('[html removed]', input.slice(start, cursor)));
+      output.push(removedPublication('[html removed]', publicationSlice(raw, start, cursor)));
       continue;
     }
     const terminator = input.startsWith('<![CDATA[', start)
@@ -865,11 +1455,11 @@ function removeBlockHtml(input: string): PublicationText {
     if (terminator) {
       const end = input.indexOf(terminator, start + 2);
       cursor = end < 0 ? input.length : end + terminator.length;
-      output.push(removedPublication('[html removed]', input.slice(start, cursor)));
+      output.push(removedPublication('[html removed]', publicationSlice(raw, start, cursor)));
       continue;
     }
     if (!/^<\/?[A-Za-z]/.test(input.slice(start, start + 3))) {
-      output.push(publicationText('<'));
+      output.push(publicationSlice(raw, start, start + 1));
       cursor = start + 1;
       continue;
     }
@@ -890,11 +1480,11 @@ function removeBlockHtml(input: string): PublicationText {
     }
     if (end === input.length) {
       cursor = quotedDelimiter < 0 ? input.length : quotedDelimiter + 1;
-      output.push(removedPublication('[html removed]', input.slice(start, cursor)));
+      output.push(removedPublication('[html removed]', publicationSlice(raw, start, cursor)));
       continue;
     }
     cursor = end + 1;
-    output.push(removedPublication('[html removed]', input.slice(start, cursor)));
+    output.push(removedPublication('[html removed]', publicationSlice(raw, start, cursor)));
   }
   return publicationJoin(output);
 }
@@ -956,11 +1546,38 @@ function removeInlineUnfinished(
 
 // Plain text bypasses the parser, preserving long Unicode while bounding parser work.
 // Complex oversized markup is explicitly omitted rather than parsed without a bound.
-function removeMarkup(input: string): PublicationText {
-  if (!/[<[\]`*_!#~>\\&]/.test(input)) return publicationText(input);
+function removeMarkup(raw: PublicationText): PublicationText {
+  const input = raw.text;
+  const sensitivity = raw.sensitive;
+  if (!/[<[\]`*_!#~>\\&]/.test(input)) return raw;
   const oversized = input.length > 4096;
   const bounded = oversized ? sliceCodeUnits(input, 4096) : input;
-  const tokens = markdown.parse(bounded, {});
+  const parsed = publicationParser.parse(
+    bounded,
+    Array.from({ length: bounded.length }, (_, index) => ({
+      sensitive: sensitivity[index]!,
+      start: raw.sourceStarts?.[index] ?? -1,
+      end: raw.sourceEnds?.[index] ?? -1,
+    })),
+  );
+  const tokens = parsed.tokens;
+  const tokenText = (
+    token: (typeof tokens)[number],
+    hidden = false,
+    literal = false,
+    rendered = token.content,
+  ): PublicationText => {
+    const bits = parsed.sensitivity(token);
+    return bits?.length === rendered.length
+      ? {
+          ...publicationText(rendered, hidden, literal),
+          sensitive: bits.map((unit) => unit.sensitive),
+          sourceStarts: bits.map((unit) => unit.start),
+          sourceEnds: bits.map((unit) => unit.end),
+          rawContext: raw.rawContext,
+        }
+      : publicationText('[content omitted]', true);
+  };
   const output: PublicationText[] = [];
   // markdown-it silently drops blocks beyond maxNesting; signal that loss.
   if (
@@ -974,8 +1591,19 @@ function removeMarkup(input: string): PublicationText {
   const lists: Array<number | null> = [];
   const linkMarkers: PublicationText[] = [];
   for (const block of tokens) {
-    if (block.type === 'html_block') {
-      output.push(removeBlockHtml(block.content));
+    if (block.type === 'reference_definition') {
+      const reference = parsed.reference(block);
+      if (reference)
+        output.push(
+          removedPublication('\n', '', reference.payloads, reference.sources, raw.rawContext, true),
+        );
+    } else if (block.type === 'html_block') {
+      const bits = parsed.sensitivity(block);
+      output.push(
+        bits?.length === block.content.length
+          ? removeBlockHtml(tokenText(block))
+          : publicationText('[content omitted]', true),
+      );
     } else if (block.type === 'inline' && block.children) {
       for (let i = 0; i < block.children.length; i++) {
         const token = block.children[i]!;
@@ -983,6 +1611,9 @@ function removeMarkup(input: string): PublicationText {
           const removed = removedPublication(
             ' [link removed]',
             (token.attrGet('href') ?? '') + ' ' + (token.attrGet('title') ?? ''),
+            [String(token.attrGet('href') ?? ''), String(token.attrGet('title') ?? '')],
+            parsed.ownedSources(token),
+            raw.rawContext,
           );
           // Destination precedes retained label semantically; its marker follows it.
           output.push({
@@ -1000,7 +1631,10 @@ function removeMarkup(input: string): PublicationText {
           output.push(
             removedPublication(
               '[image removed]',
-              token.content + ' ' + token.attrs?.map((attribute) => attribute[1]).join(' '),
+              token.content + ' ' + token.attrs?.map((attribute) => String(attribute[1])).join(' '),
+              [token.content, ...(token.attrs?.map((attribute) => String(attribute[1])) ?? [])],
+              parsed.ownedSources(token),
+              raw.rawContext,
             ),
           );
         else if (token.type === 'html_inline') {
@@ -1008,16 +1642,32 @@ function removeMarkup(input: string): PublicationText {
             /^<(?:void|string|number|boolean|unknown|never|any)>$/.test(token.content) &&
             /\bPromise$/.test(output.at(-1)?.text ?? '')
           )
-            output.push(publicationText(token.content));
-          else output.push(removedPublication('[html removed]', token.content));
+            output.push(tokenText(token));
+          else output.push(removedPublication('[html removed]', tokenText(token)));
         } else if (token.type === 'text' || token.type === 'text_special') {
+          if (!token.content) continue;
+          if (parsed.sensitivity(token)?.length !== token.content.length) {
+            output.push(publicationText('[content omitted]', true));
+            continue;
+          }
           const proseParts: PublicationText[] = [];
           let proseLength = 0;
           let plain = '';
           const positions: number[] = [];
-          const appendText = (value: string, literal = false): void => {
+          const appendText = (
+            value: string,
+            literal = false,
+            sensitivity: readonly boolean[] = Array<boolean>(value.length).fill(false),
+            source?: PublicationText,
+          ): void => {
             for (let j = 0; j < value.length; j++) positions.push(proseLength + j);
-            proseParts.push(publicationText(value, false, literal));
+            proseParts.push({
+              ...publicationText(value, false, literal),
+              sensitive: sensitivity,
+              sourceStarts: source?.sourceStarts,
+              sourceEnds: source?.sourceEnds,
+              rawContext: source?.rawContext,
+            });
             proseLength += value.length;
             // Escapes/entities stay visible, but their decoded bytes cannot
             // become tag openers, attribute delimiters or quote boundaries.
@@ -1028,18 +1678,26 @@ function removeMarkup(input: string): PublicationText {
           appendText(
             token.content,
             token.type === 'text_special' && token.content !== token.markup,
+            tokenText(token).sensitive,
+            tokenText(token),
           );
           while (i + 1 < block.children.length) {
             const next = block.children[i + 1]!;
             if (next.type === 'text' || next.type === 'text_special') {
+              if (parsed.sensitivity(next)?.length !== next.content.length) break;
               appendText(
                 next.content,
                 next.type === 'text_special' && next.content !== next.markup,
+                tokenText(next).sensitive,
+                tokenText(next),
               );
-            } else if (next.type === 'softbreak' || next.type === 'hardbreak') appendText('\n');
-            else if (/^(?:em|strong|s)_(?:open|close)$/.test(next.type)) {
-              proseParts.push(publicationText(next.markup, true));
-              proseLength += next.markup.length;
+            } else if (next.type === 'softbreak' || next.type === 'hardbreak') {
+              const line = tokenText(next, false, false, '\n');
+              appendText(line.text, false, line.sensitive, line);
+            } else if (/^(?:em|strong|s)_(?:open|close)$/.test(next.type)) {
+              const formatting = tokenText(next, true, false, next.markup);
+              proseParts.push(formatting);
+              proseLength += formatting.text.length;
             } else break;
             i++;
           }
@@ -1070,15 +1728,14 @@ function removeMarkup(input: string): PublicationText {
               },
             ),
           );
-        } else if (token.type === 'code_inline')
-          output.push(publicationText(token.content, false, true));
+        } else if (token.type === 'code_inline') output.push(tokenText(token, false, true));
         else if (token.type === 'softbreak' || token.type === 'hardbreak')
-          output.push(publicationText('\n'));
-        else if (token.markup) output.push(publicationText(token.markup, true));
+          output.push(tokenText(token, false, false, '\n'));
+        else if (token.markup) output.push(tokenText(token, true, false, token.markup));
       }
       output.push(publicationText('\n'));
     } else if (block.type === 'fence' || block.type === 'code_block')
-      output.push(publicationText(block.content, false, true), publicationText('\n'));
+      output.push(tokenText(block, false, true), publicationText('\n'));
     else if (block.type === 'ordered_list_open') lists.push(Number(block.attrGet('start') ?? '1'));
     else if (block.type === 'bullet_list_open') lists.push(null);
     else if (block.type === 'ordered_list_close' || block.type === 'bullet_list_close') lists.pop();
@@ -1093,25 +1750,46 @@ function removeMarkup(input: string): PublicationText {
     }
   }
   const result = publicationJoin(output);
-  return result.text.endsWith('\n') ? publicationSlice(result, 0, result.text.length - 1) : result;
+  let end = result.text.length;
+  let owner = result.removed.length - 1;
+  while (
+    end &&
+    result.text[end - 1] === '\n' &&
+    result.removed[owner]?.blockBoundary &&
+    result.removed[owner]!.start === end - 1
+  ) {
+    end--;
+    owner--;
+  }
+  if (end && result.text[end - 1] === '\n') end--;
+  return end === result.text.length ? result : publicationSlice(result, 0, end);
+}
+
+/** Shared canonical order: remove complete private markers before controls. */
+function privateTextRemovalSpans(text: string): RedactionSpan[] {
+  const markers = [...text.matchAll(/\uE000CTRQK\d*\uE001/g)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+  const spans: RedactionSpan[] = [...markers];
+  let marker = 0;
+  let position = 0;
+  for (const character of text) {
+    while (markers[marker] && markers[marker]!.end <= position) marker++;
+    const inMarker = markers[marker] && markers[marker]!.start <= position;
+    if (!inMarker && !stripControlCharacters(character))
+      spans.push({ start: position, end: position + character.length });
+    position += character.length;
+  }
+  return spans.sort((left, right) => left.start - right.start);
 }
 
 /** Global private-marker/control policy; this does not infer syntax ownership. */
 function removePrivatePublicationText(input: PublicationText): PublicationText {
-  const value = publicationReplace(input, /\uE000CTRQK\d*\uE001/g, () => publicationText(''));
-  const controls: { start: number; end: number; value: PublicationText }[] = [];
-  let position = 0;
-  for (const character of value.text) {
-    if (!stripControlCharacters(character)) {
-      controls.push({
-        start: position,
-        end: position + character.length,
-        value: publicationText(''),
-      });
-    }
-    position += character.length;
-  }
-  return publicationEdits(value, controls);
+  return publicationEdits(
+    input,
+    privateTextRemovalSpans(input.text).map((span) => ({ ...span, value: publicationText('') })),
+  );
 }
 
 /** Apply the publication cleanup once, preserving the provenance of generated markers. */
@@ -1165,16 +1843,13 @@ function cleanPublication(input: PublicationText): PublicationText {
   value = removePrivatePublicationText(value);
   // URL/email removal is a global text privacy policy, including literal code;
   // unlike the syntax cleanups above, it does not assert a parsed link exists.
-  for (const pattern of [
-    /(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi,
-    /www\.[^\s<>]*/gi,
-    /(?:mailto:|xmpp:|ftp:|data:|javascript:)[^\s<>()]+/gi,
-  ]) {
+  for (const pattern of GLOBAL_URL_PATTERNS) {
     const source = value;
     value = publicationReplace(value, pattern, (match) =>
       removedPublication(
         '[link removed]',
         publicationSlice(source, match.index, match.index + match[0].length),
+        [],
       ),
     );
   }
@@ -1189,6 +1864,7 @@ function cleanPublication(input: PublicationText): PublicationText {
           ? removedPublication(
               '[link removed]',
               publicationSlice(emailInput, match.index, match.index + match[0].length),
+              [],
             )
           : publicationSlice(emailInput, match.index, match.index + match[0].length);
       },
@@ -1234,9 +1910,14 @@ export function sanitizePublishedText(
   } else {
     // Preserve the anchor and syntax until the actual publication parser decides
     // ownership. Generic/Bearer redaction must not destroy a partial anchor first.
-    const compacted = compactInstallationRuns(text);
+    const rawSensitivity = rawGenericSensitivity(text);
+    const compacted = compactInstallationRuns(
+      text,
+      rawSensitivity.sensitive,
+      rawSensitivity.context,
+    );
     omitted = compacted.text.length > 4096 && /[<[\]`*_!#~>\\&]/.test(compacted.text);
-    const publication = cleanPublication(removeMarkup(compacted.text));
+    const publication = cleanPublication(removeMarkup(compacted.publication));
     let redacted = redactInstallationTokens(
       publication,
       inputWasTruncated || omitted,
@@ -1250,7 +1931,9 @@ export function sanitizePublishedText(
         publicationText(REDACTED),
       );
     }
-    text = redactPublicationCredentials(redacted).text;
+    text = redactSensitivePublication(
+      redactPublicationCredentials(redactOwnedGeneric(redacted)),
+    ).text;
   }
   text = text.replace(
     /\b[0-9a-f]{7,40}\b/gi,
