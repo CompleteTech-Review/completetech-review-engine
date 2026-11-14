@@ -246,7 +246,7 @@ jobs:
         run: pnpm exec turbo run build --filter=@ctr/worker...
 
       - name: Exercise persisted mock worker execution with real tenant roles
-        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts
+        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts --maxWorkers=1
         env:
           CTR_FIXTURE_TESTS: '1'
 

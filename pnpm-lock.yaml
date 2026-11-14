@@ -127,6 +127,9 @@ importers:
       '@ctr/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ctr/github-app':
+        specifier: workspace:*
+        version: link:../../packages/github-app
       '@ctr/queue':
         specifier: workspace:*
         version: link:../../packages/queue

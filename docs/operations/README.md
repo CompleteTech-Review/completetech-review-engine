@@ -10,3 +10,5 @@
 | [webhook-queue.md](webhook-queue.md)                           | Webhook queue deployment boundaries, alerts and recovery                      |
 
 - [Persisted mock execution](persisted-mock-execution.md): explicit offline worker execution with immutable tenant-bound receipts.
+
+- [Snapshot admission](snapshot-admission.md): GitHub capture and immutable tenant snapshots.

@@ -1,3 +1,8 @@
+import {
+  createAdmissionCaptureClientInternal,
+  type AdmissionBinding,
+  type AdmissionCaptureClient,
+} from './admission-capture.js';
 import { createBaseConfigClientInternal } from './base-config.js';
 import { listInternal, type App, type Delivery } from './client.js';
 import { createSnapshotClientInternal } from './snapshot.js';
@@ -36,4 +41,14 @@ export type { BaseConfigClient, BaseConfigRequest, BaseConfigSource } from './ba
 /** Privileged caller supplies a trusted installation binding and pinned base identity. */
 export function createBaseConfigClient(binding: InstallationBinding) {
   return createBaseConfigClientInternal(binding, process.env, fetch);
+}
+
+export type {
+  AdmissionBinding,
+  AdmissionCapture,
+  AdmissionCaptureClient,
+  AdmissionPullRequest,
+} from './admission-capture.js';
+export function createAdmissionCaptureClient(binding: AdmissionBinding): AdmissionCaptureClient {
+  return createAdmissionCaptureClientInternal(binding, process.env, fetch);
 }

@@ -140,6 +140,16 @@ class ImageWorkspaceClosureTests(unittest.TestCase):
                     ("@ctr/worker", "@ctr/review"), missing_workspace_manifests(manifests)
                 )
 
+    def test_removing_github_app_manifest_detects_admission_dependency(self) -> None:
+        for app in ("api", "web", "worker"):
+            with self.subTest(app=app):
+                text = (ROOT / "apps" / app / "Dockerfile").read_text(encoding="utf-8")
+                manifests = self.image_manifests(text)
+                manifests.pop("@ctr/github-app", None)
+                self.assertIn(
+                    ("@ctr/worker", "@ctr/github-app"), missing_workspace_manifests(manifests)
+                )
+
     def test_new_copied_app_dependency_cannot_silently_escape_the_check(self) -> None:
         manifests = {"@ctr/app": {"dependencies": {"@ctr/new": "workspace:*"}}}
         self.assertEqual(missing_workspace_manifests(manifests), {("@ctr/app", "@ctr/new")})
