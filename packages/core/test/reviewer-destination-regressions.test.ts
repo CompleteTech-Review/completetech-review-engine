@@ -535,3 +535,31 @@ describe('overlong credential keys in projected and owned fields', () => {
       }
   });
 });
+
+describe('owned complete credential keys followed by an outside delimiter', () => {
+  it.each([
+    (field: string) => `<!-- ${field} -->`,
+    (field: string) => `<i a="${field}">`,
+    (field: string) => `![${field}](x)`,
+    (field: string) => `\\href{${field}}{}`,
+  ])('protects a credential value following an owned key', (owner) => {
+    for (const length of [0, 500, 501, 510])
+      for (const delimiter of ['=', ':'])
+        for (const gap of ['', ' ', '\t'])
+          for (const value of ['SYNTHETIC_VALUE_7931', '"SYNTHETIC_VALUE_7931"']) {
+            const key = 'A'.repeat(length) + 'password' + 'B'.repeat(length);
+            const result = sanitizePublishedText(
+              `${owner(key)}${gap}${delimiter}${value} KEEP_EVIDENCE_4826`,
+              { maxLength: 65535 },
+            );
+            expect(result).not.toContain('SYNTHETIC');
+            expect(result).toContain('KEEP');
+            expect(result).toContain('EVIDENCE');
+          }
+  });
+  it('does not redact following ordinary prose without a delimiter', () => {
+    const result = sanitizePublishedText('<!--password--> ordinary evidence SENTINEL');
+    expect(result).toContain('ordinary evidence');
+    expect(result).toContain('SENTINEL');
+  });
+});

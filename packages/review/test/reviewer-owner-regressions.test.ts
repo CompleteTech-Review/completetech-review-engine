@@ -442,3 +442,22 @@ describe('overlong projected and owned keys on actual publication', () => {
     }
   });
 });
+
+describe('owned keys with an outside delimiter on publication', () => {
+  it.each([
+    (field: string) => `<!-- ${field} -->`,
+    (field: string) => `<i a="${field}">`,
+    (field: string) => `![${field}](x)`,
+    (field: string) => `\\href{${field}}{}`,
+  ])('protects an actual inline finding', async (owner) => {
+    for (const length of [0, 500, 501, 510])
+      for (const spelling of ['password', 'pass&#119;ord'])
+        for (const value of ['SYNTHETIC_VALUE_7931', '"SYNTHETIC_VALUE_7931"']) {
+          const key = 'A'.repeat(length) + spelling + 'B'.repeat(length);
+          const result = await publish(`${owner(key)}=${value} KEEP_EVIDENCE_4826`);
+          expect(result).not.toContain('SYNTHETIC');
+          expect(result).toContain('KEEP');
+          expect(result).toContain('EVIDENCE');
+        }
+  });
+});

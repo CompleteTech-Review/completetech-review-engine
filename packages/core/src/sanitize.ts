@@ -310,10 +310,13 @@ interface GenericSeed {
   readonly owner: object;
   readonly at: number;
   readonly prefix: string;
+  readonly requiresDelimiter?: boolean;
 }
 type RecognitionSeed = InstallationSeed | GenericSeed;
 function seedKey(seed: RecognitionSeed): string {
-  return seed.kind === 'installation' ? `i:${seed.prefix}:${seed.body}` : `g:${seed.prefix}`;
+  return seed.kind === 'installation'
+    ? `i:${seed.prefix}:${seed.body}`
+    : `g:${seed.requiresDelimiter ? 'delimiter:' : ''}${seed.prefix}`;
 }
 
 /** Canonical publication bytes and syntax the actual parser removes from visible text. */
@@ -471,6 +474,23 @@ function removedPublication(
       if (pending && (!blockBoundary || pendingGeneric(continuation))) {
         for (const header of payloadHeaders) headers.add(header);
         seeds.push({ kind: 'generic', owner, at: marker.length, prefix: continuation });
+      }
+      // A complete credential-shaped key can end inside an actual owner while
+      // its assignment delimiter remains visible outside it. Only replay this
+      // state when that delimiter really follows the owner.
+      if (!pending && !blockBoundary) {
+        const lastWord = /[A-Za-z0-9_.-]+$/.exec(observed.trimEnd());
+        if (lastWord && CREDENTIAL_KEY_PRESENT.test(lastWord[0])) {
+          const withDelimiter = normalizeOverlongCredentialKeys(observed + '=');
+          if (pendingGeneric(withDelimiter))
+            seeds.push({
+              kind: 'generic',
+              owner,
+              at: marker.length,
+              prefix: withDelimiter.slice(0, -1),
+              requiresDelimiter: true,
+            });
+        }
       }
     }
   }
@@ -1392,7 +1412,10 @@ function redactOwnedGeneric(input: PublicationText, preserveSensitivity = false)
       if (view.positions[middle]! < seed.at) low = middle + 1;
       else high = middle;
     }
-    if (whitespace[low] && !pendingGeneric(seed.prefix, ' ')) continue;
+    if (seed.requiresDelimiter) {
+      const delimiter = view.text[low + whitespace[low]!];
+      if (delimiter !== ':' && delimiter !== '=') continue;
+    } else if (whitespace[low] && !pendingGeneric(seed.prefix, ' ')) continue;
     const cost = seed.prefix.length + input.text.length;
     if (work + cost > MAX_PENDING_GENERIC_WORK) return publicationText('[content omitted]', true);
     work += cost;

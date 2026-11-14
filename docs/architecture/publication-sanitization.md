@@ -146,7 +146,10 @@ Generic privacy uses three observations of the same immutable publication input:
    remain separate fields. The same grammar tests continuation eligibility and
    replays a bounded normalized field prefix on a private canonical shadow. This
    retains quoted/composite value state without introducing a second regex grammar.
-   It does not assert a new arbitrary partial-prefix policy for every provider.
+   A complete credential-shaped key at the end of an owned field also remains
+   eligible when an assignment delimiter follows outside the owner; without that
+   delimiter, following ordinary prose is not treated as its value. This does not
+   assert an arbitrary partial-prefix policy for every provider.
 3. Canonical generic matching observes complete values assembled through actual
    formatting/removal gaps. Whole-value occupancy preserves unambiguous removed
    values, including URLs and email addresses. A complete empty quoted HTML
