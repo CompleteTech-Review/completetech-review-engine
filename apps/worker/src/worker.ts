@@ -2,10 +2,12 @@ import { fileURLToPath } from 'node:url';
 import { NativeConnection, Worker } from '@temporalio/worker';
 import { loadEnvFile, parseConfig } from '@ctr/config';
 import * as activities from './activities.js';
+import { createMockCompletionActivity } from './mock-activity.js';
+import { openTenantDatabase } from '@ctr/db';
+import { createMockReviewExecutor, readMockWorkerConfiguration } from './mock-execution.js';
+import { reviewWorkerTaskQueue } from './task-routing.js';
 
 loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
-
-const TASK_QUEUE = 'completetech-review';
 
 const config = parseConfig();
 if (config.TEMPORAL_ADDRESS === undefined) {
@@ -13,26 +15,47 @@ if (config.TEMPORAL_ADDRESS === undefined) {
   process.exit(1);
 }
 
-const connection = await NativeConnection.connect({ address: config.TEMPORAL_ADDRESS });
-const worker = await Worker.create({
-  connection,
-  namespace: 'default',
-  taskQueue: TASK_QUEUE,
-  workflowsPath: fileURLToPath(new URL('./workflows.js', import.meta.url)),
-  activities,
-});
+const mockConfiguration = readMockWorkerConfiguration(process.env);
+const taskQueue = reviewWorkerTaskQueue(mockConfiguration, process.env['CTR_MOCK_TASK_QUEUE_KEY']);
+const tenantDatabase = mockConfiguration
+  ? openTenantDatabase({
+      connectionString: mockConfiguration.connectionString,
+      schema: mockConfiguration.schema,
+      transactionTimeoutMs: 30000,
+    })
+  : undefined;
+const mockExecutor =
+  mockConfiguration && tenantDatabase
+    ? createMockReviewExecutor(mockConfiguration, tenantDatabase)
+    : undefined;
 
-const shutdown = (signal: string): void => {
-  console.info({ signal }, 'shutting down worker');
-  worker.shutdown();
-};
-
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-
-console.info(`worker listening on task queue ${TASK_QUEUE}`);
+let connection: NativeConnection | undefined;
+let worker: Worker | undefined;
+const interrupt = (): void => worker?.shutdown();
 try {
+  connection = await NativeConnection.connect({ address: config.TEMPORAL_ADDRESS });
+  worker = await Worker.create({
+    connection,
+    namespace: 'default',
+    taskQueue,
+    workflowsPath: fileURLToPath(new URL('./workflows.js', import.meta.url)),
+    activities: mockExecutor
+      ? {
+          ...activities,
+          completeReview: createMockCompletionActivity(mockExecutor),
+        }
+      : activities,
+  });
+  process.once('SIGINT', interrupt);
+  process.once('SIGTERM', interrupt);
+  console.info(`worker listening on task queue ${taskQueue}`);
   await worker.run();
 } finally {
-  await connection.close();
+  process.removeListener('SIGINT', interrupt);
+  process.removeListener('SIGTERM', interrupt);
+  try {
+    await connection?.close();
+  } finally {
+    await tenantDatabase?.close();
+  }
 }

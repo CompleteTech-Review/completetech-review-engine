@@ -6,7 +6,13 @@ import { reviewWorkflow } from '../src/workflows.js';
 // Temporal service transport or persisted workflow histories.
 vi.mock('@temporalio/workflow', async () => {
   const activities = await import('../src/activities.js');
-  return { proxyActivities: () => activities };
+  return {
+    proxyActivities: (options: { taskQueue: string }) => {
+      if (options.taskQueue !== 'trusted-queue') throw new Error('wrong activity queue');
+      return activities;
+    },
+    workflowInfo: () => ({ taskQueue: 'trusted-queue' }),
+  };
 });
 
 describe('review workflow', () => {

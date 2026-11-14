@@ -951,7 +951,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       expect(
         (await runMigrations(fixture.worker, { directory: migrations, schema: upgradeSchema }))
           .applied,
-      ).toEqual(['0023', '0034']);
+      ).toEqual(['0023', '0024', '0034']);
       expect(
         (
           await fixture.admin.query(
