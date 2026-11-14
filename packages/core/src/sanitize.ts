@@ -44,6 +44,7 @@ function wholePrivateURL(text: string): boolean {
 
 const CREDENTIAL_KEY_SOURCE =
   'password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url';
+const CREDENTIAL_KEY_PRESENT = new RegExp(CREDENTIAL_KEY_SOURCE, 'i');
 
 /**
  * Match a credential key and its delimiter without consuming the value. Used to find
@@ -957,6 +958,9 @@ function redactCredentials(
       () => replacement,
       (match) => (pattern.source.includes('Bearer') ? /^Bearer\s+/i.exec(match[0])![0].length : 0),
     );
+  // Every remaining credential pattern requires one of these key spellings.
+  // Check after the preceding replacements, which can change the scanned text.
+  if (!CREDENTIAL_KEY_PRESENT.test(text)) return text;
   edits(
     compositeValueSpans(text).map((span) => ({
       ...span,

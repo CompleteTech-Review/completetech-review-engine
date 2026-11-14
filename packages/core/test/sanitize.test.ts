@@ -363,6 +363,33 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts standalone token shapes and every credential key spelling', () => {
+    const accessKey = `AKIA${'A'.repeat(16)}`;
+    expect(sanitizePublishedText(accessKey)).not.toContain(accessKey);
+    for (const key of [
+      'PASSWORD',
+      'passwd',
+      'secret',
+      'token',
+      'apiKey',
+      'api_key',
+      'api-key',
+      'accessKey',
+      'access_key',
+      'access-key',
+      'privateKey',
+      'private_key',
+      'private-key',
+      'databaseUrl',
+      'database_url',
+      'database-url',
+    ]) {
+      const output = sanitizePublishedText(`${key}=syntheticValue987`);
+      expect(output).not.toContain('syntheticValue987');
+      expect(output).toContain('REDACTED');
+    }
+  });
+
   it('collapses line breaks and truncates', () => {
     const result = sanitizePublishedText('line one\nline two', {
       singleLine: true,
