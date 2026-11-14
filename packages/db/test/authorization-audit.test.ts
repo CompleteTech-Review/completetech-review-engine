@@ -102,6 +102,39 @@ describe.skipIf(!enabled)('authorization adapter with checked real PostgreSQL ro
     ).toBe(1);
   });
 
+  it('converges concurrent equal retries across both audit unique constraints', async () => {
+    // Fresh pools exercise the speculative insertion race between PRIMARY KEY (id)
+    // and UNIQUE (id, tenant_id), rather than only retrying an already committed row.
+    for (let round = 0; round < 64; round++) {
+      const store = fixture.store();
+      const event = fixture.event();
+      try {
+        const writes = await Promise.allSettled(
+          Array.from({ length: 4 }, () => store.writeTenant(event)),
+        );
+        expect(
+          writes.map((write) => write.status),
+          `concurrent retry round ${round}`,
+        ).toEqual(['fulfilled', 'fulfilled', 'fulfilled', 'fulfilled']);
+        const rows = await fixture.admin.query(
+          `SELECT tenant_id, details FROM "${fixture.schema}".audit_events WHERE id=$1`,
+          [event.id],
+        );
+        expect(rows.rows).toEqual([
+          { tenant_id: fixture.tenantA, details: { outcome: 'allow', reason: 'permitted' } },
+        ]);
+        await expect(
+          store.writeTenant({ ...event, outcome: 'deny', reason: 'access_denied' }),
+        ).rejects.toThrow('Authorization audit unavailable');
+        await expect(store.writeTenant({ ...event, tenantId: fixture.tenantB })).rejects.toThrow(
+          'Authorization audit unavailable',
+        );
+      } finally {
+        await store.close();
+      }
+    }
+  });
+
   it('alternates verified tenants without leaking pooled context and discards retained facades', async () => {
     const database = openTenantDatabase({
       connectionString: fixture.options.tenantConnectionString,
