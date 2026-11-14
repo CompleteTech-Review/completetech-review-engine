@@ -445,3 +445,17 @@ it('preserves following evidence after a nonempty CDATA value', () => {
   expect(output).toContain('FOLLOWING');
   expect(output).toContain('SENTINEL');
 });
+
+it.each(['class=""', 'class="diagnostic"', 'id="detail"'])(
+  'protects visible pending credentials through presentation attributes %s',
+  (attribute) => {
+    for (const header of ['password=', 'Bearer ']) {
+      const output = sanitizePublishedText(
+        `before ${header}<span ${attribute}> SECRETTARGET</span> SENTINEL`,
+      );
+      expect(output).not.toContain('SECRETTARGET');
+      expect(output).toContain('before');
+      expect(output).toContain('SENTINEL');
+    }
+  },
+);

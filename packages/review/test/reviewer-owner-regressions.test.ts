@@ -381,3 +381,17 @@ describe('visible headers and recognition-empty CDATA on publication', () => {
     },
   );
 });
+
+it.each(['class=""', 'class="diagnostic"', 'id="detail"'])(
+  'protects visible pending credentials through presentation attributes %s',
+  async (attribute) => {
+    for (const header of ['password=', 'Bearer ']) {
+      const result = await publish(
+        `before ${header}<span ${attribute}> SECRETTARGET</span> SENTINEL`,
+      );
+      expect(result).not.toContain('SECRETTARGET');
+      expect(result).toContain('before');
+      expect(result).toContain('SENTINEL');
+    }
+  },
+);

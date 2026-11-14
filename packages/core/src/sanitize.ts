@@ -455,11 +455,18 @@ function removedPublication(
     }
   }
   const formattingGap = marker.includes('html removed') && isHtmlFormattingGap(text);
+  // A parser-owned container with only presentation attributes is also a
+  // formatting gap; substantive attributes can represent a removed value.
+  const presentationOnly =
+    /^<\/?[A-Za-z][\w:-]*(?:\s+(?:class|id|style)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>$/i.test(
+      text,
+    );
   const emptyFormattingGap =
     formattingGap &&
-    semanticPayloads.every(
-      (payload) => installationView(publicationText(payload), false).text.trim().length === 0,
-    );
+    (presentationOnly ||
+      semanticPayloads.every(
+        (payload) => installationView(publicationText(payload), false).text.trim().length === 0,
+      ));
   const unique = new Map<string, RecognitionSeed>();
   for (const seed of seeds) unique.set(seedKey(seed), seed);
   return {
