@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   openReviewExecutionStore,
@@ -415,6 +416,76 @@ describe.skipIf(!enabled)(
       );
       expect(operation).toHaveBeenCalledTimes(1);
       await expectUnstarted(run.runId);
+    });
+
+    it('prevents the nonsuperuser table owner from direct and cascading truncation', async () => {
+      const run = await fixture.seed();
+      await store.run({ ...run, configuration }, async (snapshot) => completed(snapshot));
+      const owner = fixture.postgres.worker;
+      const role = await owner.query(
+        `SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname=current_user`,
+      );
+      expect(role.rows[0]).toMatchObject({ rolsuper: false, rolbypassrls: false });
+      const ownership = await owner.query(
+        `SELECT pg_get_userbyid(relowner) AS owner FROM pg_class WHERE oid=$1::regclass`,
+        [fixture.table('review_execution_evidence')],
+      );
+      expect(ownership.rows[0].owner).toBe(role.rows[0].current_user);
+      // A disposable parent isolates the receipt's own CASCADE guard from other protected tables.
+      await owner.query(
+        `CREATE TABLE ${fixture.table('receipt_truncate_parent')} (id integer PRIMARY KEY)`,
+      );
+      await owner.query(
+        `ALTER TABLE ${fixture.table('review_execution_evidence')} ADD COLUMN test_parent integer REFERENCES ${fixture.table('receipt_truncate_parent')}(id)`,
+      );
+      for (const sql of [
+        `TRUNCATE ${fixture.table('review_execution_evidence')}`,
+        `TRUNCATE ${fixture.table('receipt_truncate_parent')} CASCADE`,
+      ]) {
+        await expect(owner.query(sql)).rejects.toMatchObject({
+          code: '23514',
+          message: 'review execution evidence is immutable',
+        });
+        const rows = await fixture.postgres.admin.query(
+          `SELECT count(*)::int AS count FROM ${fixture.table('review_execution_evidence')} WHERE review_run_id=$1`,
+          [run.runId],
+        );
+        expect(rows.rows[0].count).toBe(1);
+      }
+      const replay = await store.run({ ...run, configuration }, async () => {
+        throw new Error('unexpected execution');
+      });
+      expect(replay.replayed).toBe(true);
+      // The destructive inverse is for disposable databases; verify it drops both
+      // table and function, then roll back so this shared fixture retains evidence.
+      const client = await owner.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL search_path TO "${fixture.schema}", public`);
+        const down = readFileSync(
+          new URL('../migrations/0024_review_execution_evidence.down.sql', import.meta.url),
+          'utf8',
+        );
+        await client.query(down);
+        const result = await client.query(
+          `SELECT to_regclass($1) AS receipt, to_regprocedure($2) AS guard`,
+          [
+            `${fixture.schema}.review_execution_evidence`,
+            `${fixture.schema}.prevent_review_execution_evidence_mutation()`,
+          ],
+        );
+        expect(result.rows[0]).toEqual({ receipt: null, guard: null });
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+      expect(
+        (
+          await store.run({ ...run, configuration }, async () => {
+            throw new Error('unexpected execution');
+          })
+        ).replayed,
+      ).toBe(true);
     });
 
     it('keeps receipt updates/deletes immutable and tenant reads isolated', async () => {
