@@ -557,6 +557,14 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0034_installation_lifecycle.down.sql', import.meta.url),
       'utf8',
     );
+    const snapshotInverse = readFileSync(
+      new URL('../migrations/0028_immutable_commit_snapshots.down.sql', import.meta.url),
+      'utf8',
+    );
+    const executionInverse = readFileSync(
+      new URL('../migrations/0024_review_execution_evidence.down.sql', import.meta.url),
+      'utf8',
+    );
     const owner = String(fixture.worker.options.user).replaceAll('"', '""');
     const target = `inverse_${randomUUID().replaceAll('-', '')}`;
     const tenant = randomUUID();
@@ -682,9 +690,11 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       try {
         await client.query('BEGIN');
         await client.query(`SET LOCAL search_path TO "${target}", public`);
-        // Reverse later migrations first; 0034 refuses to discard retained data.
-        // On rejected 0023 downgrades, the transaction also restores 0034.
+        // Reverse the full later chain in order. Each inverse retains its guard.
+        // A rejected 0023 downgrade rolls every preceding inverse back atomically.
         await client.query(lifecycleInverse);
+        await client.query(snapshotInverse);
+        await client.query(executionInverse);
         if (scenario === 'roundtrip') {
           await client.query(inverse);
           await client.query('COMMIT');
@@ -711,6 +721,14 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         `${target}.installation_lifecycle_receipts`,
       ]);
       expect(lifecycleTable.rows[0]?.object === null).toBe(scenario === 'roundtrip');
+      const laterObjects = await fixture.admin.query(
+        `SELECT to_regclass($1) AS evidence,
+           EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=$2
+             AND table_name='commit_snapshots' AND column_name='capture_document') AS capture`,
+        [`${target}.review_execution_evidence`, target],
+      );
+      expect(laterObjects.rows[0]?.evidence === null).toBe(scenario === 'roundtrip');
+      expect(laterObjects.rows[0]?.capture).toBe(scenario !== 'roundtrip');
       const forced = (
         await fixture.admin.query(
           `SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND relname=ANY($2::text[]) ORDER BY relname`,
@@ -951,7 +969,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       expect(
         (await runMigrations(fixture.worker, { directory: migrations, schema: upgradeSchema }))
           .applied,
-      ).toEqual(['0023', '0024', '0034']);
+      ).toEqual(['0023', '0024', '0028', '0034']);
       expect(
         (
           await fixture.admin.query(
