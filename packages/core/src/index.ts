@@ -302,6 +302,15 @@ export {
   type ProviderUsage,
   type StructuredOutputRequest,
 } from './provider.js';
+export {
+  WORKFLOW_NODE_TYPES,
+  WorkflowNodeSchema,
+  WorkflowDocumentShapeSchema,
+  WorkflowDocumentSchema,
+  WorkflowDocumentJsonSchema,
+  type WorkflowNode,
+  type WorkflowDocument,
+} from './workflow-document.js';
 
 export {
   RepositoryPolicySchema,
