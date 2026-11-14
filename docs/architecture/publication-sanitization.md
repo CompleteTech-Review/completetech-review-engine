@@ -44,6 +44,14 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   that run keeps the ordinary parser bound. Trusted compaction evidence ensures a
   shortened credential cannot be published as ordinary prose; it does not turn an
   unrelated short `ghs_` mention into a credential.
+  Raw-prose `\href{target}{label}` cleanup retains the label and removes the first
+  argument. Its introducer and brace delimiters must have syntax provenance;
+  escaped/entity-decoded introducers or delimiters and literal code cannot own a
+  link and retain their noncredential arguments. Syntax ownership is resolved before
+  deleting parser-decoded private markers or invisible controls, so deletion cannot
+  synthesize a new href or reference-image introducer. URL and email removal is a
+  separate global text privacy policy: it also applies inside code and retained
+  literal arguments, without claiming that those bytes own link syntax.
   A conservative malformed-reference cleanup also removes explicit reference images
   with corresponding URL-like declarations containing extra prose. It applies only
   to parser-confirmed prose, never literal code or unresolved shortcut images.

@@ -17,3 +17,7 @@ while retaining literal code punctuation in token-like evidence.
 Preserve escaped and entity-decoded punctuation as literal evidence in malformed
 markup cleanup. Document and test conservative encoded credential recognition
 inside code and unmatched prose representation delimiters.
+
+Require syntax provenance for LaTeX-style href cleanup, retaining literal arguments
+while still redacting credentials. Resolve ownership before deleting decoded private
+markers or controls so their removal cannot synthesize href/reference-image syntax.

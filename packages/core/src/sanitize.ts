@@ -762,11 +762,19 @@ function removeMarkup(input: string): PublicationText {
             // become tag openers, attribute delimiters or quote boundaries.
             plain += literal ? '\uFFFD'.repeat(value.length) : value;
           };
-          appendText(token.content, token.type === 'text_special');
+          // markdown-it also emits unchanged non-escapes such as \\h as
+          // text_special. Only actual decoding grants literal provenance.
+          appendText(
+            token.content,
+            token.type === 'text_special' && token.content !== token.markup,
+          );
           while (i + 1 < block.children.length) {
             const next = block.children[i + 1]!;
             if (next.type === 'text' || next.type === 'text_special') {
-              appendText(next.content, next.type === 'text_special');
+              appendText(
+                next.content,
+                next.type === 'text_special' && next.content !== next.markup,
+              );
             } else if (next.type === 'softbreak' || next.type === 'hardbreak') appendText('\n');
             else if (/^(?:em|strong|s)_(?:open|close)$/.test(next.type)) {
               proseParts.push(publicationText(next.markup, true));
@@ -815,9 +823,9 @@ function removeMarkup(input: string): PublicationText {
   return result.text.endsWith('\n') ? publicationSlice(result, 0, result.text.length - 1) : result;
 }
 
-/** Apply the publication cleanup once, preserving the provenance of generated markers. */
-function cleanPublication(input: PublicationText): PublicationText {
-  let value = publicationReplace(input, /\uE000CTRQK\d*\uE001/g, () => publicationText(''));
+/** Global private-marker/control policy; this does not infer syntax ownership. */
+function removePrivatePublicationText(input: PublicationText): PublicationText {
+  const value = publicationReplace(input, /\uE000CTRQK\d*\uE001/g, () => publicationText(''));
   const controls: { start: number; end: number; value: PublicationText }[] = [];
   let position = 0;
   for (const character of value.text) {
@@ -830,7 +838,12 @@ function cleanPublication(input: PublicationText): PublicationText {
     }
     position += character.length;
   }
-  value = publicationEdits(value, controls);
+  return publicationEdits(value, controls);
+}
+
+/** Apply the publication cleanup once, preserving the provenance of generated markers. */
+function cleanPublication(input: PublicationText): PublicationText {
+  let value = input;
   // Preserve the established conservative malformed-link cleanup: a URL-like
   // reference declaration with extra prose is not a valid CommonMark definition,
   // but must not let a credential suffix escape an explicit reference image.
@@ -856,13 +869,18 @@ function cleanPublication(input: PublicationText): PublicationText {
     });
   }
   const hrefInput = value;
-  value = publicationReplace(value, /\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, (match) => {
+  value = publicationSyntaxReplace(value, /\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, (match) => {
     const start = match.index + match[0].length - match[1]!.length - 1;
     return publicationJoin([
       publicationSlice(hrefInput, start, start + match[1]!.length),
       publicationText(' [link removed]', true),
     ]);
   });
+  // Resolve ownership before deleting decoded private text: deletion must not
+  // join nonadjacent source into a fresh href or reference-image introducer.
+  value = removePrivatePublicationText(value);
+  // URL/email removal is a global text privacy policy, including literal code;
+  // unlike the syntax cleanups above, it does not assert a parsed link exists.
   for (const pattern of [
     /(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi,
     /www\.[^\s<>]*/gi,

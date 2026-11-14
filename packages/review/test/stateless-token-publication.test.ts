@@ -243,6 +243,47 @@ describe('stateless installation tokens on actual publication surfaces', () => {
     },
   );
 
+  it.each([
+    ['entity', '&#92;href{first argument evidence ' + titleToken + '}{important evidence}', true],
+    ['code', '`\\href{first argument evidence ' + titleToken + '}{important evidence}`', true],
+    [
+      'raw prose',
+      titleToken.replace('b'.repeat(20), '\\href{not-a-url}{' + 'b'.repeat(20) + '}'),
+      false,
+    ],
+  ] as const)(
+    'keeps href evidence and token privacy on actual surfaces (%s)',
+    async (_kind, text, literal) => {
+      const result = await runMockReview(
+        {
+          tenantId: 'tenant-token-regression',
+          repository: 'CompleteTech-Review/sandbox',
+          pullRequestNumber: 1088,
+          headSha,
+          files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+        },
+        new TokenFindingGateway(text, text),
+      );
+      const payload = renderDryRunPayload(result);
+      expect(payload.review.comments).toHaveLength(1);
+      for (const value of [
+        payload.review.body,
+        payload.check.output.text,
+        payload.review.comments[0]!.body,
+      ]) {
+        expect(value).toContain('REDACTED');
+        expect(value).not.toMatch(/ghs_|a{20}|b{20}|c{20}/);
+        if (literal) {
+          expect(value).toContain('first argument evidence');
+          expect(value).toContain('important evidence');
+        } else {
+          expect(value).not.toContain('not-a-url');
+          expect(value).not.toContain('href');
+        }
+      }
+    },
+  );
+
   it('retains literal code punctuation evidence in the actual finding body', async () => {
     const evidence = 'Code `g*hs_' + 'a'.repeat(20) + '` remains evidence';
     const result = await runMockReview(
