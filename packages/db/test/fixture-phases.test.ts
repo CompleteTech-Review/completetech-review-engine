@@ -1,7 +1,7 @@
 import { fork } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
@@ -107,3 +107,58 @@ it.each(['pool', 'watchdog'])(
   },
   15000,
 );
+
+it('continues watchdog cleanup when the supervisor stderr reader disappears', async () => {
+  const bin = await mkdtemp(join(tmpdir(), 'ctr-phase-watchdog-'));
+  const ready = join(bin, 'ready');
+  const finished = join(bin, 'finished');
+  await writeFile(join(bin, 'initdb'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  await writeFile(
+    join(bin, 'postgres'),
+    `#!/usr/bin/node
+const fs = require('node:fs');
+process.on('SIGINT', () => { fs.writeFileSync(process.env.FAKE_FINISHED, 'done'); process.exit(0); });
+fs.writeFileSync(process.env.FAKE_READY, 'ready');
+setInterval(() => {}, 1000);
+`,
+    { mode: 0o755 },
+  );
+  const script = fileURLToPath(
+    new URL('./support/disposable-postgres-watchdog.mjs', import.meta.url),
+  );
+  const watchdog = fork(script, [], {
+    stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+    env: { ...process.env, CTR_TEST_PG_BINDIR: bin, FAKE_READY: ready, FAKE_FINISHED: finished },
+  });
+  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) =>
+    watchdog.once('exit', (code, signal) => resolve({ code, signal })),
+  );
+  const startup = await Promise.race([
+    new Promise<{ host?: string; error?: string }>((resolve) => watchdog.once('message', resolve)),
+    delay(5000).then(() => {
+      throw new Error('test watchdog startup timed out');
+    }),
+  ]);
+  if (startup.error || !startup.host) throw new Error('test watchdog startup failed');
+  for (let i = 0; i < 500; i++) {
+    try {
+      await access(ready);
+      break;
+    } catch {
+      await delay(10);
+    }
+  }
+  await access(ready);
+  watchdog.stderr?.destroy();
+  watchdog.disconnect();
+  const result = await Promise.race([
+    exited,
+    delay(5000).then(() => {
+      throw new Error('test watchdog did not exit');
+    }),
+  ]);
+  expect(result).toEqual({ code: 0, signal: null });
+  await expect(access(finished)).resolves.toBeUndefined();
+  await expect(access(dirname(startup.host))).rejects.toMatchObject({ code: 'ENOENT' });
+  await rm(bin, { recursive: true, force: true });
+}, 15000);

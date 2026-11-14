@@ -9,6 +9,10 @@ import { promisify } from 'node:util';
 
 // This process directly owns the postmaster. It survives supervisor SIGKILL
 // and disposes the exact cluster when the supervisor's IPC channel closes.
+// The supervisor may die before cleanup. Lost phase telemetry must not interrupt it.
+process.stderr.on('error', (error) => {
+  if (error.code !== 'EPIPE') throw error;
+});
 const execute = promisify(execFile);
 const phasesEmitted = new Set();
 const phase = (label) => {
