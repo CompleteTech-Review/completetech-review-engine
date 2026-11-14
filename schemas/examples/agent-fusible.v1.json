@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "documentation-reviewer-example",
+  "name": "Documentation reviewer example",
+  "version": "1.0.0",
+  "scope": "Illustrative fused review and interview manifest; referenced definitions are examples only.",
+  "disciplines": ["documentation"],
+  "applicability": {
+    "paths": ["**/*.md"],
+    "languages": ["markdown"],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["markdownlint"],
+    "1": [],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "documentation-review-example",
+    "version": "1.0.0"
+  },
+  "interviewRubricRef": {
+    "key": "documentation-interview-example",
+    "version": "1.0.0"
+  },
+  "severityMap": {
+    "documentation/missing-context": "medium",
+    "documentation/broken-link": "low"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "balanced-example",
+    "version": "1.0.0"
+  },
+  "workflowRef": {
+    "key": "review-verify-example",
+    "version": "1.0.0"
+  },
+  "outputs": ["findings"]
+}
