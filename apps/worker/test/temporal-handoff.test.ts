@@ -9,7 +9,6 @@ import {
   TemporalHandoffError,
   type TemporalExecutionProof,
   type TemporalHandoffPort,
-  type TemporalHandoffScope,
 } from '../src/temporal-handoff.js';
 
 const NOW = Date.parse('2026-11-13T14:00:00.000Z');
@@ -176,7 +175,28 @@ describe('deterministic handoff through fake Temporal protocol ports', () => {
     await client.close();
   });
 
-  it.each([-1, 60_001])(
+  it('can retry an absent unaccepted start after the actual 120-second SQS visibility lease', async () => {
+    const { port, value } = fixture();
+    let clock = NOW;
+    const client = createTemporalHandoffClient(port, { now: () => clock });
+    port.describe
+      .mockReset()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(proof(value));
+    port.start.mockRejectedValueOnce(new Error('Synthetic unaccepted transport failure'));
+    await expect(client.ensureStarted(value)).rejects.toEqual(
+      new TemporalHandoffError('unavailable'),
+    );
+    clock += 120_000;
+    await expect(client.ensureStarted(value)).resolves.toEqual({ temporalRunId: RUN });
+    expect(port.start).toHaveBeenCalledTimes(2);
+    expect(port.start.mock.calls[1]![0].input).toEqual(port.start.mock.calls[0]![0].input);
+    await client.close();
+  });
+
+  it.each([-1, 600_001])(
     'refuses a not-found recreation outside the retry window: age %s',
     async (age) => {
       const { client, port } = fixture();
@@ -207,7 +227,7 @@ describe('deterministic handoff through fake Temporal protocol ports', () => {
     let now = NOW;
     const client = createTemporalHandoffClient(port, { now: () => now });
     port.retentionSeconds.mockImplementation(async () => {
-      now += 60_001;
+      now += 600_001;
       return 86_400;
     });
     await expect(client.ensureStarted(value)).rejects.toEqual(new TemporalHandoffError('expired'));

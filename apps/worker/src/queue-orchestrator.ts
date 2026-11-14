@@ -1,9 +1,5 @@
 import type { Reference } from '@ctr/queue';
-import type {
-  QueuedReviewDelivery,
-  WorkflowHandoff,
-  WorkflowHandoffStore,
-} from '@ctr/db';
+import type { QueuedReviewDelivery, WorkflowHandoff, WorkflowHandoffStore } from '@ctr/db';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -41,10 +37,7 @@ export interface QueueAdmissionPort {
 }
 
 export interface QueueTemporalPort {
-  ensureStarted(
-    handoff: WorkflowHandoff,
-    signal?: AbortSignal,
-  ): Promise<{ temporalRunId: string }>;
+  ensureStarted(handoff: WorkflowHandoff, signal?: AbortSignal): Promise<{ temporalRunId: string }>;
 }
 
 export interface QueueWorkflowTopology {
@@ -55,6 +48,7 @@ export interface QueueWorkflowTopology {
 
 export type QueueOrchestrationResult =
   | { readonly kind: 'idle' }
+  | { readonly kind: 'deferred'; readonly reason: 'ingress_confirmation_pending' }
   | { readonly kind: 'cancelled_before_start'; readonly runId: string; readonly workflowId: string }
   | {
       readonly kind: 'handed_off';
@@ -98,7 +92,7 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
     timeoutMs < 100 ||
     timeoutMs > 90_000 ||
     ![topology.namespace, topology.orchestratorQueue, topology.agentQueue].every(
-      (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value),
+      (value) => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value),
     ) ||
     topology.orchestratorQueue === topology.agentQueue
   )
@@ -125,7 +119,9 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
       typeof receipt !== 'string' ||
       !receipt.length ||
       receipt.length > 2048 ||
-      /[\u0000-\u001f\u007f]/u.test(receipt)
+      [...receipt].some(
+        (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+      )
     )
       return { kind: 'unavailable', reason: 'invalid_delivery' };
 
@@ -143,6 +139,14 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
       const resolved = await store.resolve(referenceId, active);
       check();
       if (resolved.kind !== 'ready') {
+        if (resolved.reason === 'not_queued') {
+          // SQS may expose an accepted send before ingress commits confirmation.
+          // Keep this authoritative pending reference retryable without exiting
+          // continuous consumption or treating it as completed/unsupported work.
+          await queue.changeVisibility(receipt, 5, active);
+          check();
+          return { kind: 'deferred', reason: 'ingress_confirmation_pending' };
+        }
         // Unsupported planner/tenant work is deliberately not called complete.
         // One bounded backoff is followed by an unavailable health result; the
         // supported polling launcher stops instead of starving a shared queue.

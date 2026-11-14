@@ -1,5 +1,5 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const LABEL = /^[A-Za-z0-9_-]{1,128}$/;
+const LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const SCHEMA = /^[a-z_][a-z0-9_]{0,62}$/;
 const LOOPBACK = new Set(['127.0.0.1', '[::1]']);
 

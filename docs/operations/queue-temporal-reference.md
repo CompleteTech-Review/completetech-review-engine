@@ -15,8 +15,9 @@ The first start attempt is committed before any Temporal start request.
 An accepted start response alone is insufficient. The adapter verifies the actual
 workflow type, task queue, memo and bounded input in the first Started history event,
 then commits its run ID before deleting the SQS receipt. A lost response remains
-uncertain and retryable through the same deterministic workflow ID. An expired
-unresolved start is unavailable; it must not silently create another execution.
+uncertain and retryable through the same deterministic workflow ID. The ten-minute first-attempt retry window covers the consumer's 120-second SQS
+visibility lease and bounded processing time, while verified namespace retention
+must be at least one day. An expired unresolved start is unavailable; it must not silently create another execution.
 Acknowledgement proves this durable handoff, not a successful review.
 
 ## Processes and credentials
@@ -36,7 +37,8 @@ The consumer uses these explicit trusted settings:
 - `CTR_QUEUE_TEMPORAL_ADDRESS` and `CTR_QUEUE_TEMPORAL_NAMESPACE` select a literal
   loopback service and a `ctr-reference-` namespace.
 - `CTR_QUEUE_ORCHESTRATOR_TASK_QUEUE` and `CTR_QUEUE_AGENT_TASK_QUEUE` select two
-  distinct queues. Their defaults are `ctr-reference-orchestrator-v1` and
+  distinct queues, each starting with an alphanumeric character and containing
+  only alphanumeric characters, dots, underscores or hyphens. Their defaults are `ctr-reference-orchestrator-v1` and
   `ctr-reference-agents-v1`.
 
 Snapshot capture additionally needs the supported GitHub App signing configuration
@@ -51,6 +53,11 @@ routing or GitHub App credential. It loads admitted source inside a checked tena
 activity and persists the immutable execution receipt before returning a terminal
 result. Workflow inputs, results and fixed errors contain references/status only;
 captured source and credentials must not enter Temporal history.
+
+A valid send can become visible before ingress commits its queued confirmation.
+That authoritative `not_queued` state receives a five-second visibility backoff
+and a `deferred` result; continuous consumption remains available. It is never
+acknowledged or interpreted as a completed review.
 
 Unknown tenants, planner messages, malformed deliveries and unsupported events are
 not acknowledged. The consumer applies one bounded visibility backoff, reports
@@ -83,3 +90,10 @@ main verification must all be recorded before this integration can merge.
 Migration 0030 retains canonical handoffs and per-reference receipts under forced
 tenant RLS. Its downgrade refuses retained work rather than deleting it. Rollback
 disables the consumer/worker while preserving durable handoff and execution data.
+
+The owned PostgreSQL snapshot fixture applies the complete migration chain using
+its migration administrator because migration 0028's cross-tenant foreign-key
+validation fails under the FORCE-RLS table owner without a tenant context. Runtime
+calls still use a distinct checked `NOBYPASSRLS` login. This fixture correction
+proves no owner-only or AWS deployment migration path; that validation remains a
+separate deployment follow-up.

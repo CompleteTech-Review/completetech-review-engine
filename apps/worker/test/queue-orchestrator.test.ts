@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { WorkflowHandoff, WorkflowHandoffStore } from '@ctr/db';
+import {
+  workflowHandoffDigest,
+  workflowHandoffInput,
+  type WorkflowHandoff,
+  type WorkflowHandoffStore,
+} from '@ctr/db';
+import { createTemporalHandoffClient, type TemporalHandoffPort } from '../src/temporal-handoff.js';
 import {
   createQueueOrchestrator,
   type QueueAdmissionPort,
@@ -16,7 +22,20 @@ const temporalRunId = '00000000-0000-4000-8000-000000000006';
 const otherId = '00000000-0000-4000-8000-000000000007';
 const headSha = 'a'.repeat(40);
 const contentHash = 'b'.repeat(64);
-const inputDigest = 'c'.repeat(64);
+const inputDigest = workflowHandoffDigest(
+  workflowHandoffInput({
+    tenantId,
+    runId,
+    snapshotId,
+    headSha,
+    contentHash,
+    repository: 'owner/repository',
+    pullNumber: 7,
+    namespace: 'ctr-reference',
+    orchestratorQueue: 'reference-orchestrator-v1',
+    agentQueue: 'reference-agents-v1',
+  }),
+);
 const workflowId = `ctr-queued-review-v1-${runId}`;
 const topology = {
   namespace: 'ctr-reference',
@@ -100,6 +119,9 @@ function fixture(hooks: Partial<Record<Phase, () => void>> = {}) {
     find: vi.fn<WorkflowHandoffStore['find']>(async () => {
       mark('find');
       return persisted;
+    }),
+    findForCancellation: vi.fn<WorkflowHandoffStore['findForCancellation']>(async () => {
+      throw new Error('Receipt processing must not enter the operator cancellation path');
     }),
     prepare: vi.fn<WorkflowHandoffStore['prepare']>(async () => {
       mark('prepare');
@@ -199,6 +221,49 @@ describe('durable queue-to-Temporal orchestration ordering', () => {
       undefined,
     );
     expect(result).not.toHaveProperty('decision');
+  });
+
+  it('retains a queue receipt after an unaccepted start and retries at the normal visibility interval', async () => {
+    const h = fixture();
+    let now = Date.parse('2026-11-13T12:00:00.000Z');
+    const port = {
+      namespace: topology.namespace,
+      retentionSeconds: vi.fn(async () => 86_400),
+      describe: vi
+        .fn<TemporalHandoffPort['describe']>()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce({
+          workflowId,
+          runId: temporalRunId,
+          type: 'queuedReviewWorkflowV1',
+          taskQueue: topology.orchestratorQueue,
+          inputDigest,
+          memo: { ctr_contract_version: 'queued-mock-v1', ctr_input_sha256: inputDigest },
+        }),
+      start: vi
+        .fn<TemporalHandoffPort['start']>()
+        .mockRejectedValueOnce(new Error('Owned unaccepted start'))
+        .mockResolvedValueOnce(temporalRunId),
+      close: vi.fn(async () => {}),
+    };
+    const temporal = createTemporalHandoffClient(port, { now: () => now });
+    try {
+      const consumer = createQueueOrchestrator({ ...h.options, temporal });
+      expect(await consumer.pollOnce()).toEqual({ kind: 'unavailable', reason: 'handoff_failed' });
+      expect(h.queue.delete).not.toHaveBeenCalled();
+      const leasedSeconds = h.queue.receive.mock.calls[0]![0].visibilitySeconds;
+      expect(leasedSeconds).toBe(120);
+      now += leasedSeconds * 1000;
+      expect(await consumer.pollOnce()).toMatchObject({ kind: 'handed_off', replayed: true });
+      expect(port.start).toHaveBeenCalledTimes(2);
+      expect(h.store.markAttempted.mock.calls[1]![0].attemptedAt).toBe('2026-11-13T12:00:00.000Z');
+      expect(h.queue.delete).toHaveBeenCalledOnce();
+      expect(h.calls.indexOf('confirmStarted')).toBeLessThan(h.calls.indexOf('delete'));
+    } finally {
+      await temporal.close();
+    }
   });
 
   it.each([
@@ -347,13 +412,28 @@ describe('durable queue-to-Temporal orchestration ordering', () => {
 });
 
 describe('server authority and immutable inputs', () => {
-  it.each([
-    'unsupported_app',
-    'unsupported_tenant',
-    'not_queued',
-    'missing',
-    'unsupported_event',
-  ] as const)(
+  it('defers a send-before-confirmation reference and resumes polling after confirmation', async () => {
+    const h = fixture();
+    h.store.resolve.mockResolvedValueOnce({ kind: 'unavailable', reason: 'not_queued' });
+    const consumer = createQueueOrchestrator(h.options);
+    expect(await consumer.pollOnce()).toEqual({
+      kind: 'deferred',
+      reason: 'ingress_confirmation_pending',
+    });
+    expect(h.queue.changeVisibility).toHaveBeenCalledWith(
+      'receipt-original',
+      5,
+      expect.any(AbortSignal),
+    );
+    expect(h.queue.delete).not.toHaveBeenCalled();
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    expect(await consumer.pollOnce()).toMatchObject({ kind: 'handed_off' });
+    expect(h.queue.delete).toHaveBeenCalledOnce();
+    expect(h.store.findForCancellation).not.toHaveBeenCalled();
+  });
+
+  it.each(['unsupported_app', 'unsupported_tenant', 'missing', 'unsupported_event'] as const)(
     'backs off %s once and reports unavailable without admission or deletion',
     async (reason) => {
       const h = fixture();

@@ -15,7 +15,9 @@ const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/;
 const CONTRACT = 'queued-mock-v1';
 const WORKFLOW = 'queuedReviewWorkflowV1';
 const RETENTION_SECONDS = 86_400;
-const START_WINDOW_MS = 60_000;
+// Covers the 120-second queue visibility lease and bounded first processing,
+// while remaining far below the independently verified one-day retention.
+const START_WINDOW_MS = 10 * 60_000;
 
 export const queuedWorkflowInput = workflowHandoffInput;
 export const queuedWorkflowDigest = workflowHandoffDigest;

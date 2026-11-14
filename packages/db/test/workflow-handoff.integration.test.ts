@@ -7,7 +7,7 @@ import {
   openWorkflowHandoffStore,
 } from '../src/workflow-handoff.js';
 import { openWorkflowConsumerRouting } from '../src/workflow-consumer-routing.js';
-import type { TenantDatabase } from '../src/tenant-database.js';
+import { openTenantDatabase, type TenantDatabase } from '../src/tenant-database.js';
 import { startWorkflowHandoffFixture } from './support/workflow-handoff-fixture.js';
 
 const topology = {
@@ -95,6 +95,196 @@ describe.skipIf(process.env['CTR_FIXTURE_TESTS'] !== '1')(
       );
       expect(rows.rows[0]?.['n']).toBe(1);
     });
+
+    it('converges concurrent first preparations across every canonical unique key', async () => {
+      const indexes = await fixture.postgres.admin.query<{ indexdef: string }>(
+        `SELECT indexdef FROM pg_indexes WHERE schemaname=$1 AND tablename='review_workflow_handoffs'`,
+        [fixture.schema],
+      );
+      for (const columns of ['(run_id)', '(run_id, tenant_id)', '(workflow_id)'])
+        expect(
+          indexes.rows.some(
+            ({ indexdef }) => indexdef.includes(`UNIQUE INDEX`) && indexdef.endsWith(columns),
+          ),
+        ).toBe(true);
+      const databases = Array.from({ length: 4 }, () =>
+        openTenantDatabase({
+          connectionString: fixture.serviceConnectionString,
+          schema: fixture.schema,
+          maxConnections: 1,
+          transactionTimeoutMs: 60_000,
+        }),
+      );
+      let rejected = 0;
+      const insertionErrors: string[] = [];
+      try {
+        for (const distinctReferences of [false, true]) {
+          for (let round = 0; round < 20; round++) {
+            const first = await fixture.seed();
+            const deliveries = [first];
+            for (let index = 1; index < 4; index++)
+              deliveries.push(
+                distinctReferences ? await fixture.seed({ binding: first.binding }) : first,
+              );
+            const resolved = await Promise.all(
+              deliveries.map((seeded) => seeded.store.resolve(seeded.referenceId)),
+            );
+            let arrivals = 0;
+            let release!: () => void;
+            const barrier = new Promise<void>((resolve) => {
+              release = resolve;
+            });
+            const stores = databases.map((database) =>
+              openWorkflowHandoffStore(
+                {
+                  transaction: (tenantId, operation, signal) =>
+                    database.transaction(
+                      tenantId,
+                      (queries) =>
+                        operation({
+                          query: async (sql, values) => {
+                            if (sql.startsWith('INSERT INTO review_workflow_handoffs')) {
+                              if (++arrivals === 4) release();
+                              await barrier;
+                            }
+                            try {
+                              return await queries.query(sql, values);
+                            } catch (error) {
+                              if (sql.startsWith('INSERT INTO review_workflow_handoffs')) {
+                                const detail = error as { code?: string; constraint?: string };
+                                insertionErrors.push(`${detail.code}:${detail.constraint}`);
+                              }
+                              throw error;
+                            }
+                          },
+                        }),
+                      signal,
+                    ),
+                  close: async () => {},
+                },
+                fixture.routing,
+                { tenantId: first.binding.tenantId },
+              ),
+            );
+            const result = await Promise.allSettled(
+              stores.map((store, index) => {
+                const delivery = resolved[index]!;
+                if (delivery.kind !== 'ready')
+                  throw new Error('Expected verified fixture delivery');
+                return store.prepare(delivery.delivery, first.admission, topology);
+              }),
+            );
+            rejected += result.filter((value) => value.status === 'rejected').length;
+            for (const value of result)
+              if (value.status === 'fulfilled')
+                expect(value.value.runId).toBe(first.admission.runId);
+            const retained = await fixture.postgres.admin.query<{
+              handoffs: number;
+              receipts: number;
+            }>(
+              `SELECT (SELECT count(*)::int FROM ${fixture.table('review_workflow_handoffs')} WHERE run_id=$1) AS handoffs,
+                (SELECT count(*)::int FROM ${fixture.table('webhook_workflow_receipts')} WHERE run_id=$1) AS receipts`,
+              [first.admission.runId],
+            );
+            expect(retained.rows[0]?.handoffs).toBe(1);
+            // Count failures across all fresh identities before asserting, to retain a useful reproduction rate.
+            if (result.every((value) => value.status === 'fulfilled'))
+              expect(retained.rows[0]?.receipts).toBe(distinctReferences ? 4 : 1);
+          }
+        }
+        expect(
+          rejected,
+          `failed equal prepares out of 160 calls on 40 fresh runs: ${insertionErrors.join(', ')}`,
+        ).toBe(0);
+      } finally {
+        await Promise.all(databases.map((database) => database.close()));
+      }
+    }, 120_000);
+
+    it('rejects competing topology and forged tenant/payload without retargeting the canonical handoff', async () => {
+      const first = await fixture.seed();
+      const peers = [first];
+      for (let index = 1; index < 4; index++)
+        peers.push(await fixture.seed({ binding: first.binding }));
+      const resolved = await Promise.all(
+        peers.map((seeded) => seeded.store.resolve(seeded.referenceId)),
+      );
+      const database = openTenantDatabase({
+        connectionString: fixture.serviceConnectionString,
+        schema: fixture.schema,
+        maxConnections: 4,
+        transactionTimeoutMs: 60_000,
+      });
+      let arrivals = 0;
+      let release!: () => void;
+      const barrier = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const store = openWorkflowHandoffStore(
+        {
+          transaction: (tenantId, operation, signal) =>
+            database.transaction(
+              tenantId,
+              (queries) =>
+                operation({
+                  query: async (sql, values) => {
+                    if (sql.startsWith('INSERT INTO review_workflow_handoffs')) {
+                      if (++arrivals === 4) release();
+                      await barrier;
+                    }
+                    return queries.query(sql, values);
+                  },
+                }),
+              signal,
+            ),
+          close: async () => {},
+        },
+        fixture.routing,
+        { tenantId: first.binding.tenantId },
+      );
+      try {
+        const choices = [
+          topology,
+          topology,
+          { ...topology, agentQueue: 'other-agents' },
+          { ...topology, agentQueue: 'other-agents' },
+        ];
+        const results = await Promise.allSettled(
+          resolved.map((delivery, index) => {
+            if (delivery.kind !== 'ready') throw new Error('Expected verified fixture delivery');
+            return store.prepare(delivery.delivery, first.admission, choices[index]!);
+          }),
+        );
+        expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(2);
+        for (const result of results)
+          if (result.status === 'rejected')
+            expect(result.reason).toMatchObject({ reason: 'conflict' });
+        const accepted = results.find((result) => result.status === 'fulfilled');
+        if (accepted?.status !== 'fulfilled') throw new Error('Expected canonical handoff');
+        const canonical = accepted.value;
+        const delivery = resolved[0]!;
+        if (delivery.kind !== 'ready') throw new Error('Expected verified fixture delivery');
+        for (const changed of [
+          { ...first.admission, tenantId: randomUUID() },
+          { ...first.admission, contentHash: 'f'.repeat(64) },
+          { ...first.admission, snapshotId: randomUUID() },
+        ]) {
+          await expect(
+            first.store.prepare(delivery.delivery, changed, topology),
+          ).rejects.toMatchObject({
+            reason: changed.tenantId !== first.binding.tenantId ? 'input' : 'conflict',
+          });
+        }
+        await expect(first.store.find(canonical.referenceId)).resolves.toEqual(canonical);
+        const links = await fixture.postgres.admin.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM ${fixture.table('webhook_workflow_receipts')} WHERE run_id=$1`,
+          [first.admission.runId],
+        );
+        expect(links.rows[0]?.n).toBe(2);
+      } finally {
+        await database.close();
+      }
+    }, 30_000);
 
     it('does not read foreign tenant payload or accept an unconfirmed queue send', async () => {
       const a = await fixture.seed(),

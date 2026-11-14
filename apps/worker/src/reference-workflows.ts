@@ -6,7 +6,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
 const DIGEST = /^[0-9a-f]{64}$/;
 const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/;
-const LABEL = /^[A-Za-z0-9_-]{1,128}$/;
+const LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 /** Workflow history receives only these bounded references, never captured source. */
 function referenceInput(value: WorkflowHandoffInput): WorkflowHandoffInput {

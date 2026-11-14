@@ -14,8 +14,8 @@ export async function runReferenceWorker(
   signal?: AbortSignal,
 ): Promise<void> {
   if (args.length === 1 && args[0] === '--help') {
-    console.log('Usage: worker:reference');
-    console.log(
+    console.info('Usage: worker:reference');
+    console.info(
       'Runs local-synthetic orchestration and configured mock activities on separate queues.',
     );
     return;
@@ -48,8 +48,9 @@ export async function runReferenceWorker(
   signal?.addEventListener('abort', shutdown, { once: true });
   try {
     check();
-    // The real client verifies bounded RPC reachability and namespace policy
-    // before constructing native workers. This never selects a Cloud fallback.
+    // The real client checks connection reachability with a bounded timeout
+    // before constructing native workers. Namespace retention is checked by the
+    // handoff adapter before any fresh start. This never selects a Cloud fallback.
     const preflight = await openTemporalHandoff(
       {
         address: configuration.temporalAddress,
@@ -105,7 +106,7 @@ export async function runReferenceWorker(
     void agentRun.catch(() => shutdown());
     runs.push(agentRun);
     check();
-    console.log(JSON.stringify({ kind: 'reference_workers_running' }));
+    console.info(JSON.stringify({ kind: 'reference_workers_running' }));
     await Promise.all(runs);
     if (!stopping) throw new Error('Reference worker stopped unexpectedly');
   } catch {

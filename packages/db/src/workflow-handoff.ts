@@ -531,10 +531,13 @@ export function openWorkflowHandoffStore(
           ],
         );
         if (admitted.rows.length !== 1) return fail('conflict');
+        // Equal first preparations collide on run_id, its tenant-bound key and
+        // deterministic workflow_id. Cover every unique arbiter, then verify
+        // the canonical tenant/input/topology below before linking any receipt.
         await queries.query(
           `INSERT INTO review_workflow_handoffs(run_id,tenant_id,snapshot_id,head_sha,content_hash,repository,pull_number,
             workflow_id,namespace,orchestrator_queue,agent_queue,input_digest)
-           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(run_id) DO NOTHING`,
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING`,
           [
             receipt.runId,
             tenantId,

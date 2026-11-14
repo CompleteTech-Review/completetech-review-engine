@@ -60,6 +60,8 @@ describe('explicit local reference configuration', () => {
     ['CTR_QUEUE_TEMPORAL_NAMESPACE', 'default'],
     ['CTR_QUEUE_TEMPORAL_NAMESPACE', 'production'],
     ['CTR_QUEUE_ORCHESTRATOR_TASK_QUEUE', 'bad queue'],
+    ['CTR_QUEUE_ORCHESTRATOR_TASK_QUEUE', '_leading-underscore'],
+    ['CTR_QUEUE_AGENT_TASK_QUEUE', '-leading-hyphen'],
     ['CTR_QUEUE_AGENT_TASK_QUEUE', 'ctr-reference-orchestrator-v1'],
     ['CTR_QUEUE_SQS_ENDPOINT', 'http://evil.example:4566'],
     ['CTR_QUEUE_SQS_ENDPOINT', 'http://127.0.0.1:14566/path'],

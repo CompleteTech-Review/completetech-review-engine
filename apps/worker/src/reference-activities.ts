@@ -10,8 +10,10 @@ const SHA = /^[0-9a-f]{40}$/;
 const DIGEST = /^[0-9a-f]{64}$/;
 const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/;
 
+class InvalidReviewReferences extends Error {}
+
 function rejected(): never {
-  throw ApplicationFailure.nonRetryable('Invalid review references', 'InvalidReviewReferences');
+  throw new InvalidReviewReferences();
 }
 
 function referenceInput(value: WorkflowHandoffInput, tenantId: string): WorkflowHandoffInput {
@@ -42,7 +44,7 @@ function referenceInput(value: WorkflowHandoffInput, tenantId: string): Workflow
     !Number.isSafeInteger(value.pullRequestNumber) ||
     value.pullRequestNumber < 1 ||
     typeof value.agentTaskQueue !== 'string' ||
-    !/^[A-Za-z0-9_-]{1,128}$/.test(value.agentTaskQueue)
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value.agentTaskQueue)
   )
     return rejected();
   return Object.freeze({
@@ -172,9 +174,14 @@ export function createReferenceActivities(
         const result = await executor.execute(prepared, active);
         check();
         return safeResult(result, prepared);
-      } catch {
+      } catch (error) {
         if (context.cancellationSignal.aborted)
           throw new CancelledFailure('Reference review cancelled');
+        if (error instanceof InvalidReviewReferences)
+          throw ApplicationFailure.nonRetryable(
+            'Invalid review references',
+            'InvalidReviewReferences',
+          );
         throw ApplicationFailure.retryable('Review execution unavailable', 'ReviewUnavailable');
       } finally {
         clearInterval(timer);

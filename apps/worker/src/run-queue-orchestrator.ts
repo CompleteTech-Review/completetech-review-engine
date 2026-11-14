@@ -11,17 +11,15 @@ export async function runQueueReference(
 ): Promise<void> {
   const args = [...supplied];
   if (args.length === 1 && args[0] === '--help') {
-    console.log('Usage: queue:reference once|consume|cancel-before-start <reference-uuid>');
-    console.log('Requires an explicit local-synthetic topology and BILLING_MODE=disabled.');
+    console.info('Usage: queue:reference once|consume|cancel-before-start <reference-uuid>');
+    console.info('Requires an explicit local-synthetic topology and BILLING_MODE=disabled.');
     return;
   }
   const command = args[0];
-  if (
-    !(
-      ((command === 'once' || command === 'consume') && args.length === 1) ||
-      (command === 'cancel-before-start' && args.length === 2 && UUID.test(args[1]!))
-    )
-  )
+  if (!(
+    ((command === 'once' || command === 'consume') && args.length === 1) ||
+    (command === 'cancel-before-start' && args.length === 2 && UUID.test(args[1]!))
+  ))
     throw new Error('Invalid local reference command');
   const runtime = await openReferenceQueueRuntime(
     environment,
@@ -32,13 +30,13 @@ export async function runQueueReference(
     if (command === 'cancel-before-start') {
       const result = await runtime.cancelBeforeStart(args[1]!, signal);
       if (signal?.aborted) throw new Error('Local reference command cancelled');
-      console.log(JSON.stringify(result));
+      console.info(JSON.stringify(result));
       return;
     }
     do {
       const result = await runtime.pollOnce(signal);
       if (signal?.aborted) throw new Error('Local reference command cancelled');
-      if (result.kind !== 'idle' || command === 'once') console.log(JSON.stringify(result));
+      if (result.kind !== 'idle' || command === 'once') console.info(JSON.stringify(result));
       // Fail health rather than silently lease unsupported planner/tenant work
       // repeatedly or label an unconfirmed handoff a success.
       if (result.kind === 'unavailable') throw new Error('Local reference handoff unavailable');
