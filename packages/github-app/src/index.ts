@@ -12,6 +12,14 @@ export type {
   SnapshotRequest,
 } from './snapshot.js';
 export type { InstallationBinding } from './installation-client.js';
+export { captureConfiguredInstallationLifecycle } from './lifecycle.js';
+export { LifecycleCaptureError } from './lifecycle-client.js';
+export type {
+  LifecycleBinding,
+  LifecycleRepository,
+  LifecycleObservation,
+  LifecycleCaptureReason,
+} from './lifecycle-client.js';
 
 /** Privileged local operator operation; configuration is app-specific. */
 export function listDeliveries(app: App, signal?: AbortSignal): Promise<Delivery[]> {

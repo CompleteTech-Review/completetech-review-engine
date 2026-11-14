@@ -37,3 +37,13 @@ export {
   type IngressLease,
   type StoredIngress,
 } from './webhook-inbox.js';
+export {
+  openInstallationControlDatabase,
+  InstallationControlDatabaseError,
+} from './installation-lifecycle.js';
+export type {
+  InstallationControlDatabase,
+  LifecycleControlBinding,
+  LifecycleControlObservation,
+  LifecycleControlResult,
+} from './installation-lifecycle.js';

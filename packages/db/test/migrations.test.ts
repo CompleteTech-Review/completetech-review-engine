@@ -59,6 +59,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0022',
       '0023',
       '0024',
+      '0034',
     ]);
   });
 
@@ -337,6 +338,9 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
           'security_audit_events',
           'webhook_installation_routes',
           'webhook_dispatch_routes',
+          // Administrator-owned role/capability routing metadata has no payload
+          // access and is denied to ordinary tenant credentials.
+          'installation_control_grants',
         ].includes(name),
     )) {
       const columns = await pool.query<{ column_name: string }>(
