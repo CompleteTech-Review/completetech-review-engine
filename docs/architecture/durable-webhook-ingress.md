@@ -46,9 +46,20 @@ are accepted regardless of current status because their creation status is unkno
 
 New rows record their immutable creation status and whether their key was generated.
 A keyless retry first uses that recorded choice, even if an explicit predecessor-form
-key was inserted later. New keyless keys encode the full identity as a JSON array.
-Transaction advisory locks serialize choices, and cross-identity key collisions raise
-an error rather than silently redirecting a retry. Status remains mutable. The invoker
+key was inserted later. New keyless keys encode the full identity as a JSON array. Explicit keys may occupy
+any spelling, so allocation probes the base and suffixes `:1` through `:15`, locking
+each tenant/key before inspecting it. Exhaustion raises 23505; it never redirects to
+an explicit row. An explicit insert that collides with a recorded keyless row is
+rejected with 23505, even for the same identity; an explicit caller must choose a
+different key. The selected key is retained by the reconciliation row. Deleting that
+row also deletes its retry mapping: callers needing retry continuity must retain it.
+The predecessor-form compatibility rule can select an explicit historical lookalike,
+including with `ON CONFLICT DO UPDATE`; its provenance cannot be recovered. Conflict
+handlers should update mutable fields only, since identity columns are immutable.
+Transaction advisory locks serialize choices. Transactions acquiring multiple identities
+in different orders can deadlock; retry the entire aborted transaction. At repeatable read
+or serializable isolation, a stale snapshot can cause a uniqueness or serialization error
+after a wait; retry the entire transaction. Status remains mutable. The invoker
 trigger requires SELECT and INSERT on reconciliations, with tenant context set; RLS
 applies to its lookups. There is no application reconciliation writer in this repository.
 Downgrade refuses repeated delivery IDs across apps, changed new creation statuses,

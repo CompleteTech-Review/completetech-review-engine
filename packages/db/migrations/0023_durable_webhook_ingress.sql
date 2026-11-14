@@ -183,6 +183,8 @@ DECLARE
   old_key text;
   keyless boolean := NEW.idempotency_key IS NULL;
   selected_old boolean := false;
+  candidate_base text;
+  attempt integer;
 BEGIN
   NEW.reconciliation_creation_status := NEW.status;
   NEW.reconciliation_keyless := keyless;
@@ -200,8 +202,22 @@ BEGIN
       selected_old := NEW.idempotency_key IS NOT NULL;
     END IF;
     IF NEW.idempotency_key IS NULL THEN
-      NEW.idempotency_key := 'db:reconciliation:v3:' ||
+      candidate_base := 'db:reconciliation:v3:' ||
         pg_catalog.jsonb_build_array(NEW.tenant_id::text, NEW.app_slug, NEW.delivery_id, NEW.status)::text;
+      -- Explicit keys occupy the same unrestricted namespace. Lock each candidate
+      -- before inspecting it so an explicit insert cannot race allocation.
+      FOR attempt IN 0..15 LOOP
+        NEW.idempotency_key := candidate_base || CASE WHEN attempt = 0 THEN '' ELSE ':' || attempt::text END;
+        PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+          pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));
+        EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)
+          INTO old_key USING NEW.tenant_id, NEW.idempotency_key;
+        EXIT WHEN old_key IS NULL;
+        NEW.idempotency_key := NULL;
+      END LOOP;
+      IF NEW.idempotency_key IS NULL THEN
+        RAISE EXCEPTION 'reconciliation key allocation exhausted after 16 candidates' USING ERRCODE='23505';
+      END IF;
     END IF;
   END IF;
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
@@ -211,7 +227,8 @@ BEGIN
   IF existing.app_slug IS NOT NULL AND (ROW(existing.app_slug, existing.delivery_id)
       IS DISTINCT FROM ROW(NEW.app_slug, NEW.delivery_id)
       OR (existing.reconciliation_creation_status IS NOT NULL AND existing.reconciliation_creation_status IS DISTINCT FROM NEW.status)
-      OR (keyless AND NOT selected_old AND existing.reconciliation_keyless IS DISTINCT FROM true)) THEN
+      OR (keyless AND NOT selected_old AND existing.reconciliation_keyless IS DISTINCT FROM true)
+      OR (NOT keyless AND existing.reconciliation_keyless IS TRUE)) THEN
     RAISE EXCEPTION 'reconciliation idempotency key belongs to another identity' USING ERRCODE='23505';
   END IF;
   RETURN NEW;
