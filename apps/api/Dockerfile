@@ -13,12 +13,18 @@ COPY apps/worker/package.json apps/worker/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/core/package.json packages/core/package.json
 COPY packages/config/package.json packages/config/package.json
+COPY packages/db/package.json packages/db/package.json
+COPY packages/observability/package.json packages/observability/package.json
 RUN pnpm install --frozen-lockfile --filter @ctr/api...
 COPY apps/api apps/api
 COPY packages/core packages/core
 COPY packages/config packages/config
+COPY packages/db packages/db
+COPY packages/observability packages/observability
 RUN pnpm --filter @ctr/core build \
     && pnpm --filter @ctr/config build \
+    && pnpm --filter @ctr/db build \
+    && pnpm --filter @ctr/observability build \
     && pnpm --filter @ctr/api build \
     && pnpm --filter @ctr/api deploy --prod --legacy /app
 
