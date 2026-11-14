@@ -1,5 +1,10 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadEnvFile, parseConfig } from '@ctr/config';
+import {
+  parseObservabilityConfiguration,
+  startRuntimeTelemetry,
+  type RuntimeTelemetry,
+} from '@ctr/observability';
 import { buildIdentityApplication } from './identity-application.js';
 import { loadIdentityConfiguration } from './identity-config.js';
 import { createDurableIngress, durableIngressOptionsFromEnv } from './durable-ingress.js';
@@ -18,6 +23,7 @@ async function serve(): Promise<void> {
   const identity = await loadIdentityConfiguration(bundlePath);
   const ingressOptions = durableIngressOptionsFromEnv(process.env);
   const durableIngress = ingressOptions ? createDurableIngress(ingressOptions) : undefined;
+  let telemetry: RuntimeTelemetry | undefined;
   let app: Awaited<ReturnType<typeof buildIdentityApplication>> | undefined;
   let shutdown: Promise<void> | undefined;
   let stop: (() => void) | undefined;
@@ -30,8 +36,10 @@ async function serve(): Promise<void> {
     void shutdown.catch(() => {});
   };
   try {
+    telemetry = await startRuntimeTelemetry(parseObservabilityConfiguration('api'));
     app = await buildIdentityApplication(identity, {
       config: configuration,
+      ...(telemetry.enabled ? { telemetry: telemetry.measurements } : {}),
       ...(durableIngress ? { durableIngress } : {}),
     });
     process.once('SIGINT', close);
@@ -42,8 +50,17 @@ async function serve(): Promise<void> {
   } finally {
     process.removeListener('SIGINT', close);
     process.removeListener('SIGTERM', close);
-    if (app) await app.close();
-    else await durableIngress?.close();
+    try {
+      if (app) await app.close();
+      else await durableIngress?.close();
+    } finally {
+      const exported = await telemetry?.shutdown();
+      if (exported === false)
+        app?.log.warn(
+          { classification: 'telemetry_export_failed' },
+          'telemetry shutdown incomplete',
+        );
+    }
   }
 }
 

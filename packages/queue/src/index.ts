@@ -1,3 +1,12 @@
+export { workflowHandoffInput, workflowHandoffDigest } from './workflow-handoff.js';
+export type {
+  WorkflowAdmissionReceipt,
+  WorkflowTopology,
+  WorkflowHandoff,
+  WorkflowHandoffInput,
+} from './workflow-handoff.js';
+
+import { createHash } from 'node:crypto';
 import {
   ChangeMessageVisibilityCommand,
   DeleteMessageCommand,
@@ -281,4 +290,3 @@ export function createLocalQueue(options: QueueOptions & { endpoint: string }): 
     throw new Error('Invalid local queue configuration');
   }
 }
-import { createHash } from 'node:crypto';

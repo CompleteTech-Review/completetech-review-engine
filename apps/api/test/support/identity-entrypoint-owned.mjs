@@ -361,7 +361,7 @@ try {
   );
   assert.equal(denied.status, 403);
   const audit = await fixture.admin.query(
-    `SELECT count(*)::int AS count FROM "${fixture.schema}".audit_events WHERE tenant_id=$1 AND action='review_read' AND details->>'outcome'='allow'`,
+    `SELECT count(*)::int AS count FROM "${fixture.schema}".audit_events WHERE tenant_id=$1 AND action='authorization.review_read.allow' AND details->>'outcome'='allow'`,
     [fixture.tenantA],
   );
   assert.equal(audit.rows[0].count, 1);

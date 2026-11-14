@@ -1,5 +1,16 @@
 import { Pool, type PoolClient, type QueryResultRow } from 'pg';
 
+export interface DueCursor {
+  /** PostgreSQL timestamp text, retaining microsecond precision. */
+  dueAt: string;
+  referenceId: string;
+  /** Stable discovery-cycle boundary, also preserved as PostgreSQL timestamp text. */
+  cycleUntil: string;
+}
+export interface DueRoute extends DueCursor {
+  tenantId: string;
+}
+
 export interface IngressMetadata {
   resolve(
     app: string,
@@ -11,8 +22,23 @@ export interface IngressMetadata {
     limit: number,
     referenceId?: string,
     signal?: AbortSignal,
-  ): Promise<Array<{ tenantId: string; referenceId: string }>>;
+    after?: DueCursor,
+  ): Promise<DueRoute[]>;
   close(): Promise<void>;
+}
+
+/** Server-owned discovery SQL; the cursor is passed as parameters, never interpolated. */
+export function dueDiscoverySql(schema: string, mode: 'first' | 'after' | 'reference'): string {
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(schema))
+    throw new Error('Invalid ingress metadata configuration');
+  const predicate =
+    mode === 'reference'
+      ? 'reference_id=$2::uuid'
+      : mode === 'after'
+        ? '(due_at, reference_id) > ($2::timestamptz, $3::uuid) AND due_at <= $4::timestamptz'
+        : 'true';
+  const cycleBoundary = mode === 'after' ? '$4::timestamptz' : 'statement_timestamp()';
+  return `SELECT routing_tenant AS "tenantId", reference_id AS "referenceId", due_at::text AS "dueAt", ${cycleBoundary}::text AS "cycleUntil" FROM "${schema}".webhook_dispatch_routes WHERE due_at <= statement_timestamp() AND ${predicate} ORDER BY due_at, reference_id LIMIT $1`;
 }
 
 /** Separate, read-only metadata credential: never grant tenant payload access. */
@@ -70,8 +96,9 @@ export function openIngressMetadata(options: {
             AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
             AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member = r.oid)
             AND NOT pg_catalog.has_database_privilege(current_user, current_database(), 'CREATE')
+            AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_database d WHERE d.datname=current_database() AND pg_catalog.pg_has_role(r.oid,d.datdba,'MEMBER'))
             AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname = $1)
-            AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname !~ '^pg_(toast|temp)' AND pg_catalog.has_schema_privilege(current_user,n.oid,'CREATE'))
+            AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname !~ '^pg_(toast|temp)' AND (pg_catalog.pg_has_role(r.oid,n.nspowner,'MEMBER') OR pg_catalog.has_schema_privilege(current_user,n.oid,'CREATE')))
             AND (SELECT count(*) = 2 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname IN ('webhook_installation_routes','webhook_dispatch_routes') AND c.relkind='r' AND pg_catalog.has_table_privilege(current_user,c.oid,'SELECT'))
             AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
               WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname !~ '^pg_(toast|temp)' AND c.relkind IN ('r','p','v','m','f') AND
@@ -111,12 +138,17 @@ export function openIngressMetadata(options: {
       );
       return rows.length === 1 ? rows[0] : undefined;
     },
-    async due(limit, referenceId, signal) {
+    async due(limit, referenceId, signal, after) {
       if (!Number.isInteger(limit) || limit < 1 || limit > 100)
         throw new Error('Invalid ingress metadata request');
-      return query<{ tenantId: string; referenceId: string }>(
-        `SELECT routing_tenant AS "tenantId", reference_id AS "referenceId" FROM "${schema}".webhook_dispatch_routes WHERE due_at <= clock_timestamp() AND ($2::uuid IS NULL OR reference_id=$2) ORDER BY due_at,reference_id LIMIT $1`,
-        [limit, referenceId ?? null],
+      const values = referenceId
+        ? [limit, referenceId]
+        : after
+          ? [limit, after.dueAt, after.referenceId, after.cycleUntil]
+          : [limit];
+      return query<DueRoute>(
+        dueDiscoverySql(schema, referenceId ? 'reference' : after ? 'after' : 'first'),
+        values,
         signal,
       );
     },

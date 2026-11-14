@@ -143,7 +143,7 @@ try {
     ...actualStore,
     async reviews(input, signal) {
       const decisions = await fixture.admin.query(
-        `SELECT count(*)::int AS total FROM "${fixture.schema}".audit_events WHERE tenant_id=$1 AND action='review_read' AND details->>'outcome'='allow'`,
+        `SELECT count(*)::int AS total FROM "${fixture.schema}".audit_events WHERE tenant_id=$1 AND action='authorization.review_read.allow' AND details->>'outcome'='allow'`,
         [fixture.tenantA],
       );
       assert.ok(decisions.rows[0].total > lastReadAuditCount);

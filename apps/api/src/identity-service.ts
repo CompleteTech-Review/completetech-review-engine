@@ -8,7 +8,7 @@ import type {
 } from '@ctr/db';
 import type { AuthorizationOptions, VerifiedPrincipal } from './authorization.js';
 import type { IdentityCipher } from './identity-crypto.js';
-import { createGitHubUserClient } from './github-user-client.js';
+import type { createGitHubUserClient } from './github-user-client.js';
 
 type GitHubUserClient = ReturnType<typeof createGitHubUserClient>;
 export interface IdentityServiceOptions {

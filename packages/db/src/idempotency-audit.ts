@@ -16,6 +16,30 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'review_execution_evidence',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One immutable receipt per run; replay requires the same exact head, input and configuration digests.',
+  },
+  {
+    table: 'installation_control_grants',
+    mechanism: 'natural_key',
+    keyColumns: ['role_oid'],
+    note: 'An administrator maps a standalone role OID and matching role name to one scoped installation control capability.',
+  },
+  {
+    table: 'installation_lifecycle_state',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'installation_id'],
+    note: 'The scoped owner capability serializes and compares the monotonic installation revision.',
+  },
+  {
+    table: 'installation_lifecycle_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'installation_id', 'delivery_id'],
+    note: 'Immutable canonical observations converge on equal delivery replay and refuse conflicting reuse.',
+  },
+  {
     table: 'tenants',
     mechanism: 'natural_key',
     keyColumns: ['slug'],

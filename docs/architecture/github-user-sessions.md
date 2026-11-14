@@ -51,7 +51,7 @@ change membership, role grants, repository/installation authority, session
 identity or ciphertext. A separate tenant audit role and global unresolved-denial
 role persist authorization decisions. Administrators provision credentials and
 complete migrations, including the app-qualified repository binding from 0023 and
-identity tables from 0029; this entry point does not provision them.
+identity tables from 0036; this entry point does not provision them.
 
 ## Authentication and authorization
 

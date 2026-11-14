@@ -23,6 +23,17 @@ export async function prepareReview(input: ReviewWorkflowInput): Promise<Prepare
     reviewId: reviewIdentity(input),
     headSha: input.headSha,
     agentCount: 0,
+    ...(input.persistedRunId === undefined
+      ? {}
+      : {
+          persisted: {
+            runId: input.persistedRunId,
+            tenantId: input.tenantId,
+            repository: input.repository,
+            pullRequestNumber: input.pullRequestNumber,
+            headSha: input.headSha,
+          },
+        }),
   };
 }
 
