@@ -349,3 +349,21 @@ describe('valueless break tags in pending credentials', () => {
     }
   });
 });
+
+describe('empty parser-owned formatting gaps', () => {
+  it.each(['<span/>', '<i/>', '<span />', '<span class="diagnostic"/>', '<!---->', '<!-- -->'])(
+    'protects pending credentials through %s',
+    (gapOwner) => {
+      for (const header of ['password=', 'Bearer ', 'pass&#119;ord=', 'B&#101;arer '])
+        for (const prefix of ['', 'ghs_' + 'a'.repeat(24)])
+          for (const space of [' ', '\t', '\n']) {
+            const result = sanitizePublishedText(
+              `before ${prefix}<!--${header}-->${gapOwner}${space}SECRETTARGET SENTINEL`,
+            );
+            expect(result).not.toContain('SECRETTARGET');
+            expect(result).toContain('before');
+            expect(result).toContain('SENTINEL');
+          }
+    },
+  );
+});

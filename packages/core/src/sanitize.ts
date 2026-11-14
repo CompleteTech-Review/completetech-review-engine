@@ -347,13 +347,13 @@ function publicationText(text: string, hidden = false, literal = false): Publica
   };
 }
 
-// Parser-owned container tags and valueless break elements are formatting
-// gaps. Other void and self-closing elements can occupy a value.
+// Parser-owned nonvoid tags, empty comments, and valueless break elements are
+// formatting gaps. Other void elements can occupy a value.
 function isHtmlFormattingGap(text: string): boolean {
+  if (/^<!--\s*-->$/.test(text)) return true;
   const match = /^<\/?([A-Za-z][\w:-]*)(?=\s|>|\/)/.exec(text);
   if (!match) return false;
   if (/^(?:br|wbr)$/i.test(match[1]!)) return true;
-  if (/\/\s*>$/.test(text)) return false;
   return !/^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i.test(
     match[1]!,
   );
@@ -2164,7 +2164,15 @@ export function sanitizePublishedText(
   // Without syntax, representation escapes, installation-prefix underscores or
   // URL/email delimiters, canonicalization cannot reveal an installation token.
   // Keep ordinary large scalar credential fields on their existing bounded path.
-  if (!/[<[\]`*_!#~>\\&:/@]/.test(text) && !/www\./i.test(text)) {
+  const simpleSyntax = !/[<[\]`*_!#~>\\&/@]/.test(text) && !/www\./i.test(text);
+  // A colon alone does not create ownership. Keep colon-bearing prose on the
+  // plain path only when no URL or credential grammar could need projections.
+  const simpleColon =
+    !text.includes(':') ||
+    (!/(?:mailto|xmpp|ftp|data|javascript):/i.test(text) &&
+      !CREDENTIAL_KEY_PRESENT.test(text) &&
+      !/\b(?:Bearer\b|gh[pour]_|github_pat_|AKIA|xox[baprs]-|BEGIN\b)/i.test(text));
+  if (simpleSyntax && simpleColon) {
     text = redactCredentials(text);
   } else {
     // Preserve the anchor and syntax until the actual publication parser decides

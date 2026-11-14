@@ -309,3 +309,20 @@ describe('valueless break tags on publication', () => {
     },
   );
 });
+
+describe('empty formatting gaps on publication', () => {
+  it.each(['<span/>', '<i/>', '<span />', '<span class="diagnostic"/>', '<!---->', '<!-- -->'])(
+    'protects pending credentials through %s',
+    async (gapOwner) => {
+      for (const header of ['password=', 'Bearer ', 'pass&#119;ord=', 'B&#101;arer '])
+        for (const prefix of ['', 'ghs_' + 'a'.repeat(24)]) {
+          const result = await publish(
+            `before ${prefix}<!--${header}-->${gapOwner} SECRETTARGET SENTINEL`,
+          );
+          expect(result).not.toContain('SECRETTARGET');
+          expect(result).toContain('before');
+          expect(result).toContain('SENTINEL');
+        }
+    },
+  );
+});

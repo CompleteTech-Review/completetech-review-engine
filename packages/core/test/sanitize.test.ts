@@ -1191,3 +1191,17 @@ describe('credential headers inside actual removals', () => {
     expect(result).toContain('SENTINEL');
   });
 });
+
+describe('plain colon prose performance', () => {
+  it.each([
+    [1400, 4000],
+    [18000, 65535],
+  ])('preserves and bounds %s plain fields', (count, maxLength) => {
+    const input = 'ordinary:x '.repeat(count);
+    const start = process.cpuUsage();
+    const output = sanitizePublishedText(input, { maxLength });
+    const elapsed = process.cpuUsage(start);
+    expect(output).toBe(input.slice(0, maxLength - 1) + '…');
+    expect(elapsed.user + elapsed.system).toBeLessThan(1_000_000);
+  });
+});
