@@ -456,7 +456,12 @@ function removedPublication(
     // Parser-accepted fields can already be decoded. Observe their original
     // spelling as well as the additional representation view before either
     // can suppress independent pending quoted-value state.
-    for (const observed of new Set([payload, prefix])) {
+    for (const observed of new Set([
+      payload,
+      prefix,
+      normalizeOverlongCredentialKeys(payload),
+      normalizeOverlongCredentialKeys(prefix),
+    ])) {
       const payloadHeaders = new Set<string>();
       const pending = pendingGeneric(observed, '', payloadHeaders);
       const completeHeader = new RegExp(`(?:${COMPOSITE_ASSIGNMENT_PATTERN.source})$`, 'i');
@@ -1158,6 +1163,20 @@ function overlongCredentialKeys(input: string): RedactionSpan[] {
   return spans;
 }
 
+/** Shorten only overlong keys in a private recognition string. */
+function normalizeOverlongCredentialKeys(input: string): string {
+  const spans = overlongCredentialKeys(input);
+  if (!spans.length) return input;
+  const chunks: string[] = [];
+  let cursor = 0;
+  for (const span of spans) {
+    chunks.push(input.slice(cursor, span.start), 'password');
+    cursor = span.end;
+  }
+  chunks.push(input.slice(cursor));
+  return chunks.join('');
+}
+
 /** Add one decoded recognition view without changing raw parser bytes. */
 function rawGenericSensitivity(
   input: string,
@@ -1456,11 +1475,27 @@ function redactOwnedGeneric(input: PublicationText, preserveSensitivity = false)
     ...input,
     origins: Array.from({ length: input.text.length }, (_, index) => index),
   };
-  redactPublicationCredentials(canonical, (value, start, end) => {
+  const observeCanonical: SensitiveObserver = (value, start, end) => {
     sensitiveOrigins(value, start, end, (origin) => {
       sensitive[origin] = true;
     });
-  });
+  };
+  redactPublicationCredentials(canonical, observeCanonical);
+  // A key can become overlong only after parser-owned formatting is removed.
+  // Normalize it in an immutable projected shadow and carry value origins back.
+  const canonicalView = credentialView(canonical, true);
+  const overlong = overlongCredentialKeys(canonicalView.text);
+  if (overlong.length) {
+    const shadow = publicationEdits(
+      canonical,
+      overlong.map((span) => ({
+        start: canonicalView.positions[span.start]!,
+        end: canonicalView.ends[span.end - 1]!,
+        value: publicationText('password'),
+      })),
+    );
+    redactPublicationCredentials(shadow, observeCanonical);
+  }
   return { ...input, sensitive, seeds: input.seeds.filter((seed) => seed.kind === 'installation') };
 }
 

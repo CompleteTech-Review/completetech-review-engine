@@ -506,3 +506,32 @@ it('preserves an unrelated overlong ordinary key', () => {
   expect(output).toContain('PUBLIC\\_EVIDENCE');
   expect(output).toContain('SENTINEL');
 });
+
+describe('overlong credential keys in projected and owned fields', () => {
+  it.each([499, 500, 501, 502, 1000, 1100])('protects formatted canonical key at %s', (length) => {
+    for (const join of ['<i>secret', '<!---->secret', '**A**secret', '[secret](x)']) {
+      const input = `before password=one,${'A'.repeat(length)}${join} = "SECRETTARGET" SENTINEL`;
+      const output = sanitizePublishedText(input, { maxLength: 65535 });
+      expect(output).not.toContain('SECRETTARGET');
+      expect(output).toContain('before');
+      expect(output).toContain('SENTINEL');
+    }
+  });
+  it.each([
+    (field: string) => `<!--${field}-->`,
+    (field: string) => `<i a="${field}">`,
+    (field: string) => `![${field}](x)`,
+    (field: string) => `\\href{${field}}{}`,
+  ])('protects an overlong owned pending header', (owner) => {
+    for (const length of [499, 500, 501, 502, 1000, 1100])
+      for (const gap of [' ', '\t', '\n']) {
+        const output = sanitizePublishedText(
+          `before ${owner('A'.repeat(length) + 'secret=')}${gap}"FIRSTPART SECRETTARGET" SENTINEL`,
+          { maxLength: 65535 },
+        );
+        expect(output).not.toContain('SECRETTARGET');
+        expect(output).toContain('before');
+        expect(output).toContain('SENTINEL');
+      }
+  });
+});

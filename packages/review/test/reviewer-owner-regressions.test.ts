@@ -411,3 +411,34 @@ describe('overlong credential key on actual publication', () => {
     },
   );
 });
+
+describe('overlong projected and owned keys on actual publication', () => {
+  it.each(['<i>secret', '<!---->secret', '**A**secret', '[secret](x)'])(
+    'protects projected key through %s',
+    async (join) => {
+      for (const length of [500, 501, 1000]) {
+        const result = await publish(
+          `before password=one,${'A'.repeat(length)}${join} = "SECRETTARGET" SENTINEL`,
+        );
+        expect(result).not.toContain('SECRETTARGET');
+        expect(result).toContain('before');
+        expect(result).toContain('SENTINEL');
+      }
+    },
+  );
+  it.each([
+    (field: string) => `<!--${field}-->`,
+    (field: string) => `<i a="${field}">`,
+    (field: string) => `![${field}](x)`,
+    (field: string) => `\\href{${field}}{}`,
+  ])('protects an owned pending overlong key', async (owner) => {
+    for (const length of [500, 501, 1000]) {
+      const result = await publish(
+        `before ${owner('A'.repeat(length) + 'secret=')} "FIRSTPART SECRETTARGET" SENTINEL`,
+      );
+      expect(result).not.toContain('SECRETTARGET');
+      expect(result).toContain('before');
+      expect(result).toContain('SENTINEL');
+    }
+  });
+});
