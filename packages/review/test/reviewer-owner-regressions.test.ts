@@ -125,3 +125,40 @@ describe('additional owned credential continuations on publication', () => {
     expect(result).toContain('SENTINEL');
   });
 });
+
+describe('pending fields and empty attributes on publication', () => {
+  it.each(owners)('protects a pending value through an intervening owner', async (owner) => {
+    for (const gap of [' ', '\t', '\n'])
+      for (const [open, close] of [
+        ['"', '"'],
+        ['&quot;', '&quot;'],
+        ['{', '}'],
+        ['[', ']'],
+      ]) {
+        const result = await publish(
+          `before ${owner('password=')}<i>${gap}${open}FIRSTPART HIDDENSECRETXYZ9${close} SENTINEL`,
+        );
+        expect(result).not.toContain('HIDDENSECRETXYZ9');
+        expect(result).toContain('SENTINEL');
+      }
+  });
+  it.each(['<input password="">', "<input password=''>", '<i token="">', "<i token=''>"])(
+    'preserves evidence after %s',
+    async (owner) => {
+      for (const before of ['before ', '']) {
+        const result = await publish(`${before}${owner} PUBLIC_EVIDENCE SENTINEL`);
+        expect(result).toContain('PUBLIC');
+        expect(result).toContain('EVIDENCE');
+        expect(result).toContain('SENTINEL');
+      }
+    },
+  );
+});
+
+it('conservatively redacts an ambiguous quoted continuation in publication', async () => {
+  const result = await publish(
+    '<!--password=--><span title="private"> "ordinary evidence" SENTINEL',
+  );
+  expect(result).not.toContain('ordinary evidence');
+  expect(result).toContain('SENTINEL');
+});

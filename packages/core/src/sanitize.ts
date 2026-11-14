@@ -306,6 +306,7 @@ interface RemovedOwner extends RedactionSpan {
   readonly sources: readonly PublicationSourceRange[];
   readonly headers: ReadonlySet<string>;
   readonly blockBoundary: boolean;
+  readonly wholeValue: boolean;
   readonly id: object;
 }
 interface InstallationSeed {
@@ -427,7 +428,15 @@ function removedPublication(
   return {
     ...value,
     removed: [
-      { id: owner, start: 0, end: marker.length, sources: mergedSources, headers, blockBoundary },
+      {
+        id: owner,
+        start: 0,
+        end: marker.length,
+        sources: mergedSources,
+        headers,
+        blockBoundary,
+        wholeValue: payloads?.length === 0,
+      },
     ],
     rawContext: explicitContext ?? (typeof owned === 'string' ? undefined : owned.rawContext),
     seeds: [...unique.values()],
@@ -1088,7 +1097,8 @@ function htmlPayloads(text: string): readonly string[] {
     else while (cursor < text.length && !/[\s>]/.test(text[cursor]!)) cursor++;
     const value = text.slice(first, cursor);
     payloads.push(value);
-    if (pendingGeneric(`${name[0]}=`)) payloads.push(`${name[0]}=${value}`);
+    const emptyQuoted = !value && (quote === '"' || quote === "'") && text[cursor] === quote;
+    if (!emptyQuoted && pendingGeneric(`${name[0]}=`)) payloads.push(`${name[0]}=${value}`);
     if (quote === '"' || quote === "'") cursor++;
   }
   return payloads;
@@ -1212,12 +1222,31 @@ function redactOwnedGeneric(input: PublicationText, preserveSensitivity = false)
         ),
       },
     ]);
+    // A pending owned header can span a further removal and whitespace before
+    // a quoted/composite value. Keep this alternate recognition contextual to
+    // that replay; ordinary complete removed values retain occupancy.
+    const nextMeaningful = new Int32Array(shadow.text.length + 1);
+    let nextIndex = shadow.text.length;
+    for (let index = shadow.text.length - 1; index >= 0; index--) {
+      if (!shadow.hidden[index] && !/\s/.test(shadow.text[index]!)) nextIndex = index;
+      nextMeaningful[index] = nextIndex;
+    }
     const replay = {
       ...shadow,
       sourceStarts: undefined,
       sourceEnds: undefined,
       rawContext: undefined,
-      removed: shadow.removed.filter((candidate) => candidate.id !== seed.owner),
+      removed: shadow.removed.filter((candidate) => {
+        if (candidate.id === seed.owner) return false;
+        if (candidate.wholeValue) return true;
+        if (candidate.start < seed.at + seed.prefix.length + 1) return true;
+        const next = nextMeaningful[candidate.end]!;
+        if (next >= shadow.text.length) return true;
+        const source = shadow.text.slice(next, next + 34);
+        const entity = /^&[a-z#][a-z0-9]{1,31};/i.exec(source);
+        const opener = entity ? markdown.utils.unescapeAll(entity[0]) : source[0]!;
+        return !`"'[{`.includes(opener);
+      }),
       seeds: [],
     };
     redactPublicationCredentials(replay, (value, start, end) => {

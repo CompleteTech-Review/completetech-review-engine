@@ -74,3 +74,62 @@ describe('reference definition identity', () => {
     expect(output).toContain('VISIBLE words SENTINEL');
   });
 });
+
+describe('pending fields and empty attribute occupancy', () => {
+  const owners = [
+    (x: string) => `<!--${x}-->`,
+    (x: string) => `<i a='${x}'>`,
+    (x: string) => `![${x}](x)`,
+    (x: string) => `\\href{${x}}{}`,
+  ];
+  it.each(owners)('protects whitespace-separated quoted continuation after a removal', (owner) => {
+    for (const middle of ['<i>', '<!-- benign -->', '![benign](x)', '\\href{benign}{}'])
+      for (const gap of [' ', '\t', '\n'])
+        for (const [open, close] of [
+          ['"', '"'],
+          ['&quot;', '&quot;'],
+          ['{', '}'],
+          ['[', ']'],
+        ]) {
+          const output = sanitizePublishedText(
+            `before ${owner('password=')}${middle}${gap}${open}FIRSTPART HIDDENSECRETXYZ9${close} SENTINEL`,
+          );
+          expect(output).not.toContain('HIDDENSECRETXYZ9');
+          expect(output).toContain('SENTINEL');
+        }
+  });
+  it.each(['<input password="">', "<input password=''>", '<i token="">', "<i token=''>"])(
+    'preserves evidence after complete %s',
+    (owner) => {
+      for (const before of ['before ', '']) {
+        const output = sanitizePublishedText(`${before}${owner} PUBLIC_EVIDENCE SENTINEL`);
+        expect(output).toContain('PUBLIC\\_EVIDENCE');
+        expect(output).toContain('SENTINEL');
+      }
+    },
+  );
+});
+
+it('retains quoted evidence after a whole removed value under a hidden header', () => {
+  const output = sanitizePublishedText(
+    '<!--password=-->https://safe.test/private "ordinary evidence" SENTINEL',
+  );
+  expect(output).toContain('ordinary evidence');
+  expect(output).toContain('SENTINEL');
+});
+
+it('conservatively redacts an ambiguous quoted continuation after removed markup', () => {
+  const output = sanitizePublishedText(
+    '<!--password=--><span title="private"> "ordinary evidence" SENTINEL',
+  );
+  expect(output).not.toContain('ordinary evidence');
+  expect(output).toContain('SENTINEL');
+});
+
+it('protects a quoted credential after a formatting tag with an attribute', () => {
+  const output = sanitizePublishedText(
+    '<!--password=--><span title="private"> "FIRSTPART HIDDENSECRETXYZ9" SENTINEL',
+  );
+  expect(output).not.toContain('HIDDENSECRETXYZ9');
+  expect(output).toContain('SENTINEL');
+});

@@ -38,7 +38,7 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   credential prefix is removed, so a partial match cannot hide a complete match in
   another view. True whitespace and block breaks remain boundaries.
   Actual removals also carry private bounded installation summaries and value
-  occupancy. A URL/image/HTML/email removed as an entire credential value occupies
+  occupancy. A URL or email removed as an entire credential value occupies
   that value's slot, preserving following whitespace-separated evidence; formatting
   gaps still permit split keys and partial values to match. Removed installation
   anchors, including partial `ghs_` prefix fragments, can recognize an immediately
@@ -145,8 +145,18 @@ Generic privacy uses three observations of the same immutable publication input:
    retains quoted/composite value state without introducing a second regex grammar.
    It does not assert a new arbitrary partial-prefix policy for every provider.
 3. Canonical generic matching observes complete values assembled through actual
-   formatting/removal gaps. Whole-value occupancy remains active in every private
-   replay, including when both a header and its first value were removed.
+   formatting/removal gaps. Whole-value occupancy preserves unambiguous removed
+   values, including URLs and email addresses. A complete empty quoted HTML
+   credential attribute also does not reopen the value in following prose.
+
+   An owned pending header followed by removed markup and a quoted or composite
+   continuation is ambiguous: the markup may be the whole value or a formatting
+   gap before the value. For example, in
+   `<!--password=--><span title="private"> "ordinary evidence" SENTINEL`,
+   the sanitizer conservatively redacts `ordinary evidence` and retains `SENTINEL`.
+   The same source structure could instead precede a credential, and no source
+   syntax identifies which interpretation applies. This can remove unrelated
+   quoted evidence; it avoids publishing a possible credential.
 
 All sensitive intervals are unioned before generic output changes. Quoted-key
 protection placeholders retain only private source-index footprints, so matching a
