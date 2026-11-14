@@ -75,6 +75,37 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
+      - name: Smoke packaged API runtime
+        if: matrix.image == 'ctr-api'
+        timeout-minutes: 2
+        env:
+          API_IMAGE: ghcr.io/completetech-review/${{ matrix.image }}:test-${{ github.run_id }}
+        run: |
+          container="ctr-api-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm --force "$container" >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name "$container" "$API_IMAGE" >/dev/null
+          ready=0
+          for attempt in {1..30}; do
+            if docker exec "$container" node --input-type=module -e 'const response = await fetch("http://127.0.0.1:3000/healthz", { signal: AbortSignal.timeout(1000) }); if (!response.ok || (await response.json()).status !== "ok") process.exit(1)' >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            echo "Packaged API not ready on attempt ${attempt}/30"
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo 'Packaged API did not become healthy' >&2
+            exit 1
+          fi
+          set +e
+          dispatcher_output="$(docker exec "$container" node dist/dispatch-ingress.js 2>&1)"
+          dispatcher_status=$?
+          set -e
+          if [ "$dispatcher_status" -ne 1 ] || [ "$dispatcher_output" != 'Ingress dispatcher unavailable' ]; then
+            echo 'Packaged dispatcher did not fail closed as configured' >&2
+            exit 1
+          fi
+
   publish:
     name: Build and push ${{ matrix.image }}
     if: github.event_name != 'pull_request'

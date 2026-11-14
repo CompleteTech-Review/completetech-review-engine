@@ -5,9 +5,15 @@ import type { RuntimeConfig } from '@ctr/config';
 import { registerWebhookIngress } from './webhook-ingress.js';
 import { openAuthorizationAuditStore } from '@ctr/db';
 import { registerAuthorization, type AuthorizationOptions } from './authorization.js';
+import { LOCAL_REFERENCE_INGRESS_LIMITS, type DurableIngressRuntime } from './durable-ingress.js';
 
 const SERVICE_NAME = 'completetech-review-api';
 const SERVICE_VERSION = '0.0.0';
+
+function requestPath(url: string): string {
+  const query = url.indexOf('?');
+  return query === -1 ? url : url.slice(0, query);
+}
 
 /** A log sink that receives serialized JSON lines. Used by tests to capture output. */
 export interface LogSink {
@@ -18,6 +24,8 @@ export interface BuildAppOptions {
   readonly config: RuntimeConfig;
   readonly telemetry?: RuntimeMeasurements;
   readonly authorization?: AuthorizationOptions;
+  /** Server-constructed durable runtime; absent means webhook acceptance stays unavailable. */
+  readonly durableIngress?: Pick<DurableIngressRuntime, 'acceptance' | 'close'>;
   /**
    * Optional log destination. When omitted, Fastify writes to its default
    * destination. The sink receives log output only and cannot change request
@@ -34,13 +42,29 @@ export interface BuildAppOptions {
  */
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = Fastify({
-    // Defense in depth. Fastify's default request serializer records no headers,
-    // so this list is not exercised by request logs today. It still censors
+    // Defense in depth. The request serializer omits the headers object but logs
+    // host and accept-version as request fields. This list still censors
     // these fields in any log call, or any serializer, that carries them.
     // Tests exercise it through a header-preserving child logger.
     logger: {
       level: options.config.LOG_LEVEL,
       ...(options.logStream === undefined ? {} : { stream: options.logStream }),
+      serializers: {
+        // Preserve Fastify's standard request fields while withholding queries on
+        // every route, including unmatched callbacks and wrong-method requests.
+        req: (request) => {
+          const version = request.headers['accept-version'];
+          const remotePort = request.socket?.remotePort;
+          return {
+            method: request.method,
+            url: requestPath(request.url),
+            ...(typeof version === 'string' ? { version } : {}),
+            host: request.host,
+            remoteAddress: request.ip,
+            ...(remotePort !== undefined ? { remotePort } : {}),
+          };
+        },
+      },
       redact: {
         paths: [
           'req.headers.authorization',
@@ -122,6 +146,12 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   }));
 
   registerWebhookIngress(app, {
+    ...(options.durableIngress
+      ? {
+          ...LOCAL_REFERENCE_INGRESS_LIMITS,
+          acceptance: options.durableIngress.acceptance,
+        }
+      : {}),
     secrets: {
       review: {
         current: options.config.GITHUB_WEBHOOK_SECRET,
@@ -134,10 +164,15 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     },
   });
 
+  if (options.durableIngress) {
+    const ingress = options.durableIngress;
+    app.addHook('onClose', () => ingress.close());
+  }
+
   app.setNotFoundHandler(async (request, reply) => {
     await reply.status(404).send({
       error: 'not_found',
-      message: `No route for ${request.method} ${request.url}`,
+      message: `No route for ${request.method} ${requestPath(request.url)}`,
     });
   });
 

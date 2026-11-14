@@ -56,6 +56,9 @@ importers:
       '@ctr/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@ctr/queue':
+        specifier: workspace:*
+        version: link:../../packages/queue
       '@fastify/rate-limit':
         specifier: ^11.2.2
         version: 11.2.2

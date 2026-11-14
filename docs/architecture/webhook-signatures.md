@@ -6,12 +6,15 @@ GitHub App deliveries to `POST /github/webhooks/review` and `POST /github/webhoo
 are verified against the `X-Hub-Signature-256` header before the request can reach the
 handler. The verifier lives in `apps/api/src/webhook-signature.ts`; the route wiring is in
 `apps/api/src/webhook-ingress.ts`. Admission and body bounds are documented in
-[webhook-ingress.md](webhook-ingress.md) and are unchanged here.
+[webhook-ingress.md](webhook-ingress.md), including the configured local-reference
+wait queue and absolute deadline.
 
-This step only verifies. A valid delivery still answers `503`. Nothing is persisted,
-queued or acknowledged until durable acceptance
-([CTR-E04-F01-T03](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292))
-replaces the handler.
+Signature verification alone does not accept a delivery. Without an explicitly
+configured durable adapter, a valid delivery still answers `503`. The
+[durable ingress contract](durable-webhook-ingress.md) connects verified bytes to
+trusted app/installation mapping, committed inbox/outbox state and confirmed SQS
+acceptance before `202`. AWS activation and production capacity qualification
+remain unavailable; the supported local reference exercises this source contract.
 
 ## Algorithm
 
@@ -68,7 +71,9 @@ within its ceiling.
 | Admission capacity or per-peer limit reached                            | `503` `webhook_overloaded`, `Connection: close`                        |
 | App has no current secret (whatever the signature)                      | `503` `webhook_unavailable`                                            |
 | Signature missing, malformed, duplicated, or matching no configured key | `401` `invalid_signature`, `Webhook signature is missing or invalid`   |
-| Signature matches the current or previous secret                        | `503` `webhook_unavailable` (no success response yet)                  |
+| Signature matches the current or previous secret                        | `503` without durable adapter; otherwise durable acceptance outcome    |
+
+The durable adapter returns fixed `400` for malformed delivery metadata, `409` for immutable content conflicts, `503` for unavailable/unmapped/control events, or `202` only after matching committed queued state.
 
 The `401` body is fixed. It echoes neither the header, the digest, the body nor a secret.
 The `429`, `503` `webhook_overloaded`, and pre-parsing admission hook rejections close the
@@ -78,7 +83,10 @@ is read, `401` and `503` `webhook_unavailable` keep the connection open.
 
 ## Rate limit
 
-Each app's POST route is limited before the body is read, admitted, or hashed:
+Each app's POST route is limited before the body is read, admitted, or hashed.
+The following values are the unconfigured defaults; the explicit local reference
+uses 1,200 requests/minute per app/client and the
+[documented bounded wait/deadline profile](durable-webhook-ingress.md#local-reference-operation):
 
 - Limit: 60 POSTs per app per client per 60 seconds (`WEBHOOK_RATE_LIMIT` in
   `apps/api/src/webhook-ingress.ts`). The two apps have separate budgets, so a flood against
@@ -92,8 +100,9 @@ Each app's POST route is limited before the body is read, admitted, or hashed:
   starts again from zero. This is a bound, not a guarantee against a large address pool.
 - Scope: this state is per process. A second process has its own budget, and a distributed
   flood is not limited here. The separate [body bounds](webhook-ingress.md#body-bounds)
-  provide a 30-second admitted-request deadline and eight slots per process, with four per
-  socket peer. These engineering defaults do not waive the rate limit or establish production
+  provide eight process slots; unconfigured transport has a 30-second deadline and
+  four peer slots, while the local reference has eight peer slots, finite waiting and
+  a 9.5-second absolute deadline. These settings do not waive rate limits or establish production
   capacity. Admission and workload sizing remain part of
   [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292).
 - Dependency: `@fastify/rate-limit` `^11.2.2`. Versions below 11.2.0 are affected by
@@ -107,13 +116,15 @@ Each app's POST route is limited before the body is read, admitted, or hashed:
   automatically redelivered
   ([handling failed webhook deliveries](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries)),
   so this limit must not be relied on to preserve deliveries.
-- Precondition for the success path: before [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292)
-  enables persistence or acknowledgement, the limit and its key must be sized against an
+- Production precondition: before AWS activation under
+  [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292),
+  the limit and its key must be sized against an
   explicit expected-peak model that includes shared GitHub senders and the 10x-peak scenario,
   with a load test. Recorded on #292 at
   [issuecomment-6757297198](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292#issuecomment-6757297198).
-  This change makes no tuning, exemption or allowlist decision. The current limit is the
-  conservative bounded mitigation and is not evidence of capacity.
+  The synthetic local reference documents its separate engineering workload and
+  measured qualification. Neither those settings nor the default limit establish
+  production demand, capacity or an exemption/allowlist policy.
 
 ## Rotation
 
@@ -136,11 +147,14 @@ apps are independent: rotating one does not change how the other verifies.
   in any log record that carries headers (see `apps/api/test/logger-redaction.test.ts`).
 - Secret values never appear in configuration errors or in `redactConfig` output.
 
-## Not in this change
+## Signature and acceptance boundaries
 
-- No persistence, queue, acknowledgement, success response or handler seam.
-- No vendor or GitHub call, and no new permission or authorization policy.
-- No change to admission, body bounds, parser-error handling or the root request guard.
+Signature verification supplies authentication of exact bytes; it does not grant a
+tenant or acknowledge delivery. The configured durable handler connects those bytes
+to trusted installation routing, tenant-scoped retention and confirmed queue
+acceptance. The unconfigured handler remains unavailable. Neither signature
+verification nor ingress transport acceptance calls a model provider or completes
+a review. See the [durable contract](durable-webhook-ingress.md).
 
 ## Verification
 
@@ -191,11 +205,13 @@ apps are independent: rotating one does not change how the other verifies.
   that total.
 - Risk: the 25 MB body ceiling is still buffered before verification, and the rate limit runs
   before buffering but does not shrink it. Clients that stay under the limit can still send
-  maximum-size bodies. The [body bounds](webhook-ingress.md#body-bounds) set a 30-second
-  admitted-request deadline and eight slots per process, with four per socket peer; parser
-  copies and other memory add overhead. These defaults do not prove production capacity or
-  bound aggregate traffic across processes. Admission and load sizing, persistence, enqueue
-  and a 2XX success path remain work under
+  maximum-size bodies. The [body bounds](webhook-ingress.md#body-bounds) set eight
+  process slots; unconfigured transport has a 30-second deadline and four peer slots.
+  The local reference has eight peer slots, finite waiting and a 9.5-second absolute
+  deadline. Parser copies and other memory add overhead. These defaults do not prove production capacity or
+  bound aggregate traffic across processes. The configured local reference supplies
+  persistence, enqueue and committed `202`, while production admission/load sizing
+  and AWS activation remain work under
   [#292](https://github.com/CompleteTech-Review/completetech-review-engine/issues/292).
 - Risk: the rate limit is per process and per client address. Behind a proxy with
   `TRUST_PROXY=true`, a client that controls `X-Forwarded-For` can choose its own bucket, so
@@ -208,5 +224,7 @@ apps are independent: rotating one does not change how the other verifies.
 - Rollback: revert `apps/api/src/webhook-signature.ts`, the verification hook and the
   rate limiter in `apps/api/src/webhook-ingress.ts`, the secret wiring in `apps/api/src/app.ts`,
   the configuration keys in `packages/config/src/index.ts`, and the `@fastify/rate-limit`
-  dependency in `apps/api/package.json` and `pnpm-lock.yaml`. Nothing is persisted, so there is
-  no data to undo.
+  dependency in `apps/api/package.json` and `pnpm-lock.yaml`. When durable ingress is
+  configured, disable acceptance first and preserve committed inbox/outbox rows and
+  SQS references. Schema downgrade requires the reviewed drain/export and retained-work
+  safeguards in the [durable contract](durable-webhook-ingress.md#qualification-and-limitations).
