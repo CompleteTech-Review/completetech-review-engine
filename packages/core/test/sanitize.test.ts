@@ -567,6 +567,21 @@ describe('published text sanitizer', () => {
     }
   });
 
+  it('preserves assignment boundaries with one or multiple delimiters', () => {
+    const cases = [
+      ['password=a,tokenx,secretx end', 'password=\\[REDACTED\\] end'],
+      ['password="a,tokenx"suffix end', 'password=\\[REDACTED\\] end'],
+      ["password='a,secretx'suffix end", 'password=\\[REDACTED\\] end'],
+      ['password=a,token=b end', 'password=\\[REDACTED\\],token=\\[REDACTED\\] end'],
+      ['password=a;secret=b end', 'password=\\[REDACTED\\];secret=\\[REDACTED\\] end'],
+      ['password=a,"secret":"b" end', 'password=\\[REDACTED\\],"secret": \\[REDACTED\\] end'],
+      ['password=a,tokenx:tail', 'password=\\[REDACTED\\],tokenx=\\[REDACTED\\]'],
+      ['password=', 'password='],
+      ['ordinary,tokenx', 'ordinary,tokenx'],
+    ];
+    for (const [input, expected] of cases) expect(sanitizePublishedText(input!)).toBe(expected);
+  });
+
   it('bounds next-key checks on long comma-heavy input', () => {
     const cpuMicros = (input: string): number => {
       const before = process.cpuUsage();
