@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { DueCursor, IngressMetadata } from './ingress-metadata.js';
-import type { TenantDatabase } from './tenant-database.js';
+import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 
 export interface IngressRecord {
   app: 'review' | 'planner';
@@ -27,6 +27,31 @@ export type StoredIngress =
   | { kind: 'ready'; referenceId: string; queued: boolean }
   | { kind: 'unmapped' }
   | { kind: 'conflict' };
+
+// Retry only the delivery identity section when a PostgreSQL lock wait expires.
+// A savepoint clears the failed statement without releasing the verified binding
+// locks; the surrounding transaction and request deadlines remain authoritative.
+async function withDeliveryLockRetry<T>(q: TenantQueries, operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    await q.query('SAVEPOINT ingress_delivery');
+    try {
+      const result = await operation();
+      await q.query('RELEASE SAVEPOINT ingress_delivery');
+      return result;
+    } catch (error) {
+      if (
+        attempt >= 2 ||
+        !error ||
+        typeof error !== 'object' ||
+        !('code' in error) ||
+        error.code !== '55P03'
+      )
+        throw error;
+      await q.query('ROLLBACK TO SAVEPOINT ingress_delivery');
+      await q.query('RELEASE SAVEPOINT ingress_delivery');
+    }
+  }
+}
 
 /** Uses server-owned SQL and verified metadata; no payload is read pre-tenant. */
 export function createWebhookInbox(database: TenantDatabase, metadata: IngressMetadata) {
@@ -61,50 +86,56 @@ export function createWebhookInbox(database: TenantDatabase, metadata: IngressMe
           }
           const action =
             typeof record.payload['action'] === 'string' ? record.payload['action'] : null;
-          await q.query(
-            `INSERT INTO webhook_deliveries (tenant_id,app_slug,delivery_id,event,action,payload,signature_valid,installation_id,github_app_id,raw_body,raw_sha256,retained_headers,key_generation) VALUES ($1,$2,$3,$4,$5,$6,true,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING`,
-            [
-              route.tenantId,
-              record.app,
-              record.deliveryId,
-              record.event,
-              action,
-              record.payload,
-              route.installationId,
-              record.appId,
-              record.rawBody,
-              record.digest,
-              record.headers,
-              record.keyGeneration,
-            ],
-          );
-          const saved = await q.query<{ id: string; matches: boolean }>(
-            `SELECT id, (installation_id=$4 AND github_app_id=$5 AND event=$6 AND action IS NOT DISTINCT FROM $7 AND raw_sha256=$8 AND raw_body=$9 AND retained_headers=$10::jsonb) AS matches FROM webhook_deliveries WHERE tenant_id=$1 AND app_slug=$2 AND delivery_guid=$3::uuid FOR UPDATE`,
-            [
-              route.tenantId,
-              record.app,
-              record.deliveryId,
-              route.installationId,
-              record.appId,
-              record.event,
-              action,
-              record.digest,
-              record.rawBody,
-              record.headers,
-            ],
-          );
-          const delivery = saved.rows[0];
-          if (!delivery?.matches) return { kind: 'conflict' };
-          await q.query(
-            `INSERT INTO webhook_outbox (tenant_id,delivery_id,installation_id,app_namespace) VALUES ($1,$2,$3,$4) ON CONFLICT (delivery_id) DO NOTHING`,
-            [route.tenantId, delivery.id, route.installationId, record.app],
-          );
-          const outbox = await q.query<{ id: string; queued: boolean }>(
-            "SELECT id,state='queued' AS queued FROM webhook_outbox WHERE tenant_id=$1 AND delivery_id=$2",
-            [route.tenantId, delivery.id],
-          );
-          if (outbox.rows.length !== 1) throw new Error('Ingress persistence unavailable');
-          return { kind: 'ready', referenceId: outbox.rows[0]!.id, queued: outbox.rows[0]!.queued };
+          return withDeliveryLockRetry(q, async (): Promise<StoredIngress> => {
+            await q.query(
+              `INSERT INTO webhook_deliveries (tenant_id,app_slug,delivery_id,event,action,payload,signature_valid,installation_id,github_app_id,raw_body,raw_sha256,retained_headers,key_generation) VALUES ($1,$2,$3,$4,$5,$6,true,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING`,
+              [
+                route.tenantId,
+                record.app,
+                record.deliveryId,
+                record.event,
+                action,
+                record.payload,
+                route.installationId,
+                record.appId,
+                record.rawBody,
+                record.digest,
+                record.headers,
+                record.keyGeneration,
+              ],
+            );
+            const saved = await q.query<{ id: string; matches: boolean }>(
+              `SELECT id, (installation_id=$4 AND github_app_id=$5 AND event=$6 AND action IS NOT DISTINCT FROM $7 AND raw_sha256=$8 AND raw_body=$9 AND retained_headers=$10::jsonb) AS matches FROM webhook_deliveries WHERE tenant_id=$1 AND app_slug=$2 AND delivery_guid=$3::uuid FOR UPDATE`,
+              [
+                route.tenantId,
+                record.app,
+                record.deliveryId,
+                route.installationId,
+                record.appId,
+                record.event,
+                action,
+                record.digest,
+                record.rawBody,
+                record.headers,
+              ],
+            );
+            const delivery = saved.rows[0];
+            if (!delivery?.matches) return { kind: 'conflict' };
+            await q.query(
+              `INSERT INTO webhook_outbox (tenant_id,delivery_id,installation_id,app_namespace) VALUES ($1,$2,$3,$4) ON CONFLICT (delivery_id) DO NOTHING`,
+              [route.tenantId, delivery.id, route.installationId, record.app],
+            );
+            const outbox = await q.query<{ id: string; queued: boolean }>(
+              "SELECT id,state='queued' AS queued FROM webhook_outbox WHERE tenant_id=$1 AND delivery_id=$2",
+              [route.tenantId, delivery.id],
+            );
+            if (outbox.rows.length !== 1) throw new Error('Ingress persistence unavailable');
+            return {
+              kind: 'ready',
+              referenceId: outbox.rows[0]!.id,
+              queued: outbox.rows[0]!.queued,
+            };
+          });
         },
         signal,
       );
