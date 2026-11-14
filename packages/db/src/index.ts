@@ -47,3 +47,12 @@ export type {
   LifecycleControlObservation,
   LifecycleControlResult,
 } from './installation-lifecycle.js';
+
+export {
+  openCommitSnapshotStore,
+  SnapshotAdmissionError,
+  type SnapshotAdmissionRequest,
+  type SnapshotAdmissionBinding,
+  type CapturedPullRequest,
+  type SnapshotAdmissionReceipt,
+} from './commit-snapshot-store.js';

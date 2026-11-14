@@ -9,6 +9,7 @@ export type InstallationBinding = Readonly<{
   repo: string;
 }>;
 export type InstallationOperation =
+  | { kind: 'app' }
   | { kind: 'pull'; number: number }
   | { kind: 'compare'; baseSha: string; headSha: string; format: 'json' | 'diff' }
   | { kind: 'blob'; sha: string }
@@ -212,7 +213,17 @@ export function createInstallationClient(
       if (!operation || typeof operation !== 'object') return fail('configuration');
       const json = operation.kind !== 'compare' || operation.format === 'json';
       let path: string;
-      if (operation.kind === 'pull' && positive(operation.number)) {
+      if (operation.kind === 'app') {
+        let jwt: string;
+        try {
+          jwt = await createAppJwt(binding.app, env);
+        } catch {
+          return fail('configuration');
+        }
+        if (closed) return fail('closed');
+        if (signal.aborted) return fail('cancelled');
+        return exchange('/app', jwt, true, signal);
+      } else if (operation.kind === 'pull' && positive(operation.number)) {
         path = `/repos/${binding.owner}/${binding.repo}/pulls/${operation.number}`;
       } else if (
         operation.kind === 'compare' &&
