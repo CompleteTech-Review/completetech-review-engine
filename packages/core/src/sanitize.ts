@@ -402,6 +402,19 @@ function removedPublication(
   for (const payload of payloads ??
     (marker.includes('html removed') ? htmlPayloads(text) : [text])) {
     const prefix = installationView(publicationText(payload), false).text;
+    if (!blockBoundary) {
+      let longest = '';
+      for (const match of prefix.matchAll(/[A-Za-z0-9._-]+/g))
+        if (match[0].length > longest.length) longest = match[0];
+      if (longest)
+        seeds.push({
+          kind: 'installation',
+          owner,
+          at: marker.length,
+          prefix: '',
+          body: longest.slice(0, 20),
+        });
+    }
     const pending = pendingGeneric(prefix, '', headers);
     const completeHeader = new RegExp(`(?:${COMPOSITE_ASSIGNMENT_PATTERN.source})$`, 'i');
     const occupied = wholePrivateURL(prefix) && completeHeader.test(prefix) ? prefix + 'A' : prefix;
@@ -783,6 +796,9 @@ function redactInstallationTokens(
       runEnds[index] = /[A-Za-z0-9._-]/.test(view.text[index]!) ? runEnds[index + 1]! + 1 : 0;
     let previousBoundary = -1;
     const fragments = new Map<string, object>();
+    const bodyOwners = new Set<object>();
+    let removedBody = '';
+    const bodyEvidence: { boundary: number; owner: object; length: number }[] = [];
     for (const seed of input.seeds) {
       if (seed.kind !== 'installation' || !owners.has(seed.owner)) continue;
       let low = 0;
@@ -793,8 +809,19 @@ function redactInstallationTokens(
         else high = middle;
       }
       const boundary = low;
-      if (boundary !== previousBoundary) fragments.clear();
+      if (!seed.prefix && seed.body)
+        bodyEvidence.push({ boundary, owner: seed.owner, length: seed.body.length });
+      if (boundary !== previousBoundary) {
+        fragments.clear();
+        bodyOwners.clear();
+        removedBody = '';
+      }
       previousBoundary = boundary;
+      if (!seed.prefix && seed.body && !bodyOwners.has(seed.owner)) {
+        bodyOwners.add(seed.owner);
+        removedBody = (removedBody + seed.body).slice(0, 20);
+      }
+      const ownerBody = !seed.prefix && seed.body ? removedBody : seed.body;
       const prefixes = [seed.prefix];
       // Adjacent actual removals can each own a different prefix fragment.
       // There are only ten nonempty substrings of ghs_, so this state is fixed.
@@ -804,14 +831,14 @@ function redactInstallationTokens(
       }
       if (!seed.body)
         for (const prefix of prefixes) fragments.set(prefix.toLowerCase(), seed.owner);
-      const before = view.text.slice(Math.max(0, boundary - 3), boundary);
+      const before = view.text.slice(Math.max(0, boundary - 24), boundary);
       const followingLength = runEnds[boundary]!;
       const following = view.text.slice(boundary, boundary + Math.min(24, followingLength));
       for (const prefix of prefixes) {
-        const evidence = before + prefix + seed.body + following;
+        const evidence = before + prefix + ownerBody + following;
         for (const match of evidence.matchAll(/ghs_[A-Za-z0-9._-]*/gi)) {
           const hiddenStart = before.length;
-          const hiddenEnd = hiddenStart + prefix.length + seed.body.length;
+          const hiddenEnd = hiddenStart + prefix.length + ownerBody.length;
           const matchEnd = match.index + match[0].length;
           if (match.index >= hiddenEnd || matchEnd <= hiddenStart) continue;
           const body = match[0].slice(4);
@@ -839,10 +866,23 @@ function redactInstallationTokens(
       }
     }
     const pattern = /ghs_[A-Za-z0-9._-]*/gi;
+    let evidenceIndex = 0;
     for (const match of view.text.matchAll(pattern)) {
       const body = match[0].slice(4);
+      const end = match.index + match[0].length;
+      while (bodyEvidence[evidenceIndex] && bodyEvidence[evidenceIndex]!.boundary < match.index + 4)
+        evidenceIndex++;
+      let hiddenLength = 0;
+      const counted = new Set<object>();
+      while (bodyEvidence[evidenceIndex] && bodyEvidence[evidenceIndex]!.boundary <= end) {
+        const evidence = bodyEvidence[evidenceIndex++]!;
+        if (!counted.has(evidence.owner)) {
+          counted.add(evidence.owner);
+          hiddenLength = Math.min(20, hiddenLength + evidence.length);
+        }
+      }
       const compacted = compactedAtoms.some((atom) => body.toUpperCase().includes(atom));
-      if (body.length < 20 && !includeFragments && !compacted) continue;
+      if (body.length + hiddenLength < 20 && !includeFragments && !compacted) continue;
       spans.push({
         start: view.starts[match.index]!,
         end: view.ends[match.index + match[0].length - 1]!,
@@ -1162,7 +1202,7 @@ function redactOwnedGeneric(input: PublicationText, preserveSensitivity = false)
         ...publicationSlice(input, 0, seed.at),
         origins: Array.from({ length: seed.at }, (_, index) => (input.hidden[index] ? -1 : index)),
       },
-      publicationText(seed.prefix),
+      publicationText(/^\s*bearer\b/i.test(seed.prefix) ? ` ${seed.prefix}` : seed.prefix),
       {
         ...publicationSlice(input, seed.at),
         origins: Array.from({ length: input.text.length - seed.at }, (_, index) =>

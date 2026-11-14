@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MOCK_AGENT,
+  MockModelGateway,
+  renderDryRunPayload,
+  runMockReview,
+  type MockGatewayResponse,
+} from '../src/index.js';
+
+const headSha = '1'.repeat(40);
+const owners = [
+  (value: string) => `<!--${value}-->`,
+  (value: string) => `<i a="${value}">`,
+  (value: string) => `![${value}](x)`,
+  (value: string) => `\\href{${value}}{}`,
+];
+class Gateway extends MockModelGateway {
+  constructor(private readonly input: string) {
+    super();
+  }
+  override async complete(): Promise<MockGatewayResponse> {
+    return {
+      findings: [
+        {
+          id: 'owner',
+          fingerprint: 'owner',
+          agentId: MOCK_AGENT.key,
+          title: this.input.length <= 200 ? this.input : 'owner regression',
+          body: this.input,
+          severity: 'blocker',
+          evidenceLevel: 'static_tool',
+          confidence: 1,
+          file: 'src/example.ts',
+          line: 1,
+          status: 'open',
+          headSha,
+        },
+      ],
+      usage: { inputTokens: 1, outputTokens: 1 },
+    };
+  }
+}
+async function publish(input: string): Promise<string> {
+  const result = await runMockReview(
+    {
+      tenantId: 'reviewer',
+      repository: 'CompleteTech-Review/sandbox',
+      pullRequestNumber: 1088,
+      headSha,
+      files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+    },
+    new Gateway(input),
+  );
+  const payload = renderDryRunPayload(result);
+  expect(payload.review.comments).toHaveLength(1);
+  return JSON.stringify(payload);
+}
+describe('removed owners in actual publication', () => {
+  it.each(owners)('protects adjacent Bearer fields and hidden token bodies', async (owner) => {
+    for (const header of ['Bearer ', 'B&#101;arer '])
+      for (const separator of ['', ' '])
+        for (const gap of [' ', '\t', '\n']) {
+          const result = await publish(
+            `before ghs_${'a'.repeat(24)}${separator}${owner(header)}${gap}HIDDENSECRETXYZ9 SENTINEL`,
+          );
+          expect(result).not.toContain('HIDDENSECRETXYZ9');
+          expect(result).toContain('SENTINEL');
+        }
+    for (const body of ['A'.repeat(40), '&#65;'.repeat(40)]) {
+      const result = await publish(`before ghs_123_${owner(body)}VISIBLETAIL99 SENTINEL`);
+      expect(result).not.toContain('VISIBLETAIL99');
+      expect(result).toContain('SENTINEL');
+    }
+  });
+  it('retains benign short token-like prose', async () => {
+    const result = await publish('before ghs_123_short SENTINEL');
+    expect(result).toContain('ghs');
+    expect(result).toContain('SENTINEL');
+  });
+});
