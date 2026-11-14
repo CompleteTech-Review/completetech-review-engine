@@ -242,6 +242,14 @@ jobs:
         env:
           CTR_FIXTURE_TESTS: '1'
 
+      - name: Build persisted mock execution dependencies
+        run: pnpm exec turbo run build --filter=@ctr/worker...
+
+      - name: Exercise persisted mock worker execution with real tenant roles
+        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
       - name: Build installation control integration dependencies
         run: pnpm --filter @ctr/installations... -r build
 

@@ -117,6 +117,11 @@
       "checksum": "d4a28466b001c75d51ffc9a16792e05e46a72b6f7388bdc70f15056085072dea"
     },
     {
+      "version": "0024",
+      "name": "0024_review_execution_evidence.sql",
+      "checksum": "1f724233c6d9be4909b85b640887cfb3a732b5e05b0c78091ab3786c2d0f3781"
+    },
+    {
       "version": "0034",
       "name": "0034_installation_lifecycle.sql",
       "checksum": "76daf01f71e2020f5d7b1c10b1e2d60e1e491676a461e859cee38e42ed0cab27"
@@ -297,6 +302,11 @@
       "kind": "array_type",
       "name": "_review_checks",
       "definition": ["review_checks", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_review_execution_evidence",
+      "definition": ["review_execution_evidence", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -8670,6 +8680,282 @@
     },
     {
       "kind": "column",
+      "name": "review_execution_evidence.configuration",
+      "definition": [
+        8,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.configuration_digest",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.created_at",
+      "definition": [
+        12,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.decision",
+      "definition": [
+        11,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.evidence_digest",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.execution_status",
+      "definition": [
+        10,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.head_sha",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.input_digest",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.input_document",
+      "definition": [
+        7,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.outcome",
+      "definition": [
+        9,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.review_run_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_execution_evidence.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "review_run_agents.agent_manifest_id",
       "definition": [
         4,
@@ -13077,6 +13363,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "review_execution_evidence",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "review_run_agents",
       "definition": ["ctr", null, null]
     },
@@ -15853,6 +16144,157 @@
     },
     {
       "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check",
+      "definition": [
+        "CHECK (execution_status = 'completed'::text OR decision = 'incomplete'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check1",
+      "definition": [
+        "CHECK ((outcome ->> 'status'::text) IS NOT NULL AND (outcome ->> 'status'::text) = execution_status)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_check2",
+      "definition": [
+        "CHECK ((outcome ->> 'decision'::text) IS NOT NULL AND (outcome ->> 'decision'::text) = decision)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_configuration_check",
+      "definition": [
+        "CHECK (jsonb_typeof(configuration) = 'object'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_configuration_digest_check",
+      "definition": [
+        "CHECK (configuration_digest ~ '^[0-9a-f]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_decision_check",
+      "definition": [
+        "CHECK (decision = ANY (ARRAY['blocking'::text, 'non_blocking'::text, 'incomplete'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_evidence_digest_check",
+      "definition": ["CHECK (evidence_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_execution_status_check",
+      "definition": [
+        "CHECK (execution_status = ANY (ARRAY['completed'::text, 'failed'::text, 'cancelled'::text, 'timed_out'::text, 'incomplete'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_digest_check",
+      "definition": ["CHECK (input_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_document_check",
+      "definition": [
+        "CHECK (jsonb_typeof(input_document) = 'object'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_input_document_check1",
+      "definition": [
+        "CHECK (octet_length(input_document::text) <= 20971520)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_outcome_check",
+      "definition": ["CHECK (jsonb_typeof(outcome) = 'object'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_outcome_check1",
+      "definition": ["CHECK (octet_length(outcome::text) <= 16777216)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, review_run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, head_sha, tenant_id) REFERENCES review_runs(id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "review_run_agents.review_run_agents_agent_manifest_id_fkey",
       "definition": [
         "FOREIGN KEY (agent_manifest_id) REFERENCES agent_manifests(id) ON DELETE RESTRICT",
@@ -17413,6 +17855,16 @@
       "name": "prevent_resolution_event_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_resolution_event_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'resolution_events are append-only';\n  RETURN NULL;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_review_execution_evidence_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_execution_evidence_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review execution evidence is immutable' USING ERRCODE = '23514';\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -20038,6 +20490,21 @@
       "name": "review_checks_tenant_run_idx",
       "definition": [
         "CREATE INDEX review_checks_tenant_run_idx ON <fixture_schema>.review_checks USING btree (tenant_id, review_run_id, status)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_execution_evidence_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX review_execution_evidence_pkey ON <fixture_schema>.review_execution_evidence USING btree (tenant_id, review_run_id)",
         true,
         true,
         true,
@@ -29156,6 +29623,52 @@
     },
     {
       "kind": "index_column",
+      "name": "review_execution_evidence_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_execution_evidence_pkey.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "review_run_agents_agent_manifest_idx.1",
       "definition": [
         "agent_manifest_id",
@@ -33949,6 +34462,26 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_execution_evidence.review_execution_evidence_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "review_run_agents.finding_votes_review_run_agent_id_review_run_id_agent_mani_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -34085,6 +34618,16 @@
     {
       "kind": "internal_trigger",
       "name": "review_runs.review_checks_review_run_id_head_sha_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.review_execution_evidence_review_run_id_head_sha_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -34565,6 +35108,16 @@
     {
       "kind": "internal_trigger",
       "name": "tenants.review_checks_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.review_execution_evidence_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.review_execution_evidence_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -35777,6 +36330,30 @@
     },
     {
       "kind": "policy",
+      "name": "review_execution_evidence.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_execution_evidence.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "review_run_agents.ctr_tenant_access",
       "definition": [
         "*",
@@ -36837,6 +37414,26 @@
     },
     {
       "kind": "relation",
+      "name": "review_execution_evidence",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "review_run_agents",
       "definition": [
         "r",
@@ -37583,6 +38180,24 @@
       "name": "resolution_events.resolution_events_prevent_truncate",
       "definition": [
         "CREATE TRIGGER resolution_events_prevent_truncate BEFORE TRUNCATE ON resolution_events FOR EACH STATEMENT EXECUTE FUNCTION prevent_resolution_event_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_execution_evidence.review_execution_evidence_immutable",
+      "definition": [
+        "CREATE TRIGGER review_execution_evidence_immutable BEFORE DELETE OR UPDATE ON review_execution_evidence FOR EACH ROW EXECUTE FUNCTION prevent_review_execution_evidence_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_execution_evidence.review_execution_evidence_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_execution_evidence_prevent_truncate BEFORE TRUNCATE ON review_execution_evidence FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_execution_evidence_mutation()",
         "O",
         null
       ]
