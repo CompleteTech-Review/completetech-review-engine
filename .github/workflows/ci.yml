@@ -19,7 +19,8 @@ env:
 jobs:
   verify:
     name: Lint, typecheck, test, build
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       localstack:
