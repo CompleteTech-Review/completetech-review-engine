@@ -15,7 +15,7 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM webhook_deliveries GROUP BY delivery_id HAVING count(*) > 1) THEN
     RAISE EXCEPTION 'downgrade requires globally unique delivery IDs across apps';
   END IF;
-  IF EXISTS (SELECT 1 FROM delivery_reconciliations r WHERE NOT EXISTS (
+  IF EXISTS (SELECT 1 FROM delivery_reconciliations r WHERE (r.reconciliation_creation_status IS NOT NULL AND r.reconciliation_creation_status <> r.status) OR NOT EXISTS (
     SELECT 1 FROM delivery_reconciliations old WHERE old.tenant_id=r.tenant_id
       AND old.app_slug=r.app_slug AND old.delivery_id=r.delivery_id AND old.status=r.status
       AND old.idempotency_key='db:reconciliation:' || r.tenant_id::text || ':' || r.delivery_id || ':' || r.status
@@ -27,6 +27,10 @@ DROP TRIGGER preserve_webhook_acceptance ON webhook_deliveries;
 DROP FUNCTION preserve_webhook_acceptance();
 DROP TRIGGER preserve_webhook_outbox_identity ON webhook_outbox;
 DROP FUNCTION preserve_webhook_outbox_identity();
+DROP TRIGGER delivery_reconciliations_identity_immutable ON delivery_reconciliations;
+DROP FUNCTION preserve_reconciliation_identity();
+DROP INDEX delivery_reconciliations_keyless_identity_idx;
+ALTER TABLE delivery_reconciliations DROP COLUMN reconciliation_creation_status, DROP COLUMN reconciliation_keyless;
 DROP TRIGGER delivery_reconciliations_assign_key ON delivery_reconciliations;
 DROP FUNCTION assign_app_reconciliation_key();
 CREATE TRIGGER delivery_reconciliations_assign_key BEFORE INSERT ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION assign_idempotency_key();

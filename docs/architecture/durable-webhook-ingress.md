@@ -36,23 +36,24 @@ text; non-GUID legacy IDs have no normalized identity. The app/GUID unique index
 supports direct equality under the actual restricted FORCE-RLS role, avoiding
 history-wide filtering through a non-leakproof text normalization expression. Delivery
 identity is app-qualified. Historical reconciliation keys are immutable and explicit
-keys were unrestricted, so their spelling does not prove provenance. A keyless retry
-uses an exact predecessor-derived key for the same tenant, app, delivery and status
-when one exists; this is a compatibility convention, even if a caller supplied that
-string explicitly. Other historical keys, including `legacy:` keys, remain independent:
-there may be several and no evidence selects one as the keyless retry. Callers must
-reuse their explicit key to retry those operations. New keyless keys encode the full
-identity as a JSON array, so embedded delimiters cannot alias identities. Inserts use
-transaction advisory locks and the original tenant/key unique index; explicit keys
-remain independent even when an explicit old-form insert follows a new keyless insert.
-A key already associated with a different identity raises an error instead of being
-silently discarded by a targeted conflict handler. The invoker trigger requires SELECT
-and INSERT on reconciliations, with tenant context set; RLS applies to its lookups.
-There is no application reconciliation writer in this repository. Downgrade refuses
-repeated delivery IDs across apps and any reconciliation identity lacking its old
-key, because the predecessor trigger would otherwise change keyless retry behavior.
-This conservative check can require operator reconciliation even for explicit keys;
-it never rewrites immutable history.
+keys were unrestricted, so their spelling does not prove provenance. Historical rows
+have no recorded creation status. For compatibility, a keyless retry uses the exact
+predecessor-derived key for its tenant, app, delivery and requested status if that key
+belongs to that delivery, even when its current status has changed. This convention
+also applies to an explicitly supplied predecessor-form key; callers must reuse other
+explicit keys. Historical explicit retries with the same tenant, app, delivery and key
+are accepted regardless of current status because their creation status is unknowable.
+
+New rows record their immutable creation status and whether their key was generated.
+A keyless retry first uses that recorded choice, even if an explicit predecessor-form
+key was inserted later. New keyless keys encode the full identity as a JSON array.
+Transaction advisory locks serialize choices, and cross-identity key collisions raise
+an error rather than silently redirecting a retry. Status remains mutable. The invoker
+trigger requires SELECT and INSERT on reconciliations, with tenant context set; RLS
+applies to its lookups. There is no application reconciliation writer in this repository.
+Downgrade refuses repeated delivery IDs across apps, changed new creation statuses,
+and identities lacking their predecessor key. This conservative check can require
+operator reconciliation even for explicit keys; it never rewrites immutable history.
 Raw acceptance fields
 and outbox identity are immutable; deletion is denied. New outbox rows have forced
 RLS and restrictive tenant guards, with tenant-qualified installation/delivery FKs.

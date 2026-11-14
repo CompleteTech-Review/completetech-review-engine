@@ -114,7 +114,7 @@
     {
       "version": "0023",
       "name": "0023_durable_webhook_ingress.sql",
-      "checksum": "272171443ea6fa6bad25400f1a90d273d3e0f234b1f19fdff696f0401e1d3612"
+      "checksum": "158d47af2e484c02cb0d0952ad576e8ae63d51ce0feaa88a6189ec1245457423"
     }
   ],
   "catalog": [
@@ -2131,6 +2131,52 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "delivery_reconciliations.reconciliation_creation_status",
+      "definition": [
+        9,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "delivery_reconciliations.reconciliation_keyless",
+      "definition": [
+        10,
+        "boolean",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -16438,7 +16484,7 @@
       "kind": "function",
       "name": "assign_app_reconciliation_key()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.assign_app_reconciliation_key()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  existing record;\n  old_key text;\nBEGIN\n  -- Serialize same-identity inserts so a keyless retry can observe a committed\n  -- predecessor key. Explicit keys remain independent operations.\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status)::text, 0));\n  IF NEW.idempotency_key IS NULL THEN\n    old_key := 'db:reconciliation:' || NEW.tenant_id::text || ':' || NEW.delivery_id || ':' || NEW.status;\n    EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND status=$4 AND idempotency_key=$5', TG_TABLE_SCHEMA)\n      INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status, old_key;\n    IF NEW.idempotency_key IS NULL THEN\n      NEW.idempotency_key := 'db:reconciliation:v3:' ||\n        pg_catalog.jsonb_build_array(NEW.tenant_id::text, NEW.app_slug, NEW.delivery_id, NEW.status)::text;\n    END IF;\n  END IF;\n  -- The predecessor allowed every explicit string, including strings that look\n  -- generated. Refuse a cross-identity collision even with ON CONFLICT DO NOTHING.\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));\n  EXECUTE pg_catalog.format('SELECT app_slug, delivery_id, status FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)\n    INTO existing USING NEW.tenant_id, NEW.idempotency_key;\n  IF existing.app_slug IS NOT NULL AND ROW(existing.app_slug, existing.delivery_id, existing.status)\n      IS DISTINCT FROM ROW(NEW.app_slug, NEW.delivery_id, NEW.status) THEN\n    RAISE EXCEPTION 'reconciliation idempotency key belongs to another identity' USING ERRCODE='23505';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.assign_app_reconciliation_key()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  existing record;\n  old_key text;\n  keyless boolean := NEW.idempotency_key IS NULL;\n  selected_old boolean := false;\nBEGIN\n  NEW.reconciliation_creation_status := NEW.status;\n  NEW.reconciliation_keyless := keyless;\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status)::text, 0));\n  IF keyless THEN\n    -- A recorded choice always wins over an explicit old-format key inserted later.\n    EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND reconciliation_creation_status=$4 AND reconciliation_keyless', TG_TABLE_SCHEMA)\n      INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status;\n    IF NEW.idempotency_key IS NULL THEN\n      old_key := 'db:reconciliation:' || NEW.tenant_id::text || ':' || NEW.delivery_id || ':' || NEW.status;\n      -- This is the predecessor's exact-key convention, not a provenance claim.\n      EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND idempotency_key=$4 AND (reconciliation_creation_status IS NULL OR reconciliation_creation_status=$5)', TG_TABLE_SCHEMA)\n        INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, old_key, NEW.status;\n      selected_old := NEW.idempotency_key IS NOT NULL;\n    END IF;\n    IF NEW.idempotency_key IS NULL THEN\n      NEW.idempotency_key := 'db:reconciliation:v3:' ||\n        pg_catalog.jsonb_build_array(NEW.tenant_id::text, NEW.app_slug, NEW.delivery_id, NEW.status)::text;\n    END IF;\n  END IF;\n  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(\n    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));\n  EXECUTE pg_catalog.format('SELECT app_slug, delivery_id, reconciliation_creation_status, reconciliation_keyless FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)\n    INTO existing USING NEW.tenant_id, NEW.idempotency_key;\n  IF existing.app_slug IS NOT NULL AND (ROW(existing.app_slug, existing.delivery_id)\n      IS DISTINCT FROM ROW(NEW.app_slug, NEW.delivery_id)\n      OR (existing.reconciliation_creation_status IS NOT NULL AND existing.reconciliation_creation_status IS DISTINCT FROM NEW.status)\n      OR (keyless AND NOT selected_old AND existing.reconciliation_keyless IS DISTINCT FROM true)) THEN\n    RAISE EXCEPTION 'reconciliation idempotency key belongs to another identity' USING ERRCODE='23505';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -16499,6 +16545,16 @@
       "name": "freeze_suppression()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.freeze_suppression()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.id IS DISTINCT FROM OLD.id\n     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id\n     OR NEW.repository_id IS DISTINCT FROM OLD.repository_id\n     OR NEW.finding_id IS DISTINCT FROM OLD.finding_id\n     OR NEW.fingerprint IS DISTINCT FROM OLD.fingerprint\n     OR NEW.rule_key IS DISTINCT FROM OLD.rule_key\n     OR NEW.scope IS DISTINCT FROM OLD.scope\n     OR NEW.reason IS DISTINCT FROM OLD.reason\n     OR NEW.created_by IS DISTINCT FROM OLD.created_by\n     OR NEW.audit_event_id IS DISTINCT FROM OLD.audit_event_id\n     OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key\n     OR NEW.expires_at IS DISTINCT FROM OLD.expires_at\n     OR NEW.details IS DISTINCT FROM OLD.details\n     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN\n    RAISE EXCEPTION 'suppression % is immutable', OLD.id;\n  END IF;\n  IF OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at THEN\n    RAISE EXCEPTION 'suppression % is already revoked', OLD.id;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "preserve_reconciliation_identity()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_reconciliation_identity()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF ROW(NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.reconciliation_creation_status, NEW.reconciliation_keyless)\n     IS DISTINCT FROM ROW(OLD.tenant_id, OLD.app_slug, OLD.delivery_id, OLD.reconciliation_creation_status, OLD.reconciliation_keyless) THEN\n    RAISE EXCEPTION 'reconciliation identity is immutable';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -17354,6 +17410,21 @@
       "name": "delivery_reconciliations_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX delivery_reconciliations_id_tenant_id_key ON <fixture_schema>.delivery_reconciliations USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "delivery_reconciliations_keyless_identity_idx",
+      "definition": [
+        "CREATE UNIQUE INDEX delivery_reconciliations_keyless_identity_idx ON <fixture_schema>.delivery_reconciliations USING btree (tenant_id, app_slug, delivery_id, reconciliation_creation_status) WHERE reconciliation_keyless",
         true,
         true,
         true,
@@ -21843,6 +21914,98 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.2",
+      "definition": [
+        "app_slug",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.3",
+      "definition": [
+        "delivery_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "delivery_reconciliations_keyless_identity_idx.4",
+      "definition": [
+        "reconciliation_creation_status",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -36004,6 +36167,15 @@
       "name": "delivery_reconciliations.delivery_reconciliations_assign_key",
       "definition": [
         "CREATE TRIGGER delivery_reconciliations_assign_key BEFORE INSERT ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION assign_app_reconciliation_key()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "delivery_reconciliations.delivery_reconciliations_identity_immutable",
+      "definition": [
+        "CREATE TRIGGER delivery_reconciliations_identity_immutable BEFORE UPDATE ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION preserve_reconciliation_identity()",
         "O",
         null
       ]

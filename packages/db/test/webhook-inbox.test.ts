@@ -545,6 +545,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     'outbox',
     'duplicate',
     'missing-key',
+    'changed-status',
     'roundtrip',
   ] as const)('preserves inverse migration invariants for %s', async (scenario) => {
     const inverse = readFileSync(
@@ -624,6 +625,16 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
               : `db:reconciliation:${tenant}:${delivery}:pending`,
           ],
         );
+      if (scenario === 'changed-status') {
+        await fixture.admin.query(
+          `UPDATE "${target}".delivery_reconciliations SET status='reconciled' WHERE tenant_id=$1`,
+          [tenant],
+        );
+        await fixture.admin.query(
+          `INSERT INTO "${target}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status,idempotency_key) VALUES ($1,'review',$2,'reconciled',$3)`,
+          [tenant, delivery, `db:reconciliation:${tenant}:${delivery}:reconciled`],
+        );
+      }
       const before = (
         await fixture.admin.query(`SELECT * FROM "${target}".delivery_reconciliations ORDER BY id`)
       ).rows;
@@ -656,7 +667,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           await expect(client.query(inverse)).rejects.toThrow(
             scenario === 'duplicate'
               ? 'globally unique delivery IDs'
-              : scenario === 'missing-key'
+              : scenario === 'missing-key' || scenario === 'changed-status'
                 ? 'keyless retry identities'
                 : 'requires reviewed drain/export',
           );
@@ -799,6 +810,10 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,delivery_id,status) VALUES ($1,$2,'pending')`,
         [otherTenant, otherDelivery],
       );
+      await fixture.admin.query(
+        `UPDATE "${upgradeSchema}".delivery_reconciliations SET status='reconciled' WHERE tenant_id=$1`,
+        [otherTenant],
+      );
       const otherKey = (
         await fixture.admin.query(
           `SELECT idempotency_key FROM "${upgradeSchema}".delivery_reconciliations WHERE tenant_id=$1`,
@@ -876,7 +891,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       ]);
       await fixture.admin.query(`GRANT USAGE ON SCHEMA "${upgradeSchema}" TO ingress_tenant`);
       await fixture.admin.query(
-        `GRANT SELECT,INSERT ON "${upgradeSchema}".delivery_reconciliations TO ingress_tenant`,
+        `GRANT SELECT,INSERT,UPDATE ON "${upgradeSchema}".delivery_reconciliations TO ingress_tenant`,
       );
       const grantPool = new Pool({
         connectionString: connectionString('ingress_insert_only'),
@@ -944,6 +959,25 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           expect(rows).toContainEqual({ tenant_id: tenant, app_slug: app, idempotency_key: key });
           await isolated.query('ROLLBACK');
         }
+        // Both forms must find the predecessor row even after its state changed.
+        await isolated.query('BEGIN');
+        await isolated.query(`SELECT set_config('app.tenant_id',$1,true)`, [otherTenant]);
+        for (const explicit of [false, true]) {
+          const result = await isolated.query(
+            `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status${explicit ? ',idempotency_key' : ''}) VALUES ($1,'planner',$2,'pending'${explicit ? ',$3' : ''}) ON CONFLICT (tenant_id,idempotency_key) DO NOTHING RETURNING id`,
+            explicit ? [otherTenant, otherDelivery, otherKey] : [otherTenant, otherDelivery],
+          );
+          expect(result.rowCount).toBe(0);
+        }
+        expect(
+          (
+            await isolated.query(
+              `SELECT status FROM "${upgradeSchema}".delivery_reconciliations WHERE tenant_id=$1`,
+              [otherTenant],
+            )
+          ).rows,
+        ).toEqual([{ status: 'reconciled' }]);
+        await isolated.query('ROLLBACK');
         for (const context of [null, 'invalid', tenantId]) {
           for (const operation of ['select', 'insert']) {
             if (context === tenantId && operation === 'select') continue;
@@ -1138,6 +1172,33 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
                 )
               ).rowCount,
             ).toBe(rollbackFirst ? 1 : firstExplicit ? 1 : 2);
+            // After either insertion order (and rollback), the next keyless
+            // retry must update its original choice, not a later explicit row.
+            const expectedKey =
+              !rollbackFirst && firstExplicit
+                ? `db:reconciliation:${tenantId}:${racedId}:pending`
+                : rollbackFirst && !firstExplicit
+                  ? `db:reconciliation:${tenantId}:${racedId}:pending`
+                  : `db:reconciliation:v3:${JSON.stringify([tenantId, 'review', racedId, 'pending']).replaceAll(',', ', ')}`;
+            await second.query('BEGIN');
+            await second.query(`SELECT set_config('app.tenant_id',$1,true)`, [tenantId]);
+            const retry = await second.query(
+              `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status,details) VALUES ($1,'review',$2,'pending','{"retry":true}') ON CONFLICT (tenant_id,idempotency_key) DO UPDATE SET details=EXCLUDED.details RETURNING idempotency_key`,
+              [tenantId, racedId],
+            );
+            expect(retry.rows[0]!.idempotency_key).toBe(expectedKey);
+            await second.query(
+              `UPDATE "${upgradeSchema}".delivery_reconciliations SET status='reconciled' WHERE tenant_id=$1 AND idempotency_key=$2`,
+              [tenantId, expectedKey],
+            );
+            for (const explicit of [false, true]) {
+              const result = await second.query(
+                `INSERT INTO "${upgradeSchema}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status${explicit ? ',idempotency_key' : ''}) VALUES ($1,'review',$2,'pending'${explicit ? ',$3' : ''}) ON CONFLICT (tenant_id,idempotency_key) DO NOTHING RETURNING id`,
+                explicit ? [tenantId, racedId, expectedKey] : [tenantId, racedId],
+              );
+              expect(result.rowCount).toBe(0);
+            }
+            await second.query('COMMIT');
             if (rollbackFirst) {
               const rows = await fixture.admin.query(
                 `SELECT idempotency_key FROM "${upgradeSchema}".delivery_reconciliations WHERE tenant_id=$1 AND delivery_id=$2`,
