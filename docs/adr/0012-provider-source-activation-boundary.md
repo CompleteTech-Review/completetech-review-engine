@@ -1,4 +1,4 @@
-# 0011 — Provider source and activation boundary
+# 0012 — Provider source and activation boundary
 
 - **Status:** Accepted (delegated engineering decision)
 - **Date:** 2026-11-13

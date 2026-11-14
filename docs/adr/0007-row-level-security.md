@@ -5,7 +5,6 @@
 - **Date:** 2026-11-03
 - **Owner:** CompleteTech LLC
 - **Supersedes:** none
-- **Superseded by:** none
 - **Tracking issue:** #925
 
 ## Context

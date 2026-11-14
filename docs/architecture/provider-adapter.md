@@ -317,7 +317,7 @@ and it does not close #320.
 ## Current source inventory and remaining outcomes
 
 - `@ctr/provider-runtime` supplies the bounded first-party Anthropic source profile.
-  [ADR 0011](../adr/0011-provider-source-activation-boundary.md) permits source and
+  [ADR 0012](../adr/0012-provider-source-activation-boundary.md) permits source and
   owned protocol testing; [ADR 0002](../adr/0002-managed-inference-providers.md)
   remains Proposed for launch and provider terms review (#856) is open. The actual
   registry/terms composition must be integrated before production activation.

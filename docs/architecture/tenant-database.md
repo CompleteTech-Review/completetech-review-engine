@@ -9,12 +9,18 @@ boundary and replaces the earlier proposal.
 
 Operators must provision distinct migration, tenant-service and global-audit
 credentials through the approved secret manager. A superuser, `BYPASSRLS` role,
-schema/table owner, or a login with role memberships is not a tenant-service
+database/schema/table owner, or a login with role memberships is not a tenant-service
 credential. The factory rejects them, along with schema creation, protected-table
 truncate/trigger privileges, unsafe callable security-definer functions, accessible views/materialized views/foreign
-tables, and access to the global security audit table. Views can execute with their
+tables, and access to any application global base table outside the protected
+tenant-table set, including the security audit and ingress metadata stores. Views can execute with their
 owner’s privileges; they are denied instead of assuming their row policies match.
 These checks include grants on individual columns, not only table-wide grants.
+Ownership is checked independently of ordinary CREATE grants: revoking CREATE from
+an owner does not remove its power to restore privileges or destroy owned objects.
+The current database and durable non-system schemas must be administrator-owned.
+Effective ownership also covers the implicit `pg_database_owner` role; temporary
+schemas remain available for transaction-local scratch data and are reset on reuse.
 Tenant credentials may access application base tables only in the configured
 schema. Any table or column grant on a non-system base table in another schema
 is rejected, including tables without a recognizable tenant column and separate
@@ -30,8 +36,9 @@ GRANT CONNECT ON DATABASE ctr TO ctr_app;
 GRANT USAGE ON SCHEMA public TO ctr_app;
 ```
 
-Grant `SELECT, INSERT, UPDATE, DELETE` only on the tenant tables; grant read access
-to approved global catalogs in the same configured schema separately. Do not use `GRANT ALL` or a blanket grant
+Grant `SELECT, INSERT, UPDATE, DELETE` only on the tenant tables. Global catalog
+access, including plan catalogs, requires a separate explicitly reviewed capability;
+the tenant credential rejects those table and column grants even within the same schema. Do not use `GRANT ALL` or a blanket grant
 over all tables. In particular, `TRUNCATE` is not governed by row policies.
 Future table grants need the same review as their policy. RLS does not make a
 PostgreSQL superuser safe, prevent administrators altering policies, or authorize
@@ -89,9 +96,11 @@ the configured caller, fixed schema and fail-closed behavior.
 
 This integration does not supply live identity/session handling, membership or
 role grants, deployment credentials, or coverage of every sensitive endpoint and
-command. Worker and pending webhook callers must adopt the checked boundary and
-separate global-audit credentials when integrated. Restricted deployment grants
-still require provisioning and verification.
+command. The configured mapped-installation webhook caller uses the checked
+tenant boundary and a separate read-only ingress metadata capability; see the
+[durable ingress contract](durable-webhook-ingress.md). Worker and identity,
+bootstrap and lifecycle integrations remain outstanding. Restricted deployment
+credentials and grants still require provisioning and verification.
 
 ## Verification and rollout
 
@@ -106,3 +115,20 @@ migration checksums are unchanged. Before deploying, provision and test the
 restricted credentials, then deploy callers using transaction-local context.
 Do not deploy services with the migration URL. Reverting policy enforcement is
 a security downgrade; repair forward while retaining isolation.
+
+## Due-route discovery fairness
+
+Background discovery traverses the `(due_at, reference_id)` index with an exact
+PostgreSQL timestamp cursor. Each traversal fixes its upper due-time boundary at
+its first discovery statement. Newer due times wait for the next traversal, so a
+continuous stream of normal new work cannot indefinitely postpone revisiting an
+older locked or failing route. Targeted HTTP claims do not change this cursor.
+The tenant transaction rechecks current due and lease state before claiming.
+
+Eventual revisiting assumes polls continue and each traversal encounters only a
+finite number of distinct keys at or before its fixed boundary. Normal new rows
+and retries use current or future database timestamps, assuming finitely many
+in-flight transactions with timestamps at or before the boundary; an unbounded stream of
+backdated inserts or repeated changes that move rows forward within the boundary
+can prevent a traversal from ending. The boundary gives no fixed latency under a
+large backlog, and claim failures are reported as unavailable, never as queued.

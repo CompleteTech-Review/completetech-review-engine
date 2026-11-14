@@ -1,7 +1,7 @@
 # Anthropic provider source profile
 
 Refs #320/#321; `CTR-REQ-046`, `CTR-REQ-049`, `CTR-REQ-031`.
-[ADR-0011](../adr/0011-provider-source-activation-boundary.md) authorizes source and
+[ADR-0012](../adr/0012-provider-source-activation-boundary.md) authorizes source and
 owned protocol testing while launch and terms approval remain open. This profile
 implements the [provider port](provider-adapter.md), not a live-provider acceptance
 claim.

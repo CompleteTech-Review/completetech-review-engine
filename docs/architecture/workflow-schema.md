@@ -18,12 +18,14 @@ deleted or truncated.
 
 ## Node types
 
-The database accepts the §14 node types:
+The database accepts these fourteen node types from the initial storage contract:
 
 `trigger`, `routing`, `shared_scanner`, `specialist_agent`, `model_turn`,
 `context_transform`, `parallel_branch`, `consensus`, `arbitrator`, `budget`, `human`,
 `publisher`, `re_review`, `finish`.
 
-Unknown node types fail the stage check constraint. The workflow document itself is
-schema-validated by the application layer; the database guarantees an object, a version
-pin and a content hash.
+Unknown node types fail the stage check constraint. The database guarantees an object,
+a version pin and a content hash, not document or graph validity. The opt-in
+[workflow document contract](workflow-document.md) provides strict application-layer
+validation; it is not yet wired into storage writes or workflow execution. Its source
+and limits are recorded separately because the original §14 specification is unavailable.
