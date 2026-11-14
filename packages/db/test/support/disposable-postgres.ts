@@ -27,6 +27,22 @@ export interface DisposablePostgres {
   close(): Promise<void>;
 }
 
+export function throwCleanupFailures(
+  failures: unknown[],
+  state: { drainFailed?: boolean; supervisorExitedEarly?: boolean } = {},
+): void {
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1)
+    throw new AggregateError(
+      failures,
+      [
+        'disposable PostgreSQL cleanup failed',
+        ...(state.drainFailed ? ['pool drain failed'] : []),
+        ...(state.supervisorExitedEarly ? ['supervisor exited early'] : []),
+      ].join(': '),
+    );
+}
+
 export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   const script = fileURLToPath(new URL('./disposable-postgres-supervisor.mjs', import.meta.url));
   const env = { ...process.env };
@@ -80,10 +96,13 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     },
     close: async () => {
       const failures: unknown[] = [];
+      let drainFailed = false;
+      let supervisorExitedEarly = false;
       try {
         await drainFixturePools(drain, pools, admin);
       } catch (error) {
         failures.push(error);
+        drainFailed = true;
       }
       try {
         drain.assertHealthy();
@@ -91,6 +110,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
         failures.push(error);
       }
       if (child.exitCode !== null || child.signalCode !== null || !child.connected) {
+        supervisorExitedEarly = true;
         failures.push(new Error('disposable PostgreSQL supervisor exited early'));
       } else {
         const exited = new Promise<void>((resolve, reject) => {
@@ -107,9 +127,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
           failures.push(error);
         }
       }
-      if (failures.length === 1) throw failures[0];
-      if (failures.length > 1)
-        throw new AggregateError(failures, 'disposable PostgreSQL cleanup failed');
+      throwCleanupFailures(failures, { drainFailed, supervisorExitedEarly });
     },
   };
 }
