@@ -122,6 +122,11 @@
       "checksum": "1f724233c6d9be4909b85b640887cfb3a732b5e05b0c78091ab3786c2d0f3781"
     },
     {
+      "version": "0028",
+      "name": "0028_immutable_commit_snapshots.sql",
+      "checksum": "451c2c72e97606c4d5d7e1df45087173ec83a1ca51ceaad17516dc8b547379e1"
+    },
+    {
       "version": "0034",
       "name": "0034_installation_lifecycle.sql",
       "checksum": "76daf01f71e2020f5d7b1c10b1e2d60e1e491676a461e859cee38e42ed0cab27"
@@ -1481,6 +1486,121 @@
     },
     {
       "kind": "column",
+      "name": "commit_snapshots.capture_app_namespace",
+      "definition": [
+        12,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.capture_content_hash",
+      "definition": [
+        11,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.capture_document",
+      "definition": [
+        10,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.capture_github_app_id",
+      "definition": [
+        14,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.capture_installation_id",
+      "definition": [
+        13,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "commit_snapshots.captured_at",
       "definition": [
         9,
@@ -1586,6 +1706,29 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.merge_base_sha",
+      "definition": [
+        15,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -13726,6 +13869,28 @@
     },
     {
       "kind": "constraint",
+      "name": "commit_snapshots.commit_snapshots_capture_installation_fk",
+      "definition": [
+        "FOREIGN KEY (capture_installation_id, tenant_id, capture_app_namespace, capture_github_app_id) REFERENCES installations(id, tenant_id, app_namespace, github_app_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "commit_snapshots.commit_snapshots_capture_shape",
+      "definition": [
+        "CHECK (capture_document IS NULL AND capture_content_hash IS NULL AND capture_app_namespace IS NULL AND capture_installation_id IS NULL AND capture_github_app_id IS NULL AND merge_base_sha IS NULL OR capture_document IS NOT NULL AND capture_content_hash IS NOT NULL AND capture_app_namespace IS NOT NULL AND capture_installation_id IS NOT NULL AND capture_github_app_id IS NOT NULL AND merge_base_sha IS NOT NULL AND octet_length(capture_document) <= 10485760 AND capture_content_hash ~ '^[0-9a-f]{64}$'::text AND (capture_app_namespace = ANY (ARRAY['review'::text, 'planner'::text])) AND capture_github_app_id > 0 AND merge_base_sha ~ '^[0-9a-f]{40}$'::text AND base_sha IS NOT NULL AND diff IS NOT NULL)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "commit_snapshots.commit_snapshots_head_sha_check",
       "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
     },
@@ -17655,6 +17820,16 @@
       "name": "freeze_suppression()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.freeze_suppression()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.id IS DISTINCT FROM OLD.id\n     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id\n     OR NEW.repository_id IS DISTINCT FROM OLD.repository_id\n     OR NEW.finding_id IS DISTINCT FROM OLD.finding_id\n     OR NEW.fingerprint IS DISTINCT FROM OLD.fingerprint\n     OR NEW.rule_key IS DISTINCT FROM OLD.rule_key\n     OR NEW.scope IS DISTINCT FROM OLD.scope\n     OR NEW.reason IS DISTINCT FROM OLD.reason\n     OR NEW.created_by IS DISTINCT FROM OLD.created_by\n     OR NEW.audit_event_id IS DISTINCT FROM OLD.audit_event_id\n     OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key\n     OR NEW.expires_at IS DISTINCT FROM OLD.expires_at\n     OR NEW.details IS DISTINCT FROM OLD.details\n     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN\n    RAISE EXCEPTION 'suppression % is immutable', OLD.id;\n  END IF;\n  IF OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at THEN\n    RAISE EXCEPTION 'suppression % is already revoked', OLD.id;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "guard_commit_snapshot_capture()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_commit_snapshot_capture()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE\n  document jsonb;\n  bound boolean;\n  operator_owned boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.capture_document IS NOT NULL THEN\n      SELECT EXISTS (\n        SELECT 1 FROM pg_catalog.pg_roles r\n        JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n        WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n      ) INTO operator_owned;\n      IF NOT operator_owned THEN\n        RAISE EXCEPTION 'verified snapshot deletion requires retention administration'\n          USING ERRCODE = '42501';\n      END IF;\n    END IF;\n    RETURN OLD;\n  END IF;\n  IF TG_OP = 'UPDATE' THEN\n    IF OLD.capture_document IS NOT NULL OR NEW.capture_document IS NOT NULL THEN\n      RAISE EXCEPTION 'verified snapshot provenance is immutable'\n        USING ERRCODE = '23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF NEW.capture_document IS NULL THEN RETURN NEW; END IF;\n  IF octet_length(NEW.capture_document) > 10485760 THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END IF;\n  BEGIN\n    document := NEW.capture_document::jsonb;\n  EXCEPTION WHEN data_exception THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END;\n  IF jsonb_typeof(document) IS DISTINCT FROM 'object'\n    OR jsonb_typeof(NEW.files) IS DISTINCT FROM 'array' THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END IF;\n  IF NOT coalesce(\n    jsonb_typeof(document) = 'object'\n    AND (SELECT count(*) = 12 FROM jsonb_object_keys(document))\n    AND document->'schemaVersion' = '1'::jsonb\n    AND document->'app' = to_jsonb(NEW.capture_app_namespace)\n    AND document->'headSha' = to_jsonb(NEW.head_sha)\n    AND document->'baseSha' = to_jsonb(NEW.base_sha)\n    AND document->'mergeBaseSha' = to_jsonb(NEW.merge_base_sha)\n    AND document->'diff' = to_jsonb(NEW.diff)\n    AND document->'files' = NEW.files AND jsonb_typeof(NEW.files) = 'array'\n    AND jsonb_array_length(NEW.files) <= 300\n    AND jsonb_typeof(document->'owner') = 'string'\n    AND jsonb_typeof(document->'repo') = 'string'\n    AND jsonb_typeof(document->'installationId') = 'number'\n    AND jsonb_typeof(document->'repositoryId') = 'number'\n    AND jsonb_typeof(document->'pullNumber') = 'number'\n    AND NEW.capture_content_hash = encode(sha256(convert_to(NEW.capture_document, 'UTF8')), 'hex'),\n    false\n  ) THEN\n    RAISE EXCEPTION 'snapshot capture integrity mismatch' USING ERRCODE = '23514';\n  END IF;\n\n  -- Invoker rights preserve RLS. The FK authenticates installation identity;\n  -- this query also binds its GitHub IDs, repository grant and actual PR number.\n  EXECUTE format(\n    'SELECT EXISTS (\n       SELECT 1 FROM %1$I.repositories r\n       JOIN %1$I.pull_requests p ON p.repository_id = r.id AND p.tenant_id = r.tenant_id\n       JOIN %1$I.repository_installation_bindings b ON b.repository_id = r.id AND b.tenant_id = r.tenant_id\n       JOIN %1$I.installations i ON i.id = b.installation_id AND i.tenant_id = b.tenant_id\n       WHERE r.id = $1 AND r.tenant_id = $2 AND p.id = $3\n         AND NOT r.archived AND i.suspended_at IS NULL\n         AND b.installation_id = $4 AND b.app_namespace = $5 AND b.github_app_id = $6\n         AND i.app_namespace = b.app_namespace AND i.github_app_id = b.github_app_id\n         AND $7->''installationId'' = to_jsonb(i.github_installation_id)\n         AND $7->''repositoryId'' = to_jsonb(r.github_repo_id)\n         AND $7->''pullNumber'' = to_jsonb(p.github_pr_number)\n         AND (($7->>''owner'') || ''/'' || ($7->>''repo'')) = r.full_name\n     )', TG_TABLE_SCHEMA)\n    INTO bound USING NEW.repository_id, NEW.tenant_id, NEW.pull_request_id,\n      NEW.capture_installation_id, NEW.capture_app_namespace, NEW.capture_github_app_id, document;\n  IF NOT coalesce(bound, false) THEN\n    RAISE EXCEPTION 'snapshot capture binding mismatch' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -33342,6 +33517,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "commit_snapshots.commit_snapshots_capture_installation_fk.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "commit_snapshots.commit_snapshots_capture_installation_fk.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "commit_snapshots.commit_snapshots_pull_request_id_repository_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -33809,6 +33994,16 @@
       "kind": "internal_trigger",
       "name": "installation_lifecycle_state.installation_lifecycle_state_tenant_id_fkey.5",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.commit_snapshots_capture_installation_fk.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "installations.commit_snapshots_capture_installation_fk.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -37856,6 +38051,15 @@
       "name": "billing_channels.billing_channels_one_authoritative",
       "definition": [
         "CREATE CONSTRAINT TRIGGER billing_channels_one_authoritative AFTER INSERT OR DELETE OR UPDATE ON billing_channels DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assert_single_authoritative_billing_channel()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "commit_snapshots.commit_snapshots_capture_guard",
+      "definition": [
+        "CREATE TRIGGER commit_snapshots_capture_guard BEFORE INSERT OR DELETE OR UPDATE ON commit_snapshots FOR EACH ROW EXECUTE FUNCTION guard_commit_snapshot_capture()",
         "O",
         null
       ]
