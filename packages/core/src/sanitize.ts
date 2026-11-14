@@ -1097,8 +1097,10 @@ function htmlPayloads(text: string): readonly string[] {
     else while (cursor < text.length && !/[\s>]/.test(text[cursor]!)) cursor++;
     const value = text.slice(first, cursor);
     payloads.push(value);
-    const emptyQuoted = !value && (quote === '"' || quote === "'") && text[cursor] === quote;
-    if (!emptyQuoted && pendingGeneric(`${name[0]}=`)) payloads.push(`${name[0]}=${value}`);
+    // The real closing delimiter completes the attribute value, regardless
+    // of its contents. Its payload can still contain an independent header.
+    const closedQuoted = (quote === '"' || quote === "'") && text[cursor] === quote;
+    if (!closedQuoted && pendingGeneric(`${name[0]}=`)) payloads.push(`${name[0]}=${value}`);
     if (quote === '"' || quote === "'") cursor++;
   }
   return payloads;
@@ -1765,6 +1767,9 @@ function removeMarkup(raw: PublicationText): PublicationText {
               '[image removed]',
               token.content + ' ' + token.attrs?.map((attribute) => String(attribute[1])).join(' '),
               [
+                // Parsed alt children remove only parser-owned formatting;
+                // code and literal punctuation remain in their content.
+                ...(token.children ? [token.children.map((child) => child.content).join('')] : []),
                 token.content,
                 ...parsed.payloads(token),
                 ...(token.attrs?.map((attribute) => String(attribute[1])) ?? []),

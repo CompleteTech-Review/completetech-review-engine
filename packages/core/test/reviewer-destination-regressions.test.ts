@@ -133,3 +133,38 @@ it('protects a quoted credential after a formatting tag with an attribute', () =
   expect(output).not.toContain('HIDDENSECRETXYZ9');
   expect(output).toContain('SENTINEL');
 });
+
+describe('formatted removed bodies and closed HTML attributes', () => {
+  it('does not disclose a shortened installation body hidden by image formatting', () => {
+    for (const body of ['AAA**BBB**.CCC**DDD**.EEE**FFF**', 'AbC**'.repeat(164) + '.DeF.GhIJ']) {
+      const output = sanitizePublishedText(`before ghs_123_![${body}](x)SECRETTAIL9 SENTINEL`);
+      expect(output).not.toContain('SECRETTAIL9');
+      expect(output).not.toContain('ghs');
+      expect(output).toContain('SENTINEL');
+    }
+  });
+  it.each([' ', '\t', '\n', '&#32;', '&Tab;', '&nbsp;', '&#x200b;', '&quot;', '"'])(
+    'preserves evidence after closed attribute value %s',
+    (value) => {
+      for (const quote of ["'", '"']) {
+        if (value === quote) continue;
+        const output = sanitizePublishedText(
+          `before <input password=${quote}${value}${quote}> PUBLIC_EVIDENCE SENTINEL`,
+        );
+        expect(output).toContain('PUBLIC\\_EVIDENCE');
+        expect(output).toContain('SENTINEL');
+      }
+    },
+  );
+});
+
+it.each(['"', '&quot;', '&#x200b;'])(
+  'preserves quoted prose after a closed attribute containing %s',
+  (value) => {
+    const output = sanitizePublishedText(
+      `before <input password='${value}'> "ordinary evidence" SENTINEL`,
+    );
+    expect(output).toContain('ordinary evidence');
+    expect(output).toContain('SENTINEL');
+  },
+);

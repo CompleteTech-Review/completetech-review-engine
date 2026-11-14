@@ -162,3 +162,22 @@ it('conservatively redacts an ambiguous quoted continuation in publication', asy
   expect(result).not.toContain('ordinary evidence');
   expect(result).toContain('SENTINEL');
 });
+
+describe('formatted hidden installation bodies and complete HTML attributes', () => {
+  it('protects a formatted image body on actual publication surfaces', async () => {
+    const result = await publish(
+      'before ghs_123_![AAA**BBB**.CCC**DDD**.EEE**FFF**](x)SECRETTAIL9 SENTINEL',
+    );
+    expect(result).not.toContain('SECRETTAIL9');
+    expect(result).toContain('SENTINEL');
+  });
+  it.each([' ', '\t', '&#32;', '&Tab;', '&nbsp;', '&#x200b;', '&quot;'])(
+    'retains evidence after a closed attribute containing %s',
+    async (value) => {
+      const result = await publish(`before <input password='${value}'> PUBLIC_EVIDENCE SENTINEL`);
+      expect(result).toContain('PUBLIC');
+      expect(result).toContain('EVIDENCE');
+      expect(result).toContain('SENTINEL');
+    },
+  );
+});
