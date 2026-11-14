@@ -60,6 +60,21 @@ const ASSIGNMENT_PATTERN: readonly [RegExp, string] = [
   `$1=${REDACTED}`,
 ];
 
+// A next-key match needs an assignment delimiter after the current one. With
+// only one delimiter in the text, that alternative cannot match; retain the
+// placeholder alternative and the rest of the assignment grammar unchanged.
+const ASSIGNMENT_SINGLE_DELIMITER = new RegExp(
+  ASSIGNMENT_PATTERN[0].source.replaceAll(String.raw`(?=[^\s:=]{0,1100}\s*[:=])`, '(?!)'),
+  'gi',
+);
+
+function assignmentPatternFor(text: string): RegExp {
+  const firstDelimiter = text.search(/[:=]/);
+  return firstDelimiter >= 0 && !/[:=]/.test(text.slice(firstDelimiter + 1))
+    ? ASSIGNMENT_SINGLE_DELIMITER
+    : ASSIGNMENT_PATTERN[0];
+}
+
 /** Return the index just past a balanced `{…}` or `[…]`, respecting quotes and escapes. */
 function balancedValueEnd(text: string, start: number): number | undefined {
   const stack: string[] = [];
@@ -1115,7 +1130,7 @@ function redactCredentials(
       },
       quotedValueOffset,
     );
-  replace(ASSIGNMENT_PATTERN[0], (match) => `${match[1]!}=${REDACTED}`, assignmentValueOffset);
+  replace(assignmentPatternFor(text), (match) => `${match[1]!}=${REDACTED}`, assignmentValueOffset);
   return text.replace(
     /\uE000CTRQK(\d+)\uE001/g,
     (_match, index: string) => saved[Number(index)] ?? _match,
@@ -1594,7 +1609,7 @@ function protectedGenericReplacement(
 
 function projectedCredentialReplace(
   input: PublicationText,
-  pattern: RegExp,
+  pattern: RegExp | ((text: string) => RegExp),
   replacement: (
     match: RegExpExecArray,
     retain: (prefix: string, offset: number, suffix: string) => PublicationText,
@@ -1604,9 +1619,10 @@ function projectedCredentialReplace(
   sensitiveOffset: (match: RegExpExecArray) => number = () => 0,
 ): PublicationText {
   const view = credentialView(input, occupancy);
+  const selectedPattern = typeof pattern === 'function' ? pattern(view.text) : pattern;
   return publicationEdits(
     input,
-    [...view.text.matchAll(pattern)].map((match) => {
+    [...view.text.matchAll(selectedPattern)].map((match) => {
       const sensitiveStart = match.index + sensitiveOffset(match);
       if (sensitiveStart < match.index + match[0].length)
         observer?.(
@@ -1713,7 +1729,7 @@ function redactPublicationCredentials(
   }
   value = projectedCredentialReplace(
     value,
-    ASSIGNMENT_PATTERN[0],
+    assignmentPatternFor,
     (match, retain) => retain(match[1]!, 0, `=${REDACTED}`),
     true,
     observer,
