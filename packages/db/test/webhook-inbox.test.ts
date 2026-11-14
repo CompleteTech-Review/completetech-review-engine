@@ -11,7 +11,11 @@ import {
   type TenantDatabase,
   type TenantQueries,
 } from '../src/tenant-database.js';
-import { openIngressMetadata, type IngressMetadata } from '../src/ingress-metadata.js';
+import {
+  dueDiscoverySql,
+  openIngressMetadata,
+  type IngressMetadata,
+} from '../src/ingress-metadata.js';
 import { createWebhookInbox, type IngressRecord } from '../src/webhook-inbox.js';
 import { startDisposablePostgres, type DisposablePostgres } from './support/disposable-postgres.js';
 
@@ -173,6 +177,67 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     ).rejects.toThrow('Ingress metadata unavailable');
     await expect(metadata.due(1)).rejects.toThrow('Ingress metadata unavailable');
   }
+
+  it('uses the due-time index for bounded discovery and exact keyset pagination', async () => {
+    const client = await fixture.admin.connect();
+    try {
+      await client.query(
+        'CREATE TEMP TABLE webhook_dispatch_routes (reference_id uuid PRIMARY KEY, routing_tenant uuid NOT NULL, due_at timestamptz NOT NULL)',
+      );
+      await client.query(
+        'CREATE INDEX probe_due_idx ON webhook_dispatch_routes (due_at, reference_id)',
+      );
+      await client.query(
+        `INSERT INTO webhook_dispatch_routes
+        SELECT md5(i::text)::uuid, $1::uuid,
+          CASE WHEN i <= 8 THEN '2020-01-01 00:00:00+00'::timestamptz + i * interval '1 microsecond'
+          ELSE '2099-01-01 00:00:00+00'::timestamptz END FROM generate_series(1,100000) i`,
+        [tenants[0]],
+      );
+      await client.query('ANALYZE webhook_dispatch_routes');
+      const first = await client.query<{ dueAt: string; referenceId: string; cycleUntil: string }>(
+        dueDiscoverySql('pg_temp', 'first'),
+        [3],
+      );
+      const rest = await client.query<{ dueAt: string; referenceId: string; cycleUntil: string }>(
+        dueDiscoverySql('pg_temp', 'after'),
+        [100, first.rows[2]!.dueAt, first.rows[2]!.referenceId, first.rows[2]!.cycleUntil],
+      );
+      expect([...first.rows, ...rest.rows]).toHaveLength(8);
+      expect(rest.rows.every((row) => row.cycleUntil === first.rows[0]!.cycleUntil)).toBe(true);
+      expect(new Set([...first.rows, ...rest.rows].map((row) => row.dueAt)).size).toBe(8);
+      await client.query(
+        `INSERT INTO webhook_dispatch_routes VALUES (gen_random_uuid(), $1, $2::timestamptz + interval '1 microsecond')`,
+        [tenants[0], first.rows[0]!.cycleUntil],
+      );
+      await client.query('SELECT pg_sleep(0.01)');
+      const bounded = await client.query(dueDiscoverySql('pg_temp', 'after'), [
+        100,
+        first.rows[2]!.dueAt,
+        first.rows[2]!.referenceId,
+        first.rows[0]!.cycleUntil,
+      ]);
+      expect(bounded.rows).toHaveLength(5);
+      const nextCycle = await client.query(dueDiscoverySql('pg_temp', 'first'), [100]);
+      expect(nextCycle.rows).toHaveLength(9);
+      for (const [mode, values] of [
+        ['first', [8]],
+        ['after', [8, first.rows[2]!.dueAt, first.rows[2]!.referenceId, first.rows[2]!.cycleUntil]],
+      ] as const) {
+        const plan = await client.query<{ 'QUERY PLAN': Array<{ Plan: unknown }> }>(
+          `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${dueDiscoverySql('pg_temp', mode)}`,
+          [...values],
+        );
+        const json = JSON.stringify(plan.rows[0]!['QUERY PLAN']);
+        expect(json).toContain('probe_due_idx');
+        expect(json).toContain('Index Cond');
+        expect(json).not.toContain('Sort');
+      }
+    } finally {
+      await client.query('DROP TABLE IF EXISTS pg_temp.webhook_dispatch_routes');
+      client.release();
+    }
+  }, 30000);
 
   it('uses an indexed point lookup for canonical GUID replay under the restricted FORCE-RLS role', async () => {
     type Plan = {
@@ -1050,9 +1115,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     const controller = new AbortController();
     const blocker = await fixture.admin.connect();
     await blocker.query('BEGIN');
-    await blocker.query(`SELECT id FROM "${schema}".webhook_outbox WHERE id=$1 FOR UPDATE`, [
-      saved.referenceId,
-    ]);
+    await blocker.query(`LOCK TABLE "${schema}".webhook_outbox IN ACCESS EXCLUSIVE MODE`);
     try {
       const claim = inbox.claim(
         { owner: randomUUID(), limit: 1, leaseMs: 30000, reference },
@@ -1060,7 +1123,9 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       );
       const timer = setTimeout(() => controller.abort(), 50);
       try {
-        await expect(claim).rejects.toThrow();
+        const leases = await claim;
+        expect(leases).toHaveLength(0);
+        expect(leases.unavailable).toBe(true);
       } finally {
         clearTimeout(timer);
       }
@@ -1074,5 +1139,77 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     await expect(inbox.accept(record(), AbortSignal.abort())).rejects.toThrow(
       'Ingress metadata unavailable',
     );
+  });
+
+  it('rotates past a locked full page and returns to it after wraparound', async () => {
+    const rows = await Promise.all([accepted(), accepted()]);
+    for (const [index, row] of rows.entries())
+      await fixture.admin.query(
+        `UPDATE "${schema}".webhook_outbox SET next_attempt_at='2000-01-01 00:00:00+00'::timestamptz + $2::integer * interval '1 microsecond' WHERE id=$1`,
+        [row.saved.referenceId, index],
+      );
+    const blocker = await fixture.admin.connect();
+    await blocker.query('BEGIN');
+    await blocker.query(`SELECT id FROM "${schema}".webhook_outbox WHERE id=$1 FOR UPDATE`, [
+      rows[0]!.saved.referenceId,
+    ]);
+    const isolated = createWebhookInbox(database, metadata);
+    const options = { owner: randomUUID(), limit: 1, leaseMs: 30000 };
+    try {
+      expect(await isolated.claim(options)).toHaveLength(0);
+      const [next] = await isolated.claim(options);
+      expect(next?.reference.id).toBe(rows[1]!.saved.referenceId);
+      expect(await isolated.confirm(next!)).toBe(true);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+    // A bounded traversal may encounter other pre-existing routes before wrapping.
+    let recovered = false;
+    for (let i = 0; i < 100 && !recovered; i++) {
+      const leases = await isolated.claim(options);
+      for (const lease of leases) {
+        if (lease.reference.id === rows[0]!.saved.referenceId) recovered = true;
+        await isolated.confirm(lease);
+      }
+    }
+    expect(recovered).toBe(true);
+  });
+
+  it('skips a locked route, dispatches other tenants, and recovers the locked route', async () => {
+    const rows = await Promise.all([
+      accepted(record(bindings[0]!)),
+      accepted(record(bindings[2]!)),
+      accepted(record(bindings[0]!)),
+    ]);
+    const ordered = rows.map((row) => row.saved.referenceId).sort();
+    const blocker = await fixture.admin.connect();
+    await blocker.query('BEGIN');
+    await blocker.query(`SELECT id FROM "${schema}".webhook_outbox WHERE id=$1 FOR UPDATE`, [
+      ordered[1],
+    ]);
+    const isolated = createWebhookInbox(database, metadata);
+    const sent: string[] = [];
+    try {
+      const leases = await isolated.claim({ owner: randomUUID(), limit: 100, leaseMs: 30000 });
+      for (const lease of leases) {
+        if (ordered.includes(lease.reference.id)) {
+          sent.push(lease.reference.id);
+          expect(await isolated.confirm(lease)).toBe(true);
+        }
+      }
+      expect(sent.sort()).toEqual([ordered[0], ordered[2]]);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+    const [recovered] = await isolated.claim({
+      owner: randomUUID(),
+      limit: 1,
+      leaseMs: 30000,
+      reference: { version: 1, id: ordered[1]! },
+    });
+    expect(recovered?.reference.id).toBe(ordered[1]);
+    expect(await isolated.confirm(recovered!)).toBe(true);
   });
 });

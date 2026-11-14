@@ -96,9 +96,11 @@ the configured caller, fixed schema and fail-closed behavior.
 
 This integration does not supply live identity/session handling, membership or
 role grants, deployment credentials, or coverage of every sensitive endpoint and
-command. Worker and pending webhook callers must adopt the checked boundary and
-separate global-audit credentials when integrated. Restricted deployment grants
-still require provisioning and verification.
+command. The configured mapped-installation webhook caller uses the checked
+tenant boundary and a separate read-only ingress metadata capability; see the
+[durable ingress contract](durable-webhook-ingress.md). Worker and identity,
+bootstrap and lifecycle integrations remain outstanding. Restricted deployment
+credentials and grants still require provisioning and verification.
 
 ## Verification and rollout
 
@@ -113,3 +115,20 @@ migration checksums are unchanged. Before deploying, provision and test the
 restricted credentials, then deploy callers using transaction-local context.
 Do not deploy services with the migration URL. Reverting policy enforcement is
 a security downgrade; repair forward while retaining isolation.
+
+## Due-route discovery fairness
+
+Background discovery traverses the `(due_at, reference_id)` index with an exact
+PostgreSQL timestamp cursor. Each traversal fixes its upper due-time boundary at
+its first discovery statement. Newer due times wait for the next traversal, so a
+continuous stream of normal new work cannot indefinitely postpone revisiting an
+older locked or failing route. Targeted HTTP claims do not change this cursor.
+The tenant transaction rechecks current due and lease state before claiming.
+
+Eventual revisiting assumes polls continue and each traversal encounters only a
+finite number of distinct keys at or before its fixed boundary. Normal new rows
+and retries use current or future database timestamps, assuming finitely many
+in-flight transactions with timestamps at or before the boundary; an unbounded stream of
+backdated inserts or repeated changes that move rows forward within the boundary
+can prevent a traversal from ending. The boundary gives no fixed latency under a
+large backlog, and claim failures are reported as unavailable, never as queued.

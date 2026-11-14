@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { IngressMetadata } from './ingress-metadata.js';
+import type { DueCursor, IngressMetadata } from './ingress-metadata.js';
 import type { TenantDatabase } from './tenant-database.js';
 
 export interface IngressRecord {
@@ -30,6 +30,9 @@ export type StoredIngress =
 
 /** Uses server-owned SQL and verified metadata; no payload is read pre-tenant. */
 export function createWebhookInbox(database: TenantDatabase, metadata: IngressMetadata) {
+  // Rotate through the ordered key space across bounded passes, including rows
+  // that cannot be locked or whose tenant transaction fails.
+  let cursor: DueCursor | undefined;
   return {
     async accept(record: IngressRecord, signal?: AbortSignal): Promise<StoredIngress> {
       if (
@@ -114,7 +117,7 @@ export function createWebhookInbox(database: TenantDatabase, metadata: IngressMe
         reference?: { version: 1; id: string };
       },
       signal?: AbortSignal,
-    ): Promise<IngressLease[]> {
+    ): Promise<IngressLease[] & { unavailable?: boolean }> {
       if (
         !Number.isInteger(options.leaseMs) ||
         options.leaseMs < 1000 ||
@@ -122,31 +125,52 @@ export function createWebhookInbox(database: TenantDatabase, metadata: IngressMe
         !/^[a-f0-9-]{36}$/.test(options.owner)
       )
         throw new Error('Invalid ingress lease');
-      const routes = await metadata.due(options.limit, options.reference?.id, signal);
-      const leases: IngressLease[] = [];
+      const routes = await metadata.due(
+        options.limit,
+        options.reference?.id,
+        signal,
+        options.reference ? undefined : cursor,
+      );
+      const leases: IngressLease[] & { unavailable?: boolean } = [];
       for (const route of routes) {
-        if (signal?.aborted) break;
-        const lease = await database.transaction(
-          route.tenantId,
-          async (q) => {
-            await q.query("SET LOCAL lock_timeout = '500ms'");
-            const claimed = await q.query<{ id: string; lease_epoch: string; attempts: number }>(
-              `UPDATE webhook_outbox SET lease_owner=$2, lease_epoch=lease_epoch+1, lease_until=clock_timestamp()+$3::integer*interval '1 millisecond', attempts=LEAST(attempts::bigint+1,2147483647)::integer WHERE id=$1 AND state='pending' AND next_attempt_at <= clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) RETURNING id,lease_epoch,attempts`,
-              [route.referenceId, options.owner, options.leaseMs],
-            );
-            return claimed.rows[0];
-          },
-          signal,
-        );
-        if (lease)
-          leases.push({
-            reference: { version: 1, id: lease.id },
-            tenantId: route.tenantId,
-            owner: options.owner,
-            epoch: lease.lease_epoch,
-            attempt: lease.attempts,
-          });
+        if (signal?.aborted) {
+          leases.unavailable = true;
+          break;
+        }
+        if (!options.reference)
+          cursor = {
+            dueAt: route.dueAt,
+            referenceId: route.referenceId,
+            cycleUntil: cursor?.cycleUntil ?? route.cycleUntil,
+          };
+        try {
+          const lease = await database.transaction(
+            route.tenantId,
+            async (q) => {
+              await q.query("SET LOCAL lock_timeout = '500ms'");
+              const claimed = await q.query<{ id: string; lease_epoch: string; attempts: number }>(
+                `UPDATE webhook_outbox SET lease_owner=$2, lease_epoch=lease_epoch+1, lease_until=clock_timestamp()+$3::integer*interval '1 millisecond', attempts=LEAST(attempts::bigint+1,2147483647)::integer WHERE id=(SELECT id FROM webhook_outbox WHERE id=$1 AND state='pending' AND next_attempt_at <= clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) FOR UPDATE SKIP LOCKED) RETURNING id,lease_epoch,attempts`,
+                [route.referenceId, options.owner, options.leaseMs],
+              );
+              return claimed.rows[0];
+            },
+            signal,
+          );
+          if (lease)
+            leases.push({
+              reference: { version: 1, id: lease.id },
+              tenantId: route.tenantId,
+              owner: options.owner,
+              epoch: lease.lease_epoch,
+              attempt: lease.attempts,
+            });
+        } catch {
+          leases.unavailable = true;
+          if (signal?.aborted) break;
+        }
       }
+      if (!options.reference && !signal?.aborted && routes.length < options.limit)
+        cursor = undefined;
       return leases;
     },
     async confirm(lease: IngressLease, signal?: AbortSignal): Promise<boolean> {
