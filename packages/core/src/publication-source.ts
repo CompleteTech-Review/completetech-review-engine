@@ -431,7 +431,7 @@ export function mappedPublicationParser(markdown: MarkdownIt): {
       if (!result || silent) return result;
       const context = contexts.get(state.env);
       const bits = inlineBits.get(state);
-      if (!context || !bits) return result;
+      if (!context) return result;
       let cursor = start;
       for (const token of state.tokens.slice(first)) {
         if (
@@ -445,6 +445,7 @@ export function mappedPublicationParser(markdown: MarkdownIt): {
               ? (context.referencePayloads.get(token.meta.label) ?? [])
               : fields.fields.filter((field) => field.end <= state.pos).map((field) => field.text),
           );
+        if (!bits) continue;
         if (!owned.has(token)) {
           if (token.type === 'image' || token.type === 'html_inline') {
             const range = sourceRange(bits.slice(start, state.pos));

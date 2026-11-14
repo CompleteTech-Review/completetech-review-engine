@@ -211,3 +211,43 @@ it('does not remove literal code punctuation or whitespace to invent hidden body
     expect(output).toContain('SENTINEL');
   }
 });
+
+describe('nested image fields and empty formatting gaps', () => {
+  it.each(['![![x](x "password=&quot;")](x)', '![<i a="password=&quot;">](x)'])(
+    'protects nested field %s',
+    (owner) => {
+      const output = sanitizePublishedText(
+        `before ${owner} FIRSTPART HIDDENSECRETXYZ9&quot; SENTINEL`,
+      );
+      expect(output).not.toContain('HIDDENSECRETXYZ9');
+      expect(output).toContain('before');
+      expect(output).toContain('SENTINEL');
+    },
+  );
+  it.each(['<!--password=-->', '<!--Bearer -->', '![password=](x)', '<i title="password=">'])(
+    'protects scalar following empty formatting after %s',
+    (owner) => {
+      for (const gap of [' ', '\t', '\n']) {
+        const output = sanitizePublishedText(`before ${owner}<i>${gap}HIDDENSECRETXYZ9 SENTINEL`);
+        expect(output).not.toContain('HIDDENSECRETXYZ9');
+        expect(output).toContain('before');
+        expect(output).toContain('SENTINEL');
+      }
+    },
+  );
+});
+
+it.each([
+  '![![x](password=&quot;)](x)',
+  '![[x](x "password=&quot;")](x)',
+  '![<!--password=&quot;-->](x)',
+])('protects a nested parser-owned field in %s', (owner) => {
+  const output = sanitizePublishedText(`before ${owner} FIRSTPART HIDDENSECRETXYZ9&quot; SENTINEL`);
+  expect(output).not.toContain('HIDDENSECRETXYZ9');
+  expect(output).toContain('SENTINEL');
+});
+it('preserves evidence after a completed nested HTML credential attribute', () => {
+  const output = sanitizePublishedText('before ![<i password=" ">](x) PUBLIC_EVIDENCE SENTINEL');
+  expect(output).toContain('PUBLIC\\_EVIDENCE');
+  expect(output).toContain('SENTINEL');
+});

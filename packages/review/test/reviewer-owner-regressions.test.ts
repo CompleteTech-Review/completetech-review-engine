@@ -198,3 +198,25 @@ describe('nested image alt on actual publication', () => {
     expect(result).toContain('SENTINEL');
   });
 });
+
+describe('nested fields and empty formatting gaps on publication', () => {
+  it.each([
+    'before ![![x](x "password=&quot;")](x) FIRSTPART HIDDENSECRETXYZ9&quot; SENTINEL',
+    'before ![<i a="password=&quot;">](x) FIRSTPART HIDDENSECRETXYZ9&quot; SENTINEL',
+    'before <!--password=--><i> HIDDENSECRETXYZ9 SENTINEL',
+    'before <!--Bearer --><i>\tHIDDENSECRETXYZ9 SENTINEL',
+    'before ![password=](x)<i>\nHIDDENSECRETXYZ9 SENTINEL',
+    'before <i title="password="><i> HIDDENSECRETXYZ9 SENTINEL',
+  ])('protects actual inline publication', async (input) => {
+    const result = await publish(input);
+    expect(result).not.toContain('HIDDENSECRETXYZ9');
+    expect(result).toContain('before');
+    expect(result).toContain('SENTINEL');
+  });
+  it('preserves unrelated evidence after a completed nested attribute', async () => {
+    const result = await publish('before ![<i password=" ">](x) PUBLIC_EVIDENCE SENTINEL');
+    expect(result).toContain('PUBLIC');
+    expect(result).toContain('EVIDENCE');
+    expect(result).toContain('SENTINEL');
+  });
+});

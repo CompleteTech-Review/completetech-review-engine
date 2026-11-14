@@ -307,6 +307,7 @@ interface RemovedOwner extends RedactionSpan {
   readonly headers: ReadonlySet<string>;
   readonly blockBoundary: boolean;
   readonly wholeValue: boolean;
+  readonly formattingGap: boolean;
   readonly id: object;
 }
 interface InstallationSeed {
@@ -436,6 +437,8 @@ function removedPublication(
         headers,
         blockBoundary,
         wholeValue: payloads?.length === 0,
+        formattingGap:
+          marker.includes('html removed') && /^<\/?[A-Za-z][\w:-]*\s*\/?\s*>$/.test(text),
       },
     ],
     rawContext: explicitContext ?? (typeof owned === 'string' ? undefined : owned.rawContext),
@@ -1242,6 +1245,7 @@ function redactOwnedGeneric(input: PublicationText, preserveSensitivity = false)
         if (candidate.id === seed.owner) return false;
         if (candidate.wholeValue) return true;
         if (candidate.start < seed.at + seed.prefix.length + 1) return true;
+        if (candidate.formattingGap) return false;
         const next = nextMeaningful[candidate.end]!;
         if (next >= shadow.text.length) return true;
         const source = shadow.text.slice(next, next + 34);
@@ -1696,7 +1700,8 @@ function removeMarkup(raw: PublicationText): PublicationText {
   let altWork = 0;
   const imageAlt = (
     children: NonNullable<(typeof tokens)[number]['children']>,
-  ): string | undefined => {
+  ): { text: string; fields: string[] } | undefined => {
+    const fields: string[] = [];
     const stack: { tokens: typeof children; index: number }[] = [{ tokens: children, index: 0 }];
     const chunks: string[] = [];
     while (stack.length) {
@@ -1707,6 +1712,20 @@ function removeMarkup(raw: PublicationText): PublicationText {
       }
       const child = frame.tokens[frame.index++]!;
       if (++altWork > 32768) return undefined;
+      if (child.type === 'image' || child.type === 'link_open') {
+        for (const field of parsed.payloads(child)) {
+          altWork += field.length;
+          if (altWork > 32768) return undefined;
+          fields.push(field);
+        }
+      }
+      if (child.type === 'html_inline' || child.type === 'html_block') {
+        for (const field of htmlPayloads(child.content)) {
+          altWork += field.length;
+          if (altWork > 32768) return undefined;
+          fields.push(field);
+        }
+      }
       if (child.type === 'image') {
         if (!child.children) return undefined;
         stack.push({ tokens: child.children, index: 0 });
@@ -1718,7 +1737,7 @@ function removeMarkup(raw: PublicationText): PublicationText {
         chunks.push(child.content);
       } else if (child.type === 'softbreak' || child.type === 'hardbreak') chunks.push('\n');
     }
-    return chunks.join('');
+    return { text: chunks.join(''), fields };
   };
   const tokenText = (
     token: (typeof tokens)[number],
@@ -1800,7 +1819,8 @@ function removeMarkup(raw: PublicationText): PublicationText {
               [
                 // Parsed alt children remove only parser-owned formatting;
                 // code and literal punctuation remain in their content.
-                alt,
+                alt.text,
+                ...alt.fields,
                 token.content,
                 ...parsed.payloads(token),
                 ...(token.attrs?.map((attribute) => String(attribute[1])) ?? []),
