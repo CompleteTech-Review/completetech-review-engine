@@ -16,7 +16,9 @@ const path = z
   .string()
   .min(1)
   .max(256)
-  .regex(/^(?!\/)(?!.*\/$)(?!.*\/\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))[A-Za-z0-9_.*?/-]+(?![\s\S])/);
+  .regex(
+    /^(?!\/)(?!.*\/$)(?!.*\/\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))(?!.*(?:^|\/)(?:[^/]+\*\*|\*\*[^/]+))[A-Za-z0-9_.*?/-]+(?![\s\S])/,
+  );
 const MAX_INSTRUCTION_CHARACTERS = 16_384;
 // JSON Schema maxLength counts Unicode code points, not UTF-16 code units.
 const instructions = z.string().refine((value) => {

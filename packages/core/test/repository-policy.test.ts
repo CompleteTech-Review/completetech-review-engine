@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { AGENT_CATALOG } from '../src/agent-catalog.js';
+import { matchesRepositoryPath } from '../src/routing.js';
 import {
   REPOSITORY_POLICY_JSON_SCHEMA,
   RepositoryPolicySchema,
@@ -88,6 +89,27 @@ describe('repository configuration v1', () => {
       parity({ schemaVersion: 1, paths: { include: [path], exclude: [] } }, true);
     },
   );
+
+  it.each([
+    ['**', true],
+    ['**/src/**', true],
+    ['src/*foo/*.ts', true],
+    ['src/**foo', false],
+    ['src/a**/file.ts', false],
+    ['src/***/file.ts', false],
+    ['src/foo**bar/file.ts', false],
+    ['src/****/file.ts', false],
+  ])('agrees with routing on globstar segments in either list: %s', (selector, accepted) => {
+    parity({ schemaVersion: 1, paths: { include: [selector], exclude: [] } }, accepted);
+    parity({ schemaVersion: 1, paths: { include: ['**'], exclude: [selector] } }, accepted);
+    if (accepted) {
+      expect(() => matchesRepositoryPath(selector, 'src/file.ts')).not.toThrow();
+    } else {
+      expect(() => matchesRepositoryPath(selector, 'src/file.ts')).toThrow(
+        '** must be a whole path segment',
+      );
+    }
+  });
 
   it('applies the same Unicode character limit in both validators', () => {
     parity({ schemaVersion: 1, customInstructions: '😀'.repeat(16_384) }, true);
