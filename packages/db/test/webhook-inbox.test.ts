@@ -546,6 +546,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     'duplicate',
     'missing-key',
     'changed-status',
+    'generated-first',
     'roundtrip',
   ] as const)('preserves inverse migration invariants for %s', async (scenario) => {
     const inverse = readFileSync(
@@ -614,6 +615,16 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           `INSERT INTO "${target}".webhook_deliveries (tenant_id,app_slug,delivery_id,event,payload,signature_valid) VALUES ($1,'planner',$2,'push','{}',true)`,
           [tenant, delivery],
         );
+      let selectedKeylessId: string | undefined;
+      if (scenario === 'generated-first') {
+        const selected = await fixture.admin.query(
+          `INSERT INTO "${target}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status) VALUES ($1,'review',$2,'pending') RETURNING id,idempotency_key,reconciliation_keyless`,
+          [tenant, delivery],
+        );
+        selectedKeylessId = selected.rows[0].id;
+        expect(selected.rows[0].idempotency_key).toMatch(/^db:reconciliation:v3:/);
+        expect(selected.rows[0].reconciliation_keyless).toBe(true);
+      }
       if (scenario !== 'duplicate')
         await fixture.admin.query(
           `INSERT INTO "${target}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status,idempotency_key) VALUES ($1,'review',$2,'pending',$3)`,
@@ -634,6 +645,13 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           `INSERT INTO "${target}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status,idempotency_key) VALUES ($1,'review',$2,'reconciled',$3)`,
           [tenant, delivery, `db:reconciliation:${tenant}:${delivery}:reconciled`],
         );
+      }
+      if (scenario === 'generated-first') {
+        const retry = await fixture.admin.query(
+          `INSERT INTO "${target}".delivery_reconciliations (tenant_id,app_slug,delivery_id,status) VALUES ($1,'review',$2,'pending') ON CONFLICT (tenant_id,idempotency_key) DO UPDATE SET details=EXCLUDED.details RETURNING id`,
+          [tenant, delivery],
+        );
+        expect(retry.rows).toEqual([{ id: selectedKeylessId }]);
       }
       const before = (
         await fixture.admin.query(`SELECT * FROM "${target}".delivery_reconciliations ORDER BY id`)
@@ -667,7 +685,9 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           await expect(client.query(inverse)).rejects.toThrow(
             scenario === 'duplicate'
               ? 'globally unique delivery IDs'
-              : scenario === 'missing-key' || scenario === 'changed-status'
+              : scenario === 'missing-key' ||
+                  scenario === 'changed-status' ||
+                  scenario === 'generated-first'
                 ? 'keyless retry identities'
                 : 'requires reviewed drain/export',
           );

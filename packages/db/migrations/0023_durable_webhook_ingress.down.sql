@@ -15,7 +15,9 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM webhook_deliveries GROUP BY delivery_id HAVING count(*) > 1) THEN
     RAISE EXCEPTION 'downgrade requires globally unique delivery IDs across apps';
   END IF;
-  IF EXISTS (SELECT 1 FROM delivery_reconciliations r WHERE (r.reconciliation_creation_status IS NOT NULL AND r.reconciliation_creation_status <> r.status) OR NOT EXISTS (
+  IF EXISTS (SELECT 1 FROM delivery_reconciliations r WHERE (r.reconciliation_creation_status IS NOT NULL AND r.reconciliation_creation_status <> r.status)
+    OR (r.reconciliation_keyless AND r.idempotency_key <> 'db:reconciliation:' || r.tenant_id::text || ':' || r.delivery_id || ':' || r.reconciliation_creation_status)
+    OR NOT EXISTS (
     SELECT 1 FROM delivery_reconciliations old WHERE old.tenant_id=r.tenant_id
       AND old.app_slug=r.app_slug AND old.delivery_id=r.delivery_id AND old.status=r.status
       AND old.idempotency_key='db:reconciliation:' || r.tenant_id::text || ':' || r.delivery_id || ':' || r.status
