@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Pool, type QueryResult, type QueryResultRow } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, aroundAll, beforeAll, describe, expect, it } from 'vitest';
 import { discoverMigrations, runMigrations } from '../src/migrations.js';
 import {
   openTenantDatabase,
@@ -18,6 +18,7 @@ import {
 } from '../src/ingress-metadata.js';
 import { createWebhookInbox, type IngressRecord } from '../src/webhook-inbox.js';
 import { startDisposablePostgres, type DisposablePostgres } from './support/disposable-postgres.js';
+import { webhookCleanupDiagnostics } from './support/webhook-cleanup-diagnostics.js';
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
 const migrations = fileURLToPath(new URL('../migrations/', import.meta.url));
@@ -158,9 +159,28 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     inbox = createWebhookInbox(database, metadata);
   }, 30000);
 
+  const cleanupDiagnostics = webhookCleanupDiagnostics();
+  // eslint-disable-next-line no-empty-pattern -- Vitest requires a fixture destructuring pattern.
+  aroundAll(async (runSuite, {}, suite) => {
+    try {
+      await runSuite();
+    } finally {
+      // Vitest marks afterAll passed only when the hook fulfills within its
+      // deadline. Rejection and late-settled timeout leave it running and fail
+      // the suite before runSuite returns, even when all close actions settled.
+      cleanupDiagnostics.report(
+        suite.result?.state === 'fail' && suite.result.hooks?.afterAll === 'run',
+      );
+    }
+  });
+
   afterAll(async () => {
-    await Promise.all([database?.close(), metadata?.close()]);
-    await fixture?.close();
+    cleanupDiagnostics.observeSupervisor(fixture?.supervisorExited);
+    await Promise.all([
+      cleanupDiagnostics.run('tenant pool close', () => database?.close()),
+      cleanupDiagnostics.run('metadata pool close', () => metadata?.close()),
+    ]);
+    await cleanupDiagnostics.run('fixture close', () => fixture?.close());
   });
 
   async function accepted(value = record()) {
