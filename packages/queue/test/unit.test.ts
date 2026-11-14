@@ -348,4 +348,3 @@ describe('transport', () => {
     expect(JSON.stringify(error)).not.toContain('secret');
   });
 });
-import { createHash } from 'node:crypto';
