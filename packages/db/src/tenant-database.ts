@@ -86,7 +86,8 @@ async function assertTenantRole(queries: TenantQueries, schema: string): Promise
         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
           AND p.prosecdef AND pg_catalog.has_function_privilege(current_user, p.oid, 'EXECUTE'))
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND c.relname = 'security_audit_events'
+        WHERE n.nspname = $1 AND c.relkind IN ('r', 'p')
+          AND NOT EXISTS (SELECT 1 FROM protected tenant_table WHERE tenant_table.oid = c.oid)
           AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
             OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES'))) AS safe
     FROM pg_catalog.pg_roles r WHERE r.rolname = current_user`,

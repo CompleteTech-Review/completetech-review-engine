@@ -1,20 +1,20 @@
+import { performance } from 'node:perf_hooks';
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { VerifiedWebhookRequest, WebhookAcceptanceOutcome } from './webhook-acceptance.js';
+import { WEBHOOK_APPS, type WebhookApp } from './webhook-protocol.js';
+export { WEBHOOK_APPS } from './webhook-protocol.js';
+export type { WebhookApp } from './webhook-protocol.js';
 import rateLimit, { normalizeIP } from '@fastify/rate-limit';
-import { SIGNATURE_256_HEADER, verifyWebhookSignature } from './webhook-signature.js';
+import { SIGNATURE_256_HEADER, verifyWebhookSignatureKey } from './webhook-signature.js';
 
 /**
  * Bounded raw transport, admission rate limiting and signature verification for GitHub App
  * webhook deliveries.
  *
- * This module admits, rate-limits, bounds and verifies requests. It never persists,
- * enqueues or acknowledges a delivery. A valid signature still answers 503 until durable
- * acceptance (CTR-E04-F01-T03) is installed. Do not add a success response or any side
- * effect here; that task replaces the handler.
+ * This module admits, rate-limits, bounds and verifies requests before invoking an
+ * explicitly configured durable acceptance adapter. Without that adapter, a valid
+ * signature still answers 503. Only a committed queued result may answer 202.
  */
-
-/** Fixed app identifiers. Any other `:app` value is rejected with 404. */
-export const WEBHOOK_APPS = ['review', 'planner'] as const;
-export type WebhookApp = (typeof WEBHOOK_APPS)[number];
 
 /**
  * Explicit engineering cap on the raw request body, in bytes. It is informed by
@@ -79,11 +79,21 @@ export interface WebhookRequestBounds {
   readonly perPeer: number;
 }
 
+export interface WebhookAdmissionQueue {
+  readonly capacity: number;
+  readonly perPeer: number;
+  readonly timeoutMs: number;
+}
+
 export interface WebhookIngressOptions {
   readonly secrets: Readonly<Record<WebhookApp, WebhookAppSecrets>>;
   /** Defaults to `WEBHOOK_RATE_LIMIT`. Tests pass a small window to exercise resets. */
   readonly rateLimit?: WebhookRateLimit;
   readonly requestBounds?: WebhookRequestBounds;
+  /** Disabled by default. Waiters remain before the body parser and use fixed peer budgets. */
+  readonly admissionQueue?: WebhookAdmissionQueue;
+  /** Called only after bounded-body HMAC verification. Unconfigured stays unavailable. */
+  readonly acceptance?: (request: VerifiedWebhookRequest) => Promise<WebhookAcceptanceOutcome>;
 }
 
 const NO_SECRETS: WebhookAppSecrets = { current: undefined, previous: undefined };
@@ -108,13 +118,17 @@ const RATE_LIMITED_STATUS = 429;
  *
  * Verification runs in `preHandler`, after the body is read. Without a configured
  * current secret, the route answers 503. With one, a missing, malformed or wrong
- * signature answers 401, and a valid signature reaches the 503 handler.
+ * signature answers 401, and a valid signature reaches durable acceptance when configured.
  */
 export function registerWebhookIngress(
   app: FastifyInstance,
   options: WebhookIngressOptions = UNCONFIGURED,
 ): void {
-  app.addHook('onRequest', guardWebhookPaths);
+  const arrivals = new WeakMap<FastifyRequest, number>();
+  app.addHook('onRequest', async (request, reply) => {
+    arrivals.set(request, performance.now());
+    return guardWebhookPaths(request, reply);
+  });
 
   const keysByApp: Readonly<Record<WebhookApp, readonly string[]>> = {
     review: signingKeys(options.secrets.review),
@@ -128,62 +142,217 @@ export function registerWebhookIngress(
       throw new Error('Invalid webhook request bounds');
     }
   }
+  const queue = options.admissionQueue;
+  if (
+    queue &&
+    (!Number.isSafeInteger(queue.capacity) ||
+      queue.capacity < 1 ||
+      queue.capacity > 64 ||
+      !Number.isSafeInteger(queue.perPeer) ||
+      queue.perPeer < 1 ||
+      queue.perPeer > queue.capacity ||
+      !Number.isSafeInteger(queue.timeoutMs) ||
+      queue.timeoutMs < 1 ||
+      queue.timeoutMs > 5000)
+  )
+    throw new Error('Invalid webhook admission queue');
+
+  interface Entry {
+    request: FastifyRequest;
+    reply: FastifyReply;
+    peer: string;
+    controller: AbortController;
+    generation?: 'current' | 'previous';
+    deadline: number;
+    waitDeadline: number;
+    status: 'new' | 'waiting' | 'active' | 'released';
+    handlerPending: boolean;
+    transportDone: boolean;
+    cancel(reason: 'deadline' | 'shutdown'): void;
+    resolve?: (value?: FastifyReply) => void;
+    timer?: ReturnType<typeof setTimeout>;
+    waitTimer?: ReturnType<typeof setTimeout>;
+    onClose(): void;
+    onFinish(): void;
+  }
+  const requestStates = new WeakMap<FastifyRequest, Entry>();
   const peers = new Map<string, number>();
-  const active = new Set<(reason: 'deadline' | 'shutdown') => void>();
+  const waitingPeers = new Map<string, number>();
+  const active = new Set<Entry>();
+  const waiting: Entry[] = [];
+  let shuttingDown = false;
+
+  function count(map: Map<string, number>, peer: string, change: number): void {
+    const value = (map.get(peer) ?? 0) + change;
+    if (value === 0) map.delete(peer);
+    else map.set(peer, value);
+  }
+  function settle(entry: Entry, value?: FastifyReply): void {
+    const resolve = entry.resolve;
+    delete entry.resolve;
+    resolve?.(value);
+  }
+  function removeWaiter(entry: Entry): void {
+    waiting.splice(waiting.indexOf(entry), 1);
+    count(waitingPeers, entry.peer, -1);
+    clearTimeout(entry.waitTimer);
+    delete entry.waitTimer;
+  }
+  function release(entry: Entry): void {
+    if (entry.status === 'released') return;
+    entry.transportDone = true;
+    clearTimeout(entry.timer);
+    clearTimeout(entry.waitTimer);
+    entry.request.raw.off('aborted', entry.onClose);
+    entry.reply.raw.off('finish', entry.onFinish);
+    entry.reply.raw.off('close', entry.onClose);
+    // A trusted adapter may ignore cancellation. Its raw body and promise are
+    // still retained, so keep its active allowance until that promise settles.
+    // Closed sockets must never manufacture capacity for more unresolved work.
+    if (entry.handlerPending) return;
+    if (entry.status === 'waiting') removeWaiter(entry);
+    if (entry.status === 'active') {
+      active.delete(entry);
+      count(peers, entry.peer, -1);
+    }
+    entry.status = 'released';
+    settle(entry);
+    promote();
+  }
+  function overloaded(request: FastifyRequest, reply: FastifyReply, reason: string): FastifyReply {
+    request.log.warn({ reason }, 'webhook request bounded');
+    return reply.code(503).header('connection', 'close').send({
+      error: 'webhook_overloaded',
+      message: 'Webhook capacity unavailable',
+    });
+  }
+  function expireWaiter(entry: Entry): void {
+    if (entry.status !== 'waiting') return;
+    if (performance.now() >= entry.deadline) {
+      entry.cancel('deadline');
+      return;
+    }
+    entry.controller.abort();
+    // Keep unread bodies out of the parser, including when a sender transmitted
+    // bytes before its admission decision. The response itself stays fixed.
+    entry.reply.raw.once('finish', () => {
+      if (!entry.request.raw.complete) entry.request.raw.destroy();
+    });
+    const response = overloaded(entry.request, entry.reply, 'queue_timeout');
+    settle(entry, response);
+    release(entry);
+  }
+  function activate(entry: Entry): void {
+    if (entry.status === 'waiting') removeWaiter(entry);
+    entry.status = 'active';
+    active.add(entry);
+    count(peers, entry.peer, 1);
+    settle(entry);
+  }
+  function promote(): void {
+    if (shuttingDown) return;
+    while (active.size < bounds.capacity) {
+      const now = performance.now();
+      const expired = waiting.find((entry) => now >= Math.min(entry.deadline, entry.waitDeadline));
+      if (expired) {
+        expireWaiter(expired);
+        continue;
+      }
+      const entry = waiting.find((candidate) => (peers.get(candidate.peer) ?? 0) < bounds.perPeer);
+      if (!entry) return;
+      activate(entry);
+    }
+  }
 
   app.addHook('preClose', async () => {
-    for (const cancel of active) cancel('shutdown');
+    shuttingDown = true;
+    for (const entry of [...active, ...waiting]) entry.cancel('shutdown');
   });
 
   async function boundRequest(
     request: FastifyRequest,
     reply: FastifyReply,
   ): Promise<FastifyReply | undefined> {
-    // Only the connection peer is trustworthy here; forwarded headers can be forged.
+    // Only the connection peer is trustworthy; forwarded claims never enlarge budgets.
     const peer = normalizeIP(request.raw.socket.remoteAddress ?? 'unknown', 64);
-    const count = peers.get(peer) ?? 0;
-    if (active.size >= bounds.capacity || count >= bounds.perPeer) {
-      request.log.warn(
-        { reason: active.size >= bounds.capacity ? 'capacity' : 'peer' },
-        'webhook request bounded',
+    promote();
+    const immediate = active.size < bounds.capacity && (peers.get(peer) ?? 0) < bounds.perPeer;
+    if (
+      shuttingDown ||
+      (!immediate &&
+        (!queue ||
+          waiting.length >= queue.capacity ||
+          (waitingPeers.get(peer) ?? 0) >= queue.perPeer))
+    ) {
+      return overloaded(
+        request,
+        reply,
+        shuttingDown
+          ? 'shutdown'
+          : !queue
+            ? active.size >= bounds.capacity
+              ? 'capacity'
+              : 'peer'
+            : waiting.length >= queue.capacity
+              ? 'queue_capacity'
+              : 'queue_peer',
       );
-      return reply.code(503).header('connection', 'close').send({
-        error: 'webhook_overloaded',
-        message: 'Webhook capacity unavailable',
-      });
     }
-    peers.set(peer, count + 1);
-    const response = reply.raw;
-    let released = false;
-    const release = (): void => {
-      if (released) return;
-      released = true;
-      clearTimeout(timer);
-      active.delete(cancel);
-      const remaining = (peers.get(peer) ?? 1) - 1;
-      if (remaining === 0) peers.delete(peer);
-      else peers.set(peer, remaining);
-      request.raw.off('aborted', release);
-      response.off('finish', onFinish);
-      response.off('close', release);
+    const started = arrivals.get(request) ?? performance.now();
+    const entry: Entry = {
+      request,
+      reply,
+      peer,
+      controller: new AbortController(),
+      deadline: started + bounds.deadlineMs,
+      waitDeadline: performance.now() + (queue?.timeoutMs ?? 0),
+      status: 'new',
+      handlerPending: false,
+      transportDone: false,
+      cancel(reason) {
+        if (entry.status === 'released') return;
+        request.log.warn({ reason }, 'webhook request bounded');
+        entry.controller.abort();
+        if (entry.status === 'waiting') reply.hijack();
+        request.raw.destroy();
+        request.raw.socket.destroy?.();
+        release(entry);
+      },
+      onClose() {
+        entry.controller.abort();
+        if (entry.status === 'waiting') reply.hijack();
+        release(entry);
+      },
+      onFinish() {
+        if (!request.raw.complete) request.raw.destroy();
+        release(entry);
+      },
     };
-    const cancel = (reason: 'deadline' | 'shutdown'): void => {
-      request.log.warn({ reason }, 'webhook request bounded');
-      request.raw.destroy();
-      request.raw.socket.destroy?.();
-      release();
-    };
-    const onFinish = (): void => {
-      if (!request.raw.complete) request.raw.destroy();
-      release();
-    };
-    const timer = setTimeout(() => cancel('deadline'), bounds.deadlineMs);
-    timer.unref();
-    active.add(cancel);
-    request.raw.once('aborted', release);
-    response.once('finish', onFinish);
-    response.once('close', release);
-    return undefined;
+    requestStates.set(request, entry);
+    request.raw.once('aborted', entry.onClose);
+    reply.raw.once('finish', entry.onFinish);
+    reply.raw.once('close', entry.onClose);
+    const remaining = entry.deadline - performance.now();
+    if (remaining <= 0) {
+      entry.cancel('deadline');
+      return reply;
+    }
+    entry.timer = setTimeout(() => entry.cancel('deadline'), remaining);
+    entry.timer.unref();
+    if (immediate) {
+      activate(entry);
+      return undefined;
+    }
+    // No body reader is installed until this onRequest promise resolves. These
+    // bounded records retain headers/lifecycle only, not application body Buffers.
+    entry.status = 'waiting';
+    waiting.push(entry);
+    count(waitingPeers, peer, 1);
+    entry.waitTimer = setTimeout(() => expireWaiter(entry), Math.min(queue!.timeoutMs, remaining));
+    entry.waitTimer.unref();
+    return new Promise<FastifyReply | undefined>((resolve) => {
+      entry.resolve = resolve;
+    });
   }
 
   void app.register(async (scope) => {
@@ -219,10 +388,56 @@ export function registerWebhookIngress(
       onRequest: [admissionLimit, boundRequest, admitWebhookRequest],
       preHandler: [
         async (request: FastifyRequest<WebhookParams>, reply: FastifyReply) =>
-          verifyWebhookRequest(request, reply, keysByApp),
+          verifyWebhookRequest(request, reply, keysByApp, requestStates.get(request)),
       ],
-      handler: async (_request, reply) => {
-        return sendUnavailable(reply);
+      handler: async (request, reply) => {
+        const state = requestStates.get(request);
+        if (!options.acceptance || !state?.generation || !isWebhookApp(request.params.app))
+          return sendUnavailable(reply);
+        if (performance.now() >= state.deadline) {
+          state.cancel('deadline');
+          return reply;
+        }
+        let outcome: WebhookAcceptanceOutcome;
+        state.handlerPending = true;
+        try {
+          outcome = await options.acceptance({
+            app: request.params.app,
+            rawBody: request.body as Buffer,
+            headers: request.headers,
+            keyGeneration: state.generation,
+            signal: state.controller.signal,
+          });
+        } catch {
+          // Adapter/provider exceptions may contain raw bodies or credentials.
+          // Keep the boundary fixed even if an implementation violates its contract.
+          if (state.controller.signal.aborted) return reply;
+          request.log.warn({ reason: 'acceptance_unavailable' }, 'webhook acceptance unavailable');
+          return sendUnavailable(reply);
+        } finally {
+          state.handlerPending = false;
+          if (state.transportDone) release(state);
+        }
+        if (performance.now() >= state.deadline) {
+          state.cancel('deadline');
+          return reply;
+        }
+        if (state.controller.signal.aborted) return reply;
+        switch (outcome.outcome) {
+          case 'queued':
+            return reply.code(202).send({ status: 'queued' });
+          case 'invalid':
+            return reply
+              .code(400)
+              .send({ error: 'invalid_delivery', message: 'Webhook delivery is invalid' });
+          case 'conflict':
+            return reply.code(409).send({
+              error: 'delivery_conflict',
+              message: 'Webhook delivery conflicts with persisted data',
+            });
+          case 'unavailable':
+            return sendUnavailable(reply);
+        }
       },
     });
   });
@@ -272,6 +487,7 @@ async function verifyWebhookRequest(
   request: FastifyRequest<WebhookParams>,
   reply: FastifyReply,
   keysByApp: Readonly<Record<WebhookApp, readonly string[]>>,
+  state: { controller: AbortController; generation?: 'current' | 'previous' } | undefined,
 ): Promise<FastifyReply | undefined> {
   const app = request.params.app;
   const keys = isWebhookApp(app) ? keysByApp[app] : [];
@@ -282,16 +498,17 @@ async function verifyWebhookRequest(
   // Admission guarantees a Content-Type, so the buffer parser always runs and leaves a Buffer,
   // even for an empty body. Anything else fails closed rather than being hashed as bytes.
   const body: unknown = request.body;
-  const verified =
-    Buffer.isBuffer(body) &&
-    verifyWebhookSignature(keys, body, request.headers[SIGNATURE_256_HEADER]);
-  if (!verified) {
+  const matched = Buffer.isBuffer(body)
+    ? verifyWebhookSignatureKey(keys, body, request.headers[SIGNATURE_256_HEADER])
+    : undefined;
+  if (matched === undefined) {
     request.log.warn({ statusCode: 401 }, 'webhook signature rejected');
     return reply.code(401).send({
       error: 'invalid_signature',
       message: 'Webhook signature is missing or invalid',
     });
   }
+  if (state) state.generation = matched === 0 ? 'current' : 'previous';
   return undefined;
 }
 
@@ -409,7 +626,7 @@ function sendIngressError(
   const statusCode = typeof details.statusCode === 'number' ? details.statusCode : 500;
 
   if (statusCode >= 500) {
-    request.log.error({ err: error }, 'webhook ingress failed');
+    request.log.error({ statusCode: 500 }, 'webhook ingress failed');
     return reply.code(500).send({
       error: 'internal_error',
       message: 'Internal server error',

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Pool, type PoolClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   BillingFixtureError,
   type FixtureTarget,
@@ -16,6 +16,7 @@ import {
   fixtureSlug,
 } from '../src/fixtures/billing-scenarios.js';
 import { runMigrations } from '../src/index.js';
+import { cleanupSchemas, closePools } from './support/billing-cleanup.js';
 
 const connectionString = process.env['DATABASE_URL'];
 const hasDatabase = typeof connectionString === 'string' && connectionString.length > 0;
@@ -179,13 +180,52 @@ describe.skipIf(!hasDatabase)('billing fixtures against PostgreSQL', () => {
     expect(first.rowsInserted).toBe(buildBillingFixtureRows().length);
   });
 
+  afterEach(async () => {
+    await cleanupSchemas(pool, schemas, shared);
+  });
+
   afterAll(async () => {
-    for (const schema of schemas) {
-      await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    const errors: unknown[] = [];
+    try {
+      await cleanupSchemas(pool, schemas);
+    } catch (error) {
+      errors.push(error);
     }
-    for (const extra of pools) {
-      await extra.end();
+    try {
+      await closePools(pools);
+    } catch (error) {
+      errors.push(error);
     }
+    if (errors.length) throw new AggregateError(errors, 'Billing fixture teardown failed');
+  });
+
+  it('removes owned schemas after a drop failure and successful retry', async () => {
+    const first = `unmigrated_${randomBytes(4).toString('hex')}`;
+    const second = `unmigrated_${randomBytes(4).toString('hex')}`;
+    schemas.push(first, second);
+    await pool.query(`CREATE SCHEMA "${first}"`);
+    await pool.query(`CREATE SCHEMA "${second}"`);
+    const failure = new Error('injected drop failure');
+    let fail = true;
+    const failingPool = {
+      query: async (sql: string) => {
+        if (fail && sql.includes(`"${first}"`)) {
+          fail = false;
+          throw failure;
+        }
+        return pool.query(sql);
+      },
+    } as unknown as Pick<Pool, 'query'>;
+    await expect(cleanupSchemas(failingPool, schemas, shared)).rejects.toMatchObject({
+      errors: [failure],
+    });
+    const remaining = () =>
+      pool.query<{ nspname: string }>('SELECT nspname FROM pg_namespace WHERE nspname = ANY($1)', [
+        [first, second],
+      ]);
+    expect((await remaining()).rows.map((row) => row.nspname)).toEqual([first]);
+    await cleanupSchemas(pool, schemas, shared);
+    expect((await remaining()).rows).toEqual([]);
   });
 
   it('loads every owned row for all five scenarios into a migrated schema', async () => {
