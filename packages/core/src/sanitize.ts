@@ -679,8 +679,9 @@ function installationView(
 /**
  * Compact credential bodies without destroying their prefix or Markdown syntax.
  * Each replacement is a distinct single alphanumeric absent from the original
- * input. This preserves word flanking and reference-label equality. If no safe
- * character remains, the normal parser bound applies rather than inventing one.
+ * input. Runs potentially inside brackets remain unchanged: reference labels use
+ * raw spelling and have a length limit, neither preserved by decoded compaction.
+ * If no safe character remains, the normal parser bound applies.
  */
 function compactInstallationRuns(
   input: string,
@@ -705,12 +706,21 @@ function compactInstallationRuns(
   const available = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(
     (character) => !reserved.includes(character),
   );
+  // Conservatively protect everything between any opening and later closing
+  // bracket, including escaped or nested brackets. This also protects definitions
+  // and explicit labels without trying to duplicate the parser's grammar.
+  const firstBracket = input.indexOf('[');
+  const lastBracket = input.lastIndexOf(']');
   const atoms = new Map<string, string>();
   const edits: { start: number; end: number; value: PublicationText }[] = [];
   for (const candidate of view.text.matchAll(/ghs_[A-Za-z0-9._-]{20,}/gi)) {
     const bodyStart = candidate.index + 4;
     const body = candidate[0].slice(4);
     for (const run of body.matchAll(/[A-Za-z0-9]+/g)) {
+      const start = bodyStart + run.index;
+      const sourceStart = view.starts[start]!;
+      const sourceEnd = view.ends[start + run[0].length - 1]!;
+      if (firstBracket >= 0 && sourceStart > firstBracket && sourceEnd <= lastBracket) continue;
       const key = run[0].toUpperCase();
       let atom = atoms.get(key);
       if (atom === undefined) {
@@ -718,7 +728,6 @@ function compactInstallationRuns(
         if (atom === undefined) continue;
         atoms.set(key, atom);
       }
-      const start = bodyStart + run.index;
       edits.push({
         start: view.starts[start]!,
         end: view.ends[start + run[0].length - 1]!,

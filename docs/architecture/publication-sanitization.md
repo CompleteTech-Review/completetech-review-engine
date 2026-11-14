@@ -51,8 +51,9 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   Long recognizable bodies can be compacted before parsing without changing their
   prefix or punctuation: distinct case-normalized alphanumeric runs receive distinct
   ASCII letters absent from the input, decoded input and generated marker vocabulary.
-  Equal runs retain equality for reference resolution. If no such letter is available,
-  that run keeps the ordinary parser bound. Trusted compaction evidence ensures a
+  Runs potentially inside brackets are not compacted: reference labels depend on raw
+  spelling and length. If no safe letter is available, or a run is bracket-protected,
+  that run keeps the ordinary parser bound and its explicit omission behavior. Trusted compaction evidence ensures a
   shortened credential cannot be published as ordinary prose; it does not turn an
   unrelated short `ghs_` mention into a credential.
   Raw-prose `\href{target}{label}` cleanup retains the label and removes the first

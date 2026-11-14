@@ -46,6 +46,35 @@ class TokenFindingGateway extends MockModelGateway {
 
 describe('stateless installation tokens on actual publication surfaces', () => {
   it.each([
+    (() => {
+      const label = 'ghs_' + 'a'.repeat(1000) + ' KEEP_EVIDENCE';
+      return `before ![${label}] after\n\n[${label}]: https://x.test`;
+    })(),
+    (() => {
+      const raw = 'ghs_' + 'a'.repeat(24) + ' KEEP_EVIDENCE';
+      const encoded = 'ghs_' + '&#97;'.repeat(24) + ' KEEP_EVIDENCE';
+      return `before ![${raw}] after\n\n[${encoded}]: https://x.test`;
+    })(),
+  ])('retains unresolved reference evidence in an actual inline publication', async (text) => {
+    const result = await runMockReview(
+      {
+        tenantId: 'tenant-token-regression',
+        repository: 'CompleteTech-Review/sandbox',
+        pullRequestNumber: 1088,
+        headSha,
+        files: [{ path: 'src/example.ts', content: 'export const answer = 42;\n' }],
+      },
+      new TokenFindingGateway(text, 'safe'),
+    );
+    const payload = renderDryRunPayload(result);
+    expect(payload.review.comments).toHaveLength(1);
+    const body = payload.review.comments[0]!.body.replace(/\\/g, '');
+    expect(body).toContain('KEEP_EVIDENCE');
+    expect(body).not.toContain('image removed');
+    expect(body).not.toContain('ghs_');
+  });
+
+  it.each([
     '\\href{gh&#xE000;CTRQK0&#xE001;s_Ab}{.PAYLOADsynthetic999.SIGNATUREsynthetic999 retained evidence} SENTINEL',
     '![gh&#57344;CTRQK42&#57345;s_Ab](x).PAYLOADsynthetic999.SIGNATUREsynthetic999 retained evidence SENTINEL',
     '<!--password=-->syntheticSecretTail9 retained evidence SENTINEL',
