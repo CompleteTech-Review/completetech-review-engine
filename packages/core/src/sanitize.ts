@@ -43,6 +43,14 @@ const ASSIGNMENT_PATTERN: readonly [RegExp, string] = [
   `$1=${REDACTED}`,
 ];
 
+// A next-key match needs an assignment delimiter after the current one. With
+// only one delimiter in the text, that alternative cannot match; retain the
+// placeholder alternative and the rest of the assignment grammar unchanged.
+const ASSIGNMENT_SINGLE_DELIMITER = new RegExp(
+  ASSIGNMENT_PATTERN[0].source.replaceAll(String.raw`(?=[^\s:=]{0,1100}\s*[:=])`, '(?!)'),
+  'gi',
+);
+
 /** Return the index just past a balanced `{…}` or `[…]`, respecting quotes and escapes. */
 function balancedValueEnd(text: string, start: number): number | undefined {
   const stack: string[] = [];
@@ -290,7 +298,11 @@ function redactCredentials(input: string): string {
   for (const [pattern, replacement] of PRE_PATTERNS) text = text.replace(pattern, replacement);
   text = redactCompositeValues(text);
   const quoted = redactQuotedKeyAssignments(text);
-  return quoted.restore(quoted.text.replace(ASSIGNMENT_PATTERN[0], ASSIGNMENT_PATTERN[1]));
+  const firstDelimiter = quoted.text.search(/[:=]/);
+  const singleDelimiter =
+    firstDelimiter >= 0 && !/[:=]/.test(quoted.text.slice(firstDelimiter + 1));
+  const pattern = singleDelimiter ? ASSIGNMENT_SINGLE_DELIMITER : ASSIGNMENT_PATTERN[0];
+  return quoted.restore(quoted.text.replace(pattern, ASSIGNMENT_PATTERN[1]));
 }
 
 // Parse only bounded, already-redacted text. Never render parser output as HTML.
