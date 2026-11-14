@@ -10,6 +10,13 @@ import { promisify } from 'node:util';
 // This process directly owns the postmaster. It survives supervisor SIGKILL
 // and disposes the exact cluster when the supervisor's IPC channel closes.
 const execute = promisify(execFile);
+const phasesEmitted = new Set();
+const phase = (label) => {
+  if (!phasesEmitted.has(label)) {
+    phasesEmitted.add(label);
+    process.stderr.write(`CTR_FIXTURE_PHASE watchdog ${label}\n`);
+  }
+};
 let root;
 let server;
 let stopping = false;
@@ -20,15 +27,23 @@ async function close() {
   closing = true;
   if (server?.pid && server.exitCode === null && server.signalCode === null) {
     const exited = new Promise((resolve) => server.once('exit', resolve));
+    phase('sigint');
     server.kill('SIGINT');
-    const timer = setTimeout(() => server.kill('SIGKILL'), 10000);
+    const timer = setTimeout(() => {
+      phase('sigkill');
+      server.kill('SIGKILL');
+    }, 10000);
     await exited;
+    phase('server-exit');
     clearTimeout(timer);
   }
+  phase('remove-start');
   if (root) await rm(root, { recursive: true, force: true });
+  phase('remove-end');
   if (process.connected) process.disconnect();
 }
 function stop() {
+  phase('stop');
   stopping = true;
   if (!initializing) void close();
 }

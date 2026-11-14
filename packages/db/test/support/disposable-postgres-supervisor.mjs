@@ -13,6 +13,32 @@ const watchdog = fork(
   [],
   { execArgv: [], stdio: ['ignore', 'ignore', 'pipe', 'ipc'] },
 );
+// Only these fixed labels are forwarded; watchdog diagnostics may contain secrets.
+let watchdogPhaseBuffer = '';
+const watchdogPhasesForwarded = new Set();
+watchdog.stderr?.on('data', (chunk) => {
+  watchdogPhaseBuffer = (watchdogPhaseBuffer + String(chunk)).slice(-2048);
+  const lines = watchdogPhaseBuffer.split('\n');
+  watchdogPhaseBuffer = lines.pop();
+  for (const line of lines) {
+    if (
+      /^CTR_FIXTURE_PHASE watchdog (stop|sigint|sigkill|server-exit|remove-start|remove-end)$/.test(
+        line,
+      ) &&
+      !watchdogPhasesForwarded.has(line)
+    ) {
+      watchdogPhasesForwarded.add(line);
+      process.stderr.write(`${line}\n`);
+    }
+  }
+});
+const phasesEmitted = new Set();
+const phase = (label) => {
+  if (!phasesEmitted.has(label)) {
+    phasesEmitted.add(label);
+    process.stderr.write(`CTR_FIXTURE_PHASE supervisor ${label}\n`);
+  }
+};
 const workerPassword = randomBytes(32).toString('hex');
 const schema = `ctr_fixture_${randomBytes(16).toString('hex')}`;
 let pool;
@@ -47,16 +73,22 @@ async function recoverKilledWatchdog() {
 async function shutdown() {
   if (closing) return;
   closing = true;
+  phase('pool-start');
   if (pool) await pool.end().catch(() => {});
+  phase('pool-end');
   if (watchdog.exitCode === null && watchdog.signalCode === null) {
     const exited = new Promise((resolve) => watchdog.once('exit', resolve));
+    phase('watchdog-disconnect');
     if (watchdog.connected) watchdog.disconnect();
     await exited;
+    phase('watchdog-exit');
   }
   if (watchdog.signalCode) await recoverKilledWatchdog();
+  phase('shutdown-end');
   if (process.connected) process.disconnect();
 }
 function stop() {
+  phase('stop');
   stopRequested = true;
   if (!initializing) void shutdown();
 }
