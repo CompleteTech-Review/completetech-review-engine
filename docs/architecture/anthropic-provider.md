@@ -45,7 +45,10 @@ class or supplying a synthetic test callback is not production activation.
 Request and message DTOs must be plain records (Object or null prototype). Unknown
 own fields, including symbol and nonenumerable properties and unrepresented tool
 requests, are rejected rather than silently stripped; custom prototypes are rejected
-so inherited context cannot be discarded. Unreadable or oversized error diagnostics are
+so inherited context cannot be discarded. Message arrays use one captured length,
+a safe integer from 1 through 128, and one read per numeric index and supported
+message field. Custom array iterators are never read or called; indexed entries are
+the entries validated and sent. Unreadable or oversized error diagnostics are
 discarded while preserving the known HTTP status taxonomy; a caller cancellation
 or deadline still takes precedence.
 

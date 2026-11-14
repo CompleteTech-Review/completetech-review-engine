@@ -161,8 +161,14 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
     const messages = request.messages;
     const structured = request.structuredOutput;
     const outputTokenLimit = request.maxOutputTokens;
-    if (!Array.isArray(messages) || messages.length > 128) throw failure('invalid_request');
-    const ownedMessages = Array.from(messages, (message) => {
+    if (!Array.isArray(messages)) throw failure('invalid_request');
+    const messageCount = messages.length;
+    if (!Number.isSafeInteger(messageCount) || messageCount < 1 || messageCount > 128)
+      throw failure('invalid_request');
+    const ownedMessages: Array<WireRequest['messages'][number]> = [];
+    // Indexed reads keep the cap authoritative even for custom array iterators.
+    for (let index = 0; index < messageCount; index += 1) {
+      const message = messages[index];
       if (
         !message ||
         typeof message !== 'object' ||
@@ -171,8 +177,8 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
         throw failure('invalid_request');
       const role = message.role;
       const content = message.content;
-      return Object.freeze({ role, content });
-    });
+      ownedMessages.push(Object.freeze({ role, content }));
+    }
     const owned = {
       model,
       messages: Object.freeze(ownedMessages),

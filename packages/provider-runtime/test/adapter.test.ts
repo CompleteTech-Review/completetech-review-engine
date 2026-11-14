@@ -1339,6 +1339,162 @@ describe('review regression: owned request snapshots and terminal streams', () =
     },
   );
 
+  describe.each(['invoke', 'stream'] as const)('bounded indexed messages for %s', (mode) => {
+    async function send(messages: ProviderRequest['messages']) {
+      const provider = adapter();
+      const request = { ...PLAIN, messages };
+      if (mode === 'invoke') await provider.invoke(request);
+      else {
+        const result = await collected(provider.stream(request));
+        if (result.error) throw result.error;
+      }
+    }
+
+    it('ignores a finite iterator yielding 129 replacement messages', async () => {
+      const server = await fixture((request, response) => {
+        if (request.body['stream'] === true) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' });
+          response.end(streamPrefix() + streamSuffix());
+        } else json(response, message());
+      });
+      const messages = [{ role: 'user' as const, content: 'indexed input' }];
+      const iterator = vi.fn(function* () {
+        for (let index = 0; index < 129; index += 1)
+          yield { role: 'user' as const, content: 'iterator replacement' };
+      });
+      Object.defineProperty(messages, Symbol.iterator, { value: iterator });
+      await send(messages);
+      expect(iterator).not.toHaveBeenCalled();
+      expect(server.requests).toHaveLength(1);
+      expect(server.requests[0]?.body['messages']).toEqual([
+        { role: 'user', content: 'indexed input' },
+      ]);
+    });
+
+    it.each(['throwing-getter', 'nonterminating'] as const)(
+      'never reads or runs a %s iterator',
+      async (kind) => {
+        const server = await fixture((request, response) => {
+          if (request.body['stream'] === true) {
+            response.writeHead(200, { 'content-type': 'text/event-stream' });
+            response.end(streamPrefix() + streamSuffix());
+          } else json(response, message());
+        });
+        const messages = [{ role: 'user' as const, content: 'indexed input' }];
+        // The iterator never returns done:true. A sentinel throws on a second
+        // next() so a regression fails promptly instead of hanging the runner.
+        const next = vi.fn(() => {
+          if (next.mock.calls.length > 1) throw new Error('unbounded iterator consumed');
+          return { done: false, value: messages[0] };
+        });
+        const iterator = vi.fn(() => ({ next }));
+        const iteratorGetter = vi.fn(() => {
+          if (kind === 'throwing-getter') throw new Error('iterator must not be read');
+          return iterator;
+        });
+        Object.defineProperty(messages, Symbol.iterator, { get: iteratorGetter });
+        await send(messages);
+        expect(iteratorGetter).not.toHaveBeenCalled();
+        expect(iterator).not.toHaveBeenCalled();
+        expect(next).not.toHaveBeenCalled();
+        expect(server.requests[0]?.body['messages']).toEqual([
+          { role: 'user', content: 'indexed input' },
+        ]);
+      },
+    );
+
+    it('rejects unsafe indexed context even when its iterator yields clean messages', async () => {
+      const server = await fixture();
+      const messages = [
+        { role: 'user' as const, content: 'unsafe input', tool_calls: [{ id: 'hidden' }] },
+      ];
+      const iterator = vi.fn(function* () {
+        yield { role: 'user' as const, content: 'clean replacement' };
+      });
+      Object.defineProperty(messages, Symbol.iterator, { value: iterator });
+      await expect(send(messages)).rejects.toMatchObject({ kind: 'invalid_request' });
+      expect(iterator).not.toHaveBeenCalled();
+      expect(server.fetch).not.toHaveBeenCalled();
+    });
+
+    it.each([0, -1, 1.5, 129, Number.MAX_SAFE_INTEGER + 1, Infinity, NaN])(
+      'rejects captured length %s before reading entries or admission',
+      async (length) => {
+        const server = await fixture();
+        const authorize = vi.fn(async () => {});
+        const indexedRead = vi.fn();
+        const messages = new Proxy([{ role: 'user' as const, content: 'input' }], {
+          get(target, key, receiver) {
+            if (key === 'length') return length;
+            if (key === '0') indexedRead();
+            return Reflect.get(target, key, receiver) as unknown;
+          },
+        });
+        const provider = adapter({ authorize });
+        const request = { ...PLAIN, messages };
+        if (mode === 'invoke')
+          await expect(provider.invoke(request)).rejects.toMatchObject({ kind: 'invalid_request' });
+        else
+          expect((await collected(provider.stream(request))).error).toMatchObject({
+            kind: 'invalid_request',
+          });
+        expect(indexedRead).not.toHaveBeenCalled();
+        expect(authorize).not.toHaveBeenCalled();
+        expect(server.fetch).not.toHaveBeenCalled();
+      },
+    );
+
+    it('captures length once and reads exactly the bounded indices and fields once', async () => {
+      const server = await fixture((request, response) => {
+        if (request.body['stream'] === true) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' });
+          response.end(streamPrefix() + streamSuffix());
+        } else json(response, message());
+      });
+      const role = vi.fn(() => 'user' as const);
+      const content = vi.fn(() => 'indexed input');
+      const entry = {
+        get role() {
+          return role();
+        },
+        get content() {
+          return content();
+        },
+      };
+      const indices: string[] = [];
+      let lengthReads = 0;
+      const messages = new Proxy([entry], {
+        get(target, key, receiver) {
+          if (key === 'length') {
+            lengthReads += 1;
+            return lengthReads === 1 ? 1 : 129;
+          }
+          if (typeof key === 'string' && /^\d+$/u.test(key)) indices.push(key);
+          return Reflect.get(target, key, receiver) as unknown;
+        },
+      });
+      await send(messages);
+      expect(lengthReads).toBe(1);
+      expect(indices).toEqual(['0']);
+      expect(role).toHaveBeenCalledTimes(1);
+      expect(content).toHaveBeenCalledTimes(1);
+      expect(server.requests[0]?.body['messages']).toEqual([
+        { role: 'user', content: 'indexed input' },
+      ]);
+    });
+
+    it('accepts the 128-message boundary', async () => {
+      const server = await fixture((request, response) => {
+        if (request.body['stream'] === true) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' });
+          response.end(streamPrefix() + streamSuffix());
+        } else json(response, message());
+      });
+      await send(Array.from({ length: 128 }, () => ({ role: 'user', content: 'input' })));
+      expect(server.requests[0]?.body['messages']).toHaveLength(128);
+    });
+  });
+
   it.each([null, 'end_turn', 'max_tokens'])(
     'rejects HTTP stream delta after terminal reason (%s)',
     async (stopReason) => {
