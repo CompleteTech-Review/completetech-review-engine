@@ -1,0 +1,7 @@
+# Custom instruction assessment
+
+Issue #620 asks that custom instructions cannot relax mandatory policy and that prompt-injection attempts become findings. The original source referenced by #236 is unavailable. This is a replacement engineering contract, not a reconstruction of that source.
+
+`assessCustomInstructions` accepts untrusted text and validated finding metadata. It scans at most 32,768 UTF-16 code units and rejects larger inputs; it emits at most one schema-valid advisory finding for each of three simple, case-insensitive patterns: explicit policy/instruction overrides, tool or shell execution requests, and secret disclosure requests. Findings omit the text and do not modify or resolve policy. Existing tighten-only policy resolution remains responsible for mandatory policy. The caller must keep instructions in an untrusted data boundary and must not treat them as authority.
+
+These patterns are intentionally incomplete: paraphrases, obfuscation, indirect instructions and cross-sentence attacks can be missed, while quotations and benign discussion can match. No result is proof of safety or malicious intent. The assessment is not wired into ingestion, prompt construction, or publishing; integration must preserve the data boundary, handle rejection, and make findings available. The base-branch source guarantee is a separate responsibility. The limit accommodates the repository schema's 16,384 Unicode code-point bound even when every character uses two UTF-16 code units.
