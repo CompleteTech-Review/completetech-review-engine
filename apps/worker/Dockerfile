@@ -14,14 +14,21 @@ COPY apps/web/package.json apps/web/package.json
 COPY packages/core/package.json packages/core/package.json
 COPY packages/config/package.json packages/config/package.json
 COPY packages/db/package.json packages/db/package.json
+COPY packages/review/package.json packages/review/package.json
 COPY packages/observability/package.json packages/observability/package.json
 COPY packages/queue/package.json packages/queue/package.json
 RUN pnpm install --frozen-lockfile --filter @ctr/worker...
 COPY apps/worker apps/worker
 COPY packages/core packages/core
 COPY packages/config packages/config
+COPY packages/db packages/db
+COPY packages/review packages/review
+COPY packages/observability packages/observability
 RUN pnpm --filter @ctr/core build \
     && pnpm --filter @ctr/config build \
+    && pnpm --filter @ctr/db build \
+    && pnpm --filter @ctr/observability build \
+    && pnpm --filter @ctr/review build \
     && pnpm --filter @ctr/worker build \
     && pnpm --filter @ctr/worker deploy --prod --legacy /app
 

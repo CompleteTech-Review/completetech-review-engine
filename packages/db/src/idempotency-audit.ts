@@ -16,6 +16,12 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'review_execution_evidence',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One immutable receipt per run; replay requires the same exact head, input and configuration digests.',
+  },
+  {
     table: 'installation_control_grants',
     mechanism: 'natural_key',
     keyColumns: ['role_oid'],
