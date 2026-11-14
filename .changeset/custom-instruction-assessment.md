@@ -2,4 +2,4 @@
 '@ctr/core': patch
 ---
 
-Add a bounded advisory assessment for explicit custom-instruction override attempts.
+Add a bounded assessment for explicit custom-instruction override attempts.
