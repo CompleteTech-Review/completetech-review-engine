@@ -16,6 +16,7 @@ import {
   createSnapshotAdmissionServiceInternal,
   readSnapshotAdmissionConfiguration,
 } from '../../src/admit-snapshot.ts';
+import { safePath } from './snapshot-admission-loopback.mjs';
 import { prepareReview } from '../../src/activities.ts';
 import { createMockReviewExecutor, readMockWorkerConfiguration } from '../../src/mock-execution.ts';
 
@@ -56,21 +57,6 @@ const diff = files
 const keys = new Map();
 const installationStates = new Map();
 const tokens = new Map();
-
-function safePath(url) {
-  return (
-    url.origin === 'https://api.github.com' &&
-    !url.username &&
-    !url.password &&
-    !url.hash &&
-    (url.pathname === '/app' ||
-      /^\/app\/installations\/[1-9][0-9]*\/access_tokens$/.test(url.pathname) ||
-      /^\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:pulls\/[1-9][0-9]*|git\/blobs\/[0-9a-f]{40}|compare\/[0-9a-f]{40}\.\.\.[0-9a-f]{40})$/.test(
-        url.pathname,
-      )) &&
-    (url.search === '' || (url.pathname.includes('/compare/') && url.search === '?per_page=1'))
-  );
-}
 
 function tokenFor(state) {
   const value =
@@ -537,12 +523,8 @@ try {
   assert.equal(executedReplay.value.evidenceDigest, first.execution.evidenceDigest);
 
   // Exercise the actual production CLI/public capture wrapper using a preload
-  // transport forwarder that exists only in this generated test child.
-  const preload = join(directory, 'loopback-fetch.mjs');
-  await writeFile(
-    preload,
-    `const productionFetch=globalThis.fetch; const safe=${safePath.toString()}; globalThis.fetch=(input,options)=>{const url=new URL(String(input));if(!safe(url)||options.redirect!=='manual')throw Error('Unexpected synthetic route');return productionFetch(new URL(url.pathname+url.search,${JSON.stringify(origin)}),options);};\n`,
-  );
+  // transport forwarder loaded as static source; the origin is runtime data.
+  const preload = fileURLToPath(new URL('./snapshot-admission-preload.mjs', import.meta.url));
   const cli = await promisify(execFile)(
     process.execPath,
     [
@@ -561,6 +543,7 @@ try {
       env: {
         ...process.env,
         ...keys.get(seed.app).environment,
+        CTR_SNAPSHOT_TEST_LOOPBACK_ORIGIN: origin,
         CTR_SNAPSHOT_TENANT_DATABASE_URL: fixture.serviceConnectionString,
         CTR_SNAPSHOT_TENANT_ID: seed.tenantId,
         CTR_SNAPSHOT_DATABASE_SCHEMA: fixture.schema,
