@@ -47,3 +47,8 @@ data.
 The mock review pipeline and its model gateway call are the current run/model path. Future
 gateway and worker paths should accept the same `ReviewTelemetry` seam so a registered
 OpenTelemetry provider collects them consistently.
+
+The optional [runtime SDK host](observability-runtime.md) explicitly enables
+privacy-projected export for the API and mock CLI. Its exported attribute subset is
+narrower than the in-process seam described above. [Runtime SLO definitions](../operations/runtime-slos.md)
+distinguish API observations from durable first-PR-review evidence.
