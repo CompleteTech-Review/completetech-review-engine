@@ -56,6 +56,13 @@ async function assertTenantRole(queries: TenantQueries, schema: string): Promise
       AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member = r.oid)
       AND NOT pg_catalog.has_database_privilege(current_user, current_database(), 'CREATE')
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_database d
+        WHERE d.datname = pg_catalog.current_database()
+          AND pg_catalog.pg_has_role(current_user, d.datdba, 'USAGE'))
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n
+        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND n.nspname !~ '^pg_(toast|temp)'
+          AND pg_catalog.pg_has_role(current_user, n.nspowner, 'USAGE'))
       AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname = $1)
       AND NOT pg_catalog.has_schema_privilege(current_user, $1, 'CREATE')
       AND EXISTS (SELECT 1 FROM protected WHERE relname = 'tenants')
@@ -79,7 +86,8 @@ async function assertTenantRole(queries: TenantQueries, schema: string): Promise
         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
           AND p.prosecdef AND pg_catalog.has_function_privilege(current_user, p.oid, 'EXECUTE'))
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND c.relname = 'security_audit_events'
+        WHERE n.nspname = $1 AND c.relkind IN ('r', 'p')
+          AND NOT EXISTS (SELECT 1 FROM protected tenant_table WHERE tenant_table.oid = c.oid)
           AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
             OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES'))) AS safe
     FROM pg_catalog.pg_roles r WHERE r.rolname = current_user`,

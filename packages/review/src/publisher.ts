@@ -98,6 +98,7 @@ export interface ConsolidatedReviewSummary {
 export interface DryRunPayload {
   readonly dryRun: true;
   readonly fingerprintIdentity: MockReviewResult['fingerprintIdentity'] | null;
+  readonly instructionAssessment?: MockReviewResult['instructionAssessment'];
   readonly runId: string;
   readonly headSha: string;
   readonly repository: string;
@@ -153,6 +154,7 @@ export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
     .map((finding, index) => ({ finding, index }))
     .filter(
       ({ finding }) =>
+        !result.instructionAssessment?.findingIds.includes(finding.id) &&
         EVIDENCE_RANK[finding.evidenceLevel] >= EVIDENCE_RANK[values.minimumEvidenceLevel] &&
         SEVERITY_RANK[finding.severity] >= SEVERITY_RANK[values.minimumSeverity] &&
         finding.confidence >= values.minimumConfidence,
@@ -400,6 +402,9 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
   return {
     dryRun: true,
     fingerprintIdentity: result.fingerprintIdentity ?? null,
+    ...(result.instructionAssessment
+      ? { instructionAssessment: result.instructionAssessment }
+      : {}),
     runId: result.runId,
     headSha: result.headSha,
     repository: result.repository,

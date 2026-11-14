@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseConfig } from '@ctr/config';
 import type { FastifyInstance } from 'fastify';
@@ -28,6 +29,90 @@ afterEach(async () => {
 });
 
 describe('configured log redaction', () => {
+  it.each(['GET', 'POST'] as const)(
+    'does not log or reflect callback query secrets for unmatched %s requests',
+    async (method) => {
+      const chunks: string[] = [];
+      const app = buildApp({
+        config: parseConfig({ NODE_ENV: 'test', LOG_LEVEL: 'trace' }),
+        logStream: {
+          write: (chunk) => {
+            chunks.push(chunk);
+          },
+        },
+      });
+      apps.push(app);
+      const code = 'SYNTHETIC-CALLBACK-CODE-7481';
+      const state = 'SYNTHETIC-CALLBACK-STATE-2947';
+      const cookie = 'SYNTHETIC-CALLBACK-COOKIE-6359';
+      const response = await app.inject({
+        method,
+        url: `/auth/github/callback?code=${code}&state=${state}`,
+        headers: {
+          host: 'api.example.test',
+          'accept-version': '1.2.3',
+          cookie: `session=${cookie}`,
+        },
+        remoteAddress: '127.0.0.7',
+      });
+      const logged = chunks.join('');
+      for (const secret of [code, state, cookie]) {
+        expect(logged).not.toContain(secret);
+        expect(response.body).not.toContain(secret);
+      }
+      const records = chunks
+        .flatMap((chunk) => chunk.trim().split('\n'))
+        .map((line) => JSON.parse(line));
+      const incoming = records.find((record) => record.msg === 'incoming request');
+      expect(incoming?.req).toMatchObject({
+        method,
+        url: '/auth/github/callback',
+        host: 'api.example.test',
+        version: '1.2.3',
+        remoteAddress: '127.0.0.7',
+      });
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toEqual({
+        error: 'not_found',
+        message: `No route for ${method} /auth/github/callback`,
+      });
+    },
+  );
+
+  it('preserves the connection port and useful path for an ordinary real HTTP request', async () => {
+    const chunks: string[] = [];
+    const app = buildApp({
+      config: parseConfig({ NODE_ENV: 'test', LOG_LEVEL: 'trace' }),
+      logStream: {
+        write: (chunk) => {
+          chunks.push(chunk);
+        },
+      },
+    });
+    apps.push(app);
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const port = (app.server.address() as AddressInfo).port;
+    const response = await fetch(
+      `http://127.0.0.1:${port}/healthz?code=SYNTHETIC-ORDINARY-CODE&state=SYNTHETIC-ORDINARY-STATE`,
+      { headers: { connection: 'close', cookie: 'session=SYNTHETIC-ORDINARY-COOKIE' } },
+    );
+    await response.text();
+    expect(response.status).toBe(200);
+    const logged = chunks.join('');
+    expect(logged).not.toMatch(/SYNTHETIC-ORDINARY-(?:CODE|STATE|COOKIE)/);
+    const incoming = chunks
+      .flatMap((chunk) => chunk.trim().split('\n'))
+      .map((line) => JSON.parse(line))
+      .find((record) => record.msg === 'incoming request');
+    expect(incoming?.req).toMatchObject({
+      method: 'GET',
+      url: '/healthz',
+      host: `127.0.0.1:${port}`,
+      remoteAddress: '127.0.0.1',
+    });
+    expect(incoming?.req.remotePort).toBeGreaterThan(0);
+  });
+
   it('censors authorization, cookie and both signature headers, and keeps other headers', async () => {
     const chunks: string[] = [];
     const app = buildApp({

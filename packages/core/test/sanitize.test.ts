@@ -567,6 +567,21 @@ describe('published text sanitizer', () => {
     }
   });
 
+  it('preserves assignment boundaries with one or multiple delimiters', () => {
+    const cases = [
+      ['password=a,tokenx,secretx end', 'password=\\[REDACTED\\] end'],
+      ['password="a,tokenx"suffix end', 'password=\\[REDACTED\\] end'],
+      ["password='a,secretx'suffix end", 'password=\\[REDACTED\\] end'],
+      ['password=a,token=b end', 'password=\\[REDACTED\\],token=\\[REDACTED\\] end'],
+      ['password=a;secret=b end', 'password=\\[REDACTED\\];secret=\\[REDACTED\\] end'],
+      ['password=a,"secret":"b" end', 'password=\\[REDACTED\\],"secret": \\[REDACTED\\] end'],
+      ['password=a,tokenx:tail', 'password=\\[REDACTED\\],tokenx=\\[REDACTED\\]'],
+      ['password=', 'password='],
+      ['ordinary,tokenx', 'ordinary,tokenx'],
+    ];
+    for (const [input, expected] of cases) expect(sanitizePublishedText(input!)).toBe(expected);
+  });
+
   it('bounds next-key checks on long comma-heavy input', () => {
     const cpuMicros = (input: string): number => {
       const before = process.cpuUsage();
@@ -856,6 +871,32 @@ describe('published text sanitizer', () => {
     const start = performance.now();
     sanitizePublishedText('a'.repeat(200_000), { maxLength: 65535 });
     expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it('removes scheme URLs after markup decoding while preserving other redactions', () => {
+    for (const input of [
+      'custom+driver://host/path',
+      'prefix https://example.test/path suffix',
+      'https&#58;//example.test/path',
+      'https\\://example.test/path',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('example.test');
+      expect(result).not.toContain('host/path');
+      expect(result).toContain('link removed');
+    }
+    const result = sanitizePublishedText('password=hunter2 <b>safe</b> mailto:user@example.test');
+    expect(result).not.toContain('hunter2');
+    expect(result).not.toContain('example.test');
+    expect(result).toContain('REDACTED');
+    expect(result).toContain('html removed');
+  });
+
+  it('preserves non-URL text when the scheme delimiter is absent or incomplete', () => {
+    expect(sanitizePublishedText('protocol: and slash / and colon:/: remain')).toBe(
+      'protocol: and slash / and colon:/: remain',
+    );
+    expect(sanitizePublishedText('prefix :// suffix')).toBe('prefix :// suffix');
   });
 
   it('does not split a surrogate pair when pre-bounding', () => {
