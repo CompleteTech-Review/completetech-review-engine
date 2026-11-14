@@ -858,6 +858,32 @@ describe('published text sanitizer', () => {
     expect(performance.now() - start).toBeLessThan(1000);
   });
 
+  it('removes scheme URLs after markup decoding while preserving other redactions', () => {
+    for (const input of [
+      'custom+driver://host/path',
+      'prefix https://example.test/path suffix',
+      'https&#58;//example.test/path',
+      'https\\://example.test/path',
+    ]) {
+      const result = sanitizePublishedText(input);
+      expect(result).not.toContain('example.test');
+      expect(result).not.toContain('host/path');
+      expect(result).toContain('link removed');
+    }
+    const result = sanitizePublishedText('password=hunter2 <b>safe</b> mailto:user@example.test');
+    expect(result).not.toContain('hunter2');
+    expect(result).not.toContain('example.test');
+    expect(result).toContain('REDACTED');
+    expect(result).toContain('html removed');
+  });
+
+  it('preserves non-URL text when the scheme delimiter is absent or incomplete', () => {
+    expect(sanitizePublishedText('protocol: and slash / and colon:/: remain')).toBe(
+      'protocol: and slash / and colon:/: remain',
+    );
+    expect(sanitizePublishedText('prefix :// suffix')).toBe('prefix :// suffix');
+  });
+
   it('does not split a surrogate pair when pre-bounding', () => {
     expect(sliceCodeUnits(`${'a'.repeat(4)}😀b`, 5)).toBe('aaaa');
   });

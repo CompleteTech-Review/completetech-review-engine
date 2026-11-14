@@ -520,7 +520,11 @@ export function sanitizePublishedText(
   text = text.replace(/\uE000CTRQK\d*\uE001/g, '');
   text = redactCredentials(stripControlCharacters(text));
   text = text.replace(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, '$1 [link removed]');
-  text = text.replace(/(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi, '[link removed]');
+  // The scheme URL pattern cannot match without this literal delimiter. Avoid
+  // repeatedly scanning long runs of scheme characters when it is absent.
+  if (text.includes('://')) {
+    text = text.replace(/(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi, '[link removed]');
+  }
   text = text.replace(/www\.[^\s<>]*/gi, '[link removed]');
   text = text.replace(/(?:mailto:|xmpp:|ftp:|data:|javascript:)[^\s<>()]+/gi, '[link removed]');
   if (text.includes('@')) {
