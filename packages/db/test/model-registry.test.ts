@@ -597,7 +597,9 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
         }
       }
       await expect(
-        directPool.query(`TRUNCATE ${tables.map((table) => `"${schema}"."${table}"`).join(', ')}`),
+        directPool.query(
+          `TRUNCATE ${truncateGrantTables.map((table) => `"${schema}"."${table}"`).join(', ')}`,
+        ),
       ).rejects.toMatchObject({ code: '23514' });
     } finally {
       for (const table of truncateGrantTables) {
