@@ -58,6 +58,48 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'Immutable canonical observations converge on equal delivery replay and refuse conflicting reuse.',
   },
   {
+    table: 'planner_sessions',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'repository_id', 'issue_number'],
+    note: 'One immutable app-bound planning session per tenant repository issue.',
+  },
+  {
+    table: 'planner_drafts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'session_id', 'version'],
+    note: 'Monotone preview versions retain exact canonical bytes and digest; repeated identical preview converges.',
+  },
+  {
+    table: 'planner_attempts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'session_id', 'comment_id', 'command_hash'],
+    note: 'Each observed command identity has one immutable dry-run decision.',
+  },
+  {
+    table: 'planner_delivery_observations',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'reference_id'],
+    note: 'One immutable live-permission observation per durable delivery reference.',
+  },
+  {
+    table: 'planner_dry_run_authorizations',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'attempt_id'],
+    note: 'A dry-run command records at most one preview authorization, never object-write authority.',
+  },
+  {
+    table: 'planner_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'attempt_id'],
+    note: 'One immutable comment body and fenced send/reconciliation state per decision.',
+  },
+  {
+    table: 'planner_ignored_deliveries',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'reference_id'],
+    note: 'Audited ignored deliveries converge by their trusted durable reference.',
+  },
+  {
     table: 'tenants',
     mechanism: 'natural_key',
     keyColumns: ['slug'],

@@ -1,6 +1,6 @@
 # Planner comment runtime
 
-**Code preparation only:** the planner schema has not been allocated or installed on this base. The command and processor are not runtime-ready or merge-ready. The original migration SQL is held externally for later integration.
+**Source integration only:** migration 0037 is allocated for this planner contract. PostgreSQL, role, retention and loopback HTTP validation and catalog capture remain pending; the command and processor are not runtime-ready or merge-ready.
 
 Refs #660, #662, #680 and #844; CTR-REQ-038/039/040/052. This is a bounded
 replacement engineering contract. The original Product Spec section 19A was not
@@ -60,11 +60,15 @@ and remote read-back. The command itself does not delete queue messages.
 
 ## Persistence, retry and isolation
 
-The proposed schema would add tenant-scoped sessions, immutable preview versions, attempts,
+Migration 0037 adds tenant-scoped sessions, immutable preview versions, attempts,
 dry-run authorization, delivery observations, ignored-delivery audit and fenced
 comment receipts. Existing app-qualified installation and repository bindings
 remain operator-owned. Each operation rechecks current binding and suspension;
-tenant or repository claims in the message body never select authority.
+tenant or repository claims in the message body never select authority. Locks are held
+for each database transaction, not across the remote POST; a revocation immediately
+after the final database check is not proven to cancel an in-flight remote request.
+The checked tenant role must receive only required table privileges; database DML
+grants do not independently prove that callers follow the processor protocol.
 
 The processor commits an irreversible send intent before the only comment POST.
 After a lost response or uncertain database confirmation, replay inventories the
@@ -102,3 +106,8 @@ validated as a whole. Keep parent planning and M4 issues open.
 
 Rollback disables the command/processor and retains immutable audit, preview and
 uncertain-send records. Never delete unresolved receipt history to force a retry.
+
+Migration rollback requires the actual table-owning migration login, locks all seven
+planner tables, disables FORCE RLS within the transaction, sets `row_security=off`
+and refuses any retained row across tenants. These controls and owner visibility
+require actual PostgreSQL validation; production retention and erasure remain separate.

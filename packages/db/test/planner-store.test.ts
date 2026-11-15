@@ -96,6 +96,20 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     };
   }
 
+  it('rejects receipts inserted directly into an irreversible send state', async () => {
+    const { binding, result } = await decision();
+    await expect(
+      fixture.database.transaction(binding.tenantId, (q) =>
+        q.query(
+          `INSERT INTO planner_receipts (tenant_id,session_id,attempt_id,body,body_hash,state,lease_owner,lease_until)
+           SELECT tenant_id,session_id,attempt_id,body,body_hash,'sending',$3,clock_timestamp()+interval '1 minute'
+           FROM planner_receipts WHERE tenant_id=$1 AND id=$2`,
+          [binding.tenantId, result.receipt.id, randomUUID()],
+        ),
+      ),
+    ).rejects.toThrow();
+  });
+
   it('stores immutable versioned previews with exact replay and tenant isolation', async () => {
     const a = await fixture.seedBinding(),
       b = await fixture.seedBinding();
@@ -353,7 +367,7 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     const owned = await startPlannerFixture();
     const client = await owned.postgres.worker.connect();
     const downgrade = await readFile(
-      new URL('../migrations/0032_planner_comment_runtime.down.sql', import.meta.url),
+      new URL('../migrations/0037_planner_comment_runtime.down.sql', import.meta.url),
       'utf8',
     );
     try {
@@ -372,10 +386,24 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
         ).rows[0]?.relation,
       ).toBeNull();
       await client.query('ROLLBACK');
+      const bindings = [];
       for (let count = 0; count < 2; count++) {
         const binding = await owned.seedBinding();
+        bindings.push(binding);
         await owned.store.putPreview(owned.previewInput(binding));
       }
+      let restrictedFailure: unknown;
+      await expect(
+        owned.database.transaction(bindings[0]!.tenantId, async (q) => {
+          try {
+            await q.query(downgrade);
+          } catch (error) {
+            restrictedFailure = error;
+            throw error;
+          }
+        }),
+      ).rejects.toThrow();
+      expect(restrictedFailure).toMatchObject({ code: '42501' });
       await client.query('BEGIN');
       await client.query('SET LOCAL search_path TO "' + owned.schema + '",pg_catalog');
       await expect(client.query(downgrade)).rejects.toThrow(
@@ -383,10 +411,10 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       );
       await client.query('ROLLBACK');
       const policies = await client.query<{ relforcerowsecurity: boolean }>(
-        "SELECT c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname IN ('planner_sessions','planner_attempts','planner_receipts','planner_ignored_deliveries')",
+        "SELECT c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname IN ('planner_sessions','planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_receipts','planner_ignored_deliveries')",
         [owned.schema],
       );
-      expect(policies.rows).toHaveLength(4);
+      expect(policies.rows).toHaveLength(7);
       expect(policies.rows.every((row) => row.relforcerowsecurity)).toBe(true);
     } finally {
       await client.query('ROLLBACK').catch(() => undefined);
