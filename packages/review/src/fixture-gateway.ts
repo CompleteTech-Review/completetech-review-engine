@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  assignEvidenceLevel,
   buildFindingFingerprintV2,
   EvidenceSourceSchema,
   FindingSchema,
@@ -49,9 +48,8 @@ const REVIEW_SYSTEM_PROMPT =
 
 /**
  * The declarative findings shape a fixture must return. It uses only the schema
- * subset the provider port accepts, so no checks run on the model output. Range rules
- * such as the confidence bounds are enforced by `FindingSchema` when the bridge maps
- * the output.
+ * subset the provider port accepts. The bridge validates it again at runtime and applies
+ * `FindingSchema` range rules when mapping the output.
  */
 export const ReviewFindingsSchema = z.object({
   findings: z.array(
@@ -98,11 +96,41 @@ export class FixtureReviewGateway implements ReviewModelGateway {
 
   async complete(request: MockGatewayRequest): Promise<MockGatewayResponse> {
     const response = await this.adapter.invoke(buildReviewRequest(request.files));
-    if (response.output === undefined) {
-      throw new TypeError('structured review output was not returned');
+    // The adapter interface alone cannot establish runtime conformance. Never expose
+    // provider-controlled values or validation details in an invalid-output error.
+    let owned: unknown[] | undefined;
+    let tooMany: boolean;
+    try {
+      const output = response.output;
+      if (output === null || typeof output !== 'object' || Array.isArray(output))
+        throw new TypeError();
+      const findings = Object.getOwnPropertyDescriptor(output, 'findings');
+      if (!findings || !('value' in findings) || !Array.isArray(findings.value))
+        throw new TypeError();
+      const source = findings.value;
+      const length = Object.getOwnPropertyDescriptor(source, 'length')?.value;
+      if (!Number.isSafeInteger(length) || length < 0) throw new TypeError();
+      tooMany = length > 10000;
+      if (!tooMany) {
+        owned = [];
+        for (let index = 0; index < length; index++) {
+          const element = Object.getOwnPropertyDescriptor(source, String(index));
+          if (!element || !('value' in element)) throw new TypeError();
+          owned.push(element.value);
+        }
+      }
+    } catch {
+      throw new TypeError('invalid structured review output');
     }
-    const specs = response.output.findings;
-    if (specs.length > 10000) throw new FingerprintAnchorError('RESOURCE_LIMIT');
+    if (tooMany) throw new FingerprintAnchorError('RESOURCE_LIMIT');
+    let parsed: ReviewFindingSpecs;
+    try {
+      parsed = ReviewFindingsSchema.parse({ findings: owned });
+    } catch {
+      throw new TypeError('invalid structured review output');
+    }
+    if (parsed.findings.length > 10000) throw new FingerprintAnchorError('RESOURCE_LIMIT');
+    const specs = parsed.findings;
     const paths = new Set(request.files.map((file) => file.path));
     for (const spec of specs) {
       if (
@@ -166,18 +194,20 @@ function toFinding(
     file: spec.file,
     identity,
   });
-  return FindingSchema.parse({
+  const parsed = FindingSchema.safeParse({
     id: fingerprint,
     fingerprint,
     agentId: MOCK_AGENT.key,
     title: spec.title,
     body: spec.body,
     severity: spec.severity,
-    evidenceLevel: assignEvidenceLevel(spec.source),
+    evidenceLevel: 'model_inferred',
     confidence: spec.confidence,
     file: spec.file,
     ...(line === undefined ? {} : { line }),
     status: 'open',
     headSha,
   });
+  if (!parsed.success) throw new TypeError('invalid structured review output');
+  return parsed.data;
 }
