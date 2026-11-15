@@ -143,7 +143,7 @@ try {
   });
   initializing = false;
   if (stopping) await close();
-} catch (error) {
+} catch {
   safeSend(process, { type: 'error' });
   await close();
   process.exitCode = 1;
