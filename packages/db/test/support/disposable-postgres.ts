@@ -1,19 +1,8 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Pool, type PoolConfig } from 'pg';
+import { Pool } from 'pg';
 import { fixturePhases } from './fixture-phases.js';
-import { validatedDiagnostics } from './disposable-postgres-diagnostics.mjs';
-
-type Startup =
-  | {
-      admin: PoolConfig;
-      worker: PoolConfig;
-      schema: string;
-      supervisorPid: number;
-      watchdogPid: number;
-      serverPid: number;
-    }
-  | { error: string; diagnostics?: unknown };
+import { supervisorMessage } from './disposable-postgres-diagnostics.mjs';
 
 export interface DisposablePostgres {
   admin: Pool;
@@ -45,21 +34,23 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     const text = chunk.toString();
     phases.add(text);
   });
-  const startup = await new Promise<Startup>((resolve, reject) => {
-    child.once('message', (message: Startup) => resolve(message));
+  const startup = await new Promise<ReturnType<typeof supervisorMessage>>((resolve, reject) => {
+    child.once('message', (message: unknown) => resolve(supervisorMessage(message)));
     child.once('error', reject);
     child.once('exit', (code) =>
-      reject(new Error(`disposable PostgreSQL supervisor exited (${code})`)),
+      reject(new Error(`disposable PostgreSQL supervisor exited (${code}) [startup diagnostics: {"spawn":"unavailable","exit":"unavailable","reason":"unavailable"}]`)),
     );
   });
-  if ('error' in startup) {
+  if (startup.kind !== 'startup') {
     const exited = new Promise<void>((resolve) => {
       if (child.exitCode !== null || child.signalCode !== null) resolve();
       else child.once('exit', () => resolve());
     });
     if (child.connected) child.disconnect();
     await exited;
-    throw new Error(`${startup.error} [startup diagnostics: ${JSON.stringify(validatedDiagnostics(startup.diagnostics))}]`);
+    const error = startup.kind === 'error' ? startup.error : 'disposable PostgreSQL startup failed';
+    const diagnostics = startup.kind === 'error' ? startup.diagnostics : {};
+    throw new Error(`Error: ${error} [startup diagnostics: ${JSON.stringify(diagnostics)}]`);
   }
   const admin = new Pool({ ...startup.admin, connectionTimeoutMillis: 1000 });
   const worker = new Pool(startup.worker);

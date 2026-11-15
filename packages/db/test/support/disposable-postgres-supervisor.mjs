@@ -7,7 +7,7 @@ import { fileURLToPath, URL } from 'node:url';
 import process from 'node:process';
 import { setTimeout } from 'node:timers';
 import pg from 'pg';
-import { startupDiagnostics } from './disposable-postgres-diagnostics.mjs';
+import { fixedError, safeSend, startupDiagnostics, watchdogMessage } from './disposable-postgres-diagnostics.mjs';
 
 // Losing the controller's diagnostic pipe must not interrupt owned cleanup.
 process.stderr.on('error', (error) => {
@@ -106,14 +106,16 @@ process.on('SIGTERM', () => stop('sigterm'));
 process.on('SIGINT', () => stop('sigint'));
 try {
   const startup = await new Promise((resolve, reject) => {
-    watchdog.once('message', (message) =>
-      message.error ? reject(new Error('disposable PostgreSQL watchdog startup failed')) : resolve(message),
-    );
+    watchdog.on('message', (message) => {
+      const parsed = watchdogMessage(message, diagnostics);
+      if (parsed.kind === 'telemetry') return;
+      if (parsed.kind === 'startup') resolve(parsed);
+      else reject(new Error('disposable PostgreSQL watchdog startup failed'));
+    });
     watchdog.once('error', reject);
-    watchdog.once('exit', (code) => reject(new Error(`PostgreSQL watchdog exited (${code})`)));
+    watchdog.once('exit', () => reject(new Error('disposable PostgreSQL watchdog startup failed')));
   });
-  watchdog.on('message', (message) => diagnostics.postmaster(message));
-  const { serverPid: pid, ...admin } = startup;
+  const { serverPid: pid, admin } = startup;
   const root = dirname(admin.host);
   if (
     dirname(root) !== tmpdir() ||
@@ -159,6 +161,7 @@ try {
   await pool.query(`CREATE SCHEMA "${schema}" AUTHORIZATION ctr`);
   if (!process.connected || stopRequested) throw new Error('fixture controller disconnected');
   process.send({
+    type: 'startup',
     admin,
     worker: { ...admin, user: 'ctr', password: workerPassword },
     schema,
@@ -170,14 +173,7 @@ try {
   initializing = false;
   if (stopRequested) await shutdown();
 } catch (error) {
-  const known = error instanceof Error && [
-    'disposable PostgreSQL exited during startup',
-    'disposable PostgreSQL did not start',
-    'fixture controller disconnected',
-    'disposable PostgreSQL watchdog startup failed',
-    'invalid owned PostgreSQL root',
-  ].includes(error.message) ? error.message : 'disposable PostgreSQL startup failed';
-  if (process.connected) process.send({ error: known, diagnostics: diagnostics.snapshot() });
+  safeSend(process, { type: 'error', error: fixedError(error), diagnostics: diagnostics.snapshot() });
   await shutdown();
   process.exitCode = 1;
 }

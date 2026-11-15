@@ -47,10 +47,14 @@ it.each(['pool', 'watchdog', 'epipe', 'epipe-fallback'])(
     );
     await writeFile(join(dir, 'disposable-postgres-supervisor.mjs'), await readFile(support));
     await writeFile(
+      join(dir, 'disposable-postgres-diagnostics.mjs'),
+      await readFile(new URL('./support/disposable-postgres-diagnostics.mjs', import.meta.url)),
+    );
+    await writeFile(
       join(dir, 'disposable-postgres-watchdog.mjs'),
       `
     import { access } from 'node:fs/promises'; import { setTimeout as delay } from 'node:timers/promises';
-    process.send({host:${JSON.stringify(join(root, 'socket'))},serverPid:process.pid});
+    process.send({type:'startup',host:${JSON.stringify(join(root, 'socket'))},serverPid:process.pid});
     if (process.env.FAULT === 'epipe-fallback') {
       const timer = setInterval(async () => { try { await access(process.env.KILL_TRIGGER); clearInterval(timer); process.kill(process.pid, 'SIGKILL'); } catch {} }, 10);
     }

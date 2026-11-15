@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { promisify } from 'node:util';
+import { safeSend } from './disposable-postgres-diagnostics.mjs';
 
 // This process directly owns the postmaster. It survives supervisor SIGKILL
 // and disposes the exact cluster when the supervisor's IPC channel closes.
@@ -106,13 +107,21 @@ try {
     ],
     { stdio: 'ignore' },
   );
+  let spawnReported = false;
+  server.on('spawn', () => {
+    spawnReported = true;
+    safeSend(process, { type: 'telemetry', event: 'spawn' });
+  });
   server.on('error', () => {
-    if (process.connected) process.send({ event: 'spawn-error', code: null, signal: null });
+    if (!spawnReported) {
+      spawnReported = true;
+      safeSend(process, { type: 'telemetry', event: 'spawn-error' });
+    }
     process.exitCode = 1;
     stop();
   });
   server.on('exit', (code, signal) => {
-    if (process.connected) process.send({ event: 'exit', code, signal });
+    safeSend(process, { type: 'telemetry', event: 'exit', code, signal });
     if (!closing) {
       process.exitCode = 1;
       stop();
@@ -120,6 +129,7 @@ try {
   });
   if (!process.connected || stopping) throw new Error('supervisor disconnected');
   process.send({
+    type: 'startup',
     host: socket,
     database: 'postgres',
     user: 'ctr_admin',
@@ -134,7 +144,7 @@ try {
   initializing = false;
   if (stopping) await close();
 } catch (error) {
-  if (process.connected) process.send({ error: 'disposable PostgreSQL watchdog startup failed' });
+  safeSend(process, { type: 'error' });
   await close();
   process.exitCode = 1;
 }
