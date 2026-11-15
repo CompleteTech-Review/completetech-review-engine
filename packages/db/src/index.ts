@@ -144,3 +144,5 @@ export {
   type EvaluationReceipt,
 } from './evaluation-store.js';
 export type { IngressDatabaseEvent, IngressDatabaseObserver } from './ingress-observer.js';
+
+export { createModelPoolStore, type PoolMember, type PoolDefinition, type TierMapping } from './model-pool-store.js';
