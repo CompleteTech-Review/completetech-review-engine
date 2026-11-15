@@ -422,7 +422,6 @@ Keep tenant policies enabled while repairing forward. Registry read or commit
 failure must remain a failed operation rather than a successful registration or
 invocation.
 
-
 ## Pool and tier metadata (provisional migration 0042)
 
 Immutable pool versions contain 1–128 ordered, distinct exact model versions.

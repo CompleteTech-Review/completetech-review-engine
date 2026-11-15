@@ -733,7 +733,10 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0041_evaluation_runtime.down.sql', import.meta.url),
       'utf8',
     );
-    const poolInverse = readFileSync(new URL('../migrations/0042_model_pools_and_tiers.down.sql', import.meta.url), 'utf8');
+    const poolInverse = readFileSync(
+      new URL('../migrations/0042_model_pools_and_tiers.down.sql', import.meta.url),
+      'utf8',
+    );
     const registryInverse = readFileSync(
       new URL('../migrations/0040_model_registry.down.sql', import.meta.url),
       'utf8',
@@ -1193,7 +1196,19 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       expect(
         (await runMigrations(fixture.worker, { directory: migrations, schema: upgradeSchema }))
           .applied,
-      ).toEqual(['0023', '0024', '0028', '0034', '0035', '0036', '0037', '0039', '0040', '0041', '0042']);
+      ).toEqual([
+        '0023',
+        '0024',
+        '0028',
+        '0034',
+        '0035',
+        '0036',
+        '0037',
+        '0039',
+        '0040',
+        '0041',
+        '0042',
+      ]);
       expect(
         (
           await fixture.admin.query(

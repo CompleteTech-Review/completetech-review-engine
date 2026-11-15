@@ -478,15 +478,21 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'Owner-provisioned immutable evidence identity; latest exact-connection revision wins, including rejection or irrevocable revocation.',
   },
   {
-    table: 'allowed_model_pool_versions', mechanism: 'natural_key', keyColumns: ['tenant_id', 'id', 'version'],
+    table: 'allowed_model_pool_versions',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id', 'version'],
     note: 'Immutable pool versions converge only on the same ordered members.',
   },
   {
-    table: 'allowed_model_pool_members', mechanism: 'natural_key', keyColumns: ['tenant_id', 'pool_id', 'pool_version', 'ordinal'],
+    table: 'allowed_model_pool_members',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'pool_id', 'pool_version', 'ordinal'],
     note: 'A sealed pool version has unique ordered exact model versions.',
   },
   {
-    table: 'tier_mapping_versions', mechanism: 'natural_key', keyColumns: ['tenant_id', 'id', 'version'],
+    table: 'tier_mapping_versions',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id', 'version'],
     note: 'Immutable opaque tier mapping versions converge only on the same exact pool reference.',
   },
 ]);
