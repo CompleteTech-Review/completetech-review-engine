@@ -108,3 +108,5 @@ export {
   type EvidenceArtifactMetadata,
   type EvidenceMetadataStore,
 } from './evidence-artifacts.js';
+
+export type { IngressDatabaseEvent, IngressDatabaseObserver } from './ingress-observer.js';
