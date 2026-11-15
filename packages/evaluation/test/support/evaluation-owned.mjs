@@ -154,7 +154,14 @@ try {
     assert.equal(output.stdout.includes(root), false);
     const parsed = JSON.parse(output.stdout);
     assert.deepEqual(Object.keys(parsed).sort(), [
-      'baseline', 'evidenceDigest', 'inference', 'metrics', 'monetaryCost', 'replayed', 'runId', 'status',
+      'baseline',
+      'evidenceDigest',
+      'inference',
+      'metrics',
+      'monetaryCost',
+      'replayed',
+      'runId',
+      'status',
     ]);
     assert.equal(parsed.runId, cliFirstRunId);
     assert.equal(parsed.status, 'completed');
