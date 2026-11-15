@@ -4,7 +4,7 @@ import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
 import { describe, expect, it, vi } from 'vitest';
-import { ProviderError, type ProviderRequest } from '@ctr/core';
+import { ProviderError, type ProviderAdapter, type ProviderRequest } from '@ctr/core';
 import {
   FixtureReviewGateway,
   FingerprintAnchorError,
@@ -85,12 +85,16 @@ function bridgeFor(fixtures = reviewFixtures()): FixtureReviewGateway {
 
 describe('FixtureReviewGateway', () => {
   // Two sequential workers each retain their five-second production deadline.
-  it('produces the same findings as the heuristic gateway when a fixture encodes them', async () => {
+  it('preserves finding identities while keeping provider claims model-inferred', async () => {
     const heuristic = await new MockModelGateway().complete({ headSha: HEAD_SHA, files: FILES });
     const bridged = await bridgeFor().complete({ headSha: HEAD_SHA, files: FILES });
 
     expect(heuristic.findings).toHaveLength(2);
-    expect(bridged.findings).toEqual(heuristic.findings);
+    expect(bridged.findings.map((f) => [f.fingerprint, f.file, f.line])).toEqual(
+      heuristic.findings.map((f) => [f.fingerprint, f.file, f.line]),
+    );
+    expect(heuristic.findings[0]?.evidenceLevel).toBe('static_tool');
+    expect(bridged.findings.every((f) => f.evidenceLevel === 'model_inferred')).toBe(true);
   }, 15_000);
 
   it('preserves corrected identities through both gateways and the pipeline', async () => {
@@ -250,7 +254,9 @@ describe('FixtureReviewGateway', () => {
     expect(defaultAfter.findings.map((f) => f.fingerprint)).toEqual(
       defaultBefore.findings.map((f) => f.fingerprint),
     );
-    expect(defaultAfter.findings).toEqual(moved.findings);
+    expect(defaultAfter.findings.map((f) => [f.fingerprint, f.file, f.line])).toEqual(
+      moved.findings.map((f) => [f.fingerprint, f.file, f.line]),
+    );
     expect(defaultAfter.findings[0]?.line).toBe(3);
     expect(moved.fingerprintIdentity?.algorithm).toBe('ctr-finding/v2');
     expect(JSON.parse(JSON.stringify(renderDryRunPayload(moved))).fingerprintIdentity).toEqual(
@@ -282,7 +288,9 @@ describe('FixtureReviewGateway', () => {
     const mockModified = await runMockReview(reviewInput(changed));
     expect(original.findings[0]?.fingerprint).not.toBe(modified.findings[0]?.fingerprint);
     expect(mockOriginal.findings[0]?.fingerprint).not.toBe(mockModified.findings[0]?.fingerprint);
-    expect(modified.findings).toEqual(mockModified.findings);
+    expect(modified.findings.map((f) => [f.fingerprint, f.file, f.line])).toEqual(
+      mockModified.findings.map((f) => [f.fingerprint, f.file, f.line]),
+    );
   }, 25_000);
 
   it('passes the fixture usage through to the review response', async () => {
@@ -360,6 +368,37 @@ describe('FixtureReviewGateway', () => {
   });
 });
 
+describe('provider provenance boundary', () => {
+
+  it.each(['static_tool', 'test', 'runtime'])('treats a provider %s claim as model evidence throughout the pipeline', async (source) => {
+    const spec = { rule: 'security/no-eval', file: 'src/eval.ts', line: 1,
+      title: 'Avoid eval', body: 'Review this.', severity: 'blocker', source, confidence: 0.99 };
+    const gateway = bridgeFor(reviewFixtures(FILES, { outcome: 'success', text: JSON.stringify({ findings: [spec] }), usage: REVIEW_USAGE }));
+    const result = await runMockReview(reviewInput(), gateway);
+    expect(result.findings[0]?.evidenceLevel).toBe('model_inferred');
+    expect(result.lifecycles[0]?.state).toBe('verification');
+    expect(result.decision.blocking).toBe(false);
+    expect(renderDryRunPayload(result).summary.blocking).toBe(false);
+  }, 15_000);
+
+  it.each([undefined, 'unknown', 7])('rejects a nonconforming custom adapter source without leaking its output', async (source) => {
+    const marker = 'SENTINEL-PRIVATE-MODEL-TEXT';
+    const spec = { rule: 'security/no-eval', file: 'src/eval.ts', line: 1,
+      title: marker, body: marker, severity: 'blocker', confidence: 0.99,
+      ...(source === undefined ? {} : { source }) };
+    const adapter = { invoke: async () => ({ output: { findings: [spec] }, usage: REVIEW_USAGE }) } as unknown as ProviderAdapter;
+    const error = await new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as Error).message).toBe('invalid structured review output');
+    expect(String(error)).not.toContain(marker);
+  });
+
+  it.each([{ findings: 'bad' }, { findings: [{ source: 'model' }] }, { findings: [{ rule: 'r', file: 'src/eval.ts', line: 1, title: 't', body: 'b', severity: 'high', source: 'model', confidence: 2 }] }])('rejects malformed custom output and range violations with a bounded error', async (output) => {
+    const adapter = { invoke: async () => ({ output, usage: REVIEW_USAGE }) } as unknown as ProviderAdapter;
+    await expect(new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES })).rejects.toThrow('invalid structured review output');
+  });
+});
+
 describe('model-inferred output through the fixture bridge', () => {
   // Synthetic output that claims only model judgement. It claims no tool, test or runtime proof.
   const MODEL_ONLY_TEXT = JSON.stringify({
@@ -392,13 +431,16 @@ describe('model-inferred output through the fixture bridge', () => {
 });
 
 describe('runMockReview with the fixture bridge', () => {
-  it('runs the whole pipeline from fixtures and returns the heuristic decision', async () => {
+  it('keeps fixture claims advisory while the heuristic retains its blocking evidence', async () => {
     const heuristic = await runMockReview(reviewInput());
     const bridged = await runMockReview(reviewInput(), bridgeFor());
 
-    expect(bridged.findings).toEqual(heuristic.findings);
-    expect(bridged.decision.outcome).toBe(heuristic.decision.outcome);
-    expect(bridged.decision.blocking).toBe(heuristic.decision.blocking);
+    expect(bridged.findings.map((f) => f.fingerprint)).toEqual(heuristic.findings.map((f) => f.fingerprint));
+    expect(heuristic.decision.blocking).toBe(true);
+    expect(bridged.decision.blocking).toBe(false);
+    expect(bridged.lifecycles.every((lifecycle) => lifecycle.state === 'verification')).toBe(true);
+    expect(renderDryRunPayload(bridged).summary.blocking).toBe(false);
+    expect(renderDryRunPayload(bridged).writes).toEqual([]);
     expect(bridged.execution.usage).toEqual(REVIEW_USAGE);
     expect(bridged.runId).toBe(heuristic.runId);
   }, 15_000);
