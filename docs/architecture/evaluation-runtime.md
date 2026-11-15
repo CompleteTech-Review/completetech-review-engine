@@ -81,6 +81,19 @@ commit returns unavailable. Cancellation racing a committed completed receipt
 refuses this invocation's successful response; the durable receipt remains truthful
 and can be inspected/replayed later.
 
+The epoch fence and receipt/metric validation are enforced by the trusted evaluation
+store API and its atomic transaction. The SQL triggers alone do not authenticate a
+writer's lease epoch or recompute a receipt. The service role has direct INSERT on
+results and UPDATE on runs; an arbitrary SQL writer with those effective grants could
+write under another claim or fabricate a terminal outcome. Restricting that writer
+requires a separately designed fenced database privilege protocol compatible with
+the tenant-role boundary; this remains open and is not a guarantee of this migration.
+A stale worker using the store API is fenced by its epoch check.
+
+Statement-level triggers refuse TRUNCATE on each evidence table, including CASCADE.
+This protects ordinary owner operations, not an owner able to alter schema or disable
+triggers.
+
 Disabling the executable is the ordinary rollback. The down migration refuses to
 remove retained evaluation evidence. Deployed grants, full migration-chain catalog
 verification and actual owned PostgreSQL/CLI acceptance are separate required gates;

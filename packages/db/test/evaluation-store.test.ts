@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { QueryResultRow } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -517,4 +519,51 @@ describe.skipIf(!enabled)('evaluation metadata through real restricted PostgreSQ
       ).rejects.toMatchObject({ reason: 'unavailable' });
     }
   });
+  it('refuses owner direct and cascading truncation and atomically refuses retained-evidence inverse', async () => {
+    const r = await seeded();
+    await store.begin(r);
+    await finish(r);
+    const owner = await fixture.postgres.worker.connect();
+    try {
+      for (const table of ['eval_corpora', 'eval_runs', 'eval_results']) {
+        // CASCADE reaches dependent tables even when the targeted table itself has FKs.
+        await expect(owner.query(`TRUNCATE ${fixture.table(table)} CASCADE`)).rejects.toMatchObject({
+          code: '23514',
+        });
+      }
+      await expect(owner.query(`TRUNCATE ${fixture.table('eval_results')}`)).rejects.toMatchObject({
+        code: '23514',
+      });
+      // A direct statement listing all FK-related tables must also fail.
+      await expect(owner.query(
+        `TRUNCATE ${fixture.table('eval_corpora')}, ${fixture.table('eval_runs')}, ${fixture.table('eval_results')}`,
+      )).rejects.toMatchObject({ code: '23514' });
+      await expect(owner.query(`TRUNCATE ${fixture.table('tenants')} CASCADE`)).rejects.toMatchObject({
+        code: '23514',
+      });
+      await owner.query('BEGIN');
+      try {
+        await owner.query(`SET LOCAL search_path TO "${fixture.schema}", pg_catalog`);
+        const down = readFileSync(fileURLToPath(new URL('../migrations/0041_evaluation_runtime.down.sql', import.meta.url)), 'utf8');
+        await expect(owner.query(down)).rejects.toMatchObject({ code: '55000' });
+      } finally {
+        await owner.query('ROLLBACK');
+      }
+      const flags = await fixture.postgres.admin.query<{ relname: string; relforcerowsecurity: boolean }>(
+        `SELECT relname, relforcerowsecurity FROM pg_catalog.pg_class WHERE oid = ANY($1::regclass[]) ORDER BY relname`,
+        [['eval_corpora', 'eval_runs', 'eval_results'].map((table) => fixture.table(table))],
+      );
+      expect(flags.rows).toHaveLength(3);
+      expect(flags.rows.every((row) => row.relforcerowsecurity)).toBe(true);
+      for (const table of ['eval_corpora', 'eval_runs', 'eval_results']) {
+        const rows = await fixture.postgres.admin.query(
+          `SELECT 1 FROM ${fixture.table(table)} WHERE tenant_id=$1`, [r.tenantId],
+        );
+        expect(rows.rowCount).toBe(1);
+      }
+    } finally {
+      owner.release();
+    }
+  });
+
 });

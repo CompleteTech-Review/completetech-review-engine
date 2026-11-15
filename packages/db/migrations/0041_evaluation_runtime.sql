@@ -82,6 +82,13 @@ BEGIN
   RAISE EXCEPTION 'evaluation evidence is immutable' USING ERRCODE='23514';
 END;
 $$;
+-- TRUNCATE bypasses row triggers and RLS, including when reached via CASCADE.
+CREATE TRIGGER eval_corpora_no_truncate BEFORE TRUNCATE ON eval_corpora
+  FOR EACH STATEMENT EXECUTE FUNCTION evaluation_immutable();
+CREATE TRIGGER eval_runs_no_truncate BEFORE TRUNCATE ON eval_runs
+  FOR EACH STATEMENT EXECUTE FUNCTION evaluation_immutable();
+CREATE TRIGGER eval_results_no_truncate BEFORE TRUNCATE ON eval_results
+  FOR EACH STATEMENT EXECUTE FUNCTION evaluation_immutable();
 CREATE TRIGGER eval_corpora_immutable BEFORE UPDATE OR DELETE ON eval_corpora
   FOR EACH ROW EXECUTE FUNCTION evaluation_immutable();
 CREATE TRIGGER eval_results_immutable BEFORE UPDATE OR DELETE ON eval_results
