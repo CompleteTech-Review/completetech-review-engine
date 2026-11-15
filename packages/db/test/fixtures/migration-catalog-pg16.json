@@ -160,6 +160,11 @@
       "version": "0041",
       "name": "0041_evaluation_runtime.sql",
       "checksum": "30231a2d6ef65127c7c7202e1513326eda914f6e690be328801445df9f298299"
+    },
+    {
+      "version": "0042",
+      "name": "0042_model_pools_and_tiers.sql",
+      "checksum": "fc2806fdba2f4c209edd59f8d228ea95aa68a55ce48a7d07e65fb703714eeddb"
     }
   ],
   "catalog": [
@@ -172,6 +177,16 @@
       "kind": "array_type",
       "name": "_agent_manifests",
       "definition": ["agent_manifests", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_allowed_model_pool_members",
+      "definition": ["allowed_model_pool_members", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_allowed_model_pool_versions",
+      "definition": ["allowed_model_pool_versions", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -482,6 +497,11 @@
       "kind": "array_type",
       "name": "_tenants",
       "definition": ["tenants", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_tier_mapping_versions",
+      "definition": ["tier_mapping_versions", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -954,6 +974,236 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "allowed_model_pool_members.model_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "allowed_model_pool_members.model_version",
+      "definition": [
+        6,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "allowed_model_pool_members.ordinal",
+      "definition": [
+        4,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "allowed_model_pool_members.pool_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "allowed_model_pool_members.pool_version",
+      "definition": [
+        3,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "allowed_model_pool_members.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "allowed_model_pool_versions.id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "allowed_model_pool_versions.member_count",
+      "definition": [
+        4,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "allowed_model_pool_versions.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "allowed_model_pool_versions.version",
+      "definition": [
+        3,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -15799,6 +16049,144 @@
     },
     {
       "kind": "column",
+      "name": "tier_mapping_versions.id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tier_mapping_versions.pool_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tier_mapping_versions.pool_version",
+      "definition": [
+        6,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tier_mapping_versions.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tier_mapping_versions.tier_key",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tier_mapping_versions.version",
+      "definition": [
+        3,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "usage_events.cost_micros",
       "definition": [
         7,
@@ -18477,6 +18865,16 @@
     },
     {
       "kind": "composite_type",
+      "name": "allowed_model_pool_members",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "allowed_model_pool_versions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "audit_events",
       "definition": ["ctr", null, null]
     },
@@ -18787,6 +19185,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "tier_mapping_versions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "usage_events",
       "definition": ["ctr", null, null]
     },
@@ -18954,6 +19357,85 @@
         true,
         null
       ]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_members.allowed_model_pool_members_ordinal_check",
+      "definition": ["CHECK (ordinal >= 0 AND ordinal <= 127)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_members.allowed_model_pool_members_pkey",
+      "definition": [
+        "PRIMARY KEY (tenant_id, pool_id, pool_version, ordinal)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_members.allowed_model_pool_members_tenant_id_model_id_model_versio_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, model_id, model_version) REFERENCES model_registry_versions(tenant_id, id, version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_members.allowed_model_pool_members_tenant_id_pool_id_pool_version_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, pool_id, pool_version) REFERENCES allowed_model_pool_versions(tenant_id, id, version) DEFERRABLE INITIALLY DEFERRED",
+        true,
+        true,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_members.allowed_model_pool_members_tenant_id_pool_id_pool_version_m_key",
+      "definition": [
+        "UNIQUE (tenant_id, pool_id, pool_version, model_id, model_version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_members.pool_member_in_range",
+      "definition": ["TRIGGER DEFERRABLE INITIALLY DEFERRED", true, true, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_versions.allowed_model_pool_versions_member_count_check",
+      "definition": ["CHECK (member_count >= 1 AND member_count <= 128)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_versions.allowed_model_pool_versions_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, id, version)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_versions.allowed_model_pool_versions_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_versions.allowed_model_pool_versions_version_check",
+      "definition": ["CHECK (version > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "allowed_model_pool_versions.pool_definition_complete",
+      "definition": ["TRIGGER DEFERRABLE INITIALLY DEFERRED", true, true, true, null]
     },
     {
       "kind": "constraint",
@@ -24285,6 +24767,43 @@
     },
     {
       "kind": "constraint",
+      "name": "tier_mapping_versions.tier_mapping_versions_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, id, version)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "tier_mapping_versions.tier_mapping_versions_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "tier_mapping_versions.tier_mapping_versions_tenant_id_pool_id_pool_version_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, pool_id, pool_version) REFERENCES allowed_model_pool_versions(tenant_id, id, version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "tier_mapping_versions.tier_mapping_versions_tier_key_check",
+      "definition": [
+        "CHECK (tier_key ~ '^[a-z0-9][a-z0-9._/-]{0,63}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "tier_mapping_versions.tier_mapping_versions_version_check",
+      "definition": ["CHECK (version > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "usage_events.usage_events_cost_micros_check",
       "definition": ["CHECK (cost_micros >= 0)", false, false, true, null]
     },
@@ -25096,6 +25615,16 @@
     },
     {
       "kind": "function",
+      "name": "check_pool_membership()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.check_pool_membership()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE expected integer;\nDECLARE actual integer;\nBEGIN\n  IF TG_TABLE_NAME = 'allowed_model_pool_versions' THEN\n    expected := NEW.member_count;\n    EXECUTE format('SELECT count(*) FROM %I.allowed_model_pool_members WHERE tenant_id = $1 AND pool_id = $2 AND pool_version = $3 AND ordinal < $4', TG_TABLE_SCHEMA)\n      INTO actual USING NEW.tenant_id, NEW.id, NEW.version, expected;\n    IF actual <> expected THEN\n      RAISE EXCEPTION 'pool membership incomplete' USING ERRCODE = '23514';\n    END IF;\n  ELSE\n    EXECUTE format('SELECT member_count FROM %I.allowed_model_pool_versions WHERE tenant_id = $1 AND id = $2 AND version = $3', TG_TABLE_SCHEMA)\n      INTO expected USING NEW.tenant_id, NEW.pool_id, NEW.pool_version;\n    IF expected IS NULL OR NEW.ordinal >= expected THEN\n      RAISE EXCEPTION 'pool member ordinal outside definition' USING ERRCODE = '23514';\n    END IF;\n  END IF;\n  RETURN NULL;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "enforce_review_run_policy_scope()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.enforce_review_run_policy_scope()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  policy_scope text;\n  policy_repository_id uuid;\nBEGIN\n  IF NEW.policy_version_id IS NULL THEN\n    RETURN NEW;\n  END IF;\n\n  EXECUTE format(\n    'SELECT scope, repository_id FROM %I.policy_versions WHERE id = $1',\n    TG_TABLE_SCHEMA\n  ) INTO policy_scope, policy_repository_id USING NEW.policy_version_id;\n\n  IF policy_scope = 'repository'\n     AND policy_repository_id IS DISTINCT FROM NEW.repository_id THEN\n    RAISE EXCEPTION\n      'policy version % is scoped to repository %, not %',\n      NEW.policy_version_id,\n      policy_repository_id,\n      NEW.repository_id;\n  END IF;\n\n  RETURN NEW;\nEND;\n$function$\n",
@@ -25859,6 +26388,51 @@
       "name": "agent_manifests_pkey",
       "definition": [
         "CREATE UNIQUE INDEX agent_manifests_pkey ON <fixture_schema>.agent_manifests USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "allowed_model_pool_members_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX allowed_model_pool_members_pkey ON <fixture_schema>.allowed_model_pool_members USING btree (tenant_id, pool_id, pool_version, ordinal)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "allowed_model_pool_members_tenant_id_pool_id_pool_version_m_key",
+      "definition": [
+        "CREATE UNIQUE INDEX allowed_model_pool_members_tenant_id_pool_id_pool_version_m_key ON <fixture_schema>.allowed_model_pool_members USING btree (tenant_id, pool_id, pool_version, model_id, model_version)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "allowed_model_pool_versions_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX allowed_model_pool_versions_pkey ON <fixture_schema>.allowed_model_pool_versions USING btree (tenant_id, id, version)",
         true,
         true,
         true,
@@ -29486,6 +30060,21 @@
     },
     {
       "kind": "index",
+      "name": "tier_mapping_versions_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX tier_mapping_versions_pkey ON <fixture_schema>.tier_mapping_versions USING btree (tenant_id, id, version)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "usage_events_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX usage_events_id_tenant_id_key ON <fixture_schema>.usage_events USING btree (id, tenant_id)",
@@ -30419,6 +31008,282 @@
       "definition": [
         "id",
         "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_members_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_members_pkey.2",
+      "definition": [
+        "pool_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_members_pkey.3",
+      "definition": [
+        "pool_version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_members_pkey.4",
+      "definition": [
+        "ordinal",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_members_tenant_id_pool_id_pool_version_m_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_members_tenant_id_pool_id_pool_version_m_key.2",
+      "definition": [
+        "pool_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_members_tenant_id_pool_id_pool_version_m_key.3",
+      "definition": [
+        "pool_version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_members_tenant_id_pool_id_pool_version_m_key.4",
+      "definition": [
+        "model_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_members_tenant_id_pool_id_pool_version_m_key.5",
+      "definition": [
+        "model_version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_versions_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_versions_pkey.2",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "allowed_model_pool_versions_pkey.3",
+      "definition": [
+        "version",
+        "integer",
         false,
         "",
         "",
@@ -42559,6 +43424,75 @@
     },
     {
       "kind": "index_column",
+      "name": "tier_mapping_versions_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "tier_mapping_versions_pkey.2",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "tier_mapping_versions_pkey.3",
+      "definition": [
+        "version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "usage_events_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -44456,6 +45390,56 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"allowed_model_pool_members\", \"allowed_model_pool_members_tenant_id_model_id_model_versio_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"allowed_model_pool_members\", \"allowed_model_pool_members_tenant_id_model_id_model_versio_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"allowed_model_pool_members\", \"allowed_model_pool_members_tenant_id_pool_id_pool_version_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", true, true, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"allowed_model_pool_members\", \"allowed_model_pool_members_tenant_id_pool_id_pool_version_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", true, true, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"allowed_model_pool_versions\", \"allowed_model_pool_members_tenant_id_pool_id_pool_version_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", true, true, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"allowed_model_pool_versions\", \"allowed_model_pool_members_tenant_id_pool_id_pool_version_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", true, true, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"allowed_model_pool_versions\", \"allowed_model_pool_versions_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"allowed_model_pool_versions\", \"allowed_model_pool_versions_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"allowed_model_pool_versions\", \"tier_mapping_versions_tenant_id_pool_id_pool_version_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"allowed_model_pool_versions\", \"tier_mapping_versions_tenant_id_pool_id_pool_version_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"audit_events\", \"audit_events_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -45443,6 +46427,16 @@
       "kind": "internal_trigger",
       "name": "[\"model_registry_states\", \"model_registry_states_tenant_id_id_version_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_registry_versions\", \"allowed_model_pool_members_tenant_id_model_id_model_versio_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_registry_versions\", \"allowed_model_pool_members_tenant_id_model_id_model_versio_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -46796,6 +47790,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"tenants\", \"allowed_model_pool_versions_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"allowed_model_pool_versions_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"tenants\", \"audit_events_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -47316,6 +48320,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"tenants\", \"tier_mapping_versions_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"tier_mapping_versions_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"tenants\", \"usage_events_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -47413,6 +48427,26 @@
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"workflow_versions_tenant_id_fkey\", 9, \"\\\"RI_FKey_cascade_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tier_mapping_versions\", \"tier_mapping_versions_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tier_mapping_versions\", \"tier_mapping_versions_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tier_mapping_versions\", \"tier_mapping_versions_tenant_id_pool_id_pool_version_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tier_mapping_versions\", \"tier_mapping_versions_tenant_id_pool_id_pool_version_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -47829,6 +48863,54 @@
     {
       "kind": "policy",
       "name": "agent_configurations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "allowed_model_pool_members.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "allowed_model_pool_members.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "allowed_model_pool_versions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "allowed_model_pool_versions.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -49256,6 +50338,30 @@
     },
     {
       "kind": "policy",
+      "name": "tier_mapping_versions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "tier_mapping_versions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "usage_events.ctr_tenant_access",
       "definition": [
         "*",
@@ -49525,6 +50631,46 @@
         null,
         false,
         false,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "allowed_model_pool_members",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "allowed_model_pool_versions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
         "p",
         "d",
         null,
@@ -50816,6 +51962,26 @@
     },
     {
       "kind": "relation",
+      "name": "tier_mapping_versions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "usage_events",
       "definition": [
         "r",
@@ -51112,6 +52278,60 @@
       "name": "agent_manifests.agent_manifests_immutable_when_referenced",
       "definition": [
         "CREATE TRIGGER agent_manifests_immutable_when_referenced BEFORE DELETE OR UPDATE ON agent_manifests FOR EACH ROW EXECUTE FUNCTION prevent_referenced_agent_manifest_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "allowed_model_pool_members.immutable",
+      "definition": [
+        "CREATE TRIGGER immutable BEFORE DELETE OR UPDATE ON allowed_model_pool_members FOR EACH ROW EXECUTE FUNCTION guard_registry_version_immutability()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "allowed_model_pool_members.no_truncate",
+      "definition": [
+        "CREATE TRIGGER no_truncate BEFORE TRUNCATE ON allowed_model_pool_members FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "allowed_model_pool_members.pool_member_in_range",
+      "definition": [
+        "CREATE CONSTRAINT TRIGGER pool_member_in_range AFTER INSERT ON allowed_model_pool_members DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_pool_membership()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "allowed_model_pool_versions.immutable",
+      "definition": [
+        "CREATE TRIGGER immutable BEFORE DELETE OR UPDATE ON allowed_model_pool_versions FOR EACH ROW EXECUTE FUNCTION guard_registry_version_immutability()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "allowed_model_pool_versions.no_truncate",
+      "definition": [
+        "CREATE TRIGGER no_truncate BEFORE TRUNCATE ON allowed_model_pool_versions FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "allowed_model_pool_versions.pool_definition_complete",
+      "definition": [
+        "CREATE CONSTRAINT TRIGGER pool_definition_complete AFTER INSERT ON allowed_model_pool_versions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_pool_membership()",
         "O",
         null
       ]
@@ -52021,6 +53241,24 @@
       "name": "tenants.tenants_seed_roles",
       "definition": [
         "CREATE TRIGGER tenants_seed_roles AFTER INSERT ON tenants FOR EACH ROW EXECUTE FUNCTION seed_tenant_roles()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "tier_mapping_versions.immutable",
+      "definition": [
+        "CREATE TRIGGER immutable BEFORE DELETE OR UPDATE ON tier_mapping_versions FOR EACH ROW EXECUTE FUNCTION guard_registry_version_immutability()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "tier_mapping_versions.no_truncate",
+      "definition": [
+        "CREATE TRIGGER no_truncate BEFORE TRUNCATE ON tier_mapping_versions FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
         "O",
         null
       ]
