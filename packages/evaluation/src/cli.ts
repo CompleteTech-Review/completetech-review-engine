@@ -2,7 +2,12 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openTenantDatabase } from '@ctr/db';
-import { EvaluationRuntimeError, runEvaluation, type EvaluationReport, type EvaluationRunRequest } from './runtime.js';
+import {
+  EvaluationRuntimeError,
+  runEvaluation,
+  type EvaluationReport,
+  type EvaluationRunRequest,
+} from './runtime.js';
 
 const HELP =
   'Usage: ctr-evaluate --root DIRECTORY --manifest RELATIVE_PATH --run-id UUID [--baseline-run-id UUID]\nRequires trusted CTR_EVALUATION_DATABASE_URL and CTR_EVALUATION_TENANT_ID; supports synthetic mock-default-v1 only.\n';
@@ -132,9 +137,7 @@ async function main(): Promise<void> {
     });
     const report = await runEvaluation(command.request, database, abort.signal);
     // No corpus paths, labels, expected text, model bodies or credentials enter stdout.
-    process.stdout.write(
-      `${JSON.stringify(evaluationOutput(report))}\n`,
-    );
+    process.stdout.write(`${JSON.stringify(evaluationOutput(report))}\n`);
     if (
       report.receipt.outcome.status !== 'completed' ||
       !['not_requested', 'passed'].includes(report.baseline.status)

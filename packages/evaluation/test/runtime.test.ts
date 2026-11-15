@@ -150,26 +150,40 @@ describe('actual bounded evaluation pipeline with controlled storage boundary', 
   it('adds a default report without changing metrics, evidence or CLI fields', async () => {
     const root = await fixture();
     const report = await runEvaluation(
-      { tenantId, runId: randomUUID(), root, manifestPath: 'manifest.json' }, database,
+      { tenantId, runId: randomUUID(), root, manifestPath: 'manifest.json' },
+      database,
     );
     const begin = state.begin.mock.calls[0]![0] as EvaluationBeginRequest;
     expect(begin.configuration).toEqual({
-      mode: 'mock-default-v1', agent: 'mock-reviewer', agentVersion: '1.0.0',
-      model: 'ctr-mock/heuristic-v1', preset: 'default', perCaseTimeoutMs: 10000,
+      mode: 'mock-default-v1',
+      agent: 'mock-reviewer',
+      agentVersion: '1.0.0',
+      model: 'ctr-mock/heuristic-v1',
+      preset: 'default',
+      perCaseTimeoutMs: 10000,
       totalTimeoutMs: 60000,
     });
     expect(report.presetReport).toEqual({
-      version: 1, preset: 'default', status: 'completed',
+      version: 1,
+      preset: 'default',
+      status: 'completed',
       metrics: report.receipt.outcome.metrics,
-      timeToFirstReview: null, timeToFirstReviewStatus: 'not_measured',
-      costPerPr: null, costPerPrStatus: 'not_measured',
+      timeToFirstReview: null,
+      timeToFirstReviewStatus: 'not_measured',
+      costPerPr: null,
+      costPerPrStatus: 'not_measured',
     });
     expect(report.presetReport.metrics).toBe(report.receipt.outcome.metrics);
     const output = evaluationOutput(report);
     expect(output).toEqual({
-      runId: report.receipt.runId, status: 'completed', replayed: false,
-      evidenceDigest: report.receipt.evidenceDigest, metrics: report.receipt.outcome.metrics,
-      baseline: report.baseline, inference: 'synthetic_heuristic', monetaryCost: 'not_measured',
+      runId: report.receipt.runId,
+      status: 'completed',
+      replayed: false,
+      evidenceDigest: report.receipt.evidenceDigest,
+      metrics: report.receipt.outcome.metrics,
+      baseline: report.baseline,
+      inference: 'synthetic_heuristic',
+      monetaryCost: 'not_measured',
       presetReport: report.presetReport,
     });
     expect(JSON.stringify(output)).not.toContain('deliberately seeded');
@@ -179,13 +193,29 @@ describe('actual bounded evaluation pipeline with controlled storage boundary', 
   it('preserves replayed metrics and baseline, including null precision and positive usage', async () => {
     const root = await fixture();
     const runId = randomUUID();
-    const first = await runEvaluation({ tenantId, runId, root, manifestPath: 'manifest.json' }, database);
-    const metrics = { ...first.receipt.outcome.metrics!, precision: null, meanLatencyMs: 12, inputTokens: 42, outputTokens: 7 };
-    const replay = { ...first.receipt, replayed: true, outcome: { status: 'completed' as const, metrics } };
+    const first = await runEvaluation(
+      { tenantId, runId, root, manifestPath: 'manifest.json' },
+      database,
+    );
+    const metrics = {
+      ...first.receipt.outcome.metrics!,
+      precision: null,
+      meanLatencyMs: 12,
+      inputTokens: 42,
+      outputTokens: 7,
+    };
+    const replay = {
+      ...first.receipt,
+      replayed: true,
+      outcome: { status: 'completed' as const, metrics },
+    };
     state.begin.mockResolvedValue({ kind: 'replayed', receipt: replay });
     const baselineRunId = randomUUID();
     state.baseline.mockResolvedValue({ ...replay, runId: baselineRunId });
-    const report = await runEvaluation({ tenantId, runId, root, manifestPath: 'manifest.json', baselineRunId }, database);
+    const report = await runEvaluation(
+      { tenantId, runId, root, manifestPath: 'manifest.json', baselineRunId },
+      database,
+    );
     expect(report.receipt).toBe(replay);
     expect(report.receipt.evidenceDigest).toBe(first.receipt.evidenceDigest);
     expect(report.presetReport.metrics).toBe(metrics);
@@ -197,25 +227,45 @@ describe('actual bounded evaluation pipeline with controlled storage boundary', 
   }, 20000);
 
   it.each(['failed', 'cancelled', 'timed_out', 'incomplete'] as const)(
-    'reports no metrics for a replayed %s run', async (status) => {
+    'reports no metrics for a replayed %s run',
+    async (status) => {
       const root = await fixture();
       const runId = randomUUID();
-      const first = await runEvaluation({ tenantId, runId, root, manifestPath: 'manifest.json' }, database);
+      const first = await runEvaluation(
+        { tenantId, runId, root, manifestPath: 'manifest.json' },
+        database,
+      );
       const replay = { ...first.receipt, replayed: true, outcome: { status, metrics: null } };
       state.begin.mockResolvedValue({ kind: 'replayed', receipt: replay });
-      const report = await runEvaluation({ tenantId, runId, root, manifestPath: 'manifest.json' }, database);
-      expect(report.presetReport).toMatchObject({ status, metrics: null, timeToFirstReview: null, costPerPr: null });
+      const report = await runEvaluation(
+        { tenantId, runId, root, manifestPath: 'manifest.json' },
+        database,
+      );
+      expect(report.presetReport).toMatchObject({
+        status,
+        metrics: null,
+        timeToFirstReview: null,
+        costPerPr: null,
+      });
       expect(evaluationOutput(report).status).toBe(status);
-    }, 20000,
+    },
+    20000,
   );
 
   it('rejects a receipt with a mismatched configuration digest instead of labelling it', async () => {
     const root = await fixture();
     const runId = randomUUID();
-    const first = await runEvaluation({ tenantId, runId, root, manifestPath: 'manifest.json' }, database);
-    state.begin.mockResolvedValue({ kind: 'replayed', receipt: { ...first.receipt, configurationDigest: '0'.repeat(64) } });
-    await expect(runEvaluation({ tenantId, runId, root, manifestPath: 'manifest.json' }, database))
-      .rejects.toMatchObject({ reason: 'conflict' });
+    const first = await runEvaluation(
+      { tenantId, runId, root, manifestPath: 'manifest.json' },
+      database,
+    );
+    state.begin.mockResolvedValue({
+      kind: 'replayed',
+      receipt: { ...first.receipt, configurationDigest: '0'.repeat(64) },
+    });
+    await expect(
+      runEvaluation({ tenantId, runId, root, manifestPath: 'manifest.json' }, database),
+    ).rejects.toMatchObject({ reason: 'conflict' });
   }, 20000);
 
   it('does not report successful evaluation when persistence fails after actual execution', async () => {
@@ -311,8 +361,18 @@ describe('actual bounded evaluation pipeline with controlled storage boundary', 
         database,
       ),
     ).rejects.toMatchObject({ reason: 'invalid_input' });
-    await expect(runEvaluation({ tenantId, runId: randomUUID(), root, manifestPath: 'manifest.json', preset: 'unknown' } as never, database))
-      .rejects.toMatchObject({ reason: 'invalid_input' });
+    await expect(
+      runEvaluation(
+        {
+          tenantId,
+          runId: randomUUID(),
+          root,
+          manifestPath: 'manifest.json',
+          preset: 'unknown',
+        } as never,
+        database,
+      ),
+    ).rejects.toMatchObject({ reason: 'invalid_input' });
     expect(state.begin).not.toHaveBeenCalled();
   });
 
@@ -359,7 +419,9 @@ describe('trusted operator command', () => {
         CTR_EVALUATION_TENANT_ID: tenantId,
       }),
     ).toThrow('Evaluation runtime invalid_input');
-    expect(() => evaluationCommand([...args, '--preset', 'unknown'], environment)).toThrow('Evaluation runtime invalid_input');
+    expect(() => evaluationCommand([...args, '--preset', 'unknown'], environment)).toThrow(
+      'Evaluation runtime invalid_input',
+    );
     expect(() => evaluationCommand([...args, '--model', 'live'], environment)).toThrow(
       'Evaluation runtime invalid_input',
     );
