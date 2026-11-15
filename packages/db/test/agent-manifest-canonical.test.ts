@@ -3,23 +3,46 @@ import { canonicalManifest } from '../src/agent-manifest-canonical.js';
 
 describe('manifest canonical encoding', () => {
   it.each([
-    [{ 2: 'two', 10: 'ten' }, '{"10":"ten","2":"two"}', 'cc671da20fb70568eccb7944d2a17f5c4e82d13c0cff82e03c14bc47ab3514a7'],
-    [{ x: 'é😀' }, '{"x":"é😀"}', '0b26eb8c3cfd385af50154ee4b07f8a20155914d7f5c76dcf7a00d487927ab3e'],
-    [[0, 1e-7, 1e21], '[0,1e-7,1e+21]', '6ff74d73cf412fe5bd0f5376bb30b0f98f407cbd2293f1ca730b263b76a50b56'],
+    [
+      { 2: 'two', 10: 'ten' },
+      '{"10":"ten","2":"two"}',
+      'cc671da20fb70568eccb7944d2a17f5c4e82d13c0cff82e03c14bc47ab3514a7',
+    ],
+    [
+      { x: 'é😀' },
+      '{"x":"é😀"}',
+      '0b26eb8c3cfd385af50154ee4b07f8a20155914d7f5c76dcf7a00d487927ab3e',
+    ],
+    [
+      [0, 1e-7, 1e21],
+      '[0,1e-7,1e+21]',
+      '6ff74d73cf412fe5bd0f5376bb30b0f98f407cbd2293f1ca730b263b76a50b56',
+    ],
   ])('emits fixed generic vector', (input, canonical, checksum) => {
     expect(canonicalManifest(input)).toMatchObject({ canonical, checksum });
   });
-  it.each([-0, Infinity, '\u0000', '\ud800', '\udc00', undefined, BigInt(1)])('rejects unsupported values', (value) => {
-    expect(() => canonicalManifest(value)).toThrow();
-  });
+  it.each([-0, Infinity, '\u0000', '\ud800', '\udc00', undefined, BigInt(1)])(
+    'rejects unsupported values',
+    (value) => {
+      expect(() => canonicalManifest(value)).toThrow();
+    },
+  );
   it('does not call accessors and rejects cycles, sparse arrays and deep values', () => {
     let invoked = false;
-    const object = { get value() { invoked = true; return 1; } };
-    expect(() => canonicalManifest(object)).toThrow(); expect(invoked).toBe(false);
-    const cycle: unknown[] = []; cycle.push(cycle);
+    const object = {
+      get value() {
+        invoked = true;
+        return 1;
+      },
+    };
+    expect(() => canonicalManifest(object)).toThrow();
+    expect(invoked).toBe(false);
+    const cycle: unknown[] = [];
+    cycle.push(cycle);
     expect(() => canonicalManifest(cycle)).toThrow();
     expect(() => canonicalManifest(new Array(1))).toThrow();
-    let value: unknown = 1; for (let i = 0; i < 33; i++) value = [value];
+    let value: unknown = 1;
+    for (let i = 0; i < 33; i++) value = [value];
     expect(() => canonicalManifest(value)).toThrow();
     expect(() => canonicalManifest('x'.repeat(1_048_576))).toThrow();
   });
@@ -34,5 +57,4 @@ describe('manifest canonical encoding', () => {
     expect(() => canonicalManifest(accepted)).not.toThrow();
     expect(() => canonicalManifest([accepted])).toThrow();
   });
-
 });
