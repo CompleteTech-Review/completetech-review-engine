@@ -2,6 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { fork, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
+import { writeReferenceCheckpoint } from './support/reference-checkpoint.js';
 import { availableParallelism, totalmem } from 'node:os';
 import { createServer, request as httpRequest } from 'node:http';
 import { createServer as createTcpServer, type AddressInfo, type Socket } from 'node:net';
@@ -9,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseConfig } from '@ctr/config';
 import type { OutboxDispatchEvent } from '@ctr/queue';
+import type { IngressDatabaseEvent } from '@ctr/db';
 import { buildApp } from '../src/app.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDurableIngress } from '../src/durable-ingress.js';
@@ -434,6 +436,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
   async function setup(
     queueEndpoint = endpoint!,
     onDispatchEvent?: (event: Readonly<OutboxDispatchEvent>) => void,
+    onIngressDatabaseEvent?: (event: Readonly<IngressDatabaseEvent>) => void,
   ) {
     const queue = await newQueue(endpoint!);
     cleanups.push(() => queue.close());
@@ -442,6 +445,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     const runtime = createDurableIngress({
       mode: 'local-reference',
       ...(onDispatchEvent ? { onDispatchEvent } : {}),
+      ...(onIngressDatabaseEvent ? { onIngressDatabaseEvent } : {}),
       tenantDatabaseUrl: database.tenantDatabaseUrl,
       metadataDatabaseUrl: database.metadataDatabaseUrl,
       schema: database.schema,
@@ -705,21 +709,72 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     proxyStats?: () => Record<string, number>,
   ) {
     const stageAggregates = new Map<string, StageAggregate>();
+    const diagnosticPrefix = process.env.CTR_REFERENCE_DIAGNOSTIC_FILE;
+    if (diagnosticPrefix && !diagnosticPrefix.startsWith('/'))
+      throw new Error('Diagnostic file must be absolute');
+    const diagnosticPath = diagnosticPrefix ? `${diagnosticPrefix}.${variant}.json` : undefined;
+    const completed: Array<{ index: number; status: number }> = [];
+    let diagnosticRows: Array<Record<string, unknown>> | null = null;
+    let drainStats: unknown = null;
+    let invalidReferences: number | null = null;
+    let duplicateReferences: number | null = null;
+    const checkpoint = (phase: string, receiptIds: Set<string> | null = null) => {
+      if (!diagnosticPath) return;
+      const byDelivery = new Map((diagnosticRows ?? []).map((row) => [String(row['delivery_id']), row]));
+      const knownReferences = new Set<string>();
+      const offers = completed.map(({ index, status }) => {
+        const result = completedResults.get(index);
+        const row = result ? byDelivery.get(result.id) : undefined;
+        const reference = row ? String(row['id']) : null;
+        if (reference) knownReferences.add(reference);
+        const state = row?.['state'];
+        return { index, status, row: diagnosticRows === null ? 'unknown' : row ? 'present' : 'missing',
+          state: state === 'pending' || state === 'queued' ? state : null,
+          receiptObserved: reference && receiptIds ? receiptIds.has(reference) : null };
+      });
+      writeReferenceCheckpoint(diagnosticPath, {
+        version: 2, variant, phase, incomplete: true, truncated: false,
+        completedCount: completed.length, unknownOfferCount: 1000 - completed.length,
+        rowSnapshot: diagnosticRows === null ? 'unknown' : 'available',
+        receiptProbe: receiptIds === null ? 'unknown' : 'partial', offers,
+        invalidReferences, duplicateReferences,
+        unexpectedReferences: receiptIds ? [...receiptIds].filter((id) => !knownReferences.has(id)).length : null,
+        drain: drainStats, databaseStages,
+      });
+    };
+    const completedResults = new Map<number, ResponseResult>();
+
     const stageWindows: Array<Map<string, StageAggregate>> = [];
     let started = 0;
     let droppedStageWindows = 0;
-    const { port, queue } = await setup(queueEndpoint, (event) => {
-      if (started === 0) return;
-      aggregateStage(stageAggregates, event);
-      const window = Math.floor((performance.now() - started) / 1000);
-      if (window >= 128) {
-        droppedStageWindows++;
-        return;
-      }
-      const aggregates = stageWindows[window] ?? new Map<string, StageAggregate>();
-      stageWindows[window] = aggregates;
-      aggregateStage(aggregates, event);
-    });
+    const databaseStages: Record<string, { count: number; totalMs: number; maxMs: number }> = {};
+    checkpoint('initial');
+    const databaseObserver = process.env.CTR_REFERENCE_DIAGNOSTIC_FILE
+      ? (event: Readonly<IngressDatabaseEvent>) => {
+          const key = `${event.stage}:${event.outcome}`;
+          const aggregate = databaseStages[key] ?? { count: 0, totalMs: 0, maxMs: 0 };
+          aggregate.count++;
+          aggregate.totalMs += event.durationMs;
+          aggregate.maxMs = Math.max(aggregate.maxMs, event.durationMs);
+          databaseStages[key] = aggregate;
+        }
+      : undefined;
+    const { port, queue } = await setup(
+      queueEndpoint,
+      (event) => {
+        if (started === 0) return;
+        aggregateStage(stageAggregates, event);
+        const window = Math.floor((performance.now() - started) / 1000);
+        if (window >= 128) {
+          droppedStageWindows++;
+          return;
+        }
+        const aggregates = stageWindows[window] ?? new Map<string, StageAggregate>();
+        stageWindows[window] = aggregates;
+        aggregateStage(aggregates, event);
+      },
+      databaseObserver,
+    );
     const rssBefore = process.memoryUsage().rss;
     const cpu = process.cpuUsage();
     let peakRss = rssBefore;
@@ -770,6 +825,12 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
           const body = payload(offer.binding, offer.bytes);
           const actualOfferAtMs = performance.now() - started;
           const response = await send(port, offer.binding, body);
+          if (diagnosticPath) {
+            completedResults.set(offer.index, response);
+            completed.push({ index: offer.index, status: response.status });
+            if (completed.length % 25 === 0 || completed.length === offers.length)
+              checkpoint('workload');
+          }
           return {
             ...response,
             targetAtMs: offer.at,
@@ -799,15 +860,42 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
         [results.map((result) => result.id)],
       )
     ).rows.map((row) => String(row['id']));
+    if (diagnosticPath) {
+      diagnosticRows = (
+        await database.query(
+          `SELECT d.delivery_id,o.id,o.state FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=ANY($1::text[])`,
+          [results.map((result) => result.id)],
+        )
+      ).rows;
+      checkpoint('before-drain');
+    }
     let bodies: string[] = [];
     let receiptProbeUnavailable = false;
     try {
-      bodies = await queue.drain();
+      if (!diagnosticPath) bodies = await queue.drain();
+      else {
+        const helperUrl = new URL(
+          '../../../packages/queue/test/support/reference-diagnostic-drain.mjs',
+          import.meta.url,
+        );
+        const helper = (await import(helperUrl.href)) as {
+          diagnosticDrain(
+            endpoint: string,
+            queueUrl: string,
+          ): Promise<{ bodies: string[] | null; stats: unknown }>;
+        };
+        const observed = await helper.diagnosticDrain(endpoint!, queue.queueUrl);
+        drainStats = observed.stats;
+        if (observed.bodies === null) receiptProbeUnavailable = true;
+        else bodies = observed.bodies;
+      }
     } catch {
       receiptProbeUnavailable = true;
+      drainStats = { reason: 'unavailable' };
     }
     const references = new Set<string>();
-    let invalidReferences = 0;
+    invalidReferences = 0;
+    duplicateReferences = 0;
     for (const body of bodies) {
       try {
         const value = JSON.parse(body) as { version?: unknown; id?: unknown };
@@ -818,11 +906,16 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
           !/^[a-f0-9-]{36}$/.test(value.id)
         )
           throw new Error();
+        if (references.has(value.id)) duplicateReferences++;
         references.add(value.id);
       } catch {
         invalidReferences++;
       }
     }
+    if (diagnosticPath) checkpoint(
+      receiptProbeUnavailable ? 'drain-unavailable' : 'after-drain',
+      receiptProbeUnavailable ? null : references,
+    );
     const expectedReferenceSet = new Set(expectedReferences);
     const receiptEvidence = receiptProbeUnavailable
       ? {

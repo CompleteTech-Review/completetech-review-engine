@@ -1,4 +1,9 @@
-import { createWebhookInbox, openIngressMetadata, openTenantDatabase } from '@ctr/db';
+import {
+  createWebhookInbox,
+  openIngressMetadata,
+  openTenantDatabase,
+  type IngressDatabaseObserver,
+} from '@ctr/db';
 import { createLocalQueue, OutboxDispatcher, type OutboxDispatchEvent } from '@ctr/queue';
 import { createWebhookAcceptance, validateWebhookAppIds } from './webhook-acceptance.js';
 import { WEBHOOK_REQUEST_BOUNDS } from './webhook-ingress.js';
@@ -29,6 +34,7 @@ export interface DurableIngressOptions {
   readonly mode: 'local-reference' | 'aws';
   /** Fixed-label operational diagnostics; never receives references, payloads or raw errors. */
   readonly onDispatchEvent?: (event: Readonly<OutboxDispatchEvent>) => void;
+  readonly onIngressDatabaseEvent?: IngressDatabaseObserver;
   readonly tenantDatabaseUrl: string;
   readonly metadataDatabaseUrl: string;
   readonly schema?: string;
@@ -52,9 +58,15 @@ export function createDurableIngress(options: DurableIngressOptions) {
     ...(options.schema ? { schema: options.schema } : {}),
     maxConnections: 2,
     transactionTimeoutMs: 2000,
+    ...(options.onIngressDatabaseEvent
+      ? { onIngressDatabaseEvent: options.onIngressDatabaseEvent }
+      : {}),
   });
   const metadata = openIngressMetadata({
     connectionString: options.metadataDatabaseUrl,
+    ...(options.onIngressDatabaseEvent
+      ? { onIngressDatabaseEvent: options.onIngressDatabaseEvent }
+      : {}),
     ...(options.schema ? { schema: options.schema } : {}),
   });
   const store = createWebhookInbox(tenant, metadata);
