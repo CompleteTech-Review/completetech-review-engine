@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -255,6 +256,68 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
   afterAll(async () => {
     await Promise.all([database?.close(), directPool?.end(), columnPool?.end()]);
     await fixture?.close();
+  });
+
+  it('refuses an owner inverse when another tenant retains registry records', async () => {
+    const retainedConnection = { ...connection, id: randomUUID() };
+    const retainedModel = { ...model, id: randomUUID(), connectionId: retainedConnection.id };
+    await store.registerConnection(tenantB, retainedConnection);
+    await store.registerModel(tenantB, retainedModel);
+    const reviewId = randomUUID();
+    const values = syntheticReviewValues(
+      tenantB, retainedConnection.id, reviewId, '2025-01-01T00:00:00.000Z', 'rejected',
+    );
+    values[4] = registryProviderFingerprint('mock');
+    await direct(fixture.worker, tenantB, reviewInsert, values, true);
+    const tables = [
+      'provider_connection_versions', 'provider_connection_states', 'model_registry_versions',
+      'model_registry_states', 'provider_activation_reviews',
+    ];
+    const snapshot = async () => Promise.all(tables.map(async (table) => {
+      const rows = await fixture.admin.query(
+        `SELECT to_jsonb(t) AS row FROM "${schema}"."${table}" t ORDER BY t.id`,
+      );
+      const flags = await fixture.admin.query(
+        'SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = $1::regclass',
+        [`"${schema}"."${table}"`],
+      );
+      return { rows: rows.rows, flags: flags.rows };
+    }));
+    const before = await snapshot();
+    const schemaObjects = () => fixture.admin.query(
+      `SELECT c.relname, t.tgname, pg_get_triggerdef(t.oid) AS definition
+       FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = $1 AND NOT t.tgisinternal AND c.relname = ANY($2::text[])
+       ORDER BY c.relname, t.tgname`, [schema, tables],
+    );
+    const triggersBefore = (await schemaObjects()).rows;
+    expect(before.every(({ rows, flags }) => rows.length > 0 &&
+      flags[0]?.relrowsecurity && flags[0]?.relforcerowsecurity)).toBe(true);
+    for (const table of tables) {
+      const hidden = await direct(fixture.worker, tenantA, `SELECT count(*)::int AS count FROM "${table}"`);
+      expect(hidden.rows[0]?.count).toBe(0);
+    }
+    const down = await readFile(new URL('../migrations/0040_model_registry.down.sql', import.meta.url), 'utf8');
+    const client = await fixture.worker.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('search_path',$1,true),set_config('app.tenant_id',$2,true)",
+        [`pg_catalog, "${schema}", pg_temp`, tenantA]);
+      const owner = await client.query(`SELECT bool_and(NOT r.rolsuper AND NOT r.rolbypassrls
+        AND c.relowner = r.oid) AS owns FROM pg_roles r
+        JOIN pg_class c ON c.oid = ANY($1::regclass[]) WHERE r.rolname = current_user`,
+        [tables.map((table) => `"${schema}"."${table}"`)]);
+      expect(owner.rows[0]?.owns).toBe(true);
+      await expect(client.query(down)).rejects.toMatchObject({
+        code: '23514', message: 'registry rollback requires no retained registry records',
+      });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    expect(await snapshot()).toEqual(before);
+    expect((await schemaObjects()).rows).toEqual(triggersBefore);
   });
 
   it('commits exact immutable definitions and reads persisted defaults back', async () => {
