@@ -16,12 +16,13 @@ const quarantined = new Set<Worker>();
 function error(reason: Reason): never { throw new SymbolFileError(reason); }
 function validUnicode(value: string): boolean { return !value.includes('\0') && !/[\uD800-\uDFFF]/u.test(value); }
 function input(value: unknown): SymbolFileInput {
+  const out: Record<string,string> = Object.create(null) as Record<string,string>;
   try {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return error('invalid_input');
     const proto = Object.getPrototypeOf(value); if (proto !== Object.prototype && proto !== null) return error('invalid_input');
     const actual = Reflect.ownKeys(value); if (actual.length !== keys.length || actual.some((k) => typeof k !== 'string' || !keys.includes(k as typeof keys[number]))) return error('invalid_input');
-    const out: Record<string,string> = Object.create(null) as Record<string,string>;
     for (const key of keys) { const d = Object.getOwnPropertyDescriptor(value,key); if (!d || !('value' in d) || !d.enumerable || typeof d.value !== 'string') return error('invalid_input'); out[key] = d.value; }
+  } catch { return error('invalid_input'); }
     for (const k of ['tenantId','runId','snapshotId']) if (out[k]!.length !== 36) return error('invalid_input');
     if (out.headSha!.length !== 40 || out.captureContentHash!.length !== 64) return error('invalid_input');
     if (out.path!.length > 4096 || out.content!.length > 524288) return error('resource_limit');
@@ -32,7 +33,6 @@ function input(value: unknown): SymbolFileInput {
     if (Buffer.byteLength(path) > 4096 || Buffer.byteLength(out.content!) > 524288 || keys.filter((k) => k !== 'content').reduce((sum,k) => sum + Buffer.byteLength(out[k]!),0) > 8192) return error('resource_limit');
     if (!/\.(?:js|jsx|mjs|cjs|ts|tsx|mts|cts)$/i.test(path)) return error('unsupported');
     return { tenantId: out.tenantId!, runId: out.runId!, snapshotId: out.snapshotId!, headSha: out.headSha!, captureContentHash: out.captureContentHash!, path, content: out.content! };
-  } catch (e) { if (e instanceof SymbolFileError) throw e; return error('invalid_input'); }
 }
 function lineStarts(content: string): number[] { const starts=[0]; for (let i=0;i<content.length;i++) { const c=content.charCodeAt(i); if (c===13) { if (content.charCodeAt(i+1)===10) i++; starts.push(i+1); } else if (c===10 || c===0x2028 || c===0x2029) starts.push(i+1); } return starts; }
 function lineAt(starts: number[], offset: number): number { let lo=0, hi=starts.length; while (lo+1<hi) { const mid=(lo+hi)>>>1; if (starts[mid]!<=offset) lo=mid; else hi=mid; } return lo+1; }
@@ -73,7 +73,8 @@ export async function observeSymbolFile(value: unknown): Promise<Readonly<Symbol
     let settled=false;
     const finish=(reason?: Reason, result?: SymbolFileObservation) => {
       if (settled) return; settled=true; clearTimeout(timer);
-      void worker.terminate().then(() => { admitted--; if(reason) reject(new SymbolFileError(reason)); else resolve(result!); }, () => { quarantined.add(worker); reject(new SymbolFileError('unavailable')); });
+      const failed = () => { quarantined.add(worker); reject(new SymbolFileError('unavailable')); };
+      try { void worker.terminate().then(() => { admitted--; if(reason) reject(new SymbolFileError(reason)); else resolve(result!); }, failed); } catch { failed(); }
     };
     const timer=setTimeout(() => finish('unavailable'),5000);
     worker.on('error',() => finish('unavailable'));

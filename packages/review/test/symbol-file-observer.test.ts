@@ -86,3 +86,64 @@ describe('observer worker ownership', () => {
     } finally { vi.doUnmock('node:worker_threads'); vi.resetModules(); }
   });
 });
+
+describe('source repair regressions', () => {
+  it('normalizes every caller reflection failure without inspecting the thrown value or creating workers', async () => {
+    const { vi } = await import('vitest'); vi.resetModules(); const construct=vi.fn();
+    vi.doMock('node:worker_threads', () => ({ Worker: class { constructor() { construct(); } } }));
+    try {
+      const { observeSymbolFile: observe, SymbolFileError: ExportedError } = await import('../src/symbol-file-observer.js');
+      const modified = new ExportedError('resource_limit'); modified.message='private sentinel';
+      const hostile = new Proxy({}, { getPrototypeOf() { throw Error('private nested'); } });
+      for (const thrown of [modified, hostile]) for (const trap of ['getPrototypeOf','ownKeys','getOwnPropertyDescriptor'] as const) {
+        const proxy = new Proxy({...base}, { [trap]() { throw thrown; } });
+        const result: unknown = await observe(proxy).catch((e: unknown) => e);
+        expect(result).not.toBe(thrown); expect(result).toMatchObject({reason:'invalid_input',message:'Symbol file invalid_input'});
+        expect((result as Error & {cause?: unknown}).cause).toBeUndefined(); expect(String(result)).not.toContain('private');
+      }
+      expect(construct).not.toHaveBeenCalled();
+      await expect(observe({...base,content:'x'.repeat(524289)})).rejects.toMatchObject({reason:'resource_limit'});
+      await expect(observe({...base,path:'a.json'})).rejects.toMatchObject({reason:'unsupported'});
+    } finally { vi.doUnmock('node:worker_threads'); vi.resetModules(); }
+  });
+  it('pins Unicode line separators and end offsets', async () => {
+    const result=await observeSymbolFile({...base,content:'const a=1;\u2028const b=2;\u2029'});
+    expect(result.sourceDigest).toBe('f71f6a17ec3d55bd69d62df4648a6454284057acf821ada1494e1322df7ea8af');
+    expect(result.symbols).toEqual([
+      {id:'1f6bcbd5e3ec1e2682d11adda68101497e417e3ecf65c666fcbbca0919ad7160',file:'a.ts',kind:'variable',label:'b',startLine:2,endLine:2},
+      {id:'791d77af5779eb4eca8a8dfa9289994c88d1061c796bfed7eb8d845e9f19f05c',file:'a.ts',kind:'variable',label:'a',startLine:1,endLine:1},
+    ]);
+  });
+  it('quarantines synchronous termination throws and settles only once', async () => {
+    const { vi } = await import('vitest'); vi.resetModules(); const workers: Array<{listeners: Record<string,(v?: unknown) => void>; terminate: ReturnType<typeof vi.fn>}> = [];
+    vi.doMock('node:worker_threads', () => ({ Worker: class {
+      listeners: Record<string,(v?: unknown) => void> = {}; terminate=vi.fn(() => {throw Error('private terminate');});
+      constructor(){workers.push(this);} on(name: string,fn: (v?: unknown) => void){this.listeners[name]=fn;return this;}
+    } }));
+    try {
+      const { observeSymbolFile: observe } = await import('../src/symbol-file-observer.js');
+      const pending=Array.from({length:4},() => observe({...base,content:''}));
+      const checks=pending.map((p) => expect(p).rejects.toMatchObject({reason:'unavailable',message:'Symbol file unavailable'}));
+      for(const worker of workers){worker.listeners.message?.({items:[]});worker.listeners.error?.(Error('private'));worker.listeners.exit?.();}
+      await Promise.all(checks); for(const worker of workers) expect(worker.terminate).toHaveBeenCalledTimes(1);
+      await expect(observe({...base,content:''})).rejects.toMatchObject({reason:'resource_limit'});
+    } finally {vi.doUnmock('node:worker_threads');vi.resetModules();}
+  });
+  it('rejects malformed protocol and ignores later deadline/error events', async () => {
+    const { vi } = await import('vitest'); vi.resetModules(); vi.useFakeTimers();
+    const workers: Array<{listeners: Record<string,(v?: unknown) => void>; terminate: ReturnType<typeof vi.fn>}> = [];
+    vi.doMock('node:worker_threads', () => ({ Worker: class {
+      listeners: Record<string,(v?: unknown) => void> = {}; terminate=vi.fn(async () => 0);
+      constructor(){workers.push(this);} on(name:string,fn:(v?:unknown)=>void){this.listeners[name]=fn;return this;}
+    } }));
+    try {
+      const { observeSymbolFile: observe } = await import('../src/symbol-file-observer.js');
+      const pending=observe({...base,content:''}); const assertion=expect(pending).rejects.toMatchObject({reason:'unavailable'});
+      workers[0]!.listeners.message?.({items:[{kind:'function'}]}); workers[0]!.listeners.error?.(Error('private'));
+      await vi.advanceTimersByTimeAsync(5000); await assertion; expect(workers[0]!.terminate).toHaveBeenCalledTimes(1);
+      const later=observe({...base,content:''}); const laterCheck=expect(later).rejects.toMatchObject({reason:'unavailable'});
+      await vi.advanceTimersByTimeAsync(5000); workers[1]!.listeners.message?.({items:[]}); workers[1]!.listeners.exit?.();
+      await laterCheck; expect(workers[1]!.terminate).toHaveBeenCalledTimes(1);
+    } finally {vi.useRealTimers();vi.doUnmock('node:worker_threads');vi.resetModules();}
+  });
+});
