@@ -94,7 +94,8 @@ function copyGraph(input: unknown, byteLimit: number): unknown {
         for (let i = 0; i < length; i++) {
           add(String(i));
           const d = Object.getOwnPropertyDescriptor(v, String(i));
-          if (!d || !('value' in d) || !d.enumerable) invalid();
+          if (!d || !('value' in d) || !d.enumerable)
+            throw new SharedPrContextError('invalid_input');
           result.push(copy(d.value, depth + 1));
         }
         return result;
@@ -103,7 +104,7 @@ function copyGraph(input: unknown, byteLimit: number): unknown {
       for (const key of keys as string[]) {
         add(key);
         const d = Object.getOwnPropertyDescriptor(v, key);
-        if (!d || !('value' in d) || !d.enumerable) invalid();
+        if (!d || !('value' in d) || !d.enumerable) throw new SharedPrContextError('invalid_input');
         Object.defineProperty(result, key, { value: copy(d.value, depth + 1), enumerable: true });
       }
       return result;
