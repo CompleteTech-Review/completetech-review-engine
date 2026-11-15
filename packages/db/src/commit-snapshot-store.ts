@@ -144,14 +144,12 @@ function path(value: unknown): string {
   return checked;
 }
 
-function checkCapture(
-  provided: CapturedPullRequest,
+/** Internal shared canonical snapshot validator; not an authentication boundary. */
+export function verifyCanonicalSnapshot(
+  snapshot: Record<string, unknown>,
   binding: SnapshotAdmissionBinding,
-  request: SnapshotAdmissionRequest,
+  request: Pick<SnapshotAdmissionRequest, 'tenantId' | 'pullNumber' | 'expectedHeadSha'>,
 ) {
-  const captured = record(snapshotJson(provided));
-  const snapshot = record(captured.snapshot);
-  const metadata = record(captured.pullRequest);
   if (
     snapshot.schemaVersion !== 1 ||
     snapshot.app !== binding.app ||
@@ -173,8 +171,7 @@ function checkCapture(
     /[\uD800-\uDFFF]/u.test(snapshot.diff) ||
     typeof snapshot.contentHash !== 'string' ||
     !/^[0-9a-f]{64}$/.test(snapshot.contentHash) ||
-    Object.keys(snapshot).length !== 13 ||
-    metadata.state !== 'open'
+    Object.keys(snapshot).length !== 13
   )
     return fail('invalid_input');
   let total = 0;
@@ -266,6 +263,21 @@ function checkCapture(
     ...content,
     document,
     contentHash: snapshot.contentHash,
+  };
+}
+
+function checkCapture(
+  provided: CapturedPullRequest,
+  binding: SnapshotAdmissionBinding,
+  request: SnapshotAdmissionRequest,
+) {
+  const captured = record(snapshotJson(provided));
+  const snapshot = record(captured.snapshot);
+  const metadata = record(captured.pullRequest);
+  if (metadata.state !== 'open') return fail('invalid_input');
+  const checked = verifyCanonicalSnapshot(snapshot, binding, request);
+  return {
+    ...checked,
     title: string(metadata.title, 4096),
     authorLogin: string(metadata.authorLogin, 256),
     baseRef: branchRef(metadata.baseRef),
