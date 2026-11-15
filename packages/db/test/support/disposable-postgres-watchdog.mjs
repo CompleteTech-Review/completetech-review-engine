@@ -107,10 +107,12 @@ try {
     { stdio: 'ignore' },
   );
   server.on('error', () => {
+    if (process.connected) process.send({ event: 'spawn-error', code: null, signal: null });
     process.exitCode = 1;
     stop();
   });
-  server.on('exit', () => {
+  server.on('exit', (code, signal) => {
+    if (process.connected) process.send({ event: 'exit', code, signal });
     if (!closing) {
       process.exitCode = 1;
       stop();
@@ -132,7 +134,7 @@ try {
   initializing = false;
   if (stopping) await close();
 } catch (error) {
-  if (process.connected) process.send({ error: String(error) });
+  if (process.connected) process.send({ error: 'disposable PostgreSQL watchdog startup failed' });
   await close();
   process.exitCode = 1;
 }

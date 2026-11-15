@@ -2,6 +2,7 @@ import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Pool, type PoolConfig } from 'pg';
 import { fixturePhases } from './fixture-phases.js';
+import { validatedDiagnostics } from './disposable-postgres-diagnostics.mjs';
 
 type Startup =
   | {
@@ -12,7 +13,7 @@ type Startup =
       watchdogPid: number;
       serverPid: number;
     }
-  | { error: string };
+  | { error: string; diagnostics?: unknown };
 
 export interface DisposablePostgres {
   admin: Pool;
@@ -39,11 +40,9 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   const supervisorExited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
     (resolve) => child.once('exit', (code, signal) => resolve({ code, signal })),
   );
-  let diagnostic = '';
   const phases = fixturePhases();
   child.stderr?.on('data', (chunk: Buffer) => {
     const text = chunk.toString();
-    diagnostic = (diagnostic + text).slice(-1000);
     phases.add(text);
   });
   const startup = await new Promise<Startup>((resolve, reject) => {
@@ -60,7 +59,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     });
     if (child.connected) child.disconnect();
     await exited;
-    throw new Error(startup.error);
+    throw new Error(`${startup.error} [startup diagnostics: ${JSON.stringify(validatedDiagnostics(startup.diagnostics))}]`);
   }
   const admin = new Pool({ ...startup.admin, connectionTimeoutMillis: 1000 });
   const worker = new Pool(startup.worker);
@@ -96,7 +95,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
         child.once('exit', (code) => {
           if (code === 0) resolve();
           else
-            reject(new Error(`disposable PostgreSQL supervisor exited (${code}): ${diagnostic}`));
+            reject(new Error(`disposable PostgreSQL supervisor exited (${code})`));
         });
       });
       child.disconnect();

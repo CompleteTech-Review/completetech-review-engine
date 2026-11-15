@@ -7,6 +7,7 @@ import { fileURLToPath, URL } from 'node:url';
 import process from 'node:process';
 import { setTimeout } from 'node:timers';
 import pg from 'pg';
+import { startupDiagnostics } from './disposable-postgres-diagnostics.mjs';
 
 // Losing the controller's diagnostic pipe must not interrupt owned cleanup.
 process.stderr.on('error', (error) => {
@@ -46,6 +47,8 @@ const phase = (label) => {
 };
 const workerPassword = randomBytes(32).toString('hex');
 const schema = `ctr_fixture_${randomBytes(16).toString('hex')}`;
+const diagnostics = startupDiagnostics();
+diagnostics.phase('watchdog-start');
 let pool;
 let closing = false;
 let initializing = true;
@@ -92,22 +95,24 @@ async function shutdown() {
   phase('shutdown-end');
   if (process.connected) process.disconnect();
 }
-function stop() {
+function stop(trigger) {
+  diagnostics.trigger(trigger);
   phase('stop');
   stopRequested = true;
   if (!initializing) void shutdown();
 }
-process.on('disconnect', stop);
-process.on('SIGTERM', stop);
-process.on('SIGINT', stop);
+process.on('disconnect', () => stop('controller-disconnect'));
+process.on('SIGTERM', () => stop('sigterm'));
+process.on('SIGINT', () => stop('sigint'));
 try {
   const startup = await new Promise((resolve, reject) => {
     watchdog.once('message', (message) =>
-      message.error ? reject(new Error(message.error)) : resolve(message),
+      message.error ? reject(new Error('disposable PostgreSQL watchdog startup failed')) : resolve(message),
     );
     watchdog.once('error', reject);
     watchdog.once('exit', (code) => reject(new Error(`PostgreSQL watchdog exited (${code})`)));
   });
+  watchdog.on('message', (message) => diagnostics.postmaster(message));
   const { serverPid: pid, ...admin } = startup;
   const root = dirname(admin.host);
   if (
@@ -120,7 +125,7 @@ try {
   watchdog.on('exit', () => {
     if (!closing) {
       process.exitCode = 1;
-      stop();
+      stop('watchdog-exit');
     }
   });
   if (stopRequested || !process.connected) throw new Error('fixture controller disconnected');
@@ -128,9 +133,10 @@ try {
   pool.on('error', () => {
     if (!closing) {
       process.exitCode = 1;
-      stop();
+      stop('pool-error');
     }
   });
+  diagnostics.phase('readiness');
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
     if (stopRequested || watchdog.exitCode !== null)
@@ -139,11 +145,13 @@ try {
       await pool.query('SELECT 1');
       ready = true;
       break;
-    } catch {
+    } catch (error) {
+      diagnostics.readiness(error);
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
   if (!ready) throw new Error('disposable PostgreSQL did not start');
+  diagnostics.phase('setup');
   await pool.query(`CREATE ROLE ctr LOGIN PASSWORD '${workerPassword}'`);
   await pool.query('REVOKE CREATE ON DATABASE postgres FROM PUBLIC');
   await pool.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
@@ -158,10 +166,18 @@ try {
     watchdogPid: watchdog.pid,
     serverPid,
   });
+  diagnostics.phase('complete');
   initializing = false;
   if (stopRequested) await shutdown();
 } catch (error) {
-  if (process.connected) process.send({ error: String(error) });
+  const known = error instanceof Error && [
+    'disposable PostgreSQL exited during startup',
+    'disposable PostgreSQL did not start',
+    'fixture controller disconnected',
+    'disposable PostgreSQL watchdog startup failed',
+    'invalid owned PostgreSQL root',
+  ].includes(error.message) ? error.message : 'disposable PostgreSQL startup failed';
+  if (process.connected) process.send({ error: known, diagnostics: diagnostics.snapshot() });
   await shutdown();
   process.exitCode = 1;
 }
