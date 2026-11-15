@@ -87,7 +87,10 @@ async function privilegeScope(
   );
 }
 
-async function inspectOnlyAfterReclaimed<T>(reclaimed: () => Promise<boolean>, inspect: () => Promise<T>): Promise<T> {
+async function inspectOnlyAfterReclaimed<T>(
+  reclaimed: () => Promise<boolean>,
+  inspect: () => Promise<T>,
+): Promise<T> {
   if (!(await reclaimed())) throw Error('backend reclamation unverified');
   return inspect();
 }
@@ -191,9 +194,19 @@ describe('trusted V1 manifest registry boundary', () => {
     expect((caught as AggregateError).errors).toEqual([primary]);
   });
   it('never inspects rows when owned-backend reclamation fails or is uncertain', async () => {
-    for (const reclaimed of [async () => false, async () => { throw Error('inspection failed'); }]) {
+    for (const reclaimed of [
+      async () => false,
+      async () => {
+        throw Error('inspection failed');
+      },
+    ]) {
       let inspected = false;
-      await expect(inspectOnlyAfterReclaimed(reclaimed, async () => { inspected = true; return 0; })).rejects.toThrow();
+      await expect(
+        inspectOnlyAfterReclaimed(reclaimed, async () => {
+          inspected = true;
+          return 0;
+        }),
+      ).rejects.toThrow();
       expect(inspected).toBe(false);
     }
   });
@@ -319,11 +332,25 @@ describe('trusted V1 manifest registry boundary', () => {
       expect(() => createAgentManifestRegistry(fake, options as never)).toThrow('invalid_input');
   });
   it('rejects registrar ASCII control boundaries and accepts adjacent printable characters', () => {
-    const fake = { connect: async () => { throw Error('not reached'); } } as unknown as Pool;
+    const fake = {
+      connect: async () => {
+        throw Error('not reached');
+      },
+    } as unknown as Pool;
     for (const code of [0, 1, 31, 127])
-      expect(() => createAgentManifestRegistry(fake, { schema: 'public', registrar: `x${String.fromCharCode(code)}y` })).toThrow('invalid_input');
+      expect(() =>
+        createAgentManifestRegistry(fake, {
+          schema: 'public',
+          registrar: `x${String.fromCharCode(code)}y`,
+        }),
+      ).toThrow('invalid_input');
     for (const code of [32, 126, 128])
-      expect(() => createAgentManifestRegistry(fake, { schema: 'public', registrar: `x${String.fromCharCode(code)}y` })).not.toThrow();
+      expect(() =>
+        createAgentManifestRegistry(fake, {
+          schema: 'public',
+          registrar: `x${String.fromCharCode(code)}y`,
+        }),
+      ).not.toThrow();
   });
   it('treats commit failure as uncertain and discards without leaking the driver error', async () => {
     const input = example();
@@ -776,84 +803,152 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])(
           ),
       );
       const fresh = { ...existing, key: `registry-priv-${randomUUID()}` };
-      const initial = await fixture.admin.query(`SELECT count(*)::int AS n FROM "${schema}".agent_manifests WHERE key=$1 AND version=$2`, [fresh.key, fresh.version]);
+      const initial = await fixture.admin.query(
+        `SELECT count(*)::int AS n FROM "${schema}".agent_manifests WHERE key=$1 AND version=$2`,
+        [fresh.key, fresh.version],
+      );
       expect(initial.rows[0].n).toBe(0);
-      const negativePool = new Pool({ ...fixture.worker.options, user: role, password, max: 1, connectionTimeoutMillis: 1000 });
+      const negativePool = new Pool({
+        ...fixture.worker.options,
+        user: role,
+        password,
+        max: 1,
+        connectionTimeoutMillis: 1000,
+      });
       let identity: { pid: number; backend_start: string } | undefined;
       const stages: string[] = [];
       let checkoutCount = 0;
       let poolEnded = false;
-      const adapter = { connect: async () => {
-        const client = await negativePool.connect();
-        try {
-          checkoutCount++;
-          if (checkoutCount !== 1) throw Error('unexpected checkout');
-          const self = await client.query('SELECT pg_backend_pid() AS pid, backend_start::text AS backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()');
-          if (self.rows.length !== 1 || typeof self.rows[0].backend_start !== 'string') throw Error('backend identity unavailable');
-          identity = self.rows[0] as { pid: number; backend_start: string };
-          return {
-            query: async (text: string, values?: unknown[]) => {
-              const stage = text.startsWith('BEGIN') ? 'begin' : text.startsWith('INSERT') ? 'insert' : text.includes('FOR SHARE') ? 'locked-readback' : text === 'COMMIT' ? 'commit' : text === 'ROLLBACK' ? 'rollback' : 'unexpected';
-              try { const result = await client.query(text, values); stages.push(`${stage}:ok`); return result; }
-              catch (error) {
-                const code = (error as { code?: unknown } | null)?.code;
-                stages.push(`${stage}:${code === '42501' ? '42501' : 'other'}`);
-                throw error;
-              }
+      const adapter = {
+        connect: async () => {
+          const client = await negativePool.connect();
+          try {
+            checkoutCount++;
+            if (checkoutCount !== 1) throw Error('unexpected checkout');
+            const self = await client.query(
+              'SELECT pg_backend_pid() AS pid, backend_start::text AS backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()',
+            );
+            if (self.rows.length !== 1 || typeof self.rows[0].backend_start !== 'string')
+              throw Error('backend identity unavailable');
+            identity = self.rows[0] as { pid: number; backend_start: string };
+            return {
+              query: async (text: string, values?: unknown[]) => {
+                const stage = text.startsWith('BEGIN')
+                  ? 'begin'
+                  : text.startsWith('INSERT')
+                    ? 'insert'
+                    : text.includes('FOR SHARE')
+                      ? 'locked-readback'
+                      : text === 'COMMIT'
+                        ? 'commit'
+                        : text === 'ROLLBACK'
+                          ? 'rollback'
+                          : 'unexpected';
+                try {
+                  const result = await client.query(text, values);
+                  stages.push(`${stage}:ok`);
+                  return result;
+                } catch (error) {
+                  const code = (error as { code?: unknown } | null)?.code;
+                  stages.push(`${stage}:${code === '42501' ? '42501' : 'other'}`);
+                  throw error;
+                }
+              },
+              release: (error?: Error | boolean) => client.release(error),
+            } as unknown as PoolClient;
+          } catch (error) {
+            try {
+              client.release(true);
+            } catch (cleanup) {
+              throw new AggregateError([error, cleanup], 'adapter checkout cleanup failed');
+            }
+            throw error;
+          }
+        },
+      } as unknown as Pool;
+      await withFinalizers(
+        async () => {
+          await privilegeScope(
+            state,
+            () =>
+              fixture.admin.query(
+                `REVOKE UPDATE (id) ON "${schema}".agent_manifests FROM "${role}"`,
+              ),
+            async () => {
+              const permissions = await fixture.admin.query(
+                `SELECT has_table_privilege($1,$2,'SELECT') AS can_select, has_table_privilege($1,$2,'INSERT') AS can_insert, has_any_column_privilege($1,$2,'UPDATE') AS can_update`,
+                [role, `"${schema}".agent_manifests`],
+              );
+              expect(permissions.rows).toEqual([
+                { can_select: true, can_insert: true, can_update: false },
+              ]);
+              const negative = observedStore(adapter);
+              await expect(negative.register(fresh)).rejects.toMatchObject({
+                reason: 'unavailable',
+                cleanupFailed: false,
+              });
+              expect(state.uncertain).toBe(true);
+              expect(checkoutCount).toBe(1);
+              expect(stages).toEqual([
+                'begin:ok',
+                'insert:ok',
+                'locked-readback:42501',
+                'rollback:ok',
+              ]);
             },
-            release: (error?: Error | boolean) => client.release(error),
-          } as unknown as PoolClient;
-        } catch (error) {
-          try { client.release(true); } catch (cleanup) { throw new AggregateError([error, cleanup], 'adapter checkout cleanup failed'); }
-          throw error;
-        }
-      } } as unknown as Pool;
-      await withFinalizers(async () => {
-        await privilegeScope(
-          state,
-          () => fixture.admin.query(`REVOKE UPDATE (id) ON "${schema}".agent_manifests FROM "${role}"`),
-          async () => {
-            const permissions = await fixture.admin.query(`SELECT has_table_privilege($1,$2,'SELECT') AS can_select, has_table_privilege($1,$2,'INSERT') AS can_insert, has_any_column_privilege($1,$2,'UPDATE') AS can_update`, [role, `"${schema}".agent_manifests`]);
-            expect(permissions.rows).toEqual([{ can_select: true, can_insert: true, can_update: false }]);
-            const negative = observedStore(adapter);
-            await expect(negative.register(fresh)).rejects.toMatchObject({ reason: 'unavailable', cleanupFailed: false });
-            expect(state.uncertain).toBe(true);
-            expect(checkoutCount).toBe(1);
-            expect(stages).toEqual(['begin:ok', 'insert:ok', 'locked-readback:42501', 'rollback:ok']);
-          },
-          () => fixture.admin.query(`GRANT UPDATE (id) ON "${schema}".agent_manifests TO "${role}"`),
-        );
-      }, async (errors) => {
-        await cleanupStep(errors, async () => { await negativePool.end(); poolEnded = true; });
-        if (errors.length) state.uncertain = true;
-      });
+            () =>
+              fixture.admin.query(`GRANT UPDATE (id) ON "${schema}".agent_manifests TO "${role}"`),
+          );
+        },
+        async (errors) => {
+          await cleanupStep(errors, async () => {
+            await negativePool.end();
+            poolEnded = true;
+          });
+          if (errors.length) state.uncertain = true;
+        },
+      );
       if (!poolEnded || !identity) throw Error('backend reclamation unverified');
       const captured = identity as { pid: number; backend_start: string };
       const owner = await fixture.admin.connect();
-      await withFinalizers(async () => {
-        await owner.query('BEGIN');
-        await owner.query("SET LOCAL statement_timeout='1500ms'");
-        await owner.query("SET LOCAL lock_timeout='500ms'");
-        const deadline = Date.now() + 3000;
-        let gone = false;
-        while (Date.now() < deadline && !gone) {
-          const active = await owner.query('SELECT count(*)::int AS n FROM pg_stat_activity WHERE pid=$1 AND backend_start::text=$2', [captured.pid, captured.backend_start]);
-          gone = active.rows[0].n === 0;
-          if (!gone) await new Promise((resolve) => setTimeout(resolve, 20));
-        }
-        await inspectOnlyAfterReclaimed(async () => gone, async () => {
-          const restored = await owner.query(`SELECT has_column_privilege($1,$2,'id','UPDATE') AS restored`, [role, `"${schema}".agent_manifests`]);
-          expect(restored.rows[0].restored).toBe(true);
-          const count = await owner.query(`SELECT count(*)::int AS n FROM "${schema}".agent_manifests WHERE key=$1 AND version=$2`, [fresh.key, fresh.version]);
-          expect(count.rows[0].n).toBe(0);
-        });
-        await owner.query('COMMIT');
-      }, async (errors) => {
-        await cleanupStep(errors, () => owner.query('ROLLBACK'));
-        await cleanupStep(errors, () => owner.release(true));
-        if (errors.length) state.uncertain = true;
-      });
-
+      await withFinalizers(
+        async () => {
+          await owner.query('BEGIN');
+          await owner.query("SET LOCAL statement_timeout='1500ms'");
+          await owner.query("SET LOCAL lock_timeout='500ms'");
+          const deadline = Date.now() + 3000;
+          let gone = false;
+          while (Date.now() < deadline && !gone) {
+            const active = await owner.query(
+              'SELECT count(*)::int AS n FROM pg_stat_activity WHERE pid=$1 AND backend_start::text=$2',
+              [captured.pid, captured.backend_start],
+            );
+            gone = active.rows[0].n === 0;
+            if (!gone) await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          await inspectOnlyAfterReclaimed(
+            async () => gone,
+            async () => {
+              const restored = await owner.query(
+                `SELECT has_column_privilege($1,$2,'id','UPDATE') AS restored`,
+                [role, `"${schema}".agent_manifests`],
+              );
+              expect(restored.rows[0].restored).toBe(true);
+              const count = await owner.query(
+                `SELECT count(*)::int AS n FROM "${schema}".agent_manifests WHERE key=$1 AND version=$2`,
+                [fresh.key, fresh.version],
+              );
+              expect(count.rows[0].n).toBe(0);
+            },
+          );
+          await owner.query('COMMIT');
+        },
+        async (errors) => {
+          await cleanupStep(errors, () => owner.query('ROLLBACK'));
+          await cleanupStep(errors, () => owner.release(true));
+          if (errors.length) state.uncertain = true;
+        },
+      );
     });
   },
 );

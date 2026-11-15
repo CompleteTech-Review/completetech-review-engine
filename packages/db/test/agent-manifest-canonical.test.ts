@@ -28,9 +28,18 @@ describe('manifest canonical encoding', () => {
     },
   );
   it('rejects NUL and lone surrogates while preserving other controls and valid pairs', () => {
-    for (const value of [String.fromCharCode(0), String.fromCharCode(0xd800), String.fromCharCode(0xdc00)])
+    for (const value of [
+      String.fromCharCode(0),
+      String.fromCharCode(0xd800),
+      String.fromCharCode(0xdc00),
+    ])
       expect(() => canonicalManifest(value)).toThrow();
-    for (const value of [String.fromCharCode(1), String.fromCharCode(31), String.fromCharCode(127), '😀'])
+    for (const value of [
+      String.fromCharCode(1),
+      String.fromCharCode(31),
+      String.fromCharCode(127),
+      '😀',
+    ])
       expect(() => canonicalManifest(value)).not.toThrow();
   });
   it('does not call accessors and rejects cycles, sparse arrays and deep values', () => {
