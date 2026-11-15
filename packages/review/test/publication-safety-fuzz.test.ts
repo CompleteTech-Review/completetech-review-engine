@@ -121,7 +121,10 @@ describe('deterministic publication adversaries', () => {
           expect(content, id).toContain('EvidenceTitle');
           expect(content, id).toContain('EvidenceBody');
           // The API path is an exact repository location, not sanitized Markdown.
-          expect(result.findings.some((finding) => finding.file === comment.path), id).toBe(true);
+          expect(
+            result.findings.some((finding) => finding.file === comment.path),
+            id,
+          ).toBe(true);
           expect(comment.path.endsWith(`/${input}`), id).toBe(true);
         }
         for (const text of [
