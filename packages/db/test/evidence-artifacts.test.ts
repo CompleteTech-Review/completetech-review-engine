@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -47,7 +48,7 @@ describe.skipIf(!enabled)('encrypted evidence metadata with a real restricted lo
     await fixture.admin.query(`CREATE ROLE evidence_service LOGIN PASSWORD '${password}'`);
     await fixture.admin.query(`GRANT USAGE ON SCHEMA "${schema}" TO evidence_service`);
     await fixture.admin.query(
-      `GRANT SELECT, INSERT, UPDATE, DELETE ON "${schema}".evidence_artifacts TO evidence_service`,
+      `GRANT SELECT, INSERT, UPDATE ON "${schema}".evidence_artifacts TO evidence_service`,
     );
     const url = new URL('postgresql://evidence_service@localhost/postgres');
     url.password = password;
@@ -107,6 +108,57 @@ describe.skipIf(!enabled)('encrypted evidence metadata with a real restricted lo
   afterAll(async () => {
     await Promise.all([database?.close(), raw?.end()]);
     await fixture?.close();
+  });
+
+  it('denies destructive privileges and preserves all tenants on owner rollback', async () => {
+    const input = reservation({ tenantId: b, reviewRunId: runB });
+    await store.reserve(input);
+    const privileges = await raw.query<{
+      can_delete: boolean;
+      can_truncate: boolean;
+      owns: boolean;
+      bypass: boolean;
+    }>(
+      `SELECT has_table_privilege(current_user, $1, 'DELETE') AS can_delete,
+              has_table_privilege(current_user, $1, 'TRUNCATE') AS can_truncate,
+              c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) AS owns,
+              r.rolbypassrls AS bypass
+       FROM pg_class c JOIN pg_roles r ON r.rolname = current_user WHERE c.oid = $1::regclass`,
+      [`"${fixture.schema}".evidence_artifacts`],
+    );
+    expect(privileges.rows[0]).toEqual({
+      can_delete: false,
+      can_truncate: false,
+      owns: false,
+      bypass: false,
+    });
+    await expect(
+      raw.query(`TRUNCATE "${fixture.schema}".evidence_artifacts`),
+    ).rejects.toMatchObject({ code: '42501' });
+    const down = await readFile(
+      new URL('../migrations/0039_evidence_artifacts.down.sql', import.meta.url),
+      'utf8',
+    );
+    const client = await fixture.worker.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL search_path TO "${fixture.schema}", pg_catalog`);
+      await client.query('SET LOCAL row_security = off');
+      await client.query("SELECT set_config('app.tenant_id', $1, true)", [a]);
+      await expect(client.query(down)).rejects.toMatchObject({
+        code: '23514',
+        message: 'evidence rollback requires no retained artifact metadata',
+      });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    const flags = await fixture.admin.query<{ relforcerowsecurity: boolean }>(
+      `SELECT relforcerowsecurity FROM pg_class WHERE oid = $1::regclass`,
+      [`"${fixture.schema}".evidence_artifacts`],
+    );
+    expect(flags.rows[0]?.relforcerowsecurity).toBe(true);
+    expect((await store.find(input))?.status).toBe('pending');
   });
 
   it('reserves pending metadata before upload and converges concurrent identical replay', async () => {

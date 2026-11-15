@@ -1,6 +1,6 @@
 # Encrypted SARIF evidence operator runtime
 
-> Code preparation only: the required evidence migration is not installed or numbered. This candidate is not runtime- or merge-ready. The operator profile does not establish live provisioning authority. Product identity and live authorization, audit integration, trusted execution provenance, key rotation and physical retention remain open requirements.
+> Code preparation only: migration 0039 is source-only and has not been verified with owned PostgreSQL or installed. This candidate is not runtime- or merge-ready. The operator profile does not establish live provisioning authority. Product identity and live authorization, audit integration, trusted execution provenance, key rotation and physical retention remain open requirements.
 
 This is a bounded replacement engineering contract for parts of #371, #315,
 #316 and #778 (`CTR-E08-F05-T01`, `CTR-REQ-018`, `CTR-REQ-025`,
@@ -36,6 +36,16 @@ subset does not silently resolve default rule severity, external locations or
 artifact indices. #777's tool-specific JSON adapters remain separate work.
 
 ## Stored identity and completion
+
+Migration 0039 defines operator metadata only. SQL can enforce the pending-to-ready
+transition and immutable binding; it cannot prove an external object was read back.
+The trusted operator/runtime must perform that verification before finalizing. The
+operator supplies binding and attestation; neither SQL nor mock receipts establish
+actual external tool execution. The disposable down migration must run as the table
+owner in a single transaction and refuses any retained pending or ready metadata,
+including expired rows from any tenant. Object bytes require separate retention.
+The migration catalog and real role/rollback tests remain unverified until an owned
+PostgreSQL run, so this source remains not runtime- or merge-ready.
 
 The normalized document includes the digest of the original SARIF bytes. Its
 canonical JSON plaintext digest, length and expiry are immutable metadata.
