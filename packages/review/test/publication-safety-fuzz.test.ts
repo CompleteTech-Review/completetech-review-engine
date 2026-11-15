@@ -44,6 +44,27 @@ function assertSafe(text: string, id: string, trustedPullRequest?: number): void
   expect(rendered, id).not.toContain('ghp_' + 'x'.repeat(36));
 }
 
+function assertInlineOccurrences(
+  result: MockReviewResult,
+  payload: ReturnType<typeof composeConsolidatedReview>,
+  id: string,
+): void {
+  expect(payload.review.comments.length, id).toBe(payload.noiseBudget.inlineFindingIds.length);
+  payload.review.comments.forEach((comment, position) => {
+    const selectedId = payload.noiseBudget.inlineFindingIds[position];
+    const matching = result.findings
+      .map((finding, index) => ({ finding, index }))
+      .filter(({ finding }) => finding.id === selectedId);
+    expect(matching, id).toHaveLength(1);
+    const selected = matching[0]!;
+    const content = renderedText(comment.body);
+    expect(content.split(`EvidenceTitle${selected.index}`).length - 1, id).toBe(1);
+    expect(content.split(`EvidenceBody${selected.index}`).length - 1, id).toBe(1);
+    // A structural API path must address this selected occurrence exactly.
+    expect(comment.path, id).toBe(selected.finding.file);
+  });
+}
+
 describe('deterministic publication adversaries', () => {
   it('the independent oracle rejects active markup but accepts escaped literal code', () => {
     expect(activeMarkdownNodes('[link](https://tracker.invalid) ![image](x) <img src=x>')).toEqual([
@@ -83,7 +104,7 @@ describe('deterministic publication adversaries', () => {
     }
   });
 
-  it.each([0, 1])(
+  it.each([0, 1, 2])(
     'keeps composition safe and complete with inline budget %i',
     (maxInlineComments) => {
       for (const { id, input } of publicationCases()) {
@@ -101,6 +122,9 @@ describe('deterministic publication adversaries', () => {
           },
           findings: baseline.findings.map((finding, index) => ({
             ...finding,
+            severity: 'high',
+            evidenceLevel: 'static_tool',
+            confidence: 1,
             title: `EvidenceTitle${index} ${input}`,
             body: `EvidenceBody${index} ${input}`,
             file: `src/EvidencePath${index}/${input}`,
@@ -116,17 +140,7 @@ describe('deterministic publication adversaries', () => {
           expect(published.split(`EvidenceTitle${index}`).length - 1, id).toBe(1);
           expect(published.split(`EvidencePath${index}`).length - 1, id).toBe(1);
         });
-        for (const comment of payload.review.comments) {
-          const content = renderedText(comment.body);
-          expect(content, id).toContain('EvidenceTitle');
-          expect(content, id).toContain('EvidenceBody');
-          // The API path is an exact repository location, not sanitized Markdown.
-          expect(
-            result.findings.some((finding) => finding.file === comment.path),
-            id,
-          ).toBe(true);
-          expect(comment.path.endsWith(`/${input}`), id).toBe(true);
-        }
+        assertInlineOccurrences(result, payload, id);
         for (const text of [
           payload.review.body,
           ...payload.review.comments.map((comment) => comment.body),
@@ -164,6 +178,37 @@ describe('deterministic publication adversaries', () => {
       }
     },
   );
+
+  it('rejects comments attached to another selected occurrence path', () => {
+    const result: MockReviewResult = {
+      ...baseline,
+      policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 2 } },
+      findings: baseline.findings.map((finding, index) => ({
+        ...finding,
+        severity: 'high',
+        evidenceLevel: 'static_tool',
+        confidence: 1,
+        title: `EvidenceTitle${index}`,
+        body: `EvidenceBody${index}`,
+        file: `src/EvidencePath${index}.ts`,
+      })),
+    };
+    const payload = composeConsolidatedReview(result);
+    expect(payload.review.comments).toHaveLength(2);
+    assertInlineOccurrences(result, payload, 'original');
+    const [first, second] = payload.review.comments;
+    const swapped = {
+      ...payload,
+      review: {
+        ...payload.review,
+        comments: [
+          { ...first!, path: second!.path },
+          { ...second!, path: first!.path },
+        ],
+      },
+    };
+    expect(() => assertInlineOccurrences(result, swapped, 'swapped paths')).toThrow();
+  });
 
   it('keeps missing required work non-passing even without a blocking finding', async () => {
     const result = await runMockReview({
