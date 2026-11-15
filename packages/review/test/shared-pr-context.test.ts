@@ -431,7 +431,7 @@ describe('shared PR context v1 pure builder', () => {
     });
     const input = sample();
     input.budgetBytes = 1;
-    input.auxiliary.requirements.items.push({ id: 'large', text: '\"'.repeat(16000) });
+    input.auxiliary.requirements.items.push({ id: 'large', text: '"'.repeat(16000) });
     input.auxiliary.evidence.status = 'stale';
     expect(() => buildSharedPrContext(input)).toThrow('invalid_input');
     input.auxiliary.evidence.status = 'complete';
