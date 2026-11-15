@@ -68,6 +68,15 @@ jobs:
           TURBO_TELEMETRY_DISABLED: '1'
           NEXT_TELEMETRY_DISABLED: '1'
 
+      - name: Execute required owned PostgreSQL role qualification
+        env:
+          CTR_QUEUE_ROLE_PG_TESTS: '1'
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+          ROLE_REPORT: ${{ runner.temp }}/ctr-queue-role-result.json
+        run: |
+          pnpm --filter @ctr/worker exec vitest run test/queue-mock-role-postgres.test.mjs --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$ROLE_REPORT"
+          node -e 'const r = require(process.env.ROLE_REPORT); if (!r.success || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) process.exit(1)'
+
       - name: Wait for the actual local SQS service
         run: |
           for attempt in {1..60}; do

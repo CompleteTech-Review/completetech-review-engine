@@ -22,6 +22,7 @@ const apiFlags = {
 
 const workerFlags = {
   ...flags,
+  CTR_QUEUE_ROLE_PG_TESTS: '1',
   CTR_QUEUE_JOIN_TESTS: '1',
   CTR_QUEUE_JOIN_SQS_ENDPOINT: 'http://127.0.0.1:4566',
   CTR_TEMPORAL_CLI: '/configured/temporal',
