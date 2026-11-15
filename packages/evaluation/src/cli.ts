@@ -2,7 +2,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openTenantDatabase } from '@ctr/db';
-import { EvaluationRuntimeError, runEvaluation, type EvaluationRunRequest } from './runtime.js';
+import { EvaluationRuntimeError, runEvaluation, type EvaluationReport, type EvaluationRunRequest } from './runtime.js';
 
 const HELP =
   'Usage: ctr-evaluate --root DIRECTORY --manifest RELATIVE_PATH --run-id UUID [--baseline-run-id UUID]\nRequires trusted CTR_EVALUATION_DATABASE_URL and CTR_EVALUATION_TENANT_ID; supports synthetic mock-default-v1 only.\n';
@@ -90,6 +90,21 @@ export function evaluationCommand(
   });
 }
 
+/** Redacted single-run CLI output; reporting is produced by the bound runtime. */
+export function evaluationOutput(report: EvaluationReport) {
+  return {
+    runId: report.receipt.runId,
+    status: report.receipt.outcome.status,
+    replayed: report.receipt.replayed,
+    evidenceDigest: report.receipt.evidenceDigest,
+    metrics: report.receipt.outcome.metrics,
+    baseline: report.baseline,
+    inference: 'synthetic_heuristic',
+    monetaryCost: 'not_measured',
+    presetReport: report.presetReport,
+  };
+}
+
 async function main(): Promise<void> {
   if (process.argv.length === 3 && process.argv[2] === '--help') {
     process.stdout.write(HELP);
@@ -118,16 +133,7 @@ async function main(): Promise<void> {
     const report = await runEvaluation(command.request, database, abort.signal);
     // No corpus paths, labels, expected text, model bodies or credentials enter stdout.
     process.stdout.write(
-      `${JSON.stringify({
-        runId: report.receipt.runId,
-        status: report.receipt.outcome.status,
-        replayed: report.receipt.replayed,
-        evidenceDigest: report.receipt.evidenceDigest,
-        metrics: report.receipt.outcome.metrics,
-        baseline: report.baseline,
-        inference: 'synthetic_heuristic',
-        monetaryCost: 'not_measured',
-      })}\n`,
+      `${JSON.stringify(evaluationOutput(report))}\n`,
     );
     if (
       report.receipt.outcome.status !== 'completed' ||

@@ -54,6 +54,16 @@ export interface EvaluationRunRequest {
 }
 export interface EvaluationReport {
   readonly receipt: EvaluationReceipt;
+  readonly presetReport: {
+    readonly version: 1;
+    readonly preset: 'default';
+    readonly status: EvaluationStatus;
+    readonly metrics: EvaluationReceipt['outcome']['metrics'];
+    readonly timeToFirstReview: null;
+    readonly timeToFirstReviewStatus: 'not_measured';
+    readonly costPerPr: null;
+    readonly costPerPrStatus: 'not_measured';
+  };
   readonly baseline: {
     readonly status: 'not_requested' | 'passed' | 'regressed' | 'not_comparable';
     readonly runId: string | null;
@@ -275,12 +285,26 @@ export async function runEvaluation(
         finalizeSignal,
       );
     }
+    // The label is bound to this invocation's fixed configuration, including on replay.
+    // A digest by itself is never used to infer a preset.
+    if (receipt.configurationDigest !== configurationDigest)
+      throw new EvaluationRuntimeError('conflict');
+    const presetReport: EvaluationReport['presetReport'] = {
+      version: 1,
+      preset: configuration.preset,
+      status: receipt.outcome.status,
+      metrics: receipt.outcome.status === 'completed' ? receipt.outcome.metrics : null,
+      timeToFirstReview: null,
+      timeToFirstReviewStatus: 'not_measured',
+      costPerPr: null,
+      costPerPrStatus: 'not_measured',
+    };
     // A confirmed terminal row can outlive a disconnect, but this invocation must
     // not report completion after cancellation won the response boundary.
     if (stopped && receipt.outcome.status === 'completed')
       throw new EvaluationRuntimeError(stopped);
     const baseline = { status: 'not_requested' as const, runId: null };
-    if (!request.baselineRunId) return { receipt, baseline };
+    if (!request.baselineRunId) return { receipt, presetReport, baseline };
     const original = await store.baseline(
       request.tenantId,
       request.baselineRunId,
@@ -302,7 +326,7 @@ export async function runEvaluation(
         : currentPrecision < baselinePrecision
           ? 'regressed'
           : 'passed';
-    return { receipt, baseline: { status, runId: original.runId } };
+    return { receipt, presetReport, baseline: { status, runId: original.runId } };
   } catch (error) {
     if (error instanceof EvaluationRuntimeError) throw error;
     if (error instanceof EvaluationCorpusError)
