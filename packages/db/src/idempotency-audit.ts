@@ -429,4 +429,34 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     keyColumns: ['tenant_id', 'app_namespace', 'github_app_id', 'session_hash'],
     note: 'Opaque session credentials are unique per tenant/app; equal creation converges only on matching immutable identity/ciphertext, rotation invalidates the old hash and revocation removes the row.',
   },
+  {
+    table: 'provider_connection_versions',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id', 'version'],
+    note: 'Immutable tenant-scoped connection revisions converge on identical definitions; conflicting retries reject.',
+  },
+  {
+    table: 'provider_connection_states',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id', 'version'],
+    note: 'One mutable state per connection revision; retryable enable operations and permanent revocation retain identity.',
+  },
+  {
+    table: 'model_registry_versions',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id', 'version'],
+    note: 'Immutable tenant-scoped model revisions converge on identical definitions; conflicting retries reject.',
+  },
+  {
+    table: 'model_registry_states',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id', 'version'],
+    note: 'One mutable state per model revision; monotonic bounded health observations and stable enable operations retain identity.',
+  },
+  {
+    table: 'provider_activation_reviews',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id'],
+    note: 'Owner-provisioned immutable evidence identity; latest exact-connection revision wins, including rejection or irrevocable revocation.',
+  },
 ]);

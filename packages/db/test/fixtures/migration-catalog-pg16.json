@@ -150,6 +150,11 @@
       "version": "0039",
       "name": "0039_evidence_artifacts.sql",
       "checksum": "b6c796000634de00fab6790c5cfc1e5e9cde635028746bc35785323a138f2a27"
+    },
+    {
+      "version": "0040",
+      "name": "0040_model_registry.sql",
+      "checksum": "5e5b8b37359da7526e2be73b04029c6b2e4b38c5ac8276bb4b31c76669820f07"
     }
   ],
   "catalog": [
@@ -285,6 +290,16 @@
     },
     {
       "kind": "array_type",
+      "name": "_model_registry_states",
+      "definition": ["model_registry_states", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_model_registry_versions",
+      "definition": ["model_registry_versions", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
       "name": "_organizations",
       "definition": ["organizations", "ctr", null, null]
     },
@@ -352,6 +367,21 @@
       "kind": "array_type",
       "name": "_policy_versions",
       "definition": ["policy_versions", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_provider_activation_reviews",
+      "definition": ["provider_activation_reviews", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_provider_connection_states",
+      "definition": ["provider_connection_states", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_provider_connection_versions",
+      "definition": ["provider_connection_versions", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -6756,6 +6786,420 @@
     },
     {
       "kind": "column",
+      "name": "model_registry_states.checked_at",
+      "definition": [
+        6,
+        "timestamp with time zone",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_states.enabled",
+      "definition": [
+        4,
+        "boolean",
+        true,
+        "false",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_states.health_status",
+      "definition": [
+        5,
+        "text",
+        true,
+        "'unknown'::text",
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_states.id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_states.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_states.valid_until",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_states.version",
+      "definition": [
+        3,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.connection_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.connection_version",
+      "definition": [
+        5,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.context_window",
+      "definition": [
+        9,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.max_output_tokens",
+      "definition": [
+        10,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.model_alias",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.prompt_compatibility",
+      "definition": [
+        11,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.streaming",
+      "definition": [
+        7,
+        "boolean",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.structured_output",
+      "definition": [
+        8,
+        "boolean",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_registry_versions.version",
+      "definition": [
+        3,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "organizations.created_at",
       "definition": [
         5,
@@ -10140,6 +10584,581 @@
       "name": "policy_versions.version",
       "definition": [
         5,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.connection_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.connection_version",
+      "definition": [
+        4,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.contract_sha256",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.contract_version",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.decision",
+      "definition": [
+        12,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.document_url",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.expires_at",
+      "definition": [
+        11,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.provider_fingerprint",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.reviewed_at",
+      "definition": [
+        10,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.reviewed_by",
+      "definition": [
+        9,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.revoked_at",
+      "definition": [
+        13,
+        "timestamp with time zone",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_activation_reviews.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_states.enabled",
+      "definition": [
+        4,
+        "boolean",
+        true,
+        "false",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_states.id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_states.revoked",
+      "definition": [
+        5,
+        "boolean",
+        true,
+        "false",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_states.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_states.version",
+      "definition": [
+        3,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_versions.endpoint_origin",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_versions.id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_versions.provider_fingerprint",
+      "definition": [
+        7,
+        "text",
+        true,
+        "\nCASE provider_id\n    WHEN 'mock'::text THEN 'sha256:ac8d6c8cbb6a877f3d3be7649d020b136100d04638d5ff730217cc09456f62c5'::text\n    WHEN 'openai'::text THEN 'sha256:84392f5dd4412341699ad6cbc307253006be5caf398788399bdb0a118799bc8d'::text\n    WHEN 'anthropic'::text THEN 'sha256:e5822d1f4f4c255c063c9f67678c254b681ea021128537692c0d75d36658c4ec'::text\n    ELSE NULL::text\nEND",
+        "",
+        "s",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_versions.provider_id",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_versions.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_versions.vault_reference",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "provider_connection_versions.version",
+      "definition": [
+        3,
         "integer",
         true,
         null,
@@ -17052,6 +18071,16 @@
     },
     {
       "kind": "composite_type",
+      "name": "model_registry_states",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "model_registry_versions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "organizations",
       "definition": ["ctr", null, null]
     },
@@ -17118,6 +18147,21 @@
     {
       "kind": "composite_type",
       "name": "policy_versions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "provider_activation_reviews",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "provider_connection_states",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "provider_connection_versions",
       "definition": ["ctr", null, null]
     },
     {
@@ -19236,6 +20280,114 @@
     },
     {
       "kind": "constraint",
+      "name": "model_registry_states.model_registry_states_check",
+      "definition": [
+        "CHECK (health_status = 'unknown'::text AND checked_at IS NULL AND valid_until IS NULL OR health_status <> 'unknown'::text AND checked_at IS NOT NULL AND valid_until IS NOT NULL AND valid_until > checked_at AND valid_until <= (checked_at + '00:05:00'::interval))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_states.model_registry_states_health_status_check",
+      "definition": [
+        "CHECK (health_status = ANY (ARRAY['unknown'::text, 'healthy'::text, 'unhealthy'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_states.model_registry_states_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, id, version)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_states.model_registry_states_tenant_id_id_version_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, id, version) REFERENCES model_registry_versions(tenant_id, id, version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_versions.model_registry_versions_check",
+      "definition": [
+        "CHECK (max_output_tokens >= 1 AND max_output_tokens <= 1000000 AND max_output_tokens <= context_window)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_versions.model_registry_versions_context_window_check",
+      "definition": [
+        "CHECK (context_window >= 1 AND context_window <= 10000000)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_versions.model_registry_versions_model_alias_check",
+      "definition": [
+        "CHECK (length(model_alias) >= 1 AND length(model_alias) <= 200 AND model_alias = btrim(model_alias) AND model_alias !~ '[[:cntrl:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_versions.model_registry_versions_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, id, version)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_versions.model_registry_versions_prompt_compatibility_check",
+      "definition": [
+        "CHECK (prompt_compatibility = ANY (ARRAY['ctr-review/v1'::text, 'plain-text/v1'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_versions.model_registry_versions_tenant_id_connection_id_connection_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, connection_id, connection_version) REFERENCES provider_connection_versions(tenant_id, id, version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_versions.model_registry_versions_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_registry_versions.model_registry_versions_version_check",
+      "definition": ["CHECK (version > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "organizations.organizations_github_org_id_check",
       "definition": ["CHECK (github_org_id > 0)", false, false, true, null]
     },
@@ -20360,6 +21512,206 @@
     {
       "kind": "constraint",
       "name": "policy_versions.policy_versions_version_check",
+      "definition": ["CHECK (version > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_check",
+      "definition": [
+        "CHECK (expires_at > reviewed_at AND expires_at <= (reviewed_at + '2160:00:00'::interval))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_check1",
+      "definition": [
+        "CHECK (revoked_at IS NULL OR revoked_at >= reviewed_at)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_check2",
+      "definition": [
+        "CHECK (date_trunc('milliseconds'::text, reviewed_at) = reviewed_at AND date_trunc('milliseconds'::text, expires_at) = expires_at AND (revoked_at IS NULL OR date_trunc('milliseconds'::text, revoked_at) = revoked_at))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_contract_sha256_check",
+      "definition": [
+        "CHECK (contract_sha256 ~ '^sha256:[a-f0-9]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_contract_version_check",
+      "definition": [
+        "CHECK (contract_version ~ '^[a-z0-9][a-z0-9._/-]{0,63}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_decision_check",
+      "definition": [
+        "CHECK (decision = ANY (ARRAY['approved'::text, 'rejected'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_document_url_check",
+      "definition": [
+        "CHECK (length(document_url) <= 2048 AND document_url ~ '^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(/[A-Za-z0-9._~%/-]*)?$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_provider_fingerprint_check",
+      "definition": [
+        "CHECK (provider_fingerprint ~ '^sha256:[a-f0-9]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_reviewed_by_check",
+      "definition": [
+        "CHECK (reviewed_by ~ '^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_tenant_id_connection_id_connec_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, connection_id, connection_version, provider_fingerprint) REFERENCES provider_connection_versions(tenant_id, id, version, provider_fingerprint)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_activation_reviews.provider_activation_reviews_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_connection_states.provider_connection_states_check",
+      "definition": ["CHECK (NOT revoked OR NOT enabled)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_connection_states.provider_connection_states_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, id, version)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_connection_states.provider_connection_states_tenant_id_id_version_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, id, version) REFERENCES provider_connection_versions(tenant_id, id, version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_connection_versions.provider_connection_versions_check",
+      "definition": [
+        "CHECK (provider_id = 'mock'::text AND endpoint_origin = 'mock://local'::text OR provider_id = 'openai'::text AND endpoint_origin = 'https://api.openai.com'::text OR provider_id = 'anthropic'::text AND endpoint_origin = 'https://api.anthropic.com'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_connection_versions.provider_connection_versions_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, id, version)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_connection_versions.provider_connection_versions_provider_id_check",
+      "definition": [
+        "CHECK (provider_id = ANY (ARRAY['mock'::text, 'openai'::text, 'anthropic'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_connection_versions.provider_connection_versions_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_connection_versions.provider_connection_versions_tenant_id_id_version_provider__key",
+      "definition": [
+        "UNIQUE (tenant_id, id, version, provider_fingerprint)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_connection_versions.provider_connection_versions_vault_reference_check",
+      "definition": [
+        "CHECK (vault_reference ~ '^vault://[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "provider_connection_versions.provider_connection_versions_version_check",
       "definition": ["CHECK (version > 0)", false, false, true, null]
     },
     {
@@ -22748,6 +24100,56 @@
     },
     {
       "kind": "function",
+      "name": "guard_provider_activation_reviews()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_provider_activation_reviews()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n    WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n  ) THEN\n    RAISE EXCEPTION 'provider activation evidence requires its actual owner' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'provider activation evidence cannot be deleted' USING ERRCODE = '23514';\n  END IF;\n  IF TG_OP = 'UPDATE' THEN\n    IF (to_jsonb(NEW) - 'revoked_at') IS DISTINCT FROM (to_jsonb(OLD) - 'revoked_at')\n      OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at) THEN\n      RAISE EXCEPTION 'provider activation evidence is immutable' USING ERRCODE = '23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "guard_registry_connection_revocation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_registry_connection_revocation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'registry state cannot be deleted' USING ERRCODE = '23514';\n  END IF;\n  IF (NEW.tenant_id, NEW.id, NEW.version) IS DISTINCT FROM (OLD.tenant_id, OLD.id, OLD.version) THEN\n    RAISE EXCEPTION 'registry state identity is immutable' USING ERRCODE = '23514';\n  END IF;\n  IF OLD.revoked AND (NOT NEW.revoked OR NEW.enabled) THEN\n    RAISE EXCEPTION 'connection revocation is permanent' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "guard_registry_model_state()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_registry_model_state()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'registry state cannot be deleted' USING ERRCODE = '23514';\n  END IF;\n  IF (NEW.tenant_id, NEW.id, NEW.version) IS DISTINCT FROM (OLD.tenant_id, OLD.id, OLD.version) THEN\n    RAISE EXCEPTION 'registry state identity is immutable' USING ERRCODE = '23514';\n  END IF;\n  IF OLD.checked_at IS NOT NULL AND (NEW.checked_at IS NULL OR NEW.checked_at < OLD.checked_at) THEN\n    RAISE EXCEPTION 'health observation cannot move backwards' USING ERRCODE = '23514';\n  END IF;\n  IF NEW.checked_at = OLD.checked_at AND OLD.health_status = 'unhealthy' AND NEW.health_status = 'healthy' THEN\n    RAISE EXCEPTION 'unhealthy observation wins ties' USING ERRCODE = '23514';\n  END IF;\n  IF NEW.checked_at > clock_timestamp() + interval '5 seconds' THEN\n    RAISE EXCEPTION 'health observation is in the future' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "guard_registry_truncate()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_registry_truncate()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'registry records cannot be truncated' USING ERRCODE = '23514';\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "guard_registry_version_immutability()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_registry_version_immutability()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'registry versions are immutable' USING ERRCODE = '23514';\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "identity_session_immutable()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.identity_session_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF ROW(NEW.id, NEW.tenant_id, NEW.app_namespace, NEW.github_app_id,\n    NEW.member_id, NEW.github_user_id, NEW.login, NEW.encrypted_token,\n    NEW.created_at, NEW.token_expires_at, NEW.absolute_expires_at)\n    IS DISTINCT FROM ROW(OLD.id, OLD.tenant_id, OLD.app_namespace, OLD.github_app_id,\n    OLD.member_id, OLD.github_user_id, OLD.login, OLD.encrypted_token,\n    OLD.created_at, OLD.token_expires_at, OLD.absolute_expires_at)\n    OR NEW.last_seen_at < OLD.last_seen_at\n    OR NEW.last_seen_at > clock_timestamp() + interval '1 second'\n  THEN RAISE EXCEPTION 'identity session immutable fields changed' USING ERRCODE='23514'; END IF;\n  RETURN NEW;\nEND $function$\n",
@@ -25038,6 +26440,36 @@
     },
     {
       "kind": "index",
+      "name": "model_registry_states_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX model_registry_states_pkey ON <fixture_schema>.model_registry_states USING btree (tenant_id, id, version)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "model_registry_versions_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX model_registry_versions_pkey ON <fixture_schema>.model_registry_versions USING btree (tenant_id, id, version)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "organizations_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX organizations_id_tenant_id_key ON <fixture_schema>.organizations USING btree (id, tenant_id)",
@@ -25761,6 +27193,81 @@
       "name": "policy_versions_tenant_scope_idx",
       "definition": [
         "CREATE INDEX policy_versions_tenant_scope_idx ON <fixture_schema>.policy_versions USING btree (tenant_id, scope, created_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "provider_activation_reviews_latest_idx",
+      "definition": [
+        "CREATE INDEX provider_activation_reviews_latest_idx ON <fixture_schema>.provider_activation_reviews USING btree (tenant_id, connection_id, connection_version, reviewed_at DESC, (((decision <> 'approved'::text) OR (revoked_at IS NOT NULL))) DESC, id DESC)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "provider_activation_reviews_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX provider_activation_reviews_pkey ON <fixture_schema>.provider_activation_reviews USING btree (tenant_id, id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "provider_connection_states_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX provider_connection_states_pkey ON <fixture_schema>.provider_connection_states USING btree (tenant_id, id, version)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "provider_connection_versions_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX provider_connection_versions_pkey ON <fixture_schema>.provider_connection_versions USING btree (tenant_id, id, version)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "provider_connection_versions_tenant_id_id_version_provider__key",
+      "definition": [
+        "CREATE UNIQUE INDEX provider_connection_versions_tenant_id_id_version_provider__key ON <fixture_schema>.provider_connection_versions USING btree (tenant_id, id, version, provider_fingerprint)",
         true,
         true,
         true,
@@ -33248,6 +34755,144 @@
     },
     {
       "kind": "index_column",
+      "name": "model_registry_states_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_registry_states_pkey.2",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_registry_states_pkey.3",
+      "definition": [
+        "version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_registry_versions_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_registry_versions_pkey.2",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_registry_versions_pkey.3",
+      "definition": [
+        "version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "organizations_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -35514,6 +37159,420 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_activation_reviews_latest_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_activation_reviews_latest_idx.2",
+      "definition": [
+        "connection_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_activation_reviews_latest_idx.3",
+      "definition": [
+        "connection_version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_activation_reviews_latest_idx.4",
+      "definition": [
+        "reviewed_at",
+        "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_activation_reviews_latest_idx.5",
+      "definition": [
+        "expr",
+        "boolean",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_activation_reviews_latest_idx.6",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_activation_reviews_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_activation_reviews_pkey.2",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_connection_states_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_connection_states_pkey.2",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_connection_states_pkey.3",
+      "definition": [
+        "version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_connection_versions_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_connection_versions_pkey.2",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_connection_versions_pkey.3",
+      "definition": [
+        "version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_connection_versions_tenant_id_id_version_provider__key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_connection_versions_tenant_id_id_version_provider__key.2",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_connection_versions_tenant_id_id_version_provider__key.3",
+      "definition": [
+        "version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "provider_connection_versions_tenant_id_id_version_provider__key.4",
+      "definition": [
+        "provider_fingerprint",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -42035,6 +44094,46 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "model_registry_states.model_registry_states_tenant_id_id_version_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "model_registry_states.model_registry_states_tenant_id_id_version_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "model_registry_versions.model_registry_states_tenant_id_id_version_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "model_registry_versions.model_registry_states_tenant_id_id_version_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "model_registry_versions.model_registry_versions_tenant_id_connection_id_connection_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "model_registry_versions.model_registry_versions_tenant_id_connection_id_connection_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "model_registry_versions.model_registry_versions_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "model_registry_versions.model_registry_versions_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "organizations.installations_organization_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -42572,6 +44671,76 @@
       "kind": "internal_trigger",
       "name": "policy_versions.review_runs_policy_version_fk.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_activation_reviews.provider_activation_reviews_tenant_id_connection_id_connec_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_activation_reviews.provider_activation_reviews_tenant_id_connection_id_connec_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_activation_reviews.provider_activation_reviews_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_activation_reviews.provider_activation_reviews_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_connection_states.provider_connection_states_tenant_id_id_version_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_connection_states.provider_connection_states_tenant_id_id_version_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_connection_versions.model_registry_versions_tenant_id_connection_id_connection_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_connection_versions.model_registry_versions_tenant_id_connection_id_connection_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_connection_versions.provider_activation_reviews_tenant_id_connection_id_connec_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_connection_versions.provider_activation_reviews_tenant_id_connection_id_connec_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_connection_versions.provider_connection_states_tenant_id_id_version_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_connection_versions.provider_connection_states_tenant_id_id_version_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_connection_versions.provider_connection_versions_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "provider_connection_versions.provider_connection_versions_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -43505,6 +45674,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "tenants.model_registry_versions_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.model_registry_versions_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "tenants.organizations_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -43632,6 +45811,26 @@
       "kind": "internal_trigger",
       "name": "tenants.policy_versions_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.provider_activation_reviews_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.provider_activation_reviews_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.provider_connection_versions_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.provider_connection_versions_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -44841,6 +47040,54 @@
     },
     {
       "kind": "policy",
+      "name": "model_registry_states.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_registry_states.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_registry_versions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_registry_versions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "organizations.ctr_tenant_access",
       "definition": [
         "*",
@@ -45142,6 +47389,78 @@
     {
       "kind": "policy",
       "name": "policy_versions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "provider_activation_reviews.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "provider_activation_reviews.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "provider_connection_states.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "provider_connection_states.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "provider_connection_versions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "provider_connection_versions.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -46273,6 +48592,46 @@
     },
     {
       "kind": "relation",
+      "name": "model_registry_states",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "model_registry_versions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "organizations",
       "definition": [
         "r",
@@ -46574,6 +48933,66 @@
     {
       "kind": "relation",
       "name": "policy_versions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "provider_activation_reviews",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "provider_connection_states",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "provider_connection_versions",
       "definition": [
         "r",
         null,
@@ -47548,6 +49967,42 @@
     },
     {
       "kind": "trigger",
+      "name": "model_registry_states.model_registry_state_guard",
+      "definition": [
+        "CREATE TRIGGER model_registry_state_guard BEFORE DELETE OR UPDATE ON model_registry_states FOR EACH ROW EXECUTE FUNCTION guard_registry_model_state()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_registry_states.model_registry_states_no_truncate",
+      "definition": [
+        "CREATE TRIGGER model_registry_states_no_truncate BEFORE TRUNCATE ON model_registry_states FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_registry_versions.model_registry_versions_immutable",
+      "definition": [
+        "CREATE TRIGGER model_registry_versions_immutable BEFORE DELETE OR UPDATE ON model_registry_versions FOR EACH ROW EXECUTE FUNCTION guard_registry_version_immutability()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_registry_versions.model_registry_versions_no_truncate",
+      "definition": [
+        "CREATE TRIGGER model_registry_versions_no_truncate BEFORE TRUNCATE ON model_registry_versions FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "overrides.overrides_append_only",
       "definition": [
         "CREATE TRIGGER overrides_append_only BEFORE DELETE OR UPDATE ON overrides FOR EACH ROW EXECUTE FUNCTION prevent_override_mutation()",
@@ -47749,6 +50204,60 @@
       "name": "policy_versions.policy_versions_immutable_when_referenced",
       "definition": [
         "CREATE TRIGGER policy_versions_immutable_when_referenced BEFORE DELETE OR UPDATE ON policy_versions FOR EACH ROW EXECUTE FUNCTION prevent_referenced_policy_version_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "provider_activation_reviews.provider_activation_reviews_no_truncate",
+      "definition": [
+        "CREATE TRIGGER provider_activation_reviews_no_truncate BEFORE TRUNCATE ON provider_activation_reviews FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "provider_activation_reviews.provider_activation_reviews_owner_guard",
+      "definition": [
+        "CREATE TRIGGER provider_activation_reviews_owner_guard BEFORE INSERT OR DELETE OR UPDATE ON provider_activation_reviews FOR EACH ROW EXECUTE FUNCTION guard_provider_activation_reviews()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "provider_connection_states.provider_connection_revocation_permanent",
+      "definition": [
+        "CREATE TRIGGER provider_connection_revocation_permanent BEFORE DELETE OR UPDATE ON provider_connection_states FOR EACH ROW EXECUTE FUNCTION guard_registry_connection_revocation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "provider_connection_states.provider_connection_states_no_truncate",
+      "definition": [
+        "CREATE TRIGGER provider_connection_states_no_truncate BEFORE TRUNCATE ON provider_connection_states FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "provider_connection_versions.provider_connection_versions_immutable",
+      "definition": [
+        "CREATE TRIGGER provider_connection_versions_immutable BEFORE DELETE OR UPDATE ON provider_connection_versions FOR EACH ROW EXECUTE FUNCTION guard_registry_version_immutability()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "provider_connection_versions.provider_connection_versions_no_truncate",
+      "definition": [
+        "CREATE TRIGGER provider_connection_versions_no_truncate BEFORE TRUNCATE ON provider_connection_versions FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
         "O",
         null
       ]
