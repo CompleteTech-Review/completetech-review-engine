@@ -98,7 +98,10 @@ export function createAgentManifestRegistry(
     typeof registrar !== 'string' ||
     !registrar.trim() ||
     registrar.length > 200 ||
-    /[\x00-\x1f\x7f]/.test(registrar)
+    Array.from(registrar).some((character) => {
+      const code = character.charCodeAt(0);
+      return code <= 31 || code === 127;
+    })
   )
     throw new AgentManifestRegistryError('invalid_input');
   const table = `"${schema}".agent_manifests`;

@@ -23,7 +23,8 @@ export function canonicalManifest(value: unknown): {
   const string = (s: string) => {
     if (
       s.length > MAX_BYTES ||
-      /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(s)
+      s.includes(String.fromCharCode(0)) ||
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(s)
     )
       throw new Error('invalid data');
     return JSON.stringify(s);
