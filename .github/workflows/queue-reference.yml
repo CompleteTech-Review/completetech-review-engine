@@ -1,0 +1,103 @@
+name: Queue reference integration
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: queue-reference-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reference:
+    name: Real local queue and Temporal handoff
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      localstack:
+        image: localstack/localstack:4.2.0
+        env:
+          SERVICES: sqs
+        ports:
+          - 4566:4566
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install frozen dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install disposable PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+
+      - name: Install the verified standalone Temporal test server
+        env:
+          TEMPORAL_DIRECTORY: ${{ runner.temp }}/ctr-reference-temporal
+        run: |
+          mkdir -m 700 "$TEMPORAL_DIRECTORY"
+          curl --retry 3 --retry-connrefused --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            https://github.com/temporalio/cli/releases/download/v1.10.0/temporal_cli_1.10.0_linux_amd64.tar.gz \
+            --output "$TEMPORAL_DIRECTORY/temporal.tar.gz"
+          echo "521f461f3d108902763bb71e85cd0fd382dc9357b59604ae03da6ae734d16890  $TEMPORAL_DIRECTORY/temporal.tar.gz" | sha256sum --check -
+          tar -xzf "$TEMPORAL_DIRECTORY/temporal.tar.gz" -C "$TEMPORAL_DIRECTORY" temporal
+          echo "6968c86c97d91d4b49e19c0c9b0842bfb5eb2d356f22b989006d1e09164eab5b  $TEMPORAL_DIRECTORY/temporal" | sha256sum --check -
+
+      - name: Build the actual API and worker dependency graphs
+        run: pnpm exec turbo run build --filter=@ctr/worker... --filter=@ctr/api... --force --concurrency=1
+        env:
+          TURBO_TELEMETRY_DISABLED: '1'
+          NEXT_TELEMETRY_DISABLED: '1'
+
+      - name: Execute required owned PostgreSQL role qualification
+        env:
+          CTR_QUEUE_ROLE_PG_TESTS: '1'
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+          ROLE_REPORT: ${{ runner.temp }}/ctr-queue-role-result.json
+        run: |
+          pnpm --filter @ctr/worker exec vitest run test/queue-mock-role-postgres.test.mjs --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$ROLE_REPORT"
+          node -e 'const r = require(process.env.ROLE_REPORT); if (!r.success || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) process.exit(1)'
+
+      - name: Wait for the actual local SQS service
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
+              exit 0
+            fi
+            echo "Waiting for owned SQS readiness ($attempt/60)"
+            sleep 1
+          done
+          exit 1
+
+      - name: Execute required real PostgreSQL, queue and workflow integration
+        run: pnpm --filter @ctr/worker exec vitest run test/queue-temporal.integration.test.ts --maxWorkers=1
+        env:
+          CTR_QUEUE_JOIN_TESTS: '1'
+          CTR_QUEUE_JOIN_SQS_ENDPOINT: http://127.0.0.1:4566
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+          CTR_TEMPORAL_CLI: ${{ runner.temp }}/ctr-reference-temporal/temporal
+
+      - name: Remove this job's downloaded test server
+        if: always()
+        env:
+          TEMPORAL_DIRECTORY: ${{ runner.temp }}/ctr-reference-temporal
+        run: rm -rf -- "$TEMPORAL_DIRECTORY"

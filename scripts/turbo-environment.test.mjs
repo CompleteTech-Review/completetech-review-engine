@@ -20,9 +20,28 @@ const apiFlags = {
   CTR_SQS_TEST_ENDPOINT: 'http://127.0.0.1:4566',
 };
 
+const plannerFlags = {
+  CTR_PLANNER_DATABASE_TESTS: '1',
+  CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
+};
+
+const workerFlags = {
+  ...flags,
+  CTR_QUEUE_ROLE_PG_TESTS: '1',
+  CTR_QUEUE_JOIN_TESTS: '1',
+  CTR_QUEUE_JOIN_SQS_ENDPOINT: 'http://127.0.0.1:4566',
+  CTR_TEMPORAL_CLI: '/configured/temporal',
+};
+
 function runTurbo(cwd, extraEnv, args = [], packageName = '@ctr/db') {
   const env = { ...process.env };
-  for (const name of ['DATABASE_URL', ...Object.keys(apiFlags)]) delete env[name];
+  for (const name of [
+    'DATABASE_URL',
+    ...Object.keys(apiFlags),
+    ...Object.keys(workerFlags),
+    ...Object.keys(plannerFlags),
+  ])
+    delete env[name];
   return spawnSync(
     process.execPath,
     [
@@ -130,6 +149,18 @@ for (const { label, packageName, relativeDirectory, inputs } of [
     relativeDirectory: 'apps/api',
     inputs: apiFlags,
   },
+  {
+    label: 'planner service',
+    packageName: '@ctr/planner',
+    relativeDirectory: 'packages/planner',
+    inputs: plannerFlags,
+  },
+  {
+    label: 'worker queue integration',
+    packageName: '@ctr/worker',
+    relativeDirectory: 'apps/worker',
+    inputs: workerFlags,
+  },
 ]) {
   test(`${label} test inputs reach strict Turbo children and change their cache keys`, () => {
     const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-env-'));
@@ -178,6 +209,22 @@ for (const { label, packageName, relativeDirectory, inputs } of [
         declaredInputsPresent: true,
         undeclaredInputAbsent: true,
       });
+
+      if (packageName === '@ctr/planner') {
+        const configurationPath = join(workspace, 'turbo.json');
+        const original = readFileSync(configurationPath, 'utf8');
+        const omitted = JSON.parse(original);
+        delete omitted.tasks['@ctr/planner#test'];
+        writeFileSync(configurationPath, JSON.stringify(omitted));
+        const negative = runTurbo(workspace, inputs, ['--force'], packageName);
+        assert.equal(
+          negative.status,
+          0,
+          childMessage('negative-control child must complete', negative),
+        );
+        assert.equal(JSON.parse(readFileSync(resultPath, 'utf8')).declaredInputsPresent, false);
+        writeFileSync(configurationPath, original);
+      }
 
       function taskHash(env) {
         const result = runTurbo(workspace, env, ['--dry=json'], packageName);

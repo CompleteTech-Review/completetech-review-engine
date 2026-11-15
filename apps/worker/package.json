@@ -17,7 +17,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "execute:mock": "tsx src/execute-mock.ts",
-    "admit:snapshot": "tsx src/admit-snapshot.ts"
+    "admit:snapshot": "tsx src/admit-snapshot.ts",
+    "queue:reference": "tsx src/run-queue-orchestrator.ts",
+    "worker:reference": "tsx src/run-reference-worker.ts"
   },
   "dependencies": {
     "@ctr/config": "workspace:*",

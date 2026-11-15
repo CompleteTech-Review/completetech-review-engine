@@ -38,6 +38,18 @@
         "CTR_INGRESS_INTEGRATION",
         "CTR_SQS_TEST_ENDPOINT"
       ]
+    },
+    "@ctr/worker#test": {
+      "dependsOn": ["^build"],
+      "env": [
+        "DB_TESTS_REQUIRED",
+        "CTR_FIXTURE_TESTS",
+        "CTR_TEST_PG_BINDIR",
+        "CTR_QUEUE_ROLE_PG_TESTS",
+        "CTR_QUEUE_JOIN_TESTS",
+        "CTR_QUEUE_JOIN_SQS_ENDPOINT",
+        "CTR_TEMPORAL_CLI"
+      ]
     }
   }
 }
