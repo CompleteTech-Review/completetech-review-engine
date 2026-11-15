@@ -486,23 +486,33 @@ describe('provider provenance boundary', () => {
     },
   );
 
+  const rangeSpec = {
+    rule: 'security/no-eval',
+    file: 'src/eval.ts',
+    line: 1,
+    title: 't',
+    body: 'b',
+    severity: 'high',
+    source: 'model',
+    confidence: 2,
+  };
+
+  it('anchors the same valid-confidence provider finding as model-inferred', async () => {
+    const adapter = {
+      invoke: async () => ({
+        output: { findings: [{ ...rangeSpec, confidence: 0.99 }] },
+        usage: REVIEW_USAGE,
+      }),
+    } as unknown as ProviderAdapter;
+    const result = await new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES });
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({ file: 'src/eval.ts', line: 1, evidenceLevel: 'model_inferred' });
+  });
+
   it.each([
     { findings: 'bad' },
     { findings: [{ source: 'model' }] },
-    {
-      findings: [
-        {
-          rule: 'r',
-          file: 'src/eval.ts',
-          line: 1,
-          title: 't',
-          body: 'b',
-          severity: 'high',
-          source: 'model',
-          confidence: 2,
-        },
-      ],
-    },
+    { findings: [rangeSpec] },
   ])(
     'rejects malformed custom output and range violations with a bounded error',
     async (output) => {
