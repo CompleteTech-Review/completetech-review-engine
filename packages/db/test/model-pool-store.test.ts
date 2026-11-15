@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createModelPoolStore } from '../src/model-pool-store.js';
 import { createModelRegistryStore } from '../src/model-registry.js';
 import { runMigrations } from '../src/migrations.js';
-import { openTenantDatabase, type TenantDatabase } from '../src/tenant-database.js';
+import { openTenantDatabase, type TenantDatabase, type TenantQueries } from '../src/tenant-database.js';
 import { startDisposablePostgres, type DisposablePostgres } from './support/disposable-postgres.js';
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
@@ -13,7 +13,7 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
   let fixture: DisposablePostgres;
   let db: TenantDatabase;
   let schema: string;
-  const a = randomUUID(), b = randomUUID(), connectionId = randomUUID(), modelId = randomUUID(), poolId = randomUUID(), mappingId = randomUUID();
+  const a = randomUUID(), b = randomUUID(), connectionId = randomUUID(), modelId = randomUUID(), secondModelId = randomUUID(), bModelId = randomUUID(), poolId = randomUUID(), mappingId = randomUUID();
   const role = `pool_${randomUUID().replaceAll('-', '')}`, password = randomUUID();
   const definition = { id: poolId, version: 1, members: [{ modelId, modelVersion: 1 }] };
   beforeAll(async () => {
@@ -29,9 +29,40 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
     db = openTenantDatabase({ connectionString: url.toString(), schema });
     const registry = createModelRegistryStore(db);
     await registry.registerConnection(a, { id: connectionId, version: 1, providerId: 'mock', endpointOrigin: 'mock://local', vaultReference: 'vault://local/mock' });
-    await registry.registerModel(a, { id: modelId, version: 1, connectionId, connectionVersion: 1, modelAlias: 'test', capabilities: { streaming: true, structuredOutput: true }, contextWindow: 100, maxOutputTokens: 20, promptCompatibility: 'plain-text/v1' });
+    for (const id of [modelId, secondModelId]) await registry.registerModel(a, { id, version: 1, connectionId, connectionVersion: 1, modelAlias: 'test', capabilities: { streaming: true, structuredOutput: true }, contextWindow: 100, maxOutputTokens: 20, promptCompatibility: 'plain-text/v1' });
   }, 30000);
   afterAll(async () => { await db?.close(); await fixture?.close(); });
+  it('owner inverse sees retained tenant B records without B context and rolls back RLS changes', async () => {
+    const registry = createModelRegistryStore(db);
+    const connection = randomUUID(), model = bModelId, pool = randomUUID();
+    await registry.registerConnection(b, { id: connection, version: 1, providerId: 'mock', endpointOrigin: 'mock://local', vaultReference: 'vault://local/mock' });
+    await registry.registerModel(b, { id: model, version: 1, connectionId: connection, connectionVersion: 1, modelAlias: 'b', capabilities: { streaming: true, structuredOutput: true }, contextWindow: 100, maxOutputTokens: 20, promptCompatibility: 'plain-text/v1' });
+    const store = createModelPoolStore(db);
+    await store.registerPool(b, { id: pool, version: 1, members: [{ modelId: model, modelVersion: 1 }] });
+    const mapping = randomUUID();
+    await store.registerTierMapping(b, { id: mapping, version: 1, tierKey: 'b', poolId: pool, poolVersion: 1 });
+    const tables = ['allowed_model_pool_versions', 'allowed_model_pool_members', 'tier_mapping_versions'];
+    const inverse = await readFile(new URL('../migrations/0042_model_pools_and_tiers.down.sql', import.meta.url), 'utf8');
+    const client = await fixture.worker.connect();
+    try {
+      const owner = await client.query(`SELECT r.rolsuper, r.rolbypassrls, bool_and(c.relowner = r.oid) AS owns_all FROM pg_roles r JOIN pg_class c ON c.relname = ANY($1::text[]) JOIN pg_namespace n ON n.oid = c.relnamespace WHERE r.rolname = current_user AND n.nspname = $2 GROUP BY r.rolsuper, r.rolbypassrls`, [tables, schema]);
+      expect(owner.rows).toEqual([{ rolsuper: false, rolbypassrls: false, owns_all: true }]);
+      expect((await db.transaction(a, q => q.query('SELECT id FROM allowed_model_pool_versions'))).rows).toEqual([]);
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('search_path',$1,true), set_config('app.tenant_id',$2,true)", [`pg_catalog, "${schema}", pg_temp`, a]);
+      await expect(client.query(inverse)).rejects.toMatchObject({ code: '23514', message: 'pool rollback requires no retained records' });
+      await client.query('ROLLBACK');
+      const flags = await client.query('SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname=ANY($2::text[]) ORDER BY c.relname', [schema,tables]);
+      expect(flags.rows).toHaveLength(3);
+      expect(flags.rows.every(row => row.relrowsecurity && row.relforcerowsecurity)).toBe(true);
+      expect((await db.transaction(a, q => q.query('SELECT id FROM allowed_model_pool_versions'))).rows).toEqual([]);
+      expect((await db.transaction(b, q => q.query('SELECT id FROM allowed_model_pool_versions'))).rows).toEqual([{id: pool}]);
+      for (const table of tables) {
+        expect((await db.transaction(a, q => q.query(`SELECT * FROM ${table}`))).rows).toHaveLength(0);
+        expect((await db.transaction(b, q => q.query(`SELECT * FROM ${table}`))).rows).toHaveLength(1);
+      }
+    } finally { await client.query('ROLLBACK'); client.release(); }
+  });
   it('persists exact definitions, rejects conflicting retries and grants no activation', async () => {
     const store = createModelPoolStore(db);
     expect(await store.registerPool(a, definition)).toEqual(definition);
@@ -49,16 +80,116 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
     expect(selection?.model.health.status).toBe('unknown'); expect(selection?.activationReview).toBeNull();
     expect((await db.transaction(b, q => q.query('SELECT * FROM allowed_model_pool_versions'))).rows).toEqual([]);
   });
+  it('attributes deferred completeness, parent and cross-tenant model failures', async () => {
+    const client = await fixture.worker.connect();
+    const rejectedIds: string[] = [];
+    const begin = async () => {
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('search_path',$1,true), set_config('app.tenant_id',$2,true)", [`pg_catalog, "${schema}", pg_temp`, a]);
+    };
+    const header = (id: string, count: number) => client.query('INSERT INTO allowed_model_pool_versions VALUES ($1,$2,1,$3)', [a,id,count]);
+    const member = (id: string, ordinal: number, model: string) => client.query('INSERT INTO allowed_model_pool_members VALUES ($1,$2,1,$3,$4,1)', [a,id,ordinal,model]);
+    try {
+      const fk = await client.query<{conname:string; target:string}>(`SELECT c.conname, r.relname AS target FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace JOIN pg_class r ON r.oid=c.confrelid WHERE n.nspname=$1 AND t.relname='allowed_model_pool_members' AND c.contype='f'`, [schema]);
+      const poolFk = fk.rows.find(row => row.target === 'allowed_model_pool_versions')!.conname;
+      const modelFk = fk.rows.find(row => row.target === 'model_registry_versions')!.conname;
+      let id = randomUUID(); rejectedIds.push(id);
+      await begin(); await header(id, 1);
+      await expect(client.query('COMMIT')).rejects.toMatchObject({code:'23514', message:'pool membership incomplete'});
+      await client.query('ROLLBACK');
+      id = randomUUID(); rejectedIds.push(id);
+      await begin(); await header(id, 2); await member(id, 1, modelId);
+      await expect(client.query('COMMIT')).rejects.toMatchObject({code:'23514', message:'pool membership incomplete'});
+      await client.query('ROLLBACK');
+      id = randomUUID(); rejectedIds.push(id);
+      await begin(); await header(id, 1); await member(id, 0, modelId); await member(id, 1, secondModelId);
+      await expect(client.query('COMMIT')).rejects.toMatchObject({code:'23514', message:'pool member ordinal outside definition'});
+      await client.query('ROLLBACK');
+      id = randomUUID(); rejectedIds.push(id);
+      await begin(); await member(id, 0, modelId);
+      await expect(client.query('COMMIT')).rejects.toMatchObject({code:'23503', constraint:poolFk});
+      await client.query('ROLLBACK');
+      id = randomUUID(); rejectedIds.push(id);
+      await begin(); await header(id, 1);
+      await expect(member(id, 0, bModelId)).rejects.toMatchObject({code:'23503', constraint:modelFk});
+      await client.query('ROLLBACK');
+    } finally { await client.query('ROLLBACK'); client.release(); }
+    const rows = await db.transaction(a, q => q.query('SELECT id FROM allowed_model_pool_versions WHERE id=ANY($1::uuid[])', [rejectedIds]));
+    const members = await db.transaction(a, q => q.query('SELECT pool_id FROM allowed_model_pool_members WHERE pool_id=ANY($1::uuid[])', [rejectedIds]));
+    expect(rows.rows).toEqual([]); expect(members.rows).toEqual([]);
+  });
+  it('serializes concurrent first registrations with one complete winner', async () => {
+    async function race<T>(table: string, first: (store: ReturnType<typeof createModelPoolStore>) => Promise<T>, second: (store: ReturnType<typeof createModelPoolStore>) => Promise<T>) {
+      let release!: () => void, entered!: (pid: number) => void, secondEntered!: (pid: number) => void;
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      const firstPid = new Promise<number>(resolve => { entered = resolve; });
+      const secondPid = new Promise<number>(resolve => { secondEntered = resolve; });
+      const wrap = (isFirst: boolean): TenantDatabase => ({
+        close: async () => {},
+        transaction: (tenant, operation, signal) => db.transaction(tenant, async q => {
+          const pid = (await q.query<{pid: number}>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+          if (!isFirst) secondEntered(pid);
+          const proxy: TenantQueries = new Proxy(q, { get(target, key, receiver) {
+            if (key !== 'query') return Reflect.get(target, key, receiver);
+            return async (sql: string, values?: unknown[]) => {
+              const result = await target.query(sql, values);
+              if (isFirst && sql.startsWith(`INSERT INTO ${table} `)) { entered(pid); await gate; }
+              return result;
+            };
+          } });
+          return operation(proxy);
+        }, signal),
+      });
+      const one = first(createModelPoolStore(wrap(true)));
+      const ownerPid = await firstPid;
+      const two = second(createModelPoolStore(wrap(false)));
+      const outcomes = Promise.allSettled([one, two]);
+      try {
+        const waiterPid = await secondPid;
+        let blocked = false;
+        for (let attempt = 0; attempt < 2000 && !blocked; attempt++) {
+          const observation = await fixture.admin.query<{blocked: boolean}>('SELECT $1::int = ANY(pg_blocking_pids($2::int)) AS blocked', [ownerPid, waiterPid]);
+          blocked = observation.rows[0]!.blocked;
+        }
+        expect(blocked).toBe(true);
+      } finally { release(); }
+      return outcomes;
+    }
+    for (const conflict of [false, true]) {
+      const id = randomUUID();
+      const first = { id, version: 1, members: [{modelId, modelVersion: 1}] };
+      const second = conflict ? { ...first, members: [{modelId: secondModelId, modelVersion: 1}] } : first;
+      const outcomes = await race('allowed_model_pool_versions', store => store.registerPool(a, first), store => store.registerPool(a, second));
+      expect(outcomes[0]).toMatchObject({status:'fulfilled', value:first});
+      expect(outcomes[1]).toMatchObject(conflict ? {status:'rejected', reason:{reason:'conflict'}} : {status:'fulfilled', value:first});
+      const headers = await db.transaction(a, q => q.query('SELECT member_count FROM allowed_model_pool_versions WHERE id=$1', [id]));
+      const members = await db.transaction(a, q => q.query('SELECT ordinal,model_id,model_version FROM allowed_model_pool_members WHERE pool_id=$1 ORDER BY ordinal', [id]));
+      expect(headers.rows).toEqual([{member_count:1}]);
+      expect(members.rows).toEqual([{ordinal:0,model_id:modelId,model_version:1}]);
+    }
+    for (const conflict of [false, true]) {
+      const first = {id:randomUUID(), version:1, tierKey:'first', poolId, poolVersion:1};
+      const second = conflict ? {...first, tierKey:'other'} : first;
+      const outcomes = await race('tier_mapping_versions', store => store.registerTierMapping(a, first), store => store.registerTierMapping(a, second));
+      expect(outcomes[0]).toMatchObject({status:'fulfilled', value:first});
+      expect(outcomes[1]).toMatchObject(conflict ? {status:'rejected', reason:{reason:'conflict'}} : {status:'fulfilled', value:first});
+      const mappings = await db.transaction(a, q => q.query('SELECT tier_key,pool_id,pool_version FROM tier_mapping_versions WHERE id=$1', [first.id]));
+      expect(mappings.rows).toEqual([{tier_key:'first',pool_id:poolId,pool_version:1}]);
+    }
+  });
   it('rejects mutation, extra members, truncate and retained-data rollback', async () => {
     await expect(db.transaction(a, q => q.query('DELETE FROM allowed_model_pool_members WHERE pool_id=$1', [poolId]))).rejects.toThrow();
     await expect(db.transaction(a, q => q.query('UPDATE tier_mapping_versions SET tier_key=$1 WHERE id=$2', ['other',mappingId]))).rejects.toThrow();
-    await expect(db.transaction(a, q => q.query('INSERT INTO allowed_model_pool_members VALUES ($1,$2,1,1,$3,1)', [a,poolId,modelId]))).rejects.toThrow();
-    await expect(fixture.admin.query(`TRUNCATE "${schema}".allowed_model_pool_versions CASCADE`)).rejects.toThrow();
-    const inverse = await readFile(new URL('../migrations/0042_model_pools_and_tiers.down.sql', import.meta.url), 'utf8');
     const client = await fixture.worker.connect();
     try {
-      await client.query('BEGIN'); await client.query(`SET LOCAL search_path TO "${schema}", pg_catalog`);
-      await expect(client.query(inverse)).rejects.toThrow(); await client.query('ROLLBACK');
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('search_path',$1,true), set_config('app.tenant_id',$2,true)", [`pg_catalog, "${schema}", pg_temp`, a]);
+      await client.query('INSERT INTO allowed_model_pool_members VALUES ($1,$2,1,1,$3,1)', [a,poolId,secondModelId]);
+      await expect(client.query('COMMIT')).rejects.toMatchObject({code:'23514', message:'pool member ordinal outside definition'});
+      await client.query('ROLLBACK');
     } finally { client.release(); }
+    const members = await db.transaction(a, q => q.query('SELECT ordinal, model_id, model_version FROM allowed_model_pool_members WHERE pool_id=$1 ORDER BY ordinal', [poolId]));
+    expect(members.rows).toEqual([{ordinal:0, model_id:modelId, model_version:1}]);
+    await expect(fixture.admin.query(`TRUNCATE "${schema}".allowed_model_pool_versions CASCADE`)).rejects.toThrow();
   });
 });
