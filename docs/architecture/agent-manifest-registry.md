@@ -22,4 +22,6 @@ The store assumes a responding driver. It awaits actual rollback on failure and
 attempts to discard uncertain sessions, and returns unavailable on ambiguous commit;
 it does not promise bounded checkout, driver drainage or cancellation. No public HTTP,
 production grant, provider permission, legacy mock replacement or full issue 788/419
-acceptance follows. Original §6A and actual-main hosted acceptance remain pending.
+acceptance follows. Original §6A remains unavailable. Base 7fc was accepted after all
+five push workflows, eight CI jobs and fresh artifact checks passed (comment 6895827447);
+this registry source remains unqualified.

@@ -2,15 +2,39 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Pool, type PoolClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { canonicalManifest } from '../src/agent-manifest-canonical.js';
 import { createAgentManifestRegistry } from '../src/agent-manifest-registry.js';
 import { runMigrations } from '../src/migrations.js';
 import { startDisposablePostgres, type DisposablePostgres } from './support/disposable-postgres.js';
 
+// Test-only ownership helper: preserve even falsy thrown values and all cleanup errors.
+async function withFinalizers<T>(work: () => Promise<T>, cleanup: (errors: unknown[]) => Promise<void>): Promise<T> {
+  let failed = false; let primary: unknown; let value!: T; const secondary: unknown[] = [];
+  try { value = await work(); } catch (error) { failed = true; primary = error; }
+  try { await cleanup(secondary); } catch (error) { secondary.push(error); }
+  if (failed || secondary.length) throw new AggregateError(failed ? [primary, ...secondary] : secondary, 'owned work or cleanup failed');
+  return value;
+}
+async function cleanupStep(errors: unknown[], action: () => unknown | Promise<unknown>): Promise<void> {
+  try { await action(); } catch (error) { errors.push(error); }
+}
+
 const example = () => JSON.parse(readFileSync(new URL('../../../schemas/examples/agent-dedicated.v1.json', import.meta.url), 'utf8'));
 
 describe('trusted V1 manifest registry boundary', () => {
+  it('retains falsy work failure and all injected cleanup failures', async () => {
+    let caught: unknown;
+    try {
+      await withFinalizers(async () => { throw 0; }, async (errors) => {
+        await cleanupStep(errors, () => { throw new Error('cleanup-a'); });
+        await cleanupStep(errors, () => { throw new Error('cleanup-b'); });
+      });
+    } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(AggregateError);
+    expect((caught as AggregateError).errors).toHaveLength(3);
+    expect((caught as AggregateError).errors[0]).toBe(0);
+  });
   it('snapshots before checkout and returns a separately frozen record', async () => {
     const input = example(); const original = canonicalManifest(input);
     let provide!: (client: PoolClient) => void;
@@ -101,7 +125,8 @@ describe('trusted V1 manifest registry boundary', () => {
 });
 
 describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on disposable PostgreSQL', () => {
-  let fixture: DisposablePostgres; let pool: Pool; let schema: string;
+  let fixture: DisposablePostgres; let pool: Pool; let schema: string; let cleanupUncertain = false;
+  beforeEach(() => { if (cleanupUncertain) throw Error('prior registry cleanup uncertain'); });
   const role = `registry_${randomUUID().replaceAll('-', '')}`; const password = randomUUID();
   beforeAll(async () => {
     fixture = await startDisposablePostgres(); schema = fixture.schema;
@@ -113,12 +138,19 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
     pool = new Pool({ ...fixture.worker.options, user: role, password, max: 3, connectionTimeoutMillis: 1000 });
   }, 30000);
   afterAll(async () => {
-    try { await pool?.end(); } finally { await fixture?.close(); }
+    await withFinalizers(async () => {}, async (errors) => {
+      await cleanupStep(errors, () => pool?.end());
+      await cleanupStep(errors, () => fixture?.close());
+    });
   });
   it('registers and reads exact identity, converges and rejects different content', async () => {
     const store = createAgentManifestRegistry(pool, { schema, registrar: 'fixture-server' });
     const input = example(); input.key = 'registry-example';
-    const [first, second] = await Promise.all([store.register(input), store.register(input)]);
+    const outcomes = await Promise.allSettled([store.register(input), store.register(input)]);
+    const failures = outcomes.filter((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
+    if (failures.length) { cleanupUncertain = true; throw new AggregateError(failures.map((failure) => failure.reason), 'registrations failed'); }
+    const first = (outcomes[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof store.register>>>).value;
+    const second = (outcomes[1] as PromiseFulfilledResult<Awaited<ReturnType<typeof store.register>>>).value;
     expect(first.id).toBe(second.id);
     expect((await store.load({ key: input.key, version: input.version }))?.id).toBe(first.id);
     await expect(store.register({ ...input, name: 'Different' })).rejects.toMatchObject({ reason: 'conflict' });
@@ -145,64 +177,88 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
   it.each([false, true])('observes overlapping fresh registrations (different=%s)', async (different) => {
     const input = example(); input.key = `registry-race-${randomUUID()}`;
     const other = different ? { ...input, name: 'Different' } : input;
-    let release!: () => void; let entered!: () => void; let secondPid!: (pid: number) => void;
+    let release!: () => void; let firstPid!: (pid: number) => void; let secondPid!: (pid: number) => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
-    const firstReady = new Promise<void>((resolve) => { entered = resolve; });
+    const firstReady = new Promise<number>((resolve) => { firstPid = resolve; });
     const secondReady = new Promise<number>((resolve) => { secondPid = resolve; });
+    let firstInserted!: () => void;
+    const inserted = new Promise<void>((resolve) => { firstInserted = resolve; });
     const wrap = (first: boolean) => ({ connect: async () => {
       const client = await pool.connect();
       return { query: async (text: string, values?: unknown[]) => {
         const result = await client.query(text, values);
-        if (!first && text.startsWith('BEGIN')) secondPid((await client.query('SELECT pg_backend_pid() AS pid')).rows[0].pid);
-        if (first && text.startsWith('INSERT')) { entered(); await gate; }
+        if (text.startsWith('BEGIN')) {
+          const pid = (await client.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+          if (first) firstPid(pid); else secondPid(pid);
+        }
+        if (first && text.startsWith('INSERT')) { firstInserted(); await gate; }
         return result;
       }, release: (error?: Error | boolean) => client.release(error) } as unknown as PoolClient;
     } } as unknown as Pool);
     const first = createAgentManifestRegistry(wrap(true), { schema, registrar: 'fixture-server' }).register(input);
     const firstObserved = first.then(() => undefined, () => undefined);
     let second: Promise<unknown> | undefined; let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([firstReady, firstObserved.then(() => { throw Error('first ended before barrier'); }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('first barrier timeout')), 3000); })]);
+    let results: PromiseSettledResult<unknown>[] = [];
+    await withFinalizers(async () => {
+      const firstId = await Promise.race([firstReady, firstObserved.then(() => { throw Error('first ended before readiness'); }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('first barrier timeout')), 3000); })]);
+      if (timer) clearTimeout(timer);
+      await Promise.race([inserted, firstObserved.then(() => { throw Error('first ended before insert'); }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('insert barrier timeout')), 3000); })]);
       if (timer) clearTimeout(timer);
       second = createAgentManifestRegistry(wrap(false), { schema, registrar: 'fixture-server' }).register(other);
       const secondObserved = second.then(() => undefined, () => undefined);
-      const pid = await Promise.race([secondReady, secondObserved.then(() => { throw Error('second ended before checkout'); }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('second barrier timeout')), 3000); })]);
+      const secondId = await Promise.race([secondReady, secondObserved.then(() => { throw Error('second ended before readiness'); }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('second barrier timeout')), 3000); })]);
       if (timer) clearTimeout(timer);
       const admin = await fixture.admin.connect();
-      try {
+      await withFinalizers(async () => {
         await admin.query("SET statement_timeout='500ms'");
-        const deadline = Date.now() + 3000; let blocked = false;
-        while (!blocked && Date.now() < deadline) {
-          blocked = (await admin.query('SELECT cardinality(pg_blocking_pids($1)) > 0 AS blocked', [pid])).rows[0].blocked;
+        const deadline = Date.now() + 3000; let blocked = false; let ended = false;
+        void secondObserved.then(() => { ended = true; });
+        while (!blocked && Date.now() < deadline && !ended) {
+          blocked = (await admin.query('SELECT $1::int = ANY(pg_blocking_pids($2::int)) AS blocked', [firstId, secondId])).rows[0].blocked;
           if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
         }
-        expect(blocked).toBe(true);
-      } finally { admin.release(true); }
-      release();
-      const outcomes = await Promise.allSettled([first, second]);
-      expect(outcomes[0].status).toBe('fulfilled');
-      if (different) expect(outcomes[1]).toMatchObject({ status: 'rejected', reason: { reason: 'conflict' } });
-      else {
-        expect(outcomes[1].status).toBe('fulfilled');
-        if (outcomes[0].status === 'fulfilled' && outcomes[1].status === 'fulfilled') expect((outcomes[1].value as { id: string }).id).toBe(outcomes[0].value.id);
-      }
-      expect((await fixture.admin.query(`SELECT count(*)::int AS n FROM "${schema}".agent_manifests WHERE key=$1`, [input.key])).rows[0].n).toBe(1);
-    } finally {
+        expect(ended).toBe(false); expect(blocked).toBe(true);
+      }, async (errors) => { await cleanupStep(errors, () => admin.release(true)); if (errors.length) cleanupUncertain = true; });
+    }, async (errors) => {
       if (timer) clearTimeout(timer); release();
-      await Promise.allSettled(second ? [first, second] : [first]);
+      results = await Promise.allSettled(second ? [first, second] : [first]);
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          const e = result.reason as { reason?: string; cleanupFailed?: boolean } | null;
+          if (!(index === 1 && different && e?.reason === 'conflict' && e.cleanupFailed === false)) errors.push(result.reason);
+        }
+      });
+      if (errors.length) cleanupUncertain = true;
+    });
+    expect(results).toHaveLength(2);
+    expect(results[0]?.status).toBe('fulfilled');
+    if (different) expect(results[1]).toMatchObject({ status: 'rejected', reason: { reason: 'conflict', cleanupFailed: false } });
+    else {
+      expect(results[1]?.status).toBe('fulfilled');
+      if (results[0]?.status === 'fulfilled' && results[1]?.status === 'fulfilled') expect((results[1].value as { id: string }).id).toBe((results[0].value as { id: string }).id);
     }
+    expect((await fixture.admin.query(`SELECT count(*)::int AS n FROM "${schema}".agent_manifests WHERE key=$1`, [input.key])).rows[0].n).toBe(1);
   }, 15000);
-  it('requires the locking-read privilege but permits SELECT-only loads', async () => {
+  it('permits SELECT-only loads and requires UPDATE for locked registration', async () => {
     const store = createAgentManifestRegistry(pool, { schema, registrar: 'fixture-server' });
     const existing = example(); existing.key = 'registry-priv-existing';
     const registered = await store.register(existing);
-    await fixture.admin.query(`REVOKE UPDATE (id) ON "${schema}".agent_manifests FROM "${role}"`);
-    try {
+    await fixture.admin.query(`REVOKE INSERT, UPDATE (id) ON "${schema}".agent_manifests FROM "${role}"`);
+    await withFinalizers(async () => {
       expect((await store.load({ key: existing.key, version: existing.version }))?.id).toBe(registered.id);
+    }, async (errors) => {
+      await cleanupStep(errors, () => fixture.admin.query(`GRANT INSERT, UPDATE (id) ON "${schema}".agent_manifests TO "${role}"`));
+      if (errors.length) cleanupUncertain = true;
+    });
+    await fixture.admin.query(`REVOKE UPDATE (id) ON "${schema}".agent_manifests FROM "${role}"`);
+    await withFinalizers(async () => {
       const fresh = { ...existing, key: 'registry-priv-fresh' };
-      await expect(store.register(fresh)).rejects.toMatchObject({ reason: 'unavailable' });
+      await expect(store.register(fresh)).rejects.toMatchObject({ reason: 'unavailable', cleanupFailed: false });
       expect((await fixture.admin.query(`SELECT count(*)::int AS n FROM "${schema}".agent_manifests WHERE key=$1`, [fresh.key])).rows[0].n).toBe(0);
-    } finally { await fixture.admin.query(`GRANT UPDATE (id) ON "${schema}".agent_manifests TO "${role}"`); }
+    }, async (errors) => {
+      await cleanupStep(errors, () => fixture.admin.query(`GRANT UPDATE (id) ON "${schema}".agent_manifests TO "${role}"`));
+      if (errors.length) cleanupUncertain = true;
+    });
   });
   it('holds the store readback lock through commit on a verified replay', async () => {
     const input = example(); input.key = 'registry-lock';
@@ -225,18 +281,32 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
     const pending = createAgentManifestRegistry(wrapped, { schema, registrar: 'fixture-server' }).register(input);
     const observed = pending.then(() => undefined, () => undefined);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
+    let result: PromiseSettledResult<Awaited<typeof pending>> | undefined;
+    await withFinalizers(async () => {
       await Promise.race([entered, observed.then(() => { throw Error('store finished before lock barrier'); }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('lock barrier timed out')), 3000); })]);
+      if (timer) clearTimeout(timer);
       const writer = await fixture.admin.connect();
-      try {
-        await writer.query('BEGIN'); await writer.query("SET LOCAL lock_timeout='500ms'");
+      await withFinalizers(async () => {
+        await writer.query('BEGIN'); await writer.query("SET LOCAL lock_timeout='500ms'"); await writer.query("SET LOCAL statement_timeout='1500ms'");
         await expect(writer.query(`UPDATE "${schema}".agent_manifests SET name=name WHERE id=$1`, [record.id])).rejects.toMatchObject({ code: '55P03' });
         await writer.query('ROLLBACK');
         release();
-        await expect(pending).resolves.toMatchObject({ id: record.id });
+        result = (await Promise.allSettled([pending]))[0];
+        expect(result).toMatchObject({ status: 'fulfilled', value: { id: record.id } });
+        await writer.query('BEGIN'); await writer.query("SET LOCAL lock_timeout='500ms'"); await writer.query("SET LOCAL statement_timeout='1500ms'");
         await writer.query(`UPDATE "${schema}".agent_manifests SET name=name WHERE id=$1`, [record.id]);
-      } finally { writer.release(true); }
-    } finally { if (timer) clearTimeout(timer); release(); await observed; }
+        await writer.query('COMMIT');
+      }, async (errors) => {
+        await cleanupStep(errors, () => writer.query('ROLLBACK'));
+        await cleanupStep(errors, () => writer.release(true));
+        if (errors.length) cleanupUncertain = true;
+      });
+    }, async (errors) => {
+      if (timer) clearTimeout(timer); release();
+      const settled = (await Promise.allSettled([pending]))[0];
+      if (settled?.status === 'rejected') errors.push(settled.reason);
+      if (errors.length) cleanupUncertain = true;
+    });
   });
 
 });
