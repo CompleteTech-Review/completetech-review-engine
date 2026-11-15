@@ -142,6 +142,8 @@ describe('sanitized checkpoint schema', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ctr-validator-'));
     const path = join(dir, 'checkpoint.json');
     const link = join(dir, 'link.json');
+    const oversize = join(dir, 'oversize.json');
+    const invalid = join(dir, 'invalid.json');
     try {
       writeFileSync(path, JSON.stringify(initial), { mode: 0o600 });
       expect(readValidatedCheckpoint(path)).toEqual(initial);
@@ -158,11 +160,13 @@ describe('sanitized checkpoint schema', () => {
         closeSync(specialFd);
       }
       expect(() => readValidatedCheckpoint(path)).toThrow();
-      chmodSync(path, 0o600);
-      writeFileSync(path, 'x'.repeat(1_000_001));
-      expect(() => readValidatedCheckpoint(path)).toThrow();
-      writeFileSync(path, JSON.stringify({ ...initial, rawId: 'secret' }));
-      expect(() => readValidatedCheckpoint(path)).toThrow();
+      writeFileSync(oversize, 'x'.repeat(1_000_001), { flag: 'wx', mode: 0o600 });
+      expect(() => readValidatedCheckpoint(oversize)).toThrow();
+      writeFileSync(invalid, JSON.stringify({ ...initial, rawId: 'secret' }), {
+        flag: 'wx',
+        mode: 0o600,
+      });
+      expect(() => readValidatedCheckpoint(invalid)).toThrow();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
