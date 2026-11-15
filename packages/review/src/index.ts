@@ -86,3 +86,5 @@ export {
 } from './connector-terms-guard.js';
 
 export { executeMockStage, type MockStageResult } from './bounded-mock-stage.js';
+
+export { buildSharedPrContext, SharedPrContextError } from './shared-pr-context.js';
