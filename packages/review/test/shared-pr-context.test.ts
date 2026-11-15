@@ -50,7 +50,7 @@ describe('shared PR context v1 pure builder', () => {
     const input = sample(); input.auxiliary.requirements.items.push({ id: 'z', text: 'é😀' }, { id: 'a', text: 'a\n' });
     const first = buildSharedPrContext(input); input.auxiliary.requirements.items.reverse();
     expect(buildSharedPrContext(input)).toEqual(first);
-    input.auxiliary.requirements.items[0].text = 'changed'; expect(first.encodedContext).toContain('é😀');
+    input.auxiliary.requirements.items[0]!.text = 'changed'; expect(first.encodedContext).toContain('é😀');
     const body = JSON.parse(first.encodedContext.slice('ctr-shared-pr-context-v1\n'.length));
     expect(body.auxiliary.requirements.items.map((x: { id: string }) => x.id)).toEqual(['a','z']);
   });
