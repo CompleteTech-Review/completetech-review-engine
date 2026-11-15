@@ -263,31 +263,66 @@ describe('offline finding reconciliation', () => {
   it('rejects too many files before inspecting any file element', async () => {
     const h = await prior();
     let visits = 0;
-    const sentinel = new Proxy({ path, content: oldContent }, {
-      getPrototypeOf(target) { visits++; return Reflect.getPrototypeOf(target); },
-    });
-    await expect(runMockReviewWithReconciliation({ ...input(''), files: Array(101).fill(sentinel) }, h)).rejects.toThrow('Invalid reconciliation input');
+    const sentinel = new Proxy(
+      { path, content: oldContent },
+      {
+        getPrototypeOf(target) {
+          visits++;
+          return Reflect.getPrototypeOf(target);
+        },
+      },
+    );
+    await expect(
+      runMockReviewWithReconciliation({ ...input(''), files: Array(101).fill(sentinel) }, h),
+    ).rejects.toThrow('Invalid reconciliation input');
     expect(visits).toBe(0);
   }, 30000);
   it('stops at the aggregate budget before visiting a later record', async () => {
     const h = await prior();
     let visits = 0;
-    const sentinel = new Proxy({ path: 'src/later.ts', content: '' }, {
-      getPrototypeOf(target) { visits++; return Reflect.getPrototypeOf(target); },
-    });
-    const files = Array.from({ length: 9 }, (_, i) => ({ path: `src/${i}.ts`, content: 'x'.repeat(512 * 1024) }));
+    const sentinel = new Proxy(
+      { path: 'src/later.ts', content: '' },
+      {
+        getPrototypeOf(target) {
+          visits++;
+          return Reflect.getPrototypeOf(target);
+        },
+      },
+    );
+    const files = Array.from({ length: 9 }, (_, i) => ({
+      path: `src/${i}.ts`,
+      content: 'x'.repeat(512 * 1024),
+    }));
     files.push(sentinel);
-    await expect(runMockReviewWithReconciliation({ ...input(''), files }, h)).rejects.toThrow('Invalid reconciliation input');
+    await expect(runMockReviewWithReconciliation({ ...input(''), files }, h)).rejects.toThrow(
+      'Invalid reconciliation input',
+    );
     expect(visits).toBe(0);
   }, 30000);
   it('charges slash-containing unknown keys as metadata and retains the valid control', async () => {
     const h = await prior();
     let visits = 0;
-    const sentinel = new Proxy({}, { getPrototypeOf(target) { visits++; return Reflect.getPrototypeOf(target); } });
-    const malicious = { ...input(oldContent), 'files/0/content': 'x'.repeat(65537), later: sentinel };
-    await expect(runMockReviewWithReconciliation(malicious, h)).rejects.toThrow('Invalid reconciliation input');
+    const sentinel = new Proxy(
+      {},
+      {
+        getPrototypeOf(target) {
+          visits++;
+          return Reflect.getPrototypeOf(target);
+        },
+      },
+    );
+    const malicious = {
+      ...input(oldContent),
+      'files/0/content': 'x'.repeat(65537),
+      later: sentinel,
+    };
+    await expect(runMockReviewWithReconciliation(malicious, h)).rejects.toThrow(
+      'Invalid reconciliation input',
+    );
     expect(visits).toBe(0);
-    expect((await runMockReviewWithReconciliation(input(oldContent), h)).reconciliation.classification).toBe('unchanged');
+    expect(
+      (await runMockReviewWithReconciliation(input(oldContent), h)).reconciliation.classification,
+    ).toBe('unchanged');
   }, 30000);
   it('detaches inputs before asynchronous work and enforces new-entry limits', async () => {
     const h = await prior();

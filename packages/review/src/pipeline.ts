@@ -425,7 +425,14 @@ export async function runMockReviewWithReconciliation(
     }
     return true;
   };
-  type CopyRole = 'current-root' | 'files' | 'file' | 'current-content' | 'prior-root' | 'prior-content' | 'metadata';
+  type CopyRole =
+    | 'current-root'
+    | 'files'
+    | 'file'
+    | 'current-content'
+    | 'prior-root'
+    | 'prior-content'
+    | 'metadata';
   const copy = (v: unknown, depth: number, role: CopyRole): unknown => {
     if (++nodes > 100000 || depth > 16) throw new TypeError('Invalid reconciliation input');
     if (typeof v === 'string') {
@@ -433,7 +440,8 @@ export async function runMockReviewWithReconciliation(
       if (source && v.length > 512 * 1024) throw new TypeError('Invalid reconciliation input');
       if (role === 'current-content' && sourceBytes + v.length > 4 * 1024 * 1024)
         throw new TypeError('Invalid reconciliation input');
-      if (!source && metadataBytes + v.length > 65536) throw new TypeError('Invalid reconciliation input');
+      if (!source && metadataBytes + v.length > 65536)
+        throw new TypeError('Invalid reconciliation input');
       if (!validString(v)) throw new TypeError('Invalid reconciliation input');
       const bytes = Buffer.byteLength(v);
       if (source && bytes > 512 * 1024) throw new TypeError('Invalid reconciliation input');
@@ -456,7 +464,12 @@ export async function runMockReviewWithReconciliation(
     if (role === 'files') {
       if (!a) throw new TypeError('Invalid reconciliation input');
       const length = Object.getOwnPropertyDescriptor(v, 'length');
-      if (!length || !('value' in length) || !Number.isSafeInteger(length.value) || length.value > 100)
+      if (
+        !length ||
+        !('value' in length) ||
+        !Number.isSafeInteger(length.value) ||
+        length.value > 100
+      )
         throw new TypeError('Invalid reconciliation input');
     }
     const keys = Reflect.ownKeys(v);
@@ -497,10 +510,15 @@ export async function runMockReviewWithReconciliation(
       if (!d || !('value' in d) || !d.enumerable)
         throw new TypeError('Invalid reconciliation input');
       const childRole: CopyRole =
-        role === 'current-root' && key === 'files' ? 'files' :
-        role === 'files' ? 'file' :
-        role === 'file' && key === 'content' ? 'current-content' :
-        role === 'prior-root' && key === 'content' ? 'prior-content' : 'metadata';
+        role === 'current-root' && key === 'files'
+          ? 'files'
+          : role === 'files'
+            ? 'file'
+            : role === 'file' && key === 'content'
+              ? 'current-content'
+              : role === 'prior-root' && key === 'content'
+                ? 'prior-content'
+                : 'metadata';
       Object.defineProperty(out, key, {
         value: copy(d.value, depth + 1, childRole),
         enumerable: true,
@@ -554,7 +572,6 @@ export async function runMockReviewWithReconciliation(
       current.files.length > 100
     )
       throw 0;
-
   } catch {
     throw new TypeError('Invalid reconciliation input');
   }
