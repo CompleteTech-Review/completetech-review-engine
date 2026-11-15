@@ -18,15 +18,21 @@ The independent `commonmark` parser checks the rendered AST for active link,
 image and raw-HTML nodes. Production uses `markdown-it`, so the oracle is not the
 sanitizer's own parser. Separate rendered-text checks cover credentials, mentions/references
 and the corpus's GFM bare-URL sentinel, because CommonMark does not implement GFM
-autolink literals or mentions. Escaped literal HTML and protocol-relative text
+autolink literals or mentions. Credential checks reject the complete synthetic secret
+and token; a focused 13-character bound additionally rejects the `synt` prefix of
+the existing password canary and a fabricated truncate-first result. These finite
+checks do not establish that every partial credential or every truncation bound is
+protected. Escaped literal HTML and protocol-relative text
 are not confused with active nodes. This is a deterministic tested corpus, not a
 proof about every possible Markdown dialect or every input string.
 
 The composer tests reuse one actual mock-pipeline result instead of starting
 hundreds of fingerprint workers. Each generated case varies the untrusted title,
 body, path, repository, agent display and policy version. Summary-only, single-inline, and two-inline modes must preserve all finding occurrences in emitted rows/comments, the reviewed head,
-and the required-work non-passing decision. Per-occurrence evidence markers are
-counted after independent parsing; an immutable deep snapshot checks that the
+and the required-work non-passing decision. Each emitted row binds its indexed title to its indexed path, including summary-only
+rows. Each inline comment contains only the selected occurrence’s indexed title and
+body markers. Fabricated swapped rows, mixed and swapped comment bodies, and swapped
+comment paths are rejected. Markers are counted after independent parsing; an immutable deep snapshot checks that the
 composer does not mutate its input. A separate clean-code review isolates missing
 required work without an independent blocking finding. The single intentional current-PR
 reference added by the trusted composer is distinguished from untrusted mentions.
@@ -35,8 +41,7 @@ output title and summary; check output text is asserted equal to the review body
 The structured inline `path` is deliberately kept equal to the input finding's file
 path under the existing [publication contract](publication-sanitization.md#rules),
 not sanitized as Markdown. The corpus associates each selected finding ID with its inline comment, checks its
-indexed title and body markers and exact path even for adversarial path inputs, and
-verifies the oracle rejects test-only swapped paths. Consequently a path containing a credential or other sensitive
+indexed title and body markers and exact path even for adversarial path inputs. Consequently a path containing a credential or other sensitive
 text can remain in the payload; this gate does not establish privacy of the entire
 structured payload or prove that an external API will accept or protect that path.
 That pre-existing exposure remains for the outstanding security review.

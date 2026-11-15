@@ -58,11 +58,32 @@ function assertInlineOccurrences(
     expect(matching, id).toHaveLength(1);
     const selected = matching[0]!;
     const content = renderedText(comment.body);
-    expect(content.split(`EvidenceTitle${selected.index}`).length - 1, id).toBe(1);
-    expect(content.split(`EvidenceBody${selected.index}`).length - 1, id).toBe(1);
+    for (const [index] of result.findings.entries()) {
+      const expected = index === selected.index ? 1 : 0;
+      expect(content.split(`EvidenceTitle${index}`).length - 1, id).toBe(expected);
+      expect(content.split(`EvidenceBody${index}`).length - 1, id).toBe(expected);
+    }
     // A structural API path must address this selected occurrence exactly.
     expect(comment.path, id).toBe(selected.finding.file);
   });
+}
+
+function assertFindingRows(result: MockReviewResult, body: string, id: string): void {
+  // The composer emits one physical line per row; CommonMark does not parse GFM tables.
+  const rows = body
+    .split('\n')
+    .filter((line) => line.startsWith('|'))
+    .map(renderedText);
+  for (const [index] of result.findings.entries()) {
+    const title = `EvidenceTitle${index}`;
+    const matching = rows.filter((row) => row.includes(title));
+    expect(matching, id).toHaveLength(1);
+    for (const [pathIndex] of result.findings.entries()) {
+      expect(matching[0]!.split(`EvidencePath${pathIndex}`).length - 1, id).toBe(
+        index === pathIndex ? 1 : 0,
+      );
+    }
+  }
 }
 
 describe('deterministic publication adversaries', () => {
@@ -81,6 +102,13 @@ describe('deterministic publication adversaries', () => {
     const escaped = token.replace('_', '\\_');
     expect(renderedText(escaped).trim()).toBe(token);
     expect(() => assertSafe(escaped, 'escaped credential')).toThrow();
+  });
+
+  it('rejects the existing secret canary prefix in a focused truncation control', () => {
+    const input = 'password=syntheticsecret';
+    const assertNoCanaryPrefix = (text: string) => expect(renderedText(text)).not.toContain('synt');
+    assertNoCanaryPrefix(sanitizePublishedText(input, { maxLength: 13 }));
+    expect(() => assertNoCanaryPrefix(input.slice(0, 13))).toThrow();
   });
 
   it.each(publicationCases())('sanitizes $id across code-point boundaries', ({ id, input }) => {
@@ -140,6 +168,7 @@ describe('deterministic publication adversaries', () => {
           expect(published.split(`EvidenceTitle${index}`).length - 1, id).toBe(1);
           expect(published.split(`EvidencePath${index}`).length - 1, id).toBe(1);
         });
+        assertFindingRows(result, payload.review.body, id);
         assertInlineOccurrences(result, payload, id);
         for (const text of [
           payload.review.body,
@@ -208,6 +237,41 @@ describe('deterministic publication adversaries', () => {
       },
     };
     expect(() => assertInlineOccurrences(result, swapped, 'swapped paths')).toThrow();
+    const mixed = {
+      ...payload,
+      review: {
+        ...payload.review,
+        comments: [{ ...first!, body: `${first!.body}\n\n${second!.body}` }, second!],
+      },
+    };
+    expect(() => assertInlineOccurrences(result, mixed, 'mixed bodies')).toThrow();
+    const swappedBodies = {
+      ...payload,
+      review: {
+        ...payload.review,
+        comments: [
+          { ...first!, body: second!.body },
+          { ...second!, body: first!.body },
+        ],
+      },
+    };
+    expect(() => assertInlineOccurrences(result, swappedBodies, 'swapped bodies')).toThrow();
+    assertFindingRows(result, payload.review.body, 'original rows');
+    const swappedRows = payload.review.body
+      .replace('EvidencePath0', 'TemporaryPath')
+      .replace('EvidencePath1', 'EvidencePath0')
+      .replace('TemporaryPath', 'EvidencePath1');
+    expect(() => assertFindingRows(result, swappedRows, 'swapped rows')).toThrow();
+    const summaryOnly = composeConsolidatedReview({
+      ...result,
+      policy: { ...result.policy, values: { ...result.policy.values, maxInlineComments: 0 } },
+    });
+    assertFindingRows(result, summaryOnly.review.body, 'summary-only rows');
+    const swappedSummary = summaryOnly.review.body
+      .replace('EvidencePath0', 'TemporaryPath')
+      .replace('EvidencePath1', 'EvidencePath0')
+      .replace('TemporaryPath', 'EvidencePath1');
+    expect(() => assertFindingRows(result, swappedSummary, 'swapped summary-only rows')).toThrow();
   });
 
   it('keeps missing required work non-passing even without a blocking finding', async () => {
