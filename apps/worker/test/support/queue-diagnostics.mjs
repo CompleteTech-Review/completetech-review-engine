@@ -1,10 +1,26 @@
 const phases = new Set([
-  'setup', 'temporal-ready', 'fixture', 'worker-ready', 'api-ready', 'roundtrip',
-  'replay', 'command-replay', 'lease-retry', 'recovery', 'cancel-command', 'cleanup', 'wrapper',
+  'setup',
+  'temporal-ready',
+  'fixture',
+  'worker-ready',
+  'api-ready',
+  'roundtrip',
+  'replay',
+  'command-replay',
+  'lease-retry',
+  'recovery',
+  'cancel-command',
+  'cleanup',
+  'wrapper',
 ]);
 const categories = new Set([
-  'failure', 'command-deadline', 'child-exit', 'child-signal', 'child-launch',
-  'child-output-limit', 'cleanup-failure',
+  'failure',
+  'command-deadline',
+  'child-exit',
+  'child-signal',
+  'child-launch',
+  'child-output-limit',
+  'cleanup-failure',
 ]);
 const signals = new Set(['SIGTERM', 'SIGKILL', 'SIGINT', 'SIGABRT', 'SIGSEGV', 'SIGHUP']);
 
@@ -33,11 +49,19 @@ export function queueDiagnostic(value) {
   const fields = record(value, ['kind', 'phase', 'category'], ['code', 'signal']);
   if (!fields) return undefined;
   const { kind, phase, category } = fields;
-  if (!['operation', 'cleanup', 'wrapper'].includes(kind) || !phases.has(phase) || !categories.has(category))
+  if (
+    !['operation', 'cleanup', 'wrapper'].includes(kind) ||
+    !phases.has(phase) ||
+    !categories.has(category)
+  )
     return undefined;
   if ((kind === 'cleanup') !== (phase === 'cleanup')) return undefined;
   if ((kind === 'wrapper') !== (phase === 'wrapper')) return undefined;
-  if (Object.hasOwn(fields, 'code') && (!Number.isInteger(fields.code) || fields.code < 0 || fields.code > 255)) return undefined;
+  if (
+    Object.hasOwn(fields, 'code') &&
+    (!Number.isInteger(fields.code) || fields.code < 0 || fields.code > 255)
+  )
+    return undefined;
   if (Object.hasOwn(fields, 'signal') && !signals.has(fields.signal)) return undefined;
   return fields;
 }

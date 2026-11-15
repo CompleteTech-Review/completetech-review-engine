@@ -1,7 +1,10 @@
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { createQueueDiagnosticReceiver, formatQueueDiagnostic } from './support/queue-diagnostics.mjs';
+import {
+  createQueueDiagnosticReceiver,
+  formatQueueDiagnostic,
+} from './support/queue-diagnostics.mjs';
 
 const enabled = process.env['CTR_QUEUE_JOIN_TESTS'] === '1';
 
@@ -70,12 +73,26 @@ describe.skipIf(!enabled)('owned PostgreSQL, SQS and Temporal queue handoff', ()
           if (failure) {
             const detail = diagnostics.formatted();
             reject(new Error(`${failure}${detail.length ? ` (${detail.join('; ')})` : ''}`));
-          }
-          else if (code !== 0 || signal) {
-            const childDiagnostic = formatQueueDiagnostic({ kind: 'wrapper', phase: 'wrapper', category: signal ? 'child-signal' : 'child-exit', ...(Number.isInteger(code) && code !== null && code >= 0 && code <= 255 ? { code } : {}), ...(['SIGTERM', 'SIGKILL', 'SIGINT', 'SIGABRT', 'SIGSEGV', 'SIGHUP'].includes(signal ?? '') ? { signal } : {}) });
-            reject(new Error(`Owned queue integration failed (${[childDiagnostic, ...diagnostics.formatted()].filter(Boolean).join('; ')})`));
-          }
-          else
+          } else if (code !== 0 || signal) {
+            const childDiagnostic = formatQueueDiagnostic({
+              kind: 'wrapper',
+              phase: 'wrapper',
+              category: signal ? 'child-signal' : 'child-exit',
+              ...(Number.isInteger(code) && code !== null && code >= 0 && code <= 255
+                ? { code }
+                : {}),
+              ...(['SIGTERM', 'SIGKILL', 'SIGINT', 'SIGABRT', 'SIGSEGV', 'SIGHUP'].includes(
+                signal ?? '',
+              )
+                ? { signal }
+                : {}),
+            });
+            reject(
+              new Error(
+                `Owned queue integration failed (${[childDiagnostic, ...diagnostics.formatted()].filter(Boolean).join('; ')})`,
+              ),
+            );
+          } else
             resolve({
               stdout: Buffer.concat(stdout).toString('utf8'),
               stderr: Buffer.concat(stderr).toString('utf8'),

@@ -13,13 +13,39 @@ describe('queue failure diagnostics', () => {
   it('rejects non-records, unknown fields, accessors and hostile proxies without reading getters', () => {
     const sentinel = 'secret SQL url token child output';
     let read = false;
-    const accessor = { ...operation, get code() { read = true; throw new Error(sentinel); } };
+    const accessor = {
+      ...operation,
+      get code() {
+        read = true;
+        throw new Error(sentinel);
+      },
+    };
     const inherited = Object.assign(Object.create(operation), { category: 'failure' });
     const array = Object.assign([], operation);
-    const hostile = new Proxy({}, { getPrototypeOf() { throw new Error(sentinel); } });
-    const descriptorHostile = new Proxy(operation, { getOwnPropertyDescriptor() { throw new Error(sentinel); } });
-    for (const value of [array, inherited, Object.assign(Object.create(null), operation), accessor,
-      hostile, descriptorHostile, { ...operation, extra: sentinel }, { ...operation, [Symbol(sentinel)]: 1 }, new Error(sentinel)]) {
+    const hostile = new Proxy(
+      {},
+      {
+        getPrototypeOf() {
+          throw new Error(sentinel);
+        },
+      },
+    );
+    const descriptorHostile = new Proxy(operation, {
+      getOwnPropertyDescriptor() {
+        throw new Error(sentinel);
+      },
+    });
+    for (const value of [
+      array,
+      inherited,
+      Object.assign(Object.create(null), operation),
+      accessor,
+      hostile,
+      descriptorHostile,
+      { ...operation, extra: sentinel },
+      { ...operation, [Symbol(sentinel)]: 1 },
+      new Error(sentinel),
+    ]) {
       expect(formatQueueDiagnostic(value)).toBeUndefined();
     }
     expect(read).toBe(false);
@@ -33,8 +59,9 @@ describe('queue failure diagnostics', () => {
     for (const signal of ['secret', undefined, null]) {
       expect(queueDiagnostic({ ...operation, signal })).toBeUndefined();
     }
-    expect(formatQueueDiagnostic({ ...operation, signal: 'SIGKILL' }))
-      .toBe('kind=operation phase=command-replay category=command-deadline signal=SIGKILL');
+    expect(formatQueueDiagnostic({ ...operation, signal: 'SIGKILL' })).toBe(
+      'kind=operation phase=command-replay category=command-deadline signal=SIGKILL',
+    );
     expect(queueDiagnostic({ ...operation, phase: 'secret' })).toBeUndefined();
     expect(queueDiagnostic({ ...cleanup, phase: 'roundtrip' })).toBeUndefined();
   });
@@ -42,8 +69,14 @@ describe('queue failure diagnostics', () => {
   it('validates envelopes and retains first operation and cleanup independently', () => {
     const receiver = createQueueDiagnosticReceiver();
     receiver.receive({ queueDiagnostic: operation, extra: 'secret' });
-    receiver.receive({ get queueDiagnostic() { throw new Error('secret'); } });
-    receiver.receive({ queueDiagnostic: { kind: 'wrapper', phase: 'wrapper', category: 'child-exit' } });
+    receiver.receive({
+      get queueDiagnostic() {
+        throw new Error('secret');
+      },
+    });
+    receiver.receive({
+      queueDiagnostic: { kind: 'wrapper', phase: 'wrapper', category: 'child-exit' },
+    });
     expect(receiver.formatted()).toEqual([]);
     receiver.receive({ queueDiagnostic: cleanup });
     receiver.receive({ queueDiagnostic: operation });
@@ -79,7 +112,11 @@ describe('queue failure diagnostics', () => {
   });
 
   it('does not throw when IPC send fails', () => {
-    expect(() => sendQueueDiagnostic(() => { throw new Error('secret'); }, operation)).not.toThrow();
+    expect(() =>
+      sendQueueDiagnostic(() => {
+        throw new Error('secret');
+      }, operation),
+    ).not.toThrow();
     expect(() => sendQueueDiagnostic((_message, callback) => callback(), operation)).not.toThrow();
   });
 });

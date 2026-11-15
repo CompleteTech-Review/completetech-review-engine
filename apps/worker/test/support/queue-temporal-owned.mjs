@@ -220,6 +220,8 @@ let localQueue;
 const handoffClients = [];
 let operationFailure;
 let cleanupFailure = false;
+let cleanupException;
+let cleanupExceptionCaught = false;
 let phase = 'setup';
 let operationDiagnostic;
 let cleanupDiagnostic;
@@ -239,7 +241,8 @@ function report(kind, category, details = {}) {
   if (kind === 'operation') operationDiagnostic = diagnostic;
   else cleanupDiagnostic = diagnostic;
   try {
-    if (process.connected && process.send) sendQueueDiagnostic(process.send.bind(process), diagnostic);
+    if (process.connected && process.send)
+      sendQueueDiagnostic(process.send.bind(process), diagnostic);
   } catch {
     // Diagnostics must never replace the fixture failure.
   }
@@ -1226,9 +1229,11 @@ try {
     process.removeListener('disconnect', interrupted);
   } catch (error) {
     failedCleanup();
-    throw error;
+    cleanupException = error;
+    cleanupExceptionCaught = true;
   }
 }
+if (cleanupExceptionCaught) throw cleanupException;
 if (operationFailure || cleanupFailure) {
   process.stderr.write('Owned queue Temporal integration failed\n');
   process.exitCode = 1;
