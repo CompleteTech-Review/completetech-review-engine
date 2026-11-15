@@ -71,6 +71,14 @@ describe('trusted V1 manifest registry boundary', () => {
     expect(applied).toBe(true); expect(restored).toBe(true); expect(state.uncertain).toBe(true);
     expect((caught as AggregateError).errors).toEqual([primary, cleanup]);
   });
+  it('attempts restoration after ambiguous revoke even when restoration succeeds', async () => {
+    const state = { uncertain: false }; let restored = false; const primary = new Error('ambiguous revoke');
+    let caught: unknown;
+    try { await privilegeScope(state, async () => { throw primary; }, async () => {}, async () => { restored = true; }); }
+    catch (error) { caught = error; }
+    expect(restored).toBe(true); expect(state.uncertain).toBe(true);
+    expect((caught as AggregateError).errors).toEqual([primary]);
+  });
   it('snapshots before checkout and returns a separately frozen record', async () => {
     const input = example(); const original = canonicalManifest(input);
     let provide!: (client: PoolClient) => void;
