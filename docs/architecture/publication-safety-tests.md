@@ -31,6 +31,15 @@ counted after independent parsing; an immutable deep snapshot checks that the
 composer does not mutate its input. A separate clean-code review isolates missing
 required work without an independent blocking finding. The single intentional current-PR
 reference added by the trusted composer is distinguished from untrusted mentions.
+The privacy oracle checks rendered review and inline comment bodies, and the check
+output title and summary; check output text is asserted equal to the review body.
+The structured inline `path` is deliberately kept equal to the input finding's file
+path under the existing [publication contract](publication-sanitization.md#rules),
+not sanitized as Markdown. The corpus asserts this exact-path boundary even for
+adversarial path inputs. Consequently a path containing a credential or other sensitive
+text can remain in the payload; this gate does not establish privacy of the entire
+structured payload or prove that an external API will accept or protect that path.
+That pre-existing exposure remains for the outstanding security review.
 
 An oversized summary-only composition must throw `ReviewBodyTooLargeError`
 without mutating its source result. The CLI test runs actual fixture parsing,

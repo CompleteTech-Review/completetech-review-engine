@@ -120,10 +120,15 @@ describe('deterministic publication adversaries', () => {
           const content = renderedText(comment.body);
           expect(content, id).toContain('EvidenceTitle');
           expect(content, id).toContain('EvidenceBody');
+          // The API path is an exact repository location, not sanitized Markdown.
+          expect(result.findings.some((finding) => finding.file === comment.path), id).toBe(true);
+          expect(comment.path.endsWith(`/${input}`), id).toBe(true);
         }
         for (const text of [
           payload.review.body,
           ...payload.review.comments.map((comment) => comment.body),
+          payload.check.output.title,
+          payload.check.output.summary,
         ]) {
           assertSafe(text, id, fixture.pullRequestNumber);
           expect(Array.from(text).length).toBeLessThanOrEqual(65535);
