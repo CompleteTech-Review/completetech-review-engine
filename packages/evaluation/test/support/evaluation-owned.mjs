@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { promisify } from 'node:util';
-import { openEvaluationStore } from '@ctr/db';
+import { evaluationDocumentDigest, openEvaluationStore } from '@ctr/db';
 import { startEvaluationFixture } from '../../../db/test/support/evaluation-fixture.ts';
 import { runEvaluation } from '../../src/runtime.ts';
 
@@ -111,6 +111,83 @@ try {
   assert.equal(report.evidenceDigest, first.receipt.evidenceDigest);
   assert.equal(report.inference, 'synthetic_heuristic');
   assert.doesNotMatch(cli.stdout, /export const|Synthetic eval call|postgres(?:ql)?:\/\//);
+  // This independent ID has never been passed to runEvaluation in this process.
+  // Its first claimant is the actual compiled CLI, followed by an identical replay.
+  const cliFirstRunId = randomUUID();
+  const loadCliEvidence = async () => {
+    const runs = await fixture.postgres.admin.query(
+      `SELECT run_id,status,outcome,evidence_digest FROM ${fixture.table('eval_runs')} WHERE tenant_id=$1 AND run_id=$2`,
+      [tenantId, cliFirstRunId],
+    );
+    const results = await fixture.postgres.admin.query(
+      `SELECT case_id,result FROM ${fixture.table('eval_results')} WHERE tenant_id=$1 AND run_id=$2 ORDER BY case_id`,
+      [tenantId, cliFirstRunId],
+    );
+    return { runs: runs.rows, results: results.rows };
+  };
+  assert.deepEqual(await loadCliEvidence(), { runs: [], results: [] });
+  const cliArgs = [
+    fileURLToPath(new URL('../../dist/cli.js', import.meta.url)),
+    '--root',
+    root,
+    '--manifest',
+    'manifest.json',
+    '--run-id',
+    cliFirstRunId,
+  ];
+  const cliOptions = {
+    env: {
+      CTR_EVALUATION_DATABASE_URL: fixture.serviceConnectionString,
+      CTR_EVALUATION_DATABASE_SCHEMA: fixture.schema,
+      CTR_EVALUATION_TENANT_ID: tenantId,
+    },
+    timeout: 30000,
+    maxBuffer: 64000,
+  };
+  const invokeCompiledCli = async () => {
+    const output = await promisify(execFile)(process.execPath, cliArgs, cliOptions);
+    assert.equal(output.stderr, '');
+    assert.ok(Buffer.byteLength(output.stdout) < 8192);
+    assert.doesNotMatch(output.stdout, /export const|Synthetic eval call|postgres(?:ql)?:\/\//);
+    assert.equal(output.stdout.includes(fixture.serviceConnectionString), false);
+    assert.equal(output.stdout.includes(new URL(fixture.serviceConnectionString).password), false);
+    assert.equal(output.stdout.includes(root), false);
+    const parsed = JSON.parse(output.stdout);
+    assert.deepEqual(Object.keys(parsed).sort(), [
+      'baseline', 'evidenceDigest', 'inference', 'metrics', 'monetaryCost', 'replayed', 'runId', 'status',
+    ]);
+    assert.equal(parsed.runId, cliFirstRunId);
+    assert.equal(parsed.status, 'completed');
+    assert.equal(parsed.inference, 'synthetic_heuristic');
+    assert.equal(parsed.monetaryCost, 'not_measured');
+    assert.match(parsed.evidenceDigest, /^[0-9a-f]{64}$/);
+    return parsed;
+  };
+  const cliFirst = await invokeCompiledCli();
+  assert.equal(cliFirst.replayed, false);
+  const afterFirst = await loadCliEvidence();
+  assert.equal(afterFirst.runs.length, 1);
+  assert.equal(afterFirst.results.length, 1);
+  assert.equal(afterFirst.runs[0].run_id, cliFirstRunId);
+  assert.equal(afterFirst.runs[0].status, 'completed');
+  assert.equal(afterFirst.runs[0].evidence_digest, cliFirst.evidenceDigest);
+  assert.deepEqual(afterFirst.runs[0].outcome.metrics, cliFirst.metrics);
+  assert.equal(afterFirst.results[0].case_id, 'engine-owned-synthetic');
+  assert.equal(afterFirst.results[0].result.status, 'completed');
+  assert.equal(afterFirst.results[0].result.caseDigest, digest(item));
+  assert.equal(afterFirst.results[0].result.headDigest, digest(head));
+  assert.match(afterFirst.results[0].result.resultDigest, /^[0-9a-f]{64}$/);
+  assert.equal(
+    evaluationDocumentDigest({
+      outcome: afterFirst.runs[0].outcome,
+      results: afterFirst.results.map((row) => row.result),
+    }),
+    cliFirst.evidenceDigest,
+  );
+  const cliReplay = await invokeCompiledCli();
+  assert.equal(cliReplay.replayed, true);
+  assert.equal(cliReplay.evidenceDigest, cliFirst.evidenceDigest);
+  assert.deepEqual(await loadCliEvidence(), afterFirst);
   await writeFile(join(root, 'head.txt'), 'changed source');
   await assert.rejects(
     runEvaluation({ ...request, runId: randomUUID() }, fixture.database),
