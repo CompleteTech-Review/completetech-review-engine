@@ -237,6 +237,17 @@ jobs:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
 
+      - name: Build planner integration dependencies
+        run: pnpm --filter @ctr/planner... -r build
+
+      - name: Planner comment HTTP and owned database contract
+        env:
+          CTR_PLANNER_DATABASE_TESTS: '1'
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+        run: |
+          pnpm --filter @ctr/planner exec vitest run test/planner-service.integration.test.ts --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/planner-service.json"
+          node -e 'const r = require(process.argv[1]); if (r.success !== true || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) { throw new Error("planner service test did not pass exactly once without skips"); }' "$RUNNER_TEMP/planner-service.json"
+
       - name: Build authorization integration dependencies
         run: pnpm --filter @ctr/api... -r build
 
