@@ -42,7 +42,8 @@ All three PostgreSQL URLs provide explicit user/password/database. The parser
 accepts only `sslmode=verify-full` and an optional canonical trusted
 `sslrootcert` path as URI options; without TLS options it accepts only exact
 `localhost`, `127.0.0.1` or `[::1]` hosts for the local test topology. Remote
-hosts require `sslmode=verify-full`. The runtime never substitutes `DATABASE_URL`, ambient
+hosts require `sslmode=verify-full`. Identity configuration refuses to start when
+`NODE_TLS_REJECT_UNAUTHORIZED=0`, including for local connections. The runtime never substitutes `DATABASE_URL`, ambient
 PG credentials, arbitrary URI options or a migration credential. Distinct URLs
 are an early check, not proof of safe grants: checked pools validate actual roles.
 

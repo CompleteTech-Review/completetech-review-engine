@@ -223,6 +223,7 @@ export async function loadIdentityConfiguration(
 ): Promise<IdentityServerConfiguration> {
   try {
     if (
+      process.env['NODE_TLS_REJECT_UNAUTHORIZED'] === '0' ||
       typeof path !== 'string' ||
       path.length > 4096 ||
       !isAbsolute(path) ||
@@ -278,6 +279,7 @@ export async function loadIdentityConfiguration(
         }),
       );
       for (const path of certificates) await checkCertificate(path);
+      if (process.env['NODE_TLS_REJECT_UNAUTHORIZED'] === '0') throw unavailable();
       return configuration;
     } finally {
       bytes?.fill(0);

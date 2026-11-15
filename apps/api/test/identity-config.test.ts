@@ -162,6 +162,23 @@ describe('private identity configuration', () => {
     }
   });
 
+  it('rejects disabled Node TLS verification for remote and local identity configurations', async () => {
+    vi.stubEnv('NODE_TLS_REJECT_UNAUTHORIZED', '0');
+    const local = configuration();
+    await reject(await file(local));
+    const remote = configuration();
+    for (const field of ['identityUrl', 'tenantAuditUrl', 'securityAuditUrl'] as const) {
+      remote.database[field] =
+        remote.database[field].replace('localhost:5432', 'db.example.test:5432') +
+        '?sslmode=verify-full';
+    }
+    await reject(await file(remote));
+    vi.stubEnv('NODE_TLS_REJECT_UNAUTHORIZED', '1');
+    expect((await loadIdentityConfiguration(await file(remote))).database.identityUrl).toContain(
+      'sslmode=verify-full',
+    );
+  });
+
   it('rejects absent, linked, writable, special or oversized CA files', async () => {
     const root = await directory();
     const ca = join(root, 'ca.pem');
