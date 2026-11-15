@@ -614,6 +614,9 @@ describe.skipIf(!process.env['DB_TESTS_REQUIRED'] && !process.env['CTR_FIXTURE_T
       'other schema CREATE',
       'sequence USAGE',
       'sequence UPDATE',
+      'catalog view',
+      'catalog materialized view',
+      'catalog foreign table',
     ] as const;
     it.each(driftCases)('rejects %s without committing a reader or its policies', async (drift) => {
       const table = `"${fixture.schema}".findings`;
@@ -629,6 +632,9 @@ describe.skipIf(!process.env['DB_TESTS_REQUIRED'] && !process.env['CTR_FIXTURE_T
         'other schema CREATE': 'GRANT CREATE ON SCHEMA public TO PUBLIC',
         'sequence USAGE': `CREATE SEQUENCE ${sequence}; GRANT USAGE ON SEQUENCE ${sequence} TO PUBLIC`,
         'sequence UPDATE': `CREATE SEQUENCE ${sequence}; GRANT UPDATE ON SEQUENCE ${sequence} TO PUBLIC`,
+        'catalog view': `ALTER TABLE "${fixture.schema}".agent_manifests RENAME TO dashboard_original_manifests; CREATE VIEW "${fixture.schema}".agent_manifests AS SELECT NULL::uuid AS id, NULL::text AS key WHERE false`,
+        'catalog materialized view': `ALTER TABLE "${fixture.schema}".agent_manifests RENAME TO dashboard_original_manifests; CREATE MATERIALIZED VIEW "${fixture.schema}".agent_manifests AS SELECT NULL::uuid AS id, NULL::text AS key WHERE false`,
+        'catalog foreign table': `ALTER TABLE "${fixture.schema}".agent_manifests RENAME TO dashboard_original_manifests; CREATE FOREIGN DATA WRAPPER dashboard_test_fdw; CREATE SERVER dashboard_test_server FOREIGN DATA WRAPPER dashboard_test_fdw; CREATE FOREIGN TABLE "${fixture.schema}".agent_manifests (id uuid, key text) SERVER dashboard_test_server`,
       };
       const restore: Record<(typeof driftCases)[number], string> = {
         'disabled RLS': `ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`,
@@ -640,6 +646,9 @@ describe.skipIf(!process.env['DB_TESTS_REQUIRED'] && !process.env['CTR_FIXTURE_T
         'other schema CREATE': 'REVOKE CREATE ON SCHEMA public FROM PUBLIC',
         'sequence USAGE': `DROP SEQUENCE ${sequence}`,
         'sequence UPDATE': `DROP SEQUENCE ${sequence}`,
+        'catalog view': `DROP VIEW "${fixture.schema}".agent_manifests; ALTER TABLE "${fixture.schema}".dashboard_original_manifests RENAME TO agent_manifests`,
+        'catalog materialized view': `DROP MATERIALIZED VIEW "${fixture.schema}".agent_manifests; ALTER TABLE "${fixture.schema}".dashboard_original_manifests RENAME TO agent_manifests`,
+        'catalog foreign table': `DROP FOREIGN TABLE "${fixture.schema}".agent_manifests; DROP SERVER dashboard_test_server; DROP FOREIGN DATA WRAPPER dashboard_test_fdw; ALTER TABLE "${fixture.schema}".dashboard_original_manifests RENAME TO agent_manifests`,
       };
       await fixture.admin.query(apply[drift]);
       try {

@@ -14,6 +14,15 @@ INSERT INTO ctr_dashboard_target VALUES (
   (SELECT id FROM :"database_schema".tenants WHERE id = :'tenant_id'::uuid),
   :'dashboard_role'
 );
+-- Only the canonical ordinary base table can supply global identifiers.
+-- Reject drift before any grants: a view may execute with its owner's authority.
+CREATE TEMP TABLE ctr_dashboard_catalog_kind (safe boolean NOT NULL CHECK (safe)) ON COMMIT DROP;
+INSERT INTO ctr_dashboard_catalog_kind
+SELECT EXISTS (
+  SELECT 1 FROM pg_catalog.pg_class c
+  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = :'database_schema' AND c.relname = 'agent_manifests' AND c.relkind = 'r'
+);
 CREATE ROLE :"dashboard_role" LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB
   NOCREATEROLE NOREPLICATION NOINHERIT;
 SELECT current_database() AS dashboard_database \gset
@@ -75,7 +84,7 @@ INSERT INTO ctr_dashboard_safety SELECT
               (c.relname = 'tenants' AND a.attname IN ('id', 'slug'))
               OR (c.relname = 'review_runs' AND a.attname IN ('tenant_id', 'status'))
               OR (c.relname = 'review_run_agents' AND a.attname IN ('tenant_id', 'agent_manifest_id', 'stage', 'status'))
-              OR (c.relname = 'agent_manifests' AND a.attname IN ('id', 'key'))
+              OR (c.relname = 'agent_manifests' AND c.relkind = 'r' AND a.attname IN ('id', 'key'))
               OR (c.relname = 'findings' AND a.attname IN ('tenant_id', 'id'))
               OR (c.relname = 'feedback_signals' AND a.attname IN ('tenant_id', 'finding_id', 'signal'))
             ))
