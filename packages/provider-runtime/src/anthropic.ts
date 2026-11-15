@@ -16,6 +16,16 @@ import { getAnthropicTextModelProfile } from './model-profile.js';
 import type { WireRequest, WireResult } from './protocol.js';
 import { events, failure, MAX_REQUEST_BYTES, Operation, post, readBody } from './transport.js';
 
+function unsupportedFields(value: object, allowed: readonly string[]): boolean {
+  // Request DTOs are plain records. Reject custom prototypes so inherited tool
+  // context cannot disappear when we snapshot the supported own fields.
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return (
+    (prototype !== null && prototype !== Object.prototype) ||
+    Reflect.ownKeys(value).some((key) => typeof key !== 'string' || !allowed.includes(key))
+  );
+}
+
 export interface AnthropicProviderOptions {
   /** Commercial API secret from a trusted resolver, never a subscription runtime. */
   readonly apiKey: string;
@@ -142,28 +152,36 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
     if (
       !request ||
       typeof request !== 'object' ||
-      Object.keys(request).some(
-        (key) => !['model', 'messages', 'maxOutputTokens', 'structuredOutput'].includes(key),
-      ) ||
-      !Array.isArray(request.messages) ||
-      request.messages.length > 128 ||
-      request.messages.some(
-        (message) =>
-          !message ||
-          typeof message !== 'object' ||
-          Object.keys(message).some((key) => key !== 'role' && key !== 'content'),
-      )
+      unsupportedFields(request, ['model', 'messages', 'maxOutputTokens', 'structuredOutput'])
     )
       throw failure('invalid_request');
+    // Own each caller-supplied property once. Validate and transmit these same
+    // values, including array entries, so accessors cannot swap in unchecked data.
+    const model = request.model;
+    const messages = request.messages;
     const structured = request.structuredOutput;
     const outputTokenLimit = request.maxOutputTokens;
+    if (!Array.isArray(messages)) throw failure('invalid_request');
+    const messageCount = messages.length;
+    if (!Number.isSafeInteger(messageCount) || messageCount < 1 || messageCount > 128)
+      throw failure('invalid_request');
+    const ownedMessages: Array<WireRequest['messages'][number]> = [];
+    // Indexed reads keep the cap authoritative even for custom array iterators.
+    for (let index = 0; index < messageCount; index += 1) {
+      const message = messages[index];
+      if (
+        !message ||
+        typeof message !== 'object' ||
+        unsupportedFields(message, ['role', 'content'])
+      )
+        throw failure('invalid_request');
+      const role = message.role;
+      const content = message.content;
+      ownedMessages.push(Object.freeze({ role, content }));
+    }
     const owned = {
-      model: request.model,
-      messages: Object.freeze(
-        request.messages.map((message) =>
-          Object.freeze({ role: message?.role, content: message?.content }),
-        ),
-      ),
+      model,
+      messages: Object.freeze(ownedMessages),
       maxOutputTokens: outputTokenLimit === undefined ? 1024 : outputTokenLimit,
       ...(structured === undefined ? {} : { structuredOutput: structured }),
     };

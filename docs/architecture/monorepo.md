@@ -21,13 +21,12 @@ API call.
 
 ## Packages
 
-| Package             | Responsibility                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `packages/core`     | Domain types, blocking policy, fingerprints, review states                                     |
-| `packages/config`   | Runtime configuration schema, validation and secret redaction                                  |
-| `packages/review`   | Mock agent run, evidence/decision model and publisher dry-run                                  |
-| `packages/db`       | Postgres connection contract, migrations and tenancy schema                                    |
-| `packages/evidence` | Bounded encrypted SARIF ingestion, immutable object verification and signed operator downloads |
+| Package           | Responsibility                                                |
+| ----------------- | ------------------------------------------------------------- |
+| `packages/core`   | Domain types, blocking policy, fingerprints, review states    |
+| `packages/config` | Runtime configuration schema, validation and secret redaction |
+| `packages/review` | Mock agent run, evidence/decision model and publisher dry-run |
+| `packages/db`     | Postgres connection contract, migrations and tenancy schema   |
 
 `packages/core` is deliberately pure: no database, network, filesystem or model
 provider. That keeps the rules testable and reusable by the publisher, the

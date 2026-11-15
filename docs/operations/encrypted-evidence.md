@@ -1,5 +1,7 @@
 # Encrypted SARIF evidence operator runtime
 
+> Code preparation only: the required evidence migration is not installed or numbered. This candidate is not runtime- or merge-ready. The operator profile does not establish live provisioning authority. Product identity and live authorization, audit integration, trusted execution provenance, key rotation and physical retention remain open requirements.
+
 This is a bounded replacement engineering contract for parts of #371, #315,
 #316 and #778 (`CTR-E08-F05-T01`, `CTR-REQ-018`, `CTR-REQ-025`,
 `CTR-REQ-049`). The original cited specification is unavailable. It follows

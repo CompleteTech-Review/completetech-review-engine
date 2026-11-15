@@ -184,6 +184,31 @@ describe('Anthropic response wire profile', () => {
     ).toBe('ab');
   });
 
+  it.each(
+    ['end_turn', 'stop_sequence', 'max_tokens'].flatMap((stopReason) =>
+      [1, 2].map((count) => ({ stopReason, count })),
+    ),
+  )('rejects $stopReason responses with $count empty blocks', ({ stopReason, count }) => {
+    expectInvalid(() =>
+      protocol.response(
+        message({
+          stop_reason: stopReason,
+          content: Array.from({ length: count }, () => ({ type: 'text', text: '' })),
+        }),
+        MODEL,
+      ),
+    );
+  });
+
+  it('preserves refusal classification with empty text blocks', () => {
+    expect(() =>
+      protocol.response(
+        message({ stop_reason: 'refusal', content: [{ type: 'text', text: '' }] }),
+        MODEL,
+      ),
+    ).toThrowError(expect.objectContaining({ kind: 'content_filtered' }));
+  });
+
   it('classifies provider refusal as filtered rather than a completed empty answer', () => {
     expect(() =>
       protocol.response(message({ stop_reason: 'refusal', content: [] }), MODEL),
@@ -438,6 +463,20 @@ describe('Anthropic stream lifecycle', () => {
     ).toThrowError(expect.objectContaining({ kind: 'content_filtered' }));
   });
 
+  it('keeps the structured spend-cap discriminator when represented in an SSE error', () => {
+    expect(() =>
+      event(started(), 'error', {
+        error: {
+          type: 'rate_limit_error',
+          details: { error_code: 'enforced_spend_limit_reached' },
+          message: 'synthetic-private-spend-diagnostic',
+        },
+      }),
+    ).toThrowError(
+      expect.objectContaining({ kind: 'quota_exhausted', retryable: false, statusCode: undefined }),
+    );
+  });
+
   it('classifies upfront stream refusal with no content as filtered', () => {
     expect(() =>
       event(started(), 'message_delta', {
@@ -447,6 +486,30 @@ describe('Anthropic stream lifecycle', () => {
     ).toThrowError(expect.objectContaining({ kind: 'content_filtered' }));
   });
 
+  it.each(['end_turn', 'stop_sequence', 'max_tokens'])(
+    'rejects %s completion after only empty text blocks',
+    (stopReason) => {
+      const stream = started();
+      for (const index of [0, 1]) {
+        event(stream, 'content_block_start', {
+          index,
+          content_block: { type: 'text', text: '' },
+        });
+        event(stream, 'content_block_delta', {
+          index,
+          delta: { type: 'text_delta', text: '' },
+        });
+        event(stream, 'content_block_stop', { index });
+      }
+      expectInvalid(() =>
+        event(stream, 'message_delta', {
+          delta: { stop_reason: stopReason },
+          usage: { output_tokens: 1 },
+        }),
+      );
+    },
+  );
+
   it('still rejects a successful stream stop with no content', () => {
     expectInvalid(() =>
       event(started(), 'message_delta', {
@@ -454,5 +517,39 @@ describe('Anthropic stream lifecycle', () => {
         usage: { output_tokens: 1 },
       }),
     );
+  });
+});
+
+describe('review regression: terminal delta ownership', () => {
+  it.each([null, 'end_turn', 'max_tokens', 'refusal'])(
+    'rejects any later semantic delta (%s)',
+    (stopReason) => {
+      const stream = final();
+      expectInvalid(() =>
+        event(stream, 'message_delta', {
+          delta: { stop_reason: stopReason },
+          usage: { output_tokens: 3 },
+        }),
+      );
+    },
+  );
+
+  it('preserves repeated nonterminal updates before the unique terminal delta', () => {
+    const stream = contentClosed();
+    for (const outputTokens of [2, 3])
+      event(stream, 'message_delta', {
+        delta: { stop_reason: null },
+        usage: { output_tokens: outputTokens },
+      });
+    event(stream, 'message_delta', {
+      delta: { stop_reason: 'end_turn' },
+      usage: { output_tokens: 4 },
+    });
+    expect(event(stream, 'ping')).toEqual({});
+    expect(event(stream, 'message_stop').completed?.usage).toEqual({
+      inputTokens: 8,
+      outputTokens: 4,
+    });
+    expect(() => stream.finish()).not.toThrow();
   });
 });

@@ -183,6 +183,37 @@ afterEach(async () => {
 
 describe('fixed-origin Anthropic HTTP adapter', () => {
   it.each([
+    ['monthly spend cap', { error_code: 'enforced_spend_limit_reached' }, 'quota_exhausted', false],
+    ['transient ramp limit', { error_code: 'unknown_ramp_limit' }, 'rate_limited', true],
+    ['ordinary limit without details', undefined, 'rate_limited', true],
+    ['malformed details', 'enforced_spend_limit_reached', 'rate_limited', true],
+    ['malformed code', { error_code: ['enforced_spend_limit_reached'] }, 'rate_limited', true],
+  ] as const)(
+    'classifies HTTP429 %s for invoke and stream without parsing diagnostic messages',
+    async (_name, details, kind, retryable) => {
+      const diagnostic = 'sensitive-provider-message-enforced_spend_limit_reached';
+      const server = await fixture((_request, response) => {
+        // Intentionally no retry-after: its absence must not imply exhausted quota.
+        json(response, { error: { type: 'rate_limit_error', message: diagnostic, details } }, 429);
+      });
+      const invoked = await adapter()
+        .invoke(PLAIN)
+        .catch((error: unknown) => error);
+      const streamed = await collected(adapter().stream(PLAIN));
+      for (const error of [invoked, streamed.error]) {
+        expect(error).toBeInstanceOf(ProviderError);
+        expect(error).toMatchObject({ kind, retryable, statusCode: 429 });
+        expect(String(error)).not.toContain(diagnostic);
+        expect(JSON.stringify(error)).not.toContain(diagnostic);
+        expect(JSON.stringify(error)).not.toContain('enforced_spend_limit_reached');
+        expect((error as ProviderError).cause).toBeUndefined();
+      }
+      expect(streamed.events).toEqual([]);
+      expect(server.requests).toHaveLength(2);
+    },
+  );
+
+  it.each([
     'claude-opus-5',
     'claude-sonnet-5',
     'claude-opus-4-6-latest',
@@ -242,6 +273,46 @@ describe('fixed-origin Anthropic HTTP adapter', () => {
     } as unknown as ProviderRequest;
     await expect(adapter().invoke(request)).rejects.toMatchObject({ kind: 'invalid_request' });
     expect(server.fetch).not.toHaveBeenCalled();
+  });
+
+  it.each(
+    (['request', 'message'] as const).flatMap((location) =>
+      (['nonenumerable', 'symbol', 'inherited'] as const).map((kind) => ({ location, kind })),
+    ),
+  )('rejects $location $kind tool context before admission', async ({ location, kind }) => {
+    const server = await fixture();
+    const authorize = vi.fn(async () => {});
+    const request = { ...PLAIN, messages: [{ role: 'user' as const, content: 'owned input' }] };
+    const target = location === 'request' ? request : request.messages[0]!;
+    if (kind === 'inherited') {
+      Object.setPrototypeOf(target, { tools: [{ name: 'unrepresented_tool' }] });
+    } else {
+      Object.defineProperty(target, kind === 'symbol' ? Symbol('tools') : 'tools', {
+        value: [{ name: 'unrepresented_tool' }],
+        enumerable: false,
+      });
+    }
+    const provider = adapter({ authorize });
+    await expect(provider.invoke(request)).rejects.toMatchObject({ kind: 'invalid_request' });
+    const streamed = await collected(provider.stream(request));
+    expect(streamed.events).toEqual([]);
+    expect(streamed.error).toMatchObject({ kind: 'invalid_request' });
+    expect(authorize).not.toHaveBeenCalled();
+    expect(server.fetch).not.toHaveBeenCalled();
+  });
+
+  it('accepts plain records with null prototypes', async () => {
+    const server = await fixture();
+    const input = Object.assign(Object.create(null) as Record<string, unknown>, {
+      role: 'user',
+      content: 'owned input',
+    });
+    const request = Object.assign(Object.create(null) as ProviderRequest, {
+      ...PLAIN,
+      messages: [input],
+    });
+    expect((await adapter().invoke(request)).text).toBe('accepted');
+    expect(server.requests).toHaveLength(1);
   });
 
   it('uses commercial-key headers, the pinned API version, and immutable request input', async () => {
@@ -322,6 +393,20 @@ describe('fixed-origin Anthropic HTTP adapter', () => {
     expect(server.requests[0]?.body['system']).toEqual([
       { type: 'text', text: 'Shared prefix', cache_control: { type: 'ephemeral' } },
     ]);
+  });
+
+  it.each([1, 2])('rejects invocation with %s empty text blocks over HTTP', async (count) => {
+    const server = await fixture((_request, response) =>
+      json(
+        response,
+        message('', { content: Array.from({ length: count }, () => ({ type: 'text', text: '' })) }),
+      ),
+    );
+    await expect(adapter().invoke(PLAIN)).rejects.toMatchObject({
+      kind: 'output_invalid',
+      retryable: false,
+    });
+    expect(server.requests).toHaveLength(1);
   });
 
   it('preserves a valid length finish without treating truncated JSON as valid', async () => {
@@ -681,6 +766,39 @@ describe('native SSE lifecycle', () => {
     expect(result.error).toMatchObject({ kind: 'content_filtered', retryable: false });
     expect(server.requests).toHaveLength(1);
   });
+
+  it.each([false, true])(
+    'rejects an empty text block over HTTP without completion (empty delta: %s)',
+    async (includeDelta) => {
+      const server = await fixture((_request, response) => {
+        response.writeHead(200, { 'content-type': 'text/event-stream' });
+        response.end(
+          sse('message_start', {
+            message: message('', {
+              content: [],
+              stop_reason: null,
+              usage: { input_tokens: 2, output_tokens: 0 },
+            }),
+          }) +
+            sse('content_block_start', {
+              index: 0,
+              content_block: { type: 'text', text: '' },
+            }) +
+            (includeDelta
+              ? sse('content_block_delta', {
+                  index: 0,
+                  delta: { type: 'text_delta', text: '' },
+                })
+              : '') +
+            streamSuffix(),
+        );
+      });
+      const result = await collected(adapter().stream(PLAIN));
+      expect(result.events).toEqual([]);
+      expect(result.error).toMatchObject({ kind: 'output_invalid', retryable: false });
+      expect(server.requests).toHaveLength(1);
+    },
+  );
 
   it('emits completed only after the explicit message_stop and valid usage', async () => {
     const gate = deferred<void>();
@@ -1131,5 +1249,301 @@ describe('recordable provider capability probe', () => {
       stream: (request, options) => source.stream(request, options),
     };
     await expect(probeProviderCapabilities(broken, MODEL)).rejects.toBeInstanceOf(ProviderError);
+  });
+});
+
+describe('review regression: owned request snapshots and terminal streams', () => {
+  it.each(['invoke', 'stream'] as const)(
+    'snapshots the messages getter once for %s',
+    async (mode) => {
+      const server = await fixture((request, response) => {
+        if (request.body['stream'] === true) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' });
+          response.end(streamPrefix() + streamSuffix());
+        } else json(response, message());
+      });
+      let reads = 0;
+      const request = { ...PLAIN };
+      Object.defineProperty(request, 'messages', {
+        get() {
+          reads += 1;
+          return reads < 4
+            ? [{ role: 'user', content: 'validated input' }]
+            : [{ role: 'user', content: 'uninspected input', tool_calls: [{ id: 'hidden' }] }];
+        },
+      });
+      if (mode === 'invoke') expect((await adapter().invoke(request)).text).toBe('accepted');
+      else expect((await collected(adapter().stream(request))).error).toBeUndefined();
+      expect(reads).toBe(1);
+      expect(server.requests).toHaveLength(1);
+      expect(server.requests[0]?.body['messages']).toEqual([
+        { role: 'user', content: 'validated input' },
+      ]);
+    },
+  );
+
+  it.each(['invoke', 'stream'] as const)(
+    'does not validate a later clean array for %s',
+    async (mode) => {
+      const server = await fixture();
+      const authorize = vi.fn(async () => {});
+      let reads = 0;
+      const request = { ...PLAIN };
+      Object.defineProperty(request, 'messages', {
+        get() {
+          reads += 1;
+          return reads === 1
+            ? [{ role: 'user', content: 'unsafe input', tool_calls: [{ id: 'hidden' }] }]
+            : [{ role: 'user', content: 'later clean input' }];
+        },
+      });
+      const provider = adapter({ authorize });
+      if (mode === 'invoke')
+        await expect(provider.invoke(request)).rejects.toMatchObject({ kind: 'invalid_request' });
+      else
+        expect((await collected(provider.stream(request))).error).toMatchObject({
+          kind: 'invalid_request',
+        });
+      expect(reads).toBe(1);
+      expect(authorize).not.toHaveBeenCalled();
+      expect(server.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['invoke', 'stream'] as const)(
+    'reads each array element once before sending %s',
+    async (mode) => {
+      const server = await fixture((request, response) => {
+        if (request.body['stream'] === true) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' });
+          response.end(streamPrefix() + streamSuffix());
+        } else json(response, message());
+      });
+      let reads = 0;
+      const messages = [{ role: 'user' as const, content: 'validated input' }];
+      Object.defineProperty(messages, '0', {
+        get() {
+          reads += 1;
+          return reads === 1
+            ? { role: 'user', content: 'validated input' }
+            : { role: 'user', content: 'uninspected input', tool_calls: [{ id: 'hidden' }] };
+        },
+      });
+      const request = { ...PLAIN, messages };
+      if (mode === 'invoke') await adapter().invoke(request);
+      else expect((await collected(adapter().stream(request))).error).toBeUndefined();
+      expect(reads).toBe(1);
+      expect(server.requests[0]?.body['messages']).toEqual([
+        { role: 'user', content: 'validated input' },
+      ]);
+    },
+  );
+
+  describe.each(['invoke', 'stream'] as const)('bounded indexed messages for %s', (mode) => {
+    async function send(messages: ProviderRequest['messages']) {
+      const provider = adapter();
+      const request = { ...PLAIN, messages };
+      if (mode === 'invoke') await provider.invoke(request);
+      else {
+        const result = await collected(provider.stream(request));
+        if (result.error) throw result.error;
+      }
+    }
+
+    it('ignores a finite iterator yielding 129 replacement messages', async () => {
+      const server = await fixture((request, response) => {
+        if (request.body['stream'] === true) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' });
+          response.end(streamPrefix() + streamSuffix());
+        } else json(response, message());
+      });
+      const messages = [{ role: 'user' as const, content: 'indexed input' }];
+      const iterator = vi.fn(function* () {
+        for (let index = 0; index < 129; index += 1)
+          yield { role: 'user' as const, content: 'iterator replacement' };
+      });
+      Object.defineProperty(messages, Symbol.iterator, { value: iterator });
+      await send(messages);
+      expect(iterator).not.toHaveBeenCalled();
+      expect(server.requests).toHaveLength(1);
+      expect(server.requests[0]?.body['messages']).toEqual([
+        { role: 'user', content: 'indexed input' },
+      ]);
+    });
+
+    it.each(['throwing-getter', 'nonterminating'] as const)(
+      'never reads or runs a %s iterator',
+      async (kind) => {
+        const server = await fixture((request, response) => {
+          if (request.body['stream'] === true) {
+            response.writeHead(200, { 'content-type': 'text/event-stream' });
+            response.end(streamPrefix() + streamSuffix());
+          } else json(response, message());
+        });
+        const messages = [{ role: 'user' as const, content: 'indexed input' }];
+        // The iterator never returns done:true. A sentinel throws on a second
+        // next() so a regression fails promptly instead of hanging the runner.
+        const next = vi.fn(() => {
+          if (next.mock.calls.length > 1) throw new Error('unbounded iterator consumed');
+          return { done: false, value: messages[0] };
+        });
+        const iterator = vi.fn(() => ({ next }));
+        const iteratorGetter = vi.fn(() => {
+          if (kind === 'throwing-getter') throw new Error('iterator must not be read');
+          return iterator;
+        });
+        Object.defineProperty(messages, Symbol.iterator, { get: iteratorGetter });
+        await send(messages);
+        expect(iteratorGetter).not.toHaveBeenCalled();
+        expect(iterator).not.toHaveBeenCalled();
+        expect(next).not.toHaveBeenCalled();
+        expect(server.requests[0]?.body['messages']).toEqual([
+          { role: 'user', content: 'indexed input' },
+        ]);
+      },
+    );
+
+    it('rejects unsafe indexed context even when its iterator yields clean messages', async () => {
+      const server = await fixture();
+      const messages = [
+        { role: 'user' as const, content: 'unsafe input', tool_calls: [{ id: 'hidden' }] },
+      ];
+      const iterator = vi.fn(function* () {
+        yield { role: 'user' as const, content: 'clean replacement' };
+      });
+      Object.defineProperty(messages, Symbol.iterator, { value: iterator });
+      await expect(send(messages)).rejects.toMatchObject({ kind: 'invalid_request' });
+      expect(iterator).not.toHaveBeenCalled();
+      expect(server.fetch).not.toHaveBeenCalled();
+    });
+
+    it.each([0, -1, 1.5, 129, Number.MAX_SAFE_INTEGER + 1, Infinity, NaN])(
+      'rejects captured length %s before reading entries or admission',
+      async (length) => {
+        const server = await fixture();
+        const authorize = vi.fn(async () => {});
+        const indexedRead = vi.fn();
+        const messages = new Proxy([{ role: 'user' as const, content: 'input' }], {
+          get(target, key, receiver) {
+            if (key === 'length') return length;
+            if (key === '0') indexedRead();
+            return Reflect.get(target, key, receiver) as unknown;
+          },
+        });
+        const provider = adapter({ authorize });
+        const request = { ...PLAIN, messages };
+        if (mode === 'invoke')
+          await expect(provider.invoke(request)).rejects.toMatchObject({ kind: 'invalid_request' });
+        else
+          expect((await collected(provider.stream(request))).error).toMatchObject({
+            kind: 'invalid_request',
+          });
+        expect(indexedRead).not.toHaveBeenCalled();
+        expect(authorize).not.toHaveBeenCalled();
+        expect(server.fetch).not.toHaveBeenCalled();
+      },
+    );
+
+    it('captures length once and reads exactly the bounded indices and fields once', async () => {
+      const server = await fixture((request, response) => {
+        if (request.body['stream'] === true) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' });
+          response.end(streamPrefix() + streamSuffix());
+        } else json(response, message());
+      });
+      const role = vi.fn(() => 'user' as const);
+      const content = vi.fn(() => 'indexed input');
+      const entry = {
+        get role() {
+          return role();
+        },
+        get content() {
+          return content();
+        },
+      };
+      const indices: string[] = [];
+      let lengthReads = 0;
+      const messages = new Proxy([entry], {
+        get(target, key, receiver) {
+          if (key === 'length') {
+            lengthReads += 1;
+            return lengthReads === 1 ? 1 : 129;
+          }
+          if (typeof key === 'string' && /^\d+$/u.test(key)) indices.push(key);
+          return Reflect.get(target, key, receiver) as unknown;
+        },
+      });
+      await send(messages);
+      expect(lengthReads).toBe(1);
+      expect(indices).toEqual(['0']);
+      expect(role).toHaveBeenCalledTimes(1);
+      expect(content).toHaveBeenCalledTimes(1);
+      expect(server.requests[0]?.body['messages']).toEqual([
+        { role: 'user', content: 'indexed input' },
+      ]);
+    });
+
+    it('accepts the 128-message boundary', async () => {
+      const server = await fixture((request, response) => {
+        if (request.body['stream'] === true) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' });
+          response.end(streamPrefix() + streamSuffix());
+        } else json(response, message());
+      });
+      await send(Array.from({ length: 128 }, () => ({ role: 'user', content: 'input' })));
+      expect(server.requests[0]?.body['messages']).toHaveLength(128);
+    });
+  });
+
+  it.each([null, 'end_turn', 'max_tokens'])(
+    'rejects HTTP stream delta after terminal reason (%s)',
+    async (stopReason) => {
+      await fixture((_request, response) => {
+        response.writeHead(200, { 'content-type': 'text/event-stream' });
+        response.end(
+          streamPrefix() +
+            streamSuffix().replace(sse('message_stop', {}), '') +
+            sse('message_delta', {
+              delta: { stop_reason: stopReason },
+              usage: { output_tokens: 4 },
+            }) +
+            sse('message_stop', {}),
+        );
+      });
+      const result = await collected(adapter().stream(PLAIN));
+      expect(result.error).toMatchObject({ kind: 'output_invalid', retryable: false });
+      expect(result.events.some((value) => value.type === 'completed')).toBe(false);
+    },
+  );
+});
+
+describe('probe transport evidence limits', () => {
+  it('can observe passing negative errors after a defective adapter has attempted transport', async () => {
+    let attempted = 0;
+    const source = new MockProviderAdapter({
+      respond: (request) => ({
+        outcome: 'success',
+        text: request.structuredOutput === undefined ? 'ok' : '{"verdict":"ok"}',
+        usage: { inputTokens: 2, outputTokens: 3 },
+      }),
+    });
+    const defective: ProviderAdapter = {
+      provider: source.provider,
+      capabilities: source.capabilities,
+      async invoke<T>(request: ProviderRequest<T>, options?: ProviderCallOptions) {
+        // An adapter may perform I/O before returning even the expected error.
+        attempted += 1;
+        return source.invoke(request, options);
+      },
+      stream(request, options) {
+        attempted += 1;
+        return source.stream(request, options);
+      },
+    };
+    const report = await probeProviderCapabilities(defective, MODEL);
+    expect(attempted).toBe(4);
+    expect(report.evidence).toBe('adapter-invocation');
+    expect(report.checks).toContain('invalid_request_rejection');
+    expect(report.checks).toContain('pre_cancel_rejection');
   });
 });

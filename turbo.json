@@ -19,14 +19,6 @@
       "dependsOn": ["^build"],
       "env": ["DB_TESTS_REQUIRED", "CTR_FIXTURE_TESTS", "CTR_TEST_PG_BINDIR"]
     },
-    "@ctr/model-registry#test": {
-      "dependsOn": ["^build"],
-      "env": ["CTR_REGISTRY_DATABASE_TESTS", "CTR_TEST_PG_BINDIR"]
-    },
-    "@ctr/publisher#test": {
-      "dependsOn": ["^build"],
-      "env": ["CTR_PUBLISHER_INTEGRATION", "CTR_TEST_PG_BINDIR"]
-    },
     "lint": {
       "dependsOn": ["^build"]
     },
@@ -35,11 +27,7 @@
     },
     "@ctr/evidence#test": {
       "dependsOn": ["^build"],
-      "env": [
-        "EVIDENCE_SERVICE_TESTS_REQUIRED",
-        "EVIDENCE_LOCALSTACK_ENDPOINT",
-        "CTR_TEST_PG_BINDIR"
-      ]
+      "env": ["EVIDENCE_SERVICE_TESTS_REQUIRED", "EVIDENCE_LOCALSTACK_ENDPOINT", "CTR_TEST_PG_BINDIR"]
     },
     "@ctr/api#test": {
       "dependsOn": ["^build"],
@@ -49,6 +37,18 @@
         "CTR_TEST_PG_BINDIR",
         "CTR_INGRESS_INTEGRATION",
         "CTR_SQS_TEST_ENDPOINT"
+      ]
+    },
+    "@ctr/worker#test": {
+      "dependsOn": ["^build"],
+      "env": [
+        "DB_TESTS_REQUIRED",
+        "CTR_FIXTURE_TESTS",
+        "CTR_TEST_PG_BINDIR",
+        "CTR_QUEUE_ROLE_PG_TESTS",
+        "CTR_QUEUE_JOIN_TESTS",
+        "CTR_QUEUE_JOIN_SQS_ENDPOINT",
+        "CTR_TEMPORAL_CLI"
       ]
     }
   }

@@ -20,8 +20,7 @@ as their audit time.
   remain mutable while GitHub reports progress; there is no generic timestamp trigger.
 - **No `updated_at`.** `review_runs` tracks lifecycle through `created_at`, `started_at`
   and `completed_at`. `suppressions` supports insert plus the one-way `revoked_at` update
-  and has no `updated_at`. `evidence_artifacts` has an immutable `created_at` and
-  one pending-to-ready transition; `expires_at` controls access, not physical erasure.
+  and has no `updated_at`.
 
 ## Append-only history
 

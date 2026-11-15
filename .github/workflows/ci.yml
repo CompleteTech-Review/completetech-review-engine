@@ -17,58 +17,10 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
-  registry-source-integration:
-    # Supplemental evidence: never replaces the required full database/catalog gate.
-    name: Registry source integration
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.33.0
-          run_install: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Ensure PostgreSQL 16 binaries for owned fixtures
-        run: |
-          if ! test -x /usr/lib/postgresql/16/bin/initdb || ! test -f /usr/share/postgresql/16/extension/btree_gist.control || ! command -v runuser >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
-          fi
-          /usr/lib/postgresql/16/bin/postgres --version
-          echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
-
-      - name: Build exact registry runtime dependencies without task cache
-        run: pnpm exec turbo run build --filter=@ctr/model-registry... --force --concurrency=2
-
-      - name: Registry store with real restricted PostgreSQL roles
-        run: pnpm --filter @ctr/db exec vitest run test/model-registry.test.ts --maxWorkers=1
-        env:
-          CTR_FIXTURE_TESTS: '1'
-
-      - name: Actual registry CLI and owned HTTP protocol
-        # Review rows and vendor responses are synthetic; all HTTP stays on owned loopback.
-        run: pnpm --filter @ctr/model-registry exec vitest run test/operator-integration.test.ts --maxWorkers=1
-        env:
-          CTR_REGISTRY_DATABASE_TESTS: '1'
-
   verify:
     name: Lint, typecheck, test, build
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       localstack:
@@ -230,12 +182,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
-      localstack:
-        image: localstack/localstack:4.2.0
-        env:
-          SERVICES: s3,kms,secretsmanager
-        ports:
-          - 4566:4566
       postgres:
         image: postgres:16-alpine
         env:
@@ -276,50 +222,20 @@ jobs:
           sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
 
-      - name: Build evidence runtime dependencies
-        run: pnpm exec turbo run build --filter=@ctr/evidence
-
-      - name: Wait for evidence LocalStack services
-        run: |
-          for attempt in {1..60}; do
-            if curl --fail --silent http://127.0.0.1:4566/_localstack/health > "$RUNNER_TEMP/evidence-localstack-health.json" && python3 -c 'import json,sys; s=json.load(open(sys.argv[1])).get("services", {}); sys.exit(0 if all(s.get(k) in ("available", "running") for k in ("s3", "kms", "secretsmanager")) else 1)' "$RUNNER_TEMP/evidence-localstack-health.json"; then
-              exit 0
-            fi
-            echo "Waiting for evidence LocalStack services ($attempt/60)"
-            sleep 1
-          done
-          exit 1
-
-      - name: Encrypted evidence service roundtrip
-        run: pnpm --filter @ctr/evidence exec vitest run test/service-roundtrip.test.ts --maxWorkers=1
-        env:
-          EVIDENCE_SERVICE_TESTS_REQUIRED: '1'
-          EVIDENCE_LOCALSTACK_ENDPOINT: http://127.0.0.1:4566
-
       - name: Provision shared database extension
         run: psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public'
 
       - name: Check migration inventory before tests
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --inventory
 
+      - name: Build database test dependencies
+        run: pnpm --filter @ctr/db^... -r build
+
       - name: Run migration tests
         run: pnpm --filter @ctr/db test
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
-
-      - name: Build durable check publisher and worker dependencies
-        run: pnpm exec turbo run build --filter=@ctr/publisher... --filter=@ctr/worker...
-
-      - name: Persisted worker to GitHub check protocol integration
-        run: pnpm --filter @ctr/publisher test
-        env:
-          CTR_PUBLISHER_INTEGRATION: '1'
-
-      - name: Exercise persisted mock worker execution with real tenant roles
-        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts
-        env:
-          CTR_FIXTURE_TESTS: '1'
 
       - name: Build authorization integration dependencies
         run: pnpm --filter @ctr/api... -r build
@@ -329,16 +245,29 @@ jobs:
         env:
           CTR_FIXTURE_TESTS: '1'
 
+      - name: GitHub identity, sessions and audited HTTP contract
+        run: pnpm --filter @ctr/api exec vitest run test/identity-integration.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
+      - name: Build persisted mock execution dependencies
+        run: pnpm exec turbo run build --filter=@ctr/worker...
+
+      - name: Exercise persisted mock worker execution with real tenant roles
+        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
+      - name: Build installation control integration dependencies
+        run: pnpm --filter @ctr/installations... -r build
+
+      - name: Installation operator HTTP and owned database contract
+        run: pnpm --filter @ctr/installations test:integration --maxWorkers=1
+        env:
+          CTR_INSTALLATION_INTEGRATION: '1'
+
       - name: Check committed migration catalog
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
-
-      - name: Build model registry operator dependencies
-        run: pnpm --filter @ctr/model-registry... build
-
-      - name: Exercise the registry operator with an owned tenant database role
-        run: pnpm --filter @ctr/model-registry exec vitest run test/operator-integration.test.ts
-        env:
-          CTR_REGISTRY_DATABASE_TESTS: '1'
 
       - name: Idempotency audit
         run: pnpm idempotency:audit

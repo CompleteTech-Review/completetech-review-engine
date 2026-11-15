@@ -50,8 +50,19 @@ ALTER TABLE webhook_deliveries DROP CONSTRAINT webhook_deliveries_tenant_id_deli
 ALTER TABLE webhook_deliveries ADD CONSTRAINT webhook_deliveries_app_delivery_key UNIQUE (app_slug, delivery_id);
 -- GUID spelling is case-insensitive, including legacy rows whose bytes are absent.
 -- Refuse a preexisting ambiguous case collision rather than inventing provenance.
-CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON webhook_deliveries(app_slug, pg_catalog.lower(delivery_id))
-  WHERE delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+-- Materialize normalization so the restricted FORCE-RLS role can use direct
+-- equality as an index condition. A non-leakproof lower(text) expression cannot
+-- be pushed ahead of the tenant security barrier. Preserve legacy non-GUID text
+-- verbatim, with NULL normalized identity rather than manufacturing a GUID.
+ALTER TABLE webhook_deliveries ADD COLUMN delivery_guid uuid GENERATED ALWAYS AS
+  (CASE WHEN delivery_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN delivery_id::uuid ELSE NULL END) STORED;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM webhook_deliveries WHERE delivery_guid IS NOT NULL
+    GROUP BY app_slug, delivery_guid HAVING count(*) > 1) THEN
+    RAISE EXCEPTION 'cannot migrate webhook deliveries: case-insensitive GUID collision within app';
+  END IF;
+END $$;
+CREATE UNIQUE INDEX webhook_deliveries_app_guid_key ON webhook_deliveries(app_slug, delivery_guid);
 ALTER TABLE webhook_deliveries ADD CONSTRAINT webhook_deliveries_tenant_app_delivery_key UNIQUE (tenant_id, app_slug, delivery_id);
 ALTER TABLE delivery_reconciliations ADD CONSTRAINT delivery_reconciliations_app_delivery_fk FOREIGN KEY (tenant_id, app_slug, delivery_id) REFERENCES webhook_deliveries (tenant_id, app_slug, delivery_id) ON DELETE CASCADE;
 ALTER TABLE webhook_deliveries ADD COLUMN installation_id uuid;
@@ -146,8 +157,8 @@ DECLARE changed boolean;
 BEGIN
   IF TG_OP = 'DELETE' THEN changed := OLD.app_namespace IS NOT NULL;
   ELSIF TG_OP = 'INSERT' THEN changed := NEW.app_namespace IS NOT NULL;
-  ELSE changed := ROW(NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.id, NEW.suspended_at)
-    IS DISTINCT FROM ROW(OLD.app_namespace, OLD.github_app_id, OLD.github_installation_id, OLD.tenant_id, OLD.id, OLD.suspended_at); END IF;
+  ELSE changed := ROW(NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.organization_id, NEW.id, NEW.suspended_at)
+    IS DISTINCT FROM ROW(OLD.app_namespace, OLD.github_app_id, OLD.github_installation_id, OLD.tenant_id, OLD.organization_id, OLD.id, OLD.suspended_at); END IF;
   IF changed AND NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID
     WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)
@@ -158,16 +169,81 @@ CREATE TRIGGER webhook_installation_identity_guard BEFORE INSERT OR UPDATE OR DE
 CREATE TRIGGER webhook_installation_route_sync AFTER INSERT OR UPDATE OR DELETE ON installations FOR EACH ROW EXECUTE FUNCTION webhook_installation_route_sync();
 CREATE TRIGGER webhook_dispatch_route_sync AFTER INSERT OR UPDATE OR DELETE ON webhook_outbox FOR EACH ROW EXECUTE FUNCTION webhook_dispatch_route_sync();
 
--- Preserve historical immutable keys; only new reconciliation keys gain app identity.
+-- NULL creation status denotes a predecessor row, whose original status and
+-- key provenance were never recorded. New rows retain their insertion identity.
+ALTER TABLE delivery_reconciliations ADD COLUMN reconciliation_creation_status text;
+ALTER TABLE delivery_reconciliations ADD COLUMN reconciliation_keyless boolean;
+CREATE UNIQUE INDEX delivery_reconciliations_keyless_identity_idx
+  ON delivery_reconciliations (tenant_id, app_slug, delivery_id, reconciliation_creation_status)
+  WHERE reconciliation_keyless;
+
 CREATE FUNCTION assign_app_reconciliation_key() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  existing record;
+  old_key text;
+  keyless boolean := NEW.idempotency_key IS NULL;
+  selected_old boolean := false;
+  candidate_base text;
+  attempt integer;
 BEGIN
-  IF NEW.idempotency_key IS NULL THEN NEW.idempotency_key :=
-    'db:reconciliation:v2:' || NEW.tenant_id::text || ':' || NEW.app_slug || ':' || NEW.delivery_id || ':' || NEW.status;
+  NEW.reconciliation_creation_status := NEW.status;
+  NEW.reconciliation_keyless := keyless;
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status)::text, 0));
+  IF keyless THEN
+    -- A recorded choice always wins over an explicit old-format key inserted later.
+    EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND reconciliation_creation_status=$4 AND reconciliation_keyless', TG_TABLE_SCHEMA)
+      INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.status;
+    IF NEW.idempotency_key IS NULL THEN
+      old_key := 'db:reconciliation:' || NEW.tenant_id::text || ':' || NEW.delivery_id || ':' || NEW.status;
+      -- This is the predecessor's exact-key convention, not a provenance claim.
+      EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND app_slug=$2 AND delivery_id=$3 AND idempotency_key=$4 AND (reconciliation_creation_status IS NULL OR reconciliation_creation_status=$5)', TG_TABLE_SCHEMA)
+        INTO NEW.idempotency_key USING NEW.tenant_id, NEW.app_slug, NEW.delivery_id, old_key, NEW.status;
+      selected_old := NEW.idempotency_key IS NOT NULL;
+    END IF;
+    IF NEW.idempotency_key IS NULL THEN
+      candidate_base := 'db:reconciliation:v3:' ||
+        pg_catalog.jsonb_build_array(NEW.tenant_id::text, NEW.app_slug, NEW.delivery_id, NEW.status)::text;
+      -- Explicit keys occupy the same unrestricted namespace. Lock each candidate
+      -- before inspecting it so an explicit insert cannot race allocation.
+      FOR attempt IN 0..15 LOOP
+        NEW.idempotency_key := candidate_base || CASE WHEN attempt = 0 THEN '' ELSE ':' || attempt::text END;
+        PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+          pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));
+        EXECUTE pg_catalog.format('SELECT idempotency_key FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)
+          INTO old_key USING NEW.tenant_id, NEW.idempotency_key;
+        EXIT WHEN old_key IS NULL;
+        NEW.idempotency_key := NULL;
+      END LOOP;
+      IF NEW.idempotency_key IS NULL THEN
+        RAISE EXCEPTION 'reconciliation key allocation exhausted after 16 candidates' USING ERRCODE='23505';
+      END IF;
+    END IF;
+  END IF;
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    pg_catalog.jsonb_build_array(TG_TABLE_SCHEMA, NEW.tenant_id, NEW.idempotency_key)::text, 1));
+  EXECUTE pg_catalog.format('SELECT app_slug, delivery_id, reconciliation_creation_status, reconciliation_keyless FROM %I.delivery_reconciliations WHERE tenant_id=$1 AND idempotency_key=$2', TG_TABLE_SCHEMA)
+    INTO existing USING NEW.tenant_id, NEW.idempotency_key;
+  IF existing.app_slug IS NOT NULL AND (ROW(existing.app_slug, existing.delivery_id)
+      IS DISTINCT FROM ROW(NEW.app_slug, NEW.delivery_id)
+      OR (existing.reconciliation_creation_status IS NOT NULL AND existing.reconciliation_creation_status IS DISTINCT FROM NEW.status)
+      OR (keyless AND NOT selected_old AND existing.reconciliation_keyless IS DISTINCT FROM true)
+      OR (NOT keyless AND existing.reconciliation_keyless IS TRUE)) THEN
+    RAISE EXCEPTION 'reconciliation idempotency key belongs to another identity' USING ERRCODE='23505';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE FUNCTION preserve_reconciliation_identity() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF ROW(NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.reconciliation_creation_status, NEW.reconciliation_keyless)
+     IS DISTINCT FROM ROW(OLD.tenant_id, OLD.app_slug, OLD.delivery_id, OLD.reconciliation_creation_status, OLD.reconciliation_keyless) THEN
+    RAISE EXCEPTION 'reconciliation identity is immutable';
   END IF;
   RETURN NEW;
 END $$;
 DROP TRIGGER delivery_reconciliations_assign_key ON delivery_reconciliations;
 CREATE TRIGGER delivery_reconciliations_assign_key BEFORE INSERT ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION assign_app_reconciliation_key();
+CREATE TRIGGER delivery_reconciliations_identity_immutable BEFORE UPDATE ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION preserve_reconciliation_identity();
 
 CREATE FUNCTION preserve_webhook_acceptance() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN

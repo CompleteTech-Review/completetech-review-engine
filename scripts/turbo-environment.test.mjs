@@ -14,20 +14,23 @@ const flags = {
   CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
 };
 
-const evidenceFlags = {
-  EVIDENCE_SERVICE_TESTS_REQUIRED: '1',
-  EVIDENCE_LOCALSTACK_ENDPOINT: 'http://127.0.0.1:4566',
-  CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
-};
 const apiFlags = {
   ...flags,
   CTR_INGRESS_INTEGRATION: '1',
   CTR_SQS_TEST_ENDPOINT: 'http://127.0.0.1:4566',
 };
 
+const workerFlags = {
+  ...flags,
+  CTR_QUEUE_ROLE_PG_TESTS: '1',
+  CTR_QUEUE_JOIN_TESTS: '1',
+  CTR_QUEUE_JOIN_SQS_ENDPOINT: 'http://127.0.0.1:4566',
+  CTR_TEMPORAL_CLI: '/configured/temporal',
+};
+
 function runTurbo(cwd, extraEnv, args = [], packageName = '@ctr/db') {
   const env = { ...process.env };
-  for (const name of ['DATABASE_URL', ...Object.keys(apiFlags), ...Object.keys(evidenceFlags)])
+  for (const name of ['DATABASE_URL', ...Object.keys(apiFlags), ...Object.keys(workerFlags)])
     delete env[name];
   return spawnSync(
     process.execPath,
@@ -136,6 +139,12 @@ for (const { label, packageName, relativeDirectory, inputs } of [
     relativeDirectory: 'apps/api',
     inputs: apiFlags,
   },
+  {
+    label: 'worker queue integration',
+    packageName: '@ctr/worker',
+    relativeDirectory: 'apps/worker',
+    inputs: workerFlags,
+  },
 ]) {
   test(`${label} test inputs reach strict Turbo children and change their cache keys`, () => {
     const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-env-'));
@@ -235,85 +244,5 @@ test('required database tests invoked through Turbo fail instead of silently ski
   assert.ok(
     /DB_TESTS_REQUIRED is set but DATABASE_URL is missing/.test(required.stdout + required.stderr),
     childMessage('required run must report the missing database URL guard', required),
-  );
-});
-
-test('evidence service inputs reach strict Turbo children and change their cache keys', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'ctr-evidence-env-'));
-  try {
-    const workspace = join(directory, 'workspace');
-    const evidence = join(workspace, 'packages/evidence');
-    mkdirSync(evidence, { recursive: true });
-    const packageManager = JSON.parse(
-      readFileSync(join(root, 'package.json'), 'utf8'),
-    ).packageManager;
-    writeFileSync(
-      join(workspace, 'package.json'),
-      JSON.stringify({ name: 'evidence-env-regression', private: true, packageManager }),
-    );
-    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
-    copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
-    copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
-    writeFileSync(
-      join(evidence, 'package.json'),
-      JSON.stringify({ name: '@ctr/evidence', scripts: { test: 'node probe.mjs' } }),
-    );
-    const resultPath = join(directory, 'result.json');
-    writeFileSync(
-      join(evidence, 'probe.mjs'),
-      `
-      import { writeFileSync } from 'node:fs';
-      const expected = ${JSON.stringify(evidenceFlags)};
-      writeFileSync(${JSON.stringify(resultPath)}, JSON.stringify({
-        declaredInputsPresent: Object.entries(expected).every(([key, value]) => process.env[key] === value),
-        undeclaredInputAbsent: process.env.CTR_UNDECLARED_SENTINEL === undefined,
-      }));
-    `,
-    );
-    const child = runTurbo(
-      workspace,
-      { ...evidenceFlags, CTR_UNDECLARED_SENTINEL: 'must-be-filtered' },
-      ['--force'],
-      '@ctr/evidence',
-    );
-    assert.equal(child.status, 0, childMessage('actual evidence Turbo child must complete', child));
-    assert.deepEqual(JSON.parse(readFileSync(resultPath, 'utf8')), {
-      declaredInputsPresent: true,
-      undeclaredInputAbsent: true,
-    });
-    const taskHash = (env) => {
-      const result = runTurbo(workspace, env, ['--dry=json'], '@ctr/evidence');
-      assert.equal(result.status, 0, childMessage('evidence Turbo dry-run must complete', result));
-      const task = JSON.parse(result.stdout).tasks.find(
-        (entry) => entry.taskId === '@ctr/evidence#test',
-      );
-      assert.ok(task?.hash, 'evidence test task needs a cache key');
-      return task.hash;
-    };
-    const baseline = taskHash(evidenceFlags);
-    for (const name of Object.keys(evidenceFlags))
-      assert.notEqual(
-        taskHash({ ...evidenceFlags, [name]: `${evidenceFlags[name]}-changed` }),
-        baseline,
-        `${name} must participate in the evidence test cache key`,
-      );
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test('required evidence service tests fail instead of silently skipping when endpoint is missing', () => {
-  const result = runTurbo(
-    root,
-    { EVIDENCE_SERVICE_TESTS_REQUIRED: '1' },
-    ['--force', '--', 'test/service-roundtrip.test.ts', '--maxWorkers=1'],
-    '@ctr/evidence',
-  );
-  assert.notEqual(result.status, null, childMessage('required evidence run must finish', result));
-  assert.notEqual(result.status, 0, childMessage('missing evidence endpoint must fail', result));
-  assert.match(
-    result.stdout + result.stderr,
-    /EVIDENCE_SERVICE_TESTS_REQUIRED is set but EVIDENCE_LOCALSTACK_ENDPOINT is missing/,
-    childMessage('required evidence run must identify the missing endpoint', result),
   );
 });

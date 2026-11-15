@@ -40,6 +40,27 @@ const server = createServer((request, response) => {
     assert.equal(request.headers['x-api-key'], key);
     assert.equal(request.headers['anthropic-version'], '2026-10-21');
     assert.equal(input.model, model);
+    if (
+      input.messages[0].content === 'synthetic-spend-cap' ||
+      input.messages[0].content === 'synthetic-transient-rate-limit'
+    ) {
+      response.writeHead(429, { 'content-type': 'application/json' });
+      response.end(
+        JSON.stringify({
+          error: {
+            type: 'rate_limit_error',
+            message: 'synthetic-private-provider-diagnostic',
+            details: {
+              error_code:
+                input.messages[0].content === 'synthetic-spend-cap'
+                  ? 'enforced_spend_limit_reached'
+                  : 'unknown_transient_ramp',
+            },
+          },
+        }),
+      );
+      return;
+    }
     if (!input.stream) {
       assert.equal(input.output_config.format.type, 'json_schema');
       response.writeHead(200, { 'content-type': 'application/json' });
@@ -112,6 +133,23 @@ try {
   assert.equal(emitted, 0);
   assert.equal(requests, 3);
   assert.equal(admissions, 3);
+  for (const [prompt, kind, retryable] of [
+    ['synthetic-spend-cap', 'quota_exhausted', false],
+    ['synthetic-transient-rate-limit', 'rate_limited', true],
+  ]) {
+    const request = { model, messages: [{ role: 'user', content: prompt }], maxOutputTokens: 32 };
+    await assert.rejects(adapter.invoke(request), { kind, retryable, statusCode: 429 });
+    let streamed = 0;
+    await assert.rejects(
+      async () => {
+        for await (const _event of adapter.stream(request)) streamed += 1;
+      },
+      { kind, retryable, statusCode: 429 },
+    );
+    assert.equal(streamed, 0);
+  }
+  assert.equal(requests, 7);
+  assert.equal(admissions, 7);
   assert.deepEqual(failures, []);
   process.stdout.write(
     `${JSON.stringify({ productionImport: true, ownedHttpRequests: requests, liveVendor: false })}\n`,

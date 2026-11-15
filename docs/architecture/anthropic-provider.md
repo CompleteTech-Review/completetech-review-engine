@@ -1,7 +1,7 @@
 # Anthropic provider source profile
 
 Refs #320/#321; `CTR-REQ-046`, `CTR-REQ-049`, `CTR-REQ-031`.
-[ADR-0011](../adr/0011-provider-source-activation-boundary.md) authorizes source and
+[ADR-0012](../adr/0012-provider-source-activation-boundary.md) authorizes source and
 owned protocol testing while launch and terms approval remain open. This profile
 implements the [provider port](provider-adapter.md), not a live-provider acceptance
 claim.
@@ -42,8 +42,13 @@ class or supplying a synthetic test callback is not production activation.
 | Scope of deadline | Admission, headers, body reads and consumer stream time                        |
 | Destination       | Fixed HTTPS origin/path; redirect is an error                                  |
 
-Unknown request/message fields, including unrepresented tool requests, are rejected
-rather than silently stripped. Unreadable or oversized error diagnostics are
+Request and message DTOs must be plain records (Object or null prototype). Unknown
+own fields, including symbol and nonenumerable properties and unrepresented tool
+requests, are rejected rather than silently stripped; custom prototypes are rejected
+so inherited context cannot be discarded. Message arrays use one captured length,
+a safe integer from 1 through 128, and one read per numeric index and supported
+message field. Custom array iterators are never read or called; indexed entries are
+the entries validated and sent. Unreadable or oversized error diagnostics are
 discarded while preserving the known HTTP status taxonomy; a caller cancellation
 or deadline still takes precedence.
 
@@ -51,7 +56,14 @@ HTTP and SSE share one native error translator. `timeout_error` is a retryable
 `timeout` even in an HTTP500 response; `billing_error` maps to nonretryable
 `quota_exhausted`, and `conflict_error` uses the existing `invalid_request` policy.
 HTTP errors retain their actual status. SSE errors do not invent a status from an
-error name. Invalid SSE UTF-8, including an incomplete final sequence, is sanitized
+error name. The exact machine discriminator
+`error.details.error_code = enforced_spend_limit_reached` on a native rate-limit
+error is nonretryable `quota_exhausted` (HTTP 429 retains its status). Other 429
+responses remain retryable `rate_limited`; missing `retry-after`, unknown or
+malformed details and human-facing diagnostic text do not imply spend exhaustion.
+The same discriminator is recognized if represented in an SSE error; local tests
+do not claim that the vendor sends spend-cap errors through SSE.
+Invalid SSE UTF-8, including an incomplete final sequence, is sanitized
 `output_invalid` just like malformed SSE JSON. An explicit null token limit is
 invalid input; only an absent/undefined value receives the default.
 
@@ -95,7 +107,8 @@ The current bounded profile accepts only text content, supported terminal reason
 and safe integer token counts. Tool use, thinking blocks, refusals and unexpected
 semantic variants are not treated as successful text.
 An upfront streaming refusal with no content blocks is `content_filtered`, just
-like a refusal after text. An empty successful streaming response remains invalid.
+like a refusal after text. Empty successful responses are invalid for both invocation
+and streaming, including one or more text blocks whose concatenated text is empty.
 
 A stream emits text deltas, then one completion only after a valid terminal
 message, `message_stop` and clean HTTP EOF. Truncation, an error event, invalid
@@ -114,9 +127,12 @@ JavaScript private field so normal object enumeration/serialization omits it.
 ## Explicit capability probe
 
 `probeProviderCapabilities(adapter, canonicalModel, signal)` is an operator action,
-not a construction/import side effect or a step before ordinary calls. It can
-make two billable requests: one schema-constrained invocation and one text stream.
-Invalid-request and pre-cancel rejection checks run before them. It independently
+not a construction/import side effect or a step before ordinary calls. It performs
+four adapter operations: invalid-request and pre-cancel rejection checks, then a
+schema-constrained invocation and a text stream. A conforming adapter rejects the
+first two before transport, leaving two potentially billable requests. An adapter
+under test may be faulty and send all four operations; the probe does not enforce
+a transport-level request or spend cap. Budget and authorize that possibility. It independently
 validates the returned text/output identity, usage and completion, under an overall
 30-second deadline. Each actual adapter operation retains its own smaller deadline.
 The registry must admit this action against enabled, unrevoked, current terms
@@ -157,5 +173,6 @@ Primary protocol references checked 2026-11-13:
 - [Structured output](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
 - [Cache accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
 - [Native errors](https://platform.claude.com/docs/en/api/errors)
+- [Spend-cap discriminator](https://platform.claude.com/docs/en/api/rate-limits#reaching-your-spend-cap)
 - [Default thinking modes](https://platform.claude.com/docs/en/build-with-claude/thinking)
 - [Pinned model IDs](https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions)

@@ -33,6 +33,41 @@ describe('native Anthropic error parity across HTTP and SSE', () => {
     });
   });
 
+  it.each([429, undefined])(
+    'recognizes the monthly spend-cap machine code with status %s',
+    (status) => {
+      expect(
+        nativeAnthropicError('rate_limit_error', status, {
+          error_code: 'enforced_spend_limit_reached',
+        }),
+      ).toMatchObject({ kind: 'quota_exhausted', retryable: false, statusCode: status });
+    },
+  );
+
+  it.each([
+    undefined,
+    null,
+    'enforced_spend_limit_reached',
+    ['enforced_spend_limit_reached'],
+    { error_code: ['enforced_spend_limit_reached'] },
+    { error_code: 'unknown_future_code' },
+    { error_code: 'enforced_spend_limit_reached ' },
+  ])('does not infer spend exhaustion from unrecognized details %j', (details) => {
+    expect(nativeAnthropicError('rate_limit_error', 429, details)).toMatchObject({
+      kind: 'rate_limited',
+      retryable: true,
+      statusCode: 429,
+    });
+  });
+
+  it('does not override another native error type with spend-cap-shaped details', () => {
+    expect(
+      nativeAnthropicError('authentication_error', 401, {
+        error_code: 'enforced_spend_limit_reached',
+      }),
+    ).toMatchObject({ kind: 'authentication', statusCode: 401, retryable: false });
+  });
+
   it('uses known status and core codes as a fallback without retaining raw values', () => {
     expect(nativeAnthropicError('future-type', 503)).toMatchObject({ kind: 'unavailable' });
     expect(nativeAnthropicError('insufficient_quota', 429)).toMatchObject({

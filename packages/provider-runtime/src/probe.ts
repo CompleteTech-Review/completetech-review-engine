@@ -38,8 +38,10 @@ export interface ProviderCapabilityProbe {
 }
 
 /**
- * Explicit operator probe: two potentially billable requests, never called by
- * construction/import or ordinary invocation. Registry admission must precede it.
+ * Explicit operator probe: four adapter operations, never called by construction,
+ * import or ordinary invocation. A conforming adapter rejects the two negative
+ * checks before transport; a faulty adapter may send all four operations.
+ * Registry admission and budgeting must precede the probe.
  * Errors/cancellation do not produce a passing receipt or mutate the registry.
  */
 export async function probeProviderCapabilities(

@@ -21,23 +21,17 @@ export {
   type TenantDatabaseOptions,
   type TenantQueries,
 } from './tenant-database.js';
+
 export {
-  createEvidenceMetadataStore,
-  EvidenceMetadataError,
-  type EvidenceArtifactBinding,
-  type EvidenceArtifactReservation,
-  type EvidenceArtifactMetadata,
-  type EvidenceMetadataStore,
-} from './evidence-artifacts.js';
-export {
-  createCheckPublicationStore,
-  CheckPublicationStoreError,
-  type CheckClaim,
-  type CheckPublication,
-  type CheckPublicationBinding,
-  type CheckPublicationPhase,
-  type CheckPublicationResult,
-} from './check-publication-store.js';
+  openIdentitySessionStore,
+  IdentitySessionStoreError,
+  type IdentitySessionStore,
+  type IdentitySessionStoreOptions,
+  type IdentityOAuthState,
+  type IdentitySessionRecord,
+  type IdentityMembership,
+  type IdentityCreateSession,
+} from './identity-session-store.js';
 export {
   openReviewExecutionStore,
   ReviewExecutionStoreError,
@@ -55,19 +49,44 @@ export {
   type StoredIngress,
 } from './webhook-inbox.js';
 export {
-  createModelRegistryStore,
-  registryProviderFingerprint,
-  RegistryStoreError,
-  type ModelRegistryStore,
-  type RegistryActivationReview,
-  type RegistryConnectionInput,
-  type RegistryConnectionRecord,
-  type RegistryHealthInput,
-  type RegistryModelInput,
-  type RegistryModelRecord,
-  type RegistryModelReference,
-  type RegistryProviderId,
-  type RegistrySelection,
-  type RegistryStoreErrorReason,
-  type RegistryVersionState,
-} from './model-registry.js';
+  openInstallationControlDatabase,
+  InstallationControlDatabaseError,
+} from './installation-lifecycle.js';
+export type {
+  InstallationControlDatabase,
+  LifecycleControlBinding,
+  LifecycleControlObservation,
+  LifecycleControlResult,
+} from './installation-lifecycle.js';
+
+export {
+  openCommitSnapshotStore,
+  SnapshotAdmissionError,
+  type SnapshotAdmissionRequest,
+  type SnapshotAdmissionBinding,
+  type CapturedPullRequest,
+  type SnapshotAdmissionReceipt,
+} from './commit-snapshot-store.js';
+
+export {
+  openWorkflowConsumerRouting,
+  ConsumerRoutingError,
+  type ConsumerRouting,
+} from './workflow-consumer-routing.js';
+export {
+  openWorkflowHandoffStore,
+  cancelWorkflowHandoffBeforeStart,
+  WorkflowHandoffError,
+  type WorkflowHandoffStore,
+  type QueuedReviewDelivery,
+  type DeliveryResolution,
+} from './workflow-handoff.js';
+
+export {
+  createEvidenceMetadataStore,
+  EvidenceMetadataError,
+  type EvidenceArtifactBinding,
+  type EvidenceArtifactReservation,
+  type EvidenceArtifactMetadata,
+  type EvidenceMetadataStore,
+} from './evidence-artifacts.js';

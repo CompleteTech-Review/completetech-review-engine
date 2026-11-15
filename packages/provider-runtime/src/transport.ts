@@ -95,17 +95,19 @@ export async function post(
   );
   if (response.status !== 200) {
     let code: unknown;
+    let details: unknown;
     try {
       const bytes = await readBody(operation, response, MAX_ERROR_BYTES);
       const raw = JSON.parse(new TextDecoder('utf8', { fatal: true }).decode(bytes)) as {
-        error?: { type?: unknown; code?: unknown };
+        error?: { type?: unknown; code?: unknown; details?: unknown };
       };
       code = raw.error?.type ?? raw.error?.code;
+      details = raw.error?.details;
     } catch {
       operation.active();
       // Unreadable/oversized diagnostics cannot change a known HTTP status.
     }
-    throw nativeAnthropicError(code, response.status);
+    throw nativeAnthropicError(code, response.status, details);
   }
   const expected = stream ? 'text/event-stream' : 'application/json';
   if (response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== expected) {

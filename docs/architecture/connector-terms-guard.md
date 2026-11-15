@@ -3,11 +3,10 @@
 Refs #325 (`CTR-E06-F05-T01`), CTR-REQ-031 and CTR-REQ-047.
 
 `@ctr/review` exports `checkConnectorTermsForEnablement`, a source-level
-preflight used during admission by the [versioned model registry](model-registry.md).
-The current API has no subscription connector-enable endpoint. This helper does
-not itself enable a connector, authorize an actor, or assert that a provider permits
-subscription use. #325 remains open for authenticated subscription enablement and
-its deployment acceptance.
+preflight for a future live connector-enable transaction. The current API has no
+connector-enable endpoint and the application has no persistent connector
+registry. This module does not enable a connector, authorize an actor, or assert
+that any provider permits subscription use. #325 remains open for integration.
 
 ## Input and trust boundary
 
@@ -45,18 +44,11 @@ connector; a stale preflight must be retried, never persisted as permission.
 Source records and clock must be trusted server dependencies. The tenant in the
 request must come from authenticated authorization context, not an arbitrary body.
 
-The registry invocation runtime calls this preflight during admission and its
-adapter authorization callback reads current eligibility again before network
-requests. Managed API classification remains distinct from subscription sourcing:
-the registry additionally requires owner-controlled activation evidence matching
-the trusted adapter's exact contract version and hash. Ordinary registry mutation
-credentials cannot create that evidence. The operator supports the explicitly
-marked local mock and an explicitly configured managed Anthropic path. No actual
-activation reviews or provider credentials are supplied by these changes; source
-composition does not demonstrate live provider or subscription deployment
-acceptance. Registry persistence and its destructive
-rollback boundary are documented with the registry migration, separately from
-this pure helper.
+The live invocation path must also enforce current eligibility so revocation or
+expiry stops subsequent calls. This module reads afresh each time it is called,
+but no provider invocation or production enable path currently calls it. No
+end-to-end enforcement or deployment acceptance is claimed. Rollback is reverting
+the source-only change; no database or external state changes occur.
 
 ## Contract provenance
 

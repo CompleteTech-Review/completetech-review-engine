@@ -34,6 +34,9 @@ $$;
 CREATE TRIGGER review_execution_evidence_immutable
   BEFORE UPDATE OR DELETE ON review_execution_evidence
   FOR EACH ROW EXECUTE FUNCTION prevent_review_execution_evidence_mutation();
+CREATE TRIGGER review_execution_evidence_prevent_truncate
+  BEFORE TRUNCATE ON review_execution_evidence
+  FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_execution_evidence_mutation();
 
 ALTER TABLE review_execution_evidence ENABLE ROW LEVEL SECURITY;
 ALTER TABLE review_execution_evidence FORCE ROW LEVEL SECURITY;

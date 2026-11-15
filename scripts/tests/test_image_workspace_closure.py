@@ -33,6 +33,18 @@ def manifest_copies_before_install(text: str) -> set[str]:
     return copies
 
 
+def worker_queue_build_ready(text: str) -> bool:
+    """The queue must be copied and built before the worker is built and deployed."""
+    source = re.search(r"(?m)^COPY\s+packages/queue\s+packages/queue\s*$", text)
+    queue = re.search(r"pnpm\s+--filter\s+@ctr/queue\s+build\b", text)
+    worker = re.search(r"pnpm\s+--filter\s+@ctr/worker\s+build\b", text)
+    deploy = re.search(r"pnpm\s+--filter\s+@ctr/worker\s+deploy\b", text)
+    return bool(
+        source and queue and worker and deploy
+        and source.start() < queue.start() < worker.start() < deploy.start()
+    )
+
+
 def missing_workspace_manifests(manifests: dict[str, dict]) -> set[tuple[str, str]]:
     missing = set()
     for name, manifest in manifests.items():
@@ -103,6 +115,21 @@ class ImageWorkspaceClosureTests(unittest.TestCase):
                     directory = str(Path(self.paths[name]).parent)
                     self.assertIn(directory, source_copies, name)
 
+    def test_worker_queue_source_and_build_must_precede_worker_build_and_deploy(self) -> None:
+        text = (ROOT / "apps" / "worker" / "Dockerfile").read_text(encoding="utf-8")
+        self.assertTrue(worker_queue_build_ready(text))
+        self.assertFalse(
+            worker_queue_build_ready(text.replace("COPY packages/queue packages/queue\n", ""))
+        )
+        self.assertFalse(
+            worker_queue_build_ready(text.replace("    && pnpm --filter @ctr/queue build \\\n", ""))
+        )
+        # Swap the actual filter names without changing the dependency graph itself.
+        reordered = text.replace("@ctr/queue build", "@ctr/TEMP build", 1).replace(
+            "@ctr/worker build", "@ctr/queue build", 1
+        ).replace("@ctr/TEMP build", "@ctr/worker build", 1)
+        self.assertFalse(worker_queue_build_ready(reordered))
+
     def test_removing_review_manifest_detects_the_observed_deploy_regression(self) -> None:
         for app in ("api", "web"):
             with self.subTest(app=app):
@@ -111,6 +138,16 @@ class ImageWorkspaceClosureTests(unittest.TestCase):
                 manifests.pop("@ctr/review", None)
                 self.assertIn(
                     ("@ctr/worker", "@ctr/review"), missing_workspace_manifests(manifests)
+                )
+
+    def test_removing_github_app_manifest_detects_admission_dependency(self) -> None:
+        for app in ("api", "web", "worker"):
+            with self.subTest(app=app):
+                text = (ROOT / "apps" / app / "Dockerfile").read_text(encoding="utf-8")
+                manifests = self.image_manifests(text)
+                manifests.pop("@ctr/github-app", None)
+                self.assertIn(
+                    ("@ctr/worker", "@ctr/github-app"), missing_workspace_manifests(manifests)
                 )
 
     def test_new_copied_app_dependency_cannot_silently_escape_the_check(self) -> None:

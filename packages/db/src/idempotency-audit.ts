@@ -16,16 +16,46 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'review_workflow_handoffs',
+    mechanism: 'natural_key',
+    keyColumns: ['run_id'],
+    note: 'One canonical immutable handoff per admitted run; transitions retain its identity.',
+  },
+  {
+    table: 'webhook_workflow_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['reference_id'],
+    note: 'Each queued reference links to one retained handoff; conflicting reuse is rejected.',
+  },
+  {
+    table: 'webhook_consumer_routes',
+    mechanism: 'natural_key',
+    keyColumns: ['reference_id'],
+    note: 'The outbox trigger creates one metadata-only tenant route per queued reference.',
+  },
+  {
     table: 'review_execution_evidence',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'review_run_id'],
     note: 'One immutable receipt per run; replay requires the same exact head, input and configuration digests.',
   },
   {
-    table: 'check_publication_dispatch',
+    table: 'installation_control_grants',
     mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'review_run_id'],
-    note: 'One immutable terminal-check intent per persisted run; fenced uncertainty never authorizes another create.',
+    keyColumns: ['role_oid'],
+    note: 'An administrator maps a standalone role OID and matching role name to one scoped installation control capability.',
+  },
+  {
+    table: 'installation_lifecycle_state',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'installation_id'],
+    note: 'The scoped owner capability serializes and compares the monotonic installation revision.',
+  },
+  {
+    table: 'installation_lifecycle_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'installation_id', 'delivery_id'],
+    note: 'Immutable canonical observations converge on equal delivery replay and refuse conflicting reuse.',
   },
   {
     table: 'tenants',
@@ -122,12 +152,6 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     mechanism: 'idempotency_key',
     keyColumns: ['tenant_id', 'idempotency_key'],
     note: 'Run creation persists a key derived from the webhook delivery and commit snapshot.',
-  },
-  {
-    table: 'evidence_artifacts',
-    mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'id'],
-    note: 'An immutable tenant/artifact identity reserves pending metadata before upload. Identical retries converge; conflicting plaintext, head, expiry or ciphertext rejects. Only confirmed ciphertext can transition once to ready.',
   },
   {
     table: 'policy_versions',
@@ -334,33 +358,15 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'Stage keys and ordinals are unique per workflow version.',
   },
   {
-    table: 'provider_connection_versions',
+    table: 'identity_oauth_states',
     mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'id', 'version'],
-    note: 'Immutable tenant-scoped connection revisions converge on identical definitions; conflicting retries reject.',
+    keyColumns: ['tenant_id', 'app_namespace', 'github_app_id', 'state_hash'],
+    note: 'A browser-bound OAuth state is prepared once per tenant/app and atomically consumed; expired states are purged before bounded admission.',
   },
   {
-    table: 'provider_connection_states',
+    table: 'identity_sessions',
     mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'id', 'version'],
-    note: 'One mutable state per connection revision; retryable enable operations and permanent revocation retain identity.',
-  },
-  {
-    table: 'model_registry_versions',
-    mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'id', 'version'],
-    note: 'Immutable tenant-scoped model revisions converge on identical definitions; conflicting retries reject.',
-  },
-  {
-    table: 'model_registry_states',
-    mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'id', 'version'],
-    note: 'One mutable state per model revision; monotonic bounded health observations and stable enable operations retain identity.',
-  },
-  {
-    table: 'provider_activation_reviews',
-    mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'id'],
-    note: 'Owner-provisioned immutable evidence identity; latest exact-connection revision wins, including rejection or irrevocable revocation.',
+    keyColumns: ['tenant_id', 'app_namespace', 'github_app_id', 'session_hash'],
+    note: 'Opaque session credentials are unique per tenant/app; equal creation converges only on matching immutable identity/ciphertext, rotation invalidates the old hash and revocation removes the row.',
   },
 ]);

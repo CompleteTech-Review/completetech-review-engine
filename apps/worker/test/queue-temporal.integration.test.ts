@@ -1,0 +1,86 @@
+import { fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const enabled = process.env['CTR_QUEUE_JOIN_TESTS'] === '1';
+
+describe.skipIf(!enabled)('owned PostgreSQL, SQS and Temporal queue handoff', () => {
+  it.each(['roundtrip', 'lease-retry'] as const)(
+    'executes the real queue/Temporal %s path with owned cleanup',
+    async (mode) => {
+      if (!process.env['CTR_TEMPORAL_CLI'] || !process.env['CTR_QUEUE_JOIN_SQS_ENDPOINT'])
+        throw new Error('Required queue integration configuration is missing');
+      const script = fileURLToPath(new URL('./support/queue-temporal-owned.mjs', import.meta.url));
+      const environment: NodeJS.ProcessEnv = { LANG: 'C.UTF-8' };
+      for (const key of [
+        'PATH',
+        'TMPDIR',
+        'CTR_TEST_PG_BINDIR',
+        'CTR_QUEUE_JOIN_SQS_ENDPOINT',
+        'CTR_TEMPORAL_CLI',
+      ]) {
+        if (process.env[key] !== undefined) environment[key] = process.env[key];
+      }
+      const output = await new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
+        const child = fork(script, [mode], {
+          execPath: process.execPath,
+          execArgv: ['--import', 'tsx'],
+          env: environment,
+          stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+        });
+        const stdout: Buffer[] = [];
+        const stderr: Buffer[] = [];
+        let stdoutBytes = 0;
+        let stderrBytes = 0;
+        let failure: Error | undefined;
+        let escalation: ReturnType<typeof setTimeout> | undefined;
+        const stop = (message: string) => {
+          if (failure) return;
+          failure = new Error(message);
+          child.kill('SIGTERM');
+          // The fixture owns IPC-disconnect cleanup and its Temporal server has
+          // parent-death protection. Escalate only this exact forked owner if its
+          // normal cleanup cannot complete; never scan or signal arbitrary PIDs.
+          escalation = setTimeout(() => child.kill('SIGKILL'), 60_000);
+        };
+        const timer = setTimeout(() => stop('Owned queue handoff deadline exceeded'), 240_000);
+        child.stdout!.on('data', (chunk: Buffer) => {
+          if (failure) return;
+          const remaining = 128_000 - stdoutBytes;
+          const admitted = Buffer.from(chunk.subarray(0, remaining));
+          stdout.push(admitted);
+          stdoutBytes += admitted.byteLength;
+          if (chunk.byteLength > remaining) stop('Owned queue output limit exceeded');
+        });
+        child.stderr!.on('data', (chunk: Buffer) => {
+          if (failure) return;
+          const remaining = 128_000 - stderrBytes;
+          const admitted = Buffer.from(chunk.subarray(0, remaining));
+          stderr.push(admitted);
+          stderrBytes += admitted.byteLength;
+          if (chunk.byteLength > remaining) stop('Owned queue output limit exceeded');
+        });
+        child.once('error', () => stop('Owned queue integration launch failed'));
+        child.once('close', (code, signal) => {
+          clearTimeout(timer);
+          clearTimeout(escalation);
+          if (failure) reject(failure);
+          else if (code !== 0 || signal) reject(new Error('Owned queue integration failed'));
+          else
+            resolve({
+              stdout: Buffer.concat(stdout).toString('utf8'),
+              stderr: Buffer.concat(stderr).toString('utf8'),
+            });
+        });
+      });
+      expect(output.stdout.trim().split('\n').at(-1)).toBe(
+        'owned queue Temporal integration passed',
+      );
+      expect(output.stdout).not.toContain('queue-source-canary-');
+      expect(output.stderr).not.toContain('queue-source-canary-');
+      expect(output.stdout).not.toContain('ghs_');
+      expect(output.stderr).not.toContain('ghs_');
+    },
+    330_000,
+  );
+});
