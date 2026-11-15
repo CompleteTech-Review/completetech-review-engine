@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import {
   chmodSync,
   closeSync,
@@ -160,7 +161,10 @@ describe('sanitized checkpoint schema', () => {
         closeSync(specialFd);
       }
       expect(() => readValidatedCheckpoint(path)).toThrow();
-      writeFileSync(oversize, 'x'.repeat(1_000_001), { flag: 'wx', mode: 0o600 });
+      const oversizedContent = JSON.stringify(initial).padEnd(1_000_001, ' ');
+      expect(JSON.parse(oversizedContent)).toEqual(initial);
+      expect(Buffer.byteLength(oversizedContent)).toBeGreaterThan(1_000_000);
+      writeFileSync(oversize, oversizedContent, { flag: 'wx', mode: 0o600 });
       expect(() => readValidatedCheckpoint(oversize)).toThrow();
       writeFileSync(invalid, JSON.stringify({ ...initial, rawId: 'secret' }), {
         flag: 'wx',
