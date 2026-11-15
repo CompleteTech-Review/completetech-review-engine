@@ -20,9 +20,18 @@ const apiFlags = {
   CTR_SQS_TEST_ENDPOINT: 'http://127.0.0.1:4566',
 };
 
+const workerFlags = {
+  ...flags,
+  CTR_QUEUE_ROLE_PG_TESTS: '1',
+  CTR_QUEUE_JOIN_TESTS: '1',
+  CTR_QUEUE_JOIN_SQS_ENDPOINT: 'http://127.0.0.1:4566',
+  CTR_TEMPORAL_CLI: '/configured/temporal',
+};
+
 function runTurbo(cwd, extraEnv, args = [], packageName = '@ctr/db') {
   const env = { ...process.env };
-  for (const name of ['DATABASE_URL', ...Object.keys(apiFlags)]) delete env[name];
+  for (const name of ['DATABASE_URL', ...Object.keys(apiFlags), ...Object.keys(workerFlags)])
+    delete env[name];
   return spawnSync(
     process.execPath,
     [
@@ -129,6 +138,12 @@ for (const { label, packageName, relativeDirectory, inputs } of [
     packageName: '@ctr/api',
     relativeDirectory: 'apps/api',
     inputs: apiFlags,
+  },
+  {
+    label: 'worker queue integration',
+    packageName: '@ctr/worker',
+    relativeDirectory: 'apps/worker',
+    inputs: workerFlags,
   },
 ]) {
   test(`${label} test inputs reach strict Turbo children and change their cache keys`, () => {

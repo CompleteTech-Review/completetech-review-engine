@@ -13,3 +13,5 @@
 - [Persisted mock execution](persisted-mock-execution.md): explicit offline worker execution with immutable tenant-bound receipts.
 
 - [Snapshot admission](snapshot-admission.md): GitHub capture and immutable tenant snapshots.
+
+- [Queue-to-Temporal local reference](queue-temporal-reference.md): local consumer and verified workflow handoff.
