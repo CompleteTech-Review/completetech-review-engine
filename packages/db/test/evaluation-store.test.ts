@@ -525,22 +525,61 @@ describe.skipIf(!enabled)('evaluation metadata through real restricted PostgreSQ
     await finish(r);
     const owner = await fixture.postgres.worker.connect();
     try {
+      // Check each definition independently: a different cascade trigger can fire first.
+      const triggers = await fixture.postgres.admin.query<{
+        relation: string;
+        trigger_name: string;
+        tgtype: number;
+        tgenabled: string;
+        function_schema: string;
+        function_name: string;
+      }>(
+        `SELECT c.relname AS relation, t.tgname AS trigger_name, t.tgtype::integer AS tgtype,
+                t.tgenabled, pn.nspname AS function_schema, p.proname AS function_name
+           FROM pg_catalog.pg_trigger t
+           JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
+           JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+           JOIN pg_catalog.pg_proc p ON p.oid = t.tgfoid
+           JOIN pg_catalog.pg_namespace pn ON pn.oid = p.pronamespace
+          WHERE n.nspname = $1 AND c.relname = ANY($2::text[])
+            AND NOT t.tgisinternal AND t.tgname = c.relname || '_no_truncate'
+          ORDER BY c.relname`,
+        [fixture.schema, ['eval_corpora', 'eval_runs', 'eval_results']],
+      );
+      // tgtype 34 is BEFORE | TRUNCATE, with no ROW or other event bits.
+      expect(triggers.rows).toEqual(
+        ['eval_corpora', 'eval_results', 'eval_runs'].map((relation) => ({
+          relation,
+          trigger_name: `${relation}_no_truncate`,
+          tgtype: 34,
+          tgenabled: 'O',
+          function_schema: fixture.schema,
+          function_name: 'evaluation_immutable',
+        })),
+      );
       for (const table of ['eval_corpora', 'eval_runs', 'eval_results']) {
         // CASCADE reaches dependent tables even when the targeted table itself has FKs.
         await expect(owner.query(`TRUNCATE ${fixture.table(table)} CASCADE`)).rejects.toMatchObject({
           code: '23514',
+          message: 'evaluation evidence is immutable',
+          where: expect.stringContaining('evaluation_immutable()'),
         });
       }
       await expect(owner.query(`TRUNCATE ${fixture.table('eval_results')}`)).rejects.toMatchObject({
         code: '23514',
+        message: 'evaluation evidence is immutable',
+        where: expect.stringContaining('evaluation_immutable()'),
       });
       // A direct statement listing all FK-related tables must also fail.
       await expect(owner.query(
         `TRUNCATE ${fixture.table('eval_corpora')}, ${fixture.table('eval_runs')}, ${fixture.table('eval_results')}`,
-      )).rejects.toMatchObject({ code: '23514' });
-      await expect(owner.query(`TRUNCATE ${fixture.table('tenants')} CASCADE`)).rejects.toMatchObject({
+      )).rejects.toMatchObject({
         code: '23514',
+        message: 'evaluation evidence is immutable',
+        where: expect.stringContaining('evaluation_immutable()'),
       });
+      // Existing guards on other tables may refuse this upstream cascade first.
+      await expect(owner.query(`TRUNCATE ${fixture.table('tenants')} CASCADE`)).rejects.toThrow();
       await owner.query('BEGIN');
       try {
         await owner.query(`SET LOCAL search_path TO "${fixture.schema}", pg_catalog`);
