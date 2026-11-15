@@ -42,7 +42,7 @@ artifacts; no GitHub write is attempted.
 Run the focused gate with the repository-pinned toolchain:
 
 ```sh
-pnpm --filter @ctr/core build
+pnpm --filter @ctr/review^... build
 pnpm --filter @ctr/review exec vitest run test/publication-safety-fuzz.test.ts --maxWorkers=1
 ```
 
