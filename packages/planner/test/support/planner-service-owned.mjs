@@ -279,6 +279,30 @@ try {
   assert.equal(postCount - beforeUncertain, 1);
   passed.push('lost_response_reconciliation');
 
+  for (const variant of ['absent', 'duplicate', 'conflicting']) {
+    const uncertainMarker = await scenario();
+    uncertainMarker.state.loseNextPostResponse = true;
+    const beforeMarker = postCount;
+    assert.equal(
+      (await uncertainMarker.processor.process(uncertainMarker.input)).kind,
+      'uncertain',
+    );
+    const created = uncertainMarker.state.comments.find((value) => value.performed_via_github_app);
+    assert.ok(created);
+    if (variant === 'absent')
+      uncertainMarker.state.comments = uncertainMarker.state.comments.filter(
+        (value) => value !== created,
+      );
+    else if (variant === 'duplicate')
+      uncertainMarker.state.comments.push({ ...created, id: created.id + 1_000_000 });
+    else created.body = `conflicting ${created.body}`;
+    const replay = await uncertainMarker.processor.process(uncertainMarker.input);
+    assert.equal(replay.kind, 'uncertain');
+    assert.equal(replay.ackable, false);
+    assert.equal(postCount - beforeMarker, 1);
+    passed.push(`uncertain_${variant}_marker`);
+  }
+
   const denied = await scenario();
   denied.state.permission = 'read';
   const deniedResult = await denied.processor.process(denied.input);

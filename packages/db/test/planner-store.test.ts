@@ -98,16 +98,23 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
 
   it('rejects receipts inserted directly into an irreversible send state', async () => {
     const { binding, result } = await decision();
+    let databaseFailure: unknown;
     await expect(
-      fixture.database.transaction(binding.tenantId, (q) =>
-        q.query(
-          `INSERT INTO planner_receipts (tenant_id,session_id,attempt_id,body,body_hash,state,lease_owner,lease_until)
-           SELECT tenant_id,session_id,attempt_id,body,body_hash,'sending',$3,clock_timestamp()+interval '1 minute'
-           FROM planner_receipts WHERE tenant_id=$1 AND id=$2`,
-          [binding.tenantId, result.receipt.id, randomUUID()],
-        ),
-      ),
+      fixture.database.transaction(binding.tenantId, async (q) => {
+        try {
+          await q.query(
+            `INSERT INTO planner_receipts (tenant_id,session_id,attempt_id,body,body_hash,state,lease_owner,lease_until)
+             SELECT tenant_id,session_id,attempt_id,body,body_hash,'sending',$3,clock_timestamp()+interval '1 minute'
+             FROM planner_receipts WHERE tenant_id=$1 AND id=$2`,
+            [binding.tenantId, result.receipt.id, randomUUID()],
+          );
+        } catch (error) {
+          databaseFailure = error;
+          throw error;
+        }
+      }),
     ).rejects.toThrow();
+    expect(databaseFailure).toMatchObject({ message: 'planner receipt must begin pending' });
   });
 
   it('stores immutable versioned previews with exact replay and tenant isolation', async () => {
@@ -180,7 +187,10 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     expect(
       (
         await fixture.postgres.admin.query(
-          'SELECT count(*)::int AS n FROM ' + fixture.table('planner_dry_run_authorizations'),
+          'SELECT count(*)::int AS n FROM ' +
+            fixture.table('planner_dry_run_authorizations') +
+            ' WHERE tenant_id=$1',
+          [binding.tenantId],
         )
       ).rows[0].n,
     ).toBe(0);
