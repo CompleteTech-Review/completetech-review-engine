@@ -28,7 +28,12 @@ import {
   type ReviewModelGateway,
 } from './mock-gateway.js';
 import { createReviewTelemetry, type ReviewTelemetry } from './telemetry.js';
-import type { MockReviewResult, ReviewInput } from './types.js';
+import type {
+  MockReviewResult,
+  ReconciledMockReviewResult,
+  ReconciliationPrior,
+  ReviewInput,
+} from './types.js';
 
 const HEAD_SHA = /^[0-9a-f]{40}$/;
 
@@ -407,8 +412,8 @@ async function executeMockReview(
 /** Offline supplied-snapshot annotations never change review or publication decisions. */
 export async function runMockReviewWithReconciliation(
   input: ReviewInput,
-  prior: import('./types.js').ReconciliationPrior,
-): Promise<import('./types.js').ReconciledMockReviewResult> {
+  prior: ReconciliationPrior,
+): Promise<ReconciledMockReviewResult> {
   // Snapshot plain data before any await. Accessor rejection is consistency protection,
   // not a hostile-proxy sandbox.
   let nodes = 0;
@@ -528,10 +533,10 @@ export async function runMockReviewWithReconciliation(
     }
     return out;
   };
-  let current: ReviewInput, history: import('./types.js').ReconciliationPrior;
+  let current: ReviewInput, history: ReconciliationPrior;
   try {
     current = ReviewInputSchema.parse(copy(input, 0, 'current-root')) as ReviewInput;
-    history = copy(prior, 0, 'prior-root') as import('./types.js').ReconciliationPrior;
+    history = copy(prior, 0, 'prior-root') as ReconciliationPrior;
     const priorKeys = [
       'tenantId',
       'repository',
