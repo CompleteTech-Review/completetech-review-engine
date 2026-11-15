@@ -115,6 +115,16 @@ run "reject_noncanonical_network" {
   expect_failures = [var.vpc_cidr]
 }
 
+run "reordered_zones_keep_cidrs" {
+  command = plan
+  module { source = "../modules/environment-substrate" }
+  variables { availability_zones = ["us-east-1b", "us-east-1a"] }
+  assert {
+    condition     = aws_subnet.private["us-east-1a"].cidr_block == "10.40.0.0/20" && aws_subnet.private["us-east-1b"].cidr_block == "10.40.16.0/20"
+    error_message = "Reordering the same AZs must preserve their derived CIDRs."
+  }
+}
+
 run "reject_duplicate_az" {
   command = plan
   module { source = "../modules/environment-substrate" }
