@@ -15,6 +15,14 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@ctr/core#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/schemas/agent-manifest.v1.schema.json",
+        "$TURBO_ROOT$/schemas/examples/**"
+      ]
+    },
     "@ctr/model-registry#test": {
       "dependsOn": ["^build"],
       "env": ["CTR_REGISTRY_DATABASE_TESTS", "CTR_TEST_PG_BINDIR"]
