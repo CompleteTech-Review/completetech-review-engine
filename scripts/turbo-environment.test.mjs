@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -294,6 +295,13 @@ test('API test recreates an external diagnostic artifact on identical Turbo runs
       JSON.stringify({ name: 'artifact-regression', private: true, packageManager }),
     );
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    const gitInit = spawnSync('git', ['init', '--quiet'], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(
+      gitInit.status,
+      0,
+      childMessage('fixture git initialization must succeed', gitInit),
+    );
     copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
     copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
     writeFileSync(
@@ -316,7 +324,12 @@ test('API test recreates an external diagnostic artifact on identical Turbo runs
     unlinkSync(artifact);
     const second = runTurbo(workspace, inputs, [], '@ctr/api');
     assert.equal(second.status, 0, childMessage('second API test must execute', second));
+    assert.ok(
+      existsSync(artifact),
+      childMessage('second API test must recreate the artifact', second),
+    );
     assert.equal(readFileSync(artifact, 'utf8'), 'fresh checkpoint');
+    assert.match(second.stdout, /cache bypass, force executing/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
