@@ -199,6 +199,7 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
           plannerWrites: false,
         });
       }
+      if (!delivery.observationFence) return unavailable();
       const draftResult = await store.getDraft(
         {
           tenantId: input.tenantId,
@@ -253,6 +254,7 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
       const decision = await store.recordDecision(
         {
           ...input,
+          observationFence: delivery.observationFence,
           commentId: delivery.commentId,
           actorId: delivery.senderId,
           actorLogin,

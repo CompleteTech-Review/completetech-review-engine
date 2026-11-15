@@ -77,7 +77,7 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     const binding = await fixture.seedBinding();
     const draft = await fixture.store.putPreview(fixture.previewInput(binding));
     const delivery = await fixture.seedDelivery({ binding, body });
-    const result = await fixture.store.recordDecision(fixture.decision(delivery, draft));
+    const result = await fixture.recordDecision(fixture.decision(delivery, draft));
     return { binding, draft, delivery, result };
   }
   async function claim(receiptId: string, tenantId: string) {
@@ -200,13 +200,13 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     await fixture.postgres.admin.query('SELECT pg_sleep(16)');
     const held = await claim(result.receipt.id, binding.tenantId);
     expect(await fixture.store.authorizeReceipt(held.lease)).toBe(false);
-    await fixture.store.recordDecision(
+    await fixture.recordDecision(
       fixture.decision(delivery, draft, { permissionSource: 'unresolved', permission: 'none' }),
     );
     expect(await fixture.store.authorizeReceipt(held.lease)).toBe(false);
-    await fixture.store.recordDecision(fixture.decision(delivery, draft, { permission: 'read' }));
+    await fixture.recordDecision(fixture.decision(delivery, draft, { permission: 'read' }));
     expect(await fixture.store.authorizeReceipt(held.lease)).toBe(false);
-    await fixture.store.recordDecision(fixture.decision(delivery, draft));
+    await fixture.recordDecision(fixture.decision(delivery, draft));
     expect(await fixture.store.authorizeReceipt(held.lease)).toBe(true);
   }, 25_000);
 
@@ -260,12 +260,12 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
         permission: later === 'denied' ? 'read' : 'none',
         permissionSource: later === 'denied' ? 'github_live' : 'unresolved',
       });
-      await fixture.store.recordDecision(newer);
+      await fixture.recordDecision(newer);
       expect([
         await fixture.store.authorizeReceipt(oldLease.lease),
         await fixture.store.beginSend(oldLease.lease),
       ]).toEqual([false, false]);
-      await fixture.store.recordDecision(
+      await fixture.recordDecision(
         fixture.decision(edited, draft, { command: 'write_dry_run', commandHash: 'e'.repeat(64) }),
       );
       // An allow for a different command is not an allow for the older one.
@@ -275,15 +275,181 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
         binding,
         body: '/approve-plan 1 ' + draft.contentHash,
       });
-      const otherDecision = await fixture.store.recordDecision(fixture.decision(other, draft));
+      const otherDecision = await fixture.recordDecision(fixture.decision(other, draft));
       const otherLease = await claim(otherDecision.receipt.id, binding.tenantId);
       expect(await fixture.store.authorizeReceipt(otherLease.lease)).toBe(true);
       expect(await fixture.store.beginSend(otherLease.lease)).toBe(true);
-      await fixture.store.recordDecision(fixture.decision(delivery, draft));
+      const oldRetry = await fixture.store.loadDelivery(delivery);
+      const latestFence = await fixture.database.transaction(binding.tenantId, (q) =>
+        q.query(
+          'SELECT id::text, reference_id FROM planner_comment_fences f WHERE f.tenant_id=$1 AND f.session_id=$2 AND f.comment_id=$3 ORDER BY f.id DESC LIMIT 1',
+          [binding.tenantId, draft.sessionId, delivery.commentId],
+        ),
+      );
+      expect(latestFence.rows[0]).toEqual({
+        id: oldRetry!.observationFence,
+        reference_id: delivery.referenceId,
+      });
+      await fixture.store.recordDecision({
+        ...fixture.decision(delivery, draft),
+        observationFence: oldRetry!.observationFence!,
+      });
       expect(await fixture.store.authorizeReceipt(oldLease.lease)).toBe(true);
       expect(await fixture.store.beginSend(oldLease.lease)).toBe(true);
     },
   );
+
+  it.each(['denied', 'unavailable'] as const)(
+    'fences an older acquired allow persisted after a newer %s observation',
+    async (later) => {
+      const { binding, draft, delivery, result } = await decision();
+      const lease = await claim(result.receipt.id, binding.tenantId);
+      const older = await fixture.store.loadDelivery(delivery);
+      expect(older?.observationFence).toBeTruthy();
+      const edited = await fixture.seedDelivery({
+        binding,
+        commentId: delivery.commentId,
+        body: '/write 1 ' + draft.contentHash,
+        action: 'edited',
+      });
+      const newer = fixture.decision(edited, draft, {
+        command: 'write_dry_run',
+        commandHash: 'd'.repeat(64),
+        permission: later === 'denied' ? 'read' : 'none',
+        permissionSource: later === 'denied' ? 'github_live' : 'unresolved',
+      });
+      await fixture.recordDecision(newer);
+      await expect(
+        fixture.store.recordDecision({
+          ...fixture.decision(delivery, draft),
+          observationFence: older!.observationFence!,
+        }),
+      ).rejects.toMatchObject({ reason: 'conflict' });
+      expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(false);
+      expect(await fixture.store.beginSend(lease.lease)).toBe(false);
+      await fixture.recordDecision(fixture.decision(delivery, draft));
+      expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(true);
+    },
+  );
+
+  it('does not let invalid signed projections, other comments or tenants fence a valid receipt', async () => {
+    const { binding, draft, delivery, result } = await decision();
+    const lease = await claim(result.receipt.id, binding.tenantId);
+    const invalid = await fixture.seedDelivery({
+      binding,
+      commentId: delivery.commentId,
+      body: 'ordinary text',
+      action: 'edited',
+      rawTransform: (p) => ({ ...p, action: 'created' }),
+    });
+    expect(await fixture.store.loadDelivery(invalid)).toBeNull();
+    const other = await fixture.seedDelivery({ binding, body: 'ordinary text', action: 'edited' });
+    await fixture.store.loadDelivery(other);
+    await fixture.store.ignoreDelivery({ ...other, reason: 'non_command' });
+    const foreign = await fixture.seedBinding();
+    const foreignDelivery = await fixture.seedDelivery({
+      binding: foreign,
+      commentId: delivery.commentId,
+      body: 'ordinary text',
+      action: 'edited',
+    });
+    await fixture.store.loadDelivery(foreignDelivery);
+    await fixture.store.ignoreDelivery({ ...foreignDelivery, reason: 'non_command' });
+    expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(true);
+    expect(draft.version).toBe(1);
+  });
+
+  it('serializes concurrent acquisitions and fences a committed but unacknowledged acquisition', async () => {
+    const { binding, draft, delivery, result } = await decision();
+    const lease = await claim(result.receipt.id, binding.tenantId);
+    const [a, b] = await Promise.all([
+      fixture.store.loadDelivery(delivery),
+      fixture.store.loadDelivery(delivery),
+    ]);
+    expect(a?.observationFence).toBeTruthy();
+    expect(b?.observationFence).toBeTruthy();
+    const ids = [a!.observationFence!, b!.observationFence!].sort((x, y) =>
+      BigInt(x) < BigInt(y) ? -1 : 1,
+    );
+    expect(ids[0]).not.toBe(ids[1]);
+    await expect(
+      fixture.store.recordDecision({
+        ...fixture.decision(delivery, draft),
+        observationFence: ids[0]!,
+      }),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    await fixture.store.recordDecision({
+      ...fixture.decision(delivery, draft),
+      observationFence: ids[1]!,
+    });
+    expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(true);
+    const ambiguous = createPlannerStore({
+      async transaction(tenant, operation, signal) {
+        await fixture.database.transaction(tenant, operation, signal);
+        throw new Error('Synthetic lost COMMIT acknowledgement');
+      },
+      close: async () => {},
+    } as TenantDatabase);
+    await expect(ambiguous.loadDelivery(delivery)).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(false);
+    await fixture.recordDecision(fixture.decision(delivery, draft));
+    expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(true);
+  });
+
+  it('does not renew an expired pre-read acquisition by persisting a recent response', async () => {
+    const { binding, draft, delivery, result } = await decision();
+    const lease = await claim(result.receipt.id, binding.tenantId);
+    const acquired = await fixture.store.loadDelivery(delivery);
+    await fixture.postgres.admin.query('SELECT pg_sleep(16)');
+    await expect(
+      fixture.store.recordDecision({
+        ...fixture.decision(delivery, draft),
+        observationFence: acquired!.observationFence!,
+      }),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(false);
+    await fixture.recordDecision(fixture.decision(delivery, draft));
+    expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(true);
+  }, 25_000);
+
+  it('invalidates an older receipt on an ignored or sender-mismatched edit and recovers after cancellation', async () => {
+    const { binding, draft, delivery, result } = await decision();
+    const lease = await claim(result.receipt.id, binding.tenantId);
+    const ignored = await fixture.seedDelivery({
+      binding,
+      commentId: delivery.commentId,
+      body: 'ordinary edited text',
+      action: 'edited',
+    });
+    await fixture.store.loadDelivery(ignored);
+    await fixture.store.ignoreDelivery({ ...ignored, reason: 'non_command' });
+    expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(false);
+    await fixture.recordDecision(fixture.decision(delivery, draft));
+    expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(true);
+    const mismatch = await fixture.seedDelivery({
+      binding,
+      commentId: delivery.commentId,
+      body: '/write 1 ' + draft.contentHash,
+      senderId: 999,
+      authorId: 123,
+      action: 'edited',
+    });
+    const ticket = await fixture.store.loadDelivery(mismatch);
+    expect(ticket?.observationFence).toBeTruthy();
+    await expect(
+      fixture.store.recordDecision({
+        ...fixture.decision(mismatch, draft),
+        observationFence: ticket!.observationFence!,
+      }),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    expect(await fixture.store.beginSend(lease.lease)).toBe(false);
+    // An uncompleted later acquisition models cancellation; it remains blocking
+    // until a genuinely fresh acquisition and decision is committed.
+    await fixture.store.loadDelivery(delivery);
+    expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(false);
+    await fixture.recordDecision(fixture.decision(delivery, draft));
+    expect(await fixture.store.authorizeReceipt(lease.lease)).toBe(true);
+  });
 
   it('serializes distinct edited attempts per comment through sending, delay and uncertainty', async () => {
     const { binding, draft, delivery, result } = await decision();
@@ -295,7 +461,7 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       body: '/write 1 ' + draft.contentHash,
       action: 'edited',
     });
-    const second = await fixture.store.recordDecision(
+    const second = await fixture.recordDecision(
       fixture.decision(edited, draft, { command: 'write_dry_run', commandHash: 'b'.repeat(64) }),
     );
     const secondLease = await claim(second.receipt.id, binding.tenantId);
@@ -313,9 +479,7 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       binding,
       body: '/approve-plan 1 ' + draft.contentHash,
     });
-    const independent = await fixture.store.recordDecision(
-      fixture.decision(independentDelivery, draft),
-    );
+    const independent = await fixture.recordDecision(fixture.decision(independentDelivery, draft));
     const independentLease = await claim(independent.receipt.id, binding.tenantId);
     expect(await fixture.store.beginSend(independentLease.lease)).toBe(true);
     expect(await fixture.store.markUncertain(independentLease.lease)).toBe(true);
@@ -325,7 +489,7 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       body: '/write 1 ' + draft.contentHash,
       action: 'edited',
     });
-    const blocked = await fixture.store.recordDecision(
+    const blocked = await fixture.recordDecision(
       fixture.decision(nextEdit, draft, { command: 'write_dry_run', commandHash: 'c'.repeat(64) }),
     );
     const blockedLease = await claim(blocked.receipt.id, binding.tenantId);
@@ -410,7 +574,7 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
         binding,
         body: '/approve-plan 1 ' + draft.contentHash,
       });
-      const result = await fixture.store.recordDecision(
+      const result = await fixture.recordDecision(
         fixture.decision(delivery, draft, { permission, permissionSource: source }),
       );
       expect(result.outcome).toBe(expected);
@@ -420,23 +584,23 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       body: '/approve-plan 1 ' + draft.contentHash,
     });
     expect(
-      (await fixture.store.recordDecision(fixture.decision(stale, draft, { expectedVersion: 2 })))
+      (await fixture.recordDecision(fixture.decision(stale, draft, { expectedVersion: 2 })))
         .outcome,
     ).toBe('stale');
     const valid = await fixture.seedDelivery({
       binding,
       body: '/approve-plan 1 ' + draft.contentHash,
     });
-    const approved = await fixture.store.recordDecision(fixture.decision(valid, draft));
+    const approved = await fixture.recordDecision(fixture.decision(valid, draft));
     expect(approved.outcome).toBe('dry_run_authorized');
     expect(approved.receipt.body).toContain('No plan-write approval');
-    expect(await fixture.store.recordDecision(fixture.decision(valid, draft))).toEqual(approved);
+    expect(await fixture.recordDecision(fixture.decision(valid, draft))).toEqual(approved);
     expect(
-      await fixture.store.recordDecision(fixture.decision(valid, draft, { permission: 'read' })),
+      await fixture.recordDecision(fixture.decision(valid, draft, { permission: 'read' })),
     ).toEqual(approved);
     const held = await claim(approved.receipt.id, binding.tenantId);
     expect(await fixture.store.authorizeReceipt(held.lease)).toBe(false);
-    await fixture.store.recordDecision(fixture.decision(valid, draft));
+    await fixture.recordDecision(fixture.decision(valid, draft));
     expect(await fixture.store.authorizeReceipt(held.lease)).toBe(true);
   });
 
@@ -445,24 +609,18 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       draft = await fixture.store.putPreview(fixture.previewInput(binding));
     const before = await fixture.seedDelivery({ binding, body: '/write 1 ' + draft.contentHash });
     expect(
-      (
-        await fixture.store.recordDecision(
-          fixture.decision(before, draft, { command: 'write_dry_run' }),
-        )
-      ).outcome,
+      (await fixture.recordDecision(fixture.decision(before, draft, { command: 'write_dry_run' })))
+        .outcome,
     ).toBe('stale');
     const approve = await fixture.seedDelivery({
       binding,
       body: '/approve-plan 1 ' + draft.contentHash,
     });
-    await fixture.store.recordDecision(fixture.decision(approve, draft));
+    await fixture.recordDecision(fixture.decision(approve, draft));
     const after = await fixture.seedDelivery({ binding, body: '/write 1 ' + draft.contentHash });
     expect(
-      (
-        await fixture.store.recordDecision(
-          fixture.decision(after, draft, { command: 'write_dry_run' }),
-        )
-      ).outcome,
+      (await fixture.recordDecision(fixture.decision(after, draft, { command: 'write_dry_run' })))
+        .outcome,
     ).toBe('dry_run_ready');
   });
 
@@ -565,7 +723,7 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     });
     for (const delta of [-60_000, 60_000])
       await expect(
-        fixture.store.recordDecision(
+        fixture.recordDecision(
           fixture.decision(delivery, draft, {
             permissionCheckedAt: new Date(Date.now() + delta).toISOString(),
           }),
@@ -628,10 +786,10 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       );
       await client.query('ROLLBACK');
       const policies = await client.query<{ relforcerowsecurity: boolean }>(
-        "SELECT c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname IN ('planner_sessions','planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_receipts','planner_ignored_deliveries','planner_send_resolutions')",
+        "SELECT c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname IN ('planner_sessions','planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_receipts','planner_ignored_deliveries','planner_send_resolutions','planner_comment_fences')",
         [owned.schema],
       );
-      expect(policies.rows).toHaveLength(8);
+      expect(policies.rows).toHaveLength(9);
       expect(policies.rows.every((row) => row.relforcerowsecurity)).toBe(true);
     } finally {
       await client.query('ROLLBACK').catch(() => undefined);

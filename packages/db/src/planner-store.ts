@@ -52,6 +52,7 @@ export interface PlannerDelivery {
   readonly rawBody: Buffer;
   readonly rawSha256: string;
   readonly retryBlocked: boolean;
+  readonly observationFence: string | null;
   readonly issueNumber: number;
   readonly commentId: number;
   readonly senderId: number;
@@ -85,6 +86,7 @@ export interface PlannerPreviewInput {
 export interface PlannerDecisionInput {
   readonly tenantId: string;
   readonly referenceId: string;
+  readonly observationFence: string;
   readonly commentId: number;
   readonly actorId: number;
   readonly actorLogin: string;
@@ -422,6 +424,7 @@ async function delivery(
     rawBody: Buffer.from(row.raw_body),
     rawSha256: row.raw_sha256,
     retryBlocked: deferred.rows.length > 0,
+    observationFence: null,
     issueNumber: issue.number as number,
     commentId: comment.id as number,
     senderId: sender.id as number,
@@ -554,14 +557,18 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
     const observation = (
       await q.query<Row>(
         `SELECT o.attempt_id,a.actor_id,o.permission,o.permission_source,o.decision_outcome,
+        (f.created_at>clock_timestamp()-interval '15 seconds' AND f.created_at<=clock_timestamp()) AS acquisition_recent,
         (o.permission_checked_at>clock_timestamp()-interval '15 seconds' AND o.permission_checked_at<=clock_timestamp()+interval '1 second') AS recent
-       FROM planner_delivery_observations o JOIN planner_attempts a ON a.tenant_id=o.tenant_id AND a.id=o.attempt_id
-       WHERE a.tenant_id=$1 AND a.session_id=$2 AND a.comment_id=$3 ORDER BY o.id DESC LIMIT 1`,
+       FROM planner_comment_fences f
+       LEFT JOIN planner_delivery_observations o ON o.fence_id=f.id AND o.tenant_id=f.tenant_id
+       LEFT JOIN planner_attempts a ON a.tenant_id=o.tenant_id AND a.id=o.attempt_id
+       WHERE f.tenant_id=$1 AND f.session_id=$2 AND f.comment_id=$3 ORDER BY f.id DESC LIMIT 1`,
         [tenantId, row.session_id, row.comment_id],
       )
     ).rows[0];
     if (
       !observation ||
+      observation.acquisition_recent !== true ||
       observation.attempt_id !== row.attempt_id ||
       String(observation.actor_id) !== String(row.actor_id) ||
       observation.decision_outcome !== row.outcome
@@ -665,7 +672,32 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
     async loadDelivery(input, signal) {
       const x = snapshot(() => ({ tenantId: input.tenantId, referenceId: input.referenceId }));
       tenantReference(x.tenantId, x.referenceId);
-      return run(x.tenantId, async (q) => ok(await delivery(q, x.tenantId, x.referenceId)), signal);
+      return run(
+        x.tenantId,
+        async (q) => {
+          const item = await delivery(q, x.tenantId, x.referenceId);
+          if (!item) return ok(null);
+          await lock(q, sessionKey(x.tenantId, item.binding.repositoryId, item.issueNumber));
+          // Revalidate signed bytes and binding after acquiring the session lock.
+          const checked = await delivery(q, x.tenantId, x.referenceId);
+          if (!checked) return ok(null);
+          const saved = await session(
+            q,
+            x.tenantId,
+            checked.binding.repositoryId,
+            checked.issueNumber,
+            checked.binding,
+          );
+          if (!saved) return ok(checked);
+          const issued = await q.query<{ id: string }>(
+            'INSERT INTO planner_comment_fences (tenant_id,session_id,comment_id,reference_id) VALUES($1,$2,$3,$4) RETURNING id::text',
+            [x.tenantId, saved.id, checked.commentId, x.referenceId],
+          );
+          if (!issued.rows[0]?.id) throw new Error('Planner observation fence unavailable');
+          return ok({ ...checked, observationFence: issued.rows[0].id });
+        },
+        signal,
+      );
     },
     async ignoreDelivery(input, signal) {
       const x = snapshot(() => ({
@@ -689,6 +721,21 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             (x.reason === 'non_command' && isPlannerCommandCandidate(item.commentBody))
           )
             return bad('conflict');
+          await lock(q, sessionKey(x.tenantId, item.binding.repositoryId, item.issueNumber));
+          const checked = await delivery(q, x.tenantId, x.referenceId);
+          if (!checked) return bad('unavailable');
+          const saved = await session(
+            q,
+            x.tenantId,
+            checked.binding.repositoryId,
+            checked.issueNumber,
+            checked.binding,
+          );
+          if (saved)
+            await q.query(
+              'INSERT INTO planner_comment_fences (tenant_id,session_id,comment_id,reference_id) VALUES($1,$2,$3,$4)',
+              [x.tenantId, saved.id, checked.commentId, x.referenceId],
+            );
           const observed = (
             await q.query(
               'SELECT attempt_id FROM planner_delivery_observations WHERE tenant_id=$1 AND reference_id=$2',
@@ -715,6 +762,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
       const x = snapshot(() => ({
         tenantId: input.tenantId,
         referenceId: input.referenceId,
+        observationFence: input.observationFence,
         commentId: input.commentId,
         actorId: input.actorId,
         actorLogin: input.actorLogin,
@@ -733,7 +781,11 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
       }));
       tenantReference(x.tenantId, x.referenceId);
       requireInput(
-        positive(x.commentId) &&
+        typeof x.observationFence === 'string' &&
+          epoch.test(x.observationFence) &&
+          BigInt(x.observationFence) > 0n &&
+          BigInt(x.observationFence) <= 9223372036854775807n &&
+          positive(x.commentId) &&
           positive(x.actorId) &&
           typeof x.actorLogin === 'string' &&
           /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(x.actorLogin) &&
@@ -791,6 +843,19 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           );
           const draft = saved ? await currentDraft(q, x.tenantId, saved, item.binding) : null;
           if (!saved || !draft) return bad('unavailable');
+          const latestFence = (
+            await q.query<{ id: string; reference_id: string; acquisition_recent: boolean }>(
+              "SELECT id::text,reference_id,(created_at>clock_timestamp()-interval '15 seconds' AND created_at<=clock_timestamp()) AS acquisition_recent FROM planner_comment_fences f WHERE f.tenant_id=$1 AND f.session_id=$2 AND f.comment_id=$3 ORDER BY f.id DESC LIMIT 1",
+              [x.tenantId, saved.id, item.commentId],
+            )
+          ).rows[0];
+          if (
+            !latestFence ||
+            !latestFence.acquisition_recent ||
+            latestFence.id !== x.observationFence ||
+            latestFence.reference_id !== x.referenceId
+          )
+            return bad('conflict');
           const now = (await q.query<{ now: string }>('SELECT clock_timestamp()::text AS now'))
             .rows[0]?.now;
           const checked = Date.parse(x.permissionCheckedAt),
@@ -869,7 +934,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           )
             return bad('conflict');
           await q.query(
-            'INSERT INTO planner_delivery_observations (tenant_id,reference_id,attempt_id,permission,permission_source,permission_checked_at,decision_outcome) VALUES($1,$2,$3,$4,$5,$6,$7)',
+            'INSERT INTO planner_delivery_observations (tenant_id,reference_id,attempt_id,permission,permission_source,permission_checked_at,decision_outcome,fence_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
             [
               x.tenantId,
               x.referenceId,
@@ -878,6 +943,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
               x.permissionSource,
               x.permissionCheckedAt,
               outcome,
+              x.observationFence,
             ],
           );
           const retained = (

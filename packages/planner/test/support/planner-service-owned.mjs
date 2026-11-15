@@ -541,6 +541,105 @@ try {
     passed.push(`newer_${later}_supersedes_old_command`);
   }
 
+  for (const later of ['denied', 'unavailable']) {
+    const ordered = await scenario();
+    const storedDraft = await fixture.store.getDraft({
+      tenantId: ordered.binding.tenantId,
+      repositoryId: ordered.binding.repositoryId,
+      issueNumber: 7,
+    });
+    assert.ok(storedDraft);
+    await fixture.recordDecision(fixture.decision(ordered.delivery, storedDraft));
+    let oldAcquired;
+    const oldHeld = new Promise((resolve) => {
+      oldAcquired = resolve;
+    });
+    let resumeOld;
+    const oldGate = new Promise((resolve) => {
+      resumeOld = resolve;
+    });
+    const delayedStore = {
+      ...fixture.store,
+      async recordDecision(...args) {
+        oldAcquired();
+        await oldGate;
+        return fixture.store.recordDecision(...args);
+      },
+    };
+    const delayed = ordered.makeProcessor(delayedStore).process(ordered.input);
+    await deadline(oldHeld);
+    const editedBody = `/write ${ordered.draft.version} ${ordered.draft.hash}`;
+    ordered.state.comments.find((c) => c.id === ordered.delivery.commentId).body = editedBody;
+    const edit = await fixture.seedDelivery({
+      binding: ordered.binding,
+      commentId: ordered.delivery.commentId,
+      body: editedBody,
+      action: 'edited',
+    });
+    ordered.state.permission = later === 'denied' ? 'read' : 'write';
+    ordered.state.permissionUnavailable = later === 'unavailable';
+    const next = await ordered.processor.process({
+      tenantId: ordered.binding.tenantId,
+      referenceId: edit.referenceId,
+    });
+    assert.equal(next.ackable, true);
+    assert.equal(next.decision, later === 'denied' ? 'denied' : 'permission_unavailable');
+    const posts = postCount;
+    resumeOld();
+    assert.equal((await deadline(delayed)).ackable, false);
+    assert.equal(postCount, posts);
+    ordered.state.permissionUnavailable = false;
+    ordered.state.permission = 'write';
+    ordered.state.comments.find((c) => c.id === ordered.delivery.commentId).body =
+      `/approve-plan ${ordered.draft.version} ${ordered.draft.hash}`;
+    assert.equal((await ordered.processor.process(ordered.input)).ackable, true);
+    passed.push(`acquired_old_allow_fenced_by_${later}`);
+  }
+
+  for (const kind of ['ignored', 'sender_mismatch']) {
+    const edited = await scenario();
+    let oldAdmitted;
+    const oldHeld = new Promise((resolve) => {
+      oldAdmitted = resolve;
+    });
+    let resume;
+    const gate = new Promise((resolve) => {
+      resume = resolve;
+    });
+    const heldStore = {
+      ...fixture.store,
+      async authorizeReceipt(...args) {
+        oldAdmitted();
+        await gate;
+        return fixture.store.authorizeReceipt(...args);
+      },
+    };
+    const old = edited.makeProcessor(heldStore).process(edited.input);
+    await deadline(oldHeld);
+    const body =
+      kind === 'ignored'
+        ? 'ordinary edited text'
+        : `/write ${edited.draft.version} ${edited.draft.hash}`;
+    edited.state.comments.find((c) => c.id === edited.delivery.commentId).body = body;
+    const next = await fixture.seedDelivery({
+      binding: edited.binding,
+      commentId: edited.delivery.commentId,
+      body,
+      action: 'edited',
+      ...(kind === 'sender_mismatch' ? { senderId: 999, authorId: 123 } : {}),
+    });
+    const result = await edited.processor.process({
+      tenantId: edited.binding.tenantId,
+      referenceId: next.referenceId,
+    });
+    assert.equal(result.ackable, kind === 'ignored');
+    const posts = postCount;
+    resume();
+    assert.equal((await deadline(old)).ackable, false);
+    assert.equal(postCount, posts);
+    passed.push(`edited_${kind}_invalidates_old`);
+  }
+
   const denied = await scenario();
   denied.state.permission = 'read';
   const deniedResult = await denied.processor.process(denied.input);

@@ -144,7 +144,7 @@
     {
       "version": "0037",
       "name": "0037_planner_comment_runtime.sql",
-      "checksum": "19ab4e9fbc2d6cb540b3385e3ddb85f9033dd570fdbdfa2b650c81ca619fd825"
+      "checksum": "110361920e5e1c82e0b14ea5cca6905e8a0d462f4946cbed49eef9ec97f46de4"
     }
   ],
   "catalog": [
@@ -292,6 +292,11 @@
       "kind": "array_type",
       "name": "_planner_attempts",
       "definition": ["planner_attempts", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_comment_fences",
+      "definition": ["planner_comment_fences", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -7684,6 +7689,236 @@
     },
     {
       "kind": "column",
+      "name": "planner_comment_fences.app_namespace",
+      "definition": [
+        6,
+        "text",
+        true,
+        "'planner'::text",
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_comment_fences.comment_id",
+      "definition": [
+        4,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_comment_fences.created_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_comment_fences.id",
+      "definition": [
+        1,
+        "bigint",
+        true,
+        null,
+        "a",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_comment_fences.reference_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_comment_fences.session_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_comment_fences.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_comment_fences_id_seq.is_called",
+      "definition": [
+        3,
+        "boolean",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_comment_fences_id_seq.last_value",
+      "definition": [
+        1,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_comment_fences_id_seq.log_cnt",
+      "definition": [
+        2,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "planner_delivery_observations.app_namespace",
       "definition": [
         4,
@@ -7732,7 +7967,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.decision_outcome",
       "definition": [
-        10,
+        11,
         "text",
         true,
         null,
@@ -7743,6 +7978,29 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_delivery_observations.fence_id",
+      "definition": [
+        6,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -7778,7 +8036,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.observed_at",
       "definition": [
-        9,
+        10,
         "timestamp with time zone",
         true,
         "clock_timestamp()",
@@ -7801,7 +8059,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.permission",
       "definition": [
-        6,
+        7,
         "text",
         true,
         null,
@@ -7824,7 +8082,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.permission_checked_at",
       "definition": [
-        8,
+        9,
         "timestamp with time zone",
         true,
         null,
@@ -7847,7 +8105,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.permission_source",
       "definition": [
-        7,
+        8,
         "text",
         true,
         null,
@@ -16569,6 +16827,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "planner_comment_fences",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "planner_delivery_observations",
       "definition": ["ctr", null, null]
     },
@@ -19057,6 +19320,58 @@
     },
     {
       "kind": "constraint",
+      "name": "planner_comment_fences.planner_comment_fences_app_namespace_check",
+      "definition": ["CHECK (app_namespace = 'planner'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_comment_fences.planner_comment_fences_comment_id_check",
+      "definition": ["CHECK (comment_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_comment_fences.planner_comment_fences_id_tenant_id_key",
+      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_comment_fences.planner_comment_fences_id_tenant_id_reference_id_key",
+      "definition": ["UNIQUE (id, tenant_id, reference_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_comment_fences.planner_comment_fences_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_comment_fences.planner_comment_fences_reference_id_tenant_id_app_namespac_fkey",
+      "definition": [
+        "FOREIGN KEY (reference_id, tenant_id, app_namespace) REFERENCES webhook_outbox(id, tenant_id, app_namespace)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_comment_fences.planner_comment_fences_session_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (session_id, tenant_id) REFERENCES planner_sessions(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_comment_fences.planner_comment_fences_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "planner_delivery_observations.planner_delivery_observations_app_namespace_check",
       "definition": ["CHECK (app_namespace = 'planner'::text)", false, false, true, null]
     },
@@ -19076,6 +19391,22 @@
       "name": "planner_delivery_observations.planner_delivery_observations_decision_outcome_check",
       "definition": [
         "CHECK (decision_outcome = ANY (ARRAY['dry_run_authorized'::text, 'dry_run_ready'::text, 'denied'::text, 'stale'::text, 'help'::text, 'unsupported'::text, 'permission_unavailable'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_delivery_observations.planner_delivery_observations_fence_id_tenant_id_key",
+      "definition": ["UNIQUE (fence_id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_delivery_observations.planner_delivery_observations_fence_id_tenant_id_reference_fkey",
+      "definition": [
+        "FOREIGN KEY (fence_id, tenant_id, reference_id) REFERENCES planner_comment_fences(id, tenant_id, reference_id)",
         false,
         false,
         true,
@@ -24590,6 +24921,66 @@
       "name": "planner_attempts_tenant_id_session_id_comment_id_command_ha_key",
       "definition": [
         "CREATE UNIQUE INDEX planner_attempts_tenant_id_session_id_comment_id_command_ha_key ON <fixture_schema>.planner_attempts USING btree (tenant_id, session_id, comment_id, command_hash)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_comment_fences_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_comment_fences_id_tenant_id_key ON <fixture_schema>.planner_comment_fences USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_comment_fences_id_tenant_id_reference_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_comment_fences_id_tenant_id_reference_id_key ON <fixture_schema>.planner_comment_fences USING btree (id, tenant_id, reference_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_comment_fences_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_comment_fences_pkey ON <fixture_schema>.planner_comment_fences USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_delivery_observations_fence_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_delivery_observations_fence_id_tenant_id_key ON <fixture_schema>.planner_delivery_observations USING btree (fence_id, tenant_id)",
         true,
         true,
         true,
@@ -33272,6 +33663,190 @@
     },
     {
       "kind": "index_column",
+      "name": "planner_comment_fences_id_tenant_id_key.1",
+      "definition": [
+        "id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_comment_fences_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_comment_fences_id_tenant_id_reference_id_key.1",
+      "definition": [
+        "id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_comment_fences_id_tenant_id_reference_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_comment_fences_id_tenant_id_reference_id_key.3",
+      "definition": [
+        "reference_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_comment_fences_pkey.1",
+      "definition": [
+        "id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_delivery_observations_fence_id_tenant_id_key.1",
+      "definition": [
+        "fence_id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_delivery_observations_fence_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "planner_delivery_observations_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -41105,12 +41680,62 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "planner_comment_fences.planner_comment_fences_reference_id_tenant_id_app_namespac_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_comment_fences.planner_comment_fences_reference_id_tenant_id_app_namespac_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_comment_fences.planner_comment_fences_session_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_comment_fences.planner_comment_fences_session_id_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_comment_fences.planner_comment_fences_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_comment_fences.planner_comment_fences_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_comment_fences.planner_delivery_observations_fence_id_tenant_id_reference_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_comment_fences.planner_delivery_observations_fence_id_tenant_id_reference_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "planner_delivery_observations.planner_delivery_observations_attempt_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
     {
       "kind": "internal_trigger",
       "name": "planner_delivery_observations.planner_delivery_observations_attempt_id_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_delivery_observations.planner_delivery_observations_fence_id_tenant_id_reference_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_delivery_observations.planner_delivery_observations_fence_id_tenant_id_reference_fkey.5",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -41301,6 +41926,16 @@
     {
       "kind": "internal_trigger",
       "name": "planner_sessions.planner_attempts_session_id_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_sessions.planner_comment_fences_session_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_sessions.planner_comment_fences_session_id_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
@@ -42365,6 +43000,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "tenants.planner_comment_fences_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.planner_comment_fences_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "tenants.planner_delivery_observations_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -42891,6 +43536,16 @@
     {
       "kind": "internal_trigger",
       "name": "webhook_outbox.planner_attempts_reference_id_tenant_id_app_namespace_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.planner_comment_fences_reference_id_tenant_id_app_namespac_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.planner_comment_fences_reference_id_tenant_id_app_namespac_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
@@ -43702,6 +44357,30 @@
     {
       "kind": "policy",
       "name": "planner_attempts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_comment_fences.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_comment_fences.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -45085,6 +45764,46 @@
     },
     {
       "kind": "relation",
+      "name": "planner_comment_fences",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_comment_fences_id_seq",
+      "definition": [
+        "S",
+        null,
+        "ctr",
+        null,
+        null,
+        false,
+        false,
+        "p",
+        "n",
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "planner_delivery_observations",
       "definition": [
         "r",
@@ -45870,6 +46589,20 @@
     },
     {
       "kind": "sequence",
+      "name": "planner_comment_fences_id_seq",
+      "definition": [
+        "bigint",
+        1,
+        1,
+        9223372036854776000,
+        1,
+        1,
+        false,
+        "<fixture_schema>.planner_comment_fences.id"
+      ]
+    },
+    {
+      "kind": "sequence",
       "name": "planner_delivery_observations_id_seq",
       "definition": [
         "bigint",
@@ -46247,6 +46980,24 @@
       "name": "planner_attempts.prevent_truncate",
       "definition": [
         "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_attempts FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_comment_fences.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_comment_fences FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_comment_fences.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_comment_fences FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
         "O",
         null
       ]

@@ -83,6 +83,7 @@ export async function startPlannerFixture() {
       'planner_receipts',
       'planner_ignored_deliveries',
       'planner_send_resolutions',
+      'planner_comment_fences',
     ]) {
       await postgres.admin.query(
         'GRANT SELECT,INSERT,UPDATE,DELETE ON ' + table(name) + ' TO planner_fixture_service',
@@ -304,7 +305,7 @@ export async function startPlannerFixture() {
       delivery: Awaited<ReturnType<typeof seedDelivery>>,
       draft: PlannerDraft,
       overrides: Partial<PlannerDecisionInput> = {},
-    ): PlannerDecisionInput => ({
+    ): Omit<PlannerDecisionInput, 'observationFence'> => ({
       tenantId: delivery.tenantId,
       referenceId: delivery.referenceId,
       commentId: delivery.commentId,
@@ -328,12 +329,21 @@ export async function startPlannerFixture() {
       replyBodies,
       ...overrides,
     });
+    async function recordDecision(input: Omit<PlannerDecisionInput, 'observationFence'>) {
+      const delivery = await store.loadDelivery({
+        tenantId: input.tenantId,
+        referenceId: input.referenceId,
+      });
+      if (!delivery?.observationFence) throw new Error('Planner fixture observation unavailable');
+      return store.recordDecision({ ...input, observationFence: delivery.observationFence });
+    }
     return {
       postgres,
       schema,
       table,
       database: serviceDatabase,
       store,
+      recordDecision,
       serviceConnectionString: url.toString(),
       seedBinding,
       seedDelivery,

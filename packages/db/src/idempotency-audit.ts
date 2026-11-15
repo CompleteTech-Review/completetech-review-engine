@@ -76,6 +76,12 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'Each observed command identity has one immutable dry-run decision.',
   },
   {
+    table: 'planner_comment_fences',
+    mechanism: 'natural_key',
+    keyColumns: ['id', 'tenant_id'],
+    note: 'Every pre-read acquisition has a unique immutable per-comment fence.',
+  },
+  {
     table: 'planner_delivery_observations',
     mechanism: 'natural_key',
     keyColumns: ['id', 'tenant_id'],

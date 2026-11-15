@@ -73,6 +73,7 @@ function harness(command = `/approve-plan 1 ${preview.hash}`) {
     payload: { sender: { type: 'User', login: 'actor' }, comment: { user: { type: 'User' } } },
     rawBody: Buffer.from('{}'),
     retryBlocked: false,
+    observationFence: '1',
     rawSha256: sha256('{}'),
     issueNumber: 7,
     commentId: 91,

@@ -66,19 +66,38 @@ CREATE TABLE planner_attempts (
   FOREIGN KEY (reference_id,tenant_id,app_namespace) REFERENCES webhook_outbox(id,tenant_id,app_namespace)
 );
 
+-- Issued before remote reads, under the issue-session lock. An uncompleted
+-- newest fence invalidates older observations until a fresh acquisition completes.
+CREATE TABLE planner_comment_fences (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES tenants(id),
+  session_id uuid NOT NULL,
+  comment_id bigint NOT NULL CHECK (comment_id > 0),
+  reference_id uuid NOT NULL,
+  app_namespace text NOT NULL DEFAULT 'planner' CHECK (app_namespace='planner'),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  UNIQUE (id, tenant_id),
+  UNIQUE (id, tenant_id, reference_id),
+  FOREIGN KEY (session_id, tenant_id) REFERENCES planner_sessions(id, tenant_id),
+  FOREIGN KEY (reference_id,tenant_id,app_namespace) REFERENCES webhook_outbox(id,tenant_id,app_namespace)
+);
+
 CREATE TABLE planner_delivery_observations (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id uuid NOT NULL REFERENCES tenants(id),
   reference_id uuid NOT NULL,
   app_namespace text NOT NULL DEFAULT 'planner' CHECK (app_namespace='planner'),
   attempt_id uuid NOT NULL,
+  fence_id bigint NOT NULL,
   permission text NOT NULL CHECK (permission IN ('admin','maintain','write','triage','read','none')),
   permission_source text NOT NULL CHECK (permission_source IN ('github_live','unresolved')),
   permission_checked_at timestamptz NOT NULL,
   observed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   decision_outcome text NOT NULL CHECK (decision_outcome IN ('dry_run_authorized','dry_run_ready','denied','stale','help','unsupported','permission_unavailable')),
   UNIQUE (id, tenant_id),
+  UNIQUE (fence_id, tenant_id),
   FOREIGN KEY (reference_id,tenant_id,app_namespace) REFERENCES webhook_outbox(id,tenant_id,app_namespace),
+  FOREIGN KEY (fence_id,tenant_id,reference_id) REFERENCES planner_comment_fences(id,tenant_id,reference_id),
   FOREIGN KEY (attempt_id, tenant_id) REFERENCES planner_attempts(id, tenant_id)
 );
 
@@ -235,10 +254,10 @@ CREATE TRIGGER planner_receipts_identity BEFORE INSERT OR UPDATE OR DELETE ON pl
 DO $$
 DECLARE relation text;
 BEGIN
-  FOREACH relation IN ARRAY ARRAY['planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_ignored_deliveries','planner_send_resolutions'] LOOP
+  FOREACH relation IN ARRAY ARRAY['planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_ignored_deliveries','planner_send_resolutions','planner_comment_fences'] LOOP
     EXECUTE format('CREATE TRIGGER preserve_record BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()',relation);
   END LOOP;
-  FOREACH relation IN ARRAY ARRAY['planner_sessions','planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_receipts','planner_ignored_deliveries','planner_send_resolutions'] LOOP
+  FOREACH relation IN ARRAY ARRAY['planner_sessions','planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_receipts','planner_ignored_deliveries','planner_send_resolutions','planner_comment_fences'] LOOP
     EXECUTE format('CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON %I FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()',relation);
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',relation);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY',relation);

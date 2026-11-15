@@ -68,8 +68,16 @@ tenant or repository claims in the message body never select authority. The proc
 reparses retained signed bytes using their retained transport type, checks the event,
 delivery, action, installation and repository against stored metadata and requires the
 JSON projection to match before selecting a command. Each processing attempt retains a
-new observation. Final authorization and send intent select the latest observation
-across all commands for that tenant, session and comment under the same session lock.
+new observation. Before any live GitHub read, a validated delivery obtains an immutable
+per-comment acquisition fence under the session lock. A newer issued fence supersedes
+older acquisitions even if the older network response persists later; an unfinished or
+cancelled newest acquisition remains blocking until a genuinely fresh acquisition
+completes. A database-timed acquisition must be no older than 15 seconds and cannot
+be in the future both at completion and at a final send check; persisting a delayed
+response cannot renew its age. Valid ignored and sender-mismatched edits also invalidate
+prior authority.
+Final authorization and send intent select the observation completed for the latest
+fence across all commands for that tenant, session and comment under the same lock.
 The latest command attempt, actor and outcome must match the receipt; a newer edit,
 denial or unavailable permission blocks the old receipt, and a fresh allow for a
 different command cannot authorize it. Reobserving the old command can resume its
@@ -128,7 +136,7 @@ validated as a whole. Keep parent planning and M4 issues open.
 Rollback disables the command/processor and retains immutable audit, preview and
 uncertain-send records. Never delete unresolved receipt history to force a retry.
 
-Migration rollback requires the actual table-owning migration login, locks all eight
+Migration rollback requires the actual table-owning migration login, locks all nine
 planner tables, disables FORCE RLS within the transaction, sets `row_security=off`
 and refuses any retained row across tenants. These controls and owner visibility
 require actual PostgreSQL validation; production retention and erasure remain separate.
