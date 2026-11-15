@@ -504,16 +504,19 @@ describe('provider provenance boundary', () => {
         usage: REVIEW_USAGE,
       }),
     } as unknown as ProviderAdapter;
-    const result = await new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES });
+    const result = await new FixtureReviewGateway(adapter).complete({
+      headSha: HEAD_SHA,
+      files: FILES,
+    });
     expect(result.findings).toHaveLength(1);
-    expect(result.findings[0]).toMatchObject({ file: 'src/eval.ts', line: 1, evidenceLevel: 'model_inferred' });
+    expect(result.findings[0]).toMatchObject({
+      file: 'src/eval.ts',
+      line: 1,
+      evidenceLevel: 'model_inferred',
+    });
   });
 
-  it.each([
-    { findings: 'bad' },
-    { findings: [{ source: 'model' }] },
-    { findings: [rangeSpec] },
-  ])(
+  it.each([{ findings: 'bad' }, { findings: [{ source: 'model' }] }, { findings: [rangeSpec] }])(
     'rejects malformed custom output and range violations with a bounded error',
     async (output) => {
       const adapter = {
