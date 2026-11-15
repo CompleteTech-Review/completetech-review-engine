@@ -18,14 +18,15 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint src test",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
+    "test": "pnpm build && vitest run",
     "mock": "tsx src/cli.ts"
   },
   "dependencies": {
     "@ctr/core": "workspace:*",
+    "@ctr/observability": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
-    "zod": "^4.6.7",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/commonmark": "0.27.10",

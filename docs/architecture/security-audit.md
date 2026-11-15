@@ -1,23 +1,34 @@
 # Unknown-tenant security audit foundation
 
-`security_audit_events` stores only unknown-tenant authorization denials. It has no
-production caller yet; this foundation does not implement authorization or complete
-#287. Tenant-resolved decisions remain in `audit_events`. Webhook signature rejection
-is transport authentication and is not integrated here.
+`security_audit_events` stores only unknown-tenant authorization denials. The
+[API authorization boundary](authorization-boundary.md) calls this writer through
+an optional configured audit store, using explicit global-audit credentials
+separate from the tenant-service credential. Both authorization URLs are required
+together; neither falls back to the migration `DATABASE_URL`. Tenant-resolved
+decisions remain in `audit_events` through the checked tenant factory. Webhook
+signature rejection is transport authentication and is not integrated here.
 
-A trusted future caller generates a fresh UUID for each logical decision and reuses it
+The API integration does not complete #287: live identity/session handling,
+membership and role grants, coverage of every sensitive endpoint/command, and
+deployment credential provisioning and verification remain outstanding.
+
+A trusted caller generates a fresh UUID for each logical decision and reuses it
 with the identical safe fields for retries. Verified identity must come from a trusted
 identity adapter; unresolved identity stays unresolved. The writer validates a bounded
 allowlist, commits on its own connection, and returns only after confirmed commit.
 An ambiguous commit can have persisted: retry the same UUID and payload. A conflicting
-payload fails. The future authorization caller must fail closed on any audit failure,
-and commit denial independently of business rollback; allow auditing and effects need
-separate transaction coordination. This writer itself performs no protected operation.
+payload fails. The API authorization caller fails closed on audit failure and commits
+denials independently of business rollback; allow auditing and effects need separate
+transaction coordination. This writer itself performs no protected operation.
 
 The writer needs INSERT and narrowly restricted SELECT to compare retries. It now
 checks the current connection before beginning its write: superuser, BYPASSRLS,
-owner, role-escalating, schema-creating, privileged-function and broader table
-credentials are rejected. A dedicated audit login receives only INSERT and SELECT
+database/schema/table-owner, role-escalating, schema-creating, privileged-function and broader table
+credentials are rejected. Ownership is checked independently of ordinary CREATE
+grants, including effective ownership through `pg_database_owner`: an owner can
+restore revoked privileges and destroy a schema containing tables owned by others.
+The current database and durable non-system schemas must remain administrator-owned.
+A dedicated audit login receives only INSERT and SELECT
 on this global table, separate from tenant-service credentials. Restrict
 access to trusted service and authorized security operators; no public audit reader or
 new deployment grants are provided. Update, delete and truncate triggers protect normal

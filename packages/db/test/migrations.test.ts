@@ -57,6 +57,10 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0020',
       '0021',
       '0022',
+      '0023',
+      '0024',
+      '0028',
+      '0034',
     ]);
   });
 
@@ -277,11 +281,13 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'tenants',
         'organizations',
         'repositories',
+        'repository_installation_bindings',
         'installations',
         'members',
         'roles',
         'member_roles',
         'webhook_deliveries',
+        'webhook_outbox',
         'delivery_reconciliations',
         'pull_requests',
         'commit_snapshots',
@@ -331,6 +337,11 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
           'plans',
           'agent_manifests',
           'security_audit_events',
+          'webhook_installation_routes',
+          'webhook_dispatch_routes',
+          // Administrator-owned role/capability routing metadata has no payload
+          // access and is denied to ordinary tenant credentials.
+          'installation_control_grants',
         ].includes(name),
     )) {
       const columns = await pool.query<{ column_name: string }>(
@@ -653,6 +664,29 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     ).rejects.toMatchObject({ code: '23503' });
   });
 
+  it('keeps global webhook routing projections limited to trusted identity metadata', async () => {
+    for (const [table, expected] of [
+      [
+        'webhook_installation_routes',
+        [
+          'app_namespace',
+          'github_app_id',
+          'github_installation_id',
+          'installation_id',
+          'routing_tenant',
+        ],
+      ],
+      ['webhook_dispatch_routes', ['due_at', 'reference_id', 'routing_tenant']],
+    ] as const) {
+      const columns = await pool.query<{ column_name: string }>(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_schema = $1 AND table_name = $2 ORDER BY column_name`,
+        [schema, table],
+      );
+      expect(columns.rows.map((row) => row.column_name)).toEqual([...expected].sort());
+    }
+  });
+
   it('rejects a webhook delivery with the same delivery ID twice', async () => {
     const tenantId = await tenant('delivery-tenant');
     const insert = () =>
@@ -668,16 +702,92 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
 
     await pool.query(
       `INSERT INTO "${schema}".delivery_reconciliations
-         (tenant_id, delivery_id, status) VALUES ($1, 'delivery-1', 'reconciled')`,
+         (tenant_id, app_slug, delivery_id, status)
+       VALUES ($1, 'completetech-review', 'delivery-1', 'reconciled')`,
       [tenantId],
     );
     await expect(
       pool.query(
         `INSERT INTO "${schema}".delivery_reconciliations
-           (tenant_id, delivery_id, status) VALUES ($1, 'delivery-missing', 'missing')`,
+           (tenant_id, app_slug, delivery_id, status)
+         VALUES ($1, 'completetech-review', 'delivery-missing', 'missing')`,
         [tenantId],
       ),
     ).rejects.toMatchObject({ code: '23503' });
+  });
+
+  it('keeps same-tenant delivery and reconciliation identities distinct across apps', async () => {
+    const tenantId = await tenant('app-delivery-tenant');
+    for (const app of ['review', 'planner']) {
+      await pool.query(
+        `INSERT INTO "${schema}".webhook_deliveries
+           (tenant_id, app_slug, delivery_id, event, payload, signature_valid)
+         VALUES ($1, $2, 'shared-delivery-id', 'pull_request', '{}'::jsonb, true)`,
+        [tenantId, app],
+      );
+      await pool.query(
+        `INSERT INTO "${schema}".delivery_reconciliations
+           (tenant_id, app_slug, delivery_id, status)
+         VALUES ($1, $2, 'shared-delivery-id', 'reconciled')`,
+        [tenantId, app],
+      );
+    }
+    const keys = await pool.query<{ app_slug: string; idempotency_key: string }>(
+      `SELECT app_slug, idempotency_key FROM "${schema}".delivery_reconciliations
+       WHERE tenant_id = $1 ORDER BY app_slug`,
+      [tenantId],
+    );
+    expect(keys.rows).toHaveLength(2);
+    expect(new Set(keys.rows.map((row) => row.idempotency_key)).size).toBe(2);
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".delivery_reconciliations
+           (tenant_id, app_slug, delivery_id, status)
+         VALUES ($1, 'review', 'shared-delivery-id', 'reconciled')`,
+        [tenantId],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+  });
+
+  it('refuses an ingress downgrade with operator configuration and restores forced RLS', async () => {
+    const tenantId = await tenant('ingress-rollback-tenant');
+    const organizationId = await organization(tenantId, 6901, 'ingress-rollback-org');
+    const installationId = await installation(tenantId, organizationId, 6902);
+    await pool.query(
+      `UPDATE "${schema}".installations SET app_namespace = 'review', github_app_id = 6903
+       WHERE id = $1`,
+      [installationId],
+    );
+    const forced = () =>
+      pool.query<{ relname: string; relforcerowsecurity: boolean }>(
+        `SELECT c.relname, c.relforcerowsecurity FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = $1 AND c.relkind = 'r' ORDER BY c.relname`,
+        [schema],
+      );
+    const before = (await forced()).rows;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL search_path TO "${schema}", pg_catalog`);
+      await expect(
+        client.query(
+          readFileSync(join(migrationsDirectory, '0023_durable_webhook_ingress.down.sql'), 'utf8'),
+        ),
+      ).rejects.toMatchObject({
+        code: 'P0001',
+        message: 'durable ingress requires reviewed drain/export before downgrade',
+      });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    expect((await forced()).rows).toEqual(before);
+    const retained = await pool.query<{ github_app_id: string }>(
+      `SELECT github_app_id FROM "${schema}".installations WHERE id = $1`,
+      [installationId],
+    );
+    expect(retained.rows).toEqual([{ github_app_id: '6903' }]);
   });
 
   it('binds a review run to its commit snapshot and exact head SHA', async () => {

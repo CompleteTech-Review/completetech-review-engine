@@ -1,0 +1,56 @@
+import { startInstallationLifecycleFixture } from './installation-lifecycle-fixture.js';
+
+// This child owns its whole disposable cluster. No arbitrary SQL or caller
+// identity is accepted over IPC; inspect returns a fixed, nonsensitive proof.
+let fixture: Awaited<ReturnType<typeof startInstallationLifecycleFixture>> | undefined;
+let stopping = false;
+async function stop(): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  await fixture?.close();
+  if (process.connected) process.disconnect();
+}
+process.once('disconnect', () => {
+  void stop();
+});
+process.once('SIGINT', () => {
+  void stop();
+});
+process.once('SIGTERM', () => {
+  void stop();
+});
+try {
+  fixture = await startInstallationLifecycleFixture();
+  if (stopping || !process.connected) {
+    await fixture.close();
+  } else {
+    process.on('message', (message: unknown) => {
+      if (!message || typeof message !== 'object') return;
+      const request = message as { type?: unknown };
+      if (request.type === 'stop') void stop();
+      else if (request.type === 'inspect') {
+        void (async () => {
+          if (!fixture || stopping) return;
+          const proof = await fixture.admin.query(
+            `SELECT (SELECT count(*)::int FROM "${fixture.schema}".installation_lifecycle_receipts WHERE tenant_id=$1) AS receipts,
+              (SELECT count(*)::int FROM "${fixture.schema}".repository_installation_bindings WHERE tenant_id=$1 AND installation_id=$2) AS repositories,
+              (SELECT revision::text FROM "${fixture.schema}".installation_lifecycle_state WHERE tenant_id=$1 AND installation_id=$2) AS revision`,
+            [fixture.tenantId, fixture.installationId],
+          );
+          if (process.connected) process.send?.({ type: 'inspection', ...proof.rows[0] });
+        })().catch(() => {
+          if (process.connected) process.send?.({ type: 'failure' });
+        });
+      }
+    });
+    process.send?.({
+      type: 'ready',
+      connectionString: fixture.connectionString,
+      schema: fixture.schema,
+    });
+  }
+} catch {
+  process.exitCode = 1;
+  if (process.connected) process.send?.({ type: 'failure' });
+  await stop();
+}
