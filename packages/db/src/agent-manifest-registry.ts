@@ -36,14 +36,16 @@ function validate(input: unknown, reason: 'invalid_input' | 'unverified') {
 }
 function checkedRow(row: Row, key: string, version: string): ValidatedAgentManifestRecord {
   const v = validate(row.document, 'unverified');
-  if (typeof row.id !== 'string' || row.key !== key || row.version !== version || row.key !== v.document.key || row.version !== v.document.version || row.name !== v.document.name || row.checksum !== v.checksum) throw new AgentManifestRegistryError('unverified');
+  if (typeof row.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\s\S])/.test(row.id) || row.key !== key || row.version !== version || row.key !== v.document.key || row.version !== v.document.version || row.name !== v.document.name || row.checksum !== v.checksum) throw new AgentManifestRegistryError('unverified');
   return Object.freeze({ id: row.id, key: row.key, version: row.version, name: row.name, checksum: row.checksum, document: v.document });
 }
 /** Trusted internal global catalog capability; provisioning and pool lifetime are external. */
 export function createAgentManifestRegistry(pool: Pool, options: { readonly schema: string; readonly registrar: string }) {
-  if (!pool || typeof pool.connect !== 'function' || !/^[a-z_][a-z0-9_]{0,62}(?![\s\S])/.test(options.schema) || typeof options.registrar !== 'string' || !options.registrar.trim() || options.registrar.length > 200 || /[\x00-\x1f\x7f]/.test(options.registrar)) throw new AgentManifestRegistryError('invalid_input');
-  const table = `"${options.schema}".agent_manifests`;
-  const registrar = options.registrar;
+  let schema: unknown; let registrar: unknown;
+  try { schema = options?.schema; registrar = options?.registrar; }
+  catch { throw new AgentManifestRegistryError('invalid_input'); }
+  if (!pool || typeof pool.connect !== 'function' || typeof schema !== 'string' || !/^[a-z_][a-z0-9_]{0,62}(?![\s\S])/.test(schema) || typeof registrar !== 'string' || !registrar.trim() || registrar.length > 200 || /[\x00-\x1f\x7f]/.test(registrar)) throw new AgentManifestRegistryError('invalid_input');
+  const table = `"${schema}".agent_manifests`;
   async function owned<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
     let client: PoolClient;
     try { client = await pool.connect(); } catch { throw new AgentManifestRegistryError('unavailable'); }
