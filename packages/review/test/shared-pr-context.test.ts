@@ -9,7 +9,7 @@ function sample() {
   const binding = { tenantId: id, runId: id, snapshotId: id, repositoryId: id, pullNumber: 1, headSha: sha, app: 'review', installationId: id, githubAppId: 1, githubInstallationId: 2, githubRepositoryId: 3, owner: 'owner', repo: 'repo' };
   const document = JSON.stringify({ schemaVersion: 1, app: 'review', installationId: 2, repositoryId: 3, owner: 'owner', repo: 'repo', pullNumber: 1, headSha: sha, baseSha: sha, mergeBaseSha: sha, files: [], diff: '' });
   const capture = { document, contentHash: hash(document), tenantId: id, runId: id, snapshotId: id, repositoryId: id, pullNumber: 1, headSha: sha, app: 'review', installationId: id, githubAppId: 1 };
-  const section = () => ({ formatVersion: 1, status: 'complete', tenantId: id, runId: id, snapshotId: id, headSha: sha, sourceId: 'source', sourceDigest: 'b'.repeat(64), items: [] as any[] });
+  const section = () => ({ formatVersion: 1, status: 'complete', tenantId: id, runId: id, snapshotId: id, headSha: sha, sourceId: 'source', sourceDigest: 'b'.repeat(64), items: [] as Array<Record<string, unknown>> });
   return { binding, capture, auxiliary: { symbols: section(), requirements: section(), evidence: section() }, budgetBytes: 8_388_608 };
 }
 function replaceCapture(input: ReturnType<typeof sample>, document: string) { input.capture.document = document; input.capture.contentHash = hash(document); }
@@ -89,7 +89,7 @@ describe('shared PR context v1 pure builder', () => {
   });
   it('rejects graph depth and node overflow without invoking accessors', () => {
     const deep = sample(); let nested: unknown = 1; for (let i = 0; i < 17; i++) nested = [nested];
-    deep.auxiliary.symbols.items.push(nested); expect(() => buildSharedPrContext(deep)).toThrow('invalid_input');
+    deep.auxiliary.symbols.items.push(nested as Record<string, unknown>); expect(() => buildSharedPrContext(deep)).toThrow('invalid_input');
     const many = sample(); many.auxiliary.symbols.items = Array(100_001).fill(null); expect(() => buildSharedPrContext(many)).toThrow('invalid_input');
     const long = sample(); long.capture.document = 'x'.repeat(10_485_761); expect(() => buildSharedPrContext(long)).toThrow('invalid_input');
   });
