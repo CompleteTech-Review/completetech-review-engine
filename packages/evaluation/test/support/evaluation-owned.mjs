@@ -160,6 +160,7 @@ try {
       'inference',
       'metrics',
       'monetaryCost',
+      'presetReport',
       'replayed',
       'runId',
       'status',
@@ -168,6 +169,16 @@ try {
     assert.equal(parsed.status, 'completed');
     assert.equal(parsed.inference, 'synthetic_heuristic');
     assert.equal(parsed.monetaryCost, 'not_measured');
+    assert.deepEqual(parsed.presetReport, {
+      version: 1,
+      preset: 'default',
+      status: 'completed',
+      metrics: parsed.metrics,
+      timeToFirstReview: null,
+      timeToFirstReviewStatus: 'not_measured',
+      costPerPr: null,
+      costPerPrStatus: 'not_measured',
+    });
     assert.match(parsed.evidenceDigest, /^[0-9a-f]{64}$/);
     return parsed;
   };
