@@ -1,0 +1,705 @@
+import { createCipheriv, createDecipheriv, createHmac } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import type { KeyService } from '../src/envelope.js';
+import {
+  artifactObjectKey,
+  createEvidenceRuntime,
+  digest,
+  EvidenceRuntimeError,
+  type EvidenceObjectStore,
+  type EvidenceRuntimeOptions,
+} from '../src/runtime.js';
+import { normalizeSarif, SARIF_MAX_BYTES } from '../src/sarif.js';
+
+type MetadataStore = EvidenceRuntimeOptions['metadata'];
+type Binding = Parameters<MetadataStore['find']>[0];
+type Reservation = Parameters<MetadataStore['reserve']>[0];
+type Metadata = Awaited<ReturnType<MetadataStore['reserve']>>;
+type Hook = () => void | Promise<void>;
+
+const binding: Binding = {
+  tenantId: '11111111-1111-4111-8111-111111111111',
+  reviewRunId: '22222222-2222-4222-8222-222222222222',
+  headSha: 'a'.repeat(40),
+  artifactId: '33333333-3333-4333-8333-333333333333',
+};
+const provenance = { toolName: 'owned-scanner', toolVersion: '1.0', tier: 0 as const };
+const source = Buffer.from(
+  JSON.stringify({
+    version: '2.1.0',
+    runs: [
+      {
+        tool: { driver: { name: provenance.toolName, version: provenance.toolVersion } },
+        results: [
+          {
+            ruleId: 'SEC001',
+            level: 'error',
+            message: { text: 'Sensitive analysis result; do not log this message.' },
+            locations: [
+              {
+                physicalLocation: {
+                  artifactLocation: { uri: 'src/example.ts' },
+                  region: { startLine: 7 },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }),
+);
+const START = Date.parse('2030-01-01T00:00:00.000Z');
+const expiresAt = new Date(START + 3_600_000).toISOString();
+const input = () => ({
+  binding: { ...binding },
+  sarif: Buffer.from(source),
+  provenance,
+  expiresAt,
+});
+const sameBinding = (a: Binding, b: Binding) =>
+  a.tenantId === b.tenantId &&
+  a.reviewRunId === b.reviewRunId &&
+  a.headSha === b.headSha &&
+  a.artifactId === b.artifactId;
+
+/** Unit-only ports: real AES wrapping; no claim that this is KMS or durable storage. */
+function harness() {
+  const clock = { now: START };
+  const hooks: {
+    afterReserve?: Hook;
+    beforePut?: Hook;
+    afterPut?: Hook;
+    beforeRead?: Hook;
+    beforeFinalize?: Hook;
+    afterFinalize?: Hook;
+    afterGenerate?: Hook;
+    afterUnwrap?: Hook;
+  } = {};
+  const rows = new Map<string, Metadata>();
+  const objects = new Map<string, Uint8Array>();
+  const putResults: Array<'created' | 'exists'> = [];
+  const transferredKeys: Uint8Array[] = [];
+  const contexts: Readonly<Record<string, string>>[] = [];
+  const rowKey = (value: Binding) => `${value.tenantId}/${value.artifactId}`;
+  const metadata: MetadataStore = {
+    reserve: vi.fn(async (reservation: Reservation) => {
+      const previous = rows.get(rowKey(reservation));
+      if (
+        previous &&
+        (!sameBinding(previous, reservation) ||
+          previous.plaintextDigest !== reservation.plaintextDigest ||
+          previous.plaintextBytes !== reservation.plaintextBytes ||
+          previous.expiresAt !== reservation.expiresAt)
+      )
+        throw Object.assign(new Error('not for runtime diagnostics'), { reason: 'conflict' });
+      const row = previous ?? { ...reservation, status: 'pending' as const, cipherDigest: null };
+      rows.set(rowKey(row), row);
+      await hooks.afterReserve?.();
+      return { ...row };
+    }),
+    find: vi.fn(async (value: Binding) => {
+      const row = rows.get(rowKey(value));
+      return row && sameBinding(row, value) ? { ...row } : undefined;
+    }),
+    finalize: vi.fn(async (value: Binding, cipherDigest: string) => {
+      await hooks.beforeFinalize?.();
+      const row = rows.get(rowKey(value));
+      if (!row || !sameBinding(row, value)) throw new Error('missing metadata');
+      if (row.status === 'ready' && row.cipherDigest !== cipherDigest)
+        throw Object.assign(new Error('not for runtime diagnostics'), { reason: 'conflict' });
+      const ready = { ...row, status: 'ready' as const, cipherDigest };
+      rows.set(rowKey(value), ready);
+      await hooks.afterFinalize?.();
+      return { ...ready };
+    }),
+  };
+  const objectStore: EvidenceObjectStore = {
+    putIfAbsent: vi.fn(async (key: string, bytes: Uint8Array) => {
+      await hooks.beforePut?.();
+      if (objects.has(key)) {
+        putResults.push('exists');
+        return 'exists';
+      }
+      objects.set(key, Buffer.from(bytes));
+      putResults.push('created');
+      await hooks.afterPut?.();
+      return 'created';
+    }),
+    read: vi.fn(async (key: string) => {
+      await hooks.beforeRead?.();
+      const value = objects.get(key);
+      return value ? Buffer.from(value) : undefined;
+    }),
+  };
+  const wrappingKey = Buffer.alloc(32, 0x73);
+  let sequence = 0;
+  const keyService: KeyService = {
+    generate: vi.fn(async (context: Readonly<Record<string, string>>) => {
+      const plaintext = Buffer.alloc(32, ++sequence);
+      const nonce = Buffer.alloc(12, sequence);
+      const cipher = createCipheriv('aes-256-gcm', wrappingKey, nonce);
+      cipher.setAAD(Buffer.from(JSON.stringify(context)));
+      const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+      const wrapped = Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]);
+      contexts.push({ ...context });
+      transferredKeys.push(plaintext);
+      await hooks.afterGenerate?.();
+      return { plaintext, wrapped, keyId: 'unit-only-wrapping-key' };
+    }),
+    unwrap: vi.fn(
+      async (wrapped: Uint8Array, keyId: string, context: Readonly<Record<string, string>>) => {
+        if (keyId !== 'unit-only-wrapping-key') throw new Error('unknown key');
+        const bytes = Buffer.from(wrapped);
+        const decipher = createDecipheriv('aes-256-gcm', wrappingKey, bytes.subarray(0, 12));
+        decipher.setAAD(Buffer.from(JSON.stringify(context)));
+        decipher.setAuthTag(bytes.subarray(12, 28));
+        const plaintext = Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]);
+        contexts.push({ ...context });
+        transferredKeys.push(plaintext);
+        await hooks.afterUnwrap?.();
+        return plaintext;
+      },
+    ),
+  };
+  const capabilityKey = Buffer.alloc(32, 0x45);
+  const options: EvidenceRuntimeOptions = {
+    metadata,
+    objects: objectStore,
+    keys: keyService,
+    capabilityKey,
+    downloadOrigin: 'https://evidence.example.test',
+    now: () => clock.now,
+  };
+  const runtime = createEvidenceRuntime(options);
+  const currentRow = () => rows.get(rowKey(binding))!;
+  const replaceRow = (changes: Partial<Metadata>) =>
+    rows.set(rowKey(binding), { ...currentRow(), ...changes });
+  return {
+    runtime,
+    options,
+    metadata,
+    objectStore,
+    keyService,
+    rows,
+    objects,
+    clock,
+    hooks,
+    contexts,
+    putResults,
+    transferredKeys,
+    capabilityKey,
+    currentRow,
+    replaceRow,
+  };
+}
+
+async function ready() {
+  const state = harness();
+  await state.runtime.ingest(input());
+  const url = await state.runtime.issueDownload(binding);
+  return { ...state, url };
+}
+
+function signedUrl(state: ReturnType<typeof harness>, claims: Record<string, unknown>): string {
+  const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const signature = createHmac('sha256', state.capabilityKey).update(payload).digest('base64url');
+  return `${state.options.downloadOrigin}/evidence/download?cap=${payload}.${signature}`;
+}
+
+function claims(url: string): Record<string, unknown> {
+  const payload = new URL(url).searchParams.get('cap')!.split('.')[0]!;
+  return JSON.parse(Buffer.from(payload, 'base64url').toString()) as Record<string, unknown>;
+}
+
+describe('encrypted evidence runtime with unit-only storage ports', () => {
+  it('rejects oversized SARIF before copying its bytes or touching storage and keys', async () => {
+    const state = harness();
+    const oversized = new Uint8Array(SARIF_MAX_BYTES + 1);
+    const copy = vi.spyOn(Buffer, 'from');
+    try {
+      await expect(state.runtime.ingest({ ...input(), sarif: oversized })).rejects.toMatchObject({
+        reason: 'invalid',
+      });
+      expect(
+        copy.mock.calls.some(
+          ([value]) => value instanceof Uint8Array && value.byteLength > SARIF_MAX_BYTES,
+        ),
+      ).toBe(false);
+      expect(state.metadata.reserve).not.toHaveBeenCalled();
+      expect(state.keyService.generate).not.toHaveBeenCalled();
+      expect(state.objectStore.read).not.toHaveBeenCalled();
+    } finally {
+      copy.mockRestore();
+    }
+  });
+
+  it('encrypts and verifies a signed normalized SARIF roundtrip without exposing original bytes', async () => {
+    const state = await ready();
+    const stored = state.objects.get(artifactObjectKey(binding))!;
+    expect(Buffer.from(stored).equals(source)).toBe(false);
+    expect(Buffer.from(stored).includes(Buffer.from('Sensitive analysis result'))).toBe(false);
+    const plaintext = await state.runtime.download(state.url, binding);
+    expect(JSON.parse(Buffer.from(plaintext).toString())).toEqual({
+      schemaVersion: 1,
+      sourceDigest: digest(source),
+      ...normalizeSarif(source, provenance),
+    });
+    expect(state.currentRow()).toMatchObject({
+      ...binding,
+      status: 'ready',
+      cipherDigest: digest(stored),
+      plaintextDigest: digest(plaintext),
+      plaintextBytes: plaintext.byteLength,
+      expiresAt,
+    });
+    expect(state.contexts.every((context) => context.tenantId === binding.tenantId)).toBe(true);
+    expect(state.transferredKeys.every((key) => key.every((byte) => byte === 0))).toBe(true);
+    expect(source.toString()).toContain('Sensitive analysis result');
+    plaintext.fill(0);
+  });
+
+  it('durably reserves pending metadata before any key generation or object upload', async () => {
+    const state = harness();
+    state.hooks.afterGenerate = () => {
+      expect(state.currentRow().status).toBe('pending');
+      expect(state.objects.size).toBe(0);
+    };
+    state.hooks.beforePut = () => {
+      expect(state.currentRow().status).toBe('pending');
+      expect(state.metadata.finalize).not.toHaveBeenCalled();
+    };
+    await state.runtime.ingest(input());
+    expect(state.currentRow().status).toBe('ready');
+  });
+
+  it('replays the same immutable identity without another upload or data key', async () => {
+    const state = harness();
+    const first = await state.runtime.ingest(input());
+    const object = Buffer.from(state.objects.get(artifactObjectKey(binding))!);
+    const second = await state.runtime.ingest(input());
+    expect(second).toEqual(first);
+    expect(state.objects.get(artifactObjectKey(binding))).toEqual(object);
+    expect(state.keyService.generate).toHaveBeenCalledTimes(1);
+    expect(state.objectStore.putIfAbsent).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['source', 'expiry'] as const)(
+    'rejects changed %s for an existing identity',
+    async (field) => {
+      const state = await ready();
+      const changed = input();
+      if (field === 'source') changed.sarif = Buffer.concat([source, Buffer.from(' ')]);
+      else changed.expiresAt = new Date(Date.parse(expiresAt) + 1).toISOString();
+      await expect(state.runtime.ingest(changed)).rejects.toMatchObject({ reason: 'conflict' });
+      expect(state.objects.size).toBe(1);
+      expect(state.objectStore.putIfAbsent).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('concurrent conditional creation converges on the one winning encrypted object', async () => {
+    const state = harness();
+    const results = await Promise.all([
+      state.runtime.ingest(input()),
+      state.runtime.ingest(input()),
+    ]);
+    expect(results[0]).toEqual(results[1]);
+    expect(state.objects.size).toBe(1);
+    expect(state.putResults.sort()).toEqual(['created', 'exists']);
+    expect(state.keyService.generate).toHaveBeenCalledTimes(2);
+    expect(state.currentRow().cipherDigest).toBe(digest(state.objects.values().next().value!));
+  });
+
+  it('recovers an accepted upload whose transport reported failure without overwriting or false readiness', async () => {
+    const state = harness();
+    state.hooks.afterPut = () => {
+      throw new Error('provider diagnostic with sensitive evidence body');
+    };
+    const failure: unknown = await state.runtime.ingest(input()).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(EvidenceRuntimeError);
+    expect(failure).toMatchObject({ reason: 'unavailable' });
+    expect((failure as Error).message).toBe('Evidence unavailable');
+    expect((failure as Error).cause).toBeUndefined();
+    expect(state.currentRow().status).toBe('pending');
+    expect(state.objects.size).toBe(1);
+    expect(state.metadata.finalize).not.toHaveBeenCalled();
+    delete state.hooks.afterPut;
+    await expect(state.runtime.ingest(input())).resolves.toMatchObject({ status: 'ready' });
+    expect(state.objectStore.putIfAbsent).toHaveBeenCalledTimes(1);
+    expect(state.keyService.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains a pending receipt if object upload fails before acceptance', async () => {
+    const state = harness();
+    state.hooks.beforePut = () => {
+      throw new Error('service unavailable');
+    };
+    await expect(state.runtime.ingest(input())).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(state.currentRow().status).toBe('pending');
+    expect(state.objects.size).toBe(0);
+    await expect(state.runtime.issueDownload(binding)).rejects.toMatchObject({ reason: 'denied' });
+  });
+
+  it('retains pending state when finalization fails and recovers without another object upload', async () => {
+    const state = harness();
+    state.hooks.beforeFinalize = () => {
+      throw new Error('database commit unavailable; sensitive diagnostic omitted');
+    };
+    await expect(state.runtime.ingest(input())).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(state.currentRow().status).toBe('pending');
+    expect(state.objects.size).toBe(1);
+    await expect(state.runtime.issueDownload(binding)).rejects.toMatchObject({ reason: 'denied' });
+    delete state.hooks.beforeFinalize;
+    await expect(state.runtime.ingest(input())).resolves.toMatchObject({ status: 'ready' });
+    expect(state.keyService.generate).toHaveBeenCalledTimes(1);
+    expect(state.objectStore.putIfAbsent).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['tenantId', '44444444-4444-4444-8444-444444444444'],
+    ['artifactId', '66666666-6666-4666-8666-666666666666'],
+  ])('rejects an existing encrypted object copied into another %s prefix', async (field, value) => {
+    const state = await ready();
+    const other = { ...binding, [field]: value };
+    const stored = state.objects.get(artifactObjectKey(binding))!;
+    state.objects.set(artifactObjectKey(other), Buffer.from(stored));
+    await expect(state.runtime.ingest({ ...input(), binding: other })).rejects.toMatchObject({
+      reason: 'unavailable',
+    });
+    await expect(state.runtime.issueDownload(other)).rejects.toMatchObject({ reason: 'denied' });
+    expect(state.rows.get(`${other.tenantId}/${other.artifactId}`)?.status).toBe('pending');
+    expect(state.keyService.generate).toHaveBeenCalledTimes(1);
+    expect(state.objectStore.putIfAbsent).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a pending corrupt object and leaves its immutable bytes and pending state intact', async () => {
+    const state = harness();
+    state.objects.set(artifactObjectKey(binding), Buffer.from('corrupt immutable object'));
+    await expect(state.runtime.ingest(input())).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(state.currentRow().status).toBe('pending');
+    expect(state.keyService.generate).not.toHaveBeenCalled();
+    expect(state.objectStore.putIfAbsent).not.toHaveBeenCalled();
+    expect(Buffer.from(state.objects.get(artifactObjectKey(binding))!).toString()).toBe(
+      'corrupt immutable object',
+    );
+  });
+
+  it.each(['missing', 'ciphertext', 'cipherDigest', 'plaintextDigest', 'plaintextBytes'] as const)(
+    'does not release plaintext when ready %s is inconsistent',
+    async (caseName) => {
+      const state = await ready();
+      const key = artifactObjectKey(binding);
+      if (caseName === 'missing') state.objects.delete(key);
+      if (caseName === 'ciphertext') {
+        const object = Buffer.from(state.objects.get(key)!);
+        object[object.length - 2] = object[object.length - 2]! ^ 1;
+        state.objects.set(key, object);
+      }
+      if (caseName === 'cipherDigest') state.replaceRow({ cipherDigest: '0'.repeat(64) });
+      if (caseName === 'plaintextDigest') state.replaceRow({ plaintextDigest: '0'.repeat(64) });
+      if (caseName === 'plaintextBytes')
+        state.replaceRow({ plaintextBytes: state.currentRow().plaintextBytes + 1 });
+      await expect(state.runtime.download(state.url, binding)).rejects.toMatchObject({
+        reason: caseName === 'cipherDigest' ? 'denied' : 'unavailable',
+      });
+    },
+  );
+
+  it('refuses to replay a ready receipt if its object disappeared', async () => {
+    const state = await ready();
+    state.objects.clear();
+    await expect(state.runtime.ingest(input())).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(state.objectStore.putIfAbsent).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels before reservation without creating an object or requesting any key', async () => {
+    const state = harness();
+    await expect(state.runtime.ingest(input(), AbortSignal.abort())).rejects.toMatchObject({
+      reason: 'cancelled',
+    });
+    expect(state.rows.size).toBe(0);
+    expect(state.objects.size).toBe(0);
+    expect(state.keyService.generate).not.toHaveBeenCalled();
+  });
+
+  it('does not issue a capability when cancellation arrives while metadata lookup is pending', async () => {
+    const state = await ready();
+    const controller = new AbortController();
+    vi.mocked(state.metadata.find).mockImplementationOnce(async () => {
+      controller.abort();
+      return { ...state.currentRow() };
+    });
+    await expect(state.runtime.issueDownload(binding, 60, controller.signal)).rejects.toMatchObject(
+      {
+        reason: 'cancelled',
+      },
+    );
+  });
+
+  it.each(['afterReserve', 'afterGenerate', 'afterPut'] as const)(
+    'cancellation at %s preserves pending state and never finalizes',
+    async (point) => {
+      const state = harness();
+      const controller = new AbortController();
+      state.hooks[point] = () => controller.abort();
+      await expect(state.runtime.ingest(input(), controller.signal)).rejects.toMatchObject({
+        reason: 'cancelled',
+      });
+      expect(state.currentRow().status).toBe('pending');
+      expect(state.objects.size).toBe(point === 'afterPut' ? 1 : 0);
+      expect(state.metadata.finalize).not.toHaveBeenCalled();
+      expect(state.transferredKeys.every((key) => key.every((byte) => byte === 0))).toBe(true);
+      delete state.hooks[point];
+      await expect(state.runtime.ingest(input())).resolves.toMatchObject({ status: 'ready' });
+    },
+  );
+
+  it('does not report completion when cancellation arrives after metadata commit', async () => {
+    const state = harness();
+    const controller = new AbortController();
+    state.hooks.afterFinalize = () => controller.abort();
+    await expect(state.runtime.ingest(input(), controller.signal)).rejects.toMatchObject({
+      reason: 'cancelled',
+    });
+    expect(state.currentRow().status).toBe('ready');
+    delete state.hooks.afterFinalize;
+    await expect(state.runtime.ingest(input())).resolves.toMatchObject({ status: 'ready' });
+    expect(state.objects.size).toBe(1);
+  });
+
+  it('leaves an expired pending upload pending instead of finalizing it', async () => {
+    const state = harness();
+    state.hooks.afterUnwrap = () => {
+      state.clock.now = Date.parse(expiresAt);
+    };
+    await expect(state.runtime.ingest(input())).rejects.toMatchObject({ reason: 'denied' });
+    expect(state.currentRow().status).toBe('pending');
+    expect(state.objects.size).toBe(1);
+    expect(state.metadata.finalize).not.toHaveBeenCalled();
+    await expect(state.runtime.issueDownload(binding)).rejects.toMatchObject({ reason: 'denied' });
+  });
+
+  it.each(['beforeRead', 'afterUnwrap'] as const)(
+    'download cancellation at %s never releases plaintext',
+    async (point) => {
+      const state = await ready();
+      const controller = new AbortController();
+      state.hooks[point] = () => controller.abort();
+      await expect(
+        state.runtime.download(state.url, binding, controller.signal),
+      ).rejects.toMatchObject({
+        reason: 'cancelled',
+      });
+      expect(state.transferredKeys.every((key) => key.every((byte) => byte === 0))).toBe(true);
+    },
+  );
+
+  it.each(['capability', 'artifact'] as const)(
+    'rechecks %s expiry after asynchronous key unwrapping',
+    async (expiry) => {
+      const state = await ready();
+      state.hooks.afterUnwrap = () => {
+        state.clock.now = expiry === 'capability' ? START + 60_000 : Date.parse(expiresAt);
+      };
+      await expect(state.runtime.download(state.url, binding)).rejects.toMatchObject({
+        reason: 'denied',
+      });
+      expect(state.transferredKeys.every((key) => key.every((byte) => byte === 0))).toBe(true);
+    },
+  );
+
+  it.each([
+    ['tenantId', '44444444-4444-4444-8444-444444444444'],
+    ['reviewRunId', '55555555-5555-4555-8555-555555555555'],
+    ['artifactId', '66666666-6666-4666-8666-666666666666'],
+    ['headSha', 'b'.repeat(40)],
+  ])(
+    'rejects a signed capability presented with another %s before object access',
+    async (field, value) => {
+      const state = await ready();
+      vi.mocked(state.objectStore.read).mockClear();
+      vi.mocked(state.keyService.unwrap).mockClear();
+      const other = { ...binding, [field]: value };
+      await expect(state.runtime.download(state.url, other)).rejects.toMatchObject({
+        reason: 'denied',
+      });
+      await expect(state.runtime.issueDownload(other)).rejects.toMatchObject({ reason: 'denied' });
+      expect(state.objectStore.read).not.toHaveBeenCalled();
+      expect(state.keyService.unwrap).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects a modified signed payload rather than trusting its tenant claim', async () => {
+    const state = await ready();
+    const parsed = new URL(state.url);
+    const token = parsed.searchParams.get('cap')!;
+    const changedClaims = { ...claims(state.url), tenantId: '4'.repeat(36) };
+    parsed.searchParams.set(
+      'cap',
+      `${Buffer.from(JSON.stringify(changedClaims)).toString('base64url')}.${token.split('.')[1]}`,
+    );
+    await expect(state.runtime.download(parsed.href, binding)).rejects.toMatchObject({
+      reason: 'denied',
+    });
+  });
+
+  it.each([
+    { version: 2 },
+    { expires: Math.floor(START / 1000) },
+    { issuedAt: Math.floor(START / 1000) + 1 },
+    { expires: Math.floor(START / 1000) + 61 },
+    { issuedAt: '2030' },
+    { cipherDigest: 'f'.repeat(64) },
+  ])('rejects invalid but correctly signed claims %s', async (changes) => {
+    const state = await ready();
+    const url = signedUrl(state, { ...claims(state.url), ...changes });
+    await expect(state.runtime.download(url, binding)).rejects.toMatchObject({ reason: 'denied' });
+  });
+
+  it.each([
+    'origin',
+    'path',
+    'duplicate',
+    'extra',
+    'credentials',
+    'fragment',
+    'long',
+    'malformed',
+  ] as const)('rejects an unauthorized download URL %s', async (change) => {
+    const state = await ready();
+    const parsed = new URL(state.url);
+    if (change === 'origin') parsed.hostname = 'different.example.test';
+    if (change === 'path') parsed.pathname = '/evidence/another-download';
+    if (change === 'duplicate') parsed.searchParams.append('cap', parsed.searchParams.get('cap')!);
+    if (change === 'extra') parsed.searchParams.append('debug', '1');
+    if (change === 'credentials') parsed.username = 'untrusted';
+    if (change === 'fragment') parsed.hash = '#fragment';
+    if (change === 'long') parsed.searchParams.set('cap', 'a'.repeat(2048));
+    const url = change === 'malformed' ? 'this is not a URL' : parsed.href;
+    vi.mocked(state.objectStore.read).mockClear();
+    await expect(state.runtime.download(url, binding)).rejects.toMatchObject({ reason: 'denied' });
+    expect(state.objectStore.read).not.toHaveBeenCalled();
+  });
+
+  it('denies an already expired capability before reading encrypted bytes', async () => {
+    const state = await ready();
+    state.clock.now += 60_000;
+    vi.mocked(state.objectStore.read).mockClear();
+    await expect(state.runtime.download(state.url, binding)).rejects.toMatchObject({
+      reason: 'denied',
+    });
+    expect(state.objectStore.read).not.toHaveBeenCalled();
+  });
+
+  it('does not issue a capability lasting beyond artifact retention', async () => {
+    const state = await ready();
+    state.clock.now = Date.parse(expiresAt) - 10_000;
+    const url = await state.runtime.issueDownload(binding, 60);
+    expect(claims(url).expires).toBe(Math.floor(Date.parse(expiresAt) / 1000));
+  });
+
+  it.each([
+    new Date(START).toISOString(),
+    new Date(START - 1).toISOString(),
+    new Date(START + 30 * 86_400_000 + 1).toISOString(),
+    '2030-01-01T00:00:01Z',
+    'not a date',
+  ])('rejects expired, over-retained or noncanonical artifact expiry %s', async (expiry) => {
+    const state = harness();
+    await expect(state.runtime.ingest({ ...input(), expiresAt: expiry })).rejects.toMatchObject({
+      reason: 'invalid',
+    });
+    expect(state.metadata.reserve).not.toHaveBeenCalled();
+    expect(state.objects.size).toBe(0);
+  });
+
+  it('rejects malformed SARIF before reserving metadata or generating a key', async () => {
+    const state = harness();
+    await expect(
+      state.runtime.ingest({ ...input(), sarif: Buffer.from('{"secret":"do not report",}') }),
+    ).rejects.toMatchObject({ reason: 'invalid' });
+    expect(state.metadata.reserve).not.toHaveBeenCalled();
+    expect(state.keyService.generate).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 61, -1, 1.5, NaN])('rejects unsafe capability TTL %s', async (ttl) => {
+    const state = await ready();
+    await expect(state.runtime.issueDownload(binding, ttl)).rejects.toMatchObject({
+      reason: 'invalid',
+    });
+  });
+
+  it.each([null, undefined, 42, [], {}, { ...binding, headSha: 42 }, { ...binding, tenantId: {} }])(
+    'rejects invalid binding types before metadata access %s',
+    async (value) => {
+      const state = harness();
+      const invalid = value as Binding;
+      await expect(state.runtime.ingest({ ...input(), binding: invalid })).rejects.toMatchObject({
+        reason: 'invalid',
+      });
+      await expect(state.runtime.issueDownload(invalid)).rejects.toMatchObject({
+        reason: 'invalid',
+      });
+      await expect(
+        state.runtime.download('https://evidence.example.test', invalid),
+      ).rejects.toMatchObject({
+        reason: 'invalid',
+      });
+      expect(state.metadata.reserve).not.toHaveBeenCalled();
+      expect(state.metadata.find).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    'http://example.test',
+    'http://localhost',
+    'file:///tmp/evidence',
+    'https://user:secret@example.test',
+    'https://example.test/subpath',
+    'https://example.test?query=1',
+    'https://example.test#fragment',
+  ])('rejects an unsafe deployment origin %s', (downloadOrigin) => {
+    const state = harness();
+    expect(() => createEvidenceRuntime({ ...state.options, downloadOrigin })).toThrow(
+      'Evidence invalid',
+    );
+  });
+
+  it('supports explicitly configured IPv4 loopback HTTP for local service tests', async () => {
+    const state = harness();
+    const runtime = createEvidenceRuntime({
+      ...state.options,
+      downloadOrigin: 'http://127.0.0.1:3456',
+    });
+    await runtime.ingest(input());
+    const url = await runtime.issueDownload(binding);
+    expect(new URL(url).origin).toBe('http://127.0.0.1:3456');
+    const plaintext = await runtime.download(url, binding);
+    expect(digest(plaintext)).toBe(state.currentRow().plaintextDigest);
+    plaintext.fill(0);
+  });
+
+  it('copies the capability key and refuses operations after close', async () => {
+    const state = await ready();
+    state.capabilityKey.fill(0);
+    const plaintext = await state.runtime.download(state.url, binding);
+    plaintext.fill(0);
+    state.runtime.close();
+    await expect(state.runtime.download(state.url, binding)).rejects.toMatchObject({
+      reason: 'unavailable',
+    });
+    await expect(state.runtime.ingest(input())).rejects.toMatchObject({ reason: 'unavailable' });
+    await expect(state.runtime.issueDownload(binding)).rejects.toMatchObject({
+      reason: 'unavailable',
+    });
+  });
+
+  it('does not release plaintext when the runtime closes during key unwrapping', async () => {
+    const state = await ready();
+    state.hooks.afterUnwrap = () => state.runtime.close();
+    await expect(state.runtime.download(state.url, binding)).rejects.toMatchObject({
+      reason: 'unavailable',
+    });
+    expect(state.transferredKeys.every((key) => key.every((byte) => byte === 0))).toBe(true);
+  });
+});

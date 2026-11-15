@@ -81,3 +81,12 @@ export {
   type QueuedReviewDelivery,
   type DeliveryResolution,
 } from './workflow-handoff.js';
+
+export {
+  createEvidenceMetadataStore,
+  EvidenceMetadataError,
+  type EvidenceArtifactBinding,
+  type EvidenceArtifactReservation,
+  type EvidenceArtifactMetadata,
+  type EvidenceMetadataStore,
+} from './evidence-artifacts.js';
