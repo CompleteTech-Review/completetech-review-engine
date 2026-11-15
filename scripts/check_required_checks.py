@@ -10,9 +10,10 @@ reads files only and never calls the GitHub API.
 
 Only required contexts are judged. A required context passes only when exactly one
 job produces it, that job runs for pull requests into main (branch and activity
-filters, no path filter, no job-level `if:`), and every job in its `needs:` chain
-exists, is unconditional and is not part of a cycle. Jobs that are not required may
-use any form this script cannot expand; they are reported as unresolved only when a
+filters and no path filter), and every job in its `needs:` chain exists, is
+unconditional and is not part of a cycle. One explicitly recognized fail-closed
+database aggregate may use `always()` to report failed prerequisite results.
+Jobs that are not required may use any form this script cannot expand; they are reported as unresolved only when a
 required context is missing.
 """
 
@@ -256,6 +257,48 @@ def pull_request_filter_problems(pr_filter: object) -> list[str]:
     return problems
 
 
+# Exact allowlist: accepting arbitrary expressions or shell would make it impossible
+# to prove that skipped, cancelled, missing or failed prerequisites fail the gate.
+DATABASE_AGGREGATE = {
+    "name": "Database migrations",
+    "needs": ["database-work", "planner-operator"],
+    "if": "${{ always() }}",
+    "runs-on": "ubuntu-24.04",
+    "timeout-minutes": 10,
+    "steps": [{
+        "name": "Require both database and planner success",
+        "shell": "bash",
+        "env": {
+            "DATABASE_RESULT": "${{ needs.database-work.result }}",
+            "PLANNER_RESULT": "${{ needs.planner-operator.result }}",
+        },
+        "run": 'test "$DATABASE_RESULT" = success && test "$PLANNER_RESULT" = success\n',
+    }],
+}
+
+
+def database_aggregate_problems(path: Path, job_id: str, job: dict, jobs: dict) -> list[str]:
+    """Recognize only the fixed fail-closed database aggregate and its direct jobs."""
+    if path.name != "ci.yml" or job_id != "database" or job != DATABASE_AGGREGATE:
+        return [f"job {job_id!r} has an `if:` condition"]
+    problems = []
+    for need in DATABASE_AGGREGATE["needs"]:
+        dependency = jobs.get(need)
+        if not isinstance(dependency, dict):
+            problems.append(f"aggregate prerequisite {need!r} is missing or invalid")
+            continue
+        if any(key in dependency for key in ("if", "continue-on-error", "strategy", "uses", "needs")):
+            problems.append(f"aggregate prerequisite {need!r} has unsupported job controls")
+        steps = dependency.get("steps")
+        if not isinstance(steps, list) or not steps:
+            problems.append(f"aggregate prerequisite {need!r} has no steps")
+            continue
+        for step in steps:
+            if not isinstance(step, dict) or "if" in step or "continue-on-error" in step:
+                problems.append(f"aggregate prerequisite {need!r} has conditional or tolerant steps")
+    return problems
+
+
 def needs_problems(job_id: str, jobs: dict, stack: frozenset[str]) -> list[str]:
     """Return problems in the transitive `needs:` chain of one job."""
     problems: list[str] = []
@@ -311,8 +354,8 @@ def pull_request_producers(workflows_dir: Path) -> tuple[dict[str, list[Producer
             try:
                 names = job_check_names(job_id, job)
                 problems = list(workflow_problems)
-                if isinstance(job, dict) and "if" in job:
-                    problems.append(f"job {job_id!r} has an `if:` condition")
+                if isinstance(job, dict) and ("if" in job or (path.name == "ci.yml" and job_id == "database")):
+                    problems += database_aggregate_problems(path, job_id, job, jobs)
                 problems += needs_problems(job_id, jobs, frozenset({job_id}))
             except (CheckError, TypeError, AttributeError, KeyError) as exc:
                 unresolved.append(f"{path.name}: job {job_id!r}: {exc}")
