@@ -35,23 +35,32 @@ interface Row extends QueryResultRow {
   github_app_id: string; github_installation_id: string; github_repository_id: string; full_name: string; document: string; content_hash: string; consistent: boolean;
 }
 /** Fixed, non-queuing read capability. Tenant is independently authorized by server composition. */
-export function openAdmittedCaptureReader(options: { readonly connectionString: string; readonly schema: string }): AdmittedCaptureReader {
+export async function openAdmittedCaptureReader(options: { readonly connectionString: string; readonly schema: string }): Promise<AdmittedCaptureReader> {
   let schema: string, connectionString: string;
   try {
     const config = plain(options, ['connectionString', 'schema']);
     if (typeof config.connectionString !== 'string' || !config.connectionString || config.connectionString.length > 8192 || typeof config.schema !== 'string' || !SCHEMA.test(config.schema)) throw 0;
     schema = config.schema; connectionString = config.connectionString;
   } catch { throw new AdmittedCaptureReaderError('invalid_input'); }
-  const pool = new Pool({ connectionString, max: 1 });
-  pool.on('error', () => {});
+  let pool: Pool | undefined;
+  try {
+    pool = new Pool({ connectionString, max: 1 });
+    pool.on('error', () => {});
+  } catch {
+    if (pool) {
+      try { await pool.end(); } catch { await new Promise<void>(() => {}); }
+    }
+    throw new AdmittedCaptureReaderError('unavailable');
+  }
+  const ownedPool = pool;
   let closing = false, active: Promise<AdmittedCaptureRead> | undefined, closeWork: Promise<void> | undefined, quarantined: PoolClient | undefined;
   const execute = async (request: AdmittedCaptureRequest): Promise<AdmittedCaptureRead> => {
-    let client: PoolClient | undefined, began = false, broken = false, finished = false;
+    let client: PoolClient | undefined, began = false, broken = false, finished = false, releaseAttempted = false;
     let output: AdmittedCaptureRead | undefined, notReady = false;
     const onError = () => { broken = true; };
     const onEnd = () => { broken = true; };
     try {
-      client = await pool.connect(); client.on('error', onError); client.on('end', onEnd);
+      client = await ownedPool.connect(); client.on('error', onError); client.on('end', onEnd);
       const initialReset = await client.query('DISCARD ALL'); if (initialReset.command !== 'DISCARD') throw 0;
       const queries: TenantQueries = { query: client.query.bind(client) };
       await assertTenantRole(queries, schema);
@@ -91,12 +100,13 @@ export function openAdmittedCaptureReader(options: { readonly connectionString: 
       }
       const committed = await client.query('COMMIT'); if (committed.command !== 'COMMIT') throw 0; began = false; finished = true;
       const finalReset = await client.query('DISCARD ALL'); if (finalReset.command !== 'DISCARD' || broken) throw 0;
-      client.release(); client.removeListener('error', onError); client.removeListener('end', onEnd); client = undefined;
+      releaseAttempted = true; client.release(); client.removeListener('error', onError); client.removeListener('end', onEnd); client = undefined;
       if (notReady || !output) throw new AdmittedCaptureReaderError('not_ready'); return output;
     } catch (error) {
       if (client) {
         if (began && !finished) { try { const rollback = await client.query('ROLLBACK'); if (rollback.command !== 'ROLLBACK') broken = true; } catch { broken = true; } }
-        try { client.release(true); } catch { closing = true; quarantined = client; }
+        if (releaseAttempted) { closing = true; quarantined = client; }
+        else { try { releaseAttempted = true; client.release(true); } catch { closing = true; quarantined = client; } }
         // Keep the error listener on a discarded or quarantined client: its shutdown may still emit.
       }
       if (error instanceof AdmittedCaptureReaderError && error.reason === 'not_ready' && !client && !broken) throw error;
@@ -116,7 +126,7 @@ export function openAdmittedCaptureReader(options: { readonly connectionString: 
         closeWork = (async () => {
           if (active) { try { await active; } catch { /* caller owns its result */ } }
           if (quarantined) await new Promise<void>(() => {});
-          try { await pool.end(); } catch { throw new AdmittedCaptureReaderError('unavailable'); }
+          try { await ownedPool.end(); } catch { throw new AdmittedCaptureReaderError('unavailable'); }
         })();
       }
       return closeWork;
