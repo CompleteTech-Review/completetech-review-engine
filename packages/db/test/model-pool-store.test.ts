@@ -54,6 +54,7 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
       await fixture.admin.query(
         `GRANT SELECT,INSERT,UPDATE,DELETE ON "${schema}"."${table}" TO "${role}"`,
       );
+    await fixture.admin.query(`GRANT SELECT ON "${schema}".provider_activation_reviews TO "${role}"`);
     const url = new URL('postgresql://localhost/postgres');
     url.username = role;
     url.password = password;
