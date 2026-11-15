@@ -1,0 +1,5 @@
+# One-file syntax observation
+
+This opt-in API observes a supplied head file's top-level named declarations; imports, nested declarations, namespaces and export assignments are outside its scope. Empty output is not complete repository symbol coverage. IDs bind a path, kind, label and UTF-16 range; they are not cross-revision identities. The source digest and caller-supplied binding do not authenticate Git content, tenant authority or auxiliary producer provenance. A future trusted composer must verify those bindings and file coverage before building any context section.
+
+The observer has its own four worker slots; existing fingerprint/reconciliation admission is separate and together may admit eight jobs. Each observer worker has a 128 MiB old-generation setting and five-second deadline to initiate termination. Confirmed termination precedes slot reuse; a rejected termination quarantines its slot, while an unresolved termination leaves the call pending. Parsing precedes AST traversal limits, so those limits do not prove a hard parse allocation bound, operating-system isolation, or universal process drain. No live activation is implied.
