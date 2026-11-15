@@ -153,7 +153,8 @@ describe('fixed-profile evidence download handler over real loopback HTTP', () =
       async (_base, get) => {
         const reply = await get();
         expect(reply.status).toBe(200);
-        expect(reply.body).toEqual(expected);
+        expect(reply.body.byteLength).toBe(expected.byteLength);
+        expect(reply.body.equals(expected)).toBe(true);
         expect(plaintext.every((byte) => byte === 0)).toBe(true);
         expect(reply.headers['content-type']).toBe('application/json');
         expect(reply.headers['content-disposition']).toBe('attachment; filename="evidence.json"');
