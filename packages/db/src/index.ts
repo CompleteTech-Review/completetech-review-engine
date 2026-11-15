@@ -151,3 +151,5 @@ export {
   type PoolDefinition,
   type TierMapping,
 } from './model-pool-store.js';
+
+export { createAgentManifestRegistry, AgentManifestRegistryError, type ValidatedAgentManifestRecord } from './agent-manifest-registry.js';
