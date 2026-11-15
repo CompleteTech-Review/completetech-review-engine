@@ -99,3 +99,12 @@ export {
   type RegistryStoreErrorReason,
   type RegistryVersionState,
 } from './model-registry.js';
+
+export {
+  createEvidenceMetadataStore,
+  EvidenceMetadataError,
+  type EvidenceArtifactBinding,
+  type EvidenceArtifactReservation,
+  type EvidenceArtifactMetadata,
+  type EvidenceMetadataStore,
+} from './evidence-artifacts.js';

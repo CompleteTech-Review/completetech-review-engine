@@ -16,6 +16,12 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'evidence_artifacts',
+    mechanism: 'natural_key',
+    keyColumns: ['id', 'tenant_id'],
+    note: 'Pending reservations bind run, head, digest, size and expiry; matching retries converge and conflicts fail.',
+  },
+  {
     table: 'review_workflow_handoffs',
     mechanism: 'natural_key',
     keyColumns: ['run_id'],
