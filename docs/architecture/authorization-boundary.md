@@ -82,12 +82,14 @@ This is a safety bound, not production capacity evidence.
 
 ## Scope and verification
 
-This is a middleware and persistence integration slice. It does not complete
-#287: no sensitive human endpoint or command dispatcher exists in the current
-API, and the live identity, membership and role-to-action policy remain to be
-connected. Future sensitive endpoints and commands must use this boundary or an
-equivalent shared authorization service. The two issue acceptance criteria remain
-open until those end-to-end paths are demonstrated.
+The separately configured [GitHub user session server](github-user-sessions.md)
+connects the boundary to state/PKCE login, encrypted tenant sessions, current
+membership and repository-access checks, and a bounded repository review-read
+endpoint. The ordinary API has no default identity resolver. Read access does
+not grant review or Tech Writer command authority. This does not complete #287:
+registered live credentials, deployed grants, and coverage of every sensitive
+endpoint and command remain open. Future callers must use this boundary or an
+equivalent shared authorization service, with demonstrated end-to-end evidence.
 
 The API injection suite checks default denial, explicit grants, cross-tenant
 denial, spoofed headers, audit-before-effect ordering, failures and late commits.
