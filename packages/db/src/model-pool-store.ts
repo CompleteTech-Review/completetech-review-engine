@@ -76,15 +76,18 @@ export function createModelPoolStore(db: TenantDatabase) {
         value.members.length > 128
       )
         invalid();
-      const members = value.members.map((m) => {
+      const members: PoolMember[] = [];
+      for (let i = 0; i < value.members.length; i++) {
+        if (!Object.hasOwn(value.members, i)) invalid();
+        const m = value.members[i];
         if (
           !shape(m, ['modelId', 'modelVersion']) ||
           !validId(m.modelId) ||
           !validVersion(m.modelVersion)
         )
           invalid();
-        return { modelId: m.modelId, modelVersion: m.modelVersion };
-      });
+        members.push({ modelId: m.modelId, modelVersion: m.modelVersion });
+      }
       if (new Set(members.map((m) => `${m.modelId}:${m.modelVersion}`)).size !== members.length)
         invalid();
       const input = { id: value.id, version: value.version, members };
