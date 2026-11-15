@@ -26,6 +26,7 @@ import {
   createTemporalHandoffClient,
 } from '../../src/temporal-handoff.ts';
 import { cleanOwnedProcessExit, watchOwnedProcess } from './owned-process-lifecycle.ts';
+import { queueDiagnostic } from './queue-diagnostics.mjs';
 import { createQueueMockExecutionCredential } from './queue-mock-execution-role.mjs';
 
 // Use the SDK owned by the queue package, rather than relying on an undeclared
@@ -219,6 +220,29 @@ let localQueue;
 const handoffClients = [];
 let operationFailure;
 let cleanupFailure = false;
+let phase = 'setup';
+let operationDiagnostic;
+let cleanupDiagnostic;
+function report(kind, category, details = {}) {
+  const diagnostic = queueDiagnostic({
+    kind,
+    phase: kind === 'cleanup' ? 'cleanup' : phase,
+    category,
+    ...details,
+  });
+  if (!diagnostic || (kind === 'operation' ? operationDiagnostic : cleanupDiagnostic)) return;
+  if (kind === 'operation') operationDiagnostic = diagnostic;
+  else cleanupDiagnostic = diagnostic;
+  try {
+    if (process.connected) process.send?.({ queueDiagnostic: diagnostic }, () => {});
+  } catch {
+    // Diagnostics must never replace the fixture failure.
+  }
+}
+function failedCleanup(category = 'cleanup-failure', details = {}) {
+  cleanupFailure = true;
+  report('cleanup', category, details);
+}
 
 function check() {
   if (stop.signal.aborted) throw new Error('Owned queue test stopped');
@@ -321,12 +345,14 @@ function ownChild(child, { mayComplete = false } = {}) {
   };
   record.closed = new Promise((resolve) => {
     child.once('error', () => {
+      report('operation', 'child-launch');
       operationFailure ??= new Error('Owned executable could not start');
       stop.abort();
     });
     child.once('close', (code, signal) => {
       record.result = { code, signal };
       if (!record.expected && (!mayComplete || code !== 0 || signal)) {
+        report('operation', signal ? 'child-signal' : 'child-exit', { code, signal });
         operationFailure ??= new Error('Owned executable exited unexpectedly');
         stop.abort();
       }
@@ -337,6 +363,7 @@ function ownChild(child, { mayComplete = false } = {}) {
     child[key]?.on('data', (chunk) => {
       record.bytes += chunk.byteLength;
       if (record.bytes > 128_000) {
+        report('operation', 'child-output-limit');
         operationFailure ??= new Error('Owned executable output exceeded its bound');
         stop.abort();
         return;
@@ -361,7 +388,7 @@ async function stopChild(record, expected = [0]) {
   if (!record) return;
   if (record.result) {
     if (!record.mayComplete || record.result.signal || !expected.includes(record.result.code))
-      cleanupFailure = true;
+      failedCleanup();
     consumerChildren.delete(record);
     return;
   }
@@ -369,12 +396,12 @@ async function stopChild(record, expected = [0]) {
   record.child.kill('SIGTERM');
   const timer = setTimeout(() => {
     record.forced = true;
-    cleanupFailure = true;
+    failedCleanup();
     record.child.kill('SIGKILL');
   }, 30_000);
   try {
     const result = await record.closed;
-    if (record.forced || result.signal || !expected.includes(result.code)) cleanupFailure = true;
+    if (record.forced || result.signal || !expected.includes(result.code)) failedCleanup();
   } finally {
     clearTimeout(timer);
     consumerChildren.delete(record);
@@ -383,6 +410,7 @@ async function stopChild(record, expected = [0]) {
 
 async function completedChild(record, timeoutMs = 30_000) {
   const timer = setTimeout(() => {
+    report('operation', 'command-deadline');
     operationFailure ??= new Error('Owned command deadline exceeded');
     stop.abort();
     record.child.kill('SIGTERM');
@@ -763,6 +791,7 @@ try {
     operationFailure ??= new Error('Owned Temporal lifecycle failed');
     stop.abort();
   });
+  phase = 'temporal-ready';
   const readyBy = Date.now() + 40000;
   while (!connection && Date.now() < readyBy) {
     check();
@@ -788,6 +817,7 @@ try {
   }
   assert.equal(namespaceReady, true, 'Owned namespace did not become ready');
   const client = new Client({ connection, namespace });
+  phase = 'fixture';
   fixture = await startWorkflowHandoffFixture();
   const firstBinding = await fixture.seedBinding();
   let firstReference;
@@ -866,6 +896,7 @@ try {
   // These are the same compiled entrypoint and strict configuration used by the
   // supported command, not a manually assembled test-only Worker.create graph.
   workerProcess = executable('../../dist/run-reference-worker.js', [], referenceEnvironment);
+  phase = 'worker-ready';
   await waitForPollers();
   const ingressPassword = randomUUID();
   await fixture.postgres.admin.query(
@@ -903,6 +934,7 @@ try {
     INGRESS_QUEUE_REGION: 'us-east-1',
     INGRESS_LOCAL_ENDPOINT: endpoint.origin,
   });
+  phase = 'api-ready';
   await waitForApi(apiAddress);
   const sdkPort = createSdkTemporalHandoffPort(client, connection, namespace);
   // The fixture owns this shared connection. Each handoff client still owns and
@@ -917,12 +949,14 @@ try {
     admission,
     temporal,
   });
+  phase = 'roundtrip';
   firstReference = await produceReference(firstBinding, apiAddress, webhookSecret);
   const first = await consumer.pollOnce(stop.signal);
   assert.equal(first.kind, 'handed_off');
   assert.equal((await store.find(firstReference.id)).state, 'started');
   const firstEvidence = await completed(client, first);
   assert.ok(acquisitionRequests >= 8);
+  phase = 'replay';
   const readsBeforeReplay = acquisitionRequests;
   await localQueue.queue.send(firstReference, stop.signal);
   const replay = await consumer.pollOnce(stop.signal);
@@ -932,6 +966,7 @@ try {
   assert.equal(acquisitionRequests, readsBeforeReplay);
   assert.equal((await completed(client, replay)).evidence_digest, firstEvidence.evidence_digest);
   await localQueue.queue.send(firstReference, stop.signal);
+  phase = 'command-replay';
   const commandReplay = executable(
     '../../dist/run-queue-orchestrator.js',
     ['once'],
@@ -965,6 +1000,7 @@ try {
     githubOrigin: origin,
     appEnvironment,
   };
+  phase = mode === 'lease-retry' ? 'lease-retry' : 'recovery';
   if (mode === 'lease-retry') {
     const binding = await fixture.seedBinding({ tenantId: firstBinding.tenantId });
     const reference = await produceReference(binding, apiAddress, webhookSecret);
@@ -1089,7 +1125,9 @@ try {
       referenceEnvironment,
       { mayComplete: true },
     );
+    phase = 'cancel-command';
     const cancellation = await completedChild(cancelCommand);
+    phase = 'recovery';
     assert.equal(cancellation.kind, 'cancelled_before_start');
     assert.equal(cancellation.runId, preparedCancellation.runId);
     const cancelled = await consumer.pollOnce(stop.signal);
@@ -1133,51 +1171,58 @@ try {
   assert.equal(protocolFailure, undefined);
   check();
 } catch (error) {
+  report('operation', 'failure');
   operationFailure = error;
 } finally {
-  stop.abort();
-  await stopChild(workerProcess, [143]);
-  await stopChild(apiProcess, [0]);
-  for (const record of [...consumerChildren]) await stopChild(record, [0, 143]);
-  const cleanup = [];
-  // Close each operation lifetime and the separately owned shared connection
-  // exactly once, after the native workers have stopped.
-  for (const handoff of handoffClients) cleanup.push(handoff.close());
-  if (queueAdmin && queueUrl)
-    cleanup.push(
-      queueAdmin.send(new DeleteQueueCommand({ QueueUrl: queueUrl }), {
-        abortSignal: globalThis.AbortSignal.timeout(5000),
-      }),
-    );
-  if (server) {
-    server.closeIdleConnections();
-    server.closeAllConnections();
-    cleanup.push(
-      new Promise((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      ),
-    );
+  if (operationFailure) report('operation', 'failure');
+  try {
+    stop.abort();
+    await stopChild(workerProcess, [143]);
+    await stopChild(apiProcess, [0]);
+    for (const record of [...consumerChildren]) await stopChild(record, [0, 143]);
+    const cleanup = [];
+    // Close each operation lifetime and the separately owned shared connection
+    // exactly once, after the native workers have stopped.
+    for (const handoff of handoffClients) cleanup.push(handoff.close());
+    if (queueAdmin && queueUrl)
+      cleanup.push(
+        queueAdmin.send(new DeleteQueueCommand({ QueueUrl: queueUrl }), {
+          abortSignal: globalThis.AbortSignal.timeout(5000),
+        }),
+      );
+    if (server) {
+      server.closeIdleConnections();
+      server.closeAllConnections();
+      cleanup.push(
+        new Promise((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve())),
+        ),
+      );
+    }
+    if (fixture) cleanup.push(fixture.close());
+    if (connection) cleanup.push(connection.close());
+    for (const socket of bridgeSockets) socket.destroy();
+    if (bridge)
+      cleanup.push(
+        new Promise((resolve, reject) =>
+          bridge.close((error) => (error ? reject(error) : resolve())),
+        ),
+      );
+    const outcomes = await Promise.allSettled(cleanup);
+    if (outcomes.some((result) => result.status === 'rejected')) failedCleanup();
+    localQueue?.close();
+    queueAdmin?.destroy();
+    if (temporalLifecycle && !cleanOwnedProcessExit(await temporalLifecycle.close()))
+      failedCleanup();
+    await temporalLog?.close();
+    await rm(root, { recursive: true, force: true });
+    process.removeListener('SIGINT', interrupted);
+    process.removeListener('SIGTERM', interrupted);
+    process.removeListener('disconnect', interrupted);
+  } catch (error) {
+    failedCleanup();
+    throw error;
   }
-  if (fixture) cleanup.push(fixture.close());
-  if (connection) cleanup.push(connection.close());
-  for (const socket of bridgeSockets) socket.destroy();
-  if (bridge)
-    cleanup.push(
-      new Promise((resolve, reject) =>
-        bridge.close((error) => (error ? reject(error) : resolve())),
-      ),
-    );
-  const outcomes = await Promise.allSettled(cleanup);
-  if (outcomes.some((result) => result.status === 'rejected')) cleanupFailure = true;
-  localQueue?.close();
-  queueAdmin?.destroy();
-  if (temporalLifecycle && !cleanOwnedProcessExit(await temporalLifecycle.close()))
-    cleanupFailure = true;
-  await temporalLog?.close();
-  await rm(root, { recursive: true, force: true });
-  process.removeListener('SIGINT', interrupted);
-  process.removeListener('SIGTERM', interrupted);
-  process.removeListener('disconnect', interrupted);
 }
 if (operationFailure || cleanupFailure) {
   process.stderr.write('Owned queue Temporal integration failed\n');

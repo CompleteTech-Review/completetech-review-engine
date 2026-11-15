@@ -1,6 +1,7 @@
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { formatQueueDiagnostic } from './support/queue-diagnostics.mjs';
 
 const enabled = process.env['CTR_QUEUE_JOIN_TESTS'] === '1';
 
@@ -33,6 +34,12 @@ describe.skipIf(!enabled)('owned PostgreSQL, SQS and Temporal queue handoff', ()
         let stdoutBytes = 0;
         let stderrBytes = 0;
         let failure: Error | undefined;
+        const diagnostics: string[] = [];
+        child.on('message', (message: unknown) => {
+          if (!message || typeof message !== 'object' || !('queueDiagnostic' in message)) return;
+          const diagnostic = formatQueueDiagnostic(message.queueDiagnostic);
+          if (diagnostic && diagnostics.length < 2) diagnostics.push(diagnostic);
+        });
         let escalation: ReturnType<typeof setTimeout> | undefined;
         const stop = (message: string) => {
           if (failure) return;
@@ -65,7 +72,10 @@ describe.skipIf(!enabled)('owned PostgreSQL, SQS and Temporal queue handoff', ()
           clearTimeout(timer);
           clearTimeout(escalation);
           if (failure) reject(failure);
-          else if (code !== 0 || signal) reject(new Error('Owned queue integration failed'));
+          else if (code !== 0 || signal) {
+            const childDiagnostic = formatQueueDiagnostic({ kind: 'wrapper', phase: 'wrapper', category: signal ? 'child-signal' : 'child-exit', code, signal });
+            reject(new Error(`Owned queue integration failed (${[childDiagnostic, ...diagnostics].filter(Boolean).join('; ')})`));
+          }
           else
             resolve({
               stdout: Buffer.concat(stdout).toString('utf8'),
