@@ -137,6 +137,7 @@ jobs:
             if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
               exit 0
             fi
+            echo "Waiting for LocalStack ($attempt/60)"
             sleep 1
           done
           exit 1
@@ -149,6 +150,8 @@ jobs:
           diagnostic_dir="$(mktemp -d "$RUNNER_TEMP/ingress-diagnostic.XXXXXXXX")"
           chmod 700 "$diagnostic_dir"
           echo "CTR_REFERENCE_DIAGNOSTIC_FILE=$diagnostic_dir/reference" >> "$GITHUB_ENV"
+      - name: Build ingress integration dependencies
+        run: pnpm --filter @ctr/api^... build
       - name: Instrumented joined durable ingress integration
         run: pnpm --filter @ctr/api test:integration
         env:
