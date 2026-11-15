@@ -160,6 +160,69 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     inbox = createWebhookInbox(database, metadata);
   }, 30000);
 
+  it.skipIf(process.env.CTR_REFERENCE_EXPERIMENTS !== '1')(
+    'separately observes a held claim checkout and subsequent claim recovery',
+    async () => {
+      const events: Array<{ stage: string; outcome: string }> = [];
+      const isolated = openTenantDatabase({
+        connectionString: connectionString('ingress_tenant'),
+        schema,
+        maxConnections: 1,
+        transactionTimeoutMs: 10_000,
+        onIngressDatabaseEvent: (event) => {
+          events.push(event);
+        },
+      });
+      const store = createWebhookInbox(isolated, metadata);
+      let release!: () => void;
+      let entered!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const ready = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      let first: Promise<void> | undefined;
+      try {
+        const accepted = await store.accept(record());
+        if (accepted.kind !== 'ready') throw new Error('Synthetic fixture did not persist');
+        first = isolated.transaction(bindings[0]!.tenantId, async () => {
+          entered();
+          await held;
+        });
+        await ready;
+        const reference = { version: 1 as const, id: accepted.referenceId };
+        const attempt = await store.claim(
+          { owner: randomUUID(), limit: 1, leaseMs: 30_000, reference },
+          AbortSignal.timeout(2000),
+        );
+        expect(attempt).toHaveLength(0);
+        expect(attempt.unavailable).toBe(true);
+        release();
+        await first;
+        const recovered = await store.claim({
+          owner: randomUUID(),
+          limit: 1,
+          leaseMs: 30_000,
+          reference,
+        });
+        expect(recovered).toHaveLength(1);
+        expect(await store.defer(recovered[0]!, { delayMs: 10, outcome: 'unknown' })).toBe(true);
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(
+          events.some(
+            (event) => event.stage === 'tenant_checkout' && event.outcome === 'unavailable',
+          ),
+        ).toBe(true);
+      } finally {
+        release();
+        await first?.catch(() => {});
+        await isolated.close();
+      }
+    },
+    15_000,
+  );
+
   const cleanupDiagnostics = webhookCleanupDiagnostics();
   // eslint-disable-next-line no-empty-pattern -- Vitest requires a fixture destructuring pattern.
   aroundAll(async (runSuite, {}, suite) => {
@@ -666,6 +729,14 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0023_durable_webhook_ingress.down.sql', import.meta.url),
       'utf8',
     );
+    const evaluationInverse = readFileSync(
+      new URL('../migrations/0041_evaluation_runtime.down.sql', import.meta.url),
+      'utf8',
+    );
+    const registryInverse = readFileSync(
+      new URL('../migrations/0040_model_registry.down.sql', import.meta.url),
+      'utf8',
+    );
     const evidenceInverse = readFileSync(
       new URL('../migrations/0039_evidence_artifacts.down.sql', import.meta.url),
       'utf8',
@@ -821,6 +892,8 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         await client.query(`SET LOCAL search_path TO "${target}", public`);
         // Reverse the full later chain in order. Each inverse retains its guard.
         // A rejected 0023 downgrade rolls every preceding inverse back atomically.
+        await client.query(evaluationInverse);
+        await client.query(registryInverse);
         await client.query(evidenceInverse);
         await client.query(plannerInverse);
         await client.query(identityInverse);
@@ -1118,7 +1191,9 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       expect(
         (await runMigrations(fixture.worker, { directory: migrations, schema: upgradeSchema }))
           .applied,
-      ).toEqual(['0023', '0024', '0028', '0034', '0035', '0036', '0037', '0039']);
+      ).toEqual([
+        '0023', '0024', '0028', '0034', '0035', '0036', '0037', '0039', '0040', '0041',
+      ]);
       expect(
         (
           await fixture.admin.query(
