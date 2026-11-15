@@ -36,6 +36,31 @@ describe('trusted V1 manifest registry boundary', () => {
     await expect(store.load({ key: '../bad', version: '1.0.0' })).rejects.toMatchObject({ reason: 'invalid_input' });
     expect(calls).toBe(0);
   });
+  it('fails closed on a stored name or checksum mismatch without leaking values', async () => {
+    const input = example(); const encoded = canonicalManifest(input);
+    for (const field of ['name', 'checksum'] as const) {
+      const row = { id: randomUUID(), key: input.key, version: input.version, name: input.name, document: input, checksum: encoded.checksum, [field]: 'private-value' };
+      const client = { query: async () => ({ rows: [row] }), release: () => {} } as unknown as PoolClient;
+      const fake = { connect: async () => client } as unknown as Pool;
+      const store = createAgentManifestRegistry(fake, { schema: 'public', registrar: 'trusted' });
+      const result = await store.load({ key: input.key, version: input.version }).catch((error: Error & { reason?: string }) => error);
+      expect(result).toMatchObject({ reason: 'unverified' });
+      expect(String(result)).not.toContain('private-value');
+    }
+  });
+  it('keeps the primary reason and records rollback failure without leaking it', async () => {
+    const input = example();
+    const row = { id: randomUUID(), key: input.key, version: input.version, name: 'bad', document: input, checksum: '0'.repeat(64) };
+    const client = { query: async (sql: string) => {
+      if (sql === 'ROLLBACK') throw new Error('private rollback');
+      return sql.startsWith('SELECT') ? { rows: [row] } : { rows: [] };
+    }, release: () => {} } as unknown as PoolClient;
+    const store = createAgentManifestRegistry({ connect: async () => client } as unknown as Pool, { schema: 'public', registrar: 'trusted' });
+    const result = await store.register(input).catch((error: Error & { reason?: string }) => error);
+    expect(result).toMatchObject({ reason: 'unverified', cleanupFailed: true });
+    expect(String(result)).not.toContain('private rollback');
+  });
+
 });
 
 describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on disposable PostgreSQL', () => {
