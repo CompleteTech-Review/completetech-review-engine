@@ -17,3 +17,12 @@ __pycache__/
 .orchestrator/
 .worktrees/
 sync-report.json
+
+# Terraform working data and populated deployment inputs. Keep provider locks tracked.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+!*.tfvars.example

@@ -1,0 +1,36 @@
+name: Environment substrate
+
+on:
+  pull_request:
+    paths:
+      - 'infra/terraform/**'
+      - '.github/workflows/environment-substrate.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'infra/terraform/**'
+      - '.github/workflows/environment-substrate.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: environment-substrate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    name: Environment substrate offline validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate provider schema and mocked plans
+        run: |
+          curl --retry 3 --retry-connrefused -fsSLo "$RUNNER_TEMP/terraform.zip" https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip
+          echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  $RUNNER_TEMP/terraform.zip" | sha256sum -c -
+          unzip -j "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/terraform-bin"
+          PATH="$RUNNER_TEMP/terraform-bin:$PATH" infra/terraform/environment-substrate-validation/check.sh
