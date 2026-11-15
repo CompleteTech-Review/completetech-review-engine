@@ -228,6 +228,9 @@ jobs:
       - name: Check migration inventory before tests
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --inventory
 
+      - name: Build database test dependencies
+        run: pnpm --filter @ctr/db^... -r build
+
       - name: Run migration tests
         run: pnpm --filter @ctr/db test
         env:
