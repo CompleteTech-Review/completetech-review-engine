@@ -7,6 +7,7 @@ export default defineConfig({
       'test/**/*.test.ts',
       'test/snapshot-admission-loopback.test.mjs',
       'test/queue-mock-execution-role.test.mjs',
+      'test/queue-mock-role-postgres.test.mjs',
     ],
   },
 });
