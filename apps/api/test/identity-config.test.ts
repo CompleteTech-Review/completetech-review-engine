@@ -118,6 +118,50 @@ describe('private identity configuration', () => {
     expect(new URL(loaded.database.tenantAuditUrl).searchParams.get('sslmode')).toBe('verify-full');
   });
 
+  it('requires verified TLS for each remote database pool and permits exact loopback hosts', async () => {
+    const fields = ['identityUrl', 'tenantAuditUrl', 'securityAuditUrl'] as const;
+    for (const field of fields) {
+      for (const host of [
+        'db.example.test',
+        'localhost.example.test',
+        '127.1',
+        '127.0.0.2',
+        '[::ffff:127.0.0.1]',
+      ]) {
+        const value = configuration();
+        value.database[field] = `postgresql://unique:synthetic-password@${host}/ctr`;
+        await reject(await file(value));
+      }
+      for (const option of [
+        'sslmode=disable',
+        'sslmode=require',
+        'sslmode=verify-ca',
+        'sslmode=verify-full&sslmode=verify-full',
+        'sslmode=verify-full&host=localhost',
+      ]) {
+        const invalid = configuration();
+        invalid.database[field] =
+          `postgresql://unique:synthetic-password@db.example.test/ctr?${option}`;
+        await reject(await file(invalid));
+      }
+      const value = configuration();
+      value.database[field] =
+        'postgresql://unique:synthetic-password@db.example.test/ctr?sslmode=verify-full';
+      expect(
+        new URL(
+          (await loadIdentityConfiguration(await file(value))).database[field],
+        ).searchParams.get('sslmode'),
+      ).toBe('verify-full');
+      for (const host of ['localhost', '127.0.0.1', '[::1]']) {
+        const local = configuration();
+        local.database[field] = `postgresql://unique:synthetic-password@${host}/ctr`;
+        expect(
+          new URL((await loadIdentityConfiguration(await file(local))).database[field]).hostname,
+        ).toBe(host);
+      }
+    }
+  });
+
   it('rejects absent, linked, writable, special or oversized CA files', async () => {
     const root = await directory();
     const ca = join(root, 'ca.pem');

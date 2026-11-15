@@ -91,7 +91,13 @@ function postgres(value: unknown): { url: string; identity: string } {
   );
   if (components.some((part) => !part || hasControls(part))) throw unavailable();
   const parameters = [...parsed.searchParams];
+  // Check the spelling before URL normalization so aliases like 127.1 cannot
+  // acquire the plaintext exception by being rewritten to a loopback address.
+  const authority = /^postgres(?:ql)?:\/\/([^/?#]+)/i.exec(input)?.[1] ?? '';
+  const rawHost = authority.slice(authority.lastIndexOf('@') + 1);
+  const local = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?$/i.test(rawHost);
   if (
+    (parameters.length === 0 && !local) ||
     (input.includes('?') && parameters.length === 0) ||
     parameters.some(([name]) => !['sslmode', 'sslrootcert'].includes(name)) ||
     parsed.searchParams.getAll('sslmode').length > 1 ||
@@ -207,8 +213,9 @@ function parse(value: unknown): IdentityServerConfiguration {
 /**
  * Load a canonical, nonsymlinked, operator-owned private secret bundle (at most 64 KiB).
  * Explicit PostgreSQL credentials/database and the defaulted port never use PG environment
- * defaults. URI options allow only verify-full TLS plus an optional owned, non-writable CA
- * path; CA metadata checks are not a certificate-validity or live-TLS proof. Actual database
+ * defaults. Non-loopback hosts require verify-full TLS; only exact localhost, 127.0.0.1
+ * and [::1] permit an option-free local connection. URI options allow only verify-full
+ * plus an optional owned, non-writable CA path; CA metadata checks are not a certificate-validity or live-TLS proof. Actual database
  * role checks are still required. The returned configuration is frozen at every object level.
  */
 export async function loadIdentityConfiguration(
