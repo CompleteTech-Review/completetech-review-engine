@@ -270,8 +270,19 @@ const result = await runMockReview(input, new FixtureReviewGateway(adapter));
 The default `runMockReview` still uses `MockModelGateway`, which runs heuristics. It does
 not read fixtures. The bridge is opt-in. The prompt depends on the files and not on the
 head SHA, so the same files reuse one fixture across commits. The review fixture text must
-match `ReviewFindingsSchema`. An out-of-range finding fails through `FindingSchema`. Text
-that is not the declared JSON is `output_invalid`.
+match `ReviewFindingsSchema`. The bridge also validates structured output at runtime,
+including output returned by a custom adapter. Invalid shapes, source values, and finding
+ranges reject the entire output with a bounded error; adapter errors retain their existing
+normalization. Fingerprint and anchor errors retain their bounded semantics. The schema,
+prompt, and fixture-key algorithm have not changed.
+
+All valid findings from this provider bridge have `model_inferred` evidence, regardless
+of their declared source. The provider port supplies no authenticated tool receipt, so a
+scripted `static_tool`, `test`, or `runtime` claim is advisory rather than proof that a tool
+ran. This changes the prior scripted-fixture decision and lifecycle behavior; identities
+and anchors remain based on the same inputs. The separate default heuristic supplies its
+own static-tool evidence and is unchanged. This opt-in dry-run source path does not confer
+production composition or live-provider authority.
 
 ## Offline contract scope (partial #320)
 
