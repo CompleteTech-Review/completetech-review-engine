@@ -48,8 +48,15 @@ prove sandbox isolation or application authorization.
 
 Call the module separately for `dev` and `staging`, with separate state and explicit
 caller parameters. Required deployment choices include the account and Region, a canonical private VPC
-address range, exactly two Availability Zones, globally unique bucket name, database sizing
-and availability settings, alarm destination, and ownership tags. Example values in
+address range, an `availability_zone_allocations` map of exactly two distinct regional
+Availability Zones to distinct integer subnet ordinals from 0 through 15, a globally
+unique bucket name, database sizing and availability settings, alarm destination, and
+ownership tags. For example, `{ "us-east-1a" = 0, "us-east-1b" = 1 }` derives two
+separate ranges with `cidrsubnet(vpc_cidr, 4, ordinal)`. Record and preserve each retained
+zone's ordinal when changing the other zone; choose an unused ordinal for the new zone,
+including one not occupied by any existing subnet during transition. Changing the VPC
+range or an existing zone's ordinal changes its CIDR and requires a separately reviewed
+migration plan. Map ordering has no effect. Example values in
 validation fixtures are test inputs; they are not an approved account layout, Region,
 capacity plan or spending ceiling.
 

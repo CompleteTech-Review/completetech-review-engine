@@ -32,18 +32,18 @@ mock_provider "aws" {
   }
 }
 variables {
-  environment          = "dev"
-  region               = "us-east-1"
-  account_id           = "123456789012"
-  availability_zones   = ["us-east-1a", "us-east-1b"]
-  vpc_cidr             = "10.40.0.0/16"
-  evidence_bucket_name = "ctr-reference-only-evidence"
-  db_instance_class    = "db.t4g.small"
-  db_storage_gib       = 20
-  db_max_storage_gib   = 40
-  db_multi_az          = false
-  alarm_action_arn     = "arn:aws:sns:us-east-1:123456789012:reference-only"
-  tags                 = { owner = "reference-only" }
+  environment                   = "dev"
+  region                        = "us-east-1"
+  account_id                    = "123456789012"
+  availability_zone_allocations = { "us-east-1a" = 0, "us-east-1b" = 1 }
+  vpc_cidr                      = "10.40.0.0/16"
+  evidence_bucket_name          = "ctr-reference-only-evidence"
+  db_instance_class             = "db.t4g.small"
+  db_storage_gib                = 20
+  db_max_storage_gib            = 40
+  db_multi_az                   = false
+  alarm_action_arn              = "arn:aws:sns:us-east-1:123456789012:reference-only"
+  tags                          = { owner = "reference-only" }
 }
 run "private_encrypted_substrate" {
   command = plan
@@ -118,25 +118,63 @@ run "reject_noncanonical_network" {
 run "reordered_zones_keep_cidrs" {
   command = plan
   module { source = "../modules/environment-substrate" }
-  variables { availability_zones = ["us-east-1b", "us-east-1a"] }
+  variables { availability_zone_allocations = { "us-east-1b" = 1, "us-east-1a" = 0 } }
   assert {
     condition     = aws_subnet.private["us-east-1a"].cidr_block == "10.40.0.0/20" && aws_subnet.private["us-east-1b"].cidr_block == "10.40.16.0/20"
     error_message = "Reordering the same AZs must preserve their derived CIDRs."
   }
 }
 
-run "reject_duplicate_az" {
+run "replacement_zone_keeps_retained_cidr" {
   command = plan
   module { source = "../modules/environment-substrate" }
-  variables { availability_zones = ["us-east-1a", "us-east-1a"] }
-  expect_failures = [var.availability_zones]
+  variables { availability_zone_allocations = { "us-east-1b" = 1, "us-east-1c" = 2 } }
+  assert {
+    condition     = aws_subnet.private["us-east-1b"].cidr_block == "10.40.16.0/20" && aws_subnet.private["us-east-1c"].cidr_block == "10.40.32.0/20"
+    error_message = "Replacing an AZ must retain the surviving AZ's CIDR and use a distinct new allocation."
+  }
+}
+
+run "reject_duplicate_allocation" {
+  command = plan
+  module { source = "../modules/environment-substrate" }
+  variables { availability_zone_allocations = { "us-east-1a" = 0, "us-east-1b" = 0 } }
+  expect_failures = [var.availability_zone_allocations]
 }
 
 run "reject_foreign_az" {
   command = plan
   module { source = "../modules/environment-substrate" }
-  variables { availability_zones = ["us-east-1a", "eu-west-1b"] }
-  expect_failures = [var.availability_zones]
+  variables { availability_zone_allocations = { "us-east-1a" = 0, "eu-west-1b" = 1 } }
+  expect_failures = [var.availability_zone_allocations]
+}
+
+run "reject_wrong_zone_count" {
+  command = plan
+  module { source = "../modules/environment-substrate" }
+  variables { availability_zone_allocations = { "us-east-1a" = 0 } }
+  expect_failures = [var.availability_zone_allocations]
+}
+
+run "reject_out_of_range_ordinal" {
+  command = plan
+  module { source = "../modules/environment-substrate" }
+  variables { availability_zone_allocations = { "us-east-1a" = 0, "us-east-1b" = 16 } }
+  expect_failures = [var.availability_zone_allocations]
+}
+
+run "reject_fractional_ordinal" {
+  command = plan
+  module { source = "../modules/environment-substrate" }
+  variables { availability_zone_allocations = { "us-east-1a" = 0, "us-east-1b" = 1.5 } }
+  expect_failures = [var.availability_zone_allocations]
+}
+
+run "reject_null_ordinal" {
+  command = plan
+  module { source = "../modules/environment-substrate" }
+  variables { availability_zone_allocations = { "us-east-1a" = 0, "us-east-1b" = null } }
+  expect_failures = [var.availability_zone_allocations]
 }
 
 run "reject_storage_ceiling" {

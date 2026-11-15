@@ -5,7 +5,7 @@ data "aws_caller_identity" "current" {}
 locals {
   name    = "ctr-${var.environment}"
   tags    = merge(var.tags, { environment = var.environment })
-  subnets = { for index, zone in sort(distinct(var.availability_zones)) : zone => cidrsubnet(var.vpc_cidr, 4, index) }
+  subnets = { for zone, ordinal in var.availability_zone_allocations : zone => try(cidrsubnet(var.vpc_cidr, 4, ordinal), null) }
 }
 
 resource "aws_vpc" "environment" {

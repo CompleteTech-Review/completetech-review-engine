@@ -22,12 +22,15 @@ variable "account_id" {
     error_message = "Account ID must contain twelve digits."
   }
 }
-variable "availability_zones" {
-  description = "Two distinct AZs in the selected region; verify account availability before deployment."
-  type        = list(string)
+variable "availability_zone_allocations" {
+  description = "Two distinct regional AZs mapped to stable, distinct subnet ordinals from 0 to 15."
+  type        = map(number)
   validation {
-    condition     = length(var.availability_zones) == 2 && length(toset(var.availability_zones)) == 2 && alltrue([for az in var.availability_zones : can(regex("^${var.region}[a-z]$", az))])
-    error_message = "Supply two distinct availability zones in the selected region."
+    condition = length(var.availability_zone_allocations) == 2 && length(distinct(values(var.availability_zone_allocations))) == 2 && alltrue([
+      for az, ordinal in var.availability_zone_allocations :
+      can(regex("^${var.region}[a-z]$", az)) && try(ordinal >= 0 && ordinal <= 15 && ordinal == floor(ordinal), false)
+    ])
+    error_message = "Supply two distinct availability zones in the selected region with distinct integer subnet ordinals from 0 through 15."
   }
 }
 variable "vpc_cidr" {
