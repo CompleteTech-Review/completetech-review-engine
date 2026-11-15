@@ -396,10 +396,31 @@ describe('planner-only scoped comments transport', () => {
       json({ message: secret }, 429, { 'retry-after': '120' }),
     );
     const error = await client.createComment(7, 'Dry run').catch((error: unknown) => error);
-    expect(error).toMatchObject({ reason: 'http', status: 429, retryAfterMs: 120_000 });
+    expect(error).toMatchObject({ reason: 'rate_limited', status: 429, retryAfterMs: 120_000 });
     expect(String(error)).not.toContain(secret);
     expect(transport).toHaveBeenCalledTimes(4);
     client.close();
+  });
+
+  it('honors the later rate-limit reset and refuses malformed retry timing as no-effect evidence', async () => {
+    const reset = Math.floor(Date.now() / 1000) + 600;
+    const later = harness(() =>
+      json({}, 429, {
+        'retry-after': '120',
+        'x-ratelimit-remaining': '0',
+        'x-ratelimit-reset': String(reset),
+      }),
+    );
+    const delayed = await later.client.createComment(7, 'Dry run').catch((error: unknown) => error);
+    expect(delayed).toMatchObject({ reason: 'rate_limited', status: 429 });
+    expect(delayed.retryAfterMs).toBeGreaterThan(590_000);
+    later.client.close();
+    const invalid = harness(() => json({}, 429, { 'retry-after': 'invalid' }));
+    const failed = await invalid.client
+      .createComment(7, 'Dry run')
+      .catch((error: unknown) => error);
+    expect(failed).toMatchObject({ reason: 'http', status: 429 });
+    invalid.client.close();
   });
 
   it('rejects invalid inputs, pre-aborted calls and closed calls before network', async () => {

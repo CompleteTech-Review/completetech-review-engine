@@ -144,7 +144,7 @@
     {
       "version": "0037",
       "name": "0037_planner_comment_runtime.sql",
-      "checksum": "22fa7aead6c3030e3b7fbc7c9f7e2dd759440ff1a3cd01c812f695fa2feb211c"
+      "checksum": "19ab4e9fbc2d6cb540b3385e3ddb85f9033dd570fdbdfa2b650c81ca619fd825"
     }
   ],
   "catalog": [
@@ -317,6 +317,11 @@
       "kind": "array_type",
       "name": "_planner_receipts",
       "definition": ["planner_receipts", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_send_resolutions",
+      "definition": ["planner_send_resolutions", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -7681,7 +7686,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.app_namespace",
       "definition": [
-        3,
+        4,
         "text",
         true,
         "'planner'::text",
@@ -7704,7 +7709,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.attempt_id",
       "definition": [
-        4,
+        5,
         "uuid",
         true,
         null,
@@ -7725,9 +7730,55 @@
     },
     {
       "kind": "column",
+      "name": "planner_delivery_observations.decision_outcome",
+      "definition": [
+        10,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_delivery_observations.id",
+      "definition": [
+        1,
+        "bigint",
+        true,
+        null,
+        "a",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "planner_delivery_observations.observed_at",
       "definition": [
-        8,
+        9,
         "timestamp with time zone",
         true,
         "clock_timestamp()",
@@ -7750,7 +7801,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.permission",
       "definition": [
-        5,
+        6,
         "text",
         true,
         null,
@@ -7773,7 +7824,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.permission_checked_at",
       "definition": [
-        7,
+        8,
         "timestamp with time zone",
         true,
         null,
@@ -7796,7 +7847,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.permission_source",
       "definition": [
-        6,
+        7,
         "text",
         true,
         null,
@@ -7819,7 +7870,7 @@
       "kind": "column",
       "name": "planner_delivery_observations.reference_id",
       "definition": [
-        2,
+        3,
         "uuid",
         true,
         null,
@@ -7842,8 +7893,77 @@
       "kind": "column",
       "name": "planner_delivery_observations.tenant_id",
       "definition": [
-        1,
+        2,
         "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_delivery_observations_id_seq.is_called",
+      "definition": [
+        3,
+        "boolean",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_delivery_observations_id_seq.last_value",
+      "definition": [
+        1,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_delivery_observations_id_seq.log_cnt",
+      "definition": [
+        2,
+        "bigint",
         true,
         null,
         "",
@@ -8417,7 +8537,7 @@
       "kind": "column",
       "name": "planner_receipts.created_at",
       "definition": [
-        13,
+        14,
         "timestamp with time zone",
         true,
         "clock_timestamp()",
@@ -8532,8 +8652,31 @@
       "kind": "column",
       "name": "planner_receipts.remote_comment_id",
       "definition": [
-        11,
+        12,
         "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_receipts.retry_not_before",
+      "definition": [
+        11,
+        "timestamp with time zone",
         false,
         null,
         "",
@@ -8624,9 +8767,170 @@
       "kind": "column",
       "name": "planner_receipts.verified_at",
       "definition": [
-        12,
+        13,
         "timestamp with time zone",
         false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_send_resolutions.created_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_send_resolutions.lease_epoch",
+      "definition": [
+        3,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_send_resolutions.lease_owner",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_send_resolutions.reason",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_send_resolutions.receipt_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_send_resolutions.retry_not_before",
+      "definition": [
+        6,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_send_resolutions.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
         null,
         "",
         "",
@@ -16290,6 +16594,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "planner_send_resolutions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "planner_sessions",
       "definition": ["ctr", null, null]
     },
@@ -18764,6 +19073,22 @@
     },
     {
       "kind": "constraint",
+      "name": "planner_delivery_observations.planner_delivery_observations_decision_outcome_check",
+      "definition": [
+        "CHECK (decision_outcome = ANY (ARRAY['dry_run_authorized'::text, 'dry_run_ready'::text, 'denied'::text, 'stale'::text, 'help'::text, 'unsupported'::text, 'permission_unavailable'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_delivery_observations.planner_delivery_observations_id_tenant_id_key",
+      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "planner_delivery_observations.planner_delivery_observations_permission_check",
       "definition": [
         "CHECK (permission = ANY (ARRAY['admin'::text, 'maintain'::text, 'write'::text, 'triage'::text, 'read'::text, 'none'::text]))",
@@ -18787,7 +19112,7 @@
     {
       "kind": "constraint",
       "name": "planner_delivery_observations.planner_delivery_observations_pkey",
-      "definition": ["PRIMARY KEY (tenant_id, reference_id)", false, false, true, null]
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -19122,6 +19447,43 @@
     {
       "kind": "constraint",
       "name": "planner_receipts.planner_receipts_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_send_resolutions.planner_send_resolutions_lease_epoch_check",
+      "definition": ["CHECK (lease_epoch > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_send_resolutions.planner_send_resolutions_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, receipt_id, lease_epoch)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_send_resolutions.planner_send_resolutions_reason_check",
+      "definition": [
+        "CHECK (reason = ANY (ARRAY['not_dispatched'::text, 'rate_limited'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_send_resolutions.planner_send_resolutions_receipt_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (receipt_id, tenant_id) REFERENCES planner_receipts(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_send_resolutions.planner_send_resolutions_tenant_id_fkey",
       "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
     },
     {
@@ -21782,7 +22144,7 @@
       "kind": "function",
       "name": "preserve_planner_receipt()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_planner_receipt()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP='INSERT' THEN\n    IF NEW.state <> 'pending' OR NEW.lease_owner IS NOT NULL OR NEW.lease_until IS NOT NULL\n      OR NEW.lease_epoch <> 0 OR NEW.remote_comment_id IS NOT NULL OR NEW.verified_at IS NOT NULL\n    THEN RAISE EXCEPTION 'planner receipt must begin pending'; END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'planner receipts cannot be deleted'; END IF;\n  IF ROW(NEW.id,NEW.tenant_id,NEW.session_id,NEW.attempt_id,NEW.body,NEW.body_hash,NEW.created_at)\n    IS DISTINCT FROM ROW(OLD.id,OLD.tenant_id,OLD.session_id,OLD.attempt_id,OLD.body,OLD.body_hash,OLD.created_at)\n    OR OLD.state='verified'\n    OR NEW.lease_epoch < OLD.lease_epoch\n    OR (OLD.state IN ('sending','uncertain') AND NEW.state IN ('pending','prepared'))\n    OR (OLD.state='uncertain' AND NEW.state='sending')\n  THEN RAISE EXCEPTION 'planner receipt identity and irreversible send state are immutable'; END IF;\n  RETURN NEW;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_planner_receipt()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE resolution_exists boolean;\nBEGIN\n  IF TG_OP='INSERT' THEN\n    IF NEW.state <> 'pending' OR NEW.lease_owner IS NOT NULL OR NEW.lease_until IS NOT NULL\n      OR NEW.lease_epoch <> 0 OR NEW.retry_not_before IS NOT NULL OR NEW.remote_comment_id IS NOT NULL OR NEW.verified_at IS NOT NULL\n    THEN RAISE EXCEPTION 'planner receipt must begin pending'; END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'planner receipts cannot be deleted'; END IF;\n  IF ROW(NEW.id,NEW.tenant_id,NEW.session_id,NEW.attempt_id,NEW.body,NEW.body_hash,NEW.created_at)\n    IS DISTINCT FROM ROW(OLD.id,OLD.tenant_id,OLD.session_id,OLD.attempt_id,OLD.body,OLD.body_hash,OLD.created_at)\n    OR OLD.state='verified'\n  THEN RAISE EXCEPTION 'planner receipt identity is immutable'; END IF;\n  -- Acquisition must advance the epoch exactly once and cannot steal a live lease.\n  IF NEW.lease_epoch = OLD.lease_epoch + 1 THEN\n    IF (OLD.lease_until IS NOT NULL AND OLD.lease_until > clock_timestamp())\n      OR (OLD.retry_not_before IS NOT NULL AND OLD.retry_not_before > clock_timestamp())\n      OR NEW.lease_owner IS NULL OR NEW.lease_until <= clock_timestamp()\n      OR NEW.lease_until > clock_timestamp() + interval '60 seconds'\n      OR NEW.state <> (CASE WHEN OLD.state='pending' THEN 'prepared' ELSE OLD.state END)\n      OR NEW.retry_not_before IS DISTINCT FROM OLD.retry_not_before\n      OR NEW.remote_comment_id IS DISTINCT FROM OLD.remote_comment_id\n      OR NEW.verified_at IS DISTINCT FROM OLD.verified_at\n    THEN RAISE EXCEPTION 'invalid planner lease claim'; END IF;\n  ELSIF NEW.lease_epoch = OLD.lease_epoch THEN\n    IF OLD.lease_owner IS NULL OR OLD.lease_until <= clock_timestamp()\n      OR (NEW.lease_owner IS NOT NULL AND NEW.lease_owner IS DISTINCT FROM OLD.lease_owner)\n      OR (NEW.lease_owner IS NOT NULL AND NEW.lease_until IS DISTINCT FROM OLD.lease_until)\n    THEN RAISE EXCEPTION 'invalid planner lease owner'; END IF;\n    IF NOT (\n      (OLD.state='prepared' AND NEW.state='pending' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)\n      OR (OLD.state='prepared' AND NEW.state='sending' AND NEW.lease_owner = OLD.lease_owner AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)\n      OR (OLD.state IN ('sending','uncertain') AND NEW.state='uncertain' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)\n      OR (OLD.state IN ('sending','uncertain') AND NEW.state='verified' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)\n      OR (OLD.state='sending' AND NEW.state='pending' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT NULL)\n    ) THEN RAISE EXCEPTION 'invalid planner receipt transition'; END IF;\n    IF OLD.state='sending' AND NEW.state='pending' THEN\n      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_send_resolutions WHERE tenant_id=$1 AND receipt_id=$2 AND lease_epoch=$3 AND lease_owner=$4 AND retry_not_before=$5)',TG_TABLE_SCHEMA)\n      INTO STRICT resolution_exists USING OLD.tenant_id,OLD.id,OLD.lease_epoch,OLD.lease_owner,NEW.retry_not_before;\n      IF NOT resolution_exists THEN RAISE EXCEPTION 'planner send resolution required'; END IF;\n    END IF;\n  ELSE RAISE EXCEPTION 'invalid planner lease epoch'; END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -22173,6 +22535,16 @@
       "name": "validate_consensus_vote_counts()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_consensus_vote_counts()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  actual_for integer;\n  actual_against integer;\n  actual_abstain integer;\nBEGIN\n  EXECUTE format(\n    'SELECT\n       count(*) FILTER (WHERE vote = ''agree''),\n       count(*) FILTER (WHERE vote = ''disagree''),\n       count(*) FILTER (WHERE vote = ''abstain'')\n     FROM %I.finding_votes\n     WHERE tenant_id = $1 AND finding_id = $2',\n    TG_TABLE_SCHEMA\n  ) INTO actual_for, actual_against, actual_abstain\n    USING NEW.tenant_id, NEW.finding_id;\n\n  IF NEW.votes_for <> actual_for\n     OR NEW.votes_against <> actual_against\n     OR NEW.votes_abstain <> actual_abstain THEN\n    RAISE EXCEPTION 'consensus vote counts do not match stored votes';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "validate_planner_send_resolution()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_planner_send_resolution()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE valid boolean;\nBEGIN\n  EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_receipts WHERE tenant_id=$1 AND id=$2 AND state=''sending'' AND lease_epoch=$3 AND lease_owner=$4 AND lease_until>clock_timestamp() FOR SHARE)',TG_TABLE_SCHEMA)\n    INTO STRICT valid USING NEW.tenant_id,NEW.receipt_id,NEW.lease_epoch,NEW.lease_owner;\n  IF NOT valid OR NEW.retry_not_before < clock_timestamp() - interval '1 second'\n    OR NEW.retry_not_before > clock_timestamp() + interval '7 days'\n    OR (NEW.reason='rate_limited' AND NEW.retry_not_before < clock_timestamp() + interval '59 seconds')\n  THEN RAISE EXCEPTION 'invalid planner send resolution'; END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -24230,9 +24602,24 @@
     },
     {
       "kind": "index",
+      "name": "planner_delivery_observations_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_delivery_observations_id_tenant_id_key ON <fixture_schema>.planner_delivery_observations USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "planner_delivery_observations_pkey",
       "definition": [
-        "CREATE UNIQUE INDEX planner_delivery_observations_pkey ON <fixture_schema>.planner_delivery_observations USING btree (tenant_id, reference_id)",
+        "CREATE UNIQUE INDEX planner_delivery_observations_pkey ON <fixture_schema>.planner_delivery_observations USING btree (id)",
         true,
         true,
         true,
@@ -24428,6 +24815,21 @@
       "name": "planner_receipts_tenant_id_attempt_id_key",
       "definition": [
         "CREATE UNIQUE INDEX planner_receipts_tenant_id_attempt_id_key ON <fixture_schema>.planner_receipts USING btree (tenant_id, attempt_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_send_resolutions_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_send_resolutions_pkey ON <fixture_schema>.planner_send_resolutions USING btree (tenant_id, receipt_id, lease_epoch)",
         true,
         true,
         true,
@@ -32870,7 +33272,30 @@
     },
     {
       "kind": "index_column",
-      "name": "planner_delivery_observations_pkey.1",
+      "name": "planner_delivery_observations_id_tenant_id_key.1",
+      "definition": [
+        "id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_delivery_observations_id_tenant_id_key.2",
       "definition": [
         "tenant_id",
         "uuid",
@@ -32893,10 +33318,10 @@
     },
     {
       "kind": "index_column",
-      "name": "planner_delivery_observations_pkey.2",
+      "name": "planner_delivery_observations_pkey.1",
       "definition": [
-        "reference_id",
-        "uuid",
+        "id",
+        "bigint",
         false,
         "",
         "",
@@ -33449,6 +33874,75 @@
       "definition": [
         "attempt_id",
         "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_send_resolutions_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_send_resolutions_pkey.2",
+      "definition": [
+        "receipt_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_send_resolutions_pkey.3",
+      "definition": [
+        "lease_epoch",
+        "bigint",
         false,
         "",
         "",
@@ -40771,6 +41265,36 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "planner_receipts.planner_send_resolutions_receipt_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_receipts.planner_send_resolutions_receipt_id_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_send_resolutions.planner_send_resolutions_receipt_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_send_resolutions.planner_send_resolutions_receipt_id_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_send_resolutions.planner_send_resolutions_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "planner_send_resolutions.planner_send_resolutions_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "planner_sessions.planner_attempts_session_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -41887,6 +42411,16 @@
     {
       "kind": "internal_trigger",
       "name": "tenants.planner_receipts_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.planner_send_resolutions_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.planner_send_resolutions_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
@@ -43299,6 +43833,30 @@
     },
     {
       "kind": "policy",
+      "name": "planner_send_resolutions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_send_resolutions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "planner_sessions.ctr_tenant_access",
       "definition": [
         "*",
@@ -44547,6 +45105,26 @@
     },
     {
       "kind": "relation",
+      "name": "planner_delivery_observations_id_seq",
+      "definition": [
+        "S",
+        null,
+        "ctr",
+        null,
+        null,
+        false,
+        false,
+        "p",
+        "n",
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "planner_drafts",
       "definition": [
         "r",
@@ -44608,6 +45186,26 @@
     {
       "kind": "relation",
       "name": "planner_receipts",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_send_resolutions",
       "definition": [
         "r",
         null,
@@ -45271,6 +45869,20 @@
       "definition": ["ctr", null, null]
     },
     {
+      "kind": "sequence",
+      "name": "planner_delivery_observations_id_seq",
+      "definition": [
+        "bigint",
+        1,
+        1,
+        9223372036854776000,
+        1,
+        1,
+        false,
+        "<fixture_schema>.planner_delivery_observations.id"
+      ]
+    },
+    {
       "kind": "trigger",
       "name": "agent_manifests.agent_manifests_immutable_when_referenced",
       "definition": [
@@ -45725,6 +46337,33 @@
       "name": "planner_receipts.prevent_truncate",
       "definition": [
         "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_receipts FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_send_resolutions.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_send_resolutions FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_send_resolutions.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_send_resolutions FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_send_resolutions.validate_send_resolution",
+      "definition": [
+        "CREATE TRIGGER validate_send_resolution BEFORE INSERT ON planner_send_resolutions FOR EACH ROW EXECUTE FUNCTION validate_planner_send_resolution()",
         "O",
         null
       ]

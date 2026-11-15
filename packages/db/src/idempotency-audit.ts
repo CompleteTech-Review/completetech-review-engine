@@ -78,14 +78,20 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
     table: 'planner_delivery_observations',
     mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'reference_id'],
-    note: 'One immutable live-permission observation per durable delivery reference.',
+    keyColumns: ['id', 'tenant_id'],
+    note: 'Each processing observation is immutable; the latest fresh observation gates sends.',
   },
   {
     table: 'planner_dry_run_authorizations',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'attempt_id'],
     note: 'A dry-run command records at most one preview authorization, never object-write authority.',
+  },
+  {
+    table: 'planner_send_resolutions',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'receipt_id', 'lease_epoch'],
+    note: 'One immutable trusted no-effect attestation per fenced send.',
   },
   {
     table: 'planner_receipts',

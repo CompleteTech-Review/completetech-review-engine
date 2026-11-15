@@ -72,6 +72,7 @@ function harness(command = `/approve-plan 1 ${preview.hash}`) {
     action: 'created',
     payload: { sender: { type: 'User', login: 'actor' }, comment: { user: { type: 'User' } } },
     rawBody: Buffer.from('{}'),
+    retryBlocked: false,
     rawSha256: sha256('{}'),
     issueNumber: 7,
     commentId: 91,
@@ -189,6 +190,11 @@ function harness(command = `/approve-plan 1 ${preview.hash}`) {
     },
     async releaseBeforeSend() {
       events.push('release');
+      return true;
+    },
+    async resolveNoEffect() {
+      events.push('no-effect');
+      if (receipt) receipt = { ...receipt, state: 'pending' };
       return true;
     },
     async markUncertain() {
@@ -455,6 +461,30 @@ describe('actual planner processor with protocol doubles', () => {
       await h.processor.close();
     },
   );
+
+  it('durably resolves a send intent when the second authorization fails before POST', async () => {
+    const h = harness();
+    vi.spyOn(h.store, 'authorizeReceipt').mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    expect(await h.processor.process(input)).toMatchObject({ ackable: false });
+    expect(h.events).toContain('no-effect');
+    expect(h.events).not.toContain('post');
+    await h.processor.close();
+  });
+
+  it('durably resolves a confirmed intent when cancelled before POST', async () => {
+    const h = harness();
+    const controller = new AbortController();
+    const begin = h.store.beginSend.bind(h.store);
+    vi.spyOn(h.store, 'beginSend').mockImplementation(async (...args) => {
+      const accepted = await begin(...args);
+      controller.abort();
+      return accepted;
+    });
+    expect(await h.processor.process(input, controller.signal)).toMatchObject({ ackable: false });
+    expect(h.events).toContain('no-effect');
+    expect(h.events).not.toContain('post');
+    await h.processor.close();
+  });
 
   it('does not acknowledge a remote comment when the durable receipt commit fails', async () => {
     const h = harness();

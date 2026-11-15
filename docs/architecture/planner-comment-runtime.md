@@ -61,10 +61,15 @@ and remote read-back. The command itself does not delete queue messages.
 ## Persistence, retry and isolation
 
 Migration 0037 adds tenant-scoped sessions, immutable preview versions, attempts,
-dry-run authorization, delivery observations, ignored-delivery audit and fenced
-comment receipts. Existing app-qualified installation and repository bindings
+dry-run authorization, append-only permission observations, ignored-delivery audit,
+fenced comment receipts and no-effect attestations. Existing app-qualified installation and repository bindings
 remain operator-owned. Each operation rechecks current binding and suspension;
-tenant or repository claims in the message body never select authority. Locks are held
+tenant or repository claims in the message body never select authority. The processor
+reparses retained signed bytes using their retained transport type, checks the event,
+delivery, action, installation and repository against stored metadata and requires the
+JSON projection to match before selecting a command. Each processing attempt retains a
+new observation; a fresh denial or unavailable permission supersedes any stale allow
+for a new send without changing the original decision or erasing uncertain work. Locks are held
 for each database transaction, not across the remote POST; a revocation immediately
 after the final database check is not proven to cancel an in-flight remote request.
 The checked tenant role must receive only required table privileges; database DML
@@ -76,7 +81,14 @@ bounded issue comments and looks for the exact marker, App identity and body has
 It reads back an accepted created comment before confirming the receipt. Duplicate
 or conflicting app-owned markers fail closed. Human and other-App comments are
 never adopted or modified. An absent marker after an uncertain POST does not prove
-the remote request failed, so replay does not blindly post again.
+the remote request failed, so replay does not blindly post again. An active fenced
+owner may persist a no-effect attestation only for a confirmed pre-dispatch abort or
+an explicit 429 rejection. A rate-limit rejection records a retry deadline at least one
+minute away and honors valid Retry-After and reset headers, before another request for
+the same comment. Unparseable or excessive retry timing remains uncertain. This
+per-comment delay is not a global App-wide rate limiter. SQL enforces phase, lease and
+attestation structure; it cannot independently prove a remote readback, absence of a
+POST or a GitHub response. The application authorized to attest these facts is trusted.
 
 Per-instance concurrency and operation deadlines are bounded. Cancellation before
 confirmed persistence cannot report a successful receipt. Shutdown aborts and
@@ -107,7 +119,7 @@ validated as a whole. Keep parent planning and M4 issues open.
 Rollback disables the command/processor and retains immutable audit, preview and
 uncertain-send records. Never delete unresolved receipt history to force a retry.
 
-Migration rollback requires the actual table-owning migration login, locks all seven
+Migration rollback requires the actual table-owning migration login, locks all eight
 planner tables, disables FORCE RLS within the transaction, sets `row_security=off`
 and refuses any retained row across tenants. These controls and owner visibility
 require actual PostgreSQL validation; production retention and erasure remain separate.

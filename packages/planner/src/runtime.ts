@@ -11,6 +11,7 @@ import {
 } from '@ctr/db';
 import {
   createPlannerCommentClient,
+  PlannerTransportError,
   type PlannerBinding,
   type PlannerComment,
   type PlannerCommentClient,
@@ -178,6 +179,7 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
       const loaded = await store.loadDelivery(input, signal);
       if (!loaded || signal.aborted) return unavailable();
       const delivery = structuredClone(loaded);
+      if (delivery.retryBlocked) return unavailable('busy');
       const sender = record(delivery.payload.sender);
       const author = record(record(delivery.payload.comment).user);
       const ignoredReason =
@@ -298,7 +300,8 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
       }
       let remote = candidates[0];
       if (remote) uncertain = true;
-      if (remote && !ownComment(remote, receipt)) throw new PlannerRuntimeError('unavailable');
+      if (remote && (claim.mode !== 'reconcile' || !ownComment(remote, receipt)))
+        throw new PlannerRuntimeError('unavailable');
       if (!remote) {
         if (claim.mode === 'reconcile') {
           uncertain = true;
@@ -331,11 +334,26 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
       );
       if (signal.aborted) throw new PlannerRuntimeError('unavailable');
       return verified(completed);
-    } catch {
+    } catch (error) {
       if (lease) {
         try {
           const cleanupSignal = AbortSignal.timeout(2000);
-          if (!postStarted && !uncertain && mode === 'send')
+          if (!postStarted && uncertain && mode === 'send')
+            await store.resolveNoEffect(
+              { ...lease, reason: 'not_dispatched', delayMs: 0 },
+              cleanupSignal,
+            );
+          else if (
+            postStarted &&
+            error instanceof PlannerTransportError &&
+            error.reason === 'rate_limited' &&
+            error.retryAfterMs !== undefined
+          )
+            await store.resolveNoEffect(
+              { ...lease, reason: 'rate_limited', delayMs: Math.ceil(error.retryAfterMs) },
+              cleanupSignal,
+            );
+          else if (!postStarted && !uncertain && mode === 'send')
             await store.releaseBeforeSend(lease, cleanupSignal);
           else await store.markUncertain(lease, cleanupSignal);
         } catch {

@@ -82,6 +82,7 @@ export async function startPlannerFixture() {
       'planner_dry_run_authorizations',
       'planner_receipts',
       'planner_ignored_deliveries',
+      'planner_send_resolutions',
     ]) {
       await postgres.admin.query(
         'GRANT SELECT,INSERT,UPDATE,DELETE ON ' + table(name) + ' TO planner_fixture_service',
@@ -202,6 +203,10 @@ export async function startPlannerFixture() {
       queued?: boolean;
       action?: 'created' | 'edited';
       rawSha256?: string;
+      rawTransform?: (payload: Record<string, unknown>) => Record<string, unknown>;
+      projectionTransform?: (payload: Record<string, unknown>) => Record<string, unknown>;
+      eventHeader?: string;
+      contentType?: string;
     }) {
       const binding = options.binding;
       const issueNumber = options.issueNumber ?? 7;
@@ -225,7 +230,14 @@ export async function startPlannerFixture() {
         },
         sender: { id: senderId, login: 'fixture-author', type: senderType },
       };
-      const rawBody = Buffer.from(JSON.stringify(payload));
+      const rawBody = Buffer.from(
+        JSON.stringify(
+          options.rawTransform ? options.rawTransform(structuredClone(payload)) : payload,
+        ),
+      );
+      const projection = options.projectionTransform
+        ? options.projectionTransform(structuredClone(payload))
+        : payload;
       const guid = randomUUID();
       const saved = await postgres.admin.query<{ id: string }>(
         'INSERT INTO ' +
@@ -238,15 +250,15 @@ export async function startPlannerFixture() {
           binding.app,
           guid,
           payload.action,
-          payload,
+          projection,
           binding.installationId,
           binding.githubAppId,
           rawBody,
           options.rawSha256 ?? plannerHash(rawBody),
           {
-            'content-type': 'application/json',
+            'content-type': options.contentType ?? 'application/json',
             'x-github-delivery': guid,
-            'x-github-event': 'issue_comment',
+            'x-github-event': options.eventHeader ?? 'issue_comment',
           },
         ],
       );

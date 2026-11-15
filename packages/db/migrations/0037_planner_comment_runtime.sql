@@ -67,6 +67,7 @@ CREATE TABLE planner_attempts (
 );
 
 CREATE TABLE planner_delivery_observations (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id uuid NOT NULL REFERENCES tenants(id),
   reference_id uuid NOT NULL,
   app_namespace text NOT NULL DEFAULT 'planner' CHECK (app_namespace='planner'),
@@ -75,7 +76,8 @@ CREATE TABLE planner_delivery_observations (
   permission_source text NOT NULL CHECK (permission_source IN ('github_live','unresolved')),
   permission_checked_at timestamptz NOT NULL,
   observed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  PRIMARY KEY (tenant_id, reference_id),
+  decision_outcome text NOT NULL CHECK (decision_outcome IN ('dry_run_authorized','dry_run_ready','denied','stale','help','unsupported','permission_unavailable')),
+  UNIQUE (id, tenant_id),
   FOREIGN KEY (reference_id,tenant_id,app_namespace) REFERENCES webhook_outbox(id,tenant_id,app_namespace),
   FOREIGN KEY (attempt_id, tenant_id) REFERENCES planner_attempts(id, tenant_id)
 );
@@ -119,6 +121,7 @@ CREATE TABLE planner_receipts (
   lease_owner uuid,
   lease_epoch bigint NOT NULL DEFAULT 0 CHECK (lease_epoch >= 0),
   lease_until timestamptz,
+  retry_not_before timestamptz,
   remote_comment_id bigint CHECK (remote_comment_id > 0),
   verified_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -131,6 +134,20 @@ CREATE TABLE planner_receipts (
   CHECK (state NOT IN ('prepared','sending') OR lease_owner IS NOT NULL),
   CHECK ((state = 'verified') = (remote_comment_id IS NOT NULL AND verified_at IS NOT NULL)),
   CHECK (state <> 'verified' OR lease_owner IS NULL)
+);
+
+-- A trusted processor attests that its fenced send was not dispatched or was
+-- explicitly rate-limited. PostgreSQL cannot independently observe remote effects.
+CREATE TABLE planner_send_resolutions (
+  tenant_id uuid NOT NULL REFERENCES tenants(id),
+  receipt_id uuid NOT NULL,
+  lease_epoch bigint NOT NULL CHECK (lease_epoch > 0),
+  lease_owner uuid NOT NULL,
+  reason text NOT NULL CHECK (reason IN ('not_dispatched','rate_limited')),
+  retry_not_before timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (tenant_id, receipt_id, lease_epoch),
+  FOREIGN KEY (receipt_id, tenant_id) REFERENCES planner_receipts(id, tenant_id)
 );
 
 CREATE FUNCTION preserve_planner_record() RETURNS trigger
@@ -154,10 +171,11 @@ END $$;
 
 CREATE FUNCTION preserve_planner_receipt() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE resolution_exists boolean;
 BEGIN
   IF TG_OP='INSERT' THEN
     IF NEW.state <> 'pending' OR NEW.lease_owner IS NOT NULL OR NEW.lease_until IS NOT NULL
-      OR NEW.lease_epoch <> 0 OR NEW.remote_comment_id IS NOT NULL OR NEW.verified_at IS NOT NULL
+      OR NEW.lease_epoch <> 0 OR NEW.retry_not_before IS NOT NULL OR NEW.remote_comment_id IS NOT NULL OR NEW.verified_at IS NOT NULL
     THEN RAISE EXCEPTION 'planner receipt must begin pending'; END IF;
     RETURN NEW;
   END IF;
@@ -165,22 +183,62 @@ BEGIN
   IF ROW(NEW.id,NEW.tenant_id,NEW.session_id,NEW.attempt_id,NEW.body,NEW.body_hash,NEW.created_at)
     IS DISTINCT FROM ROW(OLD.id,OLD.tenant_id,OLD.session_id,OLD.attempt_id,OLD.body,OLD.body_hash,OLD.created_at)
     OR OLD.state='verified'
-    OR NEW.lease_epoch < OLD.lease_epoch
-    OR (OLD.state IN ('sending','uncertain') AND NEW.state IN ('pending','prepared'))
-    OR (OLD.state='uncertain' AND NEW.state='sending')
-  THEN RAISE EXCEPTION 'planner receipt identity and irreversible send state are immutable'; END IF;
+  THEN RAISE EXCEPTION 'planner receipt identity is immutable'; END IF;
+  -- Acquisition must advance the epoch exactly once and cannot steal a live lease.
+  IF NEW.lease_epoch = OLD.lease_epoch + 1 THEN
+    IF (OLD.lease_until IS NOT NULL AND OLD.lease_until > clock_timestamp())
+      OR (OLD.retry_not_before IS NOT NULL AND OLD.retry_not_before > clock_timestamp())
+      OR NEW.lease_owner IS NULL OR NEW.lease_until <= clock_timestamp()
+      OR NEW.lease_until > clock_timestamp() + interval '60 seconds'
+      OR NEW.state <> (CASE WHEN OLD.state='pending' THEN 'prepared' ELSE OLD.state END)
+      OR NEW.retry_not_before IS DISTINCT FROM OLD.retry_not_before
+      OR NEW.remote_comment_id IS DISTINCT FROM OLD.remote_comment_id
+      OR NEW.verified_at IS DISTINCT FROM OLD.verified_at
+    THEN RAISE EXCEPTION 'invalid planner lease claim'; END IF;
+  ELSIF NEW.lease_epoch = OLD.lease_epoch THEN
+    IF OLD.lease_owner IS NULL OR OLD.lease_until <= clock_timestamp()
+      OR (NEW.lease_owner IS NOT NULL AND NEW.lease_owner IS DISTINCT FROM OLD.lease_owner)
+      OR (NEW.lease_owner IS NOT NULL AND NEW.lease_until IS DISTINCT FROM OLD.lease_until)
+    THEN RAISE EXCEPTION 'invalid planner lease owner'; END IF;
+    IF NOT (
+      (OLD.state='prepared' AND NEW.state='pending' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)
+      OR (OLD.state='prepared' AND NEW.state='sending' AND NEW.lease_owner = OLD.lease_owner AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)
+      OR (OLD.state IN ('sending','uncertain') AND NEW.state='uncertain' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)
+      OR (OLD.state IN ('sending','uncertain') AND NEW.state='verified' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)
+      OR (OLD.state='sending' AND NEW.state='pending' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT NULL)
+    ) THEN RAISE EXCEPTION 'invalid planner receipt transition'; END IF;
+    IF OLD.state='sending' AND NEW.state='pending' THEN
+      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_send_resolutions WHERE tenant_id=$1 AND receipt_id=$2 AND lease_epoch=$3 AND lease_owner=$4 AND retry_not_before=$5)',TG_TABLE_SCHEMA)
+      INTO STRICT resolution_exists USING OLD.tenant_id,OLD.id,OLD.lease_epoch,OLD.lease_owner,NEW.retry_not_before;
+      IF NOT resolution_exists THEN RAISE EXCEPTION 'planner send resolution required'; END IF;
+    END IF;
+  ELSE RAISE EXCEPTION 'invalid planner lease epoch'; END IF;
   RETURN NEW;
 END $$;
+
+CREATE FUNCTION validate_planner_send_resolution() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE valid boolean;
+BEGIN
+  EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_receipts WHERE tenant_id=$1 AND id=$2 AND state=''sending'' AND lease_epoch=$3 AND lease_owner=$4 AND lease_until>clock_timestamp() FOR SHARE)',TG_TABLE_SCHEMA)
+    INTO STRICT valid USING NEW.tenant_id,NEW.receipt_id,NEW.lease_epoch,NEW.lease_owner;
+  IF NOT valid OR NEW.retry_not_before < clock_timestamp() - interval '1 second'
+    OR NEW.retry_not_before > clock_timestamp() + interval '7 days'
+    OR (NEW.reason='rate_limited' AND NEW.retry_not_before < clock_timestamp() + interval '59 seconds')
+  THEN RAISE EXCEPTION 'invalid planner send resolution'; END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER validate_send_resolution BEFORE INSERT ON planner_send_resolutions FOR EACH ROW EXECUTE FUNCTION validate_planner_send_resolution();
 
 CREATE TRIGGER planner_sessions_identity BEFORE UPDATE OR DELETE ON planner_sessions FOR EACH ROW EXECUTE FUNCTION preserve_planner_session();
 CREATE TRIGGER planner_receipts_identity BEFORE INSERT OR UPDATE OR DELETE ON planner_receipts FOR EACH ROW EXECUTE FUNCTION preserve_planner_receipt();
 DO $$
 DECLARE relation text;
 BEGIN
-  FOREACH relation IN ARRAY ARRAY['planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_ignored_deliveries'] LOOP
+  FOREACH relation IN ARRAY ARRAY['planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_ignored_deliveries','planner_send_resolutions'] LOOP
     EXECUTE format('CREATE TRIGGER preserve_record BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()',relation);
   END LOOP;
-  FOREACH relation IN ARRAY ARRAY['planner_sessions','planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_receipts','planner_ignored_deliveries'] LOOP
+  FOREACH relation IN ARRAY ARRAY['planner_sessions','planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_receipts','planner_ignored_deliveries','planner_send_resolutions'] LOOP
     EXECUTE format('CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON %I FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()',relation);
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',relation);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY',relation);

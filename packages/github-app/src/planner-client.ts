@@ -42,7 +42,8 @@ export type PlannerTransportReason =
   | 'timeout'
   | 'closed'
   | 'busy'
-  | 'uncertain';
+  | 'uncertain'
+  | 'rate_limited';
 
 /** Fixed messages deliberately exclude GitHub response bodies and credentials. */
 export class PlannerTransportError extends Error {
@@ -201,10 +202,26 @@ export function createPlannerCommentClientInternal(
         if (response.status === 401) token = undefined;
         // Unexpected success, redirect and server statuses cannot establish that a
         // POST had no effect. Only explicit request rejection permits rescheduling.
+        const retryHeader = response.headers.get('retry-after');
+        const resetHeader = response.headers.get('x-ratelimit-reset');
+        const resetRequired = response.headers.get('x-ratelimit-remaining') === '0';
+        const reset =
+          resetRequired && resetHeader && /^\d{1,12}$/.test(resetHeader)
+            ? Number(resetHeader) * 1000 - Date.now()
+            : 0;
+        const timingValid =
+          (retryHeader === null || wait !== undefined) &&
+          (!resetRequired ||
+            (resetHeader !== null && /^\d{1,12}$/.test(resetHeader) && Number.isFinite(reset)));
+        const delay = Math.max(60_000, wait ?? 0, reset);
         throw new PlannerTransportError(
-          commentWrite && !rejectedWriteStatuses.has(response.status) ? 'uncertain' : 'http',
+          commentWrite && response.status === 429 && timingValid && delay <= 604_800_000
+            ? 'rate_limited'
+            : commentWrite && !rejectedWriteStatuses.has(response.status)
+              ? 'uncertain'
+              : 'http',
           response.status,
-          wait,
+          commentWrite && response.status === 429 ? delay : wait,
         );
       }
       return { value: await read(response, op), headers: response.headers };
@@ -212,7 +229,10 @@ export function createPlannerCommentClientInternal(
       if (
         commentWrite &&
         dispatched &&
-        !(error instanceof PlannerTransportError && error.reason === 'http')
+        !(
+          error instanceof PlannerTransportError &&
+          (error.reason === 'http' || error.reason === 'rate_limited')
+        )
       )
         return fail('uncertain');
       check(op);
@@ -501,7 +521,11 @@ export function createPlannerCommentClientInternal(
             return fail('uncertain');
           return result;
         } catch (error) {
-          if (error instanceof PlannerTransportError && error.reason === 'http') throw error;
+          if (
+            error instanceof PlannerTransportError &&
+            (error.reason === 'http' || error.reason === 'rate_limited')
+          )
+            throw error;
           return fail('uncertain');
         }
       }, signal);

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 
 /** Reserved commands in the first nonblank Markdown paragraph, never code/quotes. */
@@ -50,6 +51,7 @@ export interface PlannerDelivery {
   readonly payload: Readonly<Record<string, unknown>>;
   readonly rawBody: Buffer;
   readonly rawSha256: string;
+  readonly retryBlocked: boolean;
   readonly issueNumber: number;
   readonly commentId: number;
   readonly senderId: number;
@@ -150,6 +152,10 @@ export interface PlannerStore {
   beginSend(input: PlannerLeaseInput, signal?: AbortSignal): Promise<boolean>;
   releaseBeforeSend(input: PlannerLeaseInput, signal?: AbortSignal): Promise<boolean>;
   markUncertain(input: PlannerLeaseInput, signal?: AbortSignal): Promise<boolean>;
+  resolveNoEffect(
+    input: PlannerLeaseInput & { reason: 'not_dispatched' | 'rate_limited'; delayMs: number },
+    signal?: AbortSignal,
+  ): Promise<boolean>;
   completeReceipt(
     input: PlannerLeaseInput & {
       readonly remoteAppId: number;
@@ -346,9 +352,36 @@ async function delivery(
     digest(row.raw_body) !== row.raw_sha256
   )
     return null;
-  const payload = object(row.payload),
-    issue = object(payload?.issue),
-    comment = object(payload?.comment);
+  const headers = object(row.retained_headers);
+  const contentType = headers?.['content-type'];
+  if (
+    typeof contentType !== 'string' ||
+    contentType.length > 128 ||
+    /[^\x20-\x7e]/.test(contentType) ||
+    headers?.['x-github-event'] !== row.event ||
+    typeof headers?.['x-github-delivery'] !== 'string' ||
+    headers['x-github-delivery'].toLowerCase() !== String(row.delivery_id).toLowerCase()
+  )
+    return null;
+  let payload: Record<string, unknown> | null;
+  try {
+    const raw = new TextDecoder('utf-8', { fatal: true }).decode(row.raw_body);
+    const type = contentType.split(';', 1)[0]?.trim().toLowerCase();
+    if (type === 'application/json') payload = object(JSON.parse(raw));
+    else if (type === 'application/x-www-form-urlencoded' && !raw.includes('&')) {
+      const fields = [...new URLSearchParams(raw).entries()];
+      if (fields.length !== 1 || fields[0]?.[0] !== 'payload') return null;
+      payload = object(JSON.parse(fields[0][1]));
+    } else return null;
+  } catch {
+    return null;
+  }
+  if (!payload || !isDeepStrictEqual(payload, row.payload) || payload.action !== row.action)
+    return null;
+  const installation = object(payload.installation);
+  const repository = object(payload.repository);
+  const issue = object(payload.issue),
+    comment = object(payload.comment);
   const sender = object(payload?.sender),
     author = object(comment?.user);
   if (
@@ -366,9 +399,19 @@ async function delivery(
   if (
     !current ||
     current.installationId !== row.installation_id ||
-    current.githubAppId !== Number(row.github_app_id)
+    current.githubAppId !== Number(row.github_app_id) ||
+    installation?.id !== current.githubInstallationId ||
+    repository?.id !== current.githubRepositoryId ||
+    repository?.full_name !== `${current.owner}/${current.repo}`
   )
     return null;
+  const deferred = await q.query(
+    `SELECT 1 FROM planner_attempts a JOIN planner_receipts p ON p.tenant_id=a.tenant_id AND p.attempt_id=a.id
+     JOIN planner_sessions s ON s.tenant_id=a.tenant_id AND s.id=a.session_id
+     WHERE a.tenant_id=$1 AND s.repository_id=$2 AND s.issue_number=$3 AND a.comment_id=$4
+       AND p.state='pending' AND p.retry_not_before>clock_timestamp() LIMIT 1`,
+    [tenantId, current.repositoryId, issue.number, comment.id],
+  );
   return {
     tenantId,
     referenceId,
@@ -378,6 +421,7 @@ async function delivery(
     payload,
     rawBody: Buffer.from(row.raw_body),
     rawSha256: row.raw_sha256,
+    retryBlocked: deferred.rows.length > 0,
     issueNumber: issue.number as number,
     commentId: comment.id as number,
     senderId: sender.id as number,
@@ -394,7 +438,7 @@ async function receiptRow(
 ): Promise<Row | undefined> {
   return (
     await q.query<Row>(
-      'SELECT p.*,a.outcome,a.requested_version,a.requested_hash,s.repository_id,s.issue_number,s.installation_id,s.github_app_id,s.github_installation_id,s.github_repository_id,s.repository_full_name,(p.lease_until>clock_timestamp()) AS lease_active FROM planner_receipts p JOIN planner_attempts a ON a.id=p.attempt_id AND a.tenant_id=p.tenant_id JOIN planner_sessions s ON s.id=p.session_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=$1 AND p.id=$2' +
+      'SELECT p.*,a.outcome,a.requested_version,a.requested_hash,s.repository_id,s.issue_number,s.installation_id,s.github_app_id,s.github_installation_id,s.github_repository_id,s.repository_full_name,(p.lease_until>clock_timestamp()) AS lease_active,(p.retry_not_before>clock_timestamp()) AS retry_blocked FROM planner_receipts p JOIN planner_attempts a ON a.id=p.attempt_id AND a.tenant_id=p.tenant_id JOIN planner_sessions s ON s.id=p.session_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=$1 AND p.id=$2' +
         (locked ? ' FOR UPDATE OF p' : ''),
       [tenantId, receiptId],
     )
@@ -727,26 +771,12 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             ).rows[0];
             outcome = approval ? 'dry_run_ready' : 'stale';
           }
-          const observed = (
-            await q.query<Row>(
-              'SELECT * FROM planner_delivery_observations WHERE tenant_id=$1 AND reference_id=$2',
-              [x.tenantId, x.referenceId],
-            )
-          ).rows[0];
           let attempt = (
             await q.query<Row>(
               'SELECT * FROM planner_attempts WHERE tenant_id=$1 AND session_id=$2 AND comment_id=$3 AND command_hash=$4',
               [x.tenantId, saved.id, x.commentId, x.commandHash],
             )
           ).rows[0];
-          if (
-            observed &&
-            (!attempt ||
-              observed.attempt_id !== attempt.id ||
-              observed.permission !== x.permission ||
-              observed.permission_source !== x.permissionSource)
-          )
-            return bad('conflict');
           if (!attempt) {
             attempt = (
               await q.query<Row>(
@@ -788,18 +818,18 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             attempt.requested_hash !== (x.expectedHash ?? null)
           )
             return bad('conflict');
-          if (!observed)
-            await q.query(
-              'INSERT INTO planner_delivery_observations (tenant_id,reference_id,attempt_id,permission,permission_source,permission_checked_at) VALUES($1,$2,$3,$4,$5,$6)',
-              [
-                x.tenantId,
-                x.referenceId,
-                attempt.id,
-                x.permission,
-                x.permissionSource,
-                x.permissionCheckedAt,
-              ],
-            );
+          await q.query(
+            'INSERT INTO planner_delivery_observations (tenant_id,reference_id,attempt_id,permission,permission_source,permission_checked_at,decision_outcome) VALUES($1,$2,$3,$4,$5,$6,$7)',
+            [
+              x.tenantId,
+              x.referenceId,
+              attempt.id,
+              x.permission,
+              x.permissionSource,
+              x.permissionCheckedAt,
+              outcome,
+            ],
+          );
           const retained = (
             await q.query<{ id: string }>(
               'SELECT id FROM planner_receipts WHERE tenant_id=$1 AND attempt_id=$2',
@@ -842,7 +872,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
               mode: 'verified',
               receipt: receipt(row, x.tenantId, current),
             } as PlannerClaim);
-          if (row.lease_active === true)
+          if (row.lease_active === true || row.retry_blocked === true)
             return ok({ mode: 'busy', receipt: receipt(row, x.tenantId, current) } as PlannerClaim);
           if (BigInt(String(row.lease_epoch)) >= 9223372036854775807n) return bad('unavailable');
           const mode = row.state === 'sending' || row.state === 'uncertain' ? 'reconcile' : 'send';
@@ -890,7 +920,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
               return ok(false);
             const observation = (
               await q.query<Row>(
-                "SELECT permission,permission_source,(permission_checked_at>clock_timestamp()-interval '15 seconds' AND permission_checked_at<=clock_timestamp()+interval '1 second') AS recent FROM planner_delivery_observations WHERE tenant_id=$1 AND attempt_id=$2 ORDER BY observed_at DESC,reference_id DESC LIMIT 1",
+                "SELECT permission,permission_source,decision_outcome,(permission_checked_at>clock_timestamp()-interval '15 seconds' AND permission_checked_at<=clock_timestamp()+interval '1 second') AS recent FROM planner_delivery_observations WHERE tenant_id=$1 AND attempt_id=$2 ORDER BY id DESC LIMIT 1",
                 [x.tenantId, held.row.attempt_id],
               )
             ).rows[0];
@@ -898,6 +928,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
               !observation ||
               observation.recent !== true ||
               observation.permission_source !== 'github_live' ||
+              observation.decision_outcome !== held.row.outcome ||
               !['admin', 'maintain', 'write'].includes(String(observation.permission))
             )
               return ok(false);
@@ -933,6 +964,37 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           await q.query(
             "UPDATE planner_receipts SET state='pending',lease_owner=NULL,lease_until=NULL WHERE tenant_id=$1 AND id=$2",
             [x.tenantId, x.receiptId],
+          );
+          return ok(true);
+        },
+        signal,
+      );
+    },
+    async resolveNoEffect(input, signal) {
+      const x = {
+        ...leaseInput(input),
+        ...snapshot(() => ({ reason: input.reason, delayMs: input.delayMs })),
+      };
+      requireInput(
+        (x.reason === 'not_dispatched' || x.reason === 'rate_limited') &&
+          Number.isInteger(x.delayMs) &&
+          x.delayMs >= (x.reason === 'rate_limited' ? 60_000 : 0) &&
+          x.delayMs <= 604_800_000,
+      );
+      return run(
+        x.tenantId,
+        async (q) => {
+          const held = await lockedReceipt(q, x);
+          if (!held || !owns(held.row, x) || held.row.state !== 'sending') return ok(false);
+          const resolution = await q.query<{ retry_not_before: string }>(
+            "INSERT INTO planner_send_resolutions (tenant_id,receipt_id,lease_epoch,lease_owner,reason,retry_not_before) VALUES ($1,$2,$3,$4,$5,clock_timestamp()+($6::integer*interval '1 millisecond')) RETURNING retry_not_before::text",
+            [x.tenantId, x.receiptId, x.epoch, x.owner, x.reason, x.delayMs],
+          );
+          const retryAt = resolution.rows[0]?.retry_not_before;
+          if (!retryAt) throw new Error('Planner send resolution unavailable');
+          await q.query(
+            "UPDATE planner_receipts SET state='pending',lease_owner=NULL,lease_until=NULL,retry_not_before=$3 WHERE tenant_id=$1 AND id=$2",
+            [x.tenantId, x.receiptId, retryAt],
           );
           return ok(true);
         },
@@ -986,10 +1048,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
               held.row.body_hash === x.remoteBodyHash
               ? ok(receipt(held.row, x.tenantId, held.current))
               : bad('conflict');
-          if (
-            !owns(held.row, x) ||
-            !['sending', 'uncertain', 'prepared'].includes(String(held.row.state))
-          )
+          if (!owns(held.row, x) || !['sending', 'uncertain'].includes(String(held.row.state)))
             return bad('stale_lease');
           if (held.current.githubAppId !== x.remoteAppId || held.row.body_hash !== x.remoteBodyHash)
             return bad('conflict');

@@ -168,6 +168,119 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     ).toBeNull();
   });
 
+  it('rejects retained raw, projection, transport, action and installation mismatches', async () => {
+    const binding = await fixture.seedBinding();
+    const variants = [
+      { rawTransform: (p: Record<string, unknown>) => ({ ...p, action: 'edited' }) },
+      {
+        projectionTransform: (p: Record<string, unknown>) => ({
+          ...p,
+          sender: { id: 999, type: 'User' },
+        }),
+      },
+      {
+        rawTransform: (p: Record<string, unknown>) => ({ ...p, installation: { id: 999 } }),
+        projectionTransform: (p: Record<string, unknown>) => ({ ...p, installation: { id: 999 } }),
+      },
+      { eventHeader: 'pull_request' },
+      { contentType: 'text/plain' },
+    ];
+    for (const variant of variants) {
+      const delivery = await fixture.seedDelivery({
+        binding,
+        body: '/write 1 ' + 'a'.repeat(64),
+        ...variant,
+      });
+      expect(await fixture.store.loadDelivery(delivery)).toBeNull();
+    }
+  });
+
+  it('refreshes aged permission without using stale allow after denial or unavailable evidence', async () => {
+    const { binding, draft, delivery, result } = await decision();
+    await fixture.postgres.admin.query('SELECT pg_sleep(16)');
+    const held = await claim(result.receipt.id, binding.tenantId);
+    expect(await fixture.store.authorizeReceipt(held.lease)).toBe(false);
+    await fixture.store.recordDecision(
+      fixture.decision(delivery, draft, { permissionSource: 'unresolved', permission: 'none' }),
+    );
+    expect(await fixture.store.authorizeReceipt(held.lease)).toBe(false);
+    await fixture.store.recordDecision(fixture.decision(delivery, draft, { permission: 'read' }));
+    expect(await fixture.store.authorizeReceipt(held.lease)).toBe(false);
+    await fixture.store.recordDecision(fixture.decision(delivery, draft));
+    expect(await fixture.store.authorizeReceipt(held.lease)).toBe(true);
+  }, 25_000);
+
+  it('requires fenced no-effect evidence before retry and enforces durable rate delay', async () => {
+    const { result, binding } = await decision();
+    const first = await claim(result.receipt.id, binding.tenantId);
+    expect(await fixture.store.beginSend(first.lease)).toBe(true);
+    expect(
+      await fixture.store.resolveNoEffect({ ...first.lease, reason: 'not_dispatched', delayMs: 0 }),
+    ).toBe(true);
+    const second = await claim(result.receipt.id, binding.tenantId);
+    expect(second.claimed.mode).toBe('send');
+    expect(
+      await fixture.store.resolveNoEffect({ ...first.lease, reason: 'not_dispatched', delayMs: 0 }),
+    ).toBe(false);
+    expect(await fixture.store.beginSend(second.lease)).toBe(true);
+    expect(
+      await fixture.store.resolveNoEffect({
+        ...second.lease,
+        reason: 'rate_limited',
+        delayMs: 60_000,
+      }),
+    ).toBe(true);
+    expect(
+      (
+        await fixture.store.claimReceipt({
+          tenantId: binding.tenantId,
+          receiptId: result.receipt.id,
+          owner: randomUUID(),
+          leaseMs: 30_000,
+        })
+      ).mode,
+    ).toBe('busy');
+  });
+
+  it('rejects direct forged terminal state, lease owner switch and epoch jumps', async () => {
+    const { result, binding } = await decision();
+    const tryUpdate = async (statement: string, params: unknown[]) => {
+      let failure: unknown;
+      await expect(
+        fixture.database.transaction(binding.tenantId, async (q) => {
+          try {
+            await q.query(statement, params);
+          } catch (error) {
+            failure = error;
+            throw error;
+          }
+        }),
+      ).rejects.toThrow();
+      expect(failure).toBeDefined();
+    };
+    await tryUpdate(
+      "UPDATE planner_receipts SET state='verified',remote_comment_id=123,verified_at=clock_timestamp() WHERE id=$1",
+      [result.receipt.id],
+    );
+    const held = await claim(result.receipt.id, binding.tenantId);
+    await tryUpdate(
+      "UPDATE planner_receipts SET state='verified',lease_owner=NULL,lease_until=NULL,remote_comment_id=123,verified_at=clock_timestamp() WHERE id=$1",
+      [result.receipt.id],
+    );
+    await tryUpdate('UPDATE planner_receipts SET lease_owner=$2 WHERE id=$1', [
+      result.receipt.id,
+      randomUUID(),
+    ]);
+    await tryUpdate('UPDATE planner_receipts SET lease_epoch=lease_epoch+2 WHERE id=$1', [
+      result.receipt.id,
+    ]);
+    expect(await fixture.store.beginSend(held.lease)).toBe(true);
+    await tryUpdate(
+      "UPDATE planner_receipts SET state='pending',lease_owner=NULL,lease_until=NULL,retry_not_before=clock_timestamp() WHERE id=$1",
+      [result.receipt.id],
+    );
+  });
+
   it('audits bot and non-command ignores idempotently without creating authorization', async () => {
     const binding = await fixture.seedBinding();
     const bot = await fixture.seedDelivery({
@@ -228,9 +341,13 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     expect(approved.outcome).toBe('dry_run_authorized');
     expect(approved.receipt.body).toContain('No plan-write approval');
     expect(await fixture.store.recordDecision(fixture.decision(valid, draft))).toEqual(approved);
-    await expect(
-      fixture.store.recordDecision(fixture.decision(valid, draft, { permission: 'read' })),
-    ).rejects.toMatchObject({ reason: 'conflict' });
+    expect(
+      await fixture.store.recordDecision(fixture.decision(valid, draft, { permission: 'read' })),
+    ).toEqual(approved);
+    const held = await claim(approved.receipt.id, binding.tenantId);
+    expect(await fixture.store.authorizeReceipt(held.lease)).toBe(false);
+    await fixture.store.recordDecision(fixture.decision(valid, draft));
+    expect(await fixture.store.authorizeReceipt(held.lease)).toBe(true);
   });
 
   it('requires a matching preview authorization for a write dry-run and never writes objects', async () => {
@@ -421,10 +538,10 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       );
       await client.query('ROLLBACK');
       const policies = await client.query<{ relforcerowsecurity: boolean }>(
-        "SELECT c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname IN ('planner_sessions','planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_receipts','planner_ignored_deliveries')",
+        "SELECT c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname IN ('planner_sessions','planner_drafts','planner_attempts','planner_delivery_observations','planner_dry_run_authorizations','planner_receipts','planner_ignored_deliveries','planner_send_resolutions')",
         [owned.schema],
       );
-      expect(policies.rows).toHaveLength(7);
+      expect(policies.rows).toHaveLength(8);
       expect(policies.rows.every((row) => row.relforcerowsecurity)).toBe(true);
     } finally {
       await client.query('ROLLBACK').catch(() => undefined);

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { startPlannerFixture } from '../../../db/test/support/planner-fixture.ts';
-import { createPlannerCommentClientInternal } from '../../../github-app/src/planner-client.ts';
+import { createPlannerCommentClientInternal } from '../../../github-app/dist/planner-client.js';
 import { createPlannerProcessor } from '../../src/runtime.ts';
 
 // These are independently authored synthetic identities and documents. This
@@ -141,6 +141,12 @@ const server = createServer((request, response) => {
     if (suffix === '/issues/7/comments' && request.method === 'POST') {
       const input = await body(request);
       postCount++;
+      if (state.rateLimitNextPost) {
+        state.rateLimitNextPost = false;
+        response.writeHead(429, { 'content-type': 'application/json', 'retry-after': '120' });
+        response.end(JSON.stringify({ message: 'Synthetic rate limit' }));
+        return;
+      }
       const item = {
         id: 100_000 + postCount,
         issue_url: `https://api.github.com/repos/${state.binding.owner}/${state.binding.repo}/issues/7`,
@@ -302,6 +308,36 @@ try {
     assert.equal(postCount - beforeMarker, 1);
     passed.push(`uncertain_${variant}_marker`);
   }
+
+  const throttled = await scenario();
+  throttled.state.rateLimitNextPost = true;
+  const priorPosts = postCount;
+  assert.equal((await throttled.processor.process(throttled.input)).ackable, false);
+  assert.equal(postCount - priorPosts, 1);
+  const requestBeforeRetry = requestCount;
+  const blocked = await throttled.processor.process(throttled.input);
+  assert.equal(blocked.kind, 'busy');
+  assert.equal(requestCount, requestBeforeRetry);
+  const duplicateDelivery = await fixture.seedDelivery({
+    binding: throttled.binding,
+    body: `/approve-plan ${throttled.draft.version} ${throttled.draft.hash}`,
+    commentId: throttled.delivery.commentId,
+  });
+  const duplicateResult = await throttled.processor.process({
+    tenantId: throttled.binding.tenantId,
+    referenceId: duplicateDelivery.referenceId,
+  });
+  assert.equal(duplicateResult.kind, 'busy');
+  assert.equal(requestCount, requestBeforeRetry);
+  assert.equal(postCount - priorPosts, 1);
+  const retainedDelay = await fixture.database.transaction(throttled.binding.tenantId, (q) =>
+    q.query(
+      "SELECT reason,(retry_not_before > clock_timestamp() + interval '100 seconds') AS delayed FROM planner_send_resolutions WHERE tenant_id=$1",
+      [throttled.binding.tenantId],
+    ),
+  );
+  assert.deepEqual(retainedDelay.rows, [{ reason: 'rate_limited', delayed: true }]);
+  passed.push('rate_limit_deferred_without_remote_retry');
 
   const denied = await scenario();
   denied.state.permission = 'read';
