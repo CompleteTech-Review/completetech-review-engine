@@ -29,8 +29,8 @@ COPY packages/observability packages/observability
 COPY packages/github-app packages/github-app
 RUN pnpm --filter @ctr/core build \
     && pnpm --filter @ctr/config build \
-    && pnpm --filter @ctr/db build \
     && pnpm --filter @ctr/queue build \
+    && pnpm --filter @ctr/db build \
     && pnpm --filter @ctr/observability build \
     && pnpm --filter @ctr/review build \
     && pnpm --filter @ctr/github-app build \
