@@ -20,6 +20,26 @@ async function cleanupStep(errors: unknown[], action: () => unknown | Promise<un
   try { await action(); } catch (error) { errors.push(error); }
 }
 
+type PgState = { uncertain: boolean };
+async function observeStore<T>(state: PgState, operation: () => Promise<T>): Promise<T> {
+  if (state.uncertain) throw Error('prior registry cleanup uncertain');
+  try { return await operation(); }
+  catch (error) {
+    const e = error as { reason?: unknown; cleanupFailed?: unknown } | null;
+    if (!e || !['conflict', 'unverified'].includes(String(e.reason)) || e.cleanupFailed !== false) state.uncertain = true;
+    throw error;
+  }
+}
+async function privilegeScope(state: PgState, revoke: () => Promise<unknown>, work: () => Promise<void>, restore: () => Promise<unknown>): Promise<void> {
+  await withFinalizers(async () => {
+    try { await revoke(); } catch (error) { state.uncertain = true; throw error; }
+    await work();
+  }, async (errors) => {
+    await cleanupStep(errors, restore);
+    if (errors.length) state.uncertain = true;
+  });
+}
+
 const example = () => JSON.parse(readFileSync(new URL('../../../schemas/examples/agent-dedicated.v1.json', import.meta.url), 'utf8'));
 
 describe('trusted V1 manifest registry boundary', () => {
@@ -34,6 +54,22 @@ describe('trusted V1 manifest registry boundary', () => {
     expect(caught).toBeInstanceOf(AggregateError);
     expect((caught as AggregateError).errors).toHaveLength(3);
     expect((caught as AggregateError).errors[0]).toBe(0);
+  });
+  it('gates uncertain expected and unexpected store failures', async () => {
+    for (const error of [{ reason: 'conflict', cleanupFailed: true }, { reason: 'unverified', cleanupFailed: true }, new Error('unexpected')]) {
+      const state = { uncertain: false };
+      await expect(observeStore(state, async () => { throw error; })).rejects.toBe(error);
+      expect(state.uncertain).toBe(true);
+    }
+  });
+  it('restores after ambiguous revoke and retains restoration failure', async () => {
+    const state = { uncertain: false }; let applied = false; let restored = false;
+    const primary = new Error('revoke response lost'); const cleanup = new Error('restore failed');
+    let caught: unknown;
+    try { await privilegeScope(state, async () => { applied = true; throw primary; }, async () => {}, async () => { restored = true; throw cleanup; }); }
+    catch (error) { caught = error; }
+    expect(applied).toBe(true); expect(restored).toBe(true); expect(state.uncertain).toBe(true);
+    expect((caught as AggregateError).errors).toEqual([primary, cleanup]);
   });
   it('snapshots before checkout and returns a separately frozen record', async () => {
     const input = example(); const original = canonicalManifest(input);
@@ -125,8 +161,12 @@ describe('trusted V1 manifest registry boundary', () => {
 });
 
 describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on disposable PostgreSQL', () => {
-  let fixture: DisposablePostgres; let pool: Pool; let schema: string; let cleanupUncertain = false;
-  beforeEach(() => { if (cleanupUncertain) throw Error('prior registry cleanup uncertain'); });
+  let fixture: DisposablePostgres; let pool: Pool; let schema: string; const state: PgState = { uncertain: false };
+  beforeEach(() => { if (state.uncertain) throw Error('prior registry cleanup uncertain'); });
+  const observedStore = (p: Pool) => {
+    const store = createAgentManifestRegistry(p, { schema, registrar: 'fixture-server' });
+    return { register: (input: unknown) => observeStore(state, () => store.register(input)), load: (ref: { key: string; version: string }) => observeStore(state, () => store.load(ref)) };
+  };
   const role = `registry_${randomUUID().replaceAll('-', '')}`; const password = randomUUID();
   beforeAll(async () => {
     fixture = await startDisposablePostgres(); schema = fixture.schema;
@@ -144,21 +184,21 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
     });
   });
   it('registers and reads exact identity, converges and rejects different content', async () => {
-    const store = createAgentManifestRegistry(pool, { schema, registrar: 'fixture-server' });
+    const store = observedStore(pool);
     const input = example(); input.key = 'registry-example';
     const outcomes = await Promise.allSettled([store.register(input), store.register(input)]);
     const failures = outcomes.filter((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
-    if (failures.length) { cleanupUncertain = true; throw new AggregateError(failures.map((failure) => failure.reason), 'registrations failed'); }
+    if (failures.length) { state.uncertain = true; throw new AggregateError(failures.map((failure) => failure.reason), 'registrations failed'); }
     const first = (outcomes[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof store.register>>>).value;
     const second = (outcomes[1] as PromiseFulfilledResult<Awaited<ReturnType<typeof store.register>>>).value;
     expect(first.id).toBe(second.id);
     expect((await store.load({ key: input.key, version: input.version }))?.id).toBe(first.id);
-    await expect(store.register({ ...input, name: 'Different' })).rejects.toMatchObject({ reason: 'conflict' });
+    await expect(store.register({ ...input, name: 'Different' })).rejects.toMatchObject({ reason: 'conflict', cleanupFailed: false });
     const rows = await fixture.admin.query(`SELECT count(*)::int AS n FROM "${schema}".agent_manifests WHERE key=$1 AND version=$2`, [input.key, input.version]);
     expect(rows.rows[0].n).toBe(1);
   });
   it('roundtrips canonical JSONB with Unicode and sorted numeric map keys', async () => {
-    const store = createAgentManifestRegistry(pool, { schema, registrar: 'fixture-server' });
+    const store = observedStore(pool);
     const input = example(); input.key = 'registry-unicode'; input.name = 'é😀';
     input.severityMap = { '2': 'low', '10': 'high', 'security/no-eval': 'blocker' };
     const expected = canonicalManifest(input);
@@ -168,11 +208,11 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
     expect(canonicalManifest(loaded?.document).canonical).toBe(expected.canonical);
   });
   it('refuses corrupt, legacy-checksum or name-mismatched rows', async () => {
-    const store = createAgentManifestRegistry(pool, { schema, registrar: 'fixture-server' });
+    const store = observedStore(pool);
     const input = example(); input.key = 'registry-legacy';
     await fixture.admin.query(`INSERT INTO "${schema}".agent_manifests(key,version,name,document,checksum,created_by) VALUES($1,$2,$3,$4::jsonb,$5,'fixture')`, [input.key, input.version, 'wrong name', JSON.stringify(input), '0'.repeat(64)]);
-    await expect(store.load({ key: input.key, version: input.version })).rejects.toMatchObject({ reason: 'unverified' });
-    await expect(store.register(input)).rejects.toMatchObject({ reason: 'unverified' });
+    await expect(store.load({ key: input.key, version: input.version })).rejects.toMatchObject({ reason: 'unverified', cleanupFailed: false });
+    await expect(store.register(input)).rejects.toMatchObject({ reason: 'unverified', cleanupFailed: false });
   });
   it.each([false, true])('observes overlapping fresh registrations (different=%s)', async (different) => {
     const input = example(); input.key = `registry-race-${randomUUID()}`;
@@ -195,7 +235,7 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
         return result;
       }, release: (error?: Error | boolean) => client.release(error) } as unknown as PoolClient;
     } } as unknown as Pool);
-    const first = createAgentManifestRegistry(wrap(true), { schema, registrar: 'fixture-server' }).register(input);
+    const first = observedStore(wrap(true)).register(input);
     const firstObserved = first.then(() => undefined, () => undefined);
     let second: Promise<unknown> | undefined; let timer: ReturnType<typeof setTimeout> | undefined;
     let results: PromiseSettledResult<unknown>[] = [];
@@ -204,7 +244,7 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
       if (timer) clearTimeout(timer);
       await Promise.race([inserted, firstObserved.then(() => { throw Error('first ended before insert'); }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('insert barrier timeout')), 3000); })]);
       if (timer) clearTimeout(timer);
-      second = createAgentManifestRegistry(wrap(false), { schema, registrar: 'fixture-server' }).register(other);
+      second = observedStore(wrap(false)).register(other);
       const secondObserved = second.then(() => undefined, () => undefined);
       const secondId = await Promise.race([secondReady, secondObserved.then(() => { throw Error('second ended before readiness'); }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('second barrier timeout')), 3000); })]);
       if (timer) clearTimeout(timer);
@@ -218,7 +258,7 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
           if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
         }
         expect(ended).toBe(false); expect(blocked).toBe(true);
-      }, async (errors) => { await cleanupStep(errors, () => admin.release(true)); if (errors.length) cleanupUncertain = true; });
+      }, async (errors) => { await cleanupStep(errors, () => admin.release(true)); if (errors.length) state.uncertain = true; });
     }, async (errors) => {
       if (timer) clearTimeout(timer); release();
       results = await Promise.allSettled(second ? [first, second] : [first]);
@@ -228,7 +268,7 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
           if (!(index === 1 && different && e?.reason === 'conflict' && e.cleanupFailed === false)) errors.push(result.reason);
         }
       });
-      if (errors.length) cleanupUncertain = true;
+      if (errors.length) state.uncertain = true;
     });
     expect(results).toHaveLength(2);
     expect(results[0]?.status).toBe('fulfilled');
@@ -239,30 +279,9 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
     }
     expect((await fixture.admin.query(`SELECT count(*)::int AS n FROM "${schema}".agent_manifests WHERE key=$1`, [input.key])).rows[0].n).toBe(1);
   }, 15000);
-  it('permits SELECT-only loads and requires UPDATE for locked registration', async () => {
-    const store = createAgentManifestRegistry(pool, { schema, registrar: 'fixture-server' });
-    const existing = example(); existing.key = 'registry-priv-existing';
-    const registered = await store.register(existing);
-    await fixture.admin.query(`REVOKE INSERT, UPDATE (id) ON "${schema}".agent_manifests FROM "${role}"`);
-    await withFinalizers(async () => {
-      expect((await store.load({ key: existing.key, version: existing.version }))?.id).toBe(registered.id);
-    }, async (errors) => {
-      await cleanupStep(errors, () => fixture.admin.query(`GRANT INSERT, UPDATE (id) ON "${schema}".agent_manifests TO "${role}"`));
-      if (errors.length) cleanupUncertain = true;
-    });
-    await fixture.admin.query(`REVOKE UPDATE (id) ON "${schema}".agent_manifests FROM "${role}"`);
-    await withFinalizers(async () => {
-      const fresh = { ...existing, key: 'registry-priv-fresh' };
-      await expect(store.register(fresh)).rejects.toMatchObject({ reason: 'unavailable', cleanupFailed: false });
-      expect((await fixture.admin.query(`SELECT count(*)::int AS n FROM "${schema}".agent_manifests WHERE key=$1`, [fresh.key])).rows[0].n).toBe(0);
-    }, async (errors) => {
-      await cleanupStep(errors, () => fixture.admin.query(`GRANT UPDATE (id) ON "${schema}".agent_manifests TO "${role}"`));
-      if (errors.length) cleanupUncertain = true;
-    });
-  });
   it('holds the store readback lock through commit on a verified replay', async () => {
     const input = example(); input.key = 'registry-lock';
-    const initial = createAgentManifestRegistry(pool, { schema, registrar: 'fixture-server' });
+    const initial = observedStore(pool);
     const record = await initial.register(input);
     let release!: () => void; let ready!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -278,7 +297,7 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
         release: (error?: Error | boolean) => client.release(error),
       } as unknown as PoolClient;
     } } as unknown as Pool;
-    const pending = createAgentManifestRegistry(wrapped, { schema, registrar: 'fixture-server' }).register(input);
+    const pending = observedStore(wrapped).register(input);
     const observed = pending.then(() => undefined, () => undefined);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let result: PromiseSettledResult<Awaited<typeof pending>> | undefined;
@@ -299,14 +318,33 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])('global V1 registry on dispos
       }, async (errors) => {
         await cleanupStep(errors, () => writer.query('ROLLBACK'));
         await cleanupStep(errors, () => writer.release(true));
-        if (errors.length) cleanupUncertain = true;
+        if (errors.length) state.uncertain = true;
       });
     }, async (errors) => {
       if (timer) clearTimeout(timer); release();
       const settled = (await Promise.allSettled([pending]))[0];
       if (settled?.status === 'rejected') errors.push(settled.reason);
-      if (errors.length) cleanupUncertain = true;
+      if (errors.length) state.uncertain = true;
     });
+  });
+
+  // Last PG test: expected unavailable leaves the state gated; only restoration and teardown follow.
+  it('permits SELECT-only loads and requires UPDATE for locked registration', async () => {
+    const store = observedStore(pool);
+    const existing = example(); existing.key = 'registry-priv-existing';
+    const registered = await store.register(existing);
+    await privilegeScope(state,
+      () => fixture.admin.query(`REVOKE INSERT, UPDATE (id) ON "${schema}".agent_manifests FROM "${role}"`),
+      async () => { expect((await store.load({ key: existing.key, version: existing.version }))?.id).toBe(registered.id); },
+      () => fixture.admin.query(`GRANT INSERT, UPDATE (id) ON "${schema}".agent_manifests TO "${role}"`));
+    await privilegeScope(state,
+      () => fixture.admin.query(`REVOKE UPDATE (id) ON "${schema}".agent_manifests FROM "${role}"`),
+      async () => {
+        const fresh = { ...existing, key: 'registry-priv-fresh' };
+        await expect(store.register(fresh)).rejects.toMatchObject({ reason: 'unavailable', cleanupFailed: false });
+        expect(state.uncertain).toBe(true);
+      },
+      () => fixture.admin.query(`GRANT UPDATE (id) ON "${schema}".agent_manifests TO "${role}"`));
   });
 
 });
