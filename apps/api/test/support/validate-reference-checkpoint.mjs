@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 
@@ -219,18 +219,38 @@ export function validCheckpoint(v) {
   return true;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Open once: all metadata checks and reads refer to the same file description.
+export function readValidatedCheckpoint(path) {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
-    const path = process.argv[2];
-    const stat = lstatSync(path);
+    const stat = fstatSync(fd);
     if (
       !stat.isFile() ||
-      stat.isSymbolicLink() ||
       stat.size > 1_000_000 ||
       (stat.mode & 0o777) !== 0o600 ||
-      !validCheckpoint(JSON.parse(readFileSync(path, 'utf8')))
+      typeof process.getuid !== 'function' ||
+      stat.uid !== process.getuid()
     )
       throw new Error();
+    const bytes = Buffer.alloc(1_000_001);
+    let length = 0;
+    while (length < bytes.length) {
+      const count = readSync(fd, bytes, length, bytes.length - length, null);
+      if (count === 0) break;
+      length += count;
+    }
+    if (length > 1_000_000) throw new Error();
+    const value = JSON.parse(bytes.subarray(0, length).toString('utf8'));
+    if (!validCheckpoint(value)) throw new Error();
+    return value;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    readValidatedCheckpoint(process.argv[2]);
   } catch {
     process.stderr.write('Sanitized diagnostic checkpoint missing or invalid\n');
     process.exitCode = 1;

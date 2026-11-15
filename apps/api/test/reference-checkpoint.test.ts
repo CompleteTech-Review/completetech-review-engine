@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, closeSync, fstatSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type { writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,15 +15,20 @@ describe('reference checkpoint', () => {
     const path = join(dir, 'checkpoint.json');
     try {
       writeReferenceCheckpoint(path, { phase: 'initial', incomplete: true });
-      expect(statSync(path).mode & 0o777).toBe(0o600);
       expect(() => writeReferenceCheckpoint(path, { data: 'x'.repeat(1_000_000) })).toThrow();
       expect(() =>
         writeReferenceCheckpoint(path, { phase: 'workload' }, (() => 0) as typeof writeSync),
       ).toThrow();
-      expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
-        phase: 'initial',
-        incomplete: true,
-      });
+      const fd = openSync(path, 'r');
+      try {
+        expect(fstatSync(fd).mode & 0o777).toBe(0o600);
+        expect(JSON.parse(readFileSync(fd, 'utf8'))).toEqual({
+          phase: 'initial',
+          incomplete: true,
+        });
+      } finally {
+        closeSync(fd);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -121,6 +126,28 @@ describe('sanitized checkpoint schema', () => {
       receiptProbe: 'unavailable',
       probeTermination: 'unavailable',
     };
+    const { readValidatedCheckpoint } = (await import(url.href)) as {
+      readValidatedCheckpoint(path: string): unknown;
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'ctr-validator-'));
+    const path = join(dir, 'checkpoint.json');
+    const link = join(dir, 'link.json');
+    try {
+      writeFileSync(path, JSON.stringify(initial), { mode: 0o600 });
+      expect(readValidatedCheckpoint(path)).toEqual(initial);
+      symlinkSync(path, link);
+      expect(() => readValidatedCheckpoint(link)).toThrow();
+      expect(() => readValidatedCheckpoint(dir)).toThrow();
+      chmodSync(path, 0o644);
+      expect(() => readValidatedCheckpoint(path)).toThrow();
+      chmodSync(path, 0o600);
+      writeFileSync(path, 'x'.repeat(1_000_001));
+      expect(() => readValidatedCheckpoint(path)).toThrow();
+      writeFileSync(path, JSON.stringify({ ...initial, rawId: 'secret' }));
+      expect(() => readValidatedCheckpoint(path)).toThrow();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
     for (const value of [
       initial,
       workload,
