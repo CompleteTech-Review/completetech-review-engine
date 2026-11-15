@@ -140,6 +140,11 @@
       "version": "0036",
       "name": "0036_identity_sessions.sql",
       "checksum": "4c26d4047dc652ada6f64d76c3016606c18c5e00f71da317b411dbd371500b46"
+    },
+    {
+      "version": "0039",
+      "name": "0039_evidence_artifacts.sql",
+      "checksum": "b6c796000634de00fab6790c5cfc1e5e9cde635028746bc35785323a138f2a27"
     }
   ],
   "catalog": [
@@ -187,6 +192,11 @@
       "kind": "array_type",
       "name": "_entitlements",
       "definition": ["entitlements", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_evidence_artifacts",
+      "definition": ["evidence_artifacts", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -2661,6 +2671,236 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.cipher_digest",
+      "definition": [
+        9,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.created_at",
+      "definition": [
+        10,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.expires_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.head_sha",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.plaintext_bytes",
+      "definition": [
+        6,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.plaintext_digest",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.review_run_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.status",
+      "definition": [
+        8,
+        "text",
+        true,
+        "'pending'::text",
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -14492,6 +14732,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "evidence_artifacts",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "feedback_signals",
       "definition": ["ctr", null, null]
     },
@@ -15345,6 +15590,86 @@
       "name": "entitlements.entitlements_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_check",
+      "definition": [
+        "CHECK (status = 'pending'::text AND cipher_digest IS NULL OR status = 'ready'::text AND cipher_digest IS NOT NULL)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_cipher_digest_check",
+      "definition": ["CHECK (cipher_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_expires_at_check",
+      "definition": ["CHECK (isfinite(expires_at))", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_pkey",
+      "definition": ["PRIMARY KEY (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_plaintext_bytes_check",
+      "definition": [
+        "CHECK (plaintext_bytes >= 1 AND plaintext_bytes <= 4194304)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_plaintext_digest_check",
+      "definition": ["CHECK (plaintext_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_review_run_id_head_sha_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, head_sha, tenant_id) REFERENCES review_runs(id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_status_check",
+      "definition": [
+        "CHECK (status = ANY (ARRAY['pending'::text, 'ready'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
         false,
         false,
         true,
@@ -19462,6 +19787,16 @@
     },
     {
       "kind": "function",
+      "name": "preserve_evidence_artifact()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_evidence_artifact()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.status <> 'pending' OR NEW.cipher_digest IS NOT NULL THEN\n      RAISE EXCEPTION 'evidence artifact must begin pending' USING ERRCODE = '23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'evidence artifact metadata is retained' USING ERRCODE = '23514';\n  END IF;\n  IF ROW(NEW.id, NEW.tenant_id, NEW.review_run_id, NEW.head_sha,\n      NEW.plaintext_digest, NEW.plaintext_bytes, NEW.expires_at, NEW.created_at)\n    IS DISTINCT FROM ROW(OLD.id, OLD.tenant_id, OLD.review_run_id, OLD.head_sha,\n      OLD.plaintext_digest, OLD.plaintext_bytes, OLD.expires_at, OLD.created_at)\n    OR OLD.status <> 'pending' OR NEW.status <> 'ready'\n    OR OLD.cipher_digest IS NOT NULL OR NEW.cipher_digest IS NULL THEN\n    RAISE EXCEPTION 'evidence artifact identity is immutable' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "preserve_reconciliation_identity()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_reconciliation_identity()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF ROW(NEW.tenant_id, NEW.app_slug, NEW.delivery_id, NEW.reconciliation_creation_status, NEW.reconciliation_keyless)\n     IS DISTINCT FROM ROW(OLD.tenant_id, OLD.app_slug, OLD.delivery_id, OLD.reconciliation_creation_status, OLD.reconciliation_keyless) THEN\n    RAISE EXCEPTION 'reconciliation identity is immutable';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
@@ -19505,6 +19840,16 @@
       "name": "prevent_consensus_decision_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_consensus_decision_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'consensus_decisions are append-only';\n  RETURN NULL;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_evidence_artifact_truncate()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_evidence_artifact_truncate()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'evidence artifact metadata is retained' USING ERRCODE = '23514';\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -20490,6 +20835,51 @@
       "name": "entitlements_tenant_key_idx",
       "definition": [
         "CREATE INDEX entitlements_tenant_key_idx ON <fixture_schema>.entitlements USING btree (tenant_id, key, effective_from)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_artifacts_expiry_idx",
+      "definition": [
+        "CREATE INDEX evidence_artifacts_expiry_idx ON <fixture_schema>.evidence_artifacts USING btree (expires_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_artifacts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX evidence_artifacts_pkey ON <fixture_schema>.evidence_artifacts USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_artifacts_run_idx",
+      "definition": [
+        "CREATE INDEX evidence_artifacts_run_idx ON <fixture_schema>.evidence_artifacts USING btree (tenant_id, review_run_id)",
         true,
         true,
         true,
@@ -25565,6 +25955,121 @@
       "definition": [
         "effective_from",
         "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_expiry_idx.1",
+      "definition": [
+        "expires_at",
+        "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_pkey.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_run_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_run_idx.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
         false,
         "",
         "",
@@ -36182,6 +36687,26 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "evidence_artifacts.evidence_artifacts_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "evidence_artifacts.evidence_artifacts_review_run_id_head_sha_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "evidence_artifacts.evidence_artifacts_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "evidence_artifacts.evidence_artifacts_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "feedback_signals.feedback_signals_finding_id_review_run_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -37332,6 +37857,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "review_runs.evidence_artifacts_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.evidence_artifacts_review_run_id_head_sha_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "review_runs.findings_review_run_id_head_sha_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -37709,6 +38244,16 @@
       "kind": "internal_trigger",
       "name": "tenants.entitlements_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.evidence_artifacts_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.evidence_artifacts_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -38663,6 +39208,30 @@
     {
       "kind": "policy",
       "name": "entitlements.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "evidence_artifacts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "evidence_artifacts.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -39910,6 +40479,26 @@
     },
     {
       "kind": "relation",
+      "name": "evidence_artifacts",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "feedback_signals",
       "definition": [
         "r",
@@ -41044,6 +41633,24 @@
       "name": "delivery_reconciliations.delivery_reconciliations_key_immutable",
       "definition": [
         "CREATE TRIGGER delivery_reconciliations_key_immutable BEFORE UPDATE ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION prevent_idempotency_key_change()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "evidence_artifacts.evidence_artifacts_immutable",
+      "definition": [
+        "CREATE TRIGGER evidence_artifacts_immutable BEFORE INSERT OR DELETE OR UPDATE ON evidence_artifacts FOR EACH ROW EXECUTE FUNCTION preserve_evidence_artifact()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "evidence_artifacts.evidence_artifacts_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER evidence_artifacts_prevent_truncate BEFORE TRUNCATE ON evidence_artifacts FOR EACH STATEMENT EXECUTE FUNCTION prevent_evidence_artifact_truncate()",
         "O",
         null
       ]
