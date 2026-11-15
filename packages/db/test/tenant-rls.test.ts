@@ -88,6 +88,62 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
     await fixture?.close();
   });
 
+  it('isolates optional observer failures and classifies an owned held checkout', async () => {
+    const events: Array<{ stage: string; outcome: string; durationMs: number }> = [];
+    const instrumented = openTenantDatabase({
+      connectionString: connectionString(),
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 10_000,
+      onIngressDatabaseEvent: (event) => {
+        events.push(event);
+        if (event.stage === 'tenant_transaction')
+          return Promise.reject(new Error('synthetic observer failure'));
+        throw new Error('synthetic observer failure');
+      },
+    });
+    let release!: () => void;
+    let entered!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const ready = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const first = instrumented.transaction(a, async () => {
+      entered();
+      await held;
+      return 17;
+    });
+    try {
+      await ready;
+      await expect(
+        instrumented.transaction(a, async () => 18, AbortSignal.timeout(2000)),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      release();
+      await expect(first).resolves.toBe(17);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(
+        events.some(
+          (event) =>
+            event.stage === 'tenant_checkout' &&
+            event.outcome === 'unavailable' &&
+            event.durationMs >= 1900,
+        ),
+      ).toBe(true);
+      expect(
+        events.some((event) => event.stage === 'tenant_transaction' && event.outcome === 'ok'),
+      ).toBe(true);
+      expect(Object.keys(events[0]!).sort()).toEqual(['durationMs', 'outcome', 'stage']);
+      // Existing uninstrumented database is the control.
+      await expect(database.transaction(a, async () => 19)).resolves.toBe(19);
+    } finally {
+      release();
+      await first.catch(() => {});
+      await instrumented.close();
+    }
+  }, 15_000);
+
   it('filters every unqualified read to the transaction tenant, including the root', async () => {
     await scoped(a, async (client) => {
       expect((await client.query('SELECT id FROM tenants')).rows).toEqual([{ id: a }]);

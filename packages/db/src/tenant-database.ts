@@ -1,3 +1,4 @@
+import { observeIngressDatabase, type IngressDatabaseObserver } from './ingress-observer.js';
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -17,6 +18,7 @@ export interface TenantDatabaseOptions {
   schema?: string;
   maxConnections?: number;
   transactionTimeoutMs?: number;
+  onIngressDatabaseEvent?: IngressDatabaseObserver;
 }
 
 /** SQL and parameters are server-owned; never pass untrusted SQL or transaction control. */
@@ -131,6 +133,20 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
     ): Promise<T> {
       if (!UUID.test(tenantId)) throw new TenantDatabaseError('invalid_tenant');
       if (closed || signal?.aborted) throw new TenantDatabaseError('unavailable');
+      const observedAt = options.onIngressDatabaseEvent ? performance.now() : 0;
+      let checkoutReported = false;
+      const reportCheckout =
+        options.onIngressDatabaseEvent &&
+        ((outcome: 'ok' | 'unavailable') => {
+          if (checkoutReported) return;
+          checkoutReported = true;
+          observeIngressDatabase(
+            options.onIngressDatabaseEvent,
+            'tenant_checkout',
+            outcome,
+            observedAt,
+          );
+        });
       let client: PoolClient | undefined;
       let released = false;
       let broken = false;
@@ -154,6 +170,7 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
       const work = async (): Promise<T> => {
         try {
           client = await pool.connect();
+          if (!stopped) reportCheckout?.('ok');
         } catch {
           throw new TenantDatabaseError('unavailable');
         }
@@ -223,7 +240,7 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
         }
       };
       try {
-        return await Promise.race([
+        const result = await Promise.race([
           work(),
           new Promise<never>((_, reject) => {
             rejectStopped = reject;
@@ -232,6 +249,22 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
             if (signal?.aborted) stop();
           }),
         ]);
+        observeIngressDatabase(
+          options.onIngressDatabaseEvent,
+          'tenant_transaction',
+          'ok',
+          observedAt,
+        );
+        return result;
+      } catch (error) {
+        reportCheckout?.('unavailable');
+        observeIngressDatabase(
+          options.onIngressDatabaseEvent,
+          'tenant_transaction',
+          'unavailable',
+          observedAt,
+        );
+        throw error;
       } finally {
         if (timer) clearTimeout(timer);
         signal?.removeEventListener('abort', stop);

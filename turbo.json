@@ -21,7 +21,16 @@
     },
     "@ctr/db#test": {
       "dependsOn": ["^build"],
-      "env": ["DB_TESTS_REQUIRED", "CTR_FIXTURE_TESTS", "CTR_TEST_PG_BINDIR"]
+      "env": [
+        "DB_TESTS_REQUIRED",
+        "CTR_FIXTURE_TESTS",
+        "CTR_TEST_PG_BINDIR",
+        "CTR_REFERENCE_EXPERIMENTS"
+      ]
+    },
+    "@ctr/queue#test": {
+      "dependsOn": ["^build"],
+      "env": ["CTR_REFERENCE_EXPERIMENTS", "CTR_SQS_TEST_ENDPOINT"]
     },
     "lint": {
       "dependsOn": ["^build"]
@@ -43,11 +52,13 @@
     },
     "@ctr/api#test": {
       "dependsOn": ["^build"],
+      "cache": false,
       "env": [
         "DB_TESTS_REQUIRED",
         "CTR_FIXTURE_TESTS",
         "CTR_TEST_PG_BINDIR",
         "CTR_INGRESS_INTEGRATION",
+        "CTR_REFERENCE_DIAGNOSTIC_FILE",
         "CTR_SQS_TEST_ENDPOINT"
       ]
     },
