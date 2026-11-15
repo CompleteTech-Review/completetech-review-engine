@@ -14,9 +14,17 @@ const flags = {
   CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
 };
 
+const dbFlags = { ...flags, CTR_REFERENCE_EXPERIMENTS: '1' };
+
 const apiFlags = {
   ...flags,
   CTR_INGRESS_INTEGRATION: '1',
+  CTR_REFERENCE_DIAGNOSTIC_FILE: '/private/reference',
+  CTR_SQS_TEST_ENDPOINT: 'http://127.0.0.1:4566',
+};
+
+const queueFlags = {
+  CTR_REFERENCE_EXPERIMENTS: '1',
   CTR_SQS_TEST_ENDPOINT: 'http://127.0.0.1:4566',
 };
 
@@ -37,7 +45,9 @@ function runTurbo(cwd, extraEnv, args = [], packageName = '@ctr/db') {
   const env = { ...process.env };
   for (const name of [
     'DATABASE_URL',
+    ...Object.keys(dbFlags),
     ...Object.keys(apiFlags),
+    ...Object.keys(queueFlags),
     ...Object.keys(workerFlags),
     ...Object.keys(plannerFlags),
   ])
@@ -142,7 +152,13 @@ test('child diagnostics redact secrets and URLs after normalizing terminal outpu
 });
 
 for (const { label, packageName, relativeDirectory, inputs } of [
-  { label: 'database', packageName: '@ctr/db', relativeDirectory: 'packages/db', inputs: flags },
+  { label: 'database', packageName: '@ctr/db', relativeDirectory: 'packages/db', inputs: dbFlags },
+  {
+    label: 'queue',
+    packageName: '@ctr/queue',
+    relativeDirectory: 'packages/queue',
+    inputs: queueFlags,
+  },
   {
     label: 'API integration',
     packageName: '@ctr/api',
@@ -236,6 +252,7 @@ for (const { label, packageName, relativeDirectory, inputs } of [
         return task.hash;
       }
       const baseline = taskHash(inputs);
+      assert.notEqual(taskHash({}), baseline, `${label} unset inputs must change the cache key`);
       for (const name of Object.keys(inputs)) {
         assert.notEqual(
           taskHash({ ...inputs, [name]: `${inputs[name]}-changed` }),
