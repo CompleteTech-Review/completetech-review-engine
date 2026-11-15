@@ -133,7 +133,11 @@ describe('authenticated evidence envelope', () => {
     const keys = keyService();
     const encrypted = await sealEnvelope(bytes, binding, keys.service);
     expect(encrypted.byteLength).toBeLessThan(MAX_ENVELOPE_BYTES);
-    expect(await openEnvelope(encrypted, binding, keys.service)).toEqual(bytes);
+    const opened = await openEnvelope(encrypted, binding, keys.service);
+    expect(opened).toBeInstanceOf(Uint8Array);
+    expect(Buffer.from(opened.buffer, opened.byteOffset, opened.byteLength).equals(bytes)).toBe(
+      true,
+    );
     await expect(
       sealEnvelope(Buffer.alloc(MAX_EVIDENCE_PLAINTEXT_BYTES + 1), context, keys.service),
     ).rejects.toMatchObject({ reason: 'invalid_input' });
