@@ -17,7 +17,11 @@
     },
     "@ctr/core#test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/schemas/agent-manifest.v1.schema.json", "$TURBO_ROOT$/schemas/examples/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/schemas/agent-manifest.v1.schema.json",
+        "$TURBO_ROOT$/schemas/examples/**"
+      ]
     },
     "@ctr/model-registry#test": {
       "dependsOn": ["^build"],

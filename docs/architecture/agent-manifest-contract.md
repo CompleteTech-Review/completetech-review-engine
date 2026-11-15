@@ -96,3 +96,8 @@ The core test cache includes the published schema and examples directory. These
 are illustrative examples, not an authoritative production inventory or evidence
 of thirty executable specialists. Validation does not resolve references or
 establish runtime attribution; original section 6A remains unavailable.
+
+The harness uses ordinary `JSON.parse` semantics: duplicate object keys are not
+detected and later values replace earlier ones. Filename labels are bounded and
+sanitized for entry naming, file-read/JSON, and conformance failures; directory
+listing and initial schema loading errors may retain underlying filesystem details.

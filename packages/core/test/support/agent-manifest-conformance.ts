@@ -10,7 +10,7 @@ export interface Validators {
 
 // The inventory is direct children only. Every agent-like name must follow this
 // versioned convention; reject symlinks and directories instead of following them.
-const filename = /^agent-[a-z0-9]+(?:-[a-z0-9]+)*\.v1\.json$/;
+const filename = /^agent-[a-z0-9]+(?:-[a-z0-9]+)*\.v1\.json(?![\s\S])/;
 const label = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, '?').slice(0, 80);
 
 export function validateInventory(directory: string, validators: Validators): string[] {
@@ -32,7 +32,8 @@ export function validateInventory(directory: string, validators: Validators): st
     const runtime = validators.runtime(value);
     if (schema !== runtime.success) throw new Error(`${name}: schema/runtime disagreement`);
     if (!schema || !runtime.success) throw new Error(`${name}: invalid manifest`);
-    if (!isDeepStrictEqual(runtime.data, value)) throw new Error(`${name}: runtime changed manifest`);
+    if (!isDeepStrictEqual(runtime.data, value))
+      throw new Error(`${name}: runtime changed manifest`);
   }
   return entries.map((entry) => entry.name);
 }
