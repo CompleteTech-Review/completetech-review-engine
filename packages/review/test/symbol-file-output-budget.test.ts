@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import type { observeSymbolFile as observeSymbolFileType } from '../src/symbol-file-observer.js';
 
 const base = {
   tenantId: '11111111-1111-4111-8111-111111111111',
@@ -73,10 +74,7 @@ type FakeWorker = {
 };
 
 async function withFakeWorker(
-  run: (
-    observe: typeof import('../src/symbol-file-observer.js').observeSymbolFile,
-    workers: FakeWorker[],
-  ) => Promise<void>,
+  run: (observe: typeof observeSymbolFileType, workers: FakeWorker[]) => Promise<void>,
 ) {
   vi.resetModules();
   const workers: FakeWorker[] = [];
