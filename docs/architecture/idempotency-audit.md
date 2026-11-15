@@ -19,6 +19,9 @@ history rather than mutating one row.
 
 | Table                         | Mechanism       | Key columns                                                  | Why a retry is safe                                                                                                  |
 | ----------------------------- | --------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `eval_corpora`                | natural_key     | `tenant_id`, `corpus_digest`                                 | Insert-on-conflict followed by a provenance comparison converges for equal data and rejects a mismatch.              |
+| `eval_runs`                   | natural_key     | `tenant_id`, `run_id`                                        | Serialized claims compare identity, replay terminal receipts and fence lease reclaim with an epoch.                  |
+| `eval_results`                | natural_key     | `tenant_id`, `run_id`, `case_id`                             | A fenced finish commits results with the terminal run; same-epoch replay compares the evidence digest.               |
 | `tenants`                     | natural_key     | `slug`                                                       | Tenant setup retries conflict on the unique slug.                                                                    |
 | `organizations`               | natural_key     | `tenant_id`, `github_org_id`                                 | GitHub organization identity is unique inside a tenant.                                                              |
 | `roles`                       | natural_key     | `tenant_id`, `key`                                           | Role keys are unique inside a tenant.                                                                                |
@@ -65,3 +68,15 @@ history rather than mutating one row.
 | `workflow_templates`          | natural_key     | `tenant_id`, `slug`                                          | Workflow template slugs are unique inside a tenant.                                                                  |
 | `workflow_versions`           | natural_key     | `tenant_id`, `template_id`, `version`                        | A workflow version number is unique per template.                                                                    |
 | `workflow_stages`             | natural_key     | `tenant_id`, `workflow_version_id`, `stage_key`              | Stage keys and ordinals are unique per workflow version.                                                             |
+
+Evaluation retries depend on the store protocol, not just immutability. The primary keys
+above prevent duplicate identities; the store compares corpus provenance after a conflict,
+serializes run claims, and commits case results and terminal state together. A running
+claim with matching identity and runtime provenance is busy until its lease expires, then
+can be reclaimed with a new epoch. Terminal claim replay checks corpus, configuration and
+baseline identity; a finish retry requires the same epoch and evidence digest. A stale
+epoch or conflicting evidence is rejected. Corpus and result update/delete, run deletion,
+and truncation are refused; terminal run evidence is retained. These retention protections
+preserve replay evidence but do not themselves make an insert idempotent. The catalog audit
+checks key existence, not the store's comparisons, transaction boundaries or fencing; those
+behaviors require the evaluation store and runtime tests.

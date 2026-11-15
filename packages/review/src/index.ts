@@ -81,3 +81,5 @@ export {
   type ConnectorTermsReview,
   type ConnectorTermsStores,
 } from './connector-terms-guard.js';
+
+export { executeMockStage, type MockStageResult } from './bounded-mock-stage.js';
