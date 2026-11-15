@@ -55,6 +55,29 @@ describe('queue failure diagnostics', () => {
     ]);
   });
 
+  it('retains the first of each kind when duplicates arrive before and after the other kind', () => {
+    const firstOperation = { ...operation, code: 1 };
+    const duplicateOperation = { ...operation, phase: 'roundtrip', code: 2 };
+    const firstCleanup = { ...cleanup, code: 3 };
+    const duplicateCleanup = { ...cleanup, category: 'failure', code: 4 };
+    const expected = [
+      'kind=operation phase=command-replay category=command-deadline code=1',
+      'kind=cleanup phase=cleanup category=cleanup-failure code=3',
+    ];
+
+    for (const sequence of [
+      [firstOperation, duplicateOperation, firstCleanup],
+      [firstCleanup, duplicateCleanup, firstOperation],
+    ]) {
+      const receiver = createQueueDiagnosticReceiver();
+      for (const diagnostic of sequence) receiver.receive({ queueDiagnostic: diagnostic });
+      expect(receiver.formatted()).toEqual(expected);
+      receiver.receive({ queueDiagnostic: duplicateOperation });
+      receiver.receive({ queueDiagnostic: duplicateCleanup });
+      expect(receiver.formatted()).toEqual(expected);
+    }
+  });
+
   it('does not throw when IPC send fails', () => {
     expect(() => sendQueueDiagnostic(() => { throw new Error('secret'); }, operation)).not.toThrow();
     expect(() => sendQueueDiagnostic((_message, callback) => callback(), operation)).not.toThrow();
