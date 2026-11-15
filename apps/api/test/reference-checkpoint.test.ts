@@ -33,21 +33,45 @@ describe('reference receipt classification', () => {
 
 
 describe('sanitized checkpoint schema', () => {
-  it('accepts early, query failure and unavailable states and rejects unknown fields', async () => {
+  it('accepts writer phase values and rejects impossible combinations', async () => {
     const url = new URL('./support/validate-reference-checkpoint.mjs', import.meta.url);
     const { validCheckpoint } = (await import(url.href)) as { validCheckpoint(value: unknown): boolean };
     const initial = {
       version: 2, variant: 'direct', phase: 'initial', incomplete: true, truncated: false,
-      completedCount: 0, unknownOfferCount: 1000, rowSnapshot: 'unknown', receiptProbe: 'unknown',
-      offers: [], intersections: { missingRow: null, pendingMissing: null, acceptedMissing: null, unavailableMissing: null },
+      probeTermination: null, completedCount: 0, unknownOfferCount: 1000,
+      rowSnapshot: 'unknown', receiptProbe: 'unknown', offers: [],
+      intersections: { missingRow: null, pendingMissing: null, acceptedMissing: null, unavailableMissing: null },
       invalidReferences: null, duplicateReferences: null, unexpectedReferences: null, databaseStages: {},
     };
-    expect(validCheckpoint(initial)).toBe(true);
-    expect(validCheckpoint({ ...initial, phase: 'query-failure' })).toBe(true);
-    expect(validCheckpoint({ ...initial, phase: 'drain-unavailable', receiptProbe: 'unavailable' })).toBe(true);
-    expect(validCheckpoint({ ...initial, rawId: 'secret' })).toBe(false);
-    expect(validCheckpoint({ ...initial, completedCount: 1001 })).toBe(false);
-    expect(validCheckpoint({ ...initial, offers: [{ index: 0, status: 202, row: 'unknown', state: null, receiptObserved: null, id: 'secret' }], completedCount: 1, unknownOfferCount: 999 })).toBe(false);
+    const unknownOffers = Array.from({ length: 1000 }, (_, index) => ({
+      index, status: 202, row: 'unknown', state: null, receiptObserved: null,
+    }));
+    const workload = { ...initial, phase: 'workload', completedCount: 25, unknownOfferCount: 975, offers: unknownOffers.slice(0, 25) };
+    const finished = { ...initial, completedCount: 1000, unknownOfferCount: 0, offers: unknownOffers };
+    const rows = unknownOffers.map((o) => ({ ...o, row: 'present', state: 'queued' }));
+    const before = { ...finished, phase: 'before-drain', rowSnapshot: 'available', offers: rows,
+      intersections: { ...initial.intersections, missingRow: [] } };
+    const observedRows = rows.map((o) => ({ ...o, receiptObserved: true }));
+    const after = { ...before, phase: 'after-drain', receiptProbe: 'partial', probeTermination: 'three_empty', offers: observedRows,
+      intersections: { missingRow: [], pendingMissing: [], acceptedMissing: [], unavailableMissing: [] },
+      invalidReferences: 0, duplicateReferences: 0, unexpectedReferences: 0 };
+    const unavailable = { ...before, phase: 'drain-unavailable', receiptProbe: 'unavailable', probeTermination: 'unavailable' };
+    for (const value of [initial, workload, { ...finished, phase: 'workload' },
+      { ...workload, phase: 'workload-failed' }, { ...finished, phase: 'query-failure' },
+      before, unavailable, after, { ...after, probeTermination: 'batch_bound', truncated: true }])
+      expect(validCheckpoint(value)).toBe(true);
+    for (const value of [
+      { ...initial, rawId: 'secret' }, { ...initial, incomplete: false },
+      { ...workload, rowSnapshot: 'available', receiptProbe: 'partial' },
+      { ...initial, phase: 'query-failure' }, { ...initial, phase: 'after-drain', receiptProbe: 'partial' },
+      { ...before, completedCount: 999, unknownOfferCount: 1, offers: rows.slice(0, 999) },
+      { ...after, probeTermination: 'batch_bound', truncated: false },
+      { ...after, probeTermination: 'three_empty', truncated: true },
+      { ...unavailable, probeTermination: null },
+      { ...after, offers: [{ ...observedRows[0], receiptObserved: null }, ...observedRows.slice(1)] },
+      { ...after, intersections: { ...after.intersections, acceptedMissing: null } },
+      { ...before, intersections: { ...before.intersections, acceptedMissing: [] } },
+    ]) expect(validCheckpoint(value)).toBe(false);
   });
 });
 

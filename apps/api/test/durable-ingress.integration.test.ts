@@ -718,6 +718,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     let invalidReferences: number | null = null;
     let duplicateReferences: number | null = null;
     let unexpectedReferences: number | null = null;
+    let probeTermination: 'three_empty' | 'batch_bound' | 'unavailable' | null = null;
     const checkpoint = (phase: string, receiptIds: Set<string> | null = null) => {
       if (!diagnosticPath) return;
       const byDelivery = new Map((diagnosticRows ?? []).map((row) => [String(row['delivery_id']), row]));
@@ -732,7 +733,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       });
       const indexes = (predicate: (offer: (typeof offers)[number]) => boolean) => offers.filter(predicate).map((offer) => offer.index);
       writeReferenceCheckpoint(diagnosticPath, {
-        version: 2, variant, phase, incomplete: true, truncated: false,
+        version: 2, variant, phase, incomplete: true, truncated: probeTermination === 'batch_bound', probeTermination,
         completedCount: completed.length, unknownOfferCount: 1000 - completed.length,
         rowSnapshot: diagnosticRows === null ? 'unknown' : 'available',
         receiptProbe: phase === 'drain-unavailable' ? 'unavailable' : receiptIds === null ? 'unknown' : 'partial', offers,
@@ -890,14 +891,22 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
           diagnosticDrain(
             endpoint: string,
             queueUrl: string,
-          ): Promise<{ bodies: string[] | null; stats: unknown }>;
+          ): Promise<{ bodies: string[] | null; stats: { reason: 'three_empty' | 'batch_bound' | 'operation_error' | 'deadline_or_abort' } }>;
         };
         const observed = await helper.diagnosticDrain(endpoint!, queue.queueUrl);
-        if (observed.bodies === null) receiptProbeUnavailable = true;
-        else bodies = observed.bodies;
+        if (observed.bodies === null) {
+          receiptProbeUnavailable = true;
+          probeTermination = 'unavailable';
+        } else {
+          if (observed.stats.reason !== 'batch_bound' && observed.stats.reason !== 'three_empty')
+            throw new Error('Invalid diagnostic probe termination');
+          bodies = observed.bodies;
+          probeTermination = observed.stats.reason;
+        }
       }
     } catch {
       receiptProbeUnavailable = true;
+      if (diagnosticPath) probeTermination = 'unavailable';
     }
     const references = new Set<string>();
     invalidReferences = 0;
