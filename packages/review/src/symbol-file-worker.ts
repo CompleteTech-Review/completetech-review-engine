@@ -40,7 +40,8 @@ try {
     const label = name.text;
     if (!label || label.length > 1024 || Buffer.byteLength(label) > 1024)
       throw new Error('resource_limit');
-    if (/[\u0000\uD800-\uDFFF]/u.test(label) || labels.has(label)) throw new Error('unsupported');
+    if (label.includes('\u0000') || /[\uD800-\uDFFF]/u.test(label) || labels.has(label))
+      throw new Error('unsupported');
     labels.add(label);
     if (items.length >= 1000) throw new Error('resource_limit');
     const start = node.getStart(source, false),
