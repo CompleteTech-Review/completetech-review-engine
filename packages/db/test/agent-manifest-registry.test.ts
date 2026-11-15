@@ -25,8 +25,12 @@ async function observeStore<T>(state: PgState, operation: () => Promise<T>): Pro
   if (state.uncertain) throw Error('prior registry cleanup uncertain');
   try { return await operation(); }
   catch (error) {
-    const e = error as { reason?: unknown; cleanupFailed?: unknown } | null;
-    if (!e || !['conflict', 'unverified'].includes(String(e.reason)) || e.cleanupFailed !== false) state.uncertain = true;
+    let safe = false;
+    try {
+      const e = error as { reason?: unknown; cleanupFailed?: unknown } | null;
+      safe = !!e && (e.reason === 'conflict' || e.reason === 'unverified') && e.cleanupFailed === false;
+    } catch { /* Inspection failure is uncertain. */ }
+    if (!safe) state.uncertain = true;
     throw error;
   }
 }
