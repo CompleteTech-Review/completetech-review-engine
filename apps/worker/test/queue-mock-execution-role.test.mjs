@@ -1,6 +1,6 @@
 import { URL } from 'node:url';
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { createQueueMockExecutionCredential } from './support/queue-mock-execution-role.mjs';
 
 test('joined mock role is separate and limited to execution and handoff verification', async () => {
@@ -25,5 +25,7 @@ test('joined mock role is separate and limited to execution and handoff verifica
     ),
     'GRANT SELECT, INSERT ON "isolated"."review_execution_evidence" TO queue_join_mock_execution',
     'GRANT SELECT ON "isolated"."review_workflow_handoffs" TO queue_join_mock_execution',
+    'GRANT SELECT, UPDATE (id) ON "isolated"."installations" TO queue_join_mock_execution',
+    'GRANT SELECT, UPDATE (tenant_id) ON "isolated"."repository_installation_bindings" TO queue_join_mock_execution',
   ]);
 });
