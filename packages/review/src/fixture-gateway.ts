@@ -98,17 +98,38 @@ export class FixtureReviewGateway implements ReviewModelGateway {
     const response = await this.adapter.invoke(buildReviewRequest(request.files));
     // The adapter interface alone cannot establish runtime conformance. Never expose
     // provider-controlled values or validation details in an invalid-output error.
-    let parsed: ReviewFindingSpecs | undefined;
+    let owned: unknown[] | undefined;
     let tooMany = false;
     try {
       const output = response.output;
-      tooMany = Array.isArray(output?.findings) && output.findings.length > 10000;
-      if (!tooMany) parsed = ReviewFindingsSchema.parse(output);
+      if (output === null || typeof output !== 'object' || Array.isArray(output))
+        throw new TypeError();
+      const findings = Object.getOwnPropertyDescriptor(output, 'findings');
+      if (!findings || !('value' in findings) || !Array.isArray(findings.value))
+        throw new TypeError();
+      const source = findings.value;
+      const length = Object.getOwnPropertyDescriptor(source, 'length')?.value;
+      if (!Number.isSafeInteger(length) || length < 0) throw new TypeError();
+      tooMany = length > 10000;
+      if (!tooMany) {
+        owned = [];
+        for (let index = 0; index < length; index++) {
+          const element = Object.getOwnPropertyDescriptor(source, String(index));
+          if (!element || !('value' in element)) throw new TypeError();
+          owned.push(element.value);
+        }
+      }
     } catch {
       throw new TypeError('invalid structured review output');
     }
     if (tooMany) throw new FingerprintAnchorError('RESOURCE_LIMIT');
-    if (!parsed) throw new TypeError('invalid structured review output');
+    let parsed: ReviewFindingSpecs;
+    try {
+      parsed = ReviewFindingsSchema.parse({ findings: owned });
+    } catch {
+      throw new TypeError('invalid structured review output');
+    }
+    if (parsed.findings.length > 10000) throw new FingerprintAnchorError('RESOURCE_LIMIT');
     const specs = parsed.findings;
     const paths = new Set(request.files.map((file) => file.path));
     for (const spec of specs) {
