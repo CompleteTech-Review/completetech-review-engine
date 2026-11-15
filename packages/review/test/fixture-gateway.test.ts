@@ -369,21 +369,33 @@ describe('FixtureReviewGateway', () => {
 });
 
 describe('provider provenance boundary', () => {
-
   it('rejects changing findings accessors without invoking them', async () => {
     let reads = 0;
     const output = Object.defineProperty({}, 'findings', {
-      get() { reads++; return reads === 1 ? [] : new Array(10001).fill({}); },
+      get() {
+        reads++;
+        return reads === 1 ? [] : new Array(10001).fill({});
+      },
     });
-    const adapter = { invoke: async () => ({ output, usage: REVIEW_USAGE }) } as unknown as ProviderAdapter;
-    await expect(new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES }))
-      .rejects.toThrow('invalid structured review output');
+    const adapter = {
+      invoke: async () => ({ output, usage: REVIEW_USAGE }),
+    } as unknown as ProviderAdapter;
+    await expect(
+      new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES }),
+    ).rejects.toThrow('invalid structured review output');
     expect(reads).toBe(0);
   });
 
   it('rejects an ordinary array exceeding the finding limit', async () => {
-    const adapter = { invoke: async () => ({ output: { findings: new Array(10001).fill({}) }, usage: REVIEW_USAGE }) } as unknown as ProviderAdapter;
-    const error = await new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES }).catch((e: unknown) => e);
+    const adapter = {
+      invoke: async () => ({
+        output: { findings: new Array(10001).fill({}) },
+        usage: REVIEW_USAGE,
+      }),
+    } as unknown as ProviderAdapter;
+    const error = await new FixtureReviewGateway(adapter)
+      .complete({ headSha: HEAD_SHA, files: FILES })
+      .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(FingerprintAnchorError);
     expect((error as FingerprintAnchorError).code).toBe('RESOURCE_LIMIT');
   });
@@ -391,49 +403,117 @@ describe('provider provenance boundary', () => {
   it('rejects sparse and accessor array elements without invoking getters', async () => {
     let reads = 0;
     const accessor: unknown[] = [];
-    Object.defineProperty(accessor, '0', { get() { reads++; return {}; }, enumerable: true });
+    Object.defineProperty(accessor, '0', {
+      get() {
+        reads++;
+        return {};
+      },
+      enumerable: true,
+    });
     for (const findings of [new Array(1), accessor]) {
-      const adapter = { invoke: async () => ({ output: { findings }, usage: REVIEW_USAGE }) } as unknown as ProviderAdapter;
-      await expect(new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES }))
-        .rejects.toThrow('invalid structured review output');
+      const adapter = {
+        invoke: async () => ({ output: { findings }, usage: REVIEW_USAGE }),
+      } as unknown as ProviderAdapter;
+      await expect(
+        new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES }),
+      ).rejects.toThrow('invalid structured review output');
     }
     expect(reads).toBe(0);
   });
 
   it('rejects inherited findings rather than accepting a prototype value', async () => {
     const output = Object.create({ findings: [] }) as unknown;
-    const adapter = { invoke: async () => ({ output, usage: REVIEW_USAGE }) } as unknown as ProviderAdapter;
-    await expect(new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES }))
-      .rejects.toThrow('invalid structured review output');
+    const adapter = {
+      invoke: async () => ({ output, usage: REVIEW_USAGE }),
+    } as unknown as ProviderAdapter;
+    await expect(
+      new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES }),
+    ).rejects.toThrow('invalid structured review output');
   });
 
-  it.each(['static_tool', 'test', 'runtime'])('treats a provider %s claim as model evidence throughout the pipeline', async (source) => {
-    const spec = { rule: 'security/no-eval', file: 'src/eval.ts', line: 1,
-      title: 'Avoid eval', body: 'Review this.', severity: 'blocker', source, confidence: 0.99 };
-    const gateway = bridgeFor(reviewFixtures(FILES, { outcome: 'success', text: JSON.stringify({ findings: [spec] }), usage: REVIEW_USAGE }));
-    const result = await runMockReview(reviewInput(), gateway);
-    expect(result.findings[0]?.evidenceLevel).toBe('model_inferred');
-    expect(result.lifecycles[0]?.state).toBe('verification');
-    expect(result.decision.blocking).toBe(false);
-    expect(renderDryRunPayload(result).summary.blocking).toBe(false);
-  }, 15_000);
+  it.each(['static_tool', 'test', 'runtime'])(
+    'treats a provider %s claim as model evidence throughout the pipeline',
+    async (source) => {
+      const spec = {
+        rule: 'security/no-eval',
+        file: 'src/eval.ts',
+        line: 1,
+        title: 'Avoid eval',
+        body: 'Review this.',
+        severity: 'blocker',
+        source,
+        confidence: 0.99,
+      };
+      const gateway = bridgeFor(
+        reviewFixtures(FILES, {
+          outcome: 'success',
+          text: JSON.stringify({ findings: [spec] }),
+          usage: REVIEW_USAGE,
+        }),
+      );
+      const result = await runMockReview(reviewInput(), gateway);
+      expect(result.findings[0]?.evidenceLevel).toBe('model_inferred');
+      expect(result.lifecycles[0]?.state).toBe('verification');
+      expect(result.decision.blocking).toBe(false);
+      expect(renderDryRunPayload(result).summary.blocking).toBe(false);
+    },
+    15_000,
+  );
 
-  it.each([undefined, 'unknown', 7])('rejects a nonconforming custom adapter source without leaking its output', async (source) => {
-    const marker = 'SENTINEL-PRIVATE-MODEL-TEXT';
-    const spec = { rule: 'security/no-eval', file: 'src/eval.ts', line: 1,
-      title: marker, body: marker, severity: 'blocker', confidence: 0.99,
-      ...(source === undefined ? {} : { source }) };
-    const adapter = { invoke: async () => ({ output: { findings: [spec] }, usage: REVIEW_USAGE }) } as unknown as ProviderAdapter;
-    const error = await new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES }).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(TypeError);
-    expect((error as Error).message).toBe('invalid structured review output');
-    expect(String(error)).not.toContain(marker);
-  });
+  it.each([undefined, 'unknown', 7])(
+    'rejects a nonconforming custom adapter source without leaking its output',
+    async (source) => {
+      const marker = 'SENTINEL-PRIVATE-MODEL-TEXT';
+      const spec = {
+        rule: 'security/no-eval',
+        file: 'src/eval.ts',
+        line: 1,
+        title: marker,
+        body: marker,
+        severity: 'blocker',
+        confidence: 0.99,
+        ...(source === undefined ? {} : { source }),
+      };
+      const adapter = {
+        invoke: async () => ({ output: { findings: [spec] }, usage: REVIEW_USAGE }),
+      } as unknown as ProviderAdapter;
+      const error = await new FixtureReviewGateway(adapter)
+        .complete({ headSha: HEAD_SHA, files: FILES })
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(TypeError);
+      expect((error as Error).message).toBe('invalid structured review output');
+      expect(String(error)).not.toContain(marker);
+    },
+  );
 
-  it.each([{ findings: 'bad' }, { findings: [{ source: 'model' }] }, { findings: [{ rule: 'r', file: 'src/eval.ts', line: 1, title: 't', body: 'b', severity: 'high', source: 'model', confidence: 2 }] }])('rejects malformed custom output and range violations with a bounded error', async (output) => {
-    const adapter = { invoke: async () => ({ output, usage: REVIEW_USAGE }) } as unknown as ProviderAdapter;
-    await expect(new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES })).rejects.toThrow('invalid structured review output');
-  });
+  it.each([
+    { findings: 'bad' },
+    { findings: [{ source: 'model' }] },
+    {
+      findings: [
+        {
+          rule: 'r',
+          file: 'src/eval.ts',
+          line: 1,
+          title: 't',
+          body: 'b',
+          severity: 'high',
+          source: 'model',
+          confidence: 2,
+        },
+      ],
+    },
+  ])(
+    'rejects malformed custom output and range violations with a bounded error',
+    async (output) => {
+      const adapter = {
+        invoke: async () => ({ output, usage: REVIEW_USAGE }),
+      } as unknown as ProviderAdapter;
+      await expect(
+        new FixtureReviewGateway(adapter).complete({ headSha: HEAD_SHA, files: FILES }),
+      ).rejects.toThrow('invalid structured review output');
+    },
+  );
 });
 
 describe('model-inferred output through the fixture bridge', () => {
@@ -472,7 +552,9 @@ describe('runMockReview with the fixture bridge', () => {
     const heuristic = await runMockReview(reviewInput());
     const bridged = await runMockReview(reviewInput(), bridgeFor());
 
-    expect(bridged.findings.map((f) => f.fingerprint)).toEqual(heuristic.findings.map((f) => f.fingerprint));
+    expect(bridged.findings.map((f) => f.fingerprint)).toEqual(
+      heuristic.findings.map((f) => f.fingerprint),
+    );
     expect(heuristic.decision.blocking).toBe(true);
     expect(bridged.decision.blocking).toBe(false);
     expect(bridged.lifecycles.every((lifecycle) => lifecycle.state === 'verification')).toBe(true);
