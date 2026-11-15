@@ -401,7 +401,7 @@ turn the mock examples into a live-provider acceptance record.
 
 The registry schema, runtime, managed composition source and offline mock path do
 not close the three parent tasks. Remaining work includes the unrecovered section 9 comparison,
-`AllowedModelPool` and `TierMapping`, caller-filtered catalog APIs, delegated model
+production pool/tier policy and authorization, caller-filtered catalog APIs, delegated model
 selection authorization, scheduled provider probes, ordered validated fallbacks,
 additional provider implementations, actual terms records, deployed vault
 integration and real provider conformance. A trusted operator health assertion is not a capability probe unless
@@ -421,3 +421,20 @@ records before reversing the migration; do not silently discard registry data.
 Keep tenant policies enabled while repairing forward. Registry read or commit
 failure must remain a failed operation rather than a successful registration or
 invocation.
+
+## Pool and tier metadata (provisional migration 0042)
+
+Immutable pool versions contain 1–128 ordered, distinct exact model versions.
+A mapping version stores one opaque bounded tier key and an exact pool version.
+There is no established model-tier label contract in this repository: billing
+plan tiers and evidence tiers describe different domains. The engineering choice
+is therefore opaque keys, with no ordering, quality, selection or approval meaning.
+The ordered membership is provenance, not fallback order. Both definitions are
+trusted server metadata; they confer no enablement, approval, routing or invocation
+authority. Model and connection state, health, activation reviews and runtime
+gates remain independently required. There is no implicit latest version.
+
+The owner inverse refuses retained data and requires stopping callers and preserving
+records first. Migration number 0042 is provisional pending acceptance of 0041.
+The original Product Spec section 9 remains unrecovered; this bounded schema cannot
+assert full issue 327 acceptance or substitute for the missing contract.

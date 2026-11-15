@@ -583,7 +583,9 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
       'model_registry_states',
       'provider_activation_reviews',
     ];
-    for (const table of tables) {
+    // CASCADE reaches this 0042 foreign-key dependent when truncating registry versions.
+    const truncateGrantTables = [...tables, 'allowed_model_pool_members'];
+    for (const table of truncateGrantTables) {
       await fixture.admin.query(`GRANT TRUNCATE ON "${schema}"."${table}" TO "${role}"`);
     }
     try {
@@ -595,10 +597,12 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
         }
       }
       await expect(
-        directPool.query(`TRUNCATE ${tables.map((table) => `"${schema}"."${table}"`).join(', ')}`),
+        directPool.query(
+          `TRUNCATE ${truncateGrantTables.map((table) => `"${schema}"."${table}"`).join(', ')}`,
+        ),
       ).rejects.toMatchObject({ code: '23514' });
     } finally {
-      for (const table of tables) {
+      for (const table of truncateGrantTables) {
         await fixture.admin.query(`REVOKE TRUNCATE ON "${schema}"."${table}" FROM "${role}"`);
       }
     }
