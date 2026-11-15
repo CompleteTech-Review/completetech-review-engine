@@ -48,6 +48,7 @@
     },
     "@ctr/api#test": {
       "dependsOn": ["^build"],
+      "cache": false,
       "env": [
         "DB_TESTS_REQUIRED",
         "CTR_FIXTURE_TESTS",

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,6 +53,12 @@ function runTurbo(cwd, extraEnv, args = [], packageName = '@ctr/db') {
   const env = { ...process.env };
   for (const name of [
     'DATABASE_URL',
+    'TURBO_FORCE',
+    'TURBO_CACHE',
+    'TURBO_CACHE_DIR',
+    'TURBO_REMOTE_ONLY',
+    'TURBO_TOKEN',
+    'TURBO_TEAM',
     ...Object.keys(dbFlags),
     ...Object.keys(apiFlags),
     ...Object.keys(queueFlags),
@@ -265,6 +279,48 @@ for (const { label, packageName, relativeDirectory, inputs } of [
     }
   });
 }
+
+test('API test recreates an external diagnostic artifact on identical Turbo runs', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-artifact-'));
+  try {
+    const workspace = join(directory, 'workspace');
+    const target = join(workspace, 'apps/api');
+    mkdirSync(target, { recursive: true });
+    const packageManager = JSON.parse(
+      readFileSync(join(root, 'package.json'), 'utf8'),
+    ).packageManager;
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ name: 'artifact-regression', private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n");
+    copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
+    copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/api', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `
+      import { writeFileSync } from 'node:fs';
+      writeFileSync(process.env.CTR_REFERENCE_DIAGNOSTIC_FILE + '.direct.json', 'fresh checkpoint');
+    `,
+    );
+    const prefix = join(directory, 'reference');
+    const artifact = `${prefix}.direct.json`;
+    const inputs = { CTR_REFERENCE_DIAGNOSTIC_FILE: prefix };
+    const first = runTurbo(workspace, inputs, [], '@ctr/api');
+    assert.equal(first.status, 0, childMessage('first API test must execute', first));
+    assert.equal(readFileSync(artifact, 'utf8'), 'fresh checkpoint');
+    unlinkSync(artifact);
+    const second = runTurbo(workspace, inputs, [], '@ctr/api');
+    assert.equal(second.status, 0, childMessage('second API test must execute', second));
+    assert.equal(readFileSync(artifact, 'utf8'), 'fresh checkpoint');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test('required database tests invoked through Turbo fail instead of silently skipping', () => {
   const args = ['--force', '--', 'test/migrations.test.ts', '--maxWorkers=1'];
