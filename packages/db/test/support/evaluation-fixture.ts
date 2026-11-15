@@ -10,7 +10,14 @@ export async function startEvaluationFixture() {
   const versions = new Set(discoverMigrations(directory).map((m) => m.version));
   const requiredVersions = [
     ...Array.from({ length: 24 }, (_, i) => String(i + 1).padStart(4, '0')),
-    '0028', '0034', '0035', '0036', '0037', '0039', '0040', '0041',
+    '0028',
+    '0034',
+    '0035',
+    '0036',
+    '0037',
+    '0039',
+    '0040',
+    '0041',
   ];
   for (const version of requiredVersions)
     if (!versions.has(version))
