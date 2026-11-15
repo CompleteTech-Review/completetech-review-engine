@@ -99,3 +99,12 @@ export {
   type PlannerReplyBodies,
   type PlannerStore,
 } from './planner-store.js';
+
+export {
+  createEvidenceMetadataStore,
+  EvidenceMetadataError,
+  type EvidenceArtifactBinding,
+  type EvidenceArtifactReservation,
+  type EvidenceArtifactMetadata,
+  type EvidenceMetadataStore,
+} from './evidence-artifacts.js';

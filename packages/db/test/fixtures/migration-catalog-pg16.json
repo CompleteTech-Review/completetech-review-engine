@@ -142,9 +142,9 @@
       "checksum": "4c26d4047dc652ada6f64d76c3016606c18c5e00f71da317b411dbd371500b46"
     },
     {
-      "version": "0037",
-      "name": "0037_planner_comment_runtime.sql",
-      "checksum": "110361920e5e1c82e0b14ea5cca6905e8a0d462f4946cbed49eef9ec97f46de4"
+      "version": "0039",
+      "name": "0039_evidence_artifacts.sql",
+      "checksum": "b6c796000634de00fab6790c5cfc1e5e9cde635028746bc35785323a138f2a27"
     }
   ],
   "catalog": [
@@ -192,6 +192,11 @@
       "kind": "array_type",
       "name": "_entitlements",
       "definition": ["entitlements", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_evidence_artifacts",
+      "definition": ["evidence_artifacts", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -287,51 +292,6 @@
       "kind": "array_type",
       "name": "_payment_provider_events",
       "definition": ["payment_provider_events", "ctr", null, null]
-    },
-    {
-      "kind": "array_type",
-      "name": "_planner_attempts",
-      "definition": ["planner_attempts", "ctr", null, null]
-    },
-    {
-      "kind": "array_type",
-      "name": "_planner_comment_fences",
-      "definition": ["planner_comment_fences", "ctr", null, null]
-    },
-    {
-      "kind": "array_type",
-      "name": "_planner_delivery_observations",
-      "definition": ["planner_delivery_observations", "ctr", null, null]
-    },
-    {
-      "kind": "array_type",
-      "name": "_planner_drafts",
-      "definition": ["planner_drafts", "ctr", null, null]
-    },
-    {
-      "kind": "array_type",
-      "name": "_planner_dry_run_authorizations",
-      "definition": ["planner_dry_run_authorizations", "ctr", null, null]
-    },
-    {
-      "kind": "array_type",
-      "name": "_planner_ignored_deliveries",
-      "definition": ["planner_ignored_deliveries", "ctr", null, null]
-    },
-    {
-      "kind": "array_type",
-      "name": "_planner_receipts",
-      "definition": ["planner_receipts", "ctr", null, null]
-    },
-    {
-      "kind": "array_type",
-      "name": "_planner_send_resolutions",
-      "definition": ["planner_send_resolutions", "ctr", null, null]
-    },
-    {
-      "kind": "array_type",
-      "name": "_planner_sessions",
-      "definition": ["planner_sessions", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -2711,6 +2671,236 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.cipher_digest",
+      "definition": [
+        9,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.created_at",
+      "definition": [
+        10,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.expires_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.head_sha",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.plaintext_bytes",
+      "definition": [
+        6,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.plaintext_digest",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.review_run_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.status",
+      "definition": [
+        8,
+        "text",
+        true,
+        "'pending'::text",
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_artifacts.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -7280,2191 +7470,6 @@
         2,
         "uuid",
         false,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.actor_id",
-      "definition": [
-        7,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.actor_login",
-      "definition": [
-        8,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.app_namespace",
-      "definition": [
-        5,
-        "text",
-        true,
-        "'planner'::text",
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.command",
-      "definition": [
-        9,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.command_hash",
-      "definition": [
-        10,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.comment_id",
-      "definition": [
-        6,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.created_at",
-      "definition": [
-        17,
-        "timestamp with time zone",
-        true,
-        "clock_timestamp()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.id",
-      "definition": [
-        1,
-        "uuid",
-        true,
-        "gen_random_uuid()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.outcome",
-      "definition": [
-        16,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.permission",
-      "definition": [
-        13,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.permission_checked_at",
-      "definition": [
-        15,
-        "timestamp with time zone",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.permission_source",
-      "definition": [
-        14,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.reference_id",
-      "definition": [
-        4,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.requested_hash",
-      "definition": [
-        12,
-        "text",
-        false,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.requested_version",
-      "definition": [
-        11,
-        "integer",
-        false,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.session_id",
-      "definition": [
-        3,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_attempts.tenant_id",
-      "definition": [
-        2,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_comment_fences.app_namespace",
-      "definition": [
-        6,
-        "text",
-        true,
-        "'planner'::text",
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_comment_fences.comment_id",
-      "definition": [
-        4,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_comment_fences.created_at",
-      "definition": [
-        7,
-        "timestamp with time zone",
-        true,
-        "clock_timestamp()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_comment_fences.id",
-      "definition": [
-        1,
-        "bigint",
-        true,
-        null,
-        "a",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_comment_fences.reference_id",
-      "definition": [
-        5,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_comment_fences.session_id",
-      "definition": [
-        3,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_comment_fences.tenant_id",
-      "definition": [
-        2,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_comment_fences_id_seq.is_called",
-      "definition": [
-        3,
-        "boolean",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_comment_fences_id_seq.last_value",
-      "definition": [
-        1,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_comment_fences_id_seq.log_cnt",
-      "definition": [
-        2,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.app_namespace",
-      "definition": [
-        4,
-        "text",
-        true,
-        "'planner'::text",
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.attempt_id",
-      "definition": [
-        5,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.decision_outcome",
-      "definition": [
-        11,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.fence_id",
-      "definition": [
-        6,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.id",
-      "definition": [
-        1,
-        "bigint",
-        true,
-        null,
-        "a",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.observed_at",
-      "definition": [
-        10,
-        "timestamp with time zone",
-        true,
-        "clock_timestamp()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.permission",
-      "definition": [
-        7,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.permission_checked_at",
-      "definition": [
-        9,
-        "timestamp with time zone",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.permission_source",
-      "definition": [
-        8,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.reference_id",
-      "definition": [
-        3,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations.tenant_id",
-      "definition": [
-        2,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations_id_seq.is_called",
-      "definition": [
-        3,
-        "boolean",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations_id_seq.last_value",
-      "definition": [
-        1,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_delivery_observations_id_seq.log_cnt",
-      "definition": [
-        2,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_drafts.content_hash",
-      "definition": [
-        7,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_drafts.created_at",
-      "definition": [
-        8,
-        "timestamp with time zone",
-        true,
-        "clock_timestamp()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_drafts.document_json",
-      "definition": [
-        6,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_drafts.id",
-      "definition": [
-        1,
-        "uuid",
-        true,
-        "gen_random_uuid()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_drafts.session_id",
-      "definition": [
-        3,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_drafts.tenant_id",
-      "definition": [
-        2,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_drafts.verification_state",
-      "definition": [
-        5,
-        "text",
-        true,
-        "'unverified_manual_preview'::text",
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_drafts.version",
-      "definition": [
-        4,
-        "integer",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_dry_run_authorizations.attempt_id",
-      "definition": [
-        5,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_dry_run_authorizations.created_at",
-      "definition": [
-        7,
-        "timestamp with time zone",
-        true,
-        "clock_timestamp()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_dry_run_authorizations.draft_id",
-      "definition": [
-        4,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_dry_run_authorizations.id",
-      "definition": [
-        1,
-        "uuid",
-        true,
-        "gen_random_uuid()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_dry_run_authorizations.session_id",
-      "definition": [
-        3,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_dry_run_authorizations.state",
-      "definition": [
-        6,
-        "text",
-        true,
-        "'dry_run_authorized'::text",
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_dry_run_authorizations.tenant_id",
-      "definition": [
-        2,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_ignored_deliveries.app_namespace",
-      "definition": [
-        4,
-        "text",
-        true,
-        "'planner'::text",
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_ignored_deliveries.created_at",
-      "definition": [
-        6,
-        "timestamp with time zone",
-        true,
-        "clock_timestamp()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_ignored_deliveries.id",
-      "definition": [
-        1,
-        "uuid",
-        true,
-        "gen_random_uuid()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_ignored_deliveries.reason",
-      "definition": [
-        5,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_ignored_deliveries.reference_id",
-      "definition": [
-        3,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_ignored_deliveries.tenant_id",
-      "definition": [
-        2,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.attempt_id",
-      "definition": [
-        4,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.body",
-      "definition": [
-        5,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.body_hash",
-      "definition": [
-        6,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.created_at",
-      "definition": [
-        14,
-        "timestamp with time zone",
-        true,
-        "clock_timestamp()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.id",
-      "definition": [
-        1,
-        "uuid",
-        true,
-        "gen_random_uuid()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.lease_epoch",
-      "definition": [
-        9,
-        "bigint",
-        true,
-        "0",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.lease_owner",
-      "definition": [
-        8,
-        "uuid",
-        false,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.lease_until",
-      "definition": [
-        10,
-        "timestamp with time zone",
-        false,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.remote_comment_id",
-      "definition": [
-        12,
-        "bigint",
-        false,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.retry_not_before",
-      "definition": [
-        11,
-        "timestamp with time zone",
-        false,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.session_id",
-      "definition": [
-        3,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.state",
-      "definition": [
-        7,
-        "text",
-        true,
-        "'pending'::text",
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.tenant_id",
-      "definition": [
-        2,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_receipts.verified_at",
-      "definition": [
-        13,
-        "timestamp with time zone",
-        false,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_send_resolutions.created_at",
-      "definition": [
-        7,
-        "timestamp with time zone",
-        true,
-        "clock_timestamp()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_send_resolutions.lease_epoch",
-      "definition": [
-        3,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_send_resolutions.lease_owner",
-      "definition": [
-        4,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_send_resolutions.reason",
-      "definition": [
-        5,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_send_resolutions.receipt_id",
-      "definition": [
-        2,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_send_resolutions.retry_not_before",
-      "definition": [
-        6,
-        "timestamp with time zone",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_send_resolutions.tenant_id",
-      "definition": [
-        1,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.app_namespace",
-      "definition": [
-        5,
-        "text",
-        true,
-        "'planner'::text",
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.created_at",
-      "definition": [
-        12,
-        "timestamp with time zone",
-        true,
-        "clock_timestamp()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.current_version",
-      "definition": [
-        11,
-        "integer",
-        false,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.github_app_id",
-      "definition": [
-        6,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.github_installation_id",
-      "definition": [
-        7,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.github_repository_id",
-      "definition": [
-        8,
-        "bigint",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.id",
-      "definition": [
-        1,
-        "uuid",
-        true,
-        "gen_random_uuid()",
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.installation_id",
-      "definition": [
-        4,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.issue_number",
-      "definition": [
-        10,
-        "integer",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.repository_full_name",
-      "definition": [
-        9,
-        "text",
-        true,
-        null,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.repository_id",
-      "definition": [
-        3,
-        "uuid",
-        true,
-        null,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "column",
-      "name": "planner_sessions.tenant_id",
-      "definition": [
-        2,
-        "uuid",
-        true,
         null,
         "",
         "",
@@ -16727,6 +14732,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "evidence_artifacts",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "feedback_signals",
       "definition": ["ctr", null, null]
     },
@@ -16818,51 +14828,6 @@
     {
       "kind": "composite_type",
       "name": "payment_provider_events",
-      "definition": ["ctr", null, null]
-    },
-    {
-      "kind": "composite_type",
-      "name": "planner_attempts",
-      "definition": ["ctr", null, null]
-    },
-    {
-      "kind": "composite_type",
-      "name": "planner_comment_fences",
-      "definition": ["ctr", null, null]
-    },
-    {
-      "kind": "composite_type",
-      "name": "planner_delivery_observations",
-      "definition": ["ctr", null, null]
-    },
-    {
-      "kind": "composite_type",
-      "name": "planner_drafts",
-      "definition": ["ctr", null, null]
-    },
-    {
-      "kind": "composite_type",
-      "name": "planner_dry_run_authorizations",
-      "definition": ["ctr", null, null]
-    },
-    {
-      "kind": "composite_type",
-      "name": "planner_ignored_deliveries",
-      "definition": ["ctr", null, null]
-    },
-    {
-      "kind": "composite_type",
-      "name": "planner_receipts",
-      "definition": ["ctr", null, null]
-    },
-    {
-      "kind": "composite_type",
-      "name": "planner_send_resolutions",
-      "definition": ["ctr", null, null]
-    },
-    {
-      "kind": "composite_type",
-      "name": "planner_sessions",
       "definition": ["ctr", null, null]
     },
     {
@@ -17625,6 +15590,86 @@
       "name": "entitlements.entitlements_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_check",
+      "definition": [
+        "CHECK (status = 'pending'::text AND cipher_digest IS NULL OR status = 'ready'::text AND cipher_digest IS NOT NULL)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_cipher_digest_check",
+      "definition": ["CHECK (cipher_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_expires_at_check",
+      "definition": ["CHECK (isfinite(expires_at))", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_pkey",
+      "definition": ["PRIMARY KEY (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_plaintext_bytes_check",
+      "definition": [
+        "CHECK (plaintext_bytes >= 1 AND plaintext_bytes <= 4194304)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_plaintext_digest_check",
+      "definition": ["CHECK (plaintext_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_review_run_id_head_sha_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, head_sha, tenant_id) REFERENCES review_runs(id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_status_check",
+      "definition": [
+        "CHECK (status = ANY (ARRAY['pending'::text, 'ready'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
         false,
         false,
         true,
@@ -19179,737 +17224,6 @@
         true,
         null
       ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_actor_id_check",
-      "definition": ["CHECK (actor_id > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_actor_login_check",
-      "definition": [
-        "CHECK (actor_login ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$'::text)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_app_namespace_check",
-      "definition": ["CHECK (app_namespace = 'planner'::text)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_command_check",
-      "definition": [
-        "CHECK (command = ANY (ARRAY['approve_dry_run'::text, 'write_dry_run'::text, 'help'::text, 'unsupported'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_command_hash_check",
-      "definition": ["CHECK (command_hash ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_comment_id_check",
-      "definition": ["CHECK (comment_id > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_id_session_id_tenant_id_key",
-      "definition": ["UNIQUE (id, session_id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_id_tenant_id_key",
-      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_outcome_check",
-      "definition": [
-        "CHECK (outcome = ANY (ARRAY['dry_run_authorized'::text, 'dry_run_ready'::text, 'denied'::text, 'stale'::text, 'help'::text, 'unsupported'::text, 'permission_unavailable'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_permission_check",
-      "definition": [
-        "CHECK (permission = ANY (ARRAY['admin'::text, 'maintain'::text, 'write'::text, 'triage'::text, 'read'::text, 'none'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_permission_source_check",
-      "definition": [
-        "CHECK (permission_source = ANY (ARRAY['github_live'::text, 'unresolved'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_pkey",
-      "definition": ["PRIMARY KEY (id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_reference_id_tenant_id_app_namespace_fkey",
-      "definition": [
-        "FOREIGN KEY (reference_id, tenant_id, app_namespace) REFERENCES webhook_outbox(id, tenant_id, app_namespace)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_requested_hash_check",
-      "definition": ["CHECK (requested_hash ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_requested_version_check",
-      "definition": ["CHECK (requested_version > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_session_id_tenant_id_fkey",
-      "definition": [
-        "FOREIGN KEY (session_id, tenant_id) REFERENCES planner_sessions(id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_tenant_id_fkey",
-      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_attempts.planner_attempts_tenant_id_session_id_comment_id_command_ha_key",
-      "definition": [
-        "UNIQUE (tenant_id, session_id, comment_id, command_hash)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_comment_fences.planner_comment_fences_app_namespace_check",
-      "definition": ["CHECK (app_namespace = 'planner'::text)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_comment_fences.planner_comment_fences_comment_id_check",
-      "definition": ["CHECK (comment_id > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_comment_fences.planner_comment_fences_id_tenant_id_key",
-      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_comment_fences.planner_comment_fences_id_tenant_id_reference_id_key",
-      "definition": ["UNIQUE (id, tenant_id, reference_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_comment_fences.planner_comment_fences_pkey",
-      "definition": ["PRIMARY KEY (id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_comment_fences.planner_comment_fences_reference_id_tenant_id_app_namespac_fkey",
-      "definition": [
-        "FOREIGN KEY (reference_id, tenant_id, app_namespace) REFERENCES webhook_outbox(id, tenant_id, app_namespace)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_comment_fences.planner_comment_fences_session_id_tenant_id_fkey",
-      "definition": [
-        "FOREIGN KEY (session_id, tenant_id) REFERENCES planner_sessions(id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_comment_fences.planner_comment_fences_tenant_id_fkey",
-      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_app_namespace_check",
-      "definition": ["CHECK (app_namespace = 'planner'::text)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_attempt_id_tenant_id_fkey",
-      "definition": [
-        "FOREIGN KEY (attempt_id, tenant_id) REFERENCES planner_attempts(id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_decision_outcome_check",
-      "definition": [
-        "CHECK (decision_outcome = ANY (ARRAY['dry_run_authorized'::text, 'dry_run_ready'::text, 'denied'::text, 'stale'::text, 'help'::text, 'unsupported'::text, 'permission_unavailable'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_fence_id_tenant_id_key",
-      "definition": ["UNIQUE (fence_id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_fence_id_tenant_id_reference_fkey",
-      "definition": [
-        "FOREIGN KEY (fence_id, tenant_id, reference_id) REFERENCES planner_comment_fences(id, tenant_id, reference_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_id_tenant_id_key",
-      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_permission_check",
-      "definition": [
-        "CHECK (permission = ANY (ARRAY['admin'::text, 'maintain'::text, 'write'::text, 'triage'::text, 'read'::text, 'none'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_permission_source_check",
-      "definition": [
-        "CHECK (permission_source = ANY (ARRAY['github_live'::text, 'unresolved'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_pkey",
-      "definition": ["PRIMARY KEY (id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_reference_id_tenant_id_app_n_fkey",
-      "definition": [
-        "FOREIGN KEY (reference_id, tenant_id, app_namespace) REFERENCES webhook_outbox(id, tenant_id, app_namespace)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_delivery_observations.planner_delivery_observations_tenant_id_fkey",
-      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_drafts.planner_drafts_check",
-      "definition": [
-        "CHECK (content_hash ~ '^[0-9a-f]{64}$'::text AND content_hash = encode(sha256(convert_to(document_json, 'UTF8'::name)), 'hex'::text))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_drafts.planner_drafts_document_json_check",
-      "definition": [
-        "CHECK (octet_length(document_json) >= 2 AND octet_length(document_json) <= 65536 AND jsonb_typeof(document_json::jsonb) = 'object'::text)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_drafts.planner_drafts_id_session_id_tenant_id_key",
-      "definition": ["UNIQUE (id, session_id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_drafts.planner_drafts_id_tenant_id_key",
-      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_drafts.planner_drafts_pkey",
-      "definition": ["PRIMARY KEY (id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_drafts.planner_drafts_session_id_tenant_id_fkey",
-      "definition": [
-        "FOREIGN KEY (session_id, tenant_id) REFERENCES planner_sessions(id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_drafts.planner_drafts_tenant_id_fkey",
-      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_drafts.planner_drafts_tenant_id_session_id_version_key",
-      "definition": ["UNIQUE (tenant_id, session_id, version)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_drafts.planner_drafts_verification_state_check",
-      "definition": [
-        "CHECK (verification_state = 'unverified_manual_preview'::text)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_drafts.planner_drafts_version_check",
-      "definition": ["CHECK (version > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorization_attempt_id_session_id_tenant_fkey",
-      "definition": [
-        "FOREIGN KEY (attempt_id, session_id, tenant_id) REFERENCES planner_attempts(id, session_id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorization_draft_id_session_id_tenant_i_fkey",
-      "definition": [
-        "FOREIGN KEY (draft_id, session_id, tenant_id) REFERENCES planner_drafts(id, session_id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorizations_id_tenant_id_key",
-      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorizations_pkey",
-      "definition": ["PRIMARY KEY (id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorizations_session_id_tenant_id_fkey",
-      "definition": [
-        "FOREIGN KEY (session_id, tenant_id) REFERENCES planner_sessions(id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorizations_state_check",
-      "definition": ["CHECK (state = 'dry_run_authorized'::text)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorizations_tenant_id_attempt_id_key",
-      "definition": ["UNIQUE (tenant_id, attempt_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorizations_tenant_id_fkey",
-      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_app_namespace_check",
-      "definition": ["CHECK (app_namespace = 'planner'::text)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_id_tenant_id_key",
-      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_pkey",
-      "definition": ["PRIMARY KEY (id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_reason_check",
-      "definition": [
-        "CHECK (reason = ANY (ARRAY['bot'::text, 'non_command'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_reference_id_tenant_id_app_name_fkey",
-      "definition": [
-        "FOREIGN KEY (reference_id, tenant_id, app_namespace) REFERENCES webhook_outbox(id, tenant_id, app_namespace)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_tenant_id_fkey",
-      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_tenant_id_reference_id_key",
-      "definition": ["UNIQUE (tenant_id, reference_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_attempt_id_session_id_tenant_id_fkey",
-      "definition": [
-        "FOREIGN KEY (attempt_id, session_id, tenant_id) REFERENCES planner_attempts(id, session_id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_body_check",
-      "definition": [
-        "CHECK (octet_length(body) >= 1 AND octet_length(body) <= 8192)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_check",
-      "definition": [
-        "CHECK (body_hash ~ '^[0-9a-f]{64}$'::text AND body_hash = encode(sha256(convert_to(body, 'UTF8'::name)), 'hex'::text))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_check1",
-      "definition": [
-        "CHECK ((lease_owner IS NULL) = (lease_until IS NULL))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_check2",
-      "definition": [
-        "CHECK (state <> 'pending'::text OR lease_owner IS NULL)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_check3",
-      "definition": [
-        "CHECK ((state <> ALL (ARRAY['prepared'::text, 'sending'::text])) OR lease_owner IS NOT NULL)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_check4",
-      "definition": [
-        "CHECK ((state = 'verified'::text) = (remote_comment_id IS NOT NULL AND verified_at IS NOT NULL))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_check5",
-      "definition": [
-        "CHECK (state <> 'verified'::text OR lease_owner IS NULL)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_id_tenant_id_key",
-      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_lease_epoch_check",
-      "definition": ["CHECK (lease_epoch >= 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_pkey",
-      "definition": ["PRIMARY KEY (id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_remote_comment_id_check",
-      "definition": ["CHECK (remote_comment_id > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_session_id_tenant_id_fkey",
-      "definition": [
-        "FOREIGN KEY (session_id, tenant_id) REFERENCES planner_sessions(id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_state_check",
-      "definition": [
-        "CHECK (state = ANY (ARRAY['pending'::text, 'prepared'::text, 'sending'::text, 'uncertain'::text, 'verified'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_tenant_id_attempt_id_key",
-      "definition": ["UNIQUE (tenant_id, attempt_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_receipts.planner_receipts_tenant_id_fkey",
-      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_send_resolutions.planner_send_resolutions_lease_epoch_check",
-      "definition": ["CHECK (lease_epoch > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_send_resolutions.planner_send_resolutions_pkey",
-      "definition": ["PRIMARY KEY (tenant_id, receipt_id, lease_epoch)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_send_resolutions.planner_send_resolutions_reason_check",
-      "definition": [
-        "CHECK (reason = ANY (ARRAY['not_dispatched'::text, 'rate_limited'::text]))",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_send_resolutions.planner_send_resolutions_receipt_id_tenant_id_fkey",
-      "definition": [
-        "FOREIGN KEY (receipt_id, tenant_id) REFERENCES planner_receipts(id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_send_resolutions.planner_send_resolutions_tenant_id_fkey",
-      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_current_draft_fk",
-      "definition": [
-        "FOREIGN KEY (tenant_id, id, current_version) REFERENCES planner_drafts(tenant_id, session_id, version) DEFERRABLE INITIALLY DEFERRED",
-        true,
-        true,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_app_namespace_check",
-      "definition": ["CHECK (app_namespace = 'planner'::text)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_current_version_check",
-      "definition": ["CHECK (current_version > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_github_app_id_check",
-      "definition": ["CHECK (github_app_id > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_github_installation_id_check",
-      "definition": ["CHECK (github_installation_id > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_github_repository_id_check",
-      "definition": ["CHECK (github_repository_id > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_id_tenant_id_key",
-      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_installation_id_tenant_id_app_namespace_g_fkey",
-      "definition": [
-        "FOREIGN KEY (installation_id, tenant_id, app_namespace, github_app_id) REFERENCES installations(id, tenant_id, app_namespace, github_app_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_issue_number_check",
-      "definition": ["CHECK (issue_number > 0)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_pkey",
-      "definition": ["PRIMARY KEY (id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_repository_full_name_check",
-      "definition": [
-        "CHECK (repository_full_name ~ '^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$'::text)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_repository_id_tenant_id_fkey",
-      "definition": [
-        "FOREIGN KEY (repository_id, tenant_id) REFERENCES repositories(id, tenant_id)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_tenant_id_fkey",
-      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
-      "name": "planner_sessions.planner_sessions_tenant_id_repository_id_issue_number_key",
-      "definition": ["UNIQUE (tenant_id, repository_id, issue_number)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -22473,29 +19787,9 @@
     },
     {
       "kind": "function",
-      "name": "preserve_planner_receipt()",
+      "name": "preserve_evidence_artifact()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_planner_receipt()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE resolution_exists boolean;\nBEGIN\n  IF TG_OP='INSERT' THEN\n    IF NEW.state <> 'pending' OR NEW.lease_owner IS NOT NULL OR NEW.lease_until IS NOT NULL\n      OR NEW.lease_epoch <> 0 OR NEW.retry_not_before IS NOT NULL OR NEW.remote_comment_id IS NOT NULL OR NEW.verified_at IS NOT NULL\n    THEN RAISE EXCEPTION 'planner receipt must begin pending'; END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'planner receipts cannot be deleted'; END IF;\n  IF ROW(NEW.id,NEW.tenant_id,NEW.session_id,NEW.attempt_id,NEW.body,NEW.body_hash,NEW.created_at)\n    IS DISTINCT FROM ROW(OLD.id,OLD.tenant_id,OLD.session_id,OLD.attempt_id,OLD.body,OLD.body_hash,OLD.created_at)\n    OR OLD.state='verified'\n  THEN RAISE EXCEPTION 'planner receipt identity is immutable'; END IF;\n  -- Acquisition must advance the epoch exactly once and cannot steal a live lease.\n  IF NEW.lease_epoch = OLD.lease_epoch + 1 THEN\n    IF (OLD.lease_until IS NOT NULL AND OLD.lease_until > clock_timestamp())\n      OR (OLD.retry_not_before IS NOT NULL AND OLD.retry_not_before > clock_timestamp())\n      OR NEW.lease_owner IS NULL OR NEW.lease_until <= clock_timestamp()\n      OR NEW.lease_until > clock_timestamp() + interval '60 seconds'\n      OR NEW.state <> (CASE WHEN OLD.state='pending' THEN 'prepared' ELSE OLD.state END)\n      OR NEW.retry_not_before IS DISTINCT FROM OLD.retry_not_before\n      OR NEW.remote_comment_id IS DISTINCT FROM OLD.remote_comment_id\n      OR NEW.verified_at IS DISTINCT FROM OLD.verified_at\n    THEN RAISE EXCEPTION 'invalid planner lease claim'; END IF;\n  ELSIF NEW.lease_epoch = OLD.lease_epoch THEN\n    IF OLD.lease_owner IS NULL OR OLD.lease_until <= clock_timestamp()\n      OR (NEW.lease_owner IS NOT NULL AND NEW.lease_owner IS DISTINCT FROM OLD.lease_owner)\n      OR (NEW.lease_owner IS NOT NULL AND NEW.lease_until IS DISTINCT FROM OLD.lease_until)\n    THEN RAISE EXCEPTION 'invalid planner lease owner'; END IF;\n    IF NOT (\n      (OLD.state='prepared' AND NEW.state='pending' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)\n      OR (OLD.state='prepared' AND NEW.state='sending' AND NEW.lease_owner = OLD.lease_owner AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)\n      OR (OLD.state IN ('sending','uncertain') AND NEW.state='uncertain' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)\n      OR (OLD.state IN ('sending','uncertain') AND NEW.state='verified' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT DISTINCT FROM OLD.retry_not_before)\n      OR (OLD.state='sending' AND NEW.state='pending' AND NEW.lease_owner IS NULL AND NEW.retry_not_before IS NOT NULL)\n    ) THEN RAISE EXCEPTION 'invalid planner receipt transition'; END IF;\n    IF OLD.state='sending' AND NEW.state='pending' THEN\n      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_send_resolutions WHERE tenant_id=$1 AND receipt_id=$2 AND lease_epoch=$3 AND lease_owner=$4 AND retry_not_before=$5)',TG_TABLE_SCHEMA)\n      INTO STRICT resolution_exists USING OLD.tenant_id,OLD.id,OLD.lease_epoch,OLD.lease_owner,NEW.retry_not_before;\n      IF NOT resolution_exists THEN RAISE EXCEPTION 'planner send resolution required'; END IF;\n    END IF;\n  ELSE RAISE EXCEPTION 'invalid planner lease epoch'; END IF;\n  RETURN NEW;\nEND $function$\n",
-        "ctr",
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "function",
-      "name": "preserve_planner_record()",
-      "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_planner_record()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'planner records cannot be deleted'; END IF;\n  RAISE EXCEPTION 'planner records are immutable';\nEND $function$\n",
-        "ctr",
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "function",
-      "name": "preserve_planner_session()",
-      "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_planner_session()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'planner sessions cannot be deleted'; END IF;\n  IF ROW(NEW.id,NEW.tenant_id,NEW.repository_id,NEW.installation_id,NEW.app_namespace,NEW.github_app_id,NEW.github_installation_id,NEW.github_repository_id,NEW.repository_full_name,NEW.issue_number,NEW.created_at)\n    IS DISTINCT FROM ROW(OLD.id,OLD.tenant_id,OLD.repository_id,OLD.installation_id,OLD.app_namespace,OLD.github_app_id,OLD.github_installation_id,OLD.github_repository_id,OLD.repository_full_name,OLD.issue_number,OLD.created_at)\n    OR NEW.current_version IS NULL\n    OR (OLD.current_version IS NOT NULL AND NEW.current_version <> OLD.current_version+1)\n  THEN RAISE EXCEPTION 'planner session identity and monotone draft version are immutable'; END IF;\n  RETURN NEW;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_evidence_artifact()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.status <> 'pending' OR NEW.cipher_digest IS NOT NULL THEN\n      RAISE EXCEPTION 'evidence artifact must begin pending' USING ERRCODE = '23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'evidence artifact metadata is retained' USING ERRCODE = '23514';\n  END IF;\n  IF ROW(NEW.id, NEW.tenant_id, NEW.review_run_id, NEW.head_sha,\n      NEW.plaintext_digest, NEW.plaintext_bytes, NEW.expires_at, NEW.created_at)\n    IS DISTINCT FROM ROW(OLD.id, OLD.tenant_id, OLD.review_run_id, OLD.head_sha,\n      OLD.plaintext_digest, OLD.plaintext_bytes, OLD.expires_at, OLD.created_at)\n    OR OLD.status <> 'pending' OR NEW.status <> 'ready'\n    OR OLD.cipher_digest IS NOT NULL OR NEW.cipher_digest IS NULL THEN\n    RAISE EXCEPTION 'evidence artifact identity is immutable' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -22546,6 +19840,16 @@
       "name": "prevent_consensus_decision_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_consensus_decision_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'consensus_decisions are append-only';\n  RETURN NULL;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_evidence_artifact_truncate()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_evidence_artifact_truncate()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'evidence artifact metadata is retained' USING ERRCODE = '23514';\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -22866,16 +20170,6 @@
       "name": "validate_consensus_vote_counts()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_consensus_vote_counts()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  actual_for integer;\n  actual_against integer;\n  actual_abstain integer;\nBEGIN\n  EXECUTE format(\n    'SELECT\n       count(*) FILTER (WHERE vote = ''agree''),\n       count(*) FILTER (WHERE vote = ''disagree''),\n       count(*) FILTER (WHERE vote = ''abstain'')\n     FROM %I.finding_votes\n     WHERE tenant_id = $1 AND finding_id = $2',\n    TG_TABLE_SCHEMA\n  ) INTO actual_for, actual_against, actual_abstain\n    USING NEW.tenant_id, NEW.finding_id;\n\n  IF NEW.votes_for <> actual_for\n     OR NEW.votes_against <> actual_against\n     OR NEW.votes_abstain <> actual_abstain THEN\n    RAISE EXCEPTION 'consensus vote counts do not match stored votes';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
-        "ctr",
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "function",
-      "name": "validate_planner_send_resolution()",
-      "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_planner_send_resolution()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE valid boolean;\nBEGIN\n  EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_receipts WHERE tenant_id=$1 AND id=$2 AND state=''sending'' AND lease_epoch=$3 AND lease_owner=$4 AND lease_until>clock_timestamp() FOR SHARE)',TG_TABLE_SCHEMA)\n    INTO STRICT valid USING NEW.tenant_id,NEW.receipt_id,NEW.lease_epoch,NEW.lease_owner;\n  IF NOT valid OR NEW.retry_not_before < clock_timestamp() - interval '1 second'\n    OR NEW.retry_not_before > clock_timestamp() + interval '7 days'\n    OR (NEW.reason='rate_limited' AND NEW.retry_not_before < clock_timestamp() + interval '59 seconds')\n  THEN RAISE EXCEPTION 'invalid planner send resolution'; END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -23541,6 +20835,51 @@
       "name": "entitlements_tenant_key_idx",
       "definition": [
         "CREATE INDEX entitlements_tenant_key_idx ON <fixture_schema>.entitlements USING btree (tenant_id, key, effective_from)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_artifacts_expiry_idx",
+      "definition": [
+        "CREATE INDEX evidence_artifacts_expiry_idx ON <fixture_schema>.evidence_artifacts USING btree (expires_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_artifacts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX evidence_artifacts_pkey ON <fixture_schema>.evidence_artifacts USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_artifacts_run_idx",
+      "definition": [
+        "CREATE INDEX evidence_artifacts_run_idx ON <fixture_schema>.evidence_artifacts USING btree (tenant_id, review_run_id)",
         true,
         true,
         true,
@@ -24861,411 +22200,6 @@
       "name": "payment_provider_events_tenant_status_idx",
       "definition": [
         "CREATE INDEX payment_provider_events_tenant_status_idx ON <fixture_schema>.payment_provider_events USING btree (tenant_id, status, received_at)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_attempts_id_session_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_attempts_id_session_id_tenant_id_key ON <fixture_schema>.planner_attempts USING btree (id, session_id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_attempts_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_attempts_id_tenant_id_key ON <fixture_schema>.planner_attempts USING btree (id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_attempts_pkey",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_attempts_pkey ON <fixture_schema>.planner_attempts USING btree (id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_attempts_tenant_id_session_id_comment_id_command_ha_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_attempts_tenant_id_session_id_comment_id_command_ha_key ON <fixture_schema>.planner_attempts USING btree (tenant_id, session_id, comment_id, command_hash)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_comment_fences_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_comment_fences_id_tenant_id_key ON <fixture_schema>.planner_comment_fences USING btree (id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_comment_fences_id_tenant_id_reference_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_comment_fences_id_tenant_id_reference_id_key ON <fixture_schema>.planner_comment_fences USING btree (id, tenant_id, reference_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_comment_fences_pkey",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_comment_fences_pkey ON <fixture_schema>.planner_comment_fences USING btree (id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_delivery_observations_fence_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_delivery_observations_fence_id_tenant_id_key ON <fixture_schema>.planner_delivery_observations USING btree (fence_id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_delivery_observations_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_delivery_observations_id_tenant_id_key ON <fixture_schema>.planner_delivery_observations USING btree (id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_delivery_observations_pkey",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_delivery_observations_pkey ON <fixture_schema>.planner_delivery_observations USING btree (id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_drafts_id_session_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_drafts_id_session_id_tenant_id_key ON <fixture_schema>.planner_drafts USING btree (id, session_id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_drafts_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_drafts_id_tenant_id_key ON <fixture_schema>.planner_drafts USING btree (id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_drafts_pkey",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_drafts_pkey ON <fixture_schema>.planner_drafts USING btree (id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_drafts_tenant_id_session_id_version_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_drafts_tenant_id_session_id_version_key ON <fixture_schema>.planner_drafts USING btree (tenant_id, session_id, version)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_dry_run_authorizations_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_dry_run_authorizations_id_tenant_id_key ON <fixture_schema>.planner_dry_run_authorizations USING btree (id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_dry_run_authorizations_pkey",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_dry_run_authorizations_pkey ON <fixture_schema>.planner_dry_run_authorizations USING btree (id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_dry_run_authorizations_tenant_id_attempt_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_dry_run_authorizations_tenant_id_attempt_id_key ON <fixture_schema>.planner_dry_run_authorizations USING btree (tenant_id, attempt_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_ignored_deliveries_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_ignored_deliveries_id_tenant_id_key ON <fixture_schema>.planner_ignored_deliveries USING btree (id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_ignored_deliveries_pkey",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_ignored_deliveries_pkey ON <fixture_schema>.planner_ignored_deliveries USING btree (id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_ignored_deliveries_tenant_id_reference_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_ignored_deliveries_tenant_id_reference_id_key ON <fixture_schema>.planner_ignored_deliveries USING btree (tenant_id, reference_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_receipts_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_receipts_id_tenant_id_key ON <fixture_schema>.planner_receipts USING btree (id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_receipts_pkey",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_receipts_pkey ON <fixture_schema>.planner_receipts USING btree (id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_receipts_tenant_id_attempt_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_receipts_tenant_id_attempt_id_key ON <fixture_schema>.planner_receipts USING btree (tenant_id, attempt_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_send_resolutions_pkey",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_send_resolutions_pkey ON <fixture_schema>.planner_send_resolutions USING btree (tenant_id, receipt_id, lease_epoch)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_sessions_id_tenant_id_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_sessions_id_tenant_id_key ON <fixture_schema>.planner_sessions USING btree (id, tenant_id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_sessions_pkey",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_sessions_pkey ON <fixture_schema>.planner_sessions USING btree (id)",
-        true,
-        true,
-        true,
-        false,
-        false,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "index",
-      "name": "planner_sessions_tenant_id_repository_id_issue_number_key",
-      "definition": [
-        "CREATE UNIQUE INDEX planner_sessions_tenant_id_repository_id_issue_number_key ON <fixture_schema>.planner_sessions USING btree (tenant_id, repository_id, issue_number)",
         true,
         true,
         true,
@@ -29021,6 +25955,121 @@
       "definition": [
         "effective_from",
         "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_expiry_idx.1",
+      "definition": [
+        "expires_at",
+        "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_pkey.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_run_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_run_idx.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
         false,
         "",
         "",
@@ -33414,1248 +30463,6 @@
       "definition": [
         "received_at",
         "timestamp with time zone",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_attempts_id_session_id_tenant_id_key.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_attempts_id_session_id_tenant_id_key.2",
-      "definition": [
-        "session_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_attempts_id_session_id_tenant_id_key.3",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_attempts_id_tenant_id_key.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_attempts_id_tenant_id_key.2",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_attempts_pkey.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_attempts_tenant_id_session_id_comment_id_command_ha_key.1",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_attempts_tenant_id_session_id_comment_id_command_ha_key.2",
-      "definition": [
-        "session_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_attempts_tenant_id_session_id_comment_id_command_ha_key.3",
-      "definition": [
-        "comment_id",
-        "bigint",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_attempts_tenant_id_session_id_comment_id_command_ha_key.4",
-      "definition": [
-        "command_hash",
-        "text",
-        false,
-        "",
-        "",
-        "\"default\"",
-        null,
-        0,
-        -1,
-        "x",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_comment_fences_id_tenant_id_key.1",
-      "definition": [
-        "id",
-        "bigint",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_comment_fences_id_tenant_id_key.2",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_comment_fences_id_tenant_id_reference_id_key.1",
-      "definition": [
-        "id",
-        "bigint",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_comment_fences_id_tenant_id_reference_id_key.2",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_comment_fences_id_tenant_id_reference_id_key.3",
-      "definition": [
-        "reference_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_comment_fences_pkey.1",
-      "definition": [
-        "id",
-        "bigint",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_delivery_observations_fence_id_tenant_id_key.1",
-      "definition": [
-        "fence_id",
-        "bigint",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_delivery_observations_fence_id_tenant_id_key.2",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_delivery_observations_id_tenant_id_key.1",
-      "definition": [
-        "id",
-        "bigint",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_delivery_observations_id_tenant_id_key.2",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_delivery_observations_pkey.1",
-      "definition": [
-        "id",
-        "bigint",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_drafts_id_session_id_tenant_id_key.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_drafts_id_session_id_tenant_id_key.2",
-      "definition": [
-        "session_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_drafts_id_session_id_tenant_id_key.3",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_drafts_id_tenant_id_key.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_drafts_id_tenant_id_key.2",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_drafts_pkey.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_drafts_tenant_id_session_id_version_key.1",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_drafts_tenant_id_session_id_version_key.2",
-      "definition": [
-        "session_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_drafts_tenant_id_session_id_version_key.3",
-      "definition": [
-        "version",
-        "integer",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_dry_run_authorizations_id_tenant_id_key.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_dry_run_authorizations_id_tenant_id_key.2",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_dry_run_authorizations_pkey.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_dry_run_authorizations_tenant_id_attempt_id_key.1",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_dry_run_authorizations_tenant_id_attempt_id_key.2",
-      "definition": [
-        "attempt_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_ignored_deliveries_id_tenant_id_key.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_ignored_deliveries_id_tenant_id_key.2",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_ignored_deliveries_pkey.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_ignored_deliveries_tenant_id_reference_id_key.1",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_ignored_deliveries_tenant_id_reference_id_key.2",
-      "definition": [
-        "reference_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_receipts_id_tenant_id_key.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_receipts_id_tenant_id_key.2",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_receipts_pkey.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_receipts_tenant_id_attempt_id_key.1",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_receipts_tenant_id_attempt_id_key.2",
-      "definition": [
-        "attempt_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_send_resolutions_pkey.1",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_send_resolutions_pkey.2",
-      "definition": [
-        "receipt_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_send_resolutions_pkey.3",
-      "definition": [
-        "lease_epoch",
-        "bigint",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_sessions_id_tenant_id_key.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_sessions_id_tenant_id_key.2",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_sessions_pkey.1",
-      "definition": [
-        "id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_sessions_tenant_id_repository_id_issue_number_key.1",
-      "definition": [
-        "tenant_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_sessions_tenant_id_repository_id_issue_number_key.2",
-      "definition": [
-        "repository_id",
-        "uuid",
-        false,
-        "",
-        "",
-        null,
-        null,
-        0,
-        -1,
-        "p",
-        "",
-        null,
-        true,
-        false,
-        null,
-        false,
-        null
-      ]
-    },
-    {
-      "kind": "index_column",
-      "name": "planner_sessions_tenant_id_repository_id_issue_number_key.3",
-      "definition": [
-        "issue_number",
-        "integer",
         false,
         "",
         "",
@@ -40880,6 +36687,26 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "evidence_artifacts.evidence_artifacts_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "evidence_artifacts.evidence_artifacts_review_run_id_head_sha_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "evidence_artifacts.evidence_artifacts_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "evidence_artifacts.evidence_artifacts_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "feedback_signals.feedback_signals_finding_id_review_run_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -41330,16 +37157,6 @@
     },
     {
       "kind": "internal_trigger",
-      "name": "installations.planner_sessions_installation_id_tenant_id_app_namespace_g_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "installations.planner_sessions_installation_id_tenant_id_app_namespace_g_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
       "name": "installations.repositories_installation_id_organization_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -41620,396 +37437,6 @@
     },
     {
       "kind": "internal_trigger",
-      "name": "planner_attempts.planner_attempts_reference_id_tenant_id_app_namespace_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_attempts_reference_id_tenant_id_app_namespace_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_attempts_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_attempts_session_id_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_attempts_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_attempts_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_delivery_observations_attempt_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_delivery_observations_attempt_id_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_dry_run_authorization_attempt_id_session_id_tenant_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_dry_run_authorization_attempt_id_session_id_tenant_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_receipts_attempt_id_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_attempts.planner_receipts_attempt_id_session_id_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_comment_fences.planner_comment_fences_reference_id_tenant_id_app_namespac_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_comment_fences.planner_comment_fences_reference_id_tenant_id_app_namespac_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_comment_fences.planner_comment_fences_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_comment_fences.planner_comment_fences_session_id_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_comment_fences.planner_comment_fences_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_comment_fences.planner_comment_fences_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_comment_fences.planner_delivery_observations_fence_id_tenant_id_reference_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_comment_fences.planner_delivery_observations_fence_id_tenant_id_reference_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_delivery_observations.planner_delivery_observations_attempt_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_delivery_observations.planner_delivery_observations_attempt_id_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_delivery_observations.planner_delivery_observations_fence_id_tenant_id_reference_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_delivery_observations.planner_delivery_observations_fence_id_tenant_id_reference_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_delivery_observations.planner_delivery_observations_reference_id_tenant_id_app_n_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_delivery_observations.planner_delivery_observations_reference_id_tenant_id_app_n_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_delivery_observations.planner_delivery_observations_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_delivery_observations.planner_delivery_observations_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_drafts.planner_current_draft_fk.17",
-      "definition": ["O", true, true, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_drafts.planner_current_draft_fk.9",
-      "definition": ["O", true, true, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_drafts.planner_drafts_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_drafts.planner_drafts_session_id_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_drafts.planner_drafts_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_drafts.planner_drafts_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_drafts.planner_dry_run_authorization_draft_id_session_id_tenant_i_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_drafts.planner_dry_run_authorization_draft_id_session_id_tenant_i_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorization_attempt_id_session_id_tenant_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorization_attempt_id_session_id_tenant_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorization_draft_id_session_id_tenant_i_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorization_draft_id_session_id_tenant_i_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorizations_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorizations_session_id_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorizations_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_dry_run_authorizations.planner_dry_run_authorizations_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_reference_id_tenant_id_app_name_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_reference_id_tenant_id_app_name_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_ignored_deliveries.planner_ignored_deliveries_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_receipts.planner_receipts_attempt_id_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_receipts.planner_receipts_attempt_id_session_id_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_receipts.planner_receipts_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_receipts.planner_receipts_session_id_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_receipts.planner_receipts_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_receipts.planner_receipts_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_receipts.planner_send_resolutions_receipt_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_receipts.planner_send_resolutions_receipt_id_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_send_resolutions.planner_send_resolutions_receipt_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_send_resolutions.planner_send_resolutions_receipt_id_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_send_resolutions.planner_send_resolutions_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_send_resolutions.planner_send_resolutions_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_attempts_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_attempts_session_id_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_comment_fences_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_comment_fences_session_id_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_current_draft_fk.17",
-      "definition": ["O", true, true, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_current_draft_fk.5",
-      "definition": ["O", true, true, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_drafts_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_drafts_session_id_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_dry_run_authorizations_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_dry_run_authorizations_session_id_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_receipts_session_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_receipts_session_id_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_sessions_installation_id_tenant_id_app_namespace_g_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_sessions_installation_id_tenant_id_app_namespace_g_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_sessions_repository_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_sessions_repository_id_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_sessions_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "planner_sessions.planner_sessions_tenant_id_fkey.5",
-      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
       "name": "plans.subscriptions_plan_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -42137,16 +37564,6 @@
       "kind": "internal_trigger",
       "name": "repositories.overrides_repository_id_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "repositories.planner_sessions_repository_id_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "repositories.planner_sessions_repository_id_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -42436,6 +37853,16 @@
     {
       "kind": "internal_trigger",
       "name": "review_runs.consensus_decisions_review_run_id_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.evidence_artifacts_review_run_id_head_sha_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.evidence_artifacts_review_run_id_head_sha_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -42820,6 +38247,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "tenants.evidence_artifacts_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.evidence_artifacts_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "tenants.feedback_signals_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -42987,96 +38424,6 @@
       "kind": "internal_trigger",
       "name": "tenants.payment_provider_events_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_attempts_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_attempts_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_comment_fences_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_comment_fences_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_delivery_observations_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_delivery_observations_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_drafts_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_drafts_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_dry_run_authorizations_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_dry_run_authorizations_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_ignored_deliveries_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_ignored_deliveries_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_receipts_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_receipts_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_send_resolutions_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_send_resolutions_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_sessions_tenant_id_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "tenants.planner_sessions_tenant_id_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -43530,46 +38877,6 @@
     },
     {
       "kind": "internal_trigger",
-      "name": "webhook_outbox.planner_attempts_reference_id_tenant_id_app_namespace_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "webhook_outbox.planner_attempts_reference_id_tenant_id_app_namespace_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "webhook_outbox.planner_comment_fences_reference_id_tenant_id_app_namespac_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "webhook_outbox.planner_comment_fences_reference_id_tenant_id_app_namespac_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "webhook_outbox.planner_delivery_observations_reference_id_tenant_id_app_n_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "webhook_outbox.planner_delivery_observations_reference_id_tenant_id_app_n_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "webhook_outbox.planner_ignored_deliveries_reference_id_tenant_id_app_name_fkey.17",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
-      "name": "webhook_outbox.planner_ignored_deliveries_reference_id_tenant_id_app_name_fkey.9",
-      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
-    },
-    {
-      "kind": "internal_trigger",
       "name": "webhook_outbox.webhook_consumer_routes_reference_id_routing_tenant_app_na_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -43901,6 +39208,30 @@
     {
       "kind": "policy",
       "name": "entitlements.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "evidence_artifacts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "evidence_artifacts.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -44333,222 +39664,6 @@
     {
       "kind": "policy",
       "name": "payment_provider_events.ctr_tenant_guard",
-      "definition": [
-        "*",
-        false,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_attempts.ctr_tenant_access",
-      "definition": [
-        "*",
-        true,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_attempts.ctr_tenant_guard",
-      "definition": [
-        "*",
-        false,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_comment_fences.ctr_tenant_access",
-      "definition": [
-        "*",
-        true,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_comment_fences.ctr_tenant_guard",
-      "definition": [
-        "*",
-        false,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_delivery_observations.ctr_tenant_access",
-      "definition": [
-        "*",
-        true,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_delivery_observations.ctr_tenant_guard",
-      "definition": [
-        "*",
-        false,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_drafts.ctr_tenant_access",
-      "definition": [
-        "*",
-        true,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_drafts.ctr_tenant_guard",
-      "definition": [
-        "*",
-        false,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_dry_run_authorizations.ctr_tenant_access",
-      "definition": [
-        "*",
-        true,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_dry_run_authorizations.ctr_tenant_guard",
-      "definition": [
-        "*",
-        false,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_ignored_deliveries.ctr_tenant_access",
-      "definition": [
-        "*",
-        true,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_ignored_deliveries.ctr_tenant_guard",
-      "definition": [
-        "*",
-        false,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_receipts.ctr_tenant_access",
-      "definition": [
-        "*",
-        true,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_receipts.ctr_tenant_guard",
-      "definition": [
-        "*",
-        false,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_send_resolutions.ctr_tenant_access",
-      "definition": [
-        "*",
-        true,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_send_resolutions.ctr_tenant_guard",
-      "definition": [
-        "*",
-        false,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_sessions.ctr_tenant_access",
-      "definition": [
-        "*",
-        true,
-        ["PUBLIC"],
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        "(tenant_id = <fixture_schema>.tenant_context_id())",
-        null
-      ]
-    },
-    {
-      "kind": "policy",
-      "name": "planner_sessions.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -45364,6 +40479,26 @@
     },
     {
       "kind": "relation",
+      "name": "evidence_artifacts",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "feedback_signals",
       "definition": [
         "r",
@@ -45725,226 +40860,6 @@
     {
       "kind": "relation",
       "name": "payment_provider_events",
-      "definition": [
-        "r",
-        null,
-        "ctr",
-        null,
-        null,
-        true,
-        true,
-        "p",
-        "d",
-        null,
-        "heap",
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_attempts",
-      "definition": [
-        "r",
-        null,
-        "ctr",
-        null,
-        null,
-        true,
-        true,
-        "p",
-        "d",
-        null,
-        "heap",
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_comment_fences",
-      "definition": [
-        "r",
-        null,
-        "ctr",
-        null,
-        null,
-        true,
-        true,
-        "p",
-        "d",
-        null,
-        "heap",
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_comment_fences_id_seq",
-      "definition": [
-        "S",
-        null,
-        "ctr",
-        null,
-        null,
-        false,
-        false,
-        "p",
-        "n",
-        null,
-        null,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_delivery_observations",
-      "definition": [
-        "r",
-        null,
-        "ctr",
-        null,
-        null,
-        true,
-        true,
-        "p",
-        "d",
-        null,
-        "heap",
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_delivery_observations_id_seq",
-      "definition": [
-        "S",
-        null,
-        "ctr",
-        null,
-        null,
-        false,
-        false,
-        "p",
-        "n",
-        null,
-        null,
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_drafts",
-      "definition": [
-        "r",
-        null,
-        "ctr",
-        null,
-        null,
-        true,
-        true,
-        "p",
-        "d",
-        null,
-        "heap",
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_dry_run_authorizations",
-      "definition": [
-        "r",
-        null,
-        "ctr",
-        null,
-        null,
-        true,
-        true,
-        "p",
-        "d",
-        null,
-        "heap",
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_ignored_deliveries",
-      "definition": [
-        "r",
-        null,
-        "ctr",
-        null,
-        null,
-        true,
-        true,
-        "p",
-        "d",
-        null,
-        "heap",
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_receipts",
-      "definition": [
-        "r",
-        null,
-        "ctr",
-        null,
-        null,
-        true,
-        true,
-        "p",
-        "d",
-        null,
-        "heap",
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_send_resolutions",
-      "definition": [
-        "r",
-        null,
-        "ctr",
-        null,
-        null,
-        true,
-        true,
-        "p",
-        "d",
-        null,
-        "heap",
-        null,
-        null,
-        null
-      ]
-    },
-    {
-      "kind": "relation",
-      "name": "planner_sessions",
       "definition": [
         "r",
         null,
@@ -46588,34 +41503,6 @@
       "definition": ["ctr", null, null]
     },
     {
-      "kind": "sequence",
-      "name": "planner_comment_fences_id_seq",
-      "definition": [
-        "bigint",
-        1,
-        1,
-        9223372036854776000,
-        1,
-        1,
-        false,
-        "<fixture_schema>.planner_comment_fences.id"
-      ]
-    },
-    {
-      "kind": "sequence",
-      "name": "planner_delivery_observations_id_seq",
-      "definition": [
-        "bigint",
-        1,
-        1,
-        9223372036854776000,
-        1,
-        1,
-        false,
-        "<fixture_schema>.planner_delivery_observations.id"
-      ]
-    },
-    {
       "kind": "trigger",
       "name": "agent_manifests.agent_manifests_immutable_when_referenced",
       "definition": [
@@ -46746,6 +41633,24 @@
       "name": "delivery_reconciliations.delivery_reconciliations_key_immutable",
       "definition": [
         "CREATE TRIGGER delivery_reconciliations_key_immutable BEFORE UPDATE ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION prevent_idempotency_key_change()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "evidence_artifacts.evidence_artifacts_immutable",
+      "definition": [
+        "CREATE TRIGGER evidence_artifacts_immutable BEFORE INSERT OR DELETE OR UPDATE ON evidence_artifacts FOR EACH ROW EXECUTE FUNCTION preserve_evidence_artifact()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "evidence_artifacts.evidence_artifacts_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER evidence_artifacts_prevent_truncate BEFORE TRUNCATE ON evidence_artifacts FOR EACH STATEMENT EXECUTE FUNCTION prevent_evidence_artifact_truncate()",
         "O",
         null
       ]
@@ -46962,177 +41867,6 @@
       "name": "overrides.overrides_prevent_truncate",
       "definition": [
         "CREATE TRIGGER overrides_prevent_truncate BEFORE TRUNCATE ON overrides FOR EACH STATEMENT EXECUTE FUNCTION prevent_override_mutation()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_attempts.preserve_record",
-      "definition": [
-        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_attempts FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_attempts.prevent_truncate",
-      "definition": [
-        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_attempts FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_comment_fences.preserve_record",
-      "definition": [
-        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_comment_fences FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_comment_fences.prevent_truncate",
-      "definition": [
-        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_comment_fences FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_delivery_observations.preserve_record",
-      "definition": [
-        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_delivery_observations FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_delivery_observations.prevent_truncate",
-      "definition": [
-        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_delivery_observations FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_drafts.preserve_record",
-      "definition": [
-        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_drafts FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_drafts.prevent_truncate",
-      "definition": [
-        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_drafts FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_dry_run_authorizations.preserve_record",
-      "definition": [
-        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_dry_run_authorizations FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_dry_run_authorizations.prevent_truncate",
-      "definition": [
-        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_dry_run_authorizations FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_ignored_deliveries.preserve_record",
-      "definition": [
-        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_ignored_deliveries FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_ignored_deliveries.prevent_truncate",
-      "definition": [
-        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_ignored_deliveries FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_receipts.planner_receipts_identity",
-      "definition": [
-        "CREATE TRIGGER planner_receipts_identity BEFORE INSERT OR DELETE OR UPDATE ON planner_receipts FOR EACH ROW EXECUTE FUNCTION preserve_planner_receipt()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_receipts.prevent_truncate",
-      "definition": [
-        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_receipts FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_send_resolutions.preserve_record",
-      "definition": [
-        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_send_resolutions FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_send_resolutions.prevent_truncate",
-      "definition": [
-        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_send_resolutions FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_send_resolutions.validate_send_resolution",
-      "definition": [
-        "CREATE TRIGGER validate_send_resolution BEFORE INSERT ON planner_send_resolutions FOR EACH ROW EXECUTE FUNCTION validate_planner_send_resolution()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_sessions.planner_sessions_identity",
-      "definition": [
-        "CREATE TRIGGER planner_sessions_identity BEFORE DELETE OR UPDATE ON planner_sessions FOR EACH ROW EXECUTE FUNCTION preserve_planner_session()",
-        "O",
-        null
-      ]
-    },
-    {
-      "kind": "trigger",
-      "name": "planner_sessions.prevent_truncate",
-      "definition": [
-        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_sessions FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
         "O",
         null
       ]

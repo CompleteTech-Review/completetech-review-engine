@@ -666,6 +666,10 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0023_durable_webhook_ingress.down.sql', import.meta.url),
       'utf8',
     );
+    const evidenceInverse = readFileSync(
+      new URL('../migrations/0039_evidence_artifacts.down.sql', import.meta.url),
+      'utf8',
+    );
     const plannerInverse = readFileSync(
       new URL('../migrations/0037_planner_comment_runtime.down.sql', import.meta.url),
       'utf8',
@@ -817,6 +821,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         await client.query(`SET LOCAL search_path TO "${target}", public`);
         // Reverse the full later chain in order. Each inverse retains its guard.
         // A rejected 0023 downgrade rolls every preceding inverse back atomically.
+        await client.query(evidenceInverse);
         await client.query(plannerInverse);
         await client.query(identityInverse);
         await client.query(handoffInverse);
@@ -1113,7 +1118,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       expect(
         (await runMigrations(fixture.worker, { directory: migrations, schema: upgradeSchema }))
           .applied,
-      ).toEqual(['0023', '0024', '0028', '0034', '0035', '0036', '0037']);
+      ).toEqual(['0023', '0024', '0028', '0034', '0035', '0036', '0037', '0039']);
       expect(
         (
           await fixture.admin.query(
