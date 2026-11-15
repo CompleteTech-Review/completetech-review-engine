@@ -24,6 +24,7 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
     modelId = randomUUID(),
     secondModelId = randomUUID(),
     bModelId = randomUUID(),
+    bPoolId = randomUUID(),
     poolId = randomUUID(),
     mappingId = randomUUID();
   const role = `pool_${randomUUID().replaceAll('-', '')}`,
@@ -54,7 +55,9 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
       await fixture.admin.query(
         `GRANT SELECT,INSERT,UPDATE,DELETE ON "${schema}"."${table}" TO "${role}"`,
       );
-    await fixture.admin.query(`GRANT SELECT ON "${schema}".provider_activation_reviews TO "${role}"`);
+    await fixture.admin.query(
+      `GRANT SELECT ON "${schema}".provider_activation_reviews TO "${role}"`,
+    );
     const url = new URL('postgresql://localhost/postgres');
     url.username = role;
     url.password = password;
@@ -90,7 +93,7 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
     const registry = createModelRegistryStore(db);
     const connection = randomUUID(),
       model = bModelId,
-      pool = randomUUID();
+      pool = bPoolId;
     await registry.registerConnection(b, {
       id: connection,
       version: 1,
@@ -194,7 +197,10 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
         members: [...definition.members, ...definition.members],
       }),
     ).rejects.toMatchObject({ reason: 'invalid_input' });
-    await expect(store.registerPool(b, { ...definition, id: randomUUID() })).rejects.toMatchObject({
+    const rejectedPoolId = randomUUID();
+    await expect(
+      store.registerPool(b, { ...definition, id: rejectedPoolId }),
+    ).rejects.toMatchObject({
       reason: 'not_found',
     });
     const mapping = { id: mappingId, version: 1, tierKey: 'opaque', poolId, poolVersion: 1 };
@@ -214,9 +220,36 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
     expect(selection?.connection.enabled).toBe(false);
     expect(selection?.model.health.status).toBe('unknown');
     expect(selection?.activationReview).toBeNull();
-    expect(
-      (await db.transaction(b, (q) => q.query('SELECT * FROM allowed_model_pool_versions'))).rows,
-    ).toEqual([]);
+    // The preceding inverse test intentionally retains B's pool in this shared fixture.
+    for (const [tenant, expectedId] of [
+      [a, poolId],
+      [b, bPoolId],
+    ] as const) {
+      expect(
+        (
+          await db.transaction(tenant, (q) =>
+            q.query('SELECT id, version FROM allowed_model_pool_versions'),
+          )
+        ).rows,
+      ).toEqual([{ id: expectedId, version: 1 }]);
+    }
+    for (const [tenant, hiddenId] of [
+      [a, bPoolId],
+      [b, poolId],
+      [a, rejectedPoolId],
+      [b, rejectedPoolId],
+    ] as const) {
+      expect(
+        (
+          await db.transaction(tenant, (q) =>
+            q.query(
+              'SELECT id, version FROM allowed_model_pool_versions WHERE id=$1 AND version=$2',
+              [hiddenId, 1],
+            ),
+          )
+        ).rows,
+      ).toEqual([]);
+    }
   });
   it('attributes deferred completeness, parent and cross-tenant model failures', async () => {
     const client = await fixture.worker.connect();
