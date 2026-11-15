@@ -75,11 +75,39 @@ function path(value: unknown): string {
   return s;
 }
 function digest(value: string): string { return createHash('sha256').update(value, 'utf8').digest('hex'); }
+function encodeBounded(value: unknown, budget: number): string {
+  const parts: string[] = []; let bytes = 0;
+  const append = (piece: string) => {
+    bytes += byteLength(piece);
+    if (bytes > budget) throw new SharedPrContextError('budget_exceeded');
+    parts.push(piece);
+  };
+  const emitString = (value: string) => {
+    append('"');
+    for (let start = 0; start < value.length;) {
+      let end = Math.min(start + 4096, value.length);
+      const last = value.charCodeAt(end - 1);
+      if (end < value.length && last >= 0xd800 && last <= 0xdbff) end--;
+      append(JSON.stringify(value.slice(start, end))!.slice(1, -1)); start = end;
+    }
+    append('"');
+  };
+  const emit = (v: unknown): void => {
+    if (typeof v === 'string') { emitString(v); return; }
+    if (v === null || typeof v === 'boolean' || typeof v === 'number') { append(JSON.stringify(v)!); return; }
+    if (Array.isArray(v)) { append('['); v.forEach((entry, index) => { if (index) append(','); emit(entry); }); append(']'); return; }
+    const entries = Object.entries(v as Record<string, unknown>); append('{');
+    entries.forEach(([key, entry], index) => { if (index) append(','); emitString(key); append(':'); emit(entry); }); append('}');
+  };
+  append(DOMAIN); emit(value); return parts.join('');
+}
 
 /** Trusted caller must establish capture and auxiliary source authority independently. */
 export function buildSharedPrContext(input: unknown): Readonly<{ formatVersion: 1; encodedContext: string; contextHash: string; byteLength: number }> {
+  let copied: unknown;
+  try { copied = copyGraph(input, INPUT_BYTES); } catch { throw new SharedPrContextError('invalid_input'); }
   try {
-    const root = object(copyGraph(input, INPUT_BYTES), ['binding','capture','auxiliary','budgetBytes']);
+    const root = object(copied, ['binding','capture','auxiliary','budgetBytes']);
     const budget = positive(root.budgetBytes); if (budget > MAX_BUDGET) invalid();
     const rawBinding = object(root.binding, BINDING);
     const binding = {
@@ -142,8 +170,8 @@ export function buildSharedPrContext(input: unknown): Readonly<{ formatVersion: 
       return { formatVersion: 1, status: 'complete', tenantId: binding.tenantId, runId: binding.runId, snapshotId: binding.snapshotId, headSha: binding.headSha, sourceId, sourceDigest, items };
     };
     const auxiliary = { symbols: makeSection(aux.symbols, 'symbols'), requirements: makeSection(aux.requirements, 'requirements'), evidence: makeSection(aux.evidence, 'evidence') };
-    const encodedContext = DOMAIN + JSON.stringify({ formatVersion: 1, binding, captureContentHash: contentHash, diff: c.diff, headFiles, auxiliary });
-    const length = byteLength(encodedContext); if (length > budget) throw new SharedPrContextError('budget_exceeded');
+    const encodedContext = encodeBounded({ formatVersion: 1, binding, captureContentHash: contentHash, diff: c.diff, headFiles, auxiliary }, budget);
+    const length = byteLength(encodedContext);
     return Object.freeze({ formatVersion: 1 as const, encodedContext, contextHash: digest(encodedContext), byteLength: length });
   } catch (error) { if (error instanceof SharedPrContextError) throw error; throw new SharedPrContextError('invalid_input'); }
 }

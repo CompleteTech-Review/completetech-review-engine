@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { buildSharedPrContext } from '../src/shared-pr-context.js';
+import { buildSharedPrContext, SharedPrContextError } from '../src/shared-pr-context.js';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const sha = 'a'.repeat(40);
@@ -35,6 +35,19 @@ describe('shared PR context v1 pure builder', () => {
     const doc = { schemaVersion: 1, app: 'review', installationId: 11, repositoryId: 23, owner: 'fixture', repo: 'repo', pullNumber: 7, headSha: sha, baseSha: 'b'.repeat(40), mergeBaseSha: 'c'.repeat(40), files: [{ filename: 'src/a.ts', status: 'added', sha: blob, additions: 1, deletions: 0, changes: 1, content }], diff: `diff --git a/src/a.ts b/src/a.ts\n--- /dev/null\n+++ b/src/a.ts\n@@ -0,0 +1 @@\n+${content}` };
     replaceCapture(input, JSON.stringify(doc));
     expect(buildSharedPrContext(input).encodedContext).toContain('src/a.ts');
+  });
+  it('pins independent nonempty bytes and digest across all nested sections', () => {
+    const input = sample(); const content = 'é\n';
+    const document = JSON.parse(input.capture.document);
+    document.files = [{ filename: 'new.ts', status: 'renamed', sha: 'c6003325155f475bd7c87731607525dce73be9cf', previousFilename: 'old.ts', additions: 1, deletions: 1, changes: 2, content }, { filename: 'removed.ts', status: 'removed', sha, additions: 0, deletions: 1, changes: 1, content: null }];
+    document.diff = 'diff --git a/old.ts b/new.ts\n@@ -1 +1 @@\n-old\n+é\n';
+    replaceCapture(input, JSON.stringify(document));
+    input.auxiliary.symbols.items.push({ id: 'sym', file: 'new.ts', label: 'é"', startLine: 1, endLine: 2 });
+    input.auxiliary.requirements.items.push({ id: 'req', text: 'line\n雪' });
+    input.auxiliary.evidence.items.push({ id: 'ev', summary: 'tab\t', provenance: 'tool' });
+    const result = buildSharedPrContext(input);
+    expect(result.encodedContext).toBe("ctr-shared-pr-context-v1\n{\"formatVersion\":1,\"binding\":{\"tenantId\":\"00000000-0000-0000-0000-000000000001\",\"runId\":\"00000000-0000-0000-0000-000000000001\",\"snapshotId\":\"00000000-0000-0000-0000-000000000001\",\"repositoryId\":\"00000000-0000-0000-0000-000000000001\",\"pullNumber\":1,\"headSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"app\":\"review\",\"installationId\":\"00000000-0000-0000-0000-000000000001\",\"githubAppId\":1,\"githubInstallationId\":2,\"githubRepositoryId\":3,\"owner\":\"owner\",\"repo\":\"repo\"},\"captureContentHash\":\"fbff9c451ced40de61bc6f7d18f0f6395f6d7d49da5e9ad7606b34c25f5084bb\",\"diff\":\"diff --git a/old.ts b/new.ts\\n@@ -1 +1 @@\\n-old\\n+\u00e9\\n\",\"headFiles\":[{\"filename\":\"new.ts\",\"status\":\"renamed\",\"sha\":\"c6003325155f475bd7c87731607525dce73be9cf\",\"previousFilename\":\"old.ts\",\"availability\":\"head-only\",\"content\":\"\u00e9\\n\"},{\"filename\":\"removed.ts\",\"status\":\"removed\",\"sha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousFilename\":null,\"availability\":\"unavailable\",\"content\":null}],\"auxiliary\":{\"symbols\":{\"formatVersion\":1,\"status\":\"complete\",\"tenantId\":\"00000000-0000-0000-0000-000000000001\",\"runId\":\"00000000-0000-0000-0000-000000000001\",\"snapshotId\":\"00000000-0000-0000-0000-000000000001\",\"headSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"sourceId\":\"source\",\"sourceDigest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"items\":[{\"id\":\"sym\",\"file\":\"new.ts\",\"label\":\"\u00e9\\\"\",\"startLine\":1,\"endLine\":2}]},\"requirements\":{\"formatVersion\":1,\"status\":\"complete\",\"tenantId\":\"00000000-0000-0000-0000-000000000001\",\"runId\":\"00000000-0000-0000-0000-000000000001\",\"snapshotId\":\"00000000-0000-0000-0000-000000000001\",\"headSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"sourceId\":\"source\",\"sourceDigest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"items\":[{\"id\":\"req\",\"text\":\"line\\n\u96ea\"}]},\"evidence\":{\"formatVersion\":1,\"status\":\"complete\",\"tenantId\":\"00000000-0000-0000-0000-000000000001\",\"runId\":\"00000000-0000-0000-0000-000000000001\",\"snapshotId\":\"00000000-0000-0000-0000-000000000001\",\"headSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"sourceId\":\"source\",\"sourceDigest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"items\":[{\"id\":\"ev\",\"summary\":\"tab\\t\",\"provenance\":\"tool\"}]}}}");
+    expect(result.contextHash).toBe('85f25aa270c9ba08ee60548b66b40a90cdaf4d8058d2c91fe86d40525fa0c3d5');
   });
   it('preserves raw diff, renamed/removed files and tagged head content', () => {
     const input = sample(); const doc = JSON.parse(input.capture.document); const content = 'é\n';
@@ -92,6 +105,20 @@ describe('shared PR context v1 pure builder', () => {
     deep.auxiliary.symbols.items.push(nested as Record<string, unknown>); expect(() => buildSharedPrContext(deep)).toThrow('invalid_input');
     const many = sample(); many.auxiliary.symbols.items = Array(100_001).fill(null); expect(() => buildSharedPrContext(many)).toThrow('invalid_input');
     const long = sample(); long.capture.document = 'x'.repeat(10_485_761); expect(() => buildSharedPrContext(long)).toThrow('invalid_input');
+  });
+  it('normalizes caller-thrown exported errors and validates late sections before output budget', () => {
+    const injected = new SharedPrContextError('budget_exceeded'); injected.message = 'private-value';
+    const hostile = new Proxy({}, { ownKeys() { throw injected; } });
+    let caught: unknown;
+    try { buildSharedPrContext(hostile); } catch (error) { caught = error; }
+    expect(caught).not.toBe(injected);
+    expect(caught).toMatchObject({ reason: 'invalid_input', message: 'Shared PR context invalid_input' });
+    const input = sample(); input.budgetBytes = 1;
+    input.auxiliary.requirements.items.push({ id: 'large', text: '\"'.repeat(16000) });
+    input.auxiliary.evidence.status = 'stale';
+    expect(() => buildSharedPrContext(input)).toThrow('invalid_input');
+    input.auxiliary.evidence.status = 'complete';
+    expect(() => buildSharedPrContext(input)).toThrow('budget_exceeded');
   });
 
 });
