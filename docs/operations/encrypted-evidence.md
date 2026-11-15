@@ -162,9 +162,13 @@ EVIDENCE_LOCALSTACK_ENDPOINT=http://127.0.0.1:4566 \
 pnpm --filter @ctr/evidence exec vitest run test/service-roundtrip.test.ts --maxWorkers=1
 ```
 
-Required mode fails if the endpoint is missing. Turbo forwards and hashes those
-three test inputs; `pnpm test:turbo-env` verifies actual strict-mode children and
-the missing-endpoint failure. CI runs the selected service suite explicitly.
+Required mode fails if the endpoint is missing, and the service suite accepts only
+an explicit IPv4 loopback HTTP endpoint. The Turbo test configuration declares the
+three inputs for strict-mode forwarding and cache keys, but `pnpm test:turbo-env`
+does not test the evidence-specific inputs or missing-endpoint failure. The
+`Evidence operator contract` workflow runs the metadata and service suites directly
+in required mode and checks their JSON results for the exact passing counts and no
+pending or failed tests. The local command above does not apply those JSON guards.
 The database fixture and loopback HTTP/proxy processes are owned by the test;
 only uniquely named local test buckets/keys/secrets may be removed. A fault proxy
 can drop the response after a real accepted S3 PUT to exercise uncertainty.
