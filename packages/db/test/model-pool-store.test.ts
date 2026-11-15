@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { QueryResultRow } from 'pg';
 import { createModelPoolStore } from '../src/model-pool-store.js';
 import { createModelRegistryStore } from '../src/model-registry.js';
 import { runMigrations } from '../src/migrations.js';
@@ -119,47 +120,83 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
     expect(rows.rows).toEqual([]); expect(members.rows).toEqual([]);
   });
   it('serializes concurrent first registrations with one complete winner', async () => {
-    async function race<T>(table: string, first: (store: ReturnType<typeof createModelPoolStore>) => Promise<T>, second: (store: ReturnType<typeof createModelPoolStore>) => Promise<T>) {
+    async function race<T>(table: string, first: (store: ReturnType<typeof createModelPoolStore>, signal: AbortSignal) => Promise<T>, second: (store: ReturnType<typeof createModelPoolStore>, signal: AbortSignal) => Promise<T>) {
       let release!: () => void, entered!: (pid: number) => void, secondEntered!: (pid: number) => void;
       const gate = new Promise<void>(resolve => { release = resolve; });
       const firstPid = new Promise<number>(resolve => { entered = resolve; });
       const secondPid = new Promise<number>(resolve => { secondEntered = resolve; });
+      const controllers = [new AbortController(), new AbortController()];
+      const callbacks: Promise<unknown>[] = [];
       const wrap = (isFirst: boolean): TenantDatabase => ({
         close: async () => {},
-        transaction: (tenant, operation, signal) => db.transaction(tenant, async q => {
-          const pid = (await q.query<{pid: number}>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
-          if (!isFirst) secondEntered(pid);
-          const proxy: TenantQueries = new Proxy(q, { get(target, key, receiver) {
-            if (key !== 'query') return Reflect.get(target, key, receiver);
-            return async (sql: string, values?: unknown[]) => {
-              const result = await target.query(sql, values);
-              if (isFirst && sql.startsWith(`INSERT INTO ${table} `)) { entered(pid); await gate; }
-              return result;
+        transaction: (tenant, operation, signal) => db.transaction(tenant, q => {
+          const callback = (async () => {
+            const pid = (await q.query<{pid: number}>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+            if (!isFirst) secondEntered(pid);
+            const delegated: TenantQueries = {
+              async query<R extends QueryResultRow>(sql: string, values?: unknown[]) {
+                const result = await q.query<R>(sql, values);
+                if (isFirst && sql.startsWith(`INSERT INTO ${table} `)) { entered(pid); await gate; }
+                return result;
+              },
             };
-          } });
-          return operation(proxy);
+            return operation(delegated);
+          })();
+          callbacks.push(callback);
+          return callback;
         }, signal),
       });
-      const one = first(createModelPoolStore(wrap(true)));
-      const ownerPid = await firstPid;
-      const two = second(createModelPoolStore(wrap(false)));
-      const outcomes = Promise.allSettled([one, two]);
+      // Observe each registration immediately, including failures before either PID is published.
+      const operations: Promise<PromiseSettledResult<T>>[] = [];
+      const observe = (promise: Promise<T>) => promise.then(
+        value => ({status:'fulfilled', value} as PromiseFulfilledResult<T>),
+        reason => ({status:'rejected', reason} as PromiseRejectedResult),
+      );
+      const ready = async (pid: Promise<number>, outcome: Promise<PromiseSettledResult<T>>, label: string) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            pid,
+            outcome.then(result => { throw new Error(`${label} finished before readiness: ${result.status}`); }),
+            new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} readiness timed out`)), 1500); }),
+          ]);
+        } finally { if (timer) clearTimeout(timer); }
+      };
+      let observed = false;
       try {
-        const waiterPid = await secondPid;
-        let blocked = false;
-        for (let attempt = 0; attempt < 2000 && !blocked; attempt++) {
-          const observation = await fixture.admin.query<{blocked: boolean}>('SELECT $1::int = ANY(pg_blocking_pids($2::int)) AS blocked', [ownerPid, waiterPid]);
-          blocked = observation.rows[0]!.blocked;
-        }
-        expect(blocked).toBe(true);
-      } finally { release(); }
-      return outcomes;
+        operations.push(observe(first(createModelPoolStore(wrap(true)), controllers[0]!.signal)));
+        const ownerPid = await ready(firstPid, operations[0]!, 'first registration');
+        operations.push(observe(second(createModelPoolStore(wrap(false)), controllers[1]!.signal)));
+        const waiterPid = await ready(secondPid, operations[1]!, 'second registration');
+        let waiterFinished = false;
+        void operations[1]!.then(() => { waiterFinished = true; });
+        // SET is session-local on this checked-out client; the server cancels slow observations.
+        const admin = await fixture.admin.connect();
+        try {
+          await admin.query("SET statement_timeout = '500ms'");
+          const deadline = performance.now() + 2000;
+          let blocked = false;
+          while (performance.now() < deadline && !blocked) {
+            if (waiterFinished) throw new Error('second registration finished before lock observation');
+            const observation = await admin.query<{blocked: boolean}>('SELECT $1::int = ANY(pg_blocking_pids($2::int)) AS blocked', [ownerPid, waiterPid]);
+            blocked = observation.rows[0]!.blocked;
+          }
+          expect(blocked).toBe(true);
+          observed = true;
+        } finally { admin.release(true); }
+      } finally {
+        release();
+        if (!observed) controllers.forEach(controller => controller.abort());
+        await Promise.all(operations);
+        await Promise.allSettled(callbacks);
+      }
+      return Promise.all(operations);
     }
     for (const conflict of [false, true]) {
       const id = randomUUID();
       const first = { id, version: 1, members: [{modelId, modelVersion: 1}] };
       const second = conflict ? { ...first, members: [{modelId: secondModelId, modelVersion: 1}] } : first;
-      const outcomes = await race('allowed_model_pool_versions', store => store.registerPool(a, first), store => store.registerPool(a, second));
+      const outcomes = await race('allowed_model_pool_versions', (store, signal) => store.registerPool(a, first, signal), (store, signal) => store.registerPool(a, second, signal));
       expect(outcomes[0]).toMatchObject({status:'fulfilled', value:first});
       expect(outcomes[1]).toMatchObject(conflict ? {status:'rejected', reason:{reason:'conflict'}} : {status:'fulfilled', value:first});
       const headers = await db.transaction(a, q => q.query('SELECT member_count FROM allowed_model_pool_versions WHERE id=$1', [id]));
@@ -170,7 +207,7 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
     for (const conflict of [false, true]) {
       const first = {id:randomUUID(), version:1, tierKey:'first', poolId, poolVersion:1};
       const second = conflict ? {...first, tierKey:'other'} : first;
-      const outcomes = await race('tier_mapping_versions', store => store.registerTierMapping(a, first), store => store.registerTierMapping(a, second));
+      const outcomes = await race('tier_mapping_versions', (store, signal) => store.registerTierMapping(a, first, signal), (store, signal) => store.registerTierMapping(a, second, signal));
       expect(outcomes[0]).toMatchObject({status:'fulfilled', value:first});
       expect(outcomes[1]).toMatchObject(conflict ? {status:'rejected', reason:{reason:'conflict'}} : {status:'fulfilled', value:first});
       const mappings = await db.transaction(a, q => q.query('SELECT tier_key,pool_id,pool_version FROM tier_mapping_versions WHERE id=$1', [first.id]));
