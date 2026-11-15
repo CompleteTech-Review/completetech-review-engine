@@ -1,4 +1,14 @@
-import { chmodSync, closeSync, fstatSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  closeSync,
+  fstatSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import type { writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,7 +31,7 @@ describe('reference checkpoint', () => {
       ).toThrow();
       const fd = openSync(path, 'r');
       try {
-        expect(fstatSync(fd).mode & 0o777).toBe(0o600);
+        expect(fstatSync(fd).mode & 0o7777).toBe(0o600);
         expect(JSON.parse(readFileSync(fd, 'utf8'))).toEqual({
           phase: 'initial',
           incomplete: true,
@@ -139,6 +149,14 @@ describe('sanitized checkpoint schema', () => {
       expect(() => readValidatedCheckpoint(link)).toThrow();
       expect(() => readValidatedCheckpoint(dir)).toThrow();
       chmodSync(path, 0o644);
+      expect(() => readValidatedCheckpoint(path)).toThrow();
+      chmodSync(path, 0o1600);
+      const specialFd = openSync(path, 'r');
+      try {
+        expect(fstatSync(specialFd).mode & 0o7777).toBe(0o1600);
+      } finally {
+        closeSync(specialFd);
+      }
       expect(() => readValidatedCheckpoint(path)).toThrow();
       chmodSync(path, 0o600);
       writeFileSync(path, 'x'.repeat(1_000_001));

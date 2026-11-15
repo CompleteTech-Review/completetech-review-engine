@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
@@ -227,7 +228,7 @@ export function readValidatedCheckpoint(path) {
     if (
       !stat.isFile() ||
       stat.size > 1_000_000 ||
-      (stat.mode & 0o777) !== 0o600 ||
+      (stat.mode & 0o7777) !== 0o600 ||
       typeof process.getuid !== 'function' ||
       stat.uid !== process.getuid()
     )
