@@ -158,4 +158,10 @@ export {
   type ValidatedAgentManifestRecord,
 } from './agent-manifest-registry.js';
 
-export { openAdmittedCaptureReader, AdmittedCaptureReaderError, type AdmittedCaptureReader, type AdmittedCaptureRequest, type AdmittedCaptureRead } from './admitted-capture-reader.js';
+export {
+  openAdmittedCaptureReader,
+  AdmittedCaptureReaderError,
+  type AdmittedCaptureReader,
+  type AdmittedCaptureRequest,
+  type AdmittedCaptureRead,
+} from './admitted-capture-reader.js';
