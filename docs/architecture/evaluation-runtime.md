@@ -69,6 +69,17 @@ rate, inline comments, measured stage latency and synthetic usage. Zero-denomina
 ratios are null. Monetary cost is null/`not_measured`. Failed, timed-out, cancelled
 and unrun cases retain explicit states and no successful quality aggregate.
 
+The runtime and CLI add a version 1 `presetReport` for the single fixed `default`
+configuration. It carries the receipt's existing metrics unchanged for a completed
+run and null metrics for other terminal statuses. `timeToFirstReview` and
+`costPerPr` are null with `not_measured` statuses: mock stage elapsed time and
+synthetic tokens do not establish either measurement. This projection is bound to
+the runtime's fixed configuration and checks the returned receipt's configuration
+digest, including replay; a digest alone does not authenticate a preset label for
+independent receipt readers. This single-run projection does not implement broader
+per-preset reporting or complete #410; other presets and their trusted identities
+remain dependent on #409.
+
 ## Persistence and recovery
 
 Provisional migration 0041 adds FORCE-RLS corpus/run/result metadata, composite tenant keys,
