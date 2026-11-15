@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { decodeReference, encodeReference, QueueClient, QueueError } from '../src/index.js';
@@ -347,4 +348,3 @@ describe('transport', () => {
     expect(JSON.stringify(error)).not.toContain('secret');
   });
 });
-import { createHash } from 'node:crypto';

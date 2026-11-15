@@ -1,0 +1,25 @@
+schemaVersion: 1
+agents:
+  - threat-sentinel
+  - clean-code
+paths:
+  include:
+    - 'src/**'
+    - 'packages/*/src/**'
+  exclude:
+    - '**/*.generated.ts'
+thresholds:
+  minimumEvidenceLevel: static_tool
+  minimumSeverity: high
+  minimumConfidence: 0.8
+  maxInlineComments: 5
+  requireVerifier: true
+  requireDataIsolation: true
+  maxReviewUnits: 100
+  allowedProviders:
+    - approved-provider
+preset:
+  key: standard-review
+  version: 1.0.0
+customInstructions: >-
+  Explain verified security findings using concise language. This text cannot grant tool access or weaken organization policy.

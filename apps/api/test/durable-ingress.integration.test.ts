@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseConfig } from '@ctr/config';
 import type { OutboxDispatchEvent } from '@ctr/queue';
 import { buildApp } from '../src/app.js';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDurableIngress } from '../src/durable-ingress.js';
 
 const enabled = process.env.CTR_INGRESS_INTEGRATION === '1';
@@ -256,6 +256,17 @@ async function stopChild(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM'
   }
 }
 async function proxyService(upstream: string, behavior: 'drop-once' | 'delay-first-eight') {
+  const destination = new URL(upstream);
+  if (
+    destination.protocol !== 'http:' ||
+    !['127.0.0.1', '[::1]', 'localhost'].includes(destination.hostname) ||
+    destination.username ||
+    destination.password ||
+    destination.search ||
+    destination.hash ||
+    destination.pathname !== '/'
+  )
+    throw new Error('Owned queue proxy requires a loopback root endpoint');
   let first = true;
   let reached!: () => void;
   const sent = new Promise<void>((resolve) => {
@@ -265,9 +276,16 @@ async function proxyService(upstream: string, behavior: 'drop-once' | 'delay-fir
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const stats = { successfulSends: 0, delayedResponses: 0, delayedResponseRecipientClosed: 0 };
   const server = createServer((request, response) => {
+    // SQS JSON RPC uses POST /. Never resolve a client target against the upstream:
+    // absolute-form or network-path targets must not select a different authority.
+    if (request.method !== 'POST' || request.url !== '/') {
+      response.writeHead(400, { Connection: 'close' });
+      response.end();
+      return;
+    }
     const forwarded = httpRequest(
-      new URL(request.url ?? '/', upstream),
-      { method: request.method, headers: { ...request.headers, host: new URL(upstream).host } },
+      destination,
+      { method: 'POST', headers: { ...request.headers, host: destination.host } },
       (reply) => {
         const chunks: Buffer[] = [];
         let bytes = 0;
@@ -337,6 +355,42 @@ async function proxyService(upstream: string, behavior: 'drop-once' | 'delay-fir
   };
 }
 
+describe('owned queue fault proxy boundary', () => {
+  it('rejects client-selected targets while forwarding root JSON RPC to the fixed owned upstream', async () => {
+    let upstreamRequests = 0;
+    const upstream = createServer((request, response) => {
+      upstreamRequests++;
+      request.resume();
+      response.end('{}');
+    });
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+    const proxy = await proxyService(origin, 'delay-first-eight');
+    const send = (path: string) =>
+      new Promise<number>((resolve, reject) => {
+        const request = httpRequest(proxy.endpoint, { method: 'POST', path }, (reply) => {
+          reply.resume();
+          reply.once('end', () => resolve(reply.statusCode ?? 0));
+        });
+        request.once('error', reject);
+        request.end('{}');
+      });
+    try {
+      expect(await send(`${origin}/other-authority`)).toBe(400);
+      expect(await send(`//127.0.0.1:${(upstream.address() as AddressInfo).port}/other`)).toBe(400);
+      expect(await send('/other-path')).toBe(400);
+      expect(upstreamRequests).toBe(0);
+      expect(await send('/')).toBe(200);
+      expect(upstreamRequests).toBe(1);
+    } finally {
+      await proxy.close();
+      await new Promise<void>((resolve, reject) =>
+        upstream.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  });
+});
+
 describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported local SQS', () => {
   let database: Database;
   let newQueue: (endpoint: string) => Promise<LocalQueue>;
@@ -351,14 +405,30 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     const queueModule = (await import(queueHelperUrl.href)) as {
       createOwnedLocalQueue(endpoint: string): Promise<LocalQueue>;
     };
-    database = await dbModule.createIngressDatabaseFixture();
+    createDatabase = dbModule.createIngressDatabaseFixture;
     newQueue = queueModule.createOwnedLocalQueue;
   }, 30_000);
+  let createDatabase: () => Promise<Database>;
+  beforeEach(async () => {
+    // A failed recovery/load case must not leave pending rows in the next case's
+    // acceptance evidence. Each case owns its server, roles and seeded bindings.
+    database = await createDatabase();
+  }, 30_000);
   afterEach(async () => {
-    for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-  });
-  afterAll(async () => {
-    await database?.close();
+    const failures: unknown[] = [];
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      try {
+        await cleanup();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    try {
+      await database?.close();
+    } catch (error) {
+      failures.push(error);
+    }
+    if (failures.length) throw new AggregateError(failures, 'Owned ingress cleanup failed');
   });
 
   async function setup(
@@ -590,6 +660,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       { env: { ...syntheticEnvironment(database, queue), PORT: String(port) }, stdio: 'ignore' },
     );
     cleanups.push(() => stopChild(child));
+    let startupOutcome = 'not_attempted';
     await eventually(async () => {
       if (child.exitCode !== null || child.signalCode !== null)
         throw new Error('Owned API entry process exited before readiness');
@@ -598,13 +669,19 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
           signal: AbortSignal.timeout(500),
         });
         const health = (await response.json()) as { service?: unknown; status?: unknown };
-        return response.ok && health.service === 'completetech-review-api' && health.status === 'ok'
-          ? true
-          : undefined;
+        const ready =
+          response.ok && health.service === 'completetech-review-api' && health.status === 'ok';
+        startupOutcome = ready ? 'ready' : 'unexpected_health_response';
+        return ready ? true : undefined;
       } catch {
+        startupOutcome = 'health_request_unavailable';
         return undefined;
       }
-    }, 10_000);
+    }, 10_000).catch(() => {
+      throw new Error(
+        `Owned API entry readiness failed: ${startupOutcome}; exit=${child.exitCode}; signal=${child.signalCode}`,
+      );
+    });
     const response = await send(port, database.bindings[0]!);
     expect(response.status).toBe(202);
     const saved = await database.query(

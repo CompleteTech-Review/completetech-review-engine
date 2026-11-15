@@ -58,6 +58,11 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0021',
       '0022',
       '0023',
+      '0024',
+      '0028',
+      '0034',
+      '0035',
+      '0036',
     ]);
   });
 
@@ -336,6 +341,10 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
           'security_audit_events',
           'webhook_installation_routes',
           'webhook_dispatch_routes',
+          'webhook_consumer_routes',
+          // Administrator-owned role/capability routing metadata has no payload
+          // access and is denied to ordinary tenant credentials.
+          'installation_control_grants',
         ].includes(name),
     )) {
       const columns = await pool.query<{ column_name: string }>(
@@ -671,6 +680,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         ],
       ],
       ['webhook_dispatch_routes', ['due_at', 'reference_id', 'routing_tenant']],
+      ['webhook_consumer_routes', ['app_namespace', 'reference_id', 'routing_tenant']],
     ] as const) {
       const columns = await pool.query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns

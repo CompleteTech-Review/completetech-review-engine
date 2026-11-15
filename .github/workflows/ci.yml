@@ -19,7 +19,8 @@ env:
 jobs:
   verify:
     name: Lint, typecheck, test, build
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       localstack:
@@ -227,6 +228,9 @@ jobs:
       - name: Check migration inventory before tests
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --inventory
 
+      - name: Build database test dependencies
+        run: pnpm --filter @ctr/db^... -r build
+
       - name: Run migration tests
         run: pnpm --filter @ctr/db test
         env:
@@ -240,6 +244,27 @@ jobs:
         run: pnpm --filter @ctr/api exec vitest run test/authorization-integration.test.ts --maxWorkers=1
         env:
           CTR_FIXTURE_TESTS: '1'
+
+      - name: GitHub identity, sessions and audited HTTP contract
+        run: pnpm --filter @ctr/api exec vitest run test/identity-integration.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
+      - name: Build persisted mock execution dependencies
+        run: pnpm exec turbo run build --filter=@ctr/worker...
+
+      - name: Exercise persisted mock worker execution with real tenant roles
+        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
+      - name: Build installation control integration dependencies
+        run: pnpm --filter @ctr/installations... -r build
+
+      - name: Installation operator HTTP and owned database contract
+        run: pnpm --filter @ctr/installations test:integration --maxWorkers=1
+        env:
+          CTR_INSTALLATION_INTEGRATION: '1'
 
       - name: Check committed migration catalog
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
