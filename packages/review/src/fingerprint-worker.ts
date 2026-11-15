@@ -244,6 +244,15 @@ function run() {
         if (!isEval(c.node)) continue;
         if (c.identity === null || c.scope.includes('<anonymous>') ||
             (c.scope !== '[]' && index.scopes.get(c.scope) !== 1)) return fail();
+        // Reserve before either nested anchor JSON or the fingerprint tuple JSON.
+        // Each original UTF-16 code unit can expand to at most six JSON ASCII
+        // bytes per escaping pass. Scope and identity are escaped twice; path
+        // once. Fixed tuple tags, delimiters and hash input are covered by 256.
+        const tupleReservation = 256 + input.observer!.path.length * 6 +
+          (c.scope.length + c.identity.length) * 36;
+        if (++encodingVisits > 100000 || reservedEncodingBytes + tupleReservation > 1024 * 1024)
+          throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+        reservedEncodingBytes += tupleReservation;
         const anchor = JSON.stringify([c.scope, c.identity]);
         if (anchor.length > 65536) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
         combinedAnchorBytes += Buffer.byteLength(anchor);

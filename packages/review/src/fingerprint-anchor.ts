@@ -178,15 +178,16 @@ export async function observeReconciliationTarget(
         });
       } catch { reject(new FingerprintAnchorError('RESOURCE_LIMIT')); return; }
       let settled = false;
-      const finish = (value?: readonly [number | null, number | null]) => {
+      const finish = (value?: readonly [number | null, number | null], code: 'UNANCHORABLE' | 'RESOURCE_LIMIT' = 'UNANCHORABLE') => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         worker.on('error', () => {});
-        void worker.terminate().then(() => value ? resolve(value) : reject(new FingerprintAnchorError('UNANCHORABLE')), () => reject(new FingerprintAnchorError('RESOURCE_LIMIT')));
+        void worker.terminate().then(() => value ? resolve(value) : reject(new FingerprintAnchorError(code)), () => reject(new FingerprintAnchorError('RESOURCE_LIMIT')));
       };
-      const timer = setTimeout(() => finish(), 5000);
-      worker.once('message', (message: { result?: unknown }) => {
+      const timer = setTimeout(() => finish(undefined, 'RESOURCE_LIMIT'), 5000);
+      worker.once('message', (message: { result?: unknown; error?: string }) => {
+        if (message?.error === 'RESOURCE_LIMIT') { finish(undefined, 'RESOURCE_LIMIT'); return; }
         const result = message?.result;
         if (!Array.isArray(result) || result.length !== 2 || result.some((n) => n !== null && (!Number.isSafeInteger(n) || n < 1))) finish();
         else finish([result[0] as number | null, result[1] as number | null]);

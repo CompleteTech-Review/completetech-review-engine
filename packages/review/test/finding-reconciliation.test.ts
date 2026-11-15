@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { buildFindingFingerprintV2 } from '@ctr/core';
+import { extractAnchors } from '../src/fingerprint-anchor.js';
 import { MockModelGateway, renderDryRunPayload, runMockReview, runMockReviewWithReconciliation, type ReconciliationPrior, type ReviewInput } from '../src/index.js';
 
 const oldHead = 'a'.repeat(40), newHead = 'b'.repeat(40), path = 'src/a.ts';
@@ -78,6 +80,24 @@ describe('offline finding reconciliation', () => {
     expect((await runMockReviewWithReconciliation(input(many), h)).reconciliation.classification).toBe('unknown');
     const nested = Array.from({ length: 30 }, (_, i) => 'eval('.repeat(55) + String(i) + ')'.repeat(55) + ';').join(' ');
     expect((await runMockReviewWithReconciliation(input(`function g() { ${nested} }\n${oldContent}`), h)).reconciliation.classification).toBe('unknown');
+  }, 30000);
+  it('matches accepted core v2 identity bytes for a literal anchor', async () => {
+    const literal = 'function f() { eval("a b"); }';
+    const [anchor] = await extractAnchors([{ path, content: literal }], [{ file: path, rule: 'security/no-eval' }], true);
+    const expected = buildFindingFingerprintV2({ agentId: 'mock-reviewer', rule: 'security/no-eval', file: path, identity: ['source', 'typescript-5.9.3/ast-v1', anchor!.anchor, anchor!.discriminator] });
+    const mock = await new MockModelGateway().complete({ headSha: oldHead, files: [{ path, content: literal }] });
+    expect(mock.findings[0]!.fingerprint).toBe(expected);
+    const h = { ...(await prior()), content: literal, fingerprint: expected };
+    expect((await runMockReviewWithReconciliation(input(literal), h)).reconciliation).toMatchObject({ classification: 'unchanged', reason: 'matched' });
+  }, 30000);
+  it('bounds repeated long-path fingerprint serialization before allocation', async () => {
+    const longPath = 'src/' + 'p'.repeat(12000) + '.ts';
+    const original = await new MockModelGateway().complete({ headSha: oldHead, files: [{ path: longPath, content: oldContent }] });
+    const h = { ...(await prior()), path: longPath, fingerprint: original.findings[0]!.fingerprint };
+    const review = (content: string): ReviewInput => ({ ...input(''), files: [{ path: longPath, content }] });
+    expect((await runMockReviewWithReconciliation(review(oldContent), h)).reconciliation).toMatchObject({ classification: 'unchanged', reason: 'matched' });
+    const many = `function g() { ${Array.from({ length: 24 }, (_, i) => `eval(${i});`).join(' ')} }\n${oldContent}`;
+    expect((await runMockReviewWithReconciliation(review(many), h)).reconciliation).toMatchObject({ classification: 'unknown', reason: 'resource_limit' });
   }, 30000);
   it('detaches inputs before asynchronous work and enforces new-entry limits', async () => {
     const h = await prior(); const current = input(oldContent); const pending = runMockReviewWithReconciliation(current, h);

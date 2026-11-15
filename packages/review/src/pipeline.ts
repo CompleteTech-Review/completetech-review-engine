@@ -21,6 +21,7 @@ import {
   type FindingLifecycle,
 } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
+import { FingerprintAnchorError } from './fingerprint-anchor.js';
 import {
   MockModelGateway,
   type MockGatewayResponse,
@@ -490,5 +491,5 @@ export async function runMockReviewWithReconciliation(
     if (before === null) return { ...result, reconciliation: { ...base, classification: 'unknown', reason: 'target_unverified' } };
     if (after !== null) return { ...result, reconciliation: { ...base, classification: history.state === 'resolved' ? 'regressed' : 'unchanged', reason: 'matched', currentLine: after } };
     return { ...result, reconciliation: { ...base, classification: history.state === 'resolved' ? 'unchanged' : 'resolved_in_observed_scope', reason: 'absent' } };
-  } catch { return { ...result, reconciliation: { ...base, classification: 'unknown', reason: 'observation_failed' } }; }
+  } catch (error) { return { ...result, reconciliation: { ...base, classification: 'unknown', reason: error instanceof FingerprintAnchorError && error.code === 'RESOURCE_LIMIT' ? 'resource_limit' : 'observation_failed' } }; }
 }
