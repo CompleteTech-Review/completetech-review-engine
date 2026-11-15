@@ -537,6 +537,44 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertEqual(code, 0, err.getvalue())
         self.assertIn("required checks match the workflow job names.", out.getvalue())
 
+    def test_database_aggregate_status_matrix(self) -> None:
+        workflow = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        step = workflow["jobs"]["database"]["steps"][0]
+        statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected")
+        for database in statuses:
+            for planner in statuses:
+                with self.subTest(database=database, planner=planner):
+                    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+                    if database:
+                        env["DATABASE_RESULT"] = database
+                    if planner:
+                        env["PLANNER_RESULT"] = planner
+                    result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False)
+                    self.assertEqual(result.returncode == 0, database == planner == "success")
+
+    def test_database_aggregate_rejects_relaxed_controls(self) -> None:
+        path = self.workflows / "ci.yml"
+        original = path.read_text(encoding="utf-8")
+        changes = [
+            ("    if: ${{ always() }}\n", ""),
+            ("    if: ${{ always() }}", "    if: ${{ success() }}"),
+            ("    needs: [database-work, planner-operator]", "    needs: [database-work]"),
+            ('test "$DATABASE_RESULT" = success && test "$PLANNER_RESULT" = success', 'test "$DATABASE_RESULT" = success || test "$PLANNER_RESULT" = success'),
+            ("${{ needs.planner-operator.result }}", "success"),
+            ("    name: Database migrations\n", "    name: Database migrations\n    continue-on-error: true\n"),
+            ("    name: Database migration execution\n", "    name: Database migration execution\n    continue-on-error: true\n"),
+            ("    name: Planner operator integration\n", "    name: Planner operator integration\n    if: false\n"),
+            ("      - name: Planner comment HTTP and owned database contract\n", "      - name: Planner comment HTTP and owned database contract\n        continue-on-error: true\n"),
+            ("      - name: Run migration tests\n", "      - name: Run migration tests\n        if: false\n"),
+        ]
+        for old, new in changes:
+            with self.subTest(change=new):
+                self.assertIn(old, original)
+                path.write_text(original.replace(old, new, 1), encoding="utf-8")
+                code, _, err = self.run_check()
+                self.assertEqual(code, 1, err)
+        path.write_text(original, encoding="utf-8")
+
     def test_renamed_job_fails_with_the_missing_context_named(self) -> None:
         self.edit_workflow("ci.yml", self.ci_verify_name(), "    name: Lint and test\n")
         code, _, err = self.run_check()

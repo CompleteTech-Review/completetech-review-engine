@@ -670,6 +670,18 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0040_model_registry.down.sql', import.meta.url),
       'utf8',
     );
+    const evidenceInverse = readFileSync(
+      new URL('../migrations/0039_evidence_artifacts.down.sql', import.meta.url),
+      'utf8',
+    );
+    const plannerInverse = readFileSync(
+      new URL('../migrations/0037_planner_comment_runtime.down.sql', import.meta.url),
+      'utf8',
+    );
+    const identityInverse = readFileSync(
+      new URL('../migrations/0036_identity_sessions.down.sql', import.meta.url),
+      'utf8',
+    );
     const handoffInverse = readFileSync(
       new URL('../migrations/0035_workflow_handoff.down.sql', import.meta.url),
       'utf8',
@@ -814,6 +826,9 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         // Reverse the full later chain in order. Each inverse retains its guard.
         // A rejected 0023 downgrade rolls every preceding inverse back atomically.
         await client.query(registryInverse);
+        await client.query(evidenceInverse);
+        await client.query(plannerInverse);
+        await client.query(identityInverse);
         await client.query(handoffInverse);
         await client.query(lifecycleInverse);
         await client.query(snapshotInverse);
@@ -840,6 +855,12 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           client.release();
         }
       }
+      const latestTables = await fixture.admin.query(
+        'SELECT to_regclass($1) AS planner, to_regclass($2) AS identity',
+        [`${target}.planner_comment_fences`, `${target}.identity_sessions`],
+      );
+      for (const value of Object.values(latestTables.rows[0]!))
+        expect(value === null).toBe(scenario === 'roundtrip');
       const handoffTables = await fixture.admin.query(
         'SELECT to_regclass($1) AS handoff, to_regclass($2) AS routes, to_regclass($3) AS receipts',
         [
@@ -1102,7 +1123,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       expect(
         (await runMigrations(fixture.worker, { directory: migrations, schema: upgradeSchema }))
           .applied,
-      ).toEqual(['0023', '0024', '0028', '0034', '0035', '0036', '0039', '0040']);
+      ).toEqual(['0023', '0024', '0028', '0034', '0035', '0036', '0037', '0039', '0040']);
       expect(
         (
           await fixture.admin.query(
