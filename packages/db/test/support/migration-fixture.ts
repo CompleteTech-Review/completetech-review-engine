@@ -521,7 +521,7 @@ export async function withMigrationFixture<T>(
           FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = $1 AND NOT t.tgisinternal
           UNION ALL
-          SELECT 'internal_trigger', c.relname || '.' || COALESCE(con.conname, '') || '.' || t.tgtype::text,
+          SELECT 'internal_trigger', json_build_array(c.relname, con.conname, t.tgtype, t.tgfoid::regprocedure::text)::text,
             json_build_array(t.tgenabled, t.tgdeferrable, t.tginitdeferred, t.tgfoid::regprocedure::text, encode(t.tgargs, 'escape'), obj_description(t.oid, 'pg_trigger'))::text
           FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
           LEFT JOIN pg_constraint con ON con.oid = t.tgconstraint
