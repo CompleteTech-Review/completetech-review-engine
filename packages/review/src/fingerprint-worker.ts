@@ -104,6 +104,23 @@ function run() {
   let combinedNodes = 0;
   let combinedCandidates = 0;
   let combinedAnchorBytes = 0;
+  let reservedEncodingBytes = 0;
+  let encodingVisits = 0;
+  const scopeKey = (parts: string[]) => {
+    if (input.observer) {
+      let bound = 2;
+      for (const part of parts) {
+        if (++encodingVisits > 100000) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+        bound += 4 + part.length * 6;
+        if (bound > 65536 || reservedEncodingBytes + bound > 1024 * 1024)
+          throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+      }
+      if (bound > 65536 || reservedEncodingBytes + bound > 1024 * 1024)
+        throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+      reservedEncodingBytes += bound;
+    }
+    return JSON.stringify(parts);
+  };
   for (const file of input.files) {
     if (!/\.(?:[cm]?[jt]s|[jt]sx)$/i.test(file.path)) continue;
     const sf = ts.createSourceFile(
@@ -139,12 +156,24 @@ function run() {
     function visit(node: ts.Node, scope: string[], depth: number) {
       if (++count > 100000 || depth > 256 || (input.observer && ++combinedNodes > 100000))
         throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+      if (input.observer && ts.isCallExpression(node) && !isEval(node)) {
+        // Any eval reference in an unsupported callee might be related. Scan it
+        // conservatively, with the same finite observer work counter.
+        let related = false;
+        const inspect = (part: ts.Node, level: number) => {
+          if (++encodingVisits > 100000 || level > 256) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+          if ((ts.isIdentifier(part) || ts.isStringLiteral(part)) && part.text === 'eval') related = true;
+          ts.forEachChild(part, (child) => inspect(child, level + 1));
+        };
+        inspect(node.expression, 0);
+        if (related) return fail();
+      }
       if (input.observer && isEval(node) && ++combinedCandidates > 10000)
         throw new Error('FINGERPRINT_RESOURCE_LIMIT');
       let next = scope;
       if (ts.isClassLike(node)) {
         next = [...scope, node.name ? `class:${node.name.text}` : '<anonymous>'];
-        const key = JSON.stringify(next);
+        const key = scopeKey(next);
         scopes.set(key, (scopes.get(key) ?? 0) + 1);
       } else if (ts.isFunctionLike(node) && 'body' in node && node.body) {
         let name: string | undefined;
@@ -159,7 +188,7 @@ function run() {
         )
           name = node.parent.name.text;
         next = [...scope, name ? `${node.kind}:${name}` : '<anonymous>'];
-        const key = JSON.stringify(next);
+        const key = scopeKey(next);
         scopes.set(key, (scopes.get(key) ?? 0) + 1);
       }
       if (
@@ -167,6 +196,22 @@ function run() {
         (!input.observer && (ts.isExpressionStatement(node) ||
           ts.isReturnStatement(node) || ts.isVariableDeclaration(node)))
       ) {
+        if (input.observer) {
+          // Reserve a conservative upper bound before creating the encoded object
+          // or JSON strings. Six bytes per source UTF-16 unit covers JSON escaping;
+          // per-node overhead covers tuple tags, punctuation and numeric kinds.
+          let reservation = 128;
+          for (const part of next) reservation += 24 + part.length * 36;
+          const reserve = (part: ts.Node, level: number) => {
+            if (++encodingVisits > 100000 || level > 256) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+            reservation += 64 + part.getWidth(sf) * 6;
+            if (reservation > 65536 || reservedEncodingBytes + reservation > 1024 * 1024)
+              throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+            ts.forEachChild(part, (child) => reserve(child, level + 1));
+          };
+          reserve(node, 0);
+          reservedEncodingBytes += reservation;
+        }
         let identity: string | null = null;
         try {
           identity = JSON.stringify(encode(node, sf));
@@ -177,7 +222,7 @@ function run() {
           end = node.getEnd();
         candidates.push({
           node,
-          scope: JSON.stringify(next),
+          scope: scopeKey(next),
           identity,
           line: lineAt(start),
           start,

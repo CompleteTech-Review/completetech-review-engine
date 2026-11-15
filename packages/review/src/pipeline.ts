@@ -412,7 +412,6 @@ export async function runMockReviewWithReconciliation(
   // not a hostile-proxy sandbox.
   let nodes = 0;
   let metadataBytes = 0;
-  let priorOverLimit = false;
   const validString = (s: string) => {
     if (s.includes('\0')) return false;
     for (let i = 0; i < s.length; i++) {
@@ -427,9 +426,10 @@ export async function runMockReviewWithReconciliation(
   const copy = (v: unknown, depth: number, trail: string): unknown => {
     if (++nodes > 100000 || depth > 16) throw new TypeError('Invalid reconciliation input');
     if (typeof v === 'string') {
-      if (trail === 'prior/content' && v.length > 1024 * 1024) { priorOverLimit = true; return ''; }
+      if (trail === 'prior/content' && v.length > 512 * 1024) throw new TypeError('Invalid reconciliation input');
       if (/^current\/files\/(0|[1-9][0-9]*)\/content$/.test(trail) && v.length > 512 * 1024) throw new TypeError('Invalid reconciliation input');
       if (!validString(v)) throw new TypeError('Invalid reconciliation input');
+      if (trail === 'prior/content' && Buffer.byteLength(v) > 512 * 1024) throw new TypeError('Invalid reconciliation input');
       if (!/^current\/files\/(0|[1-9][0-9]*)\/content$/.test(trail) && trail !== 'prior/content') metadataBytes += Buffer.byteLength(v);
       if (metadataBytes > 65536) throw new TypeError('Invalid reconciliation input');
       return v;
@@ -440,11 +440,19 @@ export async function runMockReviewWithReconciliation(
     const a = Array.isArray(v), proto = Object.getPrototypeOf(v);
     if (a ? proto !== Array.prototype : proto !== Object.prototype && proto !== null) throw new TypeError('Invalid reconciliation input');
     const keys = Reflect.ownKeys(v);
-    if (keys.some((k) => typeof k !== 'string') || (a && keys.length !== (v as unknown[]).length + 1)) throw new TypeError('Invalid reconciliation input');
+    if (keys.length > 100001 || keys.some((k) => typeof k !== 'string')) throw new TypeError('Invalid reconciliation input');
+    if (a) {
+      const length = Object.getOwnPropertyDescriptor(v, 'length');
+      if (!length || !('value' in length) || !Number.isSafeInteger(length.value) || length.value < 0 || keys.length !== length.value + 1) throw new TypeError('Invalid reconciliation input');
+      for (let i = 0; i < length.value; i++) {
+        const d = Object.getOwnPropertyDescriptor(v, String(i));
+        if (!d || !('value' in d) || !d.enumerable) throw new TypeError('Invalid reconciliation input');
+      }
+    }
     const out: Record<string, unknown> | unknown[] = a ? [] : {};
     for (const key of keys as string[]) {
       if (a && key === 'length') continue;
-      if (a && !/^(0|[1-9][0-9]*)$/.test(key)) throw new TypeError('Invalid reconciliation input');
+      if (a && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= (v as unknown[]).length || String(Number(key)) !== key)) throw new TypeError('Invalid reconciliation input');
       if (!validString(key)) throw new TypeError('Invalid reconciliation input');
       metadataBytes += Buffer.byteLength(key);
       if (metadataBytes > 65536 || key === '__proto__') throw new TypeError('Invalid reconciliation input');
@@ -476,7 +484,6 @@ export async function runMockReviewWithReconciliation(
   const base = { basis: 'supplied-snapshots-and-caller-asserted-history' as const, priorHeadSha: history.headSha, currentHeadSha: current.headSha, fingerprint: history.fingerprint, path: history.path };
   const file = current.files.find((f) => f.path === history.path);
   if (!file || !/\.(?:[cm]?[jt]s|[jt]sx)$/i.test(history.path)) return { ...result, reconciliation: { ...base, classification: 'unknown', reason: 'current_unavailable' } };
-  if (priorOverLimit) return { ...result, reconciliation: { ...base, classification: 'unknown', reason: 'observation_failed' } };
   try {
     const { observeReconciliationTarget } = await import('./fingerprint-anchor.js');
     const [before, after] = await observeReconciliationTarget(history.path, history.content, file.content, history.fingerprint);

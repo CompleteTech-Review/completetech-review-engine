@@ -53,7 +53,31 @@ describe('offline finding reconciliation', () => {
     await expect(runMockReviewWithReconciliation(input(oldContent), { ...h, path: 'a\0.ts' })).rejects.toThrow('Invalid reconciliation input');
     await expect(runMockReviewWithReconciliation(input(oldContent), { ...h, repository: 'other/repo' })).rejects.toThrow('Invalid reconciliation input');
     const oversized = { ...h, content: 'x'.repeat(1024 * 1024 + 1) };
-    expect((await runMockReviewWithReconciliation(input(oldContent), oversized)).reconciliation.classification).toBe('unknown');
+    await expect(runMockReviewWithReconciliation(input(oldContent), oversized)).rejects.toThrow('Invalid reconciliation input');
+    for (const suffix of ['\0', '\ud800']) {
+      await expect(runMockReviewWithReconciliation({ ...input(''), files: [] }, { ...h, content: 'x'.repeat(512 * 1024 + 1) + suffix })).rejects.toThrow('Invalid reconciliation input');
+    }
+  }, 30000);
+  it('rejects sparse and extra array properties rather than dropping files', async () => {
+    const h = await prior();
+    const files = new Array(1);
+    Object.defineProperty(files, '4294967295', { value: { path, content: oldContent }, enumerable: true });
+    await expect(runMockReviewWithReconciliation({ ...input(''), files }, h)).rejects.toThrow('Invalid reconciliation input');
+    const votes = new Array(1);
+    Object.defineProperty(votes, '4294967295', { value: {}, enumerable: true });
+    await expect(runMockReviewWithReconciliation({ ...input(oldContent), votes } as ReviewInput, h)).rejects.toThrow('Invalid reconciliation input');
+    const accessor = [{ path, content: oldContent }];
+    Object.defineProperty(accessor, '0', { get() { throw Error('must not execute'); }, enumerable: true });
+    await expect(runMockReviewWithReconciliation({ ...input(''), files: accessor }, h)).rejects.toThrow('Invalid reconciliation input');
+  }, 30000);
+  it('treats parenthesized eval and exhausted encoding reservation as unknown', async () => {
+    const h = await prior();
+    const wrapped = await runMockReviewWithReconciliation(input('function f(x: string) { (eval)(x); }'), h);
+    expect(wrapped.reconciliation).toMatchObject({ classification: 'unknown', reason: 'observation_failed' });
+    const many = `function g() { ${Array.from({length: 3000}, (_, i) => `eval(${i});`).join(' ')} }\n${oldContent}`;
+    expect((await runMockReviewWithReconciliation(input(many), h)).reconciliation.classification).toBe('unknown');
+    const nested = Array.from({ length: 30 }, (_, i) => 'eval('.repeat(55) + String(i) + ')'.repeat(55) + ';').join(' ');
+    expect((await runMockReviewWithReconciliation(input(`function g() { ${nested} }\n${oldContent}`), h)).reconciliation.classification).toBe('unknown');
   }, 30000);
   it('detaches inputs before asynchronous work and enforces new-entry limits', async () => {
     const h = await prior(); const current = input(oldContent); const pending = runMockReviewWithReconciliation(current, h);
