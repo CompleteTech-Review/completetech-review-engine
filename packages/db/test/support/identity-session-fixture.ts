@@ -117,6 +117,7 @@ export async function startIdentitySessionFixture() {
     };
     return {
       admin: cluster.admin,
+      worker: cluster.worker,
       schema,
       tenantA,
       tenantB,
