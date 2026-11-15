@@ -87,7 +87,7 @@ function encode(n: ts.Node, sf: ts.SourceFile): unknown {
   if (ts.isReturnStatement(n)) return ['return', n.expression ? encode(n.expression, sf) : null];
   return fail();
 }
-function isEval(n: ts.Node): n is ts.CallExpression {
+function isEval(n: ts.Node): n is ts.CallExpression & { expression: ts.Identifier } {
   return ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'eval';
 }
 function run() {
