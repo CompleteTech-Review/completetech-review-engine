@@ -47,6 +47,11 @@ through a consumer subscription runtime (§10, CTR-REQ-031).
 This decision is **Proposed** and does not authorize implementation until the owner
 accepts it and a terms-review record exists for each provider (#856).
 
+[ADR-0012](0012-provider-source-activation-boundary.md) records a later delegated
+engineering exception permitting disabled-by-default adapter source and owned
+protocol tests. It does not accept this launch proposal or any provider terms;
+actual activation remains subject to the authoritative registry/terms gate.
+
 ## Consequences
 
 - **Positive:** verifier turns can always choose a different vendor from the

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { QueueError } from '../src/protocol.js';
-import { OutboxDispatcher, type OutboxLease, type OutboxStore } from '../src/outbox-dispatcher.js';
+import {
+  OutboxDispatcher,
+  type OutboxDispatchEvent,
+  type OutboxLease,
+  type OutboxStore,
+} from '../src/outbox-dispatcher.js';
 
 const lease: OutboxLease = {
   reference: { version: 1, id: 'opaque-reference' },
@@ -173,6 +178,141 @@ describe('durable outbox dispatch', () => {
     expect(result.stale).toBe(1);
     expect(result.recoverable).toBe(1);
     expect(result.queued).toBe(0);
+  });
+
+  it('reports separate monotonic claim, send and confirmation timings with no request identity', async () => {
+    const { store, queue } = setup();
+    queue.send.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    const events: Readonly<OutboxDispatchEvent>[] = [];
+    const result = await new OutboxDispatcher(store, queue, {
+      onEvent: (event) => events.push(event),
+    }).dispatchOnce();
+    expect(result.queued).toBe(1);
+    expect(events.map(({ phase, outcome }) => ({ phase, outcome }))).toEqual([
+      { phase: 'claim', outcome: 'ok' },
+      { phase: 'send', outcome: 'ok' },
+      { phase: 'confirm', outcome: 'ok' },
+    ]);
+    for (const event of events) {
+      expect(Object.keys(event).sort()).toEqual(['durationMs', 'outcome', 'phase']);
+      expect(Object.isFrozen(event)).toBe(true);
+      expect(Number.isFinite(event.durationMs)).toBe(true);
+      expect(event.durationMs).toBeGreaterThanOrEqual(0);
+    }
+    expect(events[1]!.durationMs).toBeGreaterThanOrEqual(5);
+    expect(JSON.stringify(events)).not.toContain(lease.tenantId);
+    expect(JSON.stringify(events)).not.toContain(lease.reference.id);
+  });
+
+  it('distinguishes uncertain queue sends from unavailable confirmation after a successful send', async () => {
+    const { store, queue } = setup();
+    const events: Readonly<OutboxDispatchEvent>[] = [];
+    const dispatcher = new OutboxDispatcher(store, queue, {
+      onEvent: (event) => events.push(event),
+    });
+    queue.send.mockRejectedValueOnce(new QueueError('send', 'unknown', 'timeout'));
+    expect((await dispatcher.dispatchOnce()).deferred).toBe(1);
+    expect(events.map(({ durationMs: _duration, ...event }) => event)).toEqual([
+      { phase: 'claim', outcome: 'ok' },
+      { phase: 'send', outcome: 'unknown', reason: 'timeout' },
+      { phase: 'defer', outcome: 'ok' },
+    ]);
+    events.length = 0;
+    store.confirm.mockRejectedValueOnce(new Error('private PostgreSQL detail'));
+    const second = await dispatcher.dispatchOnce();
+    expect(second.recoverable).toBe(1);
+    expect(second.queued).toBe(0);
+    expect(events.map(({ durationMs: _duration, ...event }) => event)).toEqual([
+      { phase: 'claim', outcome: 'ok' },
+      { phase: 'send', outcome: 'ok' },
+      { phase: 'confirm', outcome: 'unavailable', reason: 'store' },
+    ]);
+    expect(JSON.stringify(events)).not.toContain('private');
+  });
+
+  it('labels failed sends, stale confirmation and retry fences, and retry-store failure separately', async () => {
+    const { store, queue } = setup();
+    const events: Readonly<OutboxDispatchEvent>[] = [];
+    const dispatcher = new OutboxDispatcher(store, queue, {
+      onEvent: (event) => events.push(event),
+    });
+    queue.send.mockRejectedValueOnce(new QueueError('send', 'failed', 'aborted'));
+    store.defer.mockResolvedValueOnce(false);
+    expect((await dispatcher.dispatchOnce()).stale).toBe(1);
+    expect(events[1]).toMatchObject({ phase: 'send', outcome: 'failed', reason: 'aborted' });
+    expect(events[2]).toMatchObject({ phase: 'defer', outcome: 'stale' });
+    events.length = 0;
+    queue.send.mockRejectedValueOnce(new Error('private provider detail'));
+    store.defer.mockRejectedValueOnce(new Error('private retry detail'));
+    expect((await dispatcher.dispatchOnce()).recoverable).toBe(1);
+    expect(events[1]).toMatchObject({ phase: 'send', outcome: 'unknown', reason: 'transport' });
+    expect(events[2]).toMatchObject({ phase: 'defer', outcome: 'unavailable', reason: 'store' });
+    events.length = 0;
+    store.confirm.mockResolvedValueOnce(false);
+    expect((await dispatcher.dispatchOnce()).stale).toBe(1);
+    expect(events[2]).toMatchObject({ phase: 'confirm', outcome: 'stale' });
+  });
+
+  it('reports unavailable claims and store contract failure without sending or leaking diagnostics', async () => {
+    const { store, queue } = setup();
+    const events: Readonly<OutboxDispatchEvent>[] = [];
+    const dispatcher = new OutboxDispatcher(store, queue, {
+      onEvent: (event) => events.push(event),
+    });
+    store.claim.mockRejectedValueOnce(new Error('private connection string'));
+    expect((await dispatcher.dispatchOnce()).unavailable).toBe(true);
+    expect(events).toEqual([
+      { phase: 'claim', outcome: 'unavailable', reason: 'store', durationMs: expect.any(Number) },
+    ]);
+    events.length = 0;
+    store.claim.mockResolvedValueOnce(Array.from({ length: 9 }, () => lease));
+    expect((await dispatcher.dispatchOnce()).unavailable).toBe(true);
+    expect(events).toEqual([
+      { phase: 'claim', outcome: 'failed', reason: 'store', durationMs: expect.any(Number) },
+    ]);
+    expect(queue.send).not.toHaveBeenCalled();
+    expect(JSON.stringify(events)).not.toContain('private');
+  });
+
+  it('isolates both throwing and asynchronously rejecting observers from durable completion', async () => {
+    for (const onEvent of [
+      vi.fn(() => {
+        throw new Error('private observer failure');
+      }),
+      vi.fn(async () => {
+        throw new Error('private asynchronous observer failure');
+      }),
+    ]) {
+      const { store, queue } = setup();
+      const result = await new OutboxDispatcher(store, queue, { onEvent }).dispatchOnce();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(result).toMatchObject({ queued: 1, unavailable: false, recoverable: 0 });
+      expect(queue.send).toHaveBeenCalledOnce();
+      expect(store.confirm).toHaveBeenCalledOnce();
+      expect(onEvent).toHaveBeenCalledTimes(3);
+    }
+  });
+
+  it('keeps malformed queue error metadata bounded and does not report phases never attempted', async () => {
+    const { store, queue } = setup();
+    const events: Readonly<OutboxDispatchEvent>[] = [];
+    const dispatcher = new OutboxDispatcher(store, queue, {
+      onEvent: (event) => events.push(event),
+    });
+    queue.send.mockRejectedValueOnce(
+      Object.assign(new QueueError('send', 'unknown', 'transport'), {
+        outcome: 'private outcome',
+        reason: 'private reason',
+      }),
+    );
+    expect((await dispatcher.dispatchOnce()).deferred).toBe(1);
+    expect(events[1]).toMatchObject({ phase: 'send', outcome: 'unknown', reason: 'transport' });
+    expect(JSON.stringify(events)).not.toContain('private');
+    events.length = 0;
+    await dispatcher.dispatchOnce({ signal: AbortSignal.abort() });
+    expect(events).toEqual([]);
   });
 
   it('rejects unbounded resource and timing configurations', () => {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
 import { QueueError, type Reference } from './protocol.js';
 
@@ -17,7 +18,7 @@ export interface OutboxStore {
   claim(
     options: { owner: string; limit: number; leaseMs: number; reference?: Reference },
     signal?: AbortSignal,
-  ): Promise<OutboxLease[]>;
+  ): Promise<OutboxLease[] & { unavailable?: boolean }>;
   /** False means this sender no longer holds the current lease. */
   confirm(lease: OutboxLease, signal?: AbortSignal): Promise<boolean>;
   defer(
@@ -35,6 +36,16 @@ export interface OutboxDispatcherOptions {
   pollMs?: number;
   initialRetryMs?: number;
   maxRetryMs?: number;
+  /** Best-effort fixed-label diagnostics; observers must not block dispatch. */
+  onEvent?: (event: Readonly<OutboxDispatchEvent>) => void;
+}
+
+/** An attempted phase completed; never includes identifiers or underlying errors. */
+export interface OutboxDispatchEvent {
+  phase: 'claim' | 'send' | 'confirm' | 'defer';
+  outcome: 'ok' | 'unknown' | 'failed' | 'stale' | 'unavailable';
+  durationMs: number;
+  reason?: QueueError['reason'] | 'store';
 }
 
 /** Fixed counters only: no payload, tenant, delivery identifier or raw error. */
@@ -64,6 +75,7 @@ const defaults = {
  */
 export class OutboxDispatcher {
   private readonly options: typeof defaults;
+  private readonly onEvent: OutboxDispatcherOptions['onEvent'];
   private activeWorkers = 0;
 
   constructor(
@@ -71,7 +83,9 @@ export class OutboxDispatcher {
     private readonly queue: { send(reference: Reference, signal?: AbortSignal): Promise<void> },
     options: OutboxDispatcherOptions = {},
   ) {
-    this.options = { ...defaults, ...options };
+    const { onEvent, ...limits } = options;
+    this.options = { ...defaults, ...limits };
+    this.onEvent = onEvent;
     const bounds: Array<[number, number, number]> = [
       [this.options.batchSize, 1, 100],
       [this.options.concurrency, 1, 8],
@@ -85,9 +99,34 @@ export class OutboxDispatcher {
       bounds.some(([value, min, max]) => !Number.isInteger(value) || value < min || value > max) ||
       this.options.deadlineMs >= this.options.leaseMs ||
       this.options.initialRetryMs > this.options.maxRetryMs ||
-      this.options.concurrency > this.options.batchSize
+      this.options.concurrency > this.options.batchSize ||
+      (onEvent !== undefined && typeof onEvent !== 'function')
     )
       throw new Error('Invalid outbox dispatcher configuration');
+  }
+
+  private observe(
+    phase: OutboxDispatchEvent['phase'],
+    outcome: OutboxDispatchEvent['outcome'],
+    started: number,
+    reason?: OutboxDispatchEvent['reason'],
+  ): void {
+    if (!this.onEvent) return;
+    try {
+      const returned: unknown = this.onEvent(
+        Object.freeze({
+          phase,
+          outcome,
+          durationMs: Math.max(0, performance.now() - started),
+          ...(reason === undefined ? {} : { reason }),
+        }),
+      );
+      // TypeScript permits an async function where a void callback is expected.
+      // Its rejection is diagnostic failure too, never an unhandled rejection.
+      if (returned instanceof Promise) void returned.catch(() => {});
+    } catch {
+      // Observability cannot change lease, retry, cancellation or completion state.
+    }
   }
 
   /** One bounded pass, also used by HTTP acceptance for its committed reference. */
@@ -113,7 +152,8 @@ export class OutboxDispatcher {
     const deadline = AbortSignal.timeout(this.options.deadlineMs);
     const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
     try {
-      let leases: OutboxLease[];
+      let leases: OutboxLease[] & { unavailable?: boolean };
+      const claimStarted = performance.now();
       try {
         leases = await this.store.claim(
           {
@@ -125,12 +165,22 @@ export class OutboxDispatcher {
           signal,
         );
       } catch {
+        this.observe('claim', 'unavailable', claimStarted, 'store');
         return { ...result, unavailable: true };
       }
       result.claimed = leases.length;
       // The store is trusted server code; enforce its batch bound before sends.
-      if (leases.length > (options.reference ? 1 : this.options.batchSize))
+      if (leases.length > (options.reference ? 1 : this.options.batchSize)) {
+        this.observe('claim', 'failed', claimStarted, 'store');
         return { ...result, recoverable: leases.length, unavailable: true };
+      }
+      if (leases.unavailable) result.unavailable = true;
+      this.observe(
+        'claim',
+        leases.unavailable ? 'unavailable' : 'ok',
+        claimStarted,
+        ...(leases.unavailable ? ['store' as const] : []),
+      );
       let next = 0;
       const worker = async () => {
         while (next < leases.length) {
@@ -139,31 +189,48 @@ export class OutboxDispatcher {
             result.recoverable++;
             continue;
           }
+          const sendStarted = performance.now();
           try {
             await this.queue.send(lease.reference, signal);
+            this.observe('send', 'ok', sendStarted);
           } catch (error) {
+            const outcome =
+              error instanceof QueueError && error.outcome === 'failed' ? 'failed' : 'unknown';
+            const reason =
+              error instanceof QueueError &&
+              ['aborted', 'timeout', 'service', 'transport'].includes(error.reason)
+                ? error.reason
+                : 'transport';
+            this.observe('send', outcome, sendStarted, reason);
             if (signal.aborted) {
               result.recoverable++;
               continue;
             }
-            const outcome = error instanceof QueueError ? error.outcome : 'unknown';
             const exponent = Math.min(30, Math.max(0, lease.attempt - 1));
             const delayMs = Math.min(
               this.options.maxRetryMs,
               this.options.initialRetryMs * 2 ** exponent,
             );
+            const deferStarted = performance.now();
             try {
-              if (await this.store.defer(lease, { delayMs, outcome }, signal)) result.deferred++;
+              const deferred = await this.store.defer(lease, { delayMs, outcome }, signal);
+              this.observe('defer', deferred ? 'ok' : 'stale', deferStarted);
+              if (deferred) result.deferred++;
               else result.stale++;
             } catch {
+              this.observe('defer', 'unavailable', deferStarted, 'store');
               result.recoverable++;
             }
             continue;
           }
+          const confirmStarted = performance.now();
           try {
-            if (await this.store.confirm(lease, signal)) result.queued++;
+            const confirmed = await this.store.confirm(lease, signal);
+            this.observe('confirm', confirmed ? 'ok' : 'stale', confirmStarted);
+            if (confirmed) result.queued++;
             else result.stale++;
           } catch {
+            this.observe('confirm', 'unavailable', confirmStarted, 'store');
             // Send may have succeeded. Keep the row for a future same-reference retry.
             result.recoverable++;
           }

@@ -1,6 +1,7 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Pool, type PoolConfig } from 'pg';
+import { fixturePhases } from './fixture-phases.js';
 
 type Startup =
   | {
@@ -22,6 +23,7 @@ export interface DisposablePostgres {
   watchdogPid: number;
   serverPid: number;
   supervisorExited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
+  cleanupPhases(): { phase: string; elapsedMs: number }[];
   close(): Promise<void>;
 }
 
@@ -38,8 +40,11 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     (resolve) => child.once('exit', (code, signal) => resolve({ code, signal })),
   );
   let diagnostic = '';
+  const phases = fixturePhases();
   child.stderr?.on('data', (chunk: Buffer) => {
-    diagnostic = (diagnostic + chunk.toString()).slice(-1000);
+    const text = chunk.toString();
+    diagnostic = (diagnostic + text).slice(-1000);
+    phases.add(text);
   });
   const startup = await new Promise<Startup>((resolve, reject) => {
     child.once('message', (message: Startup) => resolve(message));
@@ -81,6 +86,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     watchdogPid: startup.watchdogPid,
     serverPid: startup.serverPid,
     supervisorExited,
+    cleanupPhases: phases.snapshot,
     close: async () => {
       closing = true;
       const drained = Promise.allSettled([admin.end(), worker.end(), operations.end()]);

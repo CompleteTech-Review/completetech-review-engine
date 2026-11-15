@@ -8,9 +8,12 @@ together; neither falls back to the migration `DATABASE_URL`. Tenant-resolved
 decisions remain in `audit_events` through the checked tenant factory. Webhook
 signature rejection is transport authentication and is not integrated here.
 
-The API integration does not complete #287: live identity/session handling,
-membership and role grants, coverage of every sensitive endpoint/command, and
-deployment credential provisioning and verification remain outstanding.
+The separately configured [GitHub user session server](github-user-sessions.md)
+uses this boundary for login/session decisions and scoped repository review
+reads. It resolves current membership and live GitHub repository permission;
+unresolved actors still use this global writer. The source does not complete
+#287: registered live credentials, membership/grant provisioning, coverage of
+every sensitive endpoint/command, and deployed role verification remain open.
 
 A trusted caller generates a fresh UUID for each logical decision and reuses it
 with the identical safe fields for retries. Verified identity must come from a trusted
@@ -23,8 +26,12 @@ transaction coordination. This writer itself performs no protected operation.
 
 The writer needs INSERT and narrowly restricted SELECT to compare retries. It now
 checks the current connection before beginning its write: superuser, BYPASSRLS,
-owner, role-escalating, schema-creating, privileged-function and broader table
-credentials are rejected. A dedicated audit login receives only INSERT and SELECT
+database/schema/table-owner, role-escalating, schema-creating, privileged-function and broader table
+credentials are rejected. Ownership is checked independently of ordinary CREATE
+grants, including effective ownership through `pg_database_owner`: an owner can
+restore revoked privileges and destroy a schema containing tables owned by others.
+The current database and durable non-system schemas must remain administrator-owned.
+A dedicated audit login receives only INSERT and SELECT
 on this global table, separate from tenant-service credentials. Restrict
 access to trusted service and authorized security operators; no public audit reader or
 new deployment grants are provided. Update, delete and truncate triggers protect normal

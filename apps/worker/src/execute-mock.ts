@@ -1,0 +1,73 @@
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openTenantDatabase } from '@ctr/db';
+import { prepareReview } from './activities.js';
+import { createMockReviewExecutor, readMockWorkerConfiguration } from './mock-execution.js';
+
+/** Privileged operator entrypoint. Public requests cannot set its environment or arguments. */
+export async function runPersistedMockReview(
+  args: readonly string[],
+  environment: NodeJS.ProcessEnv = process.env,
+  signal?: AbortSignal,
+): Promise<void> {
+  const configuration = readMockWorkerConfiguration(environment);
+  if (!configuration || args.length !== 5) {
+    throw new Error(
+      'Explicit mock configuration and run UUID, expected head, repository, PR number are required',
+    );
+  }
+  const [runId, headSha, repository, prNumber, confirmation] = args;
+  if (
+    !runId ||
+    !headSha ||
+    !/^[0-9a-f]{40}$/.test(headSha) ||
+    !repository ||
+    !prNumber ||
+    !/^[1-9][0-9]*$/.test(prNumber) ||
+    !Number.isSafeInteger(Number(prNumber)) ||
+    confirmation !== '--mock'
+  ) {
+    throw new Error('Invalid persisted mock review arguments');
+  }
+  const database = openTenantDatabase({
+    connectionString: configuration.connectionString,
+    schema: configuration.schema,
+    transactionTimeoutMs: 30000,
+  });
+  try {
+    const prepared = await prepareReview({
+      tenantId: configuration.tenantId,
+      repository,
+      pullRequestNumber: Number(prNumber),
+      headSha,
+      persistedRunId: runId,
+    });
+    const result = await createMockReviewExecutor(configuration, database).execute(
+      prepared,
+      signal,
+    );
+    // Deliberately omit raw evidence, snapshot contents and database credentials.
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+    if (result.status !== 'completed' || result.decision !== 'non_blocking') process.exitCode = 1;
+  } finally {
+    await database.close();
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const controller = new AbortController();
+  const interrupted = (): void => controller.abort();
+  process.once('SIGINT', interrupted);
+  process.once('SIGTERM', interrupted);
+  try {
+    await runPersistedMockReview(process.argv.slice(2), process.env, controller.signal);
+  } catch {
+    process.stderr.write(
+      'Persisted mock review did not complete; inspect the trusted run and database service\n',
+    );
+    process.exitCode = 1;
+  } finally {
+    process.removeListener('SIGINT', interrupted);
+    process.removeListener('SIGTERM', interrupted);
+  }
+}

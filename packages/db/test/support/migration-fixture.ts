@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
 import { startDisposablePostgres } from './disposable-postgres.js';
+import type { InverseCleanupDiagnostics } from './inverse-cleanup-diagnostics.js';
 import {
   discoverMigrations,
   MigrationError,
@@ -38,10 +39,12 @@ export async function withMigrationFixture<T>(
     down: (steps?: number) => Promise<void>;
     catalog: () => Promise<string>;
   }) => Promise<T>,
+  diagnostics?: InverseCleanupDiagnostics,
 ): Promise<T> {
   // Each fixture owns a separate cluster, supervised independently of its client.
   const cluster = await startDisposablePostgres();
   const { schema, admin, worker, operations } = cluster;
+  diagnostics?.observe(cluster.cleanupPhases);
   try {
     await admin.query(
       'CREATE SCHEMA ctr_catalog_helpers; GRANT USAGE ON SCHEMA ctr_catalog_helpers TO ctr',
@@ -562,12 +565,18 @@ export async function withMigrationFixture<T>(
     callbackError = error;
     throw error;
   } finally {
-    await finishFixture(
-      callbackFailed,
-      callbackError,
-      () => cleanupFixture(admin, schema),
-      () => cluster.close(),
-    );
+    diagnostics?.mark('callback-complete');
+    diagnostics?.mark('cleanup-start');
+    try {
+      await finishFixture(
+        callbackFailed,
+        callbackError,
+        () => cleanupFixture(admin, schema),
+        () => (diagnostics ? diagnostics.close(() => cluster.close()) : cluster.close()),
+      );
+    } finally {
+      diagnostics?.mark('cleanup-settled');
+    }
   }
 }
 

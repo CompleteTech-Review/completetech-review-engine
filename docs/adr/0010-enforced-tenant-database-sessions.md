@@ -96,7 +96,7 @@ Refs #292 and #895. The delegated implementation authority permits this narrow
 extension; no independent human security approval is claimed. Durable ingress
 requires a tenant identity lookup before payload access and discovery of due opaque
 references across tenants. Neither capability is granted to the tenant role.
-Migration0023 introduces metadata-only routing projections, maintained atomically
+Migration 0023 introduces metadata-only routing projections, maintained atomically
 by trigger entry points revoked from PUBLIC. Their definer search path is fixed
 and relation references are schema-qualified. The separate read-only metadata
 credential is checked against exact relation/column capabilities on each checkout.

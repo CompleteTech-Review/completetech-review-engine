@@ -41,6 +41,7 @@ export interface ReviewInput {
   readonly pullRequestNumber: number;
   readonly headSha: string;
   readonly files: readonly ReviewFile[];
+  readonly customInstructions?: string;
   readonly policyLayers?: readonly PolicyLayer[];
   readonly mandatoryTools?: readonly MandatoryToolInput[];
   readonly votes?: readonly ModelVote[];
@@ -63,6 +64,14 @@ export interface MockReviewResult {
     readonly algorithm: string;
     readonly anchorCodec: string;
   } | null;
+  readonly instructionAssessment?: {
+    readonly sourceKind: 'mock_input';
+    readonly file: 'custom-instructions';
+    readonly headSha: string;
+    readonly producer: 'custom-instruction-assessment';
+    readonly version: 'ctr-custom-instruction/v1';
+    readonly findingIds: readonly string[];
+  };
   readonly runId: string;
   readonly tenantId: string;
   readonly repository: string;

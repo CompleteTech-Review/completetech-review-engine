@@ -17,12 +17,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "dispatch:ingress": "tsx src/dispatch-ingress.ts",
-    "test:integration": "vitest run test/durable-ingress.integration.test.ts --maxWorkers=1"
+    "test:integration": "vitest run test/durable-ingress.integration.test.ts --maxWorkers=1",
+    "identity:serve": "tsx src/serve-identity.ts"
   },
   "dependencies": {
     "@ctr/config": "workspace:*",
     "@ctr/core": "workspace:*",
     "@ctr/db": "workspace:*",
+    "@ctr/observability": "workspace:*",
     "@ctr/queue": "workspace:*",
     "@fastify/rate-limit": "^11.2.2",
     "fastify": "^5.12.8"

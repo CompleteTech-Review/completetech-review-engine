@@ -90,6 +90,7 @@ jobs:
               ready=1
               break
             fi
+            echo "Packaged API not ready on attempt ${attempt}/30"
             sleep 1
           done
           if [ "$ready" -ne 1 ]; then

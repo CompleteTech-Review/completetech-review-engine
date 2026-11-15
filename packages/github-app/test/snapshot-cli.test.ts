@@ -1,18 +1,31 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import {
+  closeSync,
+  constants,
+  fstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   readdirSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+
+// Read file metadata and contents from one no-follow descriptor.
+function readArtifact(path: string) {
+  const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    return { bytes: readFileSync(file), info: fstatSync(file) };
+  } finally {
+    closeSync(file);
+  }
+}
 
 const require = createRequire(import.meta.url);
 const syntheticToken = 'ghs_123_' + 'A'.repeat(180) + '.' + 'B-'.repeat(90) + '.' + 'C_'.repeat(80);
@@ -175,8 +188,9 @@ it.each(['review', 'planner'] as const)(
       contentHash: summary.contentHash,
     });
     expect(readdirSync(output)).toEqual([`${summary.contentHash}.json`]);
-    expect(statSync(summary.path).mode & 0o777).toBe(0o600);
-    const artifact = JSON.parse(readFileSync(summary.path, 'utf8')) as Record<string, unknown>;
+    const published = readArtifact(summary.path);
+    expect(published.info.mode & 0o777).toBe(0o600);
+    const artifact = JSON.parse(published.bytes.toString('utf8')) as Record<string, unknown>;
     const { contentHash, ...content } = artifact;
     expect(contentHash).toBe(summary.contentHash);
     expect(createHash('sha256').update(JSON.stringify(content)).digest('hex')).toBe(contentHash);
@@ -213,8 +227,6 @@ it.each(['review', 'planner'] as const)(
         },
       ],
     });
-    const before = readFileSync(summary.path);
-    const inode = statSync(summary.path).ino;
     const repeated = run(args(app, output), {
       ...(app === 'review' ? reviewEnv : plannerEnv),
       SYNTHETIC_APP: app,
@@ -222,8 +234,9 @@ it.each(['review', 'planner'] as const)(
     expect(repeated.status).toBe(1);
     expect(repeated.stdout).toBe('');
     expect(repeated.stderr).toBe('Snapshot artifact publication failed\n');
-    expect(readFileSync(summary.path)).toEqual(before);
-    expect(statSync(summary.path).ino).toBe(inode);
+    const retained = readArtifact(summary.path);
+    expect(retained.bytes).toEqual(published.bytes);
+    expect(retained.info.ino).toBe(published.info.ino);
     expect(readdirSync(output)).toEqual([`${summary.contentHash}.json`]);
   },
 );

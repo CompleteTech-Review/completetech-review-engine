@@ -1,5 +1,7 @@
 # Planner comment runtime
 
+**Code preparation only:** the planner schema has not been allocated or installed on this base. The command and processor are not runtime-ready or merge-ready. The original migration SQL is held externally for later integration.
+
 Refs #660, #662, #680 and #844; CTR-REQ-038/039/040/052. This is a bounded
 replacement engineering contract. The original Product Spec section 19A was not
 available. It does not establish generated-plan or independent-verifier acceptance.
@@ -58,7 +60,7 @@ and remote read-back. The command itself does not delete queue messages.
 
 ## Persistence, retry and isolation
 
-Migration 0032 adds tenant-scoped sessions, immutable preview versions, attempts,
+The proposed schema would add tenant-scoped sessions, immutable preview versions, attempts,
 dry-run authorization, delivery observations, ignored-delivery audit and fenced
 comment receipts. Existing app-qualified installation and repository bindings
 remain operator-owned. Each operation rechecks current binding and suspension;
@@ -79,10 +81,10 @@ comment markers or that an unavailable remote outcome has been resolved.
 
 ## Validation and remaining acceptance
 
-The required database CI job separately runs the actual owned PostgreSQL/loopback
+The eventual required database CI job must separately run the actual owned PostgreSQL/loopback
 HTTP contract with `CTR_PLANNER_DATABASE_TESTS=1`; ordinary unit execution reports
 that service case skipped. `@ctr/planner#test` forwards and hashes this flag and
-`CTR_TEST_PG_BINDIR` under Turbo strict mode. A real child-process regression checks
+`CTR_TEST_PG_BINDIR` under Turbo strict mode. A real child-process regression must check
 both propagation and cache-key changes. Prepared service cases are not evidence
 until that selected invocation executes successfully.
 

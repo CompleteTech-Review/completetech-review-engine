@@ -150,7 +150,14 @@ export {
   type BlockingPolicy,
   type BlockingDecision,
 } from './policy.js';
-export { AGENT_COUNT, AgentManifestSchema, type AgentManifest } from './agent.js';
+export {
+  AGENT_COUNT,
+  AgentManifestSchema,
+  AgentManifestV1Schema,
+  AGENT_MANIFEST_V1_JSON_SCHEMA,
+  type AgentManifest,
+  type AgentManifestV1,
+} from './agent.js';
 export { AGENT_CATALOG, type AgentCatalogEntry } from './agent-catalog.js';
 export {
   POLICY_SETTING_REFERENCE,
@@ -295,3 +302,25 @@ export {
   type ProviderUsage,
   type StructuredOutputRequest,
 } from './provider.js';
+export {
+  WORKFLOW_NODE_TYPES,
+  WorkflowNodeSchema,
+  WorkflowDocumentShapeSchema,
+  WorkflowDocumentSchema,
+  WorkflowDocumentJsonSchema,
+  type WorkflowNode,
+  type WorkflowDocument,
+} from './workflow-document.js';
+
+export {
+  RepositoryPolicySchema,
+  RepositoryPolicyThresholdsSchema,
+  REPOSITORY_POLICY_JSON_SCHEMA,
+  resolveRepositoryPolicy,
+  type RepositoryPolicy,
+} from './repository-policy.js';
+
+export {
+  assessCustomInstructions,
+  MAX_CUSTOM_INSTRUCTION_CODE_UNITS,
+} from './custom-instructions.js';
