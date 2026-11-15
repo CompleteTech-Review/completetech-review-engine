@@ -1,112 +1,284 @@
 import { describe, expect, it } from 'vitest';
 import { buildFindingFingerprintV2 } from '@ctr/core';
 import { extractAnchors } from '../src/fingerprint-anchor.js';
-import { MockModelGateway, renderDryRunPayload, runMockReview, runMockReviewWithReconciliation, type ReconciliationPrior, type ReviewInput } from '../src/index.js';
+import {
+  MockModelGateway,
+  renderDryRunPayload,
+  runMockReview,
+  runMockReviewWithReconciliation,
+  type ReconciliationPrior,
+  type ReviewInput,
+} from '../src/index.js';
 
-const oldHead = 'a'.repeat(40), newHead = 'b'.repeat(40), path = 'src/a.ts';
+const oldHead = 'a'.repeat(40),
+  newHead = 'b'.repeat(40),
+  path = 'src/a.ts';
 const oldContent = 'function f(x: string) { eval(x); }';
-const input = (content: string): ReviewInput => ({ tenantId: 'tenant', repository: 'org/repo', pullRequestNumber: 1, headSha: newHead, files: [{ path, content }] });
+const input = (content: string): ReviewInput => ({
+  tenantId: 'tenant',
+  repository: 'org/repo',
+  pullRequestNumber: 1,
+  headSha: newHead,
+  files: [{ path, content }],
+});
 async function prior(): Promise<ReconciliationPrior> {
-  const response = await new MockModelGateway().complete({ headSha: oldHead, files: [{ path, content: oldContent }] });
-  return { tenantId: 'tenant', repository: 'org/repo', pullRequestNumber: 1, headSha: oldHead, path, content: oldContent, fingerprint: response.findings[0]!.fingerprint, state: 'open', agentKey: 'mock-reviewer', rule: 'security/no-eval', algorithm: 'ctr-finding/v2', anchorCodec: 'typescript-5.9.3/ast-v1' };
+  const response = await new MockModelGateway().complete({
+    headSha: oldHead,
+    files: [{ path, content: oldContent }],
+  });
+  return {
+    tenantId: 'tenant',
+    repository: 'org/repo',
+    pullRequestNumber: 1,
+    headSha: oldHead,
+    path,
+    content: oldContent,
+    fingerprint: response.findings[0]!.fingerprint,
+    state: 'open',
+    agentKey: 'mock-reviewer',
+    rule: 'security/no-eval',
+    algorithm: 'ctr-finding/v2',
+    anchorCodec: 'typescript-5.9.3/ast-v1',
+  };
 }
 describe('offline finding reconciliation', () => {
   it('tracks shifted target behind a distinct first eval without adding policy findings', async () => {
-    const h = await prior(); const current = input('function g() { eval(1); }\n\n' + oldContent);
+    const h = await prior();
+    const current = input('function g() { eval(1); }\n\n' + oldContent);
     const actual = await runMockReviewWithReconciliation(current, h);
     const normal = await runMockReview(current);
-    expect(actual.reconciliation).toMatchObject({ classification: 'unchanged', reason: 'matched', currentLine: 3, fingerprint: h.fingerprint });
+    expect(actual.reconciliation).toMatchObject({
+      classification: 'unchanged',
+      reason: 'matched',
+      currentLine: 3,
+      fingerprint: h.fingerprint,
+    });
     expect(actual.findings).toEqual(normal.findings);
     expect(actual.decision).toEqual(normal.decision);
-    expect(renderDryRunPayload(actual).review.comments).toEqual(renderDryRunPayload(normal).review.comments);
+    expect(renderDryRunPayload(actual).review.comments).toEqual(
+      renderDryRunPayload(normal).review.comments,
+    );
   }, 30000);
   it('distinguishes scoped absence, conditional regression, and continued absence', async () => {
     const h = await prior();
-    expect((await runMockReviewWithReconciliation(input('function f() {}'), h)).reconciliation.classification).toBe('resolved_in_observed_scope');
-    expect((await runMockReviewWithReconciliation(input(oldContent), { ...h, state: 'resolved' })).reconciliation.classification).toBe('regressed');
-    expect((await runMockReviewWithReconciliation(input('function f() {}'), { ...h, state: 'resolved' })).reconciliation.classification).toBe('unchanged');
+    expect(
+      (await runMockReviewWithReconciliation(input('function f() {}'), h)).reconciliation
+        .classification,
+    ).toBe('resolved_in_observed_scope');
+    expect(
+      (await runMockReviewWithReconciliation(input(oldContent), { ...h, state: 'resolved' }))
+        .reconciliation.classification,
+    ).toBe('regressed');
+    expect(
+      (await runMockReviewWithReconciliation(input('function f() {}'), { ...h, state: 'resolved' }))
+        .reconciliation.classification,
+    ).toBe('unchanged');
   }, 30000);
   it('does not accept an invented prior hash or an omitted path', async () => {
     const h = await prior();
-    expect((await runMockReviewWithReconciliation(input('function f() {}'), { ...h, fingerprint: '0'.repeat(32) })).reconciliation.reason).toBe('target_unverified');
-    expect((await runMockReviewWithReconciliation({ ...input(''), files: [] }, h)).reconciliation.reason).toBe('current_unavailable');
+    expect(
+      (
+        await runMockReviewWithReconciliation(input('function f() {}'), {
+          ...h,
+          fingerprint: '0'.repeat(32),
+        })
+      ).reconciliation.reason,
+    ).toBe('target_unverified');
+    expect(
+      (await runMockReviewWithReconciliation({ ...input(''), files: [] }, h)).reconciliation.reason,
+    ).toBe('current_unavailable');
   }, 30000);
   it('treats ambiguous or invalid prior observations as unknown', async () => {
     const h = await prior();
-    expect((await runMockReviewWithReconciliation(input('function f() {}'), { ...h, content: 'function f(x: string) { eval(x); eval(x); }' })).reconciliation.classification).toBe('unknown');
-    expect((await runMockReviewWithReconciliation(input('function f() {}'), { ...h, content: 'function (' })).reconciliation.classification).toBe('unknown');
+    expect(
+      (
+        await runMockReviewWithReconciliation(input('function f() {}'), {
+          ...h,
+          content: 'function f(x: string) { eval(x); eval(x); }',
+        })
+      ).reconciliation.classification,
+    ).toBe('unknown');
+    expect(
+      (
+        await runMockReviewWithReconciliation(input('function f() {}'), {
+          ...h,
+          content: 'function (',
+        })
+      ).reconciliation.classification,
+    ).toBe('unknown');
   }, 30000);
   it('returns unknown when a later candidate is not encodable', async () => {
     const h = await prior();
-    const result = await runMockReviewWithReconciliation(input('function g() { eval(1); eval(() => 2); }'), h);
-    expect(result.reconciliation).toMatchObject({ classification: 'unknown', reason: 'observation_failed' });
+    const result = await runMockReviewWithReconciliation(
+      input('function g() { eval(1); eval(() => 2); }'),
+      h,
+    );
+    expect(result.reconciliation).toMatchObject({
+      classification: 'unknown',
+      reason: 'observation_failed',
+    });
   }, 30000);
   it('rejects scope/version/head and accessor violations without executing accessors', async () => {
     const h = await prior();
-    await expect(runMockReviewWithReconciliation(input(oldContent), { ...h, headSha: newHead })).rejects.toThrow('Invalid reconciliation input');
-    await expect(runMockReviewWithReconciliation(input(oldContent), { ...h, tenantId: 'other' })).rejects.toThrow('Invalid reconciliation input');
-    await expect(runMockReviewWithReconciliation(input(oldContent), { ...h, algorithm: 'v1' } as never)).rejects.toThrow('Invalid reconciliation input');
-    let called = false; const malicious = { ...h, get content() { called = true; return oldContent; } };
-    await expect(runMockReviewWithReconciliation(input(oldContent), malicious)).rejects.toThrow('Invalid reconciliation input'); expect(called).toBe(false);
+    await expect(
+      runMockReviewWithReconciliation(input(oldContent), { ...h, headSha: newHead }),
+    ).rejects.toThrow('Invalid reconciliation input');
+    await expect(
+      runMockReviewWithReconciliation(input(oldContent), { ...h, tenantId: 'other' }),
+    ).rejects.toThrow('Invalid reconciliation input');
+    await expect(
+      runMockReviewWithReconciliation(input(oldContent), { ...h, algorithm: 'v1' } as never),
+    ).rejects.toThrow('Invalid reconciliation input');
+    let called = false;
+    const malicious = {
+      ...h,
+      get content() {
+        called = true;
+        return oldContent;
+      },
+    };
+    await expect(runMockReviewWithReconciliation(input(oldContent), malicious)).rejects.toThrow(
+      'Invalid reconciliation input',
+    );
+    expect(called).toBe(false);
   }, 30000);
   it('rejects malformed graphs and keeps ordinary review failures as failures', async () => {
     const h = await prior();
     await expect(runMockReviewWithReconciliation(input('function ('), h)).rejects.toThrow();
-    await expect(runMockReviewWithReconciliation(input(oldContent), { ...h, path: 'a\0.ts' })).rejects.toThrow('Invalid reconciliation input');
-    await expect(runMockReviewWithReconciliation(input(oldContent), { ...h, repository: 'other/repo' })).rejects.toThrow('Invalid reconciliation input');
+    await expect(
+      runMockReviewWithReconciliation(input(oldContent), { ...h, path: 'a\0.ts' }),
+    ).rejects.toThrow('Invalid reconciliation input');
+    await expect(
+      runMockReviewWithReconciliation(input(oldContent), { ...h, repository: 'other/repo' }),
+    ).rejects.toThrow('Invalid reconciliation input');
     const oversized = { ...h, content: 'x'.repeat(1024 * 1024 + 1) };
-    await expect(runMockReviewWithReconciliation(input(oldContent), oversized)).rejects.toThrow('Invalid reconciliation input');
+    await expect(runMockReviewWithReconciliation(input(oldContent), oversized)).rejects.toThrow(
+      'Invalid reconciliation input',
+    );
     for (const suffix of ['\0', '\ud800']) {
-      await expect(runMockReviewWithReconciliation({ ...input(''), files: [] }, { ...h, content: 'x'.repeat(512 * 1024 + 1) + suffix })).rejects.toThrow('Invalid reconciliation input');
+      await expect(
+        runMockReviewWithReconciliation(
+          { ...input(''), files: [] },
+          { ...h, content: 'x'.repeat(512 * 1024 + 1) + suffix },
+        ),
+      ).rejects.toThrow('Invalid reconciliation input');
     }
   }, 30000);
   it('rejects sparse and extra array properties rather than dropping files', async () => {
     const h = await prior();
     const files = new Array(1);
-    Object.defineProperty(files, '4294967295', { value: { path, content: oldContent }, enumerable: true });
-    await expect(runMockReviewWithReconciliation({ ...input(''), files }, h)).rejects.toThrow('Invalid reconciliation input');
+    Object.defineProperty(files, '4294967295', {
+      value: { path, content: oldContent },
+      enumerable: true,
+    });
+    await expect(runMockReviewWithReconciliation({ ...input(''), files }, h)).rejects.toThrow(
+      'Invalid reconciliation input',
+    );
     const votes = new Array(1);
     Object.defineProperty(votes, '4294967295', { value: {}, enumerable: true });
-    await expect(runMockReviewWithReconciliation({ ...input(oldContent), votes } as ReviewInput, h)).rejects.toThrow('Invalid reconciliation input');
+    await expect(
+      runMockReviewWithReconciliation({ ...input(oldContent), votes } as ReviewInput, h),
+    ).rejects.toThrow('Invalid reconciliation input');
     const accessor = [{ path, content: oldContent }];
-    Object.defineProperty(accessor, '0', { get() { throw Error('must not execute'); }, enumerable: true });
-    await expect(runMockReviewWithReconciliation({ ...input(''), files: accessor }, h)).rejects.toThrow('Invalid reconciliation input');
+    Object.defineProperty(accessor, '0', {
+      get() {
+        throw Error('must not execute');
+      },
+      enumerable: true,
+    });
+    await expect(
+      runMockReviewWithReconciliation({ ...input(''), files: accessor }, h),
+    ).rejects.toThrow('Invalid reconciliation input');
   }, 30000);
   it('treats parenthesized eval and exhausted encoding reservation as unknown', async () => {
     const h = await prior();
-    const wrapped = await runMockReviewWithReconciliation(input('function f(x: string) { (eval)(x); }'), h);
-    expect(wrapped.reconciliation).toMatchObject({ classification: 'unknown', reason: 'observation_failed' });
-    const many = `function g() { ${Array.from({length: 3000}, (_, i) => `eval(${i});`).join(' ')} }\n${oldContent}`;
-    expect((await runMockReviewWithReconciliation(input(many), h)).reconciliation.classification).toBe('unknown');
-    const nested = Array.from({ length: 30 }, (_, i) => 'eval('.repeat(55) + String(i) + ')'.repeat(55) + ';').join(' ');
-    expect((await runMockReviewWithReconciliation(input(`function g() { ${nested} }\n${oldContent}`), h)).reconciliation.classification).toBe('unknown');
+    const wrapped = await runMockReviewWithReconciliation(
+      input('function f(x: string) { (eval)(x); }'),
+      h,
+    );
+    expect(wrapped.reconciliation).toMatchObject({
+      classification: 'unknown',
+      reason: 'observation_failed',
+    });
+    const many = `function g() { ${Array.from({ length: 3000 }, (_, i) => `eval(${i});`).join(' ')} }\n${oldContent}`;
+    expect(
+      (await runMockReviewWithReconciliation(input(many), h)).reconciliation.classification,
+    ).toBe('unknown');
+    const nested = Array.from(
+      { length: 30 },
+      (_, i) => 'eval('.repeat(55) + String(i) + ')'.repeat(55) + ';',
+    ).join(' ');
+    expect(
+      (await runMockReviewWithReconciliation(input(`function g() { ${nested} }\n${oldContent}`), h))
+        .reconciliation.classification,
+    ).toBe('unknown');
   }, 30000);
   it('matches accepted core v2 identity bytes for a literal anchor', async () => {
     const literal = 'function f() { eval("a b"); }';
-    const [anchor] = await extractAnchors([{ path, content: literal }], [{ file: path, rule: 'security/no-eval' }], true);
-    const expected = buildFindingFingerprintV2({ agentId: 'mock-reviewer', rule: 'security/no-eval', file: path, identity: ['source', 'typescript-5.9.3/ast-v1', anchor!.anchor, anchor!.discriminator] });
-    const mock = await new MockModelGateway().complete({ headSha: oldHead, files: [{ path, content: literal }] });
+    const [anchor] = await extractAnchors(
+      [{ path, content: literal }],
+      [{ file: path, rule: 'security/no-eval' }],
+      true,
+    );
+    const expected = buildFindingFingerprintV2({
+      agentId: 'mock-reviewer',
+      rule: 'security/no-eval',
+      file: path,
+      identity: ['source', 'typescript-5.9.3/ast-v1', anchor!.anchor, anchor!.discriminator],
+    });
+    const mock = await new MockModelGateway().complete({
+      headSha: oldHead,
+      files: [{ path, content: literal }],
+    });
     expect(mock.findings[0]!.fingerprint).toBe(expected);
     const h = { ...(await prior()), content: literal, fingerprint: expected };
-    expect((await runMockReviewWithReconciliation(input(literal), h)).reconciliation).toMatchObject({ classification: 'unchanged', reason: 'matched' });
+    expect((await runMockReviewWithReconciliation(input(literal), h)).reconciliation).toMatchObject(
+      { classification: 'unchanged', reason: 'matched' },
+    );
   }, 30000);
   it('bounds repeated long-path fingerprint serialization before allocation', async () => {
     const longPath = 'src/' + 'p'.repeat(12000) + '.ts';
-    const original = await new MockModelGateway().complete({ headSha: oldHead, files: [{ path: longPath, content: oldContent }] });
-    const h = { ...(await prior()), path: longPath, fingerprint: original.findings[0]!.fingerprint };
-    const review = (content: string): ReviewInput => ({ ...input(''), files: [{ path: longPath, content }] });
-    expect((await runMockReviewWithReconciliation(review(oldContent), h)).reconciliation).toMatchObject({ classification: 'unchanged', reason: 'matched' });
+    const original = await new MockModelGateway().complete({
+      headSha: oldHead,
+      files: [{ path: longPath, content: oldContent }],
+    });
+    const h = {
+      ...(await prior()),
+      path: longPath,
+      fingerprint: original.findings[0]!.fingerprint,
+    };
+    const review = (content: string): ReviewInput => ({
+      ...input(''),
+      files: [{ path: longPath, content }],
+    });
+    expect(
+      (await runMockReviewWithReconciliation(review(oldContent), h)).reconciliation,
+    ).toMatchObject({ classification: 'unchanged', reason: 'matched' });
     const many = `function g() { ${Array.from({ length: 24 }, (_, i) => `eval(${i});`).join(' ')} }\n${oldContent}`;
-    expect((await runMockReviewWithReconciliation(review(many), h)).reconciliation).toMatchObject({ classification: 'unknown', reason: 'resource_limit' });
+    expect((await runMockReviewWithReconciliation(review(many), h)).reconciliation).toMatchObject({
+      classification: 'unknown',
+      reason: 'resource_limit',
+    });
   }, 30000);
   it('detaches inputs before asynchronous work and enforces new-entry limits', async () => {
-    const h = await prior(); const current = input(oldContent); const pending = runMockReviewWithReconciliation(current, h);
+    const h = await prior();
+    const current = input(oldContent);
+    const pending = runMockReviewWithReconciliation(current, h);
     (current.files[0] as { content: string }).content = 'function f() {}';
     expect((await pending).reconciliation.classification).toBe('unchanged');
-    await expect(runMockReviewWithReconciliation(input('x'.repeat(512 * 1024 + 1)), h)).rejects.toThrow('Invalid reconciliation input');
-    const many = Array.from({ length: 9 }, (_, i) => ({ path: `src/${i}.ts`, content: 'x'.repeat(512 * 1024) }));
-    await expect(runMockReviewWithReconciliation({ ...input(''), files: many }, h)).rejects.toThrow('Invalid reconciliation input');
+    await expect(
+      runMockReviewWithReconciliation(input('x'.repeat(512 * 1024 + 1)), h),
+    ).rejects.toThrow('Invalid reconciliation input');
+    const many = Array.from({ length: 9 }, (_, i) => ({
+      path: `src/${i}.ts`,
+      content: 'x'.repeat(512 * 1024),
+    }));
+    await expect(runMockReviewWithReconciliation({ ...input(''), files: many }, h)).rejects.toThrow(
+      'Invalid reconciliation input',
+    );
     const tooMany = Array.from({ length: 101 }, (_, i) => ({ path: `src/${i}.ts`, content: '' }));
-    await expect(runMockReviewWithReconciliation({ ...input(''), files: tooMany }, h)).rejects.toThrow('Invalid reconciliation input');
+    await expect(
+      runMockReviewWithReconciliation({ ...input(''), files: tooMany }, h),
+    ).rejects.toThrow('Invalid reconciliation input');
   }, 30000);
 });

@@ -161,8 +161,10 @@ function run() {
         // conservatively, with the same finite observer work counter.
         let related = false;
         const inspect = (part: ts.Node, level: number) => {
-          if (++encodingVisits > 100000 || level > 256) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
-          if ((ts.isIdentifier(part) || ts.isStringLiteral(part)) && part.text === 'eval') related = true;
+          if (++encodingVisits > 100000 || level > 256)
+            throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+          if ((ts.isIdentifier(part) || ts.isStringLiteral(part)) && part.text === 'eval')
+            related = true;
           ts.forEachChild(part, (child) => inspect(child, level + 1));
         };
         inspect(node.expression, 0);
@@ -193,8 +195,10 @@ function run() {
       }
       if (
         isEval(node) ||
-        (!input.observer && (ts.isExpressionStatement(node) ||
-          ts.isReturnStatement(node) || ts.isVariableDeclaration(node)))
+        (!input.observer &&
+          (ts.isExpressionStatement(node) ||
+            ts.isReturnStatement(node) ||
+            ts.isVariableDeclaration(node)))
       ) {
         if (input.observer) {
           // Reserve a conservative upper bound before creating the encoded object
@@ -203,7 +207,8 @@ function run() {
           let reservation = 128;
           for (const part of next) reservation += 24 + part.length * 36;
           const reserve = (part: ts.Node, level: number) => {
-            if (++encodingVisits > 100000 || level > 256) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+            if (++encodingVisits > 100000 || level > 256)
+              throw new Error('FINGERPRINT_RESOURCE_LIMIT');
             reservation += 64 + part.getWidth(sf) * 6;
             if (reservation > 65536 || reservedEncodingBytes + reservation > 1024 * 1024)
               throw new Error('FINGERPRINT_RESOURCE_LIMIT');
@@ -242,14 +247,18 @@ function run() {
       const found: { fingerprint: string; line: number }[] = [];
       for (const c of index.candidates) {
         if (!isEval(c.node)) continue;
-        if (c.identity === null || c.scope.includes('<anonymous>') ||
-            (c.scope !== '[]' && index.scopes.get(c.scope) !== 1)) return fail();
+        if (
+          c.identity === null ||
+          c.scope.includes('<anonymous>') ||
+          (c.scope !== '[]' && index.scopes.get(c.scope) !== 1)
+        )
+          return fail();
         // Reserve before either nested anchor JSON or the fingerprint tuple JSON.
         // Each original UTF-16 code unit can expand to at most six JSON ASCII
         // bytes per escaping pass. Scope and identity are escaped twice; path
         // once. Fixed tuple tags, delimiters and hash input are covered by 256.
-        const tupleReservation = 256 + input.observer!.path.length * 6 +
-          (c.scope.length + c.identity.length) * 36;
+        const tupleReservation =
+          256 + input.observer!.path.length * 6 + (c.scope.length + c.identity.length) * 36;
         if (++encodingVisits > 100000 || reservedEncodingBytes + tupleReservation > 1024 * 1024)
           throw new Error('FINGERPRINT_RESOURCE_LIMIT');
         reservedEncodingBytes += tupleReservation;
@@ -258,10 +267,18 @@ function run() {
         combinedAnchorBytes += Buffer.byteLength(anchor);
         if (combinedAnchorBytes > 1024 * 1024) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
         counts.set(anchor, (counts.get(anchor) ?? 0) + 1);
-        const fingerprint = createHash('sha256').update(JSON.stringify([
-          'ctr-finding/v2', 'mock-reviewer', 'security/no-eval', input.observer!.path,
-          ['source', 'typescript-5.9.3/ast-v1', anchor, 'null'],
-        ])).digest('hex').slice(0, 32);
+        const fingerprint = createHash('sha256')
+          .update(
+            JSON.stringify([
+              'ctr-finding/v2',
+              'mock-reviewer',
+              'security/no-eval',
+              input.observer!.path,
+              ['source', 'typescript-5.9.3/ast-v1', anchor, 'null'],
+            ]),
+          )
+          .digest('hex')
+          .slice(0, 32);
         found.push({ fingerprint, line: c.line });
       }
       if ([...counts.values()].some((n) => n !== 1)) return fail();

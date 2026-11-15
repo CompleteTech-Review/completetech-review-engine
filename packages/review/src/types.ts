@@ -127,7 +127,15 @@ export interface ReconciliationAnnotation {
   readonly fingerprint: string;
   readonly path: string;
   readonly classification: 'unchanged' | 'resolved_in_observed_scope' | 'regressed' | 'unknown';
-  readonly reason: 'matched' | 'absent' | 'target_unverified' | 'current_unavailable' | 'observation_failed' | 'resource_limit';
+  readonly reason:
+    | 'matched'
+    | 'absent'
+    | 'target_unverified'
+    | 'current_unavailable'
+    | 'observation_failed'
+    | 'resource_limit';
   readonly currentLine?: number;
 }
-export type ReconciledMockReviewResult = MockReviewResult & { readonly reconciliation: ReconciliationAnnotation };
+export type ReconciledMockReviewResult = MockReviewResult & {
+  readonly reconciliation: ReconciliationAnnotation;
+};
