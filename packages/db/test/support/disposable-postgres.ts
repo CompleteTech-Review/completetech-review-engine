@@ -38,7 +38,11 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     child.once('message', (message: unknown) => resolve(supervisorMessage(message)));
     child.once('error', reject);
     child.once('exit', (code) =>
-      reject(new Error(`disposable PostgreSQL supervisor exited (${code}) [startup diagnostics: {"spawn":"unavailable","exit":"unavailable","reason":"unavailable"}]`)),
+      reject(
+        new Error(
+          `disposable PostgreSQL supervisor exited (${code}) [startup diagnostics: {"spawn":"unavailable","exit":"unavailable","reason":"unavailable"}]`,
+        ),
+      ),
     );
   });
   if (startup.kind !== 'startup') {
@@ -85,8 +89,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
       const exited = new Promise<void>((resolve, reject) => {
         child.once('exit', (code) => {
           if (code === 0) resolve();
-          else
-            reject(new Error(`disposable PostgreSQL supervisor exited (${code})`));
+          else reject(new Error(`disposable PostgreSQL supervisor exited (${code})`));
         });
       });
       child.disconnect();

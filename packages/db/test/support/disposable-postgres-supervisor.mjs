@@ -7,7 +7,12 @@ import { fileURLToPath, URL } from 'node:url';
 import process from 'node:process';
 import { setTimeout } from 'node:timers';
 import pg from 'pg';
-import { fixedError, safeSend, startupDiagnostics, watchdogMessage } from './disposable-postgres-diagnostics.mjs';
+import {
+  fixedError,
+  safeSend,
+  startupDiagnostics,
+  watchdogMessage,
+} from './disposable-postgres-diagnostics.mjs';
 
 // Losing the controller's diagnostic pipe must not interrupt owned cleanup.
 process.stderr.on('error', (error) => {
@@ -173,7 +178,11 @@ try {
   initializing = false;
   if (stopRequested) await shutdown();
 } catch (error) {
-  safeSend(process, { type: 'error', error: fixedError(error), diagnostics: diagnostics.snapshot() });
+  safeSend(process, {
+    type: 'error',
+    error: fixedError(error),
+    diagnostics: diagnostics.snapshot(),
+  });
   await shutdown();
   process.exitCode = 1;
 }

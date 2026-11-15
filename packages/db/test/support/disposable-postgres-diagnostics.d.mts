@@ -11,8 +11,19 @@ export function startupDiagnostics(): {
   postmaster(value: unknown): void;
   snapshot(): Record<string, unknown>;
 };
-export function watchdogMessage(message: unknown, diagnostics: ReturnType<typeof startupDiagnostics>): { kind: string };
+export function watchdogMessage(
+  message: unknown,
+  diagnostics: ReturnType<typeof startupDiagnostics>,
+): { kind: string };
 export function supervisorMessage(message: unknown):
-  | { kind: 'startup'; admin: PoolConfig; worker: PoolConfig; schema: string; supervisorPid: number; watchdogPid: number; serverPid: number }
+  | {
+      kind: 'startup';
+      admin: PoolConfig;
+      worker: PoolConfig;
+      schema: string;
+      supervisorPid: number;
+      watchdogPid: number;
+      serverPid: number;
+    }
   | { kind: 'error'; error: string; diagnostics: Record<string, unknown> }
   | { kind: 'invalid' };
