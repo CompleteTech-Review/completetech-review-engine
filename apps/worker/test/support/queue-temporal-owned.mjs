@@ -26,7 +26,7 @@ import {
   createTemporalHandoffClient,
 } from '../../src/temporal-handoff.ts';
 import { cleanOwnedProcessExit, watchOwnedProcess } from './owned-process-lifecycle.ts';
-import { queueDiagnostic } from './queue-diagnostics.mjs';
+import { queueDiagnostic, sendQueueDiagnostic } from './queue-diagnostics.mjs';
 import { createQueueMockExecutionCredential } from './queue-mock-execution-role.mjs';
 
 // Use the SDK owned by the queue package, rather than relying on an undeclared
@@ -228,13 +228,18 @@ function report(kind, category, details = {}) {
     kind,
     phase: kind === 'cleanup' ? 'cleanup' : phase,
     category,
-    ...details,
+    ...(Number.isInteger(details.code) && details.code >= 0 && details.code <= 255
+      ? { code: details.code }
+      : {}),
+    ...(['SIGTERM', 'SIGKILL', 'SIGINT', 'SIGABRT', 'SIGSEGV', 'SIGHUP'].includes(details.signal)
+      ? { signal: details.signal }
+      : {}),
   });
   if (!diagnostic || (kind === 'operation' ? operationDiagnostic : cleanupDiagnostic)) return;
   if (kind === 'operation') operationDiagnostic = diagnostic;
   else cleanupDiagnostic = diagnostic;
   try {
-    if (process.connected) process.send?.({ queueDiagnostic: diagnostic }, () => {});
+    if (process.connected && process.send) sendQueueDiagnostic(process.send.bind(process), diagnostic);
   } catch {
     // Diagnostics must never replace the fixture failure.
   }

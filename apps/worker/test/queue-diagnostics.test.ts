@@ -1,26 +1,62 @@
 import { describe, expect, it } from 'vitest';
-import { formatQueueDiagnostic, queueDiagnostic } from './support/queue-diagnostics.mjs';
+import {
+  createQueueDiagnosticReceiver,
+  formatQueueDiagnostic,
+  queueDiagnostic,
+  sendQueueDiagnostic,
+} from './support/queue-diagnostics.mjs';
+
+const operation = { kind: 'operation', phase: 'command-replay', category: 'command-deadline' };
+const cleanup = { kind: 'cleanup', phase: 'cleanup', category: 'cleanup-failure' };
 
 describe('queue failure diagnostics', () => {
-  it('reports only allowed fields and bounded exit details', () => {
+  it('rejects non-records, unknown fields, accessors and hostile proxies without reading getters', () => {
     const sentinel = 'secret SQL url token child output';
-    const result = formatQueueDiagnostic({
-      kind: 'operation', phase: 'command-replay', category: 'child-exit', code: 42,
-      signal: sentinel, error: new Error(sentinel), stdout: sentinel,
-    });
-    expect(result).toBe('kind=operation phase=command-replay category=child-exit code=42');
-    expect(result).not.toContain(sentinel);
-    expect(formatQueueDiagnostic({ kind: 'wrapper', phase: 'wrapper', category: 'child-signal', code: Infinity, signal: 'SIGKILL' }))
-      .toBe('kind=wrapper phase=wrapper category=child-signal signal=SIGKILL');
-    expect(queueDiagnostic({ kind: 'operation', phase: 'roundtrip', category: 'child-exit', code: 256 })).toEqual({ kind: 'operation', phase: 'roundtrip', category: 'child-exit' });
+    let read = false;
+    const accessor = { ...operation, get code() { read = true; throw new Error(sentinel); } };
+    const inherited = Object.assign(Object.create(operation), { category: 'failure' });
+    const array = Object.assign([], operation);
+    const hostile = new Proxy({}, { getPrototypeOf() { throw new Error(sentinel); } });
+    const descriptorHostile = new Proxy(operation, { getOwnPropertyDescriptor() { throw new Error(sentinel); } });
+    for (const value of [array, inherited, Object.assign(Object.create(null), operation), accessor,
+      hostile, descriptorHostile, { ...operation, extra: sentinel }, { ...operation, [Symbol(sentinel)]: 1 }, new Error(sentinel)]) {
+      expect(formatQueueDiagnostic(value)).toBeUndefined();
+    }
+    expect(read).toBe(false);
   });
 
-  it('rejects unknown labels and distinguishes operation from cleanup', () => {
-    expect(formatQueueDiagnostic({ kind: 'operation', phase: 'secret', category: 'failure' })).toBeUndefined();
-    expect(formatQueueDiagnostic({ kind: 'operation', phase: 'roundtrip', category: 'secret' })).toBeUndefined();
-    expect(formatQueueDiagnostic(new Error('secret'))).toBeUndefined();
-    expect(formatQueueDiagnostic({ kind: 'cleanup', phase: 'roundtrip', category: 'failure' })).toBeUndefined();
-    expect(formatQueueDiagnostic({ kind: 'cleanup', phase: 'cleanup', category: 'cleanup-failure' })).toBe('kind=cleanup phase=cleanup category=cleanup-failure');
-    expect(formatQueueDiagnostic({ kind: 'operation', phase: 'command-replay', category: 'command-deadline' })).toBe('kind=operation phase=command-replay category=command-deadline');
+  it('validates optional fields instead of dropping invalid values', () => {
+    for (const code of [-1, 256, 0.5, Infinity, NaN, undefined, null, '1']) {
+      expect(queueDiagnostic({ ...operation, code })).toBeUndefined();
+    }
+    for (const code of [0, 255]) expect(queueDiagnostic({ ...operation, code })?.code).toBe(code);
+    for (const signal of ['secret', undefined, null]) {
+      expect(queueDiagnostic({ ...operation, signal })).toBeUndefined();
+    }
+    expect(formatQueueDiagnostic({ ...operation, signal: 'SIGKILL' }))
+      .toBe('kind=operation phase=command-replay category=command-deadline signal=SIGKILL');
+    expect(queueDiagnostic({ ...operation, phase: 'secret' })).toBeUndefined();
+    expect(queueDiagnostic({ ...cleanup, phase: 'roundtrip' })).toBeUndefined();
+  });
+
+  it('validates envelopes and retains first operation and cleanup independently', () => {
+    const receiver = createQueueDiagnosticReceiver();
+    receiver.receive({ queueDiagnostic: operation, extra: 'secret' });
+    receiver.receive({ get queueDiagnostic() { throw new Error('secret'); } });
+    receiver.receive({ queueDiagnostic: { kind: 'wrapper', phase: 'wrapper', category: 'child-exit' } });
+    expect(receiver.formatted()).toEqual([]);
+    receiver.receive({ queueDiagnostic: cleanup });
+    receiver.receive({ queueDiagnostic: operation });
+    receiver.receive({ queueDiagnostic: { ...operation, phase: 'roundtrip' } });
+    receiver.receive({ queueDiagnostic: { ...cleanup, category: 'failure' } });
+    expect(receiver.formatted()).toEqual([
+      'kind=operation phase=command-replay category=command-deadline',
+      'kind=cleanup phase=cleanup category=cleanup-failure',
+    ]);
+  });
+
+  it('does not throw when IPC send fails', () => {
+    expect(() => sendQueueDiagnostic(() => { throw new Error('secret'); }, operation)).not.toThrow();
+    expect(() => sendQueueDiagnostic((_message, callback) => callback(), operation)).not.toThrow();
   });
 });
