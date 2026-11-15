@@ -95,6 +95,81 @@ async function inspectOnlyAfterReclaimed<T>(
   return inspect();
 }
 
+type NegativeDetails = {
+  identity?: { pid: number; backend_start: string };
+  stages: string[];
+  checkoutCount: number;
+};
+
+// The adapter owns the client until identification succeeds; the journal survives store redaction.
+function negativeWriterAdapter(pool: Pool, details: NegativeDetails, journal: unknown[]): Pool {
+  return {
+    connect: async () => {
+      const client = await pool.connect();
+      try {
+        details.checkoutCount++;
+        if (details.checkoutCount !== 1) throw Error('unexpected checkout');
+        const self = await client.query(
+          'SELECT pg_backend_pid() AS pid, backend_start::text AS backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()',
+        );
+        if (self.rows.length !== 1 || typeof self.rows[0].backend_start !== 'string')
+          throw Error('backend identity unavailable');
+        details.identity = self.rows[0] as { pid: number; backend_start: string };
+        return {
+          query: async (text: string, values?: unknown[]) => {
+            const stage = text.startsWith('BEGIN')
+              ? 'begin'
+              : text.startsWith('INSERT')
+                ? 'insert'
+                : text.includes('FOR SHARE')
+                  ? 'locked-readback'
+                  : text === 'COMMIT'
+                    ? 'commit'
+                    : text === 'ROLLBACK'
+                      ? 'rollback'
+                      : 'unexpected';
+            try {
+              const result = await client.query(text, values);
+              details.stages.push(`${stage}:ok`);
+              return result;
+            } catch (error) {
+              const code = (error as { code?: unknown } | null)?.code;
+              details.stages.push(`${stage}:${code === '42501' ? '42501' : 'other'}`);
+              throw error;
+            }
+          },
+          release: (error?: Error | boolean) => client.release(error),
+        } as unknown as PoolClient;
+      } catch (error) {
+        journal.push(error);
+        try {
+          client.release(true);
+        } catch (cleanup) {
+          journal.push(cleanup);
+          throw new AggregateError([error, cleanup], 'adapter checkout cleanup failed', {
+            cause: error,
+          });
+        }
+        throw error;
+      }
+    },
+  } as unknown as Pool;
+}
+
+async function withNegativePoolFinalizer(
+  state: PgState,
+  journal: unknown[],
+  work: () => Promise<void>,
+  end: () => Promise<void>,
+): Promise<void> {
+  await withFinalizers(work, async (errors) => {
+    errors.push(...journal);
+    if (journal.length) state.uncertain = true;
+    await cleanupStep(errors, end);
+    if (errors.length) state.uncertain = true;
+  });
+}
+
 const example = () =>
   JSON.parse(
     readFileSync(
@@ -192,6 +267,60 @@ describe('trusted V1 manifest registry boundary', () => {
     expect(restored).toBe(true);
     expect(state.uncertain).toBe(true);
     expect((caught as AggregateError).errors).toEqual([primary]);
+  });
+  it('retains pre-handoff failures after store redaction and gates owner inspection', async () => {
+    const primary = new Error('identify failed');
+    const cleanup = new Error('release failed');
+    const state = { uncertain: false };
+    const journal: unknown[] = [];
+    const details: NegativeDetails = { stages: [], checkoutCount: 0 };
+    let ended = false;
+    let inspected = false;
+    const client = {
+      query: async () => {
+        throw primary;
+      },
+      release: (discard: unknown) => {
+        expect(discard).toBe(true);
+        throw cleanup;
+      },
+    } as unknown as PoolClient;
+    const pool = { connect: async () => client } as unknown as Pool;
+    const adapter = negativeWriterAdapter(pool, details, journal);
+    const store = createAgentManifestRegistry(adapter, { schema: 'public', registrar: 'trusted' });
+    let redacted: unknown;
+    let caught: unknown;
+    try {
+      await withNegativePoolFinalizer(
+        state,
+        journal,
+        async () => {
+          try {
+            await observeStore(state, () => store.register(example()));
+          } catch (error) {
+            redacted = error;
+            throw error;
+          }
+        },
+        async () => {
+          ended = true;
+        },
+      );
+      await inspectOnlyAfterReclaimed(
+        async () => true,
+        async () => {
+          inspected = true;
+        },
+      );
+    } catch (error) {
+      caught = error;
+    }
+    expect(redacted).toMatchObject({ reason: 'unavailable', cleanupFailed: false });
+    expect(redacted).not.toBe(primary);
+    expect((caught as AggregateError).errors).toEqual([redacted, primary, cleanup]);
+    expect(state.uncertain).toBe(true);
+    expect(ended).toBe(true);
+    expect(inspected).toBe(false);
   });
   it('never inspects rows when owned-backend reclamation fails or is uncertain', async () => {
     for (const reclaimed of [
@@ -815,58 +944,13 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])(
         max: 1,
         connectionTimeoutMillis: 1000,
       });
-      let identity: { pid: number; backend_start: string } | undefined;
-      const stages: string[] = [];
-      let checkoutCount = 0;
+      const details: NegativeDetails = { stages: [], checkoutCount: 0 };
+      const journal: unknown[] = [];
+      const adapter = negativeWriterAdapter(negativePool, details, journal);
       let poolEnded = false;
-      const adapter = {
-        connect: async () => {
-          const client = await negativePool.connect();
-          try {
-            checkoutCount++;
-            if (checkoutCount !== 1) throw Error('unexpected checkout');
-            const self = await client.query(
-              'SELECT pg_backend_pid() AS pid, backend_start::text AS backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()',
-            );
-            if (self.rows.length !== 1 || typeof self.rows[0].backend_start !== 'string')
-              throw Error('backend identity unavailable');
-            identity = self.rows[0] as { pid: number; backend_start: string };
-            return {
-              query: async (text: string, values?: unknown[]) => {
-                const stage = text.startsWith('BEGIN')
-                  ? 'begin'
-                  : text.startsWith('INSERT')
-                    ? 'insert'
-                    : text.includes('FOR SHARE')
-                      ? 'locked-readback'
-                      : text === 'COMMIT'
-                        ? 'commit'
-                        : text === 'ROLLBACK'
-                          ? 'rollback'
-                          : 'unexpected';
-                try {
-                  const result = await client.query(text, values);
-                  stages.push(`${stage}:ok`);
-                  return result;
-                } catch (error) {
-                  const code = (error as { code?: unknown } | null)?.code;
-                  stages.push(`${stage}:${code === '42501' ? '42501' : 'other'}`);
-                  throw error;
-                }
-              },
-              release: (error?: Error | boolean) => client.release(error),
-            } as unknown as PoolClient;
-          } catch (error) {
-            try {
-              client.release(true);
-            } catch (cleanup) {
-              throw new AggregateError([error, cleanup], 'adapter checkout cleanup failed');
-            }
-            throw error;
-          }
-        },
-      } as unknown as Pool;
-      await withFinalizers(
+      await withNegativePoolFinalizer(
+        state,
+        journal,
         async () => {
           await privilegeScope(
             state,
@@ -888,8 +972,8 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])(
                 cleanupFailed: false,
               });
               expect(state.uncertain).toBe(true);
-              expect(checkoutCount).toBe(1);
-              expect(stages).toEqual([
+              expect(details.checkoutCount).toBe(1);
+              expect(details.stages).toEqual([
                 'begin:ok',
                 'insert:ok',
                 'locked-readback:42501',
@@ -900,16 +984,13 @@ describe.skipIf(!process.env['CTR_FIXTURE_TESTS'])(
               fixture.admin.query(`GRANT UPDATE (id) ON "${schema}".agent_manifests TO "${role}"`),
           );
         },
-        async (errors) => {
-          await cleanupStep(errors, async () => {
-            await negativePool.end();
-            poolEnded = true;
-          });
-          if (errors.length) state.uncertain = true;
+        async () => {
+          await negativePool.end();
+          poolEnded = true;
         },
       );
-      if (!poolEnded || !identity) throw Error('backend reclamation unverified');
-      const captured = identity as { pid: number; backend_start: string };
+      if (!poolEnded || !details.identity) throw Error('backend reclamation unverified');
+      const captured = details.identity;
       const owner = await fixture.admin.connect();
       await withFinalizers(
         async () => {
