@@ -176,6 +176,62 @@ try {
   assert.equal(afterFirst.results[0].result.status, 'completed');
   assert.equal(afterFirst.results[0].result.caseDigest, digest(item));
   assert.equal(afterFirst.results[0].result.headDigest, digest(head));
+  const caseResult = afterFirst.results[0].result;
+  assert.deepEqual(
+    {
+      caseId: caseResult.caseId,
+      truePositives: caseResult.truePositives,
+      falsePositives: caseResult.falsePositives,
+      falseNegatives: caseResult.falseNegatives,
+      blockingTruePositives: caseResult.blockingTruePositives,
+      blockingFalsePositives: caseResult.blockingFalsePositives,
+      expectedFindings: caseResult.expectedFindings,
+      actualFindings: caseResult.actualFindings,
+      clean: caseResult.clean,
+      falseBlock: caseResult.falseBlock,
+      inputTokens: caseResult.inputTokens,
+      outputTokens: caseResult.outputTokens,
+    },
+    {
+      caseId: 'engine-owned-synthetic',
+      truePositives: 1,
+      falsePositives: 0,
+      falseNegatives: 0,
+      blockingTruePositives: 1,
+      blockingFalsePositives: 0,
+      expectedFindings: 1,
+      actualFindings: 1,
+      clean: false,
+      falseBlock: false,
+      inputTokens: Math.ceil(head.length / 4),
+      outputTokens: 24,
+    },
+  );
+  // One persisted case makes its counts and measurements the aggregate's totals.
+  const { truePositives: tp, falsePositives: fp, falseNegatives: fn } = caseResult;
+  const { blockingTruePositives: btp, blockingFalsePositives: bfp } = caseResult;
+  const cleanCases = Number(caseResult.clean);
+  const falseBlocks = Number(caseResult.falseBlock);
+  assert.deepEqual(afterFirst.runs[0].outcome.metrics, {
+    truePositives: tp,
+    falsePositives: fp,
+    falseNegatives: fn,
+    precision: tp + fp ? tp / (tp + fp) : null,
+    recall: tp + fn ? tp / (tp + fn) : null,
+    blockingTruePositives: btp,
+    blockingFalsePositives: bfp,
+    blockingPrecision: btp + bfp ? btp / (btp + bfp) : null,
+    cleanCases,
+    falseBlocks,
+    falseBlockRate: cleanCases ? falseBlocks / cleanCases : null,
+    inlineCommentsPerPr: caseResult.inlineComments,
+    meanLatencyMs: caseResult.elapsedMs,
+    inputTokens: caseResult.inputTokens,
+    outputTokens: caseResult.outputTokens,
+    cost: null,
+    costStatus: 'not_measured',
+  });
+  // The transient review and publication are not persisted, so this checks shape only.
   assert.match(afterFirst.results[0].result.resultDigest, /^[0-9a-f]{64}$/);
   assert.equal(
     evaluationDocumentDigest({
