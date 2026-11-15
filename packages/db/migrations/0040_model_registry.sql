@@ -122,6 +122,19 @@ CREATE TRIGGER provider_activation_reviews_owner_guard
 BEFORE INSERT OR UPDATE OR DELETE ON provider_activation_reviews
 FOR EACH ROW EXECUTE FUNCTION guard_provider_activation_reviews();
 
+-- TRUNCATE bypasses row triggers and RLS, including for the table owner.
+CREATE FUNCTION guard_registry_truncate() RETURNS trigger
+LANGUAGE plpgsql SET search_path TO pg_catalog AS $$
+BEGIN
+  RAISE EXCEPTION 'registry records cannot be truncated' USING ERRCODE = '23514';
+END;
+$$;
+CREATE TRIGGER provider_connection_versions_no_truncate BEFORE TRUNCATE ON provider_connection_versions FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate();
+CREATE TRIGGER provider_connection_states_no_truncate BEFORE TRUNCATE ON provider_connection_states FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate();
+CREATE TRIGGER model_registry_versions_no_truncate BEFORE TRUNCATE ON model_registry_versions FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate();
+CREATE TRIGGER model_registry_states_no_truncate BEFORE TRUNCATE ON model_registry_states FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate();
+CREATE TRIGGER provider_activation_reviews_no_truncate BEFORE TRUNCATE ON provider_activation_reviews FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate();
+
 CREATE FUNCTION guard_registry_version_immutability() RETURNS trigger
 LANGUAGE plpgsql SET search_path TO pg_catalog AS $$
 BEGIN
@@ -162,6 +175,9 @@ BEGIN
   END IF;
   IF OLD.checked_at IS NOT NULL AND (NEW.checked_at IS NULL OR NEW.checked_at < OLD.checked_at) THEN
     RAISE EXCEPTION 'health observation cannot move backwards' USING ERRCODE = '23514';
+  END IF;
+  IF NEW.checked_at = OLD.checked_at AND OLD.health_status = 'unhealthy' AND NEW.health_status = 'healthy' THEN
+    RAISE EXCEPTION 'unhealthy observation wins ties' USING ERRCODE = '23514';
   END IF;
   IF NEW.checked_at > clock_timestamp() + interval '5 seconds' THEN
     RAISE EXCEPTION 'health observation is in the future' USING ERRCODE = '23514';

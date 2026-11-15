@@ -280,6 +280,14 @@ export class RegistryRuntime {
     this.active(signal);
     let credential: string | undefined;
     if (provider.requiresCredential) {
+      // Re-read immediately before credential access; independent stores cannot make
+      // this check atomic with the resolver. Later dispatch checks remain required.
+      const current = await this.load(tenantId, reference, signal, requireHealth);
+      const currentProvider = this.binding(current);
+      if (this.definition(current) !== this.definition(selection) || currentProvider !== provider)
+        throw new RegistryRuntimeError('unavailable');
+      await this.authorize(tenantId, current, currentProvider, signal);
+      this.active(signal);
       try {
         credential = await this.options.resolveCredential(
           selection.connection.vaultReference,

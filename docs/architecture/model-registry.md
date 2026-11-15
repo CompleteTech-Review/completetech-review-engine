@@ -52,6 +52,10 @@ capability requires a new version.
 | Model state           | `enabled`, health `status`, `checkedAt` and `validUntil`                                                                                                                                                           |
 | Activation review     | Review `id`, `tenantId`, exact `connectionId` and `connectionVersion`, `providerFingerprint`, `contractVersion`, `contractSha256`, `documentUrl`, `reviewedBy`, `reviewedAt`, `expiresAt`, `decision`, `revokedAt` |
 
+Statement-level guards reject TRUNCATE on all five registry tables, including by the owner.
+Equal-time health observations resolve in favor of unhealthy; a newer observation can
+restore health.
+
 New connections and models are disabled. Model health starts as `unknown` with no
 timestamps. Enabling a record does not establish health. Revocation is distinct
 from a reversible disable; use a new connection version after revocation.
@@ -107,6 +111,9 @@ expired, future-dated or mismatched review rejects admission with
 or revocation wins a tie before the review identifier breaks remaining ties. An
 older approval is not a fallback when the selected record fails.
 
+The store is reloaded and the immutable definition and authority checked immediately
+before credential resolution. This does not make database state atomic with an
+independent vault; post-resolution and per-network-request checks remain necessary.
 These checks precede both credential resolution and adapter construction. The
 runtime repeats them after resolution and before invocation. It also supplies
 `RegistryProviderCallContext.authorize` to the trusted adapter factory. A network

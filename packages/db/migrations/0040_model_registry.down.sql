@@ -8,3 +8,4 @@ DROP TABLE provider_connection_versions;
 DROP FUNCTION guard_registry_model_state();
 DROP FUNCTION guard_registry_connection_revocation();
 DROP FUNCTION guard_registry_version_immutability();
+DROP FUNCTION guard_registry_truncate();

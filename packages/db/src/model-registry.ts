@@ -608,7 +608,8 @@ export function createModelRegistryStore(database: TenantDatabase): ModelRegistr
           if (!record) throw new RegistryStoreError('not_found');
           const result = await q.query(
             `UPDATE model_registry_states SET health_status=$4,checked_at=$5,valid_until=$6
-          WHERE tenant_id=$1 AND id=$2 AND version=$3 AND (checked_at IS NULL OR checked_at <= $5::timestamptz)`,
+          WHERE tenant_id=$1 AND id=$2 AND version=$3 AND (checked_at IS NULL OR checked_at < $5::timestamptz OR
+            (checked_at = $5::timestamptz AND NOT (health_status = 'unhealthy' AND $4 = 'healthy'))) `,
             [
               tenantId,
               input.modelId,

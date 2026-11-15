@@ -484,6 +484,47 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
     ).rejects.toMatchObject({ code: '42501' });
   });
 
+  it('blocks TRUNCATE by a granted nonowner and actual owner on each protected table', async () => {
+    const tables = ['provider_connection_versions', 'provider_connection_states', 'model_registry_versions', 'model_registry_states', 'provider_activation_reviews'];
+    for (const table of tables) {
+      await fixture.admin.query(`GRANT TRUNCATE ON "${schema}"."${table}" TO "${role}"`);
+      for (const pool of [directPool, fixture.worker]) {
+        await expect(pool.query(`TRUNCATE "${schema}"."${table}" CASCADE`)).rejects.toMatchObject({ code: '23514' });
+      }
+    }
+    await expect(directPool.query(`TRUNCATE ${tables.map((table) => `"${schema}"."${table}"`).join(', ')}`)).rejects.toMatchObject({ code: '23514' });
+    // A regular temporary table remains truncatable, proving this is not a blanket SQL failure.
+    const client = await fixture.worker.connect();
+    try {
+      await client.query('CREATE TEMP TABLE registry_truncate_control (value integer)');
+      await client.query('INSERT INTO registry_truncate_control VALUES (1)');
+      await client.query('TRUNCATE registry_truncate_control');
+      expect((await client.query('SELECT count(*)::int AS n FROM registry_truncate_control')).rows[0].n).toBe(0);
+      await client.query('DROP TABLE registry_truncate_control');
+    } finally {
+      client.release();
+    }
+  });
+
+  it('keeps unhealthy health on equal timestamps in both commit orders and direct writes', async () => {
+    for (const order of [['healthy', 'unhealthy'], ['unhealthy', 'healthy']] as const) {
+      const target = await syntheticConnection();
+      const now = Date.now();
+      const observation = { ...target.ref, checkedAt: new Date(now).toISOString(), validUntil: new Date(now + 60_000).toISOString() };
+      await store.recordHealth(tenantA, { ...observation, status: order[0] });
+      if (order[1] === 'healthy') {
+        await expect(store.recordHealth(tenantA, { ...observation, status: order[1] })).rejects.toMatchObject({ reason: 'conflict' });
+      } else {
+        await store.recordHealth(tenantA, { ...observation, status: order[1] });
+      }
+      expect((await store.getSelection(tenantA, target.ref))?.model.health.status).toBe('unhealthy');
+      await expect(direct(directPool, tenantA, 'UPDATE model_registry_states SET health_status=$1 WHERE id=$2 AND version=$3', ['healthy', target.model.id, target.model.version])).rejects.toMatchObject({ code: '23514' });
+      // Newer healthy observations are allowed as a negative control.
+      await store.recordHealth(tenantA, { ...observation, status: 'healthy', checkedAt: new Date(now + 1).toISOString() });
+      expect((await store.getSelection(tenantA, target.ref))?.model.health.status).toBe('healthy');
+    }
+  });
+
   it('records exact-version health and rejects stale observation overwrites', async () => {
     await store.setConnectionEnabled(tenantA, { id: connection.id, version: 1, enabled: true });
     await store.setModelEnabled(tenantA, { id: model.id, version: 1, enabled: true });

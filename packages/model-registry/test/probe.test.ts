@@ -237,6 +237,20 @@ afterEach(() => {
 });
 
 describe('registry capability probe and health receipt', () => {
+  it('reloads a revoked managed review before resolving credentials for a probe', async () => {
+    const first = selection('anthropic');
+    const h = harness(first);
+    h.getSelection.mockImplementationOnce(async () => {
+      h.setSelection({ ...first, activationReview: { ...first.activationReview!, decision: 'rejected' } });
+      return first;
+    });
+    await expect(h.runtime.probe(TENANT, REFERENCE)).rejects.toMatchObject({ reason: 'terms_not_current' });
+    expect(h.getSelection).toHaveBeenCalledTimes(2);
+    expect(h.resolveCredential).not.toHaveBeenCalled();
+    expect(h.createAdapter).not.toHaveBeenCalled();
+    expect(h.transport).toEqual([]);
+  });
+
   it('bootstraps unknown health only after the actual full adapter profile succeeds', async () => {
     const h = harness();
     await expect(
@@ -369,7 +383,7 @@ describe('registry capability probe and health receipt', () => {
     await expect(h.runtime.probe(TENANT, REFERENCE)).resolves.toMatchObject({
       provider: 'anthropic',
     });
-    expect(h.getSelection).toHaveBeenCalledTimes(4);
+    expect(h.getSelection).toHaveBeenCalledTimes(5);
     expect(h.transport).toEqual(['invoke', 'stream']);
     expect(h.recordHealth.mock.calls[0]![1].status).toBe('healthy');
   });

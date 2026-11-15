@@ -159,7 +159,7 @@ describe('registry-backed invocation admission', () => {
   it('loads the exact trusted reference, resolves its vault reference, and invokes the actual adapter with the registered alias', async () => {
     const h = harness();
     const result = await h.runtime.invoke(TENANT, REFERENCE, PLAIN);
-    expect(h.getSelection).toHaveBeenCalledTimes(2);
+    expect(h.getSelection).toHaveBeenCalledTimes(3);
     expect(h.getSelection).toHaveBeenNthCalledWith(1, TENANT, REFERENCE, expect.any(AbortSignal));
     expect(h.getSelection).toHaveBeenNthCalledWith(2, TENANT, REFERENCE, expect.any(AbortSignal));
     expect(h.resolveCredential).toHaveBeenCalledWith(
@@ -176,7 +176,7 @@ describe('registry-backed invocation admission', () => {
         authorize: expect.any(Function),
       }),
     );
-    expect(h.order).toEqual(['load', 'resolve', 'factory', 'load']);
+    expect(h.order).toEqual(['load', 'load', 'resolve', 'factory', 'load']);
     expect(h.respond).toHaveBeenCalledTimes(1);
     expect(h.invoke).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -570,6 +570,28 @@ describe('registry-backed invocation admission', () => {
     expect(h.invoke).not.toHaveBeenCalled();
   });
 
+  it.each(['revoked', 'disabled', 'definition'] as const)(
+    'rechecks %s after initial admission and before credential resolution',
+    async (state) => {
+      const h = harness();
+      const first = selection();
+      h.getSelection.mockImplementationOnce(async () => {
+        h.setSelection({
+          ...first,
+          connection: { ...first.connection, revoked: state === 'revoked', enabled: state !== 'disabled' },
+          model: { ...first.model, modelAlias: state === 'definition' ? 'changed' : first.model.modelAlias },
+        });
+        return first;
+      });
+      await expect(h.runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({
+        reason: state === 'definition' ? 'unavailable' : state,
+      });
+      expect(h.getSelection).toHaveBeenCalledTimes(2);
+      expect(h.resolveCredential).not.toHaveBeenCalled();
+      expect(h.createAdapter).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(['revoked', 'disabled', 'missing'] as const)(
     'rechecks %s state after asynchronous credential resolution',
     async (state) => {
@@ -593,7 +615,7 @@ describe('registry-backed invocation admission', () => {
       await expect(h.runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({
         reason: state === 'missing' ? 'unavailable' : state,
       });
-      expect(h.getSelection).toHaveBeenCalledTimes(2);
+      expect(h.getSelection).toHaveBeenCalledTimes(3);
       expect(h.invoke).not.toHaveBeenCalled();
     },
   );
@@ -983,6 +1005,20 @@ function managedHarness(
 }
 
 describe('persisted managed-provider activation review', () => {
+  it('rejects a review revoked after admission before resolving credentials', async () => {
+    const first = managedSelection();
+    const h = managedHarness(first);
+    h.getSelection.mockImplementationOnce(async () => {
+      h.setSelection({ ...first, activationReview: { ...first.activationReview!, revokedAt: new Date().toISOString() } });
+      return first;
+    });
+    await expect(h.runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({ reason: 'terms_not_current' });
+    expect(h.getSelection).toHaveBeenCalledTimes(2);
+    expect(h.resolveCredential).not.toHaveBeenCalled();
+    expect(h.createAdapter).not.toHaveBeenCalled();
+    expect(h.transport).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['unqualified-latest', 'unsupported'],
     ['claude-sonnet-4-6', 'credentials_unavailable'],
@@ -1011,7 +1047,7 @@ describe('persisted managed-provider activation review', () => {
         credentialFile: '/proc/ctr-registry-synthetic-missing-key',
       });
       await expect(runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({ reason });
-      expect(h.getSelection).toHaveBeenCalledTimes(1);
+      expect(h.getSelection).toHaveBeenCalledTimes(reason === 'credentials_unavailable' ? 2 : 1);
     },
   );
 
@@ -1076,7 +1112,7 @@ describe('persisted managed-provider activation review', () => {
         authorize: expect.any(Function),
       }),
     );
-    expect(h.getSelection).toHaveBeenCalledTimes(4);
+    expect(h.getSelection).toHaveBeenCalledTimes(5);
     expect(h.transport).toHaveBeenCalledTimes(2);
     expect(h.respond).toHaveBeenCalledTimes(1);
   });
