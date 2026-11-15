@@ -412,6 +412,10 @@ describe('planner-only scoped comments transport', () => {
       }),
     );
     const delayed = await later.client.createComment(7, 'Dry run').catch((error: unknown) => error);
+    expect(delayed).toBeInstanceOf(PlannerTransportError);
+    if (!(delayed instanceof PlannerTransportError)) {
+      throw new Error('Expected PlannerTransportError');
+    }
     expect(delayed).toMatchObject({ reason: 'rate_limited', status: 429 });
     expect(delayed.retryAfterMs).toBeGreaterThan(590_000);
     later.client.close();
