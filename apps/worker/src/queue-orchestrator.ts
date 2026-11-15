@@ -1,5 +1,6 @@
 import type { Reference } from '@ctr/queue';
-import type { QueuedReviewDelivery, WorkflowHandoff, WorkflowHandoffStore } from '@ctr/db';
+import type { QueuedReviewDelivery, WorkflowHandoffStore } from '@ctr/db';
+import type { WorkflowHandoff } from '@ctr/queue';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

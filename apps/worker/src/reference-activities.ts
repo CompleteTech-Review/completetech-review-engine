@@ -1,6 +1,7 @@
 import { Context } from '@temporalio/activity';
 import { ApplicationFailure, CancelledFailure } from '@temporalio/common';
-import { workflowHandoffDigest, type TenantDatabase, type WorkflowHandoffInput } from '@ctr/db';
+import type { TenantDatabase } from '@ctr/db';
+import { workflowHandoffDigest, type WorkflowHandoffInput } from '@ctr/queue';
 import { prepareReview } from './activities.js';
 import { createMockReviewExecutor, type MockWorkerConfiguration } from './mock-execution.js';
 import type { PreparedReview, ReviewWorkflowResult } from './types.js';

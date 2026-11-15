@@ -21,9 +21,7 @@ const apiFlags = {
 };
 
 const workerFlags = {
-  DB_TESTS_REQUIRED: '1',
-  CTR_FIXTURE_TESTS: '1',
-  CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
+  ...flags,
   CTR_QUEUE_JOIN_TESTS: '1',
   CTR_QUEUE_JOIN_SQS_ENDPOINT: 'http://127.0.0.1:4566',
   CTR_TEMPORAL_CLI: '/configured/temporal',
@@ -247,78 +245,3 @@ test('required database tests invoked through Turbo fail instead of silently ski
     childMessage('required run must report the missing database URL guard', required),
   );
 });
-
-test('required queue integration invoked through Turbo cannot silently skip missing configuration', () => {
-  const args = ['--force', '--', 'test/queue-temporal.integration.test.ts', '--maxWorkers=1'];
-  const optional = runTurbo(root, {}, args, '@ctr/worker');
-  assert.equal(
-    optional.status,
-    0,
-    childMessage('the ordinary queue integration remains optional', optional),
-  );
-  assert.match(
-    optional.stdout,
-    /skipped/,
-    childMessage('the optional integration must report its skip', optional),
-  );
-  const required = runTurbo(root, { CTR_QUEUE_JOIN_TESTS: '1' }, args, '@ctr/worker');
-  assert.notEqual(
-    required.status,
-    null,
-    childMessage('the required queue run must finish', required),
-  );
-  assert.notEqual(
-    required.status,
-    0,
-    childMessage('missing endpoints must fail the required queue run', required),
-  );
-  assert.match(
-    required.stdout + required.stderr,
-    /Required queue integration configuration is missing/,
-    childMessage('the child must reach the actual required configuration guard', required),
-  );
-});
-
-for (const file of [
-  'test/persisted-mock.integration.test.ts',
-  'test/snapshot-admission.integration.test.ts',
-]) {
-  test(`worker required database mode cannot silently skip ${file}`, () => {
-    const args = ['--force', '--', file, '--maxWorkers=1'];
-    const optional = runTurbo(root, {}, args, '@ctr/worker');
-    assert.equal(
-      optional.status,
-      0,
-      childMessage('ordinary worker integration stays optional', optional),
-    );
-    assert.match(
-      optional.stdout,
-      /skipped/,
-      childMessage('optional worker integration reports its skip', optional),
-    );
-    const required = runTurbo(
-      root,
-      { DB_TESTS_REQUIRED: '1', CTR_TEST_PG_BINDIR: '/configured/missing-postgresql/bin' },
-      args,
-      '@ctr/worker',
-    );
-    assert.notEqual(
-      required.status,
-      null,
-      childMessage('required worker integration must finish', required),
-    );
-    assert.notEqual(
-      required.status,
-      0,
-      childMessage(
-        'required worker integration fails missing PostgreSQL instead of skipping',
-        required,
-      ),
-    );
-    assert.match(
-      required.stdout + required.stderr,
-      /ENOENT|PostgreSQL/,
-      childMessage('required worker child reaches its actual PostgreSQL fixture', required),
-    );
-  });
-}

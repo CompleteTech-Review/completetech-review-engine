@@ -30,14 +30,6 @@ export {
   type ReviewExecutionOutcome,
   type ReviewExecutionReceipt,
 } from './review-execution-store.js';
-export {
-  openCommitSnapshotStore,
-  SnapshotAdmissionError,
-  type SnapshotAdmissionRequest,
-  type SnapshotAdmissionBinding,
-  type CapturedPullRequest,
-  type SnapshotAdmissionReceipt,
-} from './commit-snapshot-store.js';
 export { openIngressMetadata, type IngressMetadata } from './ingress-metadata.js';
 export {
   createWebhookInbox,
@@ -46,6 +38,26 @@ export {
   type StoredIngress,
 } from './webhook-inbox.js';
 export {
+  openInstallationControlDatabase,
+  InstallationControlDatabaseError,
+} from './installation-lifecycle.js';
+export type {
+  InstallationControlDatabase,
+  LifecycleControlBinding,
+  LifecycleControlObservation,
+  LifecycleControlResult,
+} from './installation-lifecycle.js';
+
+export {
+  openCommitSnapshotStore,
+  SnapshotAdmissionError,
+  type SnapshotAdmissionRequest,
+  type SnapshotAdmissionBinding,
+  type CapturedPullRequest,
+  type SnapshotAdmissionReceipt,
+} from './commit-snapshot-store.js';
+
+export {
   openWorkflowConsumerRouting,
   ConsumerRoutingError,
   type ConsumerRouting,
@@ -53,14 +65,8 @@ export {
 export {
   openWorkflowHandoffStore,
   cancelWorkflowHandoffBeforeStart,
-  workflowHandoffInput,
-  workflowHandoffDigest,
   WorkflowHandoffError,
-  type WorkflowHandoff,
-  type WorkflowHandoffInput,
   type WorkflowHandoffStore,
-  type WorkflowAdmissionReceipt,
-  type WorkflowTopology,
   type QueuedReviewDelivery,
   type DeliveryResolution,
 } from './workflow-handoff.js';

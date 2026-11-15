@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Connection, defaultPayloadConverter, type Client } from '@temporalio/client';
 import { WorkflowNotFoundError } from '@temporalio/common';
-import { workflowHandoffDigest, workflowHandoffInput, type WorkflowHandoff } from '@ctr/db';
+import { workflowHandoffDigest, workflowHandoffInput, type WorkflowHandoff } from '@ctr/queue';
 import {
   createSdkTemporalHandoffPort,
   createTemporalHandoffClient,

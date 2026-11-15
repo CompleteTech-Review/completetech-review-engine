@@ -20,7 +20,7 @@ configuration is a privileged operator action. No public request selects its
 tenant, installation or credential. Dashboard OAuth and installation bootstrap
 remain separate work.
 
-Apply migrations through 0028 with the migration owner. The runtime connection
+Apply the complete ordered migration chain with the migration owner (including 0028 and 0034). The runtime connection
 must pass `openTenantDatabase`: non-owner, no bypass/superuser/role memberships,
 no schema creation, FORCE RLS with tenant guards, and no global security-audit
 access. Grant schema USAGE; SELECT/UPDATE on installations, repositories and
@@ -55,7 +55,9 @@ never full text, HTTP response bodies, keys or database diagnostics.
 The database store resolves and locks the current active installation,
 app-qualified repository grant and nonarchived repository under checked tenant
 RLS. Same-PR admissions and executions take the same transaction advisory lock before
-PR/run row locks, preventing retry/execution lock inversion. Acquisition
+PR/run row locks, preventing retry/execution lock inversion. Admission and verified
+execution lock the installation before the repository and binding, matching lifecycle
+updates, then recheck the active authority under those locks. Acquisition
 runs within that bounded transaction so binding revocation/suspension cannot
 race the commit. Network capability is server-owned and fixed to GitHub.com;
 caller-supplied transports/origins are unavailable in the production entrypoint.
@@ -73,6 +75,8 @@ after its last read; no cross-service atomicity is claimed.
 This worker-compatible profile permits at most 100 files, 512 KiB per decoded
 file, 4 MiB total decoded text and 2 MiB per response body. Capture-only supports
 up to 300 files; the canonical persisted document is additionally limited to 10 MiB.
+Admission also rejects captures whose exact worker input, including duplicated
+JSON-escaped text, exceeds 10 MiB before creating a snapshot or run.
 Admission deliberately rejects the larger unsupported worker
 profile. Removed files have explicit null head contents and are excluded from
 head scanning. Binary, malformed, oversized or incomplete acquisition fails.
@@ -124,3 +128,26 @@ Owned loopback GitHub protocol and real PostgreSQL acceptance tests cover the
 joined caller, wrong authority, stale/uncertain outcomes, immutable replay and
 suspension after admission. Their execution evidence must be recorded separately;
 test source, skipped cases and synthetic credentials do not establish acceptance.
+
+Migration owner compatibility (#1107): migration0028 must run in the normal
+migration runner's atomic transaction under the table owner (or a separately
+approved migration administrator). It holds exclusive locks on the snapshot and
+installation tables while temporarily removing FORCE only for cross-tenant FK
+validation, then restores FORCE before commit. Keep the transaction wrapper for
+any manual application. The checked tenant credential receives no owner or bypass
+authority. This is the existing plain transactional fresh-database migration path;
+it does not qualify lock duration or an online rollout on populated production
+tables. Plan the maintenance window using the migration guidance in the DB README.
+
+The owner regression uses actual PostgreSQL16, two populated tenants and a
+separately authenticated non-owner runtime role. It checks up/down/reapply, policy
+and constraint preservation, tenant isolation, both exclusive locks during the
+temporary state, and FORCE restoration after deliberate up/down DDL failures.
+This does not replace the canonical migration catalog gate. Regenerate and validate
+the catalog for the complete ordered chain; do not hand-edit it to claim completion.
+
+See [owner migration evidence](snapshot-migration-owner-evidence.md) for the
+original42501 reproduction, the final120-case no-alias PostgreSQL run, and the
+remaining integration limits. Runtime integrity tests assert sanitized facade
+errors and unchanged rows, then independently verify native SQLSTATE using the
+actual restricted service login with explicit tenant-local transactions.

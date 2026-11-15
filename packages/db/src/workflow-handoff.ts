@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
+import {
+  workflowHandoffInput,
+  workflowHandoffDigest,
+  type WorkflowAdmissionReceipt,
+  type WorkflowTopology,
+  type WorkflowHandoff,
+} from '@ctr/queue';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 import type { ConsumerRouting } from './workflow-consumer-routing.js';
+import { lockSnapshotPullRequest } from './snapshot-lock.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
@@ -29,30 +37,6 @@ export type DeliveryResolution =
         | 'invalid_delivery';
     }>;
 
-export interface WorkflowAdmissionReceipt {
-  readonly tenantId: string;
-  readonly runId: string;
-  readonly snapshotId: string;
-  readonly headSha: string;
-  readonly contentHash: string;
-  readonly repository: string;
-  readonly pullNumber: number;
-}
-export interface WorkflowTopology {
-  readonly namespace: string;
-  readonly orchestratorQueue: string;
-  readonly agentQueue: string;
-}
-export interface WorkflowHandoff extends WorkflowAdmissionReceipt, WorkflowTopology {
-  readonly referenceId: string;
-  readonly workflowId: string;
-  readonly inputDigest: string;
-  readonly state: 'prepared' | 'starting' | 'started' | 'cancelled';
-  readonly attemptedAt?: string;
-  readonly temporalRunId?: string;
-  readonly cancelledAt?: string;
-}
-
 export class WorkflowHandoffError extends Error {
   constructor(readonly reason: 'input' | 'unavailable' | 'conflict' | 'not_ready') {
     super(`Workflow handoff ${reason}`);
@@ -60,36 +44,6 @@ export class WorkflowHandoffError extends Error {
   }
 }
 
-/** The canonical order is part of queued-mock-v1's immutable input contract. */
-export function workflowHandoffInput(value: WorkflowAdmissionReceipt & WorkflowTopology) {
-  return Object.freeze({
-    contractVersion: 'queued-mock-v1' as const,
-    tenantId: value.tenantId,
-    repository: value.repository,
-    pullRequestNumber: value.pullNumber,
-    headSha: value.headSha,
-    persistedRunId: value.runId,
-    snapshotId: value.snapshotId,
-    contentHash: value.contentHash,
-    agentTaskQueue: value.agentQueue,
-  });
-}
-export type WorkflowHandoffInput = ReturnType<typeof workflowHandoffInput>;
-
-export function workflowHandoffDigest(value: WorkflowHandoffInput): string {
-  const ordered: WorkflowHandoffInput = {
-    contractVersion: value.contractVersion,
-    tenantId: value.tenantId,
-    repository: value.repository,
-    pullRequestNumber: value.pullRequestNumber,
-    headSha: value.headSha,
-    persistedRunId: value.persistedRunId,
-    snapshotId: value.snapshotId,
-    contentHash: value.contentHash,
-    agentTaskQueue: value.agentTaskQueue,
-  };
-  return createHash('sha256').update(JSON.stringify(ordered)).digest('hex');
-}
 const unavailable = (reason: Extract<DeliveryResolution, { kind: 'unavailable' }>['reason']) =>
   Object.freeze({ kind: 'unavailable' as const, reason });
 function fail(reason: WorkflowHandoffError['reason']): never {
@@ -282,6 +236,17 @@ export function openWorkflowHandoffStore(
     queries: TenantQueries,
     referenceId: string,
   ): Promise<DeliveryResolution> {
+    // This lookup is only a lock target hint; authority is checked again below.
+    const hint = await queries.query<{ installationId: string }>(
+      'SELECT installation_id AS "installationId" FROM webhook_outbox WHERE id=$1 AND tenant_id=$2',
+      [referenceId, tenantId],
+    );
+    if (hint.rows.length !== 1) return unavailable('missing');
+    const lockedInstallation = await queries.query<{ id: string }>(
+      'SELECT id FROM installations WHERE tenant_id=$1 AND id=$2 FOR SHARE',
+      [tenantId, hint.rows[0]!.installationId],
+    );
+    if (lockedInstallation.rows.length !== 1) return unavailable('missing');
     const saved = await queries.query<DeliveryRow>(
       `SELECT o.state,o.app_namespace AS app,d.event,d.action,d.retained_headers AS "retainedHeaders",d.raw_body AS "rawBody",
         d.raw_sha256 AS "rawHash",d.signature_valid AS "signatureValid",i.id AS "installationId",
@@ -290,8 +255,8 @@ export function openWorkflowHandoffStore(
          AND d.installation_id=o.installation_id AND d.app_slug=o.app_namespace
        JOIN installations i ON i.id=o.installation_id AND i.tenant_id=o.tenant_id
          AND i.app_namespace=o.app_namespace AND i.github_app_id=d.github_app_id AND i.suspended_at IS NULL
-       WHERE o.id=$1 AND o.tenant_id=$2 FOR SHARE OF o,d,i`,
-      [referenceId, tenantId],
+       WHERE o.id=$1 AND o.tenant_id=$2 AND i.id=$3 FOR SHARE OF o,d`,
+      [referenceId, tenantId, lockedInstallation.rows[0]!.id],
     );
     const value = saved.rows[0];
     if (!value || saved.rows.length !== 1) return unavailable('missing');
@@ -361,12 +326,28 @@ export function openWorkflowHandoffStore(
       payload?.['action'] !== value.action
     )
       return unavailable('invalid_delivery');
+    const repositoryHint = await queries.query<{ id: string }>(
+      'SELECT id FROM repositories WHERE tenant_id=$1 AND github_repo_id=$2 AND NOT archived',
+      [tenantId, repositoryId],
+    );
+    if (repositoryHint.rows.length !== 1) return unavailable('missing');
+    const lockedRepository = await queries.query<{ id: string }>(
+      'SELECT id FROM repositories WHERE tenant_id=$1 AND id=$2 FOR SHARE',
+      [tenantId, repositoryHint.rows[0]!.id],
+    );
+    if (lockedRepository.rows.length !== 1) return unavailable('missing');
     const bound = await queries.query<{ id: string }>(
       `SELECT r.id FROM repositories r JOIN repository_installation_bindings b ON b.repository_id=r.id
         AND b.tenant_id=r.tenant_id AND b.organization_id=r.organization_id
        WHERE r.tenant_id=$1 AND r.github_repo_id=$2 AND NOT r.archived AND b.installation_id=$3
-         AND b.app_namespace='review' AND b.github_app_id=$4 FOR SHARE OF r,b`,
-      [tenantId, repositoryId, value.installationId, value.githubAppId],
+         AND b.app_namespace='review' AND b.github_app_id=$4 AND r.id=$5 FOR SHARE OF b`,
+      [
+        tenantId,
+        repositoryId,
+        value.installationId,
+        value.githubAppId,
+        lockedRepository.rows[0]!.id,
+      ],
     );
     if (bound.rows.length !== 1 || !UUID.test(bound.rows[0]!.id)) return unavailable('missing');
     return Object.freeze({
@@ -507,6 +488,7 @@ export function openWorkflowHandoffStore(
       if (await route(request.referenceId, signal)) return fail('not_ready');
       const inputDigest = workflowHandoffDigest(workflowHandoffInput({ ...receipt, ...queues }));
       return transaction(async (queries) => {
+        await lockSnapshotPullRequest(queries, tenantId, request.repositoryId, request.pullNumber);
         await requireDelivery(queries, request);
         const admitted = await queries.query(
           `SELECT r.id FROM review_runs r JOIN commit_snapshots c ON c.id=r.commit_snapshot_id AND c.tenant_id=r.tenant_id

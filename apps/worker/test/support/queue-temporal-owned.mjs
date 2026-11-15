@@ -788,9 +788,6 @@ try {
   assert.equal(namespaceReady, true, 'Owned namespace did not become ready');
   const client = new Client({ connection, namespace });
   fixture = await startWorkflowHandoffFixture();
-  await fixture.postgres.admin.query(
-    `GRANT SELECT,INSERT ON ${fixture.table('review_execution_evidence')} TO snapshot_admission_service`,
-  );
   const firstBinding = await fixture.seedBinding();
   let firstReference;
   const { openWorkflowHandoffStore } =

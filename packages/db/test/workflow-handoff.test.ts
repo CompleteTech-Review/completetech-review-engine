@@ -1,5 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import {
+  workflowHandoffDigest,
+  workflowHandoffInput,
+  type WorkflowAdmissionReceipt,
+  type WorkflowHandoff,
+} from '@ctr/queue';
 import type { QueryResultRow } from 'pg';
 import {
   TenantDatabaseError,
@@ -10,11 +16,7 @@ import type { ConsumerRouting } from '../src/workflow-consumer-routing.js';
 import {
   cancelWorkflowHandoffBeforeStart,
   openWorkflowHandoffStore,
-  workflowHandoffDigest,
-  workflowHandoffInput,
   type QueuedReviewDelivery,
-  type WorkflowAdmissionReceipt,
-  type WorkflowHandoff,
 } from '../src/workflow-handoff.js';
 
 const tenantId = randomUUID();
@@ -85,6 +87,12 @@ function fixture() {
       if (badSql) throw new Error('postgres://username:private-password@host/database');
       let rows: unknown[] = [];
       if (sql.startsWith('SET LOCAL lock_timeout')) rows = [];
+      else if (sql.includes('pg_advisory_xact_lock')) rows = [];
+      else if (sql.includes('SELECT installation_id AS'))
+        rows = [{ installationId: delivery.installationId }];
+      else if (sql.includes('SELECT id FROM installations'))
+        rows = [{ id: delivery.installationId }];
+      else if (sql.includes('SELECT id FROM repositories')) rows = [{ id: repositoryId }];
       else if (sql.includes('FROM webhook_outbox o JOIN webhook_deliveries')) rows = [delivery];
       else if (sql.includes('FROM repositories r JOIN repository_installation_bindings'))
         rows = [{ id: repositoryId }];

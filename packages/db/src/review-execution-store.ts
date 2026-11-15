@@ -200,7 +200,10 @@ interface RunRow {
   [key: string]: unknown;
 }
 
-function snapshotFor(row: RunRow, tenantId: string): ReviewExecutionSnapshot {
+export function snapshotFor(
+  row: Pick<RunRow, 'files' | 'repository' | 'pull_request_number' | 'head_sha'>,
+  tenantId: string,
+): ReviewExecutionSnapshot {
   if (!Array.isArray(row.files) || row.files.length > 100)
     throw new ReviewExecutionStoreError('invalid_input');
   const paths = new Set<string>();
@@ -316,9 +319,14 @@ export function openReviewExecutionStore(database: TenantDatabase): {
       return database.transaction(
         request.tenantId,
         async (queries) => {
-          const identity = await queries.query<{ repository_id: string; pull_number: number }>(
-            `SELECT r.repository_id,p.github_pr_number AS pull_number
+          const identity = await queries.query<{
+            repository_id: string;
+            pull_number: number;
+            capture_installation_id: string | null;
+          }>(
+            `SELECT r.repository_id,p.github_pr_number AS pull_number,s.capture_installation_id
              FROM review_runs r JOIN pull_requests p ON p.id=r.pull_request_id AND p.tenant_id=r.tenant_id
+             JOIN commit_snapshots s ON s.id=r.commit_snapshot_id AND s.tenant_id=r.tenant_id
              WHERE r.id=$1 AND r.tenant_id=$2 AND r.head_sha=$3`,
             [request.runId, request.tenantId, request.expectedHeadSha],
           );
@@ -331,6 +339,15 @@ export function openReviewExecutionStore(database: TenantDatabase): {
             coordinate.repository_id,
             coordinate.pull_number,
           );
+          // Lifecycle locks installation before repository and binding. This hint
+          // is revalidated against the locked snapshot and active binding below.
+          if (coordinate.capture_installation_id) {
+            const installation = await queries.query<{ id: string }>(
+              'SELECT id FROM installations WHERE tenant_id=$1 AND id=$2 FOR SHARE',
+              [request.tenantId, coordinate.capture_installation_id],
+            );
+            if (installation.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
+          }
           const selected = await queries.query<RunRow>(
             `SELECT r.id,r.status,r.decision,r.head_sha,s.files,p.github_pr_number AS pull_request_number,
                   repo.full_name AS repository,r.repository_id,r.commit_snapshot_id,
@@ -351,6 +368,11 @@ export function openReviewExecutionStore(database: TenantDatabase): {
           );
           const row = selected.rows[0];
           if (!row) throw new ReviewExecutionStoreError('missing_run');
+          if (
+            row.repository_id !== coordinate.repository_id ||
+            row.capture_installation_id !== coordinate.capture_installation_id
+          )
+            throw new ReviewExecutionStoreError('conflict');
           // Admission is a historical event. A queued verified capture must still
           // have the same active, operator-provisioned binding when it executes.
           // Legacy operator-owned mock fixture rows retain their existing contract.
@@ -367,7 +389,7 @@ export function openReviewExecutionStore(database: TenantDatabase): {
                  AND repo.github_repo_id::text=s.capture_document::jsonb->>'repositoryId'
                  AND repo.full_name=(s.capture_document::jsonb->>'owner') || '/' || (s.capture_document::jsonb->>'repo')
                  AND i.suspended_at IS NULL AND NOT repo.archived
-               FOR SHARE OF b,i,repo`,
+               FOR SHARE OF b`,
               [
                 request.tenantId,
                 row.repository_id,
@@ -435,7 +457,7 @@ export function openReviewExecutionStore(database: TenantDatabase): {
           if (!['admitted', 'queued'].includes(row.status))
             throw new ReviewExecutionStoreError('conflict');
           await queries.query(
-            'UPDATE review_runs SET status=$1,started_at=now() WHERE id=$2 AND tenant_id=$3',
+            'UPDATE review_runs SET status=$1,started_at=clock_timestamp() WHERE id=$2 AND tenant_id=$3',
             ['running', request.runId, request.tenantId],
           );
           const rawOutcome = await operation(snapshot);
@@ -482,8 +504,8 @@ async function persist(
 ): Promise<void> {
   await queries.query(
     `INSERT INTO review_execution_evidence(tenant_id,review_run_id,head_sha,input_digest,configuration_digest,
-      evidence_digest,input_document,configuration,outcome,execution_status,decision)
-     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11)`,
+      evidence_digest,input_document,configuration,outcome,execution_status,decision,created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,clock_timestamp())`,
     [
       request.tenantId,
       request.runId,
@@ -499,7 +521,7 @@ async function persist(
     ],
   );
   const updated = await queries.query(
-    'UPDATE review_runs SET status=$1,decision=$2,completed_at=now() WHERE id=$3 AND tenant_id=$4 AND status=$5',
+    'UPDATE review_runs SET status=$1,decision=$2,completed_at=clock_timestamp() WHERE id=$3 AND tenant_id=$4 AND status=$5',
     [
       outcome.status === 'timed_out'
         ? 'failed'

@@ -143,7 +143,7 @@ describe.skipIf(process.env['CTR_FIXTURE_TESTS'] !== '1')(
                       (queries) =>
                         operation({
                           query: async (sql, values) => {
-                            if (sql.startsWith('INSERT INTO review_workflow_handoffs')) {
+                            if (sql.includes('pg_advisory_xact_lock')) {
                               if (++arrivals === 4) release();
                               await barrier;
                             }
@@ -228,7 +228,7 @@ describe.skipIf(process.env['CTR_FIXTURE_TESTS'] !== '1')(
               (queries) =>
                 operation({
                   query: async (sql, values) => {
-                    if (sql.startsWith('INSERT INTO review_workflow_handoffs')) {
+                    if (sql.includes('pg_advisory_xact_lock')) {
                       if (++arrivals === 4) release();
                       await barrier;
                     }
@@ -316,6 +316,69 @@ describe.skipIf(process.env['CTR_FIXTURE_TESTS'] !== '1')(
         state: 'cancelled',
       });
     });
+
+    it('rechecks installation and repository authority after waiting for concurrent changes', async () => {
+      for (const target of ['installation', 'repository'] as const) {
+        const seeded = await fixture.seed();
+        const resolved = await seeded.store.resolve(seeded.referenceId);
+        if (resolved.kind !== 'ready') throw new Error('Expected verified fixture delivery');
+        const admin = await fixture.postgres.admin.connect();
+        let reached!: () => void;
+        const atLock = new Promise<void>((resolve) => {
+          reached = resolve;
+        });
+        try {
+          await admin.query('BEGIN');
+          if (target === 'installation')
+            await admin.query(
+              `UPDATE ${fixture.table('installations')} SET suspended_at=now() WHERE id=$1`,
+              [seeded.binding.installationId],
+            );
+          else
+            await admin.query(
+              `UPDATE ${fixture.table('repositories')} SET archived=true WHERE id=$1`,
+              [seeded.binding.repositoryId],
+            );
+          const database: TenantDatabase = {
+            transaction: (tenantId, operation, signal) =>
+              fixture.database.transaction(
+                tenantId,
+                (queries) =>
+                  operation({
+                    query: async (sql, values) => {
+                      if (
+                        sql.includes(
+                          target === 'installation'
+                            ? 'SELECT id FROM installations'
+                            : 'SELECT id FROM repositories WHERE tenant_id=$1 AND id=$2 FOR SHARE',
+                        )
+                      )
+                        reached();
+                      return queries.query(sql, values);
+                    },
+                  }),
+                signal,
+              ),
+            close: async () => {},
+          };
+          const store = openWorkflowHandoffStore(database, fixture.routing, {
+            tenantId: seeded.binding.tenantId,
+          });
+          const pending = store.prepare(resolved.delivery, seeded.admission, topology);
+          await atLock;
+          await admin.query('COMMIT');
+          await expect(pending).rejects.toMatchObject({ reason: 'not_ready' });
+          const saved = await fixture.postgres.admin.query(
+            `SELECT count(*)::int AS n FROM ${fixture.table('review_workflow_handoffs')} WHERE run_id=$1`,
+            [seeded.admission.runId],
+          );
+          expect(saved.rows[0]?.n).toBe(0);
+        } finally {
+          await admin.query('ROLLBACK').catch(() => {});
+          admin.release();
+        }
+      }
+    }, 30_000);
 
     it('preserves a fixed conflict reason through actual checked-factory error redaction', async () => {
       const seeded = await prepared();
@@ -455,7 +518,7 @@ describe.skipIf(process.env['CTR_FIXTURE_TESTS'] !== '1')(
     it('refuses a destructive downgrade and preserves FORCE RLS after transaction rollback', async () => {
       await prepared();
       const sql = await readFile(
-        new URL('../migrations/0030_workflow_handoff.down.sql', import.meta.url),
+        new URL('../migrations/0035_workflow_handoff.down.sql', import.meta.url),
         'utf8',
       );
       const client = await fixture.postgres.admin.connect();

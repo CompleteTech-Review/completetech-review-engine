@@ -30,9 +30,42 @@ callers from tenant-authored repository retargets. Application credentials never
 Migration 0023 extends existing deliveries with exact raw retention. Historical
 rows retain absent raw bytes and cannot satisfy exact duplicate matching. GUID
 case spelling remains one identity across historical and new rows; ambiguous
-historical case collisions refuse migration rather than inventing provenance. Delivery
-identity is app-qualified; reconciliation keys created after this migration include
-the app while historical immutable keys remain unchanged. Raw acceptance fields
+historical case collisions refuse migration rather than inventing provenance. A stored
+`delivery_guid` generated column normalizes GUIDs without changing legacy delivery
+text; non-GUID legacy IDs have no normalized identity. The app/GUID unique index
+supports direct equality under the actual restricted FORCE-RLS role, avoiding
+history-wide filtering through a non-leakproof text normalization expression. Delivery
+identity is app-qualified. Historical reconciliation keys are immutable and explicit
+keys were unrestricted, so their spelling does not prove provenance. Historical rows
+have no recorded creation status. For compatibility, a keyless retry uses the exact
+predecessor-derived key for its tenant, app, delivery and requested status if that key
+belongs to that delivery, even when its current status has changed. This convention
+also applies to an explicitly supplied predecessor-form key; callers must reuse other
+explicit keys. Historical explicit retries with the same tenant, app, delivery and key
+are accepted regardless of current status because their creation status is unknowable.
+
+New rows record their immutable creation status and whether their key was generated.
+A keyless retry first uses that recorded choice, even if an explicit predecessor-form
+key was inserted later. New keyless keys encode the full identity as a JSON array. Explicit keys may occupy
+any spelling, so allocation probes the base and suffixes `:1` through `:15`, locking
+each tenant/key before inspecting it. Exhaustion raises 23505; it never redirects to
+an explicit row. An explicit insert that collides with a recorded keyless row is
+rejected with 23505, even for the same identity; an explicit caller must choose a
+different key. The selected key is retained by the reconciliation row. Deleting that
+row also deletes its retry mapping: callers needing retry continuity must retain it.
+The predecessor-form compatibility rule can select an explicit historical lookalike,
+including with `ON CONFLICT DO UPDATE`; its provenance cannot be recovered. Conflict
+handlers should update mutable fields only, since identity columns are immutable.
+Transaction advisory locks serialize choices. Transactions acquiring multiple identities
+in different orders can deadlock; retry the entire aborted transaction. At repeatable read
+or serializable isolation, a stale snapshot can cause a uniqueness or serialization error
+after a wait; retry the entire transaction. Status remains mutable. The invoker
+trigger requires SELECT and INSERT on reconciliations, with tenant context set; RLS
+applies to its lookups. There is no application reconciliation writer in this repository.
+Downgrade refuses repeated delivery IDs across apps, changed new creation statuses,
+and identities lacking their predecessor key. This conservative check can require
+operator reconciliation even for explicit keys; it never rewrites immutable history.
+Raw acceptance fields
 and outbox identity are immutable; deletion is denied. New outbox rows have forced
 RLS and restrictive tenant guards, with tenant-qualified installation/delivery FKs.
 
@@ -45,7 +78,9 @@ Provision two distinct runtime credentials in addition to migration credentials:
 - The metadata credential has SELECT only on `webhook_installation_routes` and
   `webhook_dispatch_routes`, schema USAGE, database CONNECT, and no other application
   table, column, function-definer, role-assumption, ownership or creation capability.
-  The ingress metadata adapter checks that exact capability at every checkout.
+  The ingress metadata adapter checks that exact capability at every checkout,
+  including current-database and every durable non-system schema ownership even
+  when ordinary CREATE privileges have been revoked.
 
 Metadata projections contain only app/installation/tenant routing identity and
 opaque due-reference scheduling. Revoked-public security-definer trigger entry
@@ -111,9 +146,27 @@ recovery without HTTP retries. Termination cancels new work and lets committed
 leases expire safely. The dispatcher only sends references, never processes reviews.
 The source convenience command is `pnpm --filter @ctr/api dispatch:ingress`
 (using development tsx). The explicit reference limiter is 1,200 requests/minute per
-app/client; buffering has eight process slots, eight slots per shared peer and a 25 MB body limit. Dispatch
-has eight bounded workers and the tenant pool remains at two connections. The unconfigured
-transport keeps its original four-slot peer cap. These are fixed engineering
+app/client. Buffering has eight process slots, eight slots per shared peer and a
+25 MB body limit. A finite header-only wait queue holds at most 64 requests globally
+and per normalized connection peer, for at most four seconds, before the body
+parser is installed. Socket/kernel receive buffers remain separate from this
+application body bound. Rate limiting still precedes waiting; queue exhaustion,
+wait expiry, disconnect and shutdown cannot promote an unread body. A timed-out
+adapter that ignores cancellation retains its body/work allowance until its
+promise settles, so socket closure cannot create unbounded unresolved work.
+
+The local reference has one monotonic 9.5-second transport deadline spanning wait,
+body read, verification and acceptance, checked again immediately before 202. SQS
+has one attempt with a four-second operation budget; dispatcher and acceptance
+remain bounded at six and eight seconds, respectively, within the absolute
+request lifetime. The deterministic regression delays the first eight genuine
+successful local SQS responses by 2.2 seconds while preserving all 1,000 offers. It
+reproduces the old two-second send timeouts and resulting overload before these
+local-reference settings; this is evidence for a finite latency episode, not a
+production latency guarantee or a diagnosis of every earlier host failure.
+
+Dispatch has eight bounded workers and the tenant pool remains at two connections.
+The unconfigured transport keeps its original four-slot peer cap and no wait queue. These are fixed engineering
 settings that must pass the reported load, not an automatic sizing recommendation.
 
 The reference design center is 60 deliveries/minute across two apps, 30 each, with a

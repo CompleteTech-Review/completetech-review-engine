@@ -11,9 +11,7 @@ export async function startSnapshotAdmissionFixture() {
   try {
     const schema = postgres.schema;
     const table = (name: string) => `"${schema}"."${name}"`;
-    // DDL validates tenant-bound foreign keys across FORCE RLS tables. Use the
-    // owned migration administrator; application calls below retain the restricted login.
-    await runMigrations(postgres.admin, {
+    await runMigrations(postgres.worker, {
       directory: fileURLToPath(new URL('../../migrations/', import.meta.url)),
       schema,
     });
@@ -98,6 +96,7 @@ export async function startSnapshotAdmissionFixture() {
         tenantId,
         repositoryId,
         installationId,
+        organizationId,
         githubRepositoryId,
         githubInstallationId,
         githubAppId,

@@ -1,19 +1,33 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { Pool, type PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TenantDatabaseError } from '../src/tenant-database.js';
 import { startSnapshotAdmissionFixture } from './support/snapshot-admission-fixture.js';
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
 
 describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundaries', () => {
   let fixture: Awaited<ReturnType<typeof startSnapshotAdmissionFixture>>;
+  let native: Pool;
   beforeAll(async () => {
     fixture = await startSnapshotAdmissionFixture();
+    native = new Pool({ connectionString: fixture.serviceConnectionString, max: 1 });
+    const role = await native.query(
+      `SELECT current_user=session_user AS authenticated,rolsuper,rolbypassrls,
+       EXISTS(SELECT 1 FROM pg_class WHERE relnamespace=$1::regnamespace AND relowner=r.oid) AS owns
+       FROM pg_roles r WHERE rolname=current_user`,
+      [fixture.schema],
+    );
+    expect(role.rows).toEqual([
+      { authenticated: true, rolsuper: false, rolbypassrls: false, owns: false },
+    ]);
     await fixture.postgres.admin.query(
       `GRANT DELETE ON ${fixture.table('commit_snapshots')} TO snapshot_admission_service`,
     );
   }, 30_000);
   afterAll(async () => {
+    await native?.end();
     await fixture?.close();
   });
 
@@ -63,16 +77,67 @@ describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundar
     };
   }
 
-  async function insert(row: Record<string, unknown>, tenantId: string) {
+  function insertion(row: Record<string, unknown>) {
     const columns = Object.keys(row);
     // Column names are test-owned constants; values remain parameterized.
+    return {
+      sql: `INSERT INTO commit_snapshots (${columns.join(',')})
+        VALUES (${columns.map((_, index) => `$${index + 1}`).join(',')}) RETURNING id`,
+      values: columns.map((column) =>
+        column === 'files' ? JSON.stringify(row[column]) : row[column],
+      ),
+    };
+  }
+
+  async function insert(row: Record<string, unknown>, tenantId: string) {
+    const { sql, values } = insertion(row);
+    return fixture.database.transaction(tenantId, (queries) => queries.query(sql, values));
+  }
+
+  async function tenantRows(tenantId: string) {
     return fixture.database.transaction(tenantId, async (queries) => {
-      return queries.query(
-        `INSERT INTO commit_snapshots (${columns.join(',')})
-         VALUES (${columns.map((_, index) => `$${index + 1}`).join(',')}) RETURNING id`,
-        columns.map((column) => (column === 'files' ? JSON.stringify(row[column]) : row[column])),
-      );
+      const control = await queries.query('SELECT current_user AS role');
+      expect(control.rows).toEqual([{ role: 'snapshot_admission_service' }]);
+      return (await queries.query('SELECT * FROM commit_snapshots ORDER BY id')).rows;
     });
+  }
+
+  // The facade deliberately sanitizes server errors. Pair that contract with a
+  // separately authenticated SQL probe and state checks, so setup errors cannot
+  // pass as constraint enforcement. Never use the fixture admin for this probe.
+  async function rejectsMutation(tenantId: string, sql: string, values: unknown[], code: string) {
+    const before = await tenantRows(tenantId);
+    const denied = fixture.database.transaction(tenantId, (queries) => queries.query(sql, values));
+    await expect(denied).rejects.toBeInstanceOf(TenantDatabaseError);
+    await expect(denied).rejects.toMatchObject({
+      name: 'TenantDatabaseError',
+      reason: 'unavailable',
+      message: 'Tenant database unavailable',
+    });
+    await expect(denied).rejects.not.toHaveProperty('code');
+    await expect(denied).rejects.not.toHaveProperty('cause');
+    expect(await tenantRows(tenantId)).toEqual(before);
+    const client: PoolClient = await native.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL search_path=pg_catalog,"${fixture.schema}",pg_temp`);
+      await client.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
+      const control = await client.query(
+        'SELECT current_user AS role,tenant_context_id() AS tenant',
+      );
+      expect(control.rows).toEqual([{ role: 'snapshot_admission_service', tenant: tenantId }]);
+      await expect(client.query(sql, values)).rejects.toMatchObject({ code });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    // This fresh checked transaction also proves safe operation after rejection.
+    expect(await tenantRows(tenantId)).toEqual(before);
+  }
+
+  async function rejectsInsert(row: Record<string, unknown>, tenantId: string) {
+    const { sql, values } = insertion(row);
+    await rejectsMutation(tenantId, sql, values, '23514');
   }
 
   function rehash(row: Record<string, unknown>, document: Record<string, unknown>) {
@@ -101,6 +166,25 @@ describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundar
     ]);
   });
 
+  it('accepts valid capture SQL using the separately authenticated runtime login', async () => {
+    const item = await candidate();
+    const client = await native.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL search_path=pg_catalog,"${fixture.schema}",pg_temp`);
+      await client.query("SELECT set_config('app.tenant_id',$1,true)", [item.binding.tenantId]);
+      const { sql, values } = insertion(item.row);
+      expect((await client.query(sql, values)).rows).toEqual([{ id: item.row['id'] }]);
+      expect(
+        (await client.query('SELECT capture_content_hash FROM commit_snapshots')).rows,
+      ).toEqual([{ capture_content_hash: item.row['capture_content_hash'] }]);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    expect(await tenantRows(item.binding.tenantId)).toEqual([]);
+  });
+
   it.each([
     ['capture_content_hash', '0'.repeat(64)],
     ['capture_document', '{}'],
@@ -118,7 +202,7 @@ describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundar
   ])('rejects inconsistent or partial stored %s', async (column, value) => {
     const item = await candidate();
     item.row[column as string] = value;
-    await expect(insert(item.row, item.binding.tenantId)).rejects.toMatchObject({ code: '23514' });
+    await rejectsInsert(item.row, item.binding.tenantId);
   });
 
   it.each([
@@ -139,7 +223,7 @@ describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundar
     const document: Record<string, unknown> = { ...item.document };
     delete document[key];
     rehash(item.row, document);
-    await expect(insert(item.row, item.binding.tenantId)).rejects.toMatchObject({ code: '23514' });
+    await rejectsInsert(item.row, item.binding.tenantId);
   });
 
   it.each([
@@ -160,9 +244,7 @@ describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundar
       const item = await candidate();
       const document: Record<string, unknown> = { ...item.document, [key as string]: value };
       rehash(item.row, document);
-      await expect(insert(item.row, item.binding.tenantId)).rejects.toMatchObject({
-        code: '23514',
-      });
+      await rejectsInsert(item.row, item.binding.tenantId);
     },
   );
 
@@ -170,7 +252,7 @@ describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundar
     const item = await candidate();
     item.row['capture_app_namespace'] = 'planner';
     rehash(item.row, { ...item.document, app: 'planner' });
-    await expect(insert(item.row, item.binding.tenantId)).rejects.toMatchObject({ code: '23514' });
+    await rejectsInsert(item.row, item.binding.tenantId);
   });
 
   it.each(['suspended', 'archived'] as const)(
@@ -188,9 +270,7 @@ describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundar
           [item.binding.repositoryId],
         );
       }
-      await expect(insert(item.row, item.binding.tenantId)).rejects.toMatchObject({
-        code: '23514',
-      });
+      await rejectsInsert(item.row, item.binding.tenantId);
     },
   );
 
@@ -218,7 +298,10 @@ describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundar
     );
     expect(result.rows).toEqual([]);
     const forged = { ...item.row, id: randomUUID(), tenant_id: other.tenantId };
-    await expect(insert(forged, other.tenantId)).rejects.toMatchObject({ code: '23514' });
+    await rejectsInsert(forged, other.tenantId);
+    expect((await tenantRows(item.binding.tenantId)).map((row) => row['id'])).toEqual([
+      item.row['id'],
+    ]);
   });
 
   it('rejects every update and provenance downgrade of an already verified capture', async () => {
@@ -229,11 +312,12 @@ describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundar
       "diff='modified'",
       'capture_document=NULL,capture_content_hash=NULL,capture_app_namespace=NULL,capture_installation_id=NULL,capture_github_app_id=NULL,merge_base_sha=NULL',
     ]) {
-      await expect(
-        fixture.database.transaction(item.binding.tenantId, (queries) =>
-          queries.query(`UPDATE commit_snapshots SET ${assignment} WHERE id=$1`, [item.row['id']]),
-        ),
-      ).rejects.toMatchObject({ code: '23514' });
+      await rejectsMutation(
+        item.binding.tenantId,
+        `UPDATE commit_snapshots SET ${assignment} WHERE id=$1`,
+        [item.row['id']],
+        '23514',
+      );
     }
   });
 
@@ -253,24 +337,23 @@ describe.skipIf(!enabled)('verified snapshot SQL integrity and retention boundar
     await fixture.database.transaction(item.binding.tenantId, (queries) =>
       queries.query("UPDATE commit_snapshots SET diff='legacy' WHERE id=$1", [item.row['id']]),
     );
-    await expect(
-      fixture.database.transaction(item.binding.tenantId, (queries) =>
-        queries.query('UPDATE commit_snapshots SET capture_document=$1 WHERE id=$2', [
-          item.row['capture_document'],
-          item.row['id'],
-        ]),
-      ),
-    ).rejects.toMatchObject({ code: '23514' });
+    await rejectsMutation(
+      item.binding.tenantId,
+      'UPDATE commit_snapshots SET capture_document=$1 WHERE id=$2',
+      [item.row['capture_document'], item.row['id']],
+      '23514',
+    );
   });
 
   it('denies runtime deletion despite a DELETE grant and permits deliberate administrator deletion', async () => {
     const item = await candidate();
     await insert(item.row, item.binding.tenantId);
-    await expect(
-      fixture.database.transaction(item.binding.tenantId, (queries) =>
-        queries.query('DELETE FROM commit_snapshots WHERE id=$1', [item.row['id']]),
-      ),
-    ).rejects.toMatchObject({ code: '42501' });
+    await rejectsMutation(
+      item.binding.tenantId,
+      'DELETE FROM commit_snapshots WHERE id=$1',
+      [item.row['id']],
+      '42501',
+    );
     const result = await fixture.postgres.admin.query(
       `DELETE FROM ${fixture.table('commit_snapshots')} WHERE id=$1 RETURNING id`,
       [item.row['id']],

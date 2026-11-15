@@ -11,11 +11,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
 import { promisify } from 'node:util';
 import { startSnapshotAdmissionFixture } from '../../../../packages/db/test/support/snapshot-admission-fixture.ts';
+import { openInstallationControlDatabase } from '../../../../packages/db/src/installation-lifecycle.ts';
 import { createAdmissionCaptureClientInternal } from '../../../../packages/github-app/src/admission-capture.ts';
 import {
   createSnapshotAdmissionServiceInternal,
   readSnapshotAdmissionConfiguration,
 } from '../../src/admit-snapshot.ts';
+import { safePath } from './snapshot-admission-loopback.mjs';
 import { prepareReview } from '../../src/activities.ts';
 import { createMockReviewExecutor, readMockWorkerConfiguration } from '../../src/mock-execution.ts';
 
@@ -56,21 +58,6 @@ const diff = files
 const keys = new Map();
 const installationStates = new Map();
 const tokens = new Map();
-
-function safePath(url) {
-  return (
-    url.origin === 'https://api.github.com' &&
-    !url.username &&
-    !url.password &&
-    !url.hash &&
-    (url.pathname === '/app' ||
-      /^\/app\/installations\/[1-9][0-9]*\/access_tokens$/.test(url.pathname) ||
-      /^\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:pulls\/[1-9][0-9]*|git\/blobs\/[0-9a-f]{40}|compare\/[0-9a-f]{40}\.\.\.[0-9a-f]{40})$/.test(
-        url.pathname,
-      )) &&
-    (url.search === '' || (url.pathname.includes('/compare/') && url.search === '?per_page=1'))
-  );
-}
 
 function tokenFor(state) {
   const value =
@@ -173,6 +160,8 @@ async function respond(request, response) {
   const state = tokens.get(request.headers.authorization.slice(7));
   assert.ok(state);
   assert.equal(request.headers.authorization, `Bearer ${tokenFor(state)}`);
+  const activeFiles = state.files ?? files;
+  const activeDiff = state.diff ?? diff;
   const root = `/repos/${state.seed.owner}/${state.seed.repo}`;
   if (url.pathname === `${root}/pulls/7`) {
     assert.equal(request.headers.accept, 'application/vnd.github+json');
@@ -188,7 +177,7 @@ async function respond(request, response) {
       user: { login: 'actual-github-author' },
       state: 'open',
       merged: false,
-      changed_files: files.length,
+      changed_files: activeFiles.length,
       base: { sha: state.baseSha, ref: 'main', repo: { id: state.seed.githubRepositoryId } },
       head: {
         sha: state.staleAt && state.pullReads >= state.staleAt ? 'f'.repeat(40) : headSha,
@@ -201,13 +190,13 @@ async function respond(request, response) {
     assert.equal(url.search, '?per_page=1');
     if (request.headers.accept === 'application/vnd.github.diff') {
       response.writeHead(200, { 'content-type': 'text/plain' });
-      response.end(diff);
+      response.end(activeDiff);
     } else {
       assert.equal(request.headers.accept, 'application/vnd.github+json');
       json({
         base_commit: { sha: state.baseSha },
         merge_base_commit: { sha: 'c'.repeat(40) },
-        files: files.map((file) => ({
+        files: activeFiles.map((file) => ({
           filename: file.filename,
           status: 'added',
           sha: file.sha,
@@ -219,7 +208,7 @@ async function respond(request, response) {
     }
     return;
   }
-  const file = files.find((entry) => url.pathname === `${root}/git/blobs/${entry.sha}`);
+  const file = activeFiles.find((entry) => url.pathname === `${root}/git/blobs/${entry.sha}`);
   assert.ok(file);
   assert.equal(request.headers.accept, 'application/vnd.github+json');
   json({
@@ -536,13 +525,397 @@ try {
   assert.equal(executedReplay.value.replayed, true);
   assert.equal(executedReplay.value.evidenceDigest, first.execution.evidenceDigest);
 
-  // Exercise the actual production CLI/public capture wrapper using a preload
-  // transport forwarder that exists only in this generated test child.
-  const preload = join(directory, 'loopback-fetch.mjs');
-  await writeFile(
-    preload,
-    `const productionFetch=globalThis.fetch; const safe=${safePath.toString()}; globalThis.fetch=(input,options)=>{const url=new URL(String(input));if(!safe(url)||options.redirect!=='manual')throw Error('Unexpected synthetic route');return productionFetch(new URL(url.pathname+url.search,${JSON.stringify(origin)}),options);};\n`,
+  // Lifecycle and execution share installation -> repository -> binding lock order.
+  // Pause actual execution after the installation lock, then prove the actual
+  // lifecycle capability blocks on that installation before it can update the repo.
+  const concurrentSeed = await fixture.seedBinding();
+  register(concurrentSeed);
+  const concurrentAdmission = await service(concurrentSeed).admit(input(concurrentSeed));
+  const controlRole = 'snapshot_lifecycle_control';
+  const controlPassword = randomUUID();
+  await fixture.postgres.admin.query(
+    `CREATE ROLE ${controlRole} LOGIN PASSWORD '${controlPassword}'`,
   );
+  await fixture.postgres.admin.query(`GRANT USAGE ON SCHEMA "${fixture.schema}" TO ${controlRole}`);
+  await fixture.postgres.admin.query(
+    `GRANT EXECUTE ON FUNCTION ${fixture.table('installation_lifecycle_read')}(text),${fixture.table('installation_lifecycle_apply')}(text,uuid,bigint,jsonb,jsonb) TO ${controlRole}`,
+  );
+  await fixture.postgres.worker.query(
+    `INSERT INTO ${fixture.table('installation_control_grants')}(role_oid,role_name,routing_tenant,organization_id,installation_id,app_namespace,github_app_id)
+     SELECT oid,rolname,$1,$2,$3,$4,$5 FROM pg_roles WHERE rolname=$6`,
+    [
+      concurrentSeed.tenantId,
+      concurrentSeed.organizationId,
+      concurrentSeed.installationId,
+      concurrentSeed.app,
+      concurrentSeed.githubAppId,
+      controlRole,
+    ],
+  );
+  const controlUrl = new URL(fixture.serviceConnectionString);
+  controlUrl.username = controlRole;
+  controlUrl.password = controlPassword;
+  controlUrl.searchParams.set('application_name', 'snapshot-lifecycle-race');
+  const control = openInstallationControlDatabase({
+    connectionString: controlUrl.toString(),
+    schema: fixture.schema,
+  });
+  try {
+    for (const phase of ['execution', 'replay', 'admission']) {
+      const lifecycleBinding = await control.read();
+      let reached;
+      let release;
+      const locked = new Promise((resolve) => {
+        reached = resolve;
+      });
+      const resume = new Promise((resolve) => {
+        release = resolve;
+      });
+      const barrierDatabase = {
+        transaction(tenantId, operation, signal) {
+          return fixture.database.transaction(
+            tenantId,
+            (queries) =>
+              operation({
+                async query(sql, parameters) {
+                  const result = await queries.query(sql, parameters);
+                  if (sql.startsWith('SELECT id FROM installations') && sql.includes('FOR SHARE')) {
+                    reached();
+                    await resume;
+                  }
+                  return result;
+                },
+              }),
+            signal,
+          );
+        },
+        async close() {},
+      };
+      const operation =
+        phase === 'admission'
+          ? service(concurrentSeed, barrierDatabase).admit(input(concurrentSeed))
+          : createMockReviewExecutor(mockConfiguration(concurrentSeed), barrierDatabase).execute(
+              await prepared(concurrentSeed, concurrentAdmission),
+            );
+      const early = operation.then(
+        () => 'settled',
+        () => 'settled',
+      );
+      const barrier = await Promise.race([
+        locked.then(() => 'locked'),
+        early,
+        delay(5000).then(() => 'timeout'),
+      ]);
+      if (barrier !== 'locked') {
+        release();
+        await operation.catch(() => {});
+        throw new Error(
+          `${phase} did not acquire installation lock before continuing (${barrier})`,
+        );
+      }
+      let lifecycleSettled = false;
+      const lifecycle = control
+        .apply({
+          deliveryId: randomUUID(),
+          expectedRevision: lifecycleBinding.revision,
+          expectedBinding: lifecycleBinding,
+          observation: {
+            state: 'active',
+            installationId: String(concurrentSeed.githubInstallationId),
+            appId: String(concurrentSeed.githubAppId),
+            accountId: lifecycleBinding.organizationGithubId,
+            suspendedAt: null,
+            repositories: [
+              {
+                id: String(concurrentSeed.githubRepositoryId),
+                ownerId: lifecycleBinding.organizationGithubId,
+                fullName: `${concurrentSeed.owner}/${concurrentSeed.repo}`,
+                defaultBranch: 'main',
+                archived: false,
+              },
+            ],
+          },
+        })
+        .finally(() => {
+          lifecycleSettled = true;
+        });
+      try {
+        const deadline = Date.now() + 5000;
+        let waiting = false;
+        while (Date.now() < deadline && !lifecycleSettled) {
+          const activity = await fixture.postgres.admin.query(
+            `SELECT wait_event_type FROM pg_catalog.pg_stat_activity WHERE application_name=$1`,
+            ['snapshot-lifecycle-race'],
+          );
+          if (activity.rows.some((row) => row.wait_event_type === 'Lock')) {
+            waiting = true;
+            break;
+          }
+          await delay(10);
+        }
+        assert.ok(waiting, 'Lifecycle must wait on the admission or execution installation lock');
+      } finally {
+        release();
+      }
+      const [result, applied] = await Promise.all([operation, lifecycle]);
+      assert.equal(result.replayed, phase !== 'execution');
+      assert.equal(applied.status, 'applied');
+    }
+    // A lifecycle change after the unlocked hint must be observed by the
+    // locked recheck; the hint cannot authorize capture or receipt replay.
+    const beforeSuspension = await control.read();
+    let hintReached;
+    let resumeHint;
+    const hinted = new Promise((resolve) => {
+      hintReached = resolve;
+    });
+    const hintRelease = new Promise((resolve) => {
+      resumeHint = resolve;
+    });
+    const staleDatabase = {
+      transaction(tenantId, operation, signal) {
+        return fixture.database.transaction(
+          tenantId,
+          (queries) =>
+            operation({
+              async query(sql, parameters) {
+                const result = await queries.query(sql, parameters);
+                if (sql.includes('FROM repositories r JOIN') && !sql.includes('FOR SHARE')) {
+                  hintReached();
+                  await hintRelease;
+                }
+                return result;
+              },
+            }),
+          signal,
+        );
+      },
+      async close() {},
+    };
+    const staleAdmission = service(concurrentSeed, staleDatabase)
+      .admit(input(concurrentSeed))
+      .then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      );
+    try {
+      await hinted;
+      const suspended = await control.apply({
+        deliveryId: randomUUID(),
+        expectedRevision: beforeSuspension.revision,
+        expectedBinding: beforeSuspension,
+        observation: {
+          state: 'suspended',
+          installationId: String(concurrentSeed.githubInstallationId),
+          appId: String(concurrentSeed.githubAppId),
+          accountId: beforeSuspension.organizationGithubId,
+          suspendedAt: '2026-01-01T00:00:00Z',
+          repositories: [],
+        },
+      });
+      assert.equal(suspended.status, 'applied');
+    } finally {
+      resumeHint();
+    }
+    const staleResult = await staleAdmission;
+    assert.ok(staleResult.error);
+    assert.equal(staleResult.value, undefined);
+    assert.equal(await count('review_runs', concurrentSeed.tenantId), 1);
+  } finally {
+    await control.close();
+  }
+
+  {
+    // Rebinding committed between the unlocked admission hint and its locks must
+    // never authorize a capture under either the old or new installation.
+    const reboundSeed = await fixture.seedBinding();
+    register(reboundSeed);
+    const replacementInstallation = randomUUID();
+    await fixture.postgres.admin.query(
+      `INSERT INTO ${fixture.table('installations')}(id,tenant_id,organization_id,github_installation_id,app_slug,app_namespace,github_app_id)
+     VALUES($1,$2,$3,$4,'replacement','review',$5)`,
+      [
+        replacementInstallation,
+        reboundSeed.tenantId,
+        reboundSeed.organizationId,
+        900001,
+        reboundSeed.githubAppId,
+      ],
+    );
+    let reboundHint;
+    let releaseRebound;
+    const reboundHinted = new Promise((resolve) => {
+      reboundHint = resolve;
+    });
+    const reboundRelease = new Promise((resolve) => {
+      releaseRebound = resolve;
+    });
+    const reboundDatabase = {
+      transaction(tenantId, operation, signal) {
+        return fixture.database.transaction(
+          tenantId,
+          (queries) =>
+            operation({
+              async query(sql, parameters) {
+                const result = await queries.query(sql, parameters);
+                if (sql.includes('FROM repositories r JOIN') && !sql.includes('FOR SHARE')) {
+                  reboundHint();
+                  await reboundRelease;
+                }
+                return result;
+              },
+            }),
+          signal,
+        );
+      },
+      async close() {},
+    };
+    const callsBeforeRebind = requests;
+    const reboundAdmission = service(reboundSeed, reboundDatabase)
+      .admit(input(reboundSeed))
+      .then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      );
+    try {
+      await reboundHinted;
+      const changed = await fixture.postgres.admin.query(
+        `UPDATE ${fixture.table('repository_installation_bindings')} SET installation_id=$1
+       WHERE tenant_id=$2 AND repository_id=$3 AND app_namespace=$4`,
+        [replacementInstallation, reboundSeed.tenantId, reboundSeed.repositoryId, reboundSeed.app],
+      );
+      assert.equal(changed.rowCount, 1);
+    } finally {
+      releaseRebound();
+    }
+    const reboundResult = await reboundAdmission;
+    assert.equal(reboundResult.value, undefined);
+    assert.equal(reboundResult.error?.reason, 'admission_failed');
+    assert.equal(requests, callsBeforeRebind);
+    for (const table of [
+      'pull_requests',
+      'commit_snapshots',
+      'review_runs',
+      'review_execution_evidence',
+    ])
+      assert.equal(await count(table, reboundSeed.tenantId), 0);
+
+    // The execution hint is not authority either: retarget an admitted run to
+    // another valid snapshot after the hint, while retaining the requested name.
+    const sourceSeed = await fixture.seedBinding();
+    const targetSeed = await fixture.seedBinding({ tenantId: sourceSeed.tenantId });
+    register(sourceSeed);
+    register(targetSeed);
+    const sourceAdmission = await service(sourceSeed).admit(input(sourceSeed));
+    const targetAdmission = await service(targetSeed).admit(input(targetSeed));
+    const targetRun = (
+      await fixture.postgres.admin.query(
+        `SELECT pull_request_id FROM ${fixture.table('review_runs')} WHERE id=$1`,
+        [targetAdmission.runId],
+      )
+    ).rows[0];
+    let coordinateHint;
+    let releaseCoordinate;
+    const coordinateHinted = new Promise((resolve) => {
+      coordinateHint = resolve;
+    });
+    const coordinateRelease = new Promise((resolve) => {
+      releaseCoordinate = resolve;
+    });
+    let coordinateGuard;
+    let selectedRetargeted = false;
+    const coordinateDatabase = {
+      transaction(tenantId, operation, signal) {
+        return fixture.database.transaction(
+          tenantId,
+          async (queries) => {
+            try {
+              return await operation({
+                async query(sql, parameters) {
+                  const result = await queries.query(sql, parameters);
+                  if (sql.includes('SELECT r.repository_id,p.github_pr_number AS pull_number')) {
+                    coordinateHint();
+                    await coordinateRelease;
+                  }
+                  if (sql.includes('FROM review_runs r JOIN commit_snapshots')) {
+                    assert.equal(result.rows[0]?.repository_id, targetSeed.repositoryId);
+                    selectedRetargeted = true;
+                  }
+                  return result;
+                },
+              });
+            } catch (error) {
+              coordinateGuard = error.reason;
+              throw error;
+            }
+          },
+          signal,
+        );
+      },
+      async close() {},
+    };
+    const coordinateExecution = createMockReviewExecutor(
+      mockConfiguration(sourceSeed),
+      coordinateDatabase,
+    )
+      .execute(await prepared(sourceSeed, sourceAdmission))
+      .then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      );
+    try {
+      await coordinateHinted;
+      const client = await fixture.postgres.admin.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`UPDATE ${fixture.table('repositories')} SET full_name=$1 WHERE id=$2`, [
+          `retired-${sourceSeed.repositoryId}/repo`,
+          sourceSeed.repositoryId,
+        ]);
+        await client.query(`UPDATE ${fixture.table('repositories')} SET full_name=$1 WHERE id=$2`, [
+          `${sourceSeed.owner}/${sourceSeed.repo}`,
+          targetSeed.repositoryId,
+        ]);
+        const moved = await client.query(
+          `UPDATE ${fixture.table('review_runs')} SET repository_id=$1,pull_request_id=$2,commit_snapshot_id=$3
+         WHERE id=$4`,
+          [
+            targetSeed.repositoryId,
+            targetRun.pull_request_id,
+            targetAdmission.snapshotId,
+            sourceAdmission.runId,
+          ],
+        );
+        assert.equal(moved.rowCount, 1);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    } finally {
+      releaseCoordinate();
+    }
+    const coordinateResult = await coordinateExecution;
+    assert.equal(coordinateResult.value, undefined);
+    assert.equal(coordinateResult.error?.name, 'TenantDatabaseError');
+    assert.equal(coordinateResult.error?.reason, 'unavailable');
+    assert.equal(selectedRetargeted, true);
+    assert.equal(coordinateGuard, 'conflict');
+    const afterCoordinate = await fixture.postgres.admin.query(
+      `SELECT status,decision,started_at,completed_at FROM ${fixture.table('review_runs')} WHERE id=$1`,
+      [sourceAdmission.runId],
+    );
+    assert.deepEqual(afterCoordinate.rows, [
+      { status: 'admitted', decision: null, started_at: null, completed_at: null },
+    ]);
+    assert.equal(await count('review_execution_evidence', sourceSeed.tenantId), 0);
+  }
+
+  // Exercise the actual production CLI/public capture wrapper using a preload
+  // transport forwarder loaded as static source; the origin is runtime data.
+  const preload = fileURLToPath(new URL('./snapshot-admission-preload.mjs', import.meta.url));
   const cli = await promisify(execFile)(
     process.execPath,
     [
@@ -561,6 +934,7 @@ try {
       env: {
         ...process.env,
         ...keys.get(seed.app).environment,
+        CTR_SNAPSHOT_TEST_LOOPBACK_ORIGIN: origin,
         CTR_SNAPSHOT_TENANT_DATABASE_URL: fixture.serviceConnectionString,
         CTR_SNAPSHOT_TENANT_ID: seed.tenantId,
         CTR_SNAPSHOT_DATABASE_SCHEMA: fixture.schema,
@@ -776,6 +1150,85 @@ try {
   assert.equal(resumedReplay.status, 'completed');
   assert.equal(resumedReplay.replayed, true);
   assert.equal(resumedReplay.evidenceDigest, first.execution.evidenceDigest);
+  // Acquisition accepts escaped text within its own byte profile. Admission
+  // must enforce the exact worker projection before creating durable rows.
+  for (const [fileCount, accepted] of [
+    [6, false],
+    [5, true],
+  ]) {
+    const sized = await fixture.seedBinding();
+    const sizedState = register(sized);
+    const sizedContent = '\t'.repeat(512 * 1024 - 2048) + '\ndone\n';
+    const sizedBytes = Buffer.from(sizedContent);
+    const blobSha = createHash('sha1')
+      .update(`blob ${sizedBytes.length}\0`)
+      .update(sizedBytes)
+      .digest('hex');
+    sizedState.files = Array.from({ length: fileCount }, (_, index) => ({
+      filename: `src/size${index}.ts`,
+      content: sizedContent,
+      sha: blobSha,
+    }));
+    sizedState.diff = sizedState.files
+      .map(
+        (file) =>
+          `diff --git a/${file.filename} b/${file.filename}\n--- /dev/null\n+++ b/${file.filename}\n@@ -0,0 +1 @@\n+done\n`,
+      )
+      .join('');
+    const captureClient = createAdmissionCaptureClientInternal(
+      {
+        app: sized.app,
+        installationId: sized.githubInstallationId,
+        repositoryId: sized.githubRepositoryId,
+        githubAppId: sized.githubAppId,
+        owner: sized.owner,
+        repo: sized.repo,
+      },
+      keys.get(sized.app).environment,
+      transport,
+    );
+    let captured;
+    try {
+      captured = await captureClient.capture({ pullNumber: 7, expectedHeadSha: headSha });
+    } finally {
+      captureClient.close();
+    }
+    assert.equal(captured.snapshot.files.length, fileCount);
+    assert.ok(Buffer.byteLength(JSON.stringify(captured.snapshot)) < 10 * 1024 * 1024);
+    const projected = {
+      tenantId: sized.tenantId,
+      repository: `${sized.owner}/${sized.repo}`,
+      pullRequestNumber: 7,
+      headSha,
+      files: captured.snapshot.files.map((file) => ({
+        path: file.filename,
+        content: file.content,
+      })),
+      sourceFiles: captured.snapshot.files,
+    };
+    const projectedBytes = Buffer.byteLength(JSON.stringify(projected));
+    if (accepted) {
+      assert.ok(projectedBytes < 10 * 1024 * 1024 && projectedBytes > 10 * 1024 * 1024 - 65536);
+      const result = await service(sized).admitAndExecuteMock(
+        input(sized),
+        mockConfiguration(sized),
+        fixture.database,
+      );
+      assert.equal(result.admission.replayed, false);
+      assert.equal(result.execution.status, 'completed');
+      assert.equal(await count('review_execution_evidence', sized.tenantId), 1);
+    } else {
+      assert.ok(projectedBytes > 10 * 1024 * 1024);
+      await assert.rejects(service(sized).admit(input(sized)), { reason: 'admission_failed' });
+      for (const table of [
+        'pull_requests',
+        'commit_snapshots',
+        'review_runs',
+        'review_execution_evidence',
+      ])
+        assert.equal(await count(table, sized.tenantId), 0);
+    }
+  }
   assert.equal(protocolFailure, undefined);
 } catch (error) {
   operationFailure = error;

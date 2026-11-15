@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  workflowHandoffDigest,
-  workflowHandoffInput,
-  type WorkflowHandoff,
-  type WorkflowHandoffStore,
-} from '@ctr/db';
+import { workflowHandoffDigest, workflowHandoffInput, type WorkflowHandoff } from '@ctr/queue';
+import type { WorkflowHandoffStore } from '@ctr/db';
 import { createTemporalHandoffClient, type TemporalHandoffPort } from '../src/temporal-handoff.js';
 import {
   createQueueOrchestrator,

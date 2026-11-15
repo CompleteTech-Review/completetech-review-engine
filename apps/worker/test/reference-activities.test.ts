@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApplicationFailure } from '@temporalio/common';
-import {
-  workflowHandoffDigest,
-  type TenantDatabase,
-  type TenantQueries,
-  type WorkflowHandoffInput,
-} from '@ctr/db';
+import type { TenantDatabase, TenantQueries } from '@ctr/db';
+import { workflowHandoffDigest, type WorkflowHandoffInput } from '@ctr/queue';
 import { prepareReview } from '../src/activities.js';
 import { createReferenceActivities } from '../src/reference-activities.js';
 import type { MockWorkerConfiguration } from '../src/mock-execution.js';

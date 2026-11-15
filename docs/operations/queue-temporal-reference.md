@@ -87,7 +87,7 @@ workflow execution test. The joined service suite, migration catalog, complete
 repository gates, two independent exact-head reviews, required CI and resulting
 main verification must all be recorded before this integration can merge.
 
-Migration 0030 retains canonical handoffs and per-reference receipts under forced
+Migration 0035 retains canonical handoffs and per-reference receipts under forced
 tenant RLS. Its downgrade refuses retained work rather than deleting it. Rollback
 disables the consumer/worker while preserving durable handoff and execution data.
 

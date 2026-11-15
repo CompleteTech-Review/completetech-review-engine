@@ -70,3 +70,14 @@ export type {
   ReviewFile,
   ReviewInput,
 } from './types.js';
+export {
+  ConnectorTermsConfigurationSchema,
+  ConnectorTermsReviewSchema,
+  checkConnectorTermsForEnablement,
+  type ConnectorEnablementDecision,
+  type ConnectorEnablementRequest,
+  type ConnectorTermsConfiguration,
+  type ConnectorTermsDenial,
+  type ConnectorTermsReview,
+  type ConnectorTermsStores,
+} from './connector-terms-guard.js';

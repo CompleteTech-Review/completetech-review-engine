@@ -1,5 +1,5 @@
 import { ApplicationFailure, proxyActivities } from '@temporalio/workflow';
-import type { WorkflowHandoffInput } from '@ctr/db';
+import type { WorkflowHandoffInput } from '@ctr/queue';
 import type { ReviewWorkflowResult } from './types.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
