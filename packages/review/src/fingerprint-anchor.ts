@@ -155,3 +155,44 @@ export async function extractAnchors(
     admitted--;
   }
 }
+
+/** One bounded observer shares admission and termination responsibility with anchor extraction. */
+export async function observeReconciliationTarget(
+  path: string,
+  prior: string,
+  current: string,
+  target: string,
+): Promise<readonly [number | null, number | null]> {
+  if (Buffer.byteLength(path) * 2 + Buffer.byteLength(prior) + Buffer.byteLength(current) > 1024 * 1024)
+    throw new FingerprintAnchorError('RESOURCE_LIMIT');
+  if (admitted >= MAX_ADMITTED) throw new FingerprintAnchorError('RESOURCE_LIMIT');
+  admitted++;
+  try {
+    return await new Promise((resolve, reject) => {
+      const entry = import.meta.url.endsWith('.ts') ? './fingerprint-worker.ts' : './fingerprint-worker.js';
+      let worker: Worker;
+      try {
+        worker = new Worker(new URL(entry, import.meta.url), {
+          workerData: { files: [{ path: `prior/${path}`, content: prior }, { path: `current/${path}`, content: current }], specs: [], mock: false, observer: { path, target } },
+          execArgv: [], resourceLimits: { maxOldGenerationSizeMb: 128 },
+        });
+      } catch { reject(new FingerprintAnchorError('RESOURCE_LIMIT')); return; }
+      let settled = false;
+      const finish = (value?: readonly [number | null, number | null]) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        worker.on('error', () => {});
+        void worker.terminate().then(() => value ? resolve(value) : reject(new FingerprintAnchorError('UNANCHORABLE')), () => reject(new FingerprintAnchorError('RESOURCE_LIMIT')));
+      };
+      const timer = setTimeout(() => finish(), 5000);
+      worker.once('message', (message: { result?: unknown }) => {
+        const result = message?.result;
+        if (!Array.isArray(result) || result.length !== 2 || result.some((n) => n !== null && (!Number.isSafeInteger(n) || n < 1))) finish();
+        else finish([result[0] as number | null, result[1] as number | null]);
+      });
+      worker.once('error', () => finish());
+      worker.once('exit', () => finish());
+    });
+  } finally { admitted--; }
+}

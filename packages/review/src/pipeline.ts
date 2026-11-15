@@ -402,3 +402,86 @@ async function executeMockReview(
     reviewEventPolicy: parsed.reviewEventPolicy ?? 'comment_only',
   };
 }
+
+/** Offline supplied-snapshot annotations never change review or publication decisions. */
+export async function runMockReviewWithReconciliation(
+  input: ReviewInput,
+  prior: import('./types.js').ReconciliationPrior,
+): Promise<import('./types.js').ReconciledMockReviewResult> {
+  // Snapshot plain data before any await. Accessor rejection is consistency protection,
+  // not a hostile-proxy sandbox.
+  let nodes = 0;
+  let metadataBytes = 0;
+  let priorOverLimit = false;
+  const validString = (s: string) => {
+    if (s.includes('\0')) return false;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff) {
+        const d = s.charCodeAt(++i);
+        if (!(d >= 0xdc00 && d <= 0xdfff)) return false;
+      } else if (c >= 0xdc00 && c <= 0xdfff) return false;
+    }
+    return true;
+  };
+  const copy = (v: unknown, depth: number, trail: string): unknown => {
+    if (++nodes > 100000 || depth > 16) throw new TypeError('Invalid reconciliation input');
+    if (typeof v === 'string') {
+      if (trail === 'prior/content' && v.length > 1024 * 1024) { priorOverLimit = true; return ''; }
+      if (/^current\/files\/(0|[1-9][0-9]*)\/content$/.test(trail) && v.length > 512 * 1024) throw new TypeError('Invalid reconciliation input');
+      if (!validString(v)) throw new TypeError('Invalid reconciliation input');
+      if (!/^current\/files\/(0|[1-9][0-9]*)\/content$/.test(trail) && trail !== 'prior/content') metadataBytes += Buffer.byteLength(v);
+      if (metadataBytes > 65536) throw new TypeError('Invalid reconciliation input');
+      return v;
+    }
+    if (v === null || typeof v === 'boolean' || v === undefined) return v;
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    if (typeof v !== 'object') throw new TypeError('Invalid reconciliation input');
+    const a = Array.isArray(v), proto = Object.getPrototypeOf(v);
+    if (a ? proto !== Array.prototype : proto !== Object.prototype && proto !== null) throw new TypeError('Invalid reconciliation input');
+    const keys = Reflect.ownKeys(v);
+    if (keys.some((k) => typeof k !== 'string') || (a && keys.length !== (v as unknown[]).length + 1)) throw new TypeError('Invalid reconciliation input');
+    const out: Record<string, unknown> | unknown[] = a ? [] : {};
+    for (const key of keys as string[]) {
+      if (a && key === 'length') continue;
+      if (a && !/^(0|[1-9][0-9]*)$/.test(key)) throw new TypeError('Invalid reconciliation input');
+      if (!validString(key)) throw new TypeError('Invalid reconciliation input');
+      metadataBytes += Buffer.byteLength(key);
+      if (metadataBytes > 65536 || key === '__proto__') throw new TypeError('Invalid reconciliation input');
+      const d = Object.getOwnPropertyDescriptor(v, key);
+      if (!d || !('value' in d) || !d.enumerable) throw new TypeError('Invalid reconciliation input');
+      Object.defineProperty(out, key, { value: copy(d.value, depth + 1, `${trail}/${key}`), enumerable: true, writable: true, configurable: true });
+    }
+    return out;
+  };
+  let current: ReviewInput, history: import('./types.js').ReconciliationPrior;
+  try {
+    current = ReviewInputSchema.parse(copy(input, 0, 'current')) as ReviewInput;
+    history = copy(prior, 0, 'prior') as import('./types.js').ReconciliationPrior;
+    const priorKeys = ['tenantId','repository','pullRequestNumber','headSha','path','content','fingerprint','state','agentKey','rule','algorithm','anchorCodec'];
+    if (!history || Object.keys(history).length !== priorKeys.length || priorKeys.some((k) => !Object.hasOwn(history, k))) throw 0;
+    if (!HEAD_SHA.test(history.headSha) || !HEAD_SHA.test(current.headSha) || history.headSha === current.headSha ||
+        history.tenantId !== current.tenantId || history.repository !== current.repository || history.pullRequestNumber !== current.pullRequestNumber ||
+        history.agentKey !== 'mock-reviewer' || history.rule !== 'security/no-eval' || history.algorithm !== 'ctr-finding/v2' || history.anchorCodec !== 'typescript-5.9.3/ast-v1' ||
+        !/^[0-9a-f]{32}$/.test(history.fingerprint) || !['open','resolved'].includes(history.state) || typeof history.path !== 'string' || !history.path || typeof history.content !== 'string' ||
+        !Array.isArray(current.files) || current.files.length > 100) throw 0;
+    let total = 0;
+    for (const f of current.files) {
+      if (!f || typeof f.path !== 'string' || typeof f.content !== 'string') throw 0;
+      const n = Buffer.byteLength(f.content); if (n > 512 * 1024) throw 0; total += n;
+    }
+    if (total > 4 * 1024 * 1024) throw 0;
+  } catch { throw new TypeError('Invalid reconciliation input'); }
+  const result = await runMockReview(current);
+  const base = { basis: 'supplied-snapshots-and-caller-asserted-history' as const, priorHeadSha: history.headSha, currentHeadSha: current.headSha, fingerprint: history.fingerprint, path: history.path };
+  const file = current.files.find((f) => f.path === history.path);
+  if (!file || !/\.(?:[cm]?[jt]s|[jt]sx)$/i.test(history.path)) return { ...result, reconciliation: { ...base, classification: 'unknown', reason: 'current_unavailable' } };
+  if (priorOverLimit) return { ...result, reconciliation: { ...base, classification: 'unknown', reason: 'observation_failed' } };
+  try {
+    const { observeReconciliationTarget } = await import('./fingerprint-anchor.js');
+    const [before, after] = await observeReconciliationTarget(history.path, history.content, file.content, history.fingerprint);
+    if (before === null) return { ...result, reconciliation: { ...base, classification: 'unknown', reason: 'target_unverified' } };
+    if (after !== null) return { ...result, reconciliation: { ...base, classification: history.state === 'resolved' ? 'regressed' : 'unchanged', reason: 'matched', currentLine: after } };
+    return { ...result, reconciliation: { ...base, classification: history.state === 'resolved' ? 'unchanged' : 'resolved_in_observed_scope', reason: 'absent' } };
+  } catch { return { ...result, reconciliation: { ...base, classification: 'unknown', reason: 'observation_failed' } }; }
+}

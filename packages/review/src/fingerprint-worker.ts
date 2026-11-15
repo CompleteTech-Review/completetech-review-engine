@@ -1,10 +1,12 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import ts from 'typescript';
+import { createHash } from 'node:crypto';
 
 interface Request {
   files: { path: string; content: string }[];
   specs: { file: string; rule: string; line?: number; column?: number; discriminator?: string }[];
   mock: boolean;
+  observer?: { path: string; target: string };
 }
 interface Candidate {
   node: ts.Node;
@@ -99,6 +101,9 @@ function run() {
       starts: number[];
     }
   >();
+  let combinedNodes = 0;
+  let combinedCandidates = 0;
+  let combinedAnchorBytes = 0;
   for (const file of input.files) {
     if (!/\.(?:[cm]?[jt]s|[jt]sx)$/i.test(file.path)) continue;
     const sf = ts.createSourceFile(
@@ -132,7 +137,10 @@ function run() {
     const scopes = new Map<string, number>();
     let count = 0;
     function visit(node: ts.Node, scope: string[], depth: number) {
-      if (++count > 100000 || depth > 256) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+      if (++count > 100000 || depth > 256 || (input.observer && ++combinedNodes > 100000))
+        throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+      if (input.observer && isEval(node) && ++combinedCandidates > 10000)
+        throw new Error('FINGERPRINT_RESOURCE_LIMIT');
       let next = scope;
       if (ts.isClassLike(node)) {
         next = [...scope, node.name ? `class:${node.name.text}` : '<anonymous>'];
@@ -156,9 +164,8 @@ function run() {
       }
       if (
         isEval(node) ||
-        ts.isExpressionStatement(node) ||
-        ts.isReturnStatement(node) ||
-        ts.isVariableDeclaration(node)
+        (!input.observer && (ts.isExpressionStatement(node) ||
+          ts.isReturnStatement(node) || ts.isVariableDeclaration(node)))
       ) {
         let identity: string | null = null;
         try {
@@ -181,6 +188,34 @@ function run() {
     }
     visit(sf, [], 0);
     indexes.set(file.path, { candidates, source: sf, scopes, starts });
+  }
+  if (input.observer) {
+    const scan = (key: string) => {
+      const index = indexes.get(key);
+      if (!index) return fail();
+      const counts = new Map<string, number>();
+      const found: { fingerprint: string; line: number }[] = [];
+      for (const c of index.candidates) {
+        if (!isEval(c.node)) continue;
+        if (c.identity === null || c.scope.includes('<anonymous>') ||
+            (c.scope !== '[]' && index.scopes.get(c.scope) !== 1)) return fail();
+        const anchor = JSON.stringify([c.scope, c.identity]);
+        if (anchor.length > 65536) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+        combinedAnchorBytes += Buffer.byteLength(anchor);
+        if (combinedAnchorBytes > 1024 * 1024) throw new Error('FINGERPRINT_RESOURCE_LIMIT');
+        counts.set(anchor, (counts.get(anchor) ?? 0) + 1);
+        const fingerprint = createHash('sha256').update(JSON.stringify([
+          'ctr-finding/v2', 'mock-reviewer', 'security/no-eval', input.observer!.path,
+          ['source', 'typescript-5.9.3/ast-v1', anchor, 'null'],
+        ])).digest('hex').slice(0, 32);
+        found.push({ fingerprint, line: c.line });
+      }
+      if ([...counts.values()].some((n) => n !== 1)) return fail();
+      const matches = found.filter((x) => x.fingerprint === input.observer!.target);
+      if (matches.length > 1) return fail();
+      return matches[0]?.line ?? null;
+    };
+    return [scan('prior/' + input.observer.path), scan('current/' + input.observer.path)];
   }
   const result = [];
   for (const spec of input.specs) {

@@ -6,7 +6,7 @@ export {
   type MockGatewayResponse,
   type ReviewModelGateway,
 } from './mock-gateway.js';
-export { buildRunId, runMockReview } from './pipeline.js';
+export { buildRunId, runMockReview, runMockReviewWithReconciliation } from './pipeline.js';
 export type { NormalizedFailure, ResolvedMockFixture } from './mock-fixture.js';
 export {
   MockProviderAdapter,
@@ -63,6 +63,9 @@ export {
   type OpaRestPolicyEvaluatorOptions,
 } from './enterprise-policy.js';
 export type {
+  ReconciliationPrior,
+  ReconciliationAnnotation,
+  ReconciledMockReviewResult,
   FindingEvaluation,
   MockReviewResult,
   ReviewConsensusSignal,
