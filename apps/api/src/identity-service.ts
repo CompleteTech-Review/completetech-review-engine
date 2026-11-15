@@ -253,7 +253,7 @@ export function createIdentityService(options: IdentityServiceOptions) {
         !!remote &&
         remote.canRead &&
         remote.id === membership.repository.githubRepoId &&
-        remote.fullName === membership.repository.fullName;
+        remote.fullName.toLowerCase() === membership.repository.fullName.toLowerCase();
     }
     if (signal.aborted) throw new Error('Identity unavailable');
     contexts.set(request, {
