@@ -26,6 +26,7 @@ import {
   createTemporalHandoffClient,
 } from '../../src/temporal-handoff.ts';
 import { cleanOwnedProcessExit, watchOwnedProcess } from './owned-process-lifecycle.ts';
+import { createQueueMockExecutionCredential } from './queue-mock-execution-role.mjs';
 
 // Use the SDK owned by the queue package, rather than relying on an undeclared
 // transitive root installation in the worker workspace.
@@ -838,8 +839,10 @@ try {
     timeoutMs: 10000,
     maxAttempts: 1,
   });
+  const mockExecutionCredential = await createQueueMockExecutionCredential(fixture);
   const tcpUrl = await postgresBridge();
   const databaseUrl = tcpUrl(fixture.serviceConnectionString);
+  const mockDatabaseUrl = tcpUrl(mockExecutionCredential);
   const metadataUrl = tcpUrl(fixture.metadataConnectionString);
   const referenceEnvironment = {
     BILLING_MODE: 'disabled',
@@ -850,7 +853,7 @@ try {
     CTR_QUEUE_AGENT_TASK_QUEUE: topology.agentQueue,
     CTR_REVIEW_EXECUTION_MODE: 'mock',
     CTR_MOCK_TENANT_ID: firstBinding.tenantId,
-    CTR_MOCK_TENANT_DATABASE_URL: databaseUrl,
+    CTR_MOCK_TENANT_DATABASE_URL: mockDatabaseUrl,
     CTR_MOCK_DATABASE_SCHEMA: fixture.schema,
     CTR_SNAPSHOT_TENANT_ID: firstBinding.tenantId,
     CTR_SNAPSHOT_TENANT_DATABASE_URL: databaseUrl,
