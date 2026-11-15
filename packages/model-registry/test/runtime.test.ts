@@ -578,8 +578,15 @@ describe('registry-backed invocation admission', () => {
       h.getSelection.mockImplementationOnce(async () => {
         h.setSelection({
           ...first,
-          connection: { ...first.connection, revoked: state === 'revoked', enabled: state !== 'disabled' },
-          model: { ...first.model, modelAlias: state === 'definition' ? 'changed' : first.model.modelAlias },
+          connection: {
+            ...first.connection,
+            revoked: state === 'revoked',
+            enabled: state !== 'disabled',
+          },
+          model: {
+            ...first.model,
+            modelAlias: state === 'definition' ? 'changed' : first.model.modelAlias,
+          },
         });
         return first;
       });
@@ -1009,10 +1016,15 @@ describe('persisted managed-provider activation review', () => {
     const first = managedSelection();
     const h = managedHarness(first);
     h.getSelection.mockImplementationOnce(async () => {
-      h.setSelection({ ...first, activationReview: { ...first.activationReview!, revokedAt: new Date().toISOString() } });
+      h.setSelection({
+        ...first,
+        activationReview: { ...first.activationReview!, revokedAt: new Date().toISOString() },
+      });
       return first;
     });
-    await expect(h.runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({ reason: 'terms_not_current' });
+    await expect(h.runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({
+      reason: 'terms_not_current',
+    });
     expect(h.getSelection).toHaveBeenCalledTimes(2);
     expect(h.resolveCredential).not.toHaveBeenCalled();
     expect(h.createAdapter).not.toHaveBeenCalled();

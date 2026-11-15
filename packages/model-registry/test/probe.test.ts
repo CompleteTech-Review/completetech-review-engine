@@ -241,10 +241,15 @@ describe('registry capability probe and health receipt', () => {
     const first = selection('anthropic');
     const h = harness(first);
     h.getSelection.mockImplementationOnce(async () => {
-      h.setSelection({ ...first, activationReview: { ...first.activationReview!, decision: 'rejected' } });
+      h.setSelection({
+        ...first,
+        activationReview: { ...first.activationReview!, decision: 'rejected' },
+      });
       return first;
     });
-    await expect(h.runtime.probe(TENANT, REFERENCE)).rejects.toMatchObject({ reason: 'terms_not_current' });
+    await expect(h.runtime.probe(TENANT, REFERENCE)).rejects.toMatchObject({
+      reason: 'terms_not_current',
+    });
     expect(h.getSelection).toHaveBeenCalledTimes(2);
     expect(h.resolveCredential).not.toHaveBeenCalled();
     expect(h.createAdapter).not.toHaveBeenCalled();
