@@ -183,7 +183,7 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
   afterAll(async () => {
     await reader?.end();
     if (pool !== undefined) {
-      for (const role of [readerRole, `${readerRole}_bad`]) {
+      for (const role of [readerRole, `${readerRole}_bad`, `${readerRole}_empty`]) {
         const exists = await pool.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
         if (exists.rowCount === 0) continue;
         for (const table of [
@@ -403,6 +403,33 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     });
     expect(Number(falsePositive.rows[0]?.false_positive_rate)).toBe(0.5);
 
+    // A valid tenant with no operational data still has an explicit zero aggregate.
+    const emptyTenant = await pool!.query<{ id: string }>(
+      `INSERT INTO "${schema}".tenants (slug, name) VALUES ('empty-tenant', 'Empty') RETURNING id`,
+    );
+    const emptyRole = `${readerRole}_empty`;
+    await provisionReader(emptyRole, emptyTenant.rows[0]!.id, schema);
+    await pool!.query(`ALTER ROLE "${emptyRole}" PASSWORD '${readerPassword}'`);
+    const emptyUrl = new URL(readerUrl);
+    emptyUrl.username = emptyRole;
+    const emptyReader = new Pool({ connectionString: emptyUrl.toString(), max: 1 });
+    try {
+      for (const title of ['Queue depth and status', 'Agent failure rate']) {
+        const sql = panelSql(title).replaceAll('${tenant:sqlstring}', "'empty-tenant'");
+        expect((await emptyReader.query(sql)).rows).toEqual([]);
+      }
+      const sql = panelSql('False-positive rate').replaceAll(
+        '${tenant:sqlstring}',
+        "'empty-tenant'",
+      );
+      const emptyAggregate = await emptyReader.query(sql);
+      expect(emptyAggregate.rows).toHaveLength(1);
+      expect(emptyAggregate.rows[0]).toMatchObject({ false_positive_findings: '0', findings: '0' });
+      expect(Number(emptyAggregate.rows[0].false_positive_rate)).toBe(0);
+    } finally {
+      await emptyReader.end();
+    }
+
     // Hold one actual LOGIN connection: arbitrary SQL cannot change the
     // administrator pin, including direct child reads without a tenants join.
     const client = await reader.connect();
@@ -435,13 +462,10 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
       ).rejects.toMatchObject({ code: '42501' });
       await client.query('SET row_security = on');
       await client.query('RESET search_path');
-      expect(
-        (
-          await client.query(
-            panelSql('Queue depth and status').replaceAll('${tenant:sqlstring}', "'other-tenant'"),
-          )
-        ).rows,
-      ).toEqual([]);
+      for (const title of ['Queue depth and status', 'Agent failure rate', 'False-positive rate']) {
+        const sql = panelSql(title).replaceAll('${tenant:sqlstring}', "'other-tenant'");
+        expect((await client.query(sql)).rows).toEqual([]);
+      }
     } finally {
       client.release();
     }
