@@ -27,8 +27,8 @@ COPY packages/queue packages/queue
 COPY packages/observability packages/observability
 RUN pnpm --filter @ctr/core build \
     && pnpm --filter @ctr/config build \
-    && pnpm --filter @ctr/db build \
     && pnpm --filter @ctr/queue build \
+    && pnpm --filter @ctr/db build \
     && pnpm --filter @ctr/observability build \
     && pnpm --filter @ctr/api build \
     && pnpm --filter @ctr/api deploy --prod --legacy /app

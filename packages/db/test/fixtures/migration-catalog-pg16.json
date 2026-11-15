@@ -130,6 +130,11 @@
       "version": "0034",
       "name": "0034_installation_lifecycle.sql",
       "checksum": "76daf01f71e2020f5d7b1c10b1e2d60e1e491676a461e859cee38e42ed0cab27"
+    },
+    {
+      "version": "0035",
+      "name": "0035_workflow_handoff.sql",
+      "checksum": "7aa98d7b4b7e45d2fb06e8d8168097a6986a777a09aa346fff8219bfd67b35da"
     }
   ],
   "catalog": [
@@ -325,6 +330,11 @@
     },
     {
       "kind": "array_type",
+      "name": "_review_workflow_handoffs",
+      "definition": ["review_workflow_handoffs", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
       "name": "_roles",
       "definition": ["roles", "ctr", null, null]
     },
@@ -370,6 +380,11 @@
     },
     {
       "kind": "array_type",
+      "name": "_webhook_consumer_routes",
+      "definition": ["webhook_consumer_routes", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
       "name": "_webhook_deliveries",
       "definition": ["webhook_deliveries", "ctr", null, null]
     },
@@ -387,6 +402,11 @@
       "kind": "array_type",
       "name": "_webhook_outbox",
       "definition": ["webhook_outbox", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_webhook_workflow_receipts",
+      "definition": ["webhook_workflow_receipts", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -9674,6 +9694,397 @@
     },
     {
       "kind": "column",
+      "name": "review_workflow_handoffs.agent_queue",
+      "definition": [
+        11,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.attempted_at",
+      "definition": [
+        14,
+        "timestamp with time zone",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.cancelled_at",
+      "definition": [
+        16,
+        "timestamp with time zone",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.content_hash",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.created_at",
+      "definition": [
+        17,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.head_sha",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.input_digest",
+      "definition": [
+        12,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.namespace",
+      "definition": [
+        9,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.orchestrator_queue",
+      "definition": [
+        10,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.pull_number",
+      "definition": [
+        7,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.repository",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.run_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.snapshot_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.state",
+      "definition": [
+        13,
+        "text",
+        true,
+        "'prepared'::text",
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.temporal_run_id",
+      "definition": [
+        15,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_workflow_handoffs.workflow_id",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "roles.created_at",
       "definition": [
         6,
@@ -11859,6 +12270,75 @@
     },
     {
       "kind": "column",
+      "name": "webhook_consumer_routes.app_namespace",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_consumer_routes.reference_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_consumer_routes.routing_tenant",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "webhook_deliveries.action",
       "definition": [
         6,
@@ -12825,6 +13305,121 @@
     },
     {
       "kind": "column",
+      "name": "webhook_workflow_receipts.app_namespace",
+      "definition": [
+        3,
+        "text",
+        true,
+        "'review'::text",
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_workflow_receipts.created_at",
+      "definition": [
+        5,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_workflow_receipts.reference_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_workflow_receipts.run_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "webhook_workflow_receipts.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "workflow_stages.config",
       "definition": [
         7,
@@ -13521,6 +14116,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "review_workflow_handoffs",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "roles",
       "definition": ["ctr", null, null]
     },
@@ -13566,6 +14166,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "webhook_consumer_routes",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "webhook_deliveries",
       "definition": ["ctr", null, null]
     },
@@ -13582,6 +14187,11 @@
     {
       "kind": "composite_type",
       "name": "webhook_outbox",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "webhook_workflow_receipts",
       "definition": ["ctr", null, null]
     },
     {
@@ -16670,6 +17280,183 @@
     },
     {
       "kind": "constraint",
+      "name": "review_runs.review_runs_workflow_handoff_identity",
+      "definition": [
+        "UNIQUE (id, commit_snapshot_id, head_sha, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_agent_queue_check",
+      "definition": [
+        "CHECK (agent_queue ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_check",
+      "definition": [
+        "CHECK (workflow_id = ('ctr-queued-review-v1-'::text || run_id::text))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_check1",
+      "definition": ["CHECK (orchestrator_queue <> agent_queue)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_check2",
+      "definition": [
+        "CHECK ((state = ANY (ARRAY['prepared'::text, 'cancelled'::text])) = (attempted_at IS NULL))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_check3",
+      "definition": [
+        "CHECK ((state = 'started'::text) = (temporal_run_id IS NOT NULL))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_check4",
+      "definition": [
+        "CHECK ((state = 'cancelled'::text) = (cancelled_at IS NOT NULL))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_content_hash_check",
+      "definition": ["CHECK (content_hash ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_input_digest_check",
+      "definition": ["CHECK (input_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_namespace_check",
+      "definition": [
+        "CHECK (namespace ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_orchestrator_queue_check",
+      "definition": [
+        "CHECK (orchestrator_queue ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_pkey",
+      "definition": ["PRIMARY KEY (run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_pull_number_check",
+      "definition": ["CHECK (pull_number > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_repository_check",
+      "definition": [
+        "CHECK (octet_length(repository) >= 3 AND octet_length(repository) <= 256)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_run_id_snapshot_id_head_sha_tenan_fkey",
+      "definition": [
+        "FOREIGN KEY (run_id, snapshot_id, head_sha, tenant_id) REFERENCES review_runs(id, commit_snapshot_id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_run_id_tenant_id_key",
+      "definition": ["UNIQUE (run_id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_snapshot_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (snapshot_id, tenant_id) REFERENCES commit_snapshots(id, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_state_check",
+      "definition": [
+        "CHECK (state = ANY (ARRAY['prepared'::text, 'starting'::text, 'started'::text, 'cancelled'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_workflow_id_key",
+      "definition": ["UNIQUE (workflow_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "roles.roles_id_tenant_id_key",
       "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
     },
@@ -17347,6 +18134,33 @@
     },
     {
       "kind": "constraint",
+      "name": "webhook_consumer_routes.webhook_consumer_routes_app_namespace_check",
+      "definition": [
+        "CHECK (app_namespace = ANY (ARRAY['review'::text, 'planner'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_consumer_routes.webhook_consumer_routes_pkey",
+      "definition": ["PRIMARY KEY (reference_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_consumer_routes.webhook_consumer_routes_reference_id_routing_tenant_app_na_fkey",
+      "definition": [
+        "FOREIGN KEY (reference_id, routing_tenant, app_namespace) REFERENCES webhook_outbox(id, tenant_id, app_namespace) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "webhook_deliveries.webhook_deliveries_app_delivery_key",
       "definition": ["UNIQUE (app_slug, delivery_id)", false, false, true, null]
     },
@@ -17528,6 +18342,11 @@
     },
     {
       "kind": "constraint",
+      "name": "webhook_outbox.webhook_outbox_consumer_identity",
+      "definition": ["UNIQUE (id, tenant_id, app_namespace)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "webhook_outbox.webhook_outbox_delivery_id_key",
       "definition": ["UNIQUE (delivery_id)", false, false, true, null]
     },
@@ -17577,6 +18396,43 @@
     {
       "kind": "constraint",
       "name": "webhook_outbox.webhook_outbox_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_app_namespace_check",
+      "definition": ["CHECK (app_namespace = 'review'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_pkey",
+      "definition": ["PRIMARY KEY (reference_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_reference_id_tenant_id_app_names_fkey",
+      "definition": [
+        "FOREIGN KEY (reference_id, tenant_id, app_namespace) REFERENCES webhook_outbox(id, tenant_id, app_namespace) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_run_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (run_id, tenant_id) REFERENCES review_workflow_handoffs(run_id, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_tenant_id_fkey",
       "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
     },
     {
@@ -18247,6 +19103,16 @@
     },
     {
       "kind": "function",
+      "name": "webhook_consumer_route_sync()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_consumer_route_sync()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  EXECUTE pg_catalog.format(\n    'INSERT INTO %I.webhook_consumer_routes(reference_id,routing_tenant,app_namespace) VALUES($1,$2,$3)',\n    TG_TABLE_SCHEMA\n  ) USING NEW.id, NEW.tenant_id, NEW.app_namespace;\n  RETURN NULL;\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "webhook_dispatch_route_sync()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_dispatch_route_sync()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP='DELETE' THEN\n    EXECUTE pg_catalog.format('DELETE FROM %I.webhook_dispatch_routes WHERE reference_id=$1', TG_TABLE_SCHEMA) USING OLD.id;\n  ELSIF NEW.state='queued' THEN\n    EXECUTE pg_catalog.format('DELETE FROM %I.webhook_dispatch_routes WHERE reference_id=$1', TG_TABLE_SCHEMA) USING NEW.id;\n  ELSE\n    EXECUTE pg_catalog.format('INSERT INTO %I.webhook_dispatch_routes VALUES ($1,$2,$3) ON CONFLICT (reference_id) DO UPDATE SET due_at=EXCLUDED.due_at', TG_TABLE_SCHEMA)\n      USING NEW.id, NEW.tenant_id, GREATEST(NEW.next_attempt_at,COALESCE(NEW.lease_until,NEW.next_attempt_at));\n  END IF;\n  RETURN NULL;\nEND $function$\n",
@@ -18272,6 +19138,36 @@
         "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_installation_route_sync()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP <> 'INSERT' THEN\n    EXECUTE pg_catalog.format('DELETE FROM %I.webhook_installation_routes WHERE installation_id=$1', TG_TABLE_SCHEMA) USING OLD.id;\n  END IF;\n  IF TG_OP <> 'DELETE' AND NEW.app_namespace IS NOT NULL AND NEW.suspended_at IS NULL THEN\n    EXECUTE pg_catalog.format('INSERT INTO %I.webhook_installation_routes VALUES ($1,$2,$3,$4,$5)', TG_TABLE_SCHEMA)\n      USING NEW.app_namespace, NEW.github_app_id, NEW.github_installation_id, NEW.tenant_id, NEW.id;\n  END IF;\n  RETURN NULL;\nEND $function$\n",
         "ctr",
         ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "webhook_workflow_receipt_immutable_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_workflow_receipt_immutable_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'retained webhook workflow receipts are immutable' USING ERRCODE='23514';\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "workflow_handoff_attempt_clock()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.workflow_handoff_attempt_clock()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP='INSERT' THEN\n    IF NEW.state <> 'prepared' OR NEW.attempted_at IS NOT NULL OR NEW.temporal_run_id IS NOT NULL OR NEW.cancelled_at IS NOT NULL THEN\n      RAISE EXCEPTION 'new workflow handoff must be prepared' USING ERRCODE='23514';\n    END IF;\n  ELSIF OLD.state='prepared' AND NEW.state='starting' THEN\n    NEW.attempted_at := clock_timestamp();\n  ELSIF OLD.state='prepared' AND NEW.state='cancelled' THEN\n    NEW.cancelled_at := clock_timestamp();\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "workflow_handoff_immutable_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.workflow_handoff_immutable_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'retained workflow handoffs cannot be deleted' USING ERRCODE='23514';\n  END IF;\n  IF ROW(NEW.run_id,NEW.tenant_id,NEW.snapshot_id,NEW.head_sha,NEW.content_hash,NEW.repository,NEW.pull_number,\n    NEW.workflow_id,NEW.namespace,NEW.orchestrator_queue,NEW.agent_queue,NEW.input_digest,NEW.created_at)\n    IS DISTINCT FROM ROW(OLD.run_id,OLD.tenant_id,OLD.snapshot_id,OLD.head_sha,OLD.content_hash,OLD.repository,OLD.pull_number,\n    OLD.workflow_id,OLD.namespace,OLD.orchestrator_queue,OLD.agent_queue,OLD.input_digest,OLD.created_at)\n  THEN RAISE EXCEPTION 'workflow handoff identity is immutable' USING ERRCODE='23514'; END IF;\n  IF (OLD.state='prepared' AND NOT (NEW.state='prepared' OR\n       (NEW.state='starting' AND NEW.attempted_at IS NOT NULL) OR\n       (NEW.state='cancelled' AND NEW.cancelled_at IS NOT NULL)))\n     OR (OLD.state='starting' AND NEW.state NOT IN ('starting','started'))\n     OR (OLD.state IN ('started','cancelled') AND ROW(NEW.state,NEW.attempted_at,NEW.temporal_run_id,NEW.cancelled_at)\n         IS DISTINCT FROM ROW(OLD.state,OLD.attempted_at,OLD.temporal_run_id,OLD.cancelled_at))\n     OR (OLD.attempted_at IS NOT NULL AND NEW.attempted_at IS DISTINCT FROM OLD.attempted_at)\n  THEN RAISE EXCEPTION 'invalid workflow handoff transition' USING ERRCODE='23514'; END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
         null
       ]
     },
@@ -20932,6 +21828,66 @@
     },
     {
       "kind": "index",
+      "name": "review_runs_workflow_handoff_identity",
+      "definition": [
+        "CREATE UNIQUE INDEX review_runs_workflow_handoff_identity ON <fixture_schema>.review_runs USING btree (id, commit_snapshot_id, head_sha, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_workflow_handoffs_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX review_workflow_handoffs_pkey ON <fixture_schema>.review_workflow_handoffs USING btree (run_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_workflow_handoffs_run_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX review_workflow_handoffs_run_id_tenant_id_key ON <fixture_schema>.review_workflow_handoffs USING btree (run_id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_workflow_handoffs_workflow_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX review_workflow_handoffs_workflow_id_key ON <fixture_schema>.review_workflow_handoffs USING btree (workflow_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "roles_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX roles_id_tenant_id_key ON <fixture_schema>.roles USING btree (id, tenant_id)",
@@ -21472,6 +22428,21 @@
     },
     {
       "kind": "index",
+      "name": "webhook_consumer_routes_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX webhook_consumer_routes_pkey ON <fixture_schema>.webhook_consumer_routes USING btree (reference_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "webhook_deliveries_app_delivery_key",
       "definition": [
         "CREATE UNIQUE INDEX webhook_deliveries_app_delivery_key ON <fixture_schema>.webhook_deliveries USING btree (app_slug, delivery_id)",
@@ -21622,6 +22593,21 @@
     },
     {
       "kind": "index",
+      "name": "webhook_outbox_consumer_identity",
+      "definition": [
+        "CREATE UNIQUE INDEX webhook_outbox_consumer_identity ON <fixture_schema>.webhook_outbox USING btree (id, tenant_id, app_namespace)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "webhook_outbox_delivery_id_key",
       "definition": [
         "CREATE UNIQUE INDEX webhook_outbox_delivery_id_key ON <fixture_schema>.webhook_outbox USING btree (delivery_id)",
@@ -21655,6 +22641,21 @@
       "name": "webhook_outbox_pkey",
       "definition": [
         "CREATE UNIQUE INDEX webhook_outbox_pkey ON <fixture_schema>.webhook_outbox USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "webhook_workflow_receipts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX webhook_workflow_receipts_pkey ON <fixture_schema>.webhook_workflow_receipts USING btree (reference_id)",
         true,
         true,
         true,
@@ -30718,6 +31719,190 @@
     },
     {
       "kind": "index_column",
+      "name": "review_runs_workflow_handoff_identity.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_runs_workflow_handoff_identity.2",
+      "definition": [
+        "commit_snapshot_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_runs_workflow_handoff_identity.3",
+      "definition": [
+        "head_sha",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_runs_workflow_handoff_identity.4",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_workflow_handoffs_pkey.1",
+      "definition": [
+        "run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_workflow_handoffs_run_id_tenant_id_key.1",
+      "definition": [
+        "run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_workflow_handoffs_run_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_workflow_handoffs_workflow_id_key.1",
+      "definition": [
+        "workflow_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "roles_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -32259,6 +33444,29 @@
     },
     {
       "kind": "index_column",
+      "name": "webhook_consumer_routes_pkey.1",
+      "definition": [
+        "reference_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "webhook_deliveries_app_delivery_key.1",
       "definition": [
         "app_slug",
@@ -32765,6 +33973,75 @@
     },
     {
       "kind": "index_column",
+      "name": "webhook_outbox_consumer_identity.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_outbox_consumer_identity.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_outbox_consumer_identity.3",
+      "definition": [
+        "app_namespace",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "webhook_outbox_delivery_id_key.1",
       "definition": [
         "delivery_id",
@@ -32837,6 +34114,29 @@
       "name": "webhook_outbox_pkey.1",
       "definition": [
         "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "webhook_workflow_receipts_pkey.1",
+      "definition": [
+        "reference_id",
         "uuid",
         false,
         "",
@@ -33563,6 +34863,16 @@
     {
       "kind": "internal_trigger",
       "name": "commit_snapshots.review_runs_commit_snapshot_id_head_sha_pull_request_id_re_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "commit_snapshots.review_workflow_handoffs_snapshot_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "commit_snapshots.review_workflow_handoffs_snapshot_id_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -34887,6 +36197,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "review_runs.review_workflow_handoffs_run_id_snapshot_id_head_sha_tenan_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_runs.review_workflow_handoffs_run_id_snapshot_id_head_sha_tenan_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "review_runs.usage_events_review_run_id_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -34904,6 +36224,46 @@
       "kind": "internal_trigger",
       "name": "review_runs.usage_reservations_review_run_id_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_run_id_snapshot_id_head_sha_tenan_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_run_id_snapshot_id_head_sha_tenan_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_snapshot_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_snapshot_id_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_workflow_handoffs.review_workflow_handoffs_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_workflow_handoffs.webhook_workflow_receipts_run_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "review_workflow_handoffs.webhook_workflow_receipts_run_id_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -35337,6 +36697,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "tenants.review_workflow_handoffs_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.review_workflow_handoffs_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "tenants.roles_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -35423,6 +36793,16 @@
     {
       "kind": "internal_trigger",
       "name": "tenants.webhook_outbox_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.webhook_workflow_receipts_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.webhook_workflow_receipts_tenant_id_fkey.9",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
@@ -35597,6 +36977,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "webhook_consumer_routes.webhook_consumer_routes_reference_id_routing_tenant_app_na_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_consumer_routes.webhook_consumer_routes_reference_id_routing_tenant_app_na_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "webhook_deliveries.delivery_reconciliations_app_delivery_fk.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -35657,6 +37047,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "webhook_outbox.webhook_consumer_routes_reference_id_routing_tenant_app_na_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.webhook_consumer_routes_reference_id_routing_tenant_app_na_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "webhook_outbox.webhook_dispatch_routes_reference_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -35683,6 +37083,46 @@
     {
       "kind": "internal_trigger",
       "name": "webhook_outbox.webhook_outbox_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.webhook_workflow_receipts_reference_id_tenant_id_app_names_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_outbox.webhook_workflow_receipts_reference_id_tenant_id_app_names_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_reference_id_tenant_id_app_names_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_reference_id_tenant_id_app_names_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_run_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_run_id_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipts_tenant_id_fkey.5",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -36597,6 +38037,30 @@
     },
     {
       "kind": "policy",
+      "name": "review_workflow_handoffs.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_workflow_handoffs.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "roles.ctr_tenant_access",
       "definition": [
         "*",
@@ -36826,6 +38290,30 @@
     {
       "kind": "policy",
       "name": "webhook_outbox.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "webhook_workflow_receipts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "webhook_workflow_receipts.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -37669,6 +39157,26 @@
     },
     {
       "kind": "relation",
+      "name": "review_workflow_handoffs",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "roles",
       "definition": [
         "r",
@@ -37849,6 +39357,26 @@
     },
     {
       "kind": "relation",
+      "name": "webhook_consumer_routes",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        false,
+        false,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "webhook_deliveries",
       "definition": [
         "r",
@@ -37910,6 +39438,26 @@
     {
       "kind": "relation",
       "name": "webhook_outbox",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "webhook_workflow_receipts",
       "definition": [
         "r",
         null,
@@ -38453,6 +40001,24 @@
     },
     {
       "kind": "trigger",
+      "name": "review_workflow_handoffs.workflow_handoff_a_attempt_clock",
+      "definition": [
+        "CREATE TRIGGER workflow_handoff_a_attempt_clock BEFORE INSERT OR UPDATE ON review_workflow_handoffs FOR EACH ROW EXECUTE FUNCTION workflow_handoff_attempt_clock()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_workflow_handoffs.workflow_handoff_z_immutable",
+      "definition": [
+        "CREATE TRIGGER workflow_handoff_z_immutable BEFORE DELETE OR UPDATE ON review_workflow_handoffs FOR EACH ROW EXECUTE FUNCTION workflow_handoff_immutable_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "roles.roles_key_immutable",
       "definition": [
         "CREATE TRIGGER roles_key_immutable BEFORE UPDATE ON roles FOR EACH ROW EXECUTE FUNCTION prevent_role_key_change()",
@@ -38633,9 +40199,27 @@
     },
     {
       "kind": "trigger",
+      "name": "webhook_outbox.webhook_consumer_route_sync",
+      "definition": [
+        "CREATE TRIGGER webhook_consumer_route_sync AFTER INSERT ON webhook_outbox FOR EACH ROW EXECUTE FUNCTION webhook_consumer_route_sync()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "webhook_outbox.webhook_dispatch_route_sync",
       "definition": [
         "CREATE TRIGGER webhook_dispatch_route_sync AFTER INSERT OR DELETE OR UPDATE ON webhook_outbox FOR EACH ROW EXECUTE FUNCTION webhook_dispatch_route_sync()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "webhook_workflow_receipts.webhook_workflow_receipt_immutable",
+      "definition": [
+        "CREATE TRIGGER webhook_workflow_receipt_immutable BEFORE DELETE OR UPDATE ON webhook_workflow_receipts FOR EACH ROW EXECUTE FUNCTION webhook_workflow_receipt_immutable_guard()",
         "O",
         null
       ]
