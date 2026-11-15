@@ -147,7 +147,7 @@ function negativeWriterAdapter(pool: Pool, details: NegativeDetails, journal: un
         } catch (cleanup) {
           journal.push(cleanup);
           throw new AggregateError([error, cleanup], 'adapter checkout cleanup failed', {
-            cause: error,
+            cause: cleanup,
           });
         }
         throw error;
