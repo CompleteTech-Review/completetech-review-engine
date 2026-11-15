@@ -13,7 +13,7 @@ describe.skipIf(!enabled)('actual planner store and owned GitHub HTTP protocol',
     const script = fileURLToPath(new URL('./support/planner-service-owned.mjs', import.meta.url));
     const result = await promisify(execFile)(process.execPath, ['--import', loader, script], {
       env: process.env,
-      timeout: 90_000,
+      timeout: 150_000,
       maxBuffer: 64 * 1024,
     });
     expect(JSON.parse(result.stdout)).toEqual({
@@ -24,6 +24,7 @@ describe.skipIf(!enabled)('actual planner store and owned GitHub HTTP protocol',
         'uncertain_duplicate_marker',
         'uncertain_conflicting_marker',
         'rate_limit_deferred_without_remote_retry',
+        'edited_comment_rate_race_and_independent_retry',
         'current_permission_denial',
         'stale_preview_denial',
         'wrong_tenant_and_unknown_reference',
@@ -35,5 +36,5 @@ describe.skipIf(!enabled)('actual planner store and owned GitHub HTTP protocol',
       realPostgres: true,
       realHttp: true,
     });
-  }, 100_000);
+  }, 160_000);
 });

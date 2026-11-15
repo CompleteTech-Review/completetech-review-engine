@@ -86,8 +86,12 @@ owner may persist a no-effect attestation only for a confirmed pre-dispatch abor
 an explicit 429 rejection. A rate-limit rejection records a retry deadline at least one
 minute away and honors valid Retry-After and reset headers, before another request for
 the same comment. Unparseable or excessive retry timing remains uncertain. This
-per-comment delay is not a global App-wide rate limiter. SQL enforces phase, lease and
-attestation structure; it cannot independently prove a remote readback, absence of a
+per-comment delay is not a global App-wide rate limiter. Final authorization and send
+intent serialize through the issue-session database lock and recheck all receipts for
+the same comment. A sending or uncertain receipt reserves that comment, as does an
+unexpired rate deadline, including across distinct edited commands; other comments
+remain independent. An unresolved send can therefore block later edits until it is
+reconciled. SQL enforces phase, lease and attestation structure; it cannot independently prove a remote readback, absence of a
 POST or a GitHub response. The application authorized to attest these facts is trusted.
 
 Per-instance concurrency and operation deadlines are bounded. Cancellation before

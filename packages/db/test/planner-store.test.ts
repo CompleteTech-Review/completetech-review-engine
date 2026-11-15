@@ -242,6 +242,53 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     ).toBe('busy');
   });
 
+  it('serializes distinct edited attempts per comment through sending, delay and uncertainty', async () => {
+    const { binding, draft, delivery, result } = await decision();
+    const edited = await fixture.seedDelivery({
+      binding,
+      commentId: delivery.commentId,
+      body: '/write 1 ' + draft.contentHash,
+      action: 'edited',
+    });
+    const second = await fixture.store.recordDecision(
+      fixture.decision(edited, draft, { command: 'write_dry_run', commandHash: 'b'.repeat(64) }),
+    );
+    const firstLease = await claim(result.receipt.id, binding.tenantId);
+    const secondLease = await claim(second.receipt.id, binding.tenantId);
+    expect(await fixture.store.beginSend(firstLease.lease)).toBe(true);
+    expect(await fixture.store.beginSend(secondLease.lease)).toBe(false);
+    expect(await fixture.store.authorizeReceipt(secondLease.lease)).toBe(false);
+    expect(
+      await fixture.store.resolveNoEffect({
+        ...firstLease.lease,
+        reason: 'rate_limited',
+        delayMs: 60_000,
+      }),
+    ).toBe(true);
+    expect(await fixture.store.beginSend(secondLease.lease)).toBe(false);
+    const independentDelivery = await fixture.seedDelivery({
+      binding,
+      body: '/approve-plan 1 ' + draft.contentHash,
+    });
+    const independent = await fixture.store.recordDecision(
+      fixture.decision(independentDelivery, draft),
+    );
+    const independentLease = await claim(independent.receipt.id, binding.tenantId);
+    expect(await fixture.store.beginSend(independentLease.lease)).toBe(true);
+    expect(await fixture.store.markUncertain(independentLease.lease)).toBe(true);
+    const nextEdit = await fixture.seedDelivery({
+      binding,
+      commentId: independentDelivery.commentId,
+      body: '/write 1 ' + draft.contentHash,
+      action: 'edited',
+    });
+    const blocked = await fixture.store.recordDecision(
+      fixture.decision(nextEdit, draft, { command: 'write_dry_run', commandHash: 'c'.repeat(64) }),
+    );
+    const blockedLease = await claim(blocked.receipt.id, binding.tenantId);
+    expect(await fixture.store.beginSend(blockedLease.lease)).toBe(false);
+  });
+
   it('rejects direct forged terminal state, lease owner switch and epoch jumps', async () => {
     const { result, binding } = await decision();
     const tryUpdate = async (statement: string, params: unknown[]) => {

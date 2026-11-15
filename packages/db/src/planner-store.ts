@@ -438,7 +438,7 @@ async function receiptRow(
 ): Promise<Row | undefined> {
   return (
     await q.query<Row>(
-      'SELECT p.*,a.outcome,a.requested_version,a.requested_hash,s.repository_id,s.issue_number,s.installation_id,s.github_app_id,s.github_installation_id,s.github_repository_id,s.repository_full_name,(p.lease_until>clock_timestamp()) AS lease_active,(p.retry_not_before>clock_timestamp()) AS retry_blocked FROM planner_receipts p JOIN planner_attempts a ON a.id=p.attempt_id AND a.tenant_id=p.tenant_id JOIN planner_sessions s ON s.id=p.session_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=$1 AND p.id=$2' +
+      'SELECT p.*,a.outcome,a.requested_version,a.requested_hash,a.comment_id,s.repository_id,s.issue_number,s.installation_id,s.github_app_id,s.github_installation_id,s.github_repository_id,s.repository_full_name,(p.lease_until>clock_timestamp()) AS lease_active,(p.retry_not_before>clock_timestamp()) AS retry_blocked FROM planner_receipts p JOIN planner_attempts a ON a.id=p.attempt_id AND a.tenant_id=p.tenant_id JOIN planner_sessions s ON s.id=p.session_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=$1 AND p.id=$2' +
         (locked ? ' FOR UPDATE OF p' : ''),
       [tenantId, receiptId],
     )
@@ -524,6 +524,24 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
     await lock(q, sessionKey(x.tenantId, current.repositoryId, Number(observed.issue_number)));
     const row = await receiptRow(q, x.tenantId, x.receiptId, true);
     return row ? { row, current } : null;
+  }
+  // lockedReceipt holds the session advisory lock before locking the receipt.
+  // Every send and no-effect resolution for this issue therefore serializes at
+  // this check; an unresolved prior send continues to reserve its comment.
+  async function commentSendBlocked(
+    q: TenantQueries,
+    tenantId: string,
+    row: Row,
+  ): Promise<boolean> {
+    const result = await q.query(
+      `SELECT 1 FROM planner_attempts a JOIN planner_receipts p
+        ON p.tenant_id=a.tenant_id AND p.attempt_id=a.id
+       WHERE a.tenant_id=$1 AND a.session_id=$2 AND a.comment_id=$3 AND p.id<>$4
+         AND (p.state IN ('sending','uncertain') OR (p.state='pending' AND p.retry_not_before>clock_timestamp()))
+       LIMIT 1`,
+      [tenantId, row.session_id, row.comment_id, row.id],
+    );
+    return result.rows.length > 0;
   }
   function owns(row: Row, x: PlannerLeaseInput): boolean {
     return (
@@ -903,6 +921,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             !['prepared', 'sending', 'uncertain'].includes(String(held.row.state))
           )
             return ok(false);
+          if (await commentSendBlocked(q, x.tenantId, held.row)) return ok(false);
           if (['dry_run_authorized', 'dry_run_ready'].includes(String(held.row.outcome))) {
             const saved = await session(
               q,
@@ -945,6 +964,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
         async (q) => {
           const held = await lockedReceipt(q, x);
           if (!held || !owns(held.row, x) || held.row.state !== 'prepared') return ok(false);
+          if (await commentSendBlocked(q, x.tenantId, held.row)) return ok(false);
           await q.query(
             "UPDATE planner_receipts SET state='sending' WHERE tenant_id=$1 AND id=$2",
             [x.tenantId, x.receiptId],

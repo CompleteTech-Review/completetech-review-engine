@@ -141,6 +141,15 @@ const server = createServer((request, response) => {
     if (suffix === '/issues/7/comments' && request.method === 'POST') {
       const input = await body(request);
       postCount++;
+      if (state.holdRateNextPost) {
+        state.holdRateNextPost = false;
+        state.releaseRateResponse = () => {
+          response.writeHead(429, { 'content-type': 'application/json', 'retry-after': '1' });
+          response.end(JSON.stringify({ message: 'Synthetic rate limit' }));
+        };
+        state.notifyRateHeld();
+        return;
+      }
       if (state.rateLimitNextPost) {
         state.rateLimitNextPost = false;
         response.writeHead(429, { 'content-type': 'application/json', 'retry-after': '120' });
@@ -213,25 +222,29 @@ try {
     const binding = await fixture.seedBinding({ app: options.app ?? 'planner' });
     const state = { binding, comments: [], permission: 'write', loseNextPostResponse: false };
     repositories.set(binding.owner + '/' + binding.repo, state);
-    const processor = createPlannerProcessor({
-      allowedTenants: [binding.tenantId],
-      store: fixture.store,
-      clientFactory: (trustedBinding) =>
-        createPlannerCommentClientInternal(
-          trustedBinding,
-          {
-            CTR_PLANNER_APP_CLIENT_ID: 'Iv1.planner',
-            CTR_PLANNER_APP_PRIVATE_KEY_PATH: privateKeyPath,
-          },
-          async (input, init) => {
-            const original = new URL(String(input));
-            assert.equal(original.origin, 'https://api.github.com');
-            assert.equal(init.redirect, 'error');
-            return globalThis.fetch(loopback + original.pathname + original.search, init);
-          },
-        ),
-    });
-    processors.push(processor);
+    function makeProcessor(store = fixture.store) {
+      const processor = createPlannerProcessor({
+        allowedTenants: [binding.tenantId],
+        store,
+        clientFactory: (trustedBinding) =>
+          createPlannerCommentClientInternal(
+            trustedBinding,
+            {
+              CTR_PLANNER_APP_CLIENT_ID: 'Iv1.planner',
+              CTR_PLANNER_APP_PRIVATE_KEY_PATH: privateKeyPath,
+            },
+            async (input, init) => {
+              const original = new URL(String(input));
+              assert.equal(original.origin, 'https://api.github.com');
+              assert.equal(init.redirect, 'error');
+              return globalThis.fetch(loopback + original.pathname + original.search, init);
+            },
+          ),
+      });
+      processors.push(processor);
+      return processor;
+    }
+    const processor = makeProcessor();
     let draft;
     if (binding.app === 'planner') {
       draft = await processor.putPreview({
@@ -258,6 +271,7 @@ try {
       processor,
       draft,
       delivery,
+      makeProcessor,
       input: { tenantId: binding.tenantId, referenceId: delivery.referenceId },
     };
   }
@@ -338,6 +352,98 @@ try {
   );
   assert.deepEqual(retainedDelay.rows, [{ reason: 'rate_limited', delayed: true }]);
   passed.push('rate_limit_deferred_without_remote_retry');
+
+  // Two edits of one comment are admitted before the first 429 is delivered.
+  // Hold the second after its live read and decision but before final authorization.
+  const race = await scenario();
+  race.state.holdRateNextPost = true;
+  const rateHeld = new Promise((resolve) => {
+    race.state.notifyRateHeld = resolve;
+  });
+  const firstRace = race.processor.process(race.input);
+  await deadline(rateHeld);
+  const editedBody = `/write ${race.draft.version} ${race.draft.hash}`;
+  race.state.comments.find((comment) => comment.id === race.delivery.commentId).body = editedBody;
+  const edited = await fixture.seedDelivery({
+    binding: race.binding,
+    body: editedBody,
+    commentId: race.delivery.commentId,
+    action: 'edited',
+  });
+  let admitSecond;
+  const secondAdmitted = new Promise((resolve) => {
+    admitSecond = resolve;
+  });
+  let releaseSecond;
+  const secondGate = new Promise((resolve) => {
+    releaseSecond = resolve;
+  });
+  const wrappedStore = {
+    ...fixture.store,
+    async authorizeReceipt(...args) {
+      admitSecond();
+      await secondGate;
+      return fixture.store.authorizeReceipt(...args);
+    },
+  };
+  const secondProcessor = race.makeProcessor(wrappedStore);
+  const secondRace = secondProcessor.process({
+    tenantId: race.binding.tenantId,
+    referenceId: edited.referenceId,
+  });
+  await deadline(secondAdmitted);
+  const postsAtHold = postCount;
+  race.state.releaseRateResponse();
+  assert.equal((await deadline(firstRace)).ackable, false);
+  releaseSecond();
+  assert.equal((await deadline(secondRace)).ackable, false);
+  assert.equal(postCount, postsAtHold, 'edited attempt posted during persisted rate delay');
+  const duplicate = await fixture.seedDelivery({
+    binding: race.binding,
+    body: editedBody,
+    commentId: race.delivery.commentId,
+    action: 'edited',
+  });
+  const beforeDuplicate = requestCount;
+  assert.equal(
+    (
+      await race.processor.process({
+        tenantId: race.binding.tenantId,
+        referenceId: duplicate.referenceId,
+      })
+    ).kind,
+    'busy',
+  );
+  assert.equal(requestCount, beforeDuplicate);
+  // An unrelated comment on the same issue is not subject to this delay.
+  const independent = await fixture.seedDelivery({ binding: race.binding, body: editedBody });
+  race.state.comments.push({
+    id: independent.commentId,
+    issue_url: `https://api.github.com/repos/${race.binding.owner}/${race.binding.repo}/issues/7`,
+    user: { id: 123, login: 'fixture-author', type: 'User' },
+    body: editedBody,
+    performed_via_github_app: null,
+  });
+  assert.equal(
+    (
+      await race.processor.process({
+        tenantId: race.binding.tenantId,
+        referenceId: independent.referenceId,
+      })
+    ).ackable,
+    true,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 61_000));
+  assert.equal(
+    (
+      await race.processor.process({
+        tenantId: race.binding.tenantId,
+        referenceId: edited.referenceId,
+      })
+    ).ackable,
+    true,
+  );
+  passed.push('edited_comment_rate_race_and_independent_retry');
 
   const denied = await scenario();
   denied.state.permission = 'read';
