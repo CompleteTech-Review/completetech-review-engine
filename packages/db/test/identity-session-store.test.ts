@@ -41,6 +41,21 @@ describe('identity session input boundary', () => {
       );
     }
   });
+  it('rejects invalid cleanup tenant and batch bounds before connecting', async () => {
+    const store = openIdentitySessionStore(options);
+    try {
+      for (const limit of [0, -1, 101, 1.5, NaN]) {
+        await expect(
+          store.cleanupExpired('10000000-0000-4000-8000-000000000001', limit),
+        ).rejects.toThrow('Identity session invalid_input');
+      }
+      await expect(store.cleanupExpired('invalid-tenant', 1)).rejects.toThrow(
+        'Identity session invalid_input',
+      );
+    } finally {
+      await store.close();
+    }
+  });
   it('rejects invalid hashes, identifiers and plaintext credentials before connecting', async () => {
     const store = openIdentitySessionStore(options);
     try {
@@ -412,6 +427,133 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
       ).toBe(false);
     }
   });
+
+  it('cleans bounded expired and idle rows without touching live or foreign data and safely retries', async () => {
+    const owned = await startIdentitySessionFixture();
+    const store = owned.store();
+    const sessions = Array.from({ length: 6 }, () => randomUUID());
+    const states = Array.from({ length: 4 }, () => hash());
+    try {
+      // Four rows for tenant A/review: idle, token-expired, absolute-expired, live.
+      // Two expired rows belong to another tenant or another app.
+      for (const [index, kind] of [
+        'idle',
+        'token',
+        'absolute',
+        'live',
+        'foreignTenant',
+        'foreignApp',
+      ].entries()) {
+        const otherTenant = kind === 'foreignTenant';
+        const otherApp = kind === 'foreignApp';
+        await owned.admin.query(
+          `INSERT INTO "${owned.schema}".identity_sessions(id,tenant_id,app_namespace,github_app_id,session_hash,csrf_hash,member_id,github_user_id,login,encrypted_token,privilege_fingerprint,created_at,last_seen_at,token_expires_at,absolute_expires_at)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,'fixture',$9,$10,statement_timestamp()-interval '1 hour',statement_timestamp()-($11::text || ' minutes')::interval,statement_timestamp()+($12::text || ' minutes')::interval,statement_timestamp()+($13::text || ' minutes')::interval)`,
+          [
+            sessions[index],
+            otherTenant ? owned.tenantB : owned.tenantA,
+            otherApp ? 'planner' : 'review',
+            otherApp ? 8002 : 8001,
+            hash(),
+            hash(),
+            otherTenant ? owned.memberB : owned.memberA,
+            otherTenant ? 2002 : 1001,
+            ciphertext,
+            hash(),
+            ['idle', 'foreignTenant', 'foreignApp'].includes(kind) ? '31' : '2',
+            kind === 'token' ? '-1' : '30',
+            kind === 'token' || kind === 'absolute' ? '-1' : '20',
+          ],
+        );
+      }
+      for (const [index, kind] of ['expired', 'live', 'foreignTenant', 'foreignApp'].entries()) {
+        await owned.admin.query(
+          `INSERT INTO "${owned.schema}".identity_oauth_states(tenant_id,app_namespace,github_app_id,state_hash,encrypted_verifier,created_at,expires_at) VALUES($1,$2,$3,$4,$5,statement_timestamp()-interval '2 minutes',statement_timestamp()+($6::text || ' minutes')::interval)`,
+          [
+            kind === 'foreignTenant' ? owned.tenantB : owned.tenantA,
+            kind === 'foreignApp' ? 'planner' : 'review',
+            kind === 'foreignApp' ? 8002 : 8001,
+            states[index],
+            ciphertext,
+            kind === 'live' ? '1' : '-1',
+          ],
+        );
+      }
+      const auditId = randomUUID();
+      await owned.admin.query(
+        `INSERT INTO "${owned.schema}".security_audit_events(id,actor_status,action,scope,reason) VALUES($1,'unresolved','session','unknown','unauthenticated')`,
+        [auditId],
+      );
+      const aborted = new AbortController();
+      aborted.abort();
+      await expect(store.cleanupExpired(owned.tenantA, 1, aborted.signal)).rejects.toThrow(
+        'Identity session unavailable',
+      );
+      await owned.admin.query(
+        `REVOKE DELETE ON "${owned.schema}".identity_sessions FROM identity_service`,
+      );
+      try {
+        await expect(store.cleanupExpired(owned.tenantA, 1)).rejects.toThrow(
+          'Identity session unavailable',
+        );
+      } finally {
+        await owned.admin.query(
+          `GRANT DELETE ON "${owned.schema}".identity_sessions TO identity_service`,
+        );
+      }
+      // Fail after session deletion starts: the state-table lock causes timeout,
+      // and the transaction must roll back the session deletion too.
+      const lock = await owned.admin.connect();
+      try {
+        await lock.query('BEGIN');
+        await lock.query(
+          `LOCK TABLE "${owned.schema}".identity_oauth_states IN ACCESS EXCLUSIVE MODE`,
+        );
+        await expect(store.cleanupExpired(owned.tenantA, 1)).rejects.toThrow(
+          'Identity session unavailable',
+        );
+      } finally {
+        await lock.query('ROLLBACK');
+        lock.release();
+      }
+      expect(
+        (
+          await owned.admin.query(
+            `SELECT count(*)::int AS count FROM "${owned.schema}".identity_sessions`,
+          )
+        ).rows[0]?.count,
+      ).toBe(6);
+      expect(await store.cleanupExpired(owned.tenantA, 1)).toEqual({ sessions: 1, states: 1 });
+      expect(await store.cleanupExpired(owned.tenantA, 1)).toEqual({ sessions: 1, states: 0 });
+      expect(await store.cleanupExpired(owned.tenantA, 1)).toEqual({ sessions: 1, states: 0 });
+      expect(await store.cleanupExpired(owned.tenantA, 1)).toEqual({ sessions: 0, states: 0 });
+      const remainingSessions = await owned.admin.query(
+        `SELECT id FROM "${owned.schema}".identity_sessions ORDER BY id`,
+      );
+      expect(remainingSessions.rows.map((row) => row.id).sort()).toEqual(sessions.slice(3).sort());
+      const remainingStates = await owned.admin.query(
+        `SELECT state_hash FROM "${owned.schema}".identity_oauth_states ORDER BY state_hash`,
+      );
+      expect(remainingStates.rows.map((row) => row.state_hash).sort()).toEqual(
+        states.slice(1).sort(),
+      );
+      expect(
+        (
+          await owned.admin.query(
+            `SELECT count(*)::int AS count FROM "${owned.schema}".security_audit_events WHERE id=$1`,
+            [auditId],
+          )
+        ).rows[0]?.count,
+      ).toBe(1);
+      await expect(
+        owned.admin.query(`DELETE FROM "${owned.schema}".security_audit_events WHERE id=$1`, [
+          auditId,
+        ]),
+      ).rejects.toThrow('append-only');
+    } finally {
+      await owned.close();
+    }
+  }, 30_000);
 
   it('reads bounded review metadata only after current role/org/app/session and remote identity checks', async () => {
     const store = fixture.store(),

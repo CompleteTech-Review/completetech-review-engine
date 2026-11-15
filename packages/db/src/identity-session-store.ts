@@ -112,6 +112,15 @@ export interface IdentitySessionStore {
   }>;
   close(): Promise<void>;
 }
+/** Operator-only, tenant/app-scoped retention operation on the existing checked role. */
+export interface IdentityCleanupStore extends IdentitySessionStore {
+  cleanupExpired(
+    tenantId: string,
+    batchLimit: number,
+    signal?: AbortSignal,
+  ): Promise<{ sessions: number; states: number }>;
+}
+
 export class IdentitySessionStoreError extends Error {
   constructor(readonly reason: 'invalid_input' | 'unavailable') {
     super(`Identity session ${reason}`);
@@ -223,7 +232,7 @@ const CURRENT_SESSION = `token_expires_at > statement_timestamp()
 /** Separate configured pool; there is intentionally no DATABASE_URL fallback. */
 export function openIdentitySessionStore(
   options: IdentitySessionStoreOptions,
-): IdentitySessionStore {
+): IdentityCleanupStore {
   if (
     !options ||
     typeof options !== 'object' ||
@@ -298,7 +307,7 @@ export function openIdentitySessionStore(
     }
   };
   let closing: Promise<void> | undefined;
-  const store: IdentitySessionStore = {
+  const store: IdentityCleanupStore = {
     async putState(input, signal) {
       if (!input || typeof input !== 'object') throw invalid();
       const { tenantId, stateHash, encryptedVerifier, expiresAt } = input;
@@ -621,6 +630,44 @@ export function openIdentitySessionStore(
             'DELETE FROM identity_sessions WHERE tenant_id=$1 AND app_namespace=$2 AND github_app_id=$3 AND session_hash=$4',
             [tenantId, appNamespace, githubAppId, sessionHash],
           );
+        },
+        signal,
+      );
+    },
+    async cleanupExpired(tenantId, batchLimit, signal) {
+      if (!validId(tenantId) || !Number.isInteger(batchLimit) || batchLimit < 1 || batchLimit > 100)
+        throw invalid();
+      return run(
+        tenantId,
+        async (queries) => {
+          // DELETE rechecks the target predicate after waiting for a concurrent update.
+          // A bounded lock timeout makes contention fail safely for an operator retry.
+          const sessions = await queries.query(
+            `WITH expired AS (
+              SELECT id FROM identity_sessions
+              WHERE tenant_id=$1 AND app_namespace=$2 AND github_app_id=$3
+                AND (token_expires_at<=statement_timestamp() OR absolute_expires_at<=statement_timestamp()
+                  OR last_seen_at<=statement_timestamp()-interval '30 minutes')
+              ORDER BY id LIMIT $4
+            ) DELETE FROM identity_sessions s USING expired e
+              WHERE s.id=e.id AND s.tenant_id=$1 AND s.app_namespace=$2 AND s.github_app_id=$3
+                AND (s.token_expires_at<=statement_timestamp() OR s.absolute_expires_at<=statement_timestamp()
+                  OR s.last_seen_at<=statement_timestamp()-interval '30 minutes')`,
+            [tenantId, appNamespace, githubAppId, batchLimit],
+          );
+          const states = await queries.query(
+            `WITH expired AS (
+              SELECT state_hash FROM identity_oauth_states
+              WHERE tenant_id=$1 AND app_namespace=$2 AND github_app_id=$3
+                AND expires_at<=statement_timestamp()
+              ORDER BY state_hash LIMIT $4
+            ) DELETE FROM identity_oauth_states s USING expired e
+              WHERE s.state_hash=e.state_hash AND s.tenant_id=$1 AND s.app_namespace=$2 AND s.github_app_id=$3
+                AND s.expires_at<=statement_timestamp()`,
+            [tenantId, appNamespace, githubAppId, batchLimit],
+          );
+          if (sessions.rowCount === null || states.rowCount === null) throw unavailable();
+          return { sessions: sessions.rowCount, states: states.rowCount };
         },
         signal,
       );

@@ -109,3 +109,29 @@ append-only audit records. Migration rollback refuses retained session/state dat
 or new security audit actions rather than deleting durable history. Remove old
 keys only after their sessions/state have expired or been explicitly revoked;
 key rotation changes the active key while retaining required decryption keys.
+
+### Operator cleanup of expired identity data
+
+Identity rows for a member who never returns require an operator or scheduler to
+invoke cleanup; no automatic purge or universal deletion deadline is guaranteed.
+For each authorized tenant and configured GitHub App, use its canonical owned
+identity bundle and an explicitly selected tenant UUID. After building the API
+and dependencies, run:
+
+```sh
+node apps/api/dist/identity-cleanup.js --configuration /absolute/private/identity.json --tenant TENANT_UUID --limit 100
+```
+
+This uses the bundle's existing restricted identity credential, not an owner,
+migration, or cross-tenant credential. Authorize the scheduler to access that
+private bundle and tenant before invoking it; never put credentials in arguments
+or logs. Each invocation has a maximum of 100 session rows and 100 state rows,
+uses the database clock to select expired or 30-minute-idle sessions and expired
+states, and emits only JSON counts. A one-second lock timeout makes contention fail for a later retry. Repeat
+bounded calls according to the operator's retention policy, including after zero
+counts, to catch rows that become eligible later or were handled concurrently. Failure reports only a
+generic error; retry is safe. The database transaction has its existing four
+second timeout and the call has a five second abort deadline; pool close and
+process shutdown do not have an independently guaranteed deadline. The operator
+should monitor failures and arrange a later retry. Cleanup does not touch audit
+history or other tenants or apps and does not affect unexpired active rows.
