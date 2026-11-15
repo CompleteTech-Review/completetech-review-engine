@@ -99,7 +99,7 @@ export class FixtureReviewGateway implements ReviewModelGateway {
     // The adapter interface alone cannot establish runtime conformance. Never expose
     // provider-controlled values or validation details in an invalid-output error.
     let owned: unknown[] | undefined;
-    let tooMany = false;
+    let tooMany: boolean;
     try {
       const output = response.output;
       if (output === null || typeof output !== 'object' || Array.isArray(output))
