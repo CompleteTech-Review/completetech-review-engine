@@ -265,52 +265,80 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
     await store.registerModel(tenantB, retainedModel);
     const reviewId = randomUUID();
     const values = syntheticReviewValues(
-      tenantB, retainedConnection.id, reviewId, '2025-01-01T00:00:00.000Z', 'rejected',
+      tenantB,
+      retainedConnection.id,
+      reviewId,
+      '2025-01-01T00:00:00.000Z',
+      'rejected',
     );
     values[4] = registryProviderFingerprint('mock');
     await direct(fixture.worker, tenantB, reviewInsert, values, true);
     const tables = [
-      'provider_connection_versions', 'provider_connection_states', 'model_registry_versions',
-      'model_registry_states', 'provider_activation_reviews',
+      'provider_connection_versions',
+      'provider_connection_states',
+      'model_registry_versions',
+      'model_registry_states',
+      'provider_activation_reviews',
     ];
-    const snapshot = async () => Promise.all(tables.map(async (table) => {
-      const rows = await fixture.admin.query(
-        `SELECT to_jsonb(t) AS row FROM "${schema}"."${table}" t ORDER BY t.id`,
+    const snapshot = async () =>
+      Promise.all(
+        tables.map(async (table) => {
+          const rows = await fixture.admin.query(
+            `SELECT to_jsonb(t) AS row FROM "${schema}"."${table}" t ORDER BY t.id`,
+          );
+          const flags = await fixture.admin.query(
+            'SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = $1::regclass',
+            [`"${schema}"."${table}"`],
+          );
+          return { rows: rows.rows, flags: flags.rows };
+        }),
       );
-      const flags = await fixture.admin.query(
-        'SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = $1::regclass',
-        [`"${schema}"."${table}"`],
-      );
-      return { rows: rows.rows, flags: flags.rows };
-    }));
     const before = await snapshot();
-    const schemaObjects = () => fixture.admin.query(
-      `SELECT c.relname, t.tgname, pg_get_triggerdef(t.oid) AS definition
+    const schemaObjects = () =>
+      fixture.admin.query(
+        `SELECT c.relname, t.tgname, pg_get_triggerdef(t.oid) AS definition
        FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
        JOIN pg_namespace n ON n.oid = c.relnamespace
        WHERE n.nspname = $1 AND NOT t.tgisinternal AND c.relname = ANY($2::text[])
-       ORDER BY c.relname, t.tgname`, [schema, tables],
-    );
+       ORDER BY c.relname, t.tgname`,
+        [schema, tables],
+      );
     const triggersBefore = (await schemaObjects()).rows;
-    expect(before.every(({ rows, flags }) => rows.length > 0 &&
-      flags[0]?.relrowsecurity && flags[0]?.relforcerowsecurity)).toBe(true);
+    expect(
+      before.every(
+        ({ rows, flags }) =>
+          rows.length > 0 && flags[0]?.relrowsecurity && flags[0]?.relforcerowsecurity,
+      ),
+    ).toBe(true);
     for (const table of tables) {
-      const hidden = await direct(fixture.worker, tenantA, `SELECT count(*)::int AS count FROM "${table}"`);
+      const hidden = await direct(
+        fixture.worker,
+        tenantA,
+        `SELECT count(*)::int AS count FROM "${table}"`,
+      );
       expect(hidden.rows[0]?.count).toBe(0);
     }
-    const down = await readFile(new URL('../migrations/0040_model_registry.down.sql', import.meta.url), 'utf8');
+    const down = await readFile(
+      new URL('../migrations/0040_model_registry.down.sql', import.meta.url),
+      'utf8',
+    );
     const client = await fixture.worker.connect();
     try {
       await client.query('BEGIN');
-      await client.query("SELECT set_config('search_path',$1,true),set_config('app.tenant_id',$2,true)",
-        [`pg_catalog, "${schema}", pg_temp`, tenantA]);
-      const owner = await client.query(`SELECT bool_and(NOT r.rolsuper AND NOT r.rolbypassrls
+      await client.query(
+        "SELECT set_config('search_path',$1,true),set_config('app.tenant_id',$2,true)",
+        [`pg_catalog, "${schema}", pg_temp`, tenantA],
+      );
+      const owner = await client.query(
+        `SELECT bool_and(NOT r.rolsuper AND NOT r.rolbypassrls
         AND c.relowner = r.oid) AS owns FROM pg_roles r
         JOIN pg_class c ON c.oid = ANY($1::regclass[]) WHERE r.rolname = current_user`,
-        [tables.map((table) => `"${schema}"."${table}"`)]);
+        [tables.map((table) => `"${schema}"."${table}"`)],
+      );
       expect(owner.rows[0]?.owns).toBe(true);
       await expect(client.query(down)).rejects.toMatchObject({
-        code: '23514', message: 'registry rollback requires no retained registry records',
+        code: '23514',
+        message: 'registry rollback requires no retained registry records',
       });
     } finally {
       await client.query('ROLLBACK');
@@ -548,21 +576,41 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
   });
 
   it('blocks TRUNCATE by a granted nonowner and actual owner on each protected table', async () => {
-    const tables = ['provider_connection_versions', 'provider_connection_states', 'model_registry_versions', 'model_registry_states', 'provider_activation_reviews'];
+    const tables = [
+      'provider_connection_versions',
+      'provider_connection_states',
+      'model_registry_versions',
+      'model_registry_states',
+      'provider_activation_reviews',
+    ];
     for (const table of tables) {
       await fixture.admin.query(`GRANT TRUNCATE ON "${schema}"."${table}" TO "${role}"`);
-      for (const pool of [directPool, fixture.worker]) {
-        await expect(pool.query(`TRUNCATE "${schema}"."${table}" CASCADE`)).rejects.toMatchObject({ code: '23514' });
+    }
+    try {
+      for (const table of tables) {
+        for (const pool of [directPool, fixture.worker]) {
+          await expect(pool.query(`TRUNCATE "${schema}"."${table}" CASCADE`)).rejects.toMatchObject(
+            { code: '23514' },
+          );
+        }
+      }
+      await expect(
+        directPool.query(`TRUNCATE ${tables.map((table) => `"${schema}"."${table}"`).join(', ')}`),
+      ).rejects.toMatchObject({ code: '23514' });
+    } finally {
+      for (const table of tables) {
+        await fixture.admin.query(`REVOKE TRUNCATE ON "${schema}"."${table}" FROM "${role}"`);
       }
     }
-    await expect(directPool.query(`TRUNCATE ${tables.map((table) => `"${schema}"."${table}"`).join(', ')}`)).rejects.toMatchObject({ code: '23514' });
     // A regular temporary table remains truncatable, proving this is not a blanket SQL failure.
     const client = await fixture.worker.connect();
     try {
       await client.query('CREATE TEMP TABLE registry_truncate_control (value integer)');
       await client.query('INSERT INTO registry_truncate_control VALUES (1)');
       await client.query('TRUNCATE registry_truncate_control');
-      expect((await client.query('SELECT count(*)::int AS n FROM registry_truncate_control')).rows[0].n).toBe(0);
+      expect(
+        (await client.query('SELECT count(*)::int AS n FROM registry_truncate_control')).rows[0].n,
+      ).toBe(0);
       await client.query('DROP TABLE registry_truncate_control');
     } finally {
       client.release();
@@ -570,20 +618,42 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
   });
 
   it('keeps unhealthy health on equal timestamps in both commit orders and direct writes', async () => {
-    for (const order of [['healthy', 'unhealthy'], ['unhealthy', 'healthy']] as const) {
+    for (const order of [
+      ['healthy', 'unhealthy'],
+      ['unhealthy', 'healthy'],
+    ] as const) {
       const target = await syntheticConnection();
       const now = Date.now();
-      const observation = { ...target.ref, checkedAt: new Date(now).toISOString(), validUntil: new Date(now + 60_000).toISOString() };
+      const observation = {
+        ...target.ref,
+        checkedAt: new Date(now).toISOString(),
+        validUntil: new Date(now + 60_000).toISOString(),
+      };
       await store.recordHealth(tenantA, { ...observation, status: order[0] });
       if (order[1] === 'healthy') {
-        await expect(store.recordHealth(tenantA, { ...observation, status: order[1] })).rejects.toMatchObject({ reason: 'conflict' });
+        await expect(
+          store.recordHealth(tenantA, { ...observation, status: order[1] }),
+        ).rejects.toMatchObject({ reason: 'conflict' });
       } else {
         await store.recordHealth(tenantA, { ...observation, status: order[1] });
       }
-      expect((await store.getSelection(tenantA, target.ref))?.model.health.status).toBe('unhealthy');
-      await expect(direct(directPool, tenantA, 'UPDATE model_registry_states SET health_status=$1 WHERE id=$2 AND version=$3', ['healthy', target.model.id, target.model.version])).rejects.toMatchObject({ code: '23514' });
+      expect((await store.getSelection(tenantA, target.ref))?.model.health.status).toBe(
+        'unhealthy',
+      );
+      await expect(
+        direct(
+          directPool,
+          tenantA,
+          'UPDATE model_registry_states SET health_status=$1 WHERE id=$2 AND version=$3',
+          ['healthy', target.model.id, target.model.version],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
       // Newer healthy observations are allowed as a negative control.
-      await store.recordHealth(tenantA, { ...observation, status: 'healthy', checkedAt: new Date(now + 1).toISOString() });
+      await store.recordHealth(tenantA, {
+        ...observation,
+        status: 'healthy',
+        checkedAt: new Date(now + 1).toISOString(),
+      });
       expect((await store.getSelection(tenantA, target.ref))?.model.health.status).toBe('healthy');
     }
   });
