@@ -242,8 +242,53 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     ).toBe('busy');
   });
 
+  it.each(['denied', 'unavailable'] as const)(
+    'uses latest comment command and %s observation at both final checks',
+    async (later) => {
+      const { binding, draft, delivery, result } = await decision();
+      const oldLease = await claim(result.receipt.id, binding.tenantId);
+      expect(await fixture.store.authorizeReceipt(oldLease.lease)).toBe(true);
+      const edited = await fixture.seedDelivery({
+        binding,
+        commentId: delivery.commentId,
+        body: '/write 1 ' + draft.contentHash,
+        action: 'edited',
+      });
+      const newer = fixture.decision(edited, draft, {
+        command: 'write_dry_run',
+        commandHash: 'e'.repeat(64),
+        permission: later === 'denied' ? 'read' : 'none',
+        permissionSource: later === 'denied' ? 'github_live' : 'unresolved',
+      });
+      await fixture.store.recordDecision(newer);
+      expect([
+        await fixture.store.authorizeReceipt(oldLease.lease),
+        await fixture.store.beginSend(oldLease.lease),
+      ]).toEqual([false, false]);
+      await fixture.store.recordDecision(
+        fixture.decision(edited, draft, { command: 'write_dry_run', commandHash: 'e'.repeat(64) }),
+      );
+      // An allow for a different command is not an allow for the older one.
+      expect(await fixture.store.authorizeReceipt(oldLease.lease)).toBe(false);
+      expect(await fixture.store.beginSend(oldLease.lease)).toBe(false);
+      const other = await fixture.seedDelivery({
+        binding,
+        body: '/approve-plan 1 ' + draft.contentHash,
+      });
+      const otherDecision = await fixture.store.recordDecision(fixture.decision(other, draft));
+      const otherLease = await claim(otherDecision.receipt.id, binding.tenantId);
+      expect(await fixture.store.authorizeReceipt(otherLease.lease)).toBe(true);
+      expect(await fixture.store.beginSend(otherLease.lease)).toBe(true);
+      await fixture.store.recordDecision(fixture.decision(delivery, draft));
+      expect(await fixture.store.authorizeReceipt(oldLease.lease)).toBe(true);
+      expect(await fixture.store.beginSend(oldLease.lease)).toBe(true);
+    },
+  );
+
   it('serializes distinct edited attempts per comment through sending, delay and uncertainty', async () => {
     const { binding, draft, delivery, result } = await decision();
+    const firstLease = await claim(result.receipt.id, binding.tenantId);
+    expect(await fixture.store.beginSend(firstLease.lease)).toBe(true);
     const edited = await fixture.seedDelivery({
       binding,
       commentId: delivery.commentId,
@@ -253,9 +298,7 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     const second = await fixture.store.recordDecision(
       fixture.decision(edited, draft, { command: 'write_dry_run', commandHash: 'b'.repeat(64) }),
     );
-    const firstLease = await claim(result.receipt.id, binding.tenantId);
     const secondLease = await claim(second.receipt.id, binding.tenantId);
-    expect(await fixture.store.beginSend(firstLease.lease)).toBe(true);
     expect(await fixture.store.beginSend(secondLease.lease)).toBe(false);
     expect(await fixture.store.authorizeReceipt(secondLease.lease)).toBe(false);
     expect(

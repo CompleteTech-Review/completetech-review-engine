@@ -438,7 +438,7 @@ async function receiptRow(
 ): Promise<Row | undefined> {
   return (
     await q.query<Row>(
-      'SELECT p.*,a.outcome,a.requested_version,a.requested_hash,a.comment_id,s.repository_id,s.issue_number,s.installation_id,s.github_app_id,s.github_installation_id,s.github_repository_id,s.repository_full_name,(p.lease_until>clock_timestamp()) AS lease_active,(p.retry_not_before>clock_timestamp()) AS retry_blocked FROM planner_receipts p JOIN planner_attempts a ON a.id=p.attempt_id AND a.tenant_id=p.tenant_id JOIN planner_sessions s ON s.id=p.session_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=$1 AND p.id=$2' +
+      'SELECT p.*,a.outcome,a.requested_version,a.requested_hash,a.comment_id,a.actor_id,s.repository_id,s.issue_number,s.installation_id,s.github_app_id,s.github_installation_id,s.github_repository_id,s.repository_full_name,(p.lease_until>clock_timestamp()) AS lease_active,(p.retry_not_before>clock_timestamp()) AS retry_blocked FROM planner_receipts p JOIN planner_attempts a ON a.id=p.attempt_id AND a.tenant_id=p.tenant_id JOIN planner_sessions s ON s.id=p.session_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=$1 AND p.id=$2' +
         (locked ? ' FOR UPDATE OF p' : ''),
       [tenantId, receiptId],
     )
@@ -542,6 +542,38 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
       [tenantId, row.session_id, row.comment_id, row.id],
     );
     return result.rows.length > 0;
+  }
+  // The latest observation for the whole comment governs this receipt. A later
+  // edit cannot grant authority to an older command, even by the same actor.
+  // lockedReceipt already holds the shared session lock used by recordDecision.
+  async function latestCommentDecisionAllows(
+    q: TenantQueries,
+    tenantId: string,
+    row: Row,
+  ): Promise<boolean> {
+    const observation = (
+      await q.query<Row>(
+        `SELECT o.attempt_id,a.actor_id,o.permission,o.permission_source,o.decision_outcome,
+        (o.permission_checked_at>clock_timestamp()-interval '15 seconds' AND o.permission_checked_at<=clock_timestamp()+interval '1 second') AS recent
+       FROM planner_delivery_observations o JOIN planner_attempts a ON a.tenant_id=o.tenant_id AND a.id=o.attempt_id
+       WHERE a.tenant_id=$1 AND a.session_id=$2 AND a.comment_id=$3 ORDER BY o.id DESC LIMIT 1`,
+        [tenantId, row.session_id, row.comment_id],
+      )
+    ).rows[0];
+    if (
+      !observation ||
+      observation.attempt_id !== row.attempt_id ||
+      String(observation.actor_id) !== String(row.actor_id) ||
+      observation.decision_outcome !== row.outcome
+    )
+      return false;
+    if (['dry_run_authorized', 'dry_run_ready'].includes(String(row.outcome)))
+      return (
+        observation.recent === true &&
+        observation.permission_source === 'github_live' &&
+        ['admin', 'maintain', 'write'].includes(String(observation.permission))
+      );
+    return true;
   }
   function owns(row: Row, x: PlannerLeaseInput): boolean {
     return (
@@ -922,6 +954,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           )
             return ok(false);
           if (await commentSendBlocked(q, x.tenantId, held.row)) return ok(false);
+          if (!(await latestCommentDecisionAllows(q, x.tenantId, held.row))) return ok(false);
           if (['dry_run_authorized', 'dry_run_ready'].includes(String(held.row.outcome))) {
             const saved = await session(
               q,
@@ -935,20 +968,6 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
               !draft ||
               draft.version !== Number(held.row.requested_version) ||
               draft.contentHash !== held.row.requested_hash
-            )
-              return ok(false);
-            const observation = (
-              await q.query<Row>(
-                "SELECT permission,permission_source,decision_outcome,(permission_checked_at>clock_timestamp()-interval '15 seconds' AND permission_checked_at<=clock_timestamp()+interval '1 second') AS recent FROM planner_delivery_observations WHERE tenant_id=$1 AND attempt_id=$2 ORDER BY id DESC LIMIT 1",
-                [x.tenantId, held.row.attempt_id],
-              )
-            ).rows[0];
-            if (
-              !observation ||
-              observation.recent !== true ||
-              observation.permission_source !== 'github_live' ||
-              observation.decision_outcome !== held.row.outcome ||
-              !['admin', 'maintain', 'write'].includes(String(observation.permission))
             )
               return ok(false);
           }
@@ -965,6 +984,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           const held = await lockedReceipt(q, x);
           if (!held || !owns(held.row, x) || held.row.state !== 'prepared') return ok(false);
           if (await commentSendBlocked(q, x.tenantId, held.row)) return ok(false);
+          if (!(await latestCommentDecisionAllows(q, x.tenantId, held.row))) return ok(false);
           await q.query(
             "UPDATE planner_receipts SET state='sending' WHERE tenant_id=$1 AND id=$2",
             [x.tenantId, x.receiptId],

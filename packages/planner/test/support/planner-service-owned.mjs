@@ -115,6 +115,10 @@ const server = createServer((request, response) => {
       return;
     }
     if (suffix === '/collaborators/fixture-author/permission') {
+      if (state.permissionUnavailable) {
+        json(response, { message: 'Synthetic permission outage' }, 500);
+        return;
+      }
       json(response, {
         permission: state.permission,
         user: { id: 123, login: 'fixture-author', type: 'User' },
@@ -444,6 +448,98 @@ try {
     true,
   );
   passed.push('edited_comment_rate_race_and_independent_retry');
+
+  for (const later of ['denied', 'unavailable']) {
+    const authority = await scenario();
+    let holdOld;
+    const oldAdmitted = new Promise((resolve) => {
+      holdOld = resolve;
+    });
+    let resumeOld;
+    const oldGate = new Promise((resolve) => {
+      resumeOld = resolve;
+    });
+    const delayedStore = {
+      ...fixture.store,
+      async authorizeReceipt(...args) {
+        holdOld();
+        await oldGate;
+        return fixture.store.authorizeReceipt(...args);
+      },
+    };
+    const oldProcessor = authority.makeProcessor(delayedStore);
+    const oldWork = oldProcessor.process(authority.input);
+    await deadline(oldAdmitted);
+    const edited = `/write ${authority.draft.version} ${authority.draft.hash}`;
+    authority.state.comments.find((comment) => comment.id === authority.delivery.commentId).body =
+      edited;
+    const newer = await fixture.seedDelivery({
+      binding: authority.binding,
+      commentId: authority.delivery.commentId,
+      body: edited,
+      action: 'edited',
+    });
+    authority.state.permission = later === 'denied' ? 'read' : 'write';
+    authority.state.permissionUnavailable = later === 'unavailable';
+    const next = await authority.processor.process({
+      tenantId: authority.binding.tenantId,
+      referenceId: newer.referenceId,
+    });
+    assert.equal(next.ackable, true);
+    assert.equal(next.decision, later === 'denied' ? 'denied' : 'permission_unavailable');
+    const afterLater = postCount;
+    resumeOld();
+    assert.equal((await deadline(oldWork)).ackable, false);
+    assert.equal(postCount, afterLater, 'old command posted after a newer negative observation');
+    authority.state.permissionUnavailable = false;
+    authority.state.permission = 'write';
+    const original = `/approve-plan ${authority.draft.version} ${authority.draft.hash}`;
+    authority.state.comments.find((comment) => comment.id === authority.delivery.commentId).body =
+      original;
+    assert.equal((await authority.processor.process(authority.input)).ackable, true);
+    const other = await fixture.seedDelivery({ binding: authority.binding, body: original });
+    authority.state.comments.push({
+      id: other.commentId,
+      issue_url: `https://api.github.com/repos/${authority.binding.owner}/${authority.binding.repo}/issues/7`,
+      user: { id: 123, login: 'fixture-author', type: 'User' },
+      body: original,
+      performed_via_github_app: null,
+    });
+    assert.equal(
+      (
+        await authority.processor.process({
+          tenantId: authority.binding.tenantId,
+          referenceId: other.referenceId,
+        })
+      ).ackable,
+      true,
+    );
+    const revised = await authority.processor.putPreview({
+      tenantId: authority.binding.tenantId,
+      repositoryId: authority.binding.repositoryId,
+      issueNumber: 7,
+      previewText: preview('Another manual preview'),
+    });
+    const nextBody = `/approve-plan ${revised.version} ${revised.hash}`;
+    authority.state.comments.find((comment) => comment.id === authority.delivery.commentId).body =
+      nextBody;
+    const nextCommand = await fixture.seedDelivery({
+      binding: authority.binding,
+      commentId: authority.delivery.commentId,
+      body: nextBody,
+      action: 'edited',
+    });
+    assert.equal(
+      (
+        await authority.processor.process({
+          tenantId: authority.binding.tenantId,
+          referenceId: nextCommand.referenceId,
+        })
+      ).ackable,
+      true,
+    );
+    passed.push(`newer_${later}_supersedes_old_command`);
+  }
 
   const denied = await scenario();
   denied.state.permission = 'read';

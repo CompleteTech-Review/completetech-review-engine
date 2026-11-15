@@ -68,8 +68,13 @@ tenant or repository claims in the message body never select authority. The proc
 reparses retained signed bytes using their retained transport type, checks the event,
 delivery, action, installation and repository against stored metadata and requires the
 JSON projection to match before selecting a command. Each processing attempt retains a
-new observation; a fresh denial or unavailable permission supersedes any stale allow
-for a new send without changing the original decision or erasing uncertain work. Locks are held
+new observation. Final authorization and send intent select the latest observation
+across all commands for that tenant, session and comment under the same session lock.
+The latest command attempt, actor and outcome must match the receipt; a newer edit,
+denial or unavailable permission blocks the old receipt, and a fresh allow for a
+different command cannot authorize it. Reobserving the old command can resume its
+receipt only when the current live comment and permission again match. Immutable prior
+decisions and uncertain send history remain intact. Locks are held
 for each database transaction, not across the remote POST; a revocation immediately
 after the final database check is not proven to cancel an in-flight remote request.
 The checked tenant role must receive only required table privileges; database DML
