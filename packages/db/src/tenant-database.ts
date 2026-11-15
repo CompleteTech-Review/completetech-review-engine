@@ -44,7 +44,7 @@ export interface TenantDatabase {
  * after DISCARD ALL, so a pooled session cannot retain a previous role or tenant.
  * This is a runtime guard, not a substitute for administrator-owned provisioning.
  */
-async function assertTenantRole(queries: TenantQueries, schema: string): Promise<void> {
+export async function assertTenantRole(queries: TenantQueries, schema: string): Promise<void> {
   const result = await queries.query<{ safe: boolean }>(
     `WITH protected AS (
       SELECT c.* FROM pg_catalog.pg_class c
