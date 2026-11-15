@@ -177,8 +177,8 @@ jobs:
         run: |
           OPA_BIN="$(go env GOPATH)/bin/opa" bash scripts/test-policies.sh
 
-  database:
-    name: Database migrations
+  database-work:
+    name: Database migration execution
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -296,3 +296,59 @@ jobs:
           grep -q 'billing fixtures already present in schema public (ci target): 0 row(s) inserted' "$RUNNER_TEMP/billing-fixtures-rerun.log"
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+  planner-operator:
+    name: Planner operator integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install disposable fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+
+      - name: Build planner integration dependencies
+        run: pnpm --filter @ctr/planner... -r build
+
+      - name: Planner comment HTTP and owned database contract
+        env:
+          CTR_PLANNER_DATABASE_TESTS: '1'
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+        run: |
+          pnpm --filter @ctr/planner exec vitest run test/planner-service.integration.test.ts --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/planner-service.json"
+          node -e 'const r = require(process.argv[1]); if (r.success !== true || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) { throw new Error("planner service test did not pass exactly once without skips"); }' "$RUNNER_TEMP/planner-service.json"
+
+  database:
+    name: Database migrations
+    needs: [database-work, planner-operator]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require both database and planner success
+        shell: bash
+        env:
+          DATABASE_RESULT: ${{ needs.database-work.result }}
+          PLANNER_RESULT: ${{ needs.planner-operator.result }}
+        run: |
+          test "$DATABASE_RESULT" = success && test "$PLANNER_RESULT" = success
