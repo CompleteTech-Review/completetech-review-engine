@@ -93,8 +93,9 @@ describe('disposable PostgreSQL startup diagnostics', () => {
       supervisorMessage({ type: 'error', error: 'disposable PostgreSQL exited during startup' }),
     ).toMatchObject({ kind: 'error', error: 'disposable PostgreSQL exited during startup' });
   });
-  it('does not let disconnected, throwing, async-error or backpressured sends interrupt the caller', () => {
+  it('does not let disconnected, throwing, async-error or backpressured sends interrupt the caller', async () => {
     let sends = 0;
+    let deliverError: (() => void) | undefined;
     safeSend(
       {
         connected: false,
@@ -118,12 +119,22 @@ describe('disposable PostgreSQL startup diagnostics', () => {
         connected: true,
         send(_message: unknown, callback: (error: Error) => void) {
           sends++;
-          callback(new Error('broken'));
+          deliverError = () => callback(new Error('broken'));
           return false;
         },
       },
       {},
     );
     expect(sends).toBe(1);
+    await new Promise<void>((resolve, reject) => {
+      setImmediate(() => {
+        try {
+          deliverError?.();
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
+      });
+    });
   });
 });
