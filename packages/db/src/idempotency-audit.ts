@@ -16,6 +16,24 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'eval_corpora',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'corpus_digest'],
+    note: 'The store inserts once and compares retained provenance on conflict; equal provenance converges and a mismatch fails.',
+  },
+  {
+    table: 'eval_runs',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'run_id'],
+    note: 'Claims serialize by run identity, reject mismatched inputs, replay terminal receipts and fence expired-lease reclaim by epoch.',
+  },
+  {
+    table: 'eval_results',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'run_id', 'case_id'],
+    note: 'A fenced finish commits one result per case with the terminal run; same-epoch terminal retry compares the evidence digest and replays.',
+  },
+  {
     table: 'evidence_artifacts',
     mechanism: 'natural_key',
     keyColumns: ['id', 'tenant_id'],
