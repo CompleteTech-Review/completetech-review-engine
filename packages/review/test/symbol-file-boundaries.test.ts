@@ -21,7 +21,9 @@ describe('symbol file resource boundaries', () => {
     expect(Buffer.byteLength(exact)).toBe(524288);
     expect(Buffer.byteLength(over)).toBe(524289);
     expect((await observeSymbolFile({ ...base, content: exact })).symbols).toEqual([]);
-    await expect(observeSymbolFile({ ...base, content: over })).rejects.toMatchObject(resourceLimit);
+    await expect(observeSymbolFile({ ...base, content: over })).rejects.toMatchObject(
+      resourceLimit,
+    );
   });
 
   it('counts path UTF-8 bytes before accepting a supported extension', async () => {
