@@ -6,7 +6,7 @@ export interface TenantAuthorizationEvent {
   readonly id: string;
   readonly tenantId: string;
   readonly actor: { readonly type: 'user' | 'github_app' | 'system'; readonly id: string };
-  readonly action: 'review' | 'tech_writer';
+  readonly action: 'review' | 'tech_writer' | 'review_read' | 'session';
   readonly scope: 'tenant' | 'repository';
   readonly outcome: 'allow' | 'deny';
   readonly reason: 'permitted' | 'access_denied' | 'tenant_mismatch';
@@ -45,7 +45,7 @@ export async function writeTenantAuthorization(
     !['user', 'github_app', 'system'].includes(event.actor.type) ||
     typeof event.actor.id !== 'string' ||
     !/^[A-Za-z0-9_.:@-]{1,128}$/.test(event.actor.id) ||
-    !['review', 'tech_writer'].includes(event.action) ||
+    !['review', 'tech_writer', 'review_read', 'session'].includes(event.action) ||
     !['tenant', 'repository'].includes(event.scope) ||
     !['allow', 'deny'].includes(event.outcome) ||
     !['permitted', 'access_denied', 'tenant_mismatch'].includes(event.reason) ||

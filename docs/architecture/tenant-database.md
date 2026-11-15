@@ -94,13 +94,7 @@ separate global-audit credentials. Neither connection falls back to the migratio
 `DATABASE_URL`. See [the authorization boundary](authorization-boundary.md) for
 the configured caller, fixed schema and fail-closed behavior.
 
-This integration does not supply live identity/session handling, membership or
-role grants, deployment credentials, or coverage of every sensitive endpoint and
-command. The configured mapped-installation webhook caller uses the checked
-tenant boundary and a separate read-only ingress metadata capability; see the
-[durable ingress contract](durable-webhook-ingress.md). Worker and identity,
-bootstrap and lifecycle integrations remain outstanding. Restricted deployment
-credentials and grants still require provisioning and verification.
+The optional [GitHub user session server](github-user-sessions.md) uses a checked tenant credential for encrypted session state and read-only membership, binding and review metadata, with separate tenant and global audit credentials. The configured mapped-installation webhook caller uses the checked tenant boundary and a separate read-only ingress metadata capability; see the [durable ingress contract](durable-webhook-ingress.md). Live OAuth credentials, restricted deployment grants, and coverage of every sensitive endpoint and command still require provisioning and verification.
 
 ## Verification and rollout
 

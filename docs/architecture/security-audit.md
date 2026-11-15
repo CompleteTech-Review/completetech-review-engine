@@ -8,9 +8,12 @@ together; neither falls back to the migration `DATABASE_URL`. Tenant-resolved
 decisions remain in `audit_events` through the checked tenant factory. Webhook
 signature rejection is transport authentication and is not integrated here.
 
-The API integration does not complete #287: live identity/session handling,
-membership and role grants, coverage of every sensitive endpoint/command, and
-deployment credential provisioning and verification remain outstanding.
+The separately configured [GitHub user session server](github-user-sessions.md)
+uses this boundary for login/session decisions and scoped repository review
+reads. It resolves current membership and live GitHub repository permission;
+unresolved actors still use this global writer. The source does not complete
+#287: registered live credentials, membership/grant provisioning, coverage of
+every sensitive endpoint/command, and deployed role verification remain open.
 
 A trusted caller generates a fresh UUID for each logical decision and reuses it
 with the identical safe fields for retries. Verified identity must come from a trusted

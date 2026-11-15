@@ -135,6 +135,11 @@
       "version": "0035",
       "name": "0035_workflow_handoff.sql",
       "checksum": "7aa98d7b4b7e45d2fb06e8d8168097a6986a777a09aa346fff8219bfd67b35da"
+    },
+    {
+      "version": "0036",
+      "name": "0036_identity_sessions.sql",
+      "checksum": "4c26d4047dc652ada6f64d76c3016606c18c5e00f71da317b411dbd371500b46"
     }
   ],
   "catalog": [
@@ -217,6 +222,16 @@
       "kind": "array_type",
       "name": "_github_publications",
       "definition": ["github_publications", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_identity_oauth_states",
+      "definition": ["identity_oauth_states", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_identity_sessions",
+      "definition": ["identity_sessions", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -4486,6 +4501,512 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_oauth_states.app_namespace",
+      "definition": [
+        2,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_oauth_states.created_at",
+      "definition": [
+        6,
+        "timestamp with time zone",
+        true,
+        "statement_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_oauth_states.encrypted_verifier",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_oauth_states.expires_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_oauth_states.github_app_id",
+      "definition": [
+        3,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_oauth_states.state_hash",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_oauth_states.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.absolute_expires_at",
+      "definition": [
+        15,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.app_namespace",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.created_at",
+      "definition": [
+        12,
+        "timestamp with time zone",
+        true,
+        "statement_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.csrf_hash",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.encrypted_token",
+      "definition": [
+        10,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.github_app_id",
+      "definition": [
+        4,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.github_user_id",
+      "definition": [
+        8,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.last_seen_at",
+      "definition": [
+        13,
+        "timestamp with time zone",
+        true,
+        "statement_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.login",
+      "definition": [
+        9,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.member_id",
+      "definition": [
+        7,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.privilege_fingerprint",
+      "definition": [
+        11,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.session_hash",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.token_expires_at",
+      "definition": [
+        14,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -14006,6 +14527,16 @@
     },
     {
       "kind": "composite_type",
+      "name": "identity_oauth_states",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "identity_sessions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "installation_control_grants",
       "definition": ["ctr", null, null]
     },
@@ -15443,6 +15974,194 @@
       "kind": "constraint",
       "name": "github_publications.github_publications_tenant_id_idempotency_key_key",
       "definition": ["UNIQUE (tenant_id, idempotency_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_oauth_states.identity_oauth_states_app_namespace_check",
+      "definition": [
+        "CHECK (app_namespace = ANY (ARRAY['review'::text, 'planner'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_oauth_states.identity_oauth_states_check",
+      "definition": [
+        "CHECK (expires_at > created_at AND expires_at <= (created_at + '00:10:00'::interval))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_oauth_states.identity_oauth_states_encrypted_verifier_check",
+      "definition": [
+        "CHECK (octet_length(encrypted_verifier) >= 1 AND octet_length(encrypted_verifier) <= 16384 AND encrypted_verifier ~ '^v1[.][A-Za-z0-9_-]{1,32}[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]{22}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_oauth_states.identity_oauth_states_github_app_id_check",
+      "definition": ["CHECK (github_app_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_oauth_states.identity_oauth_states_pkey",
+      "definition": [
+        "PRIMARY KEY (tenant_id, app_namespace, github_app_id, state_hash)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_oauth_states.identity_oauth_states_state_hash_check",
+      "definition": ["CHECK (state_hash ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_oauth_states.identity_oauth_states_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_app_namespace_check",
+      "definition": [
+        "CHECK (app_namespace = ANY (ARRAY['review'::text, 'planner'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_check",
+      "definition": [
+        "CHECK (token_expires_at > created_at AND absolute_expires_at > created_at AND absolute_expires_at <= (created_at + '08:00:00'::interval) AND absolute_expires_at <= token_expires_at)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_check1",
+      "definition": [
+        "CHECK (last_seen_at >= created_at AND last_seen_at <= absolute_expires_at)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_csrf_hash_check",
+      "definition": ["CHECK (csrf_hash ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_encrypted_token_check",
+      "definition": [
+        "CHECK (octet_length(encrypted_token) >= 1 AND octet_length(encrypted_token) <= 16384 AND encrypted_token ~ '^v1[.][A-Za-z0-9_-]{1,32}[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]{22}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_github_app_id_check",
+      "definition": ["CHECK (github_app_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_github_user_id_check",
+      "definition": ["CHECK (github_user_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_id_tenant_id_key",
+      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_login_check",
+      "definition": ["CHECK (login ~ '^[A-Za-z0-9-]{1,100}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_member_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (member_id, tenant_id) REFERENCES members(id, tenant_id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_privilege_fingerprint_check",
+      "definition": [
+        "CHECK (privilege_fingerprint ~ '^[0-9a-f]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_session_hash_check",
+      "definition": ["CHECK (session_hash ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_tenant_id_app_namespace_github_app_id_ses_key",
+      "definition": [
+        "UNIQUE (tenant_id, app_namespace, github_app_id, session_hash)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -17501,7 +18220,7 @@
       "kind": "constraint",
       "name": "security_audit_events.security_audit_events_action_check",
       "definition": [
-        "CHECK (action = ANY (ARRAY['unknown'::text, 'review'::text, 'tech_writer'::text]))",
+        "CHECK (action = ANY (ARRAY['unknown'::text, 'review'::text, 'tech_writer'::text, 'review_read'::text, 'session'::text]))",
         false,
         false,
         true,
@@ -18686,6 +19405,16 @@
       "name": "guard_commit_snapshot_capture()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_commit_snapshot_capture()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE\n  document jsonb;\n  bound boolean;\n  operator_owned boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.capture_document IS NOT NULL THEN\n      SELECT EXISTS (\n        SELECT 1 FROM pg_catalog.pg_roles r\n        JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n        WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n      ) INTO operator_owned;\n      IF NOT operator_owned THEN\n        RAISE EXCEPTION 'verified snapshot deletion requires retention administration'\n          USING ERRCODE = '42501';\n      END IF;\n    END IF;\n    RETURN OLD;\n  END IF;\n  IF TG_OP = 'UPDATE' THEN\n    IF OLD.capture_document IS NOT NULL OR NEW.capture_document IS NOT NULL THEN\n      RAISE EXCEPTION 'verified snapshot provenance is immutable'\n        USING ERRCODE = '23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF NEW.capture_document IS NULL THEN RETURN NEW; END IF;\n  IF octet_length(NEW.capture_document) > 10485760 THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END IF;\n  BEGIN\n    document := NEW.capture_document::jsonb;\n  EXCEPTION WHEN data_exception THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END;\n  IF jsonb_typeof(document) IS DISTINCT FROM 'object'\n    OR jsonb_typeof(NEW.files) IS DISTINCT FROM 'array' THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END IF;\n  IF NOT coalesce(\n    jsonb_typeof(document) = 'object'\n    AND (SELECT count(*) = 12 FROM jsonb_object_keys(document))\n    AND document->'schemaVersion' = '1'::jsonb\n    AND document->'app' = to_jsonb(NEW.capture_app_namespace)\n    AND document->'headSha' = to_jsonb(NEW.head_sha)\n    AND document->'baseSha' = to_jsonb(NEW.base_sha)\n    AND document->'mergeBaseSha' = to_jsonb(NEW.merge_base_sha)\n    AND document->'diff' = to_jsonb(NEW.diff)\n    AND document->'files' = NEW.files AND jsonb_typeof(NEW.files) = 'array'\n    AND jsonb_array_length(NEW.files) <= 300\n    AND jsonb_typeof(document->'owner') = 'string'\n    AND jsonb_typeof(document->'repo') = 'string'\n    AND jsonb_typeof(document->'installationId') = 'number'\n    AND jsonb_typeof(document->'repositoryId') = 'number'\n    AND jsonb_typeof(document->'pullNumber') = 'number'\n    AND NEW.capture_content_hash = encode(sha256(convert_to(NEW.capture_document, 'UTF8')), 'hex'),\n    false\n  ) THEN\n    RAISE EXCEPTION 'snapshot capture integrity mismatch' USING ERRCODE = '23514';\n  END IF;\n\n  -- Invoker rights preserve RLS. The FK authenticates installation identity;\n  -- this query also binds its GitHub IDs, repository grant and actual PR number.\n  EXECUTE format(\n    'SELECT EXISTS (\n       SELECT 1 FROM %1$I.repositories r\n       JOIN %1$I.pull_requests p ON p.repository_id = r.id AND p.tenant_id = r.tenant_id\n       JOIN %1$I.repository_installation_bindings b ON b.repository_id = r.id AND b.tenant_id = r.tenant_id\n       JOIN %1$I.installations i ON i.id = b.installation_id AND i.tenant_id = b.tenant_id\n       WHERE r.id = $1 AND r.tenant_id = $2 AND p.id = $3\n         AND NOT r.archived AND i.suspended_at IS NULL\n         AND b.installation_id = $4 AND b.app_namespace = $5 AND b.github_app_id = $6\n         AND i.app_namespace = b.app_namespace AND i.github_app_id = b.github_app_id\n         AND $7->''installationId'' = to_jsonb(i.github_installation_id)\n         AND $7->''repositoryId'' = to_jsonb(r.github_repo_id)\n         AND $7->''pullNumber'' = to_jsonb(p.github_pr_number)\n         AND (($7->>''owner'') || ''/'' || ($7->>''repo'')) = r.full_name\n     )', TG_TABLE_SCHEMA)\n    INTO bound USING NEW.repository_id, NEW.tenant_id, NEW.pull_request_id,\n      NEW.capture_installation_id, NEW.capture_app_namespace, NEW.capture_github_app_id, document;\n  IF NOT coalesce(bound, false) THEN\n    RAISE EXCEPTION 'snapshot capture binding mismatch' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "identity_session_immutable()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.identity_session_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF ROW(NEW.id, NEW.tenant_id, NEW.app_namespace, NEW.github_app_id,\n    NEW.member_id, NEW.github_user_id, NEW.login, NEW.encrypted_token,\n    NEW.created_at, NEW.token_expires_at, NEW.absolute_expires_at)\n    IS DISTINCT FROM ROW(OLD.id, OLD.tenant_id, OLD.app_namespace, OLD.github_app_id,\n    OLD.member_id, OLD.github_user_id, OLD.login, OLD.encrypted_token,\n    OLD.created_at, OLD.token_expires_at, OLD.absolute_expires_at)\n    OR NEW.last_seen_at < OLD.last_seen_at\n    OR NEW.last_seen_at > clock_timestamp() + interval '1 second'\n  THEN RAISE EXCEPTION 'identity session immutable fields changed' USING ERRCODE='23514'; END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -20376,6 +21105,111 @@
       "name": "github_publications_tenant_state_idx",
       "definition": [
         "CREATE INDEX github_publications_tenant_state_idx ON <fixture_schema>.github_publications USING btree (tenant_id, state, created_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "identity_oauth_states_expiry_idx",
+      "definition": [
+        "CREATE INDEX identity_oauth_states_expiry_idx ON <fixture_schema>.identity_oauth_states USING btree (tenant_id, expires_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "identity_oauth_states_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX identity_oauth_states_pkey ON <fixture_schema>.identity_oauth_states USING btree (tenant_id, app_namespace, github_app_id, state_hash)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "identity_sessions_expiry_idx",
+      "definition": [
+        "CREATE INDEX identity_sessions_expiry_idx ON <fixture_schema>.identity_sessions USING btree (tenant_id, absolute_expires_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "identity_sessions_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX identity_sessions_id_tenant_id_key ON <fixture_schema>.identity_sessions USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "identity_sessions_member_idx",
+      "definition": [
+        "CREATE INDEX identity_sessions_member_idx ON <fixture_schema>.identity_sessions USING btree (tenant_id, member_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "identity_sessions_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX identity_sessions_pkey ON <fixture_schema>.identity_sessions USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "identity_sessions_tenant_id_app_namespace_github_app_id_ses_key",
+      "definition": [
+        "CREATE UNIQUE INDEX identity_sessions_tenant_id_app_namespace_github_app_id_ses_key ON <fixture_schema>.identity_sessions USING btree (tenant_id, app_namespace, github_app_id, session_hash)",
         true,
         true,
         true,
@@ -26786,6 +27620,397 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_oauth_states_expiry_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_oauth_states_expiry_idx.2",
+      "definition": [
+        "expires_at",
+        "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_oauth_states_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_oauth_states_pkey.2",
+      "definition": [
+        "app_namespace",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_oauth_states_pkey.3",
+      "definition": [
+        "github_app_id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_oauth_states_pkey.4",
+      "definition": [
+        "state_hash",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_expiry_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_expiry_idx.2",
+      "definition": [
+        "absolute_expires_at",
+        "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_id_tenant_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_member_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_member_idx.2",
+      "definition": [
+        "member_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_tenant_id_app_namespace_github_app_id_ses_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_tenant_id_app_namespace_github_app_id_ses_key.2",
+      "definition": [
+        "app_namespace",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_tenant_id_app_namespace_github_app_id_ses_key.3",
+      "definition": [
+        "github_app_id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "identity_sessions_tenant_id_app_namespace_github_app_id_ses_key.4",
+      "definition": [
+        "session_hash",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -35257,6 +36482,36 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "identity_oauth_states.identity_oauth_states_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "identity_oauth_states.identity_oauth_states_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "identity_sessions.identity_sessions_member_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "identity_sessions.identity_sessions_member_id_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "identity_sessions.identity_sessions_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "identity_sessions.identity_sessions_tenant_id_fkey.5",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "installation_control_grants.installation_control_grants_installation_id_organization_i_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -35454,6 +36709,16 @@
       "kind": "internal_trigger",
       "name": "member_roles.member_roles_tenant_id_fkey.5",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "members.identity_sessions_member_id_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "members.identity_sessions_member_id_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -36517,6 +37782,26 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "tenants.identity_oauth_states_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.identity_oauth_states_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.identity_sessions_tenant_id_fkey.17",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "tenants.identity_sessions_tenant_id_fkey.9",
+      "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "tenants.installation_lifecycle_state_tenant_id_fkey.17",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -37546,6 +38831,54 @@
     {
       "kind": "policy",
       "name": "github_publications.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "identity_oauth_states.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "identity_oauth_states.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "identity_sessions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "identity_sessions.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -38717,6 +40050,46 @@
     },
     {
       "kind": "relation",
+      "name": "identity_oauth_states",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "identity_sessions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "installation_control_grants",
       "definition": [
         "r",
@@ -39752,6 +41125,15 @@
       "name": "findings.findings_touch_updated_at",
       "definition": [
         "CREATE TRIGGER findings_touch_updated_at BEFORE UPDATE ON findings FOR EACH ROW EXECUTE FUNCTION touch_finding_updated_at()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "identity_sessions.identity_session_immutable",
+      "definition": [
+        "CREATE TRIGGER identity_session_immutable BEFORE UPDATE ON identity_sessions FOR EACH ROW EXECUTE FUNCTION identity_session_immutable()",
         "O",
         null
       ]

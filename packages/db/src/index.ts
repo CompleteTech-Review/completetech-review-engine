@@ -21,6 +21,17 @@ export {
   type TenantDatabaseOptions,
   type TenantQueries,
 } from './tenant-database.js';
+
+export {
+  openIdentitySessionStore,
+  IdentitySessionStoreError,
+  type IdentitySessionStore,
+  type IdentitySessionStoreOptions,
+  type IdentityOAuthState,
+  type IdentitySessionRecord,
+  type IdentityMembership,
+  type IdentityCreateSession,
+} from './identity-session-store.js';
 export {
   openReviewExecutionStore,
   ReviewExecutionStoreError,
