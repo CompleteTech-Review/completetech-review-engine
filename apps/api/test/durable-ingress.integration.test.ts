@@ -2,7 +2,11 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { fork, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
-import { checkpointQuery, classifyReceipts, writeReferenceCheckpoint } from './support/reference-checkpoint.js';
+import {
+  checkpointQuery,
+  classifyReceipts,
+  writeReferenceCheckpoint,
+} from './support/reference-checkpoint.js';
 import { availableParallelism, totalmem } from 'node:os';
 import { createServer, request as httpRequest } from 'node:http';
 import { createServer as createTcpServer, type AddressInfo, type Socket } from 'node:net';
@@ -721,26 +725,60 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     let probeTermination: 'three_empty' | 'batch_bound' | 'unavailable' | null = null;
     const checkpoint = (phase: string, receiptIds: Set<string> | null = null) => {
       if (!diagnosticPath) return;
-      const byDelivery = new Map((diagnosticRows ?? []).map((row) => [String(row['delivery_id']), row]));
+      const byDelivery = new Map(
+        (diagnosticRows ?? []).map((row) => [String(row['delivery_id']), row]),
+      );
       const offers = completed.map(({ index, status }) => {
         const result = completedResults.get(index);
         const row = result ? byDelivery.get(result.id) : undefined;
         const reference = row ? String(row['id']) : null;
         const state = row?.['state'];
-        return { index, status, row: diagnosticRows === null ? 'unknown' : row ? 'present' : 'missing',
+        return {
+          index,
+          status,
+          row: diagnosticRows === null ? 'unknown' : row ? 'present' : 'missing',
           state: state === 'pending' || state === 'queued' ? state : null,
-          receiptObserved: reference && receiptIds ? receiptIds.has(reference) : null };
+          receiptObserved: reference && receiptIds ? receiptIds.has(reference) : null,
+        };
       });
-      const indexes = (predicate: (offer: (typeof offers)[number]) => boolean) => offers.filter(predicate).map((offer) => offer.index);
+      const indexes = (predicate: (offer: (typeof offers)[number]) => boolean) =>
+        offers.filter(predicate).map((offer) => offer.index);
       writeReferenceCheckpoint(diagnosticPath, {
-        version: 2, variant, phase, incomplete: true, truncated: probeTermination === 'batch_bound', probeTermination,
-        completedCount: completed.length, unknownOfferCount: 1000 - completed.length,
+        version: 2,
+        variant,
+        phase,
+        incomplete: true,
+        truncated: probeTermination === 'batch_bound',
+        probeTermination,
+        completedCount: completed.length,
+        unknownOfferCount: 1000 - completed.length,
         rowSnapshot: diagnosticRows === null ? 'unknown' : 'available',
-        receiptProbe: phase === 'drain-unavailable' ? 'unavailable' : receiptIds === null ? 'unknown' : 'partial', offers,
-        intersections: { missingRow: diagnosticRows === null ? null : indexes((o) => o.row === 'missing'), pendingMissing: receiptIds === null ? null : indexes((o) => o.state === 'pending' && o.receiptObserved === false), acceptedMissing: receiptIds === null ? null : indexes((o) => o.status === 202 && o.receiptObserved === false), unavailableMissing: receiptIds === null ? null : indexes((o) => o.status === 503 && o.receiptObserved === false) },
-        invalidReferences, duplicateReferences,
-        unexpectedReferences, databaseStages,
-
+        receiptProbe:
+          phase === 'drain-unavailable'
+            ? 'unavailable'
+            : receiptIds === null
+              ? 'unknown'
+              : 'partial',
+        offers,
+        intersections: {
+          missingRow: diagnosticRows === null ? null : indexes((o) => o.row === 'missing'),
+          pendingMissing:
+            receiptIds === null
+              ? null
+              : indexes((o) => o.state === 'pending' && o.receiptObserved === false),
+          acceptedMissing:
+            receiptIds === null
+              ? null
+              : indexes((o) => o.status === 202 && o.receiptObserved === false),
+          unavailableMissing:
+            receiptIds === null
+              ? null
+              : indexes((o) => o.status === 503 && o.receiptObserved === false),
+        },
+        invalidReferences,
+        duplicateReferences,
+        unexpectedReferences,
+        databaseStages,
       });
     };
     const completedResults = new Map<number, ResponseResult>();
@@ -830,7 +868,10 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
           if (diagnosticPath) {
             completedResults.set(offer.index, response);
             completed.push({ index: offer.index, status: response.status });
-            if (!workloadFailed && (completed.length % 25 === 0 || completed.length === offers.length))
+            if (
+              !workloadFailed &&
+              (completed.length % 25 === 0 || completed.length === offers.length)
+            )
               checkpoint('workload');
           }
           return {
@@ -857,7 +898,10 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       return counts;
     }, {});
     const diagnosticQuery: Database['query'] = async (sql, values) => {
-      return checkpointQuery(() => database.query(sql, values), () => checkpoint('query-failure'));
+      return checkpointQuery(
+        () => database.query(sql, values),
+        () => checkpoint('query-failure'),
+      );
     };
     const queueLatency = await diagnosticQuery(
       `SELECT count(*)::integer AS queued_count, percentile_cont(0.99) WITHIN GROUP (ORDER BY extract(epoch FROM (o.queued_at-o.created_at))*1000) AS p99_queue_commit_ms, max(extract(epoch FROM (o.queued_at-o.created_at))*1000)::float AS max_queue_commit_ms FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=ANY($1::text[]) AND o.state='queued'`,
@@ -891,7 +935,12 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
           diagnosticDrain(
             endpoint: string,
             queueUrl: string,
-          ): Promise<{ bodies: string[] | null; stats: { reason: 'three_empty' | 'batch_bound' | 'operation_error' | 'deadline_or_abort' } }>;
+          ): Promise<{
+            bodies: string[] | null;
+            stats: {
+              reason: 'three_empty' | 'batch_bound' | 'operation_error' | 'deadline_or_abort';
+            };
+          }>;
         };
         const observed = await helper.diagnosticDrain(endpoint!, queue.queueUrl);
         if (observed.bodies === null) {
@@ -928,7 +977,9 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       }
     }
     if (diagnosticPath && !receiptProbeUnavailable) {
-      const deliveryToIndex = new Map([...completedResults].map(([index, result]) => [result.id, index]));
+      const deliveryToIndex = new Map(
+        [...completedResults].map(([index, result]) => [result.id, index]),
+      );
       const expected = new Map<string, number>();
       for (const row of diagnosticRows ?? []) {
         const index = deliveryToIndex.get(String(row['delivery_id']));
@@ -943,10 +994,11 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       invalidReferences = null;
       duplicateReferences = null;
     }
-    if (diagnosticPath) checkpoint(
-      receiptProbeUnavailable ? 'drain-unavailable' : 'after-drain',
-      receiptProbeUnavailable ? null : references,
-    );
+    if (diagnosticPath)
+      checkpoint(
+        receiptProbeUnavailable ? 'drain-unavailable' : 'after-drain',
+        receiptProbeUnavailable ? null : references,
+      );
     const expectedReferenceSet = new Set(expectedReferences);
     const receiptEvidence = receiptProbeUnavailable
       ? {

@@ -135,16 +135,18 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
       if (closed || signal?.aborted) throw new TenantDatabaseError('unavailable');
       const observedAt = options.onIngressDatabaseEvent ? performance.now() : 0;
       let checkoutReported = false;
-      const reportCheckout = options.onIngressDatabaseEvent && ((outcome: 'ok' | 'unavailable') => {
-        if (checkoutReported) return;
-        checkoutReported = true;
-        observeIngressDatabase(
-          options.onIngressDatabaseEvent,
-          'tenant_checkout',
-          outcome,
-          observedAt,
-        );
-      });
+      const reportCheckout =
+        options.onIngressDatabaseEvent &&
+        ((outcome: 'ok' | 'unavailable') => {
+          if (checkoutReported) return;
+          checkoutReported = true;
+          observeIngressDatabase(
+            options.onIngressDatabaseEvent,
+            'tenant_checkout',
+            outcome,
+            observedAt,
+          );
+        });
       let client: PoolClient | undefined;
       let released = false;
       let broken = false;

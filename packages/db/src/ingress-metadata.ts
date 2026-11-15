@@ -66,16 +66,18 @@ export function openIngressMetadata(options: {
     if (closed || signal?.aborted) throw new Error('Ingress metadata unavailable');
     const observedAt = options.onIngressDatabaseEvent ? performance.now() : 0;
     let checkoutReported = false;
-    const reportCheckout = options.onIngressDatabaseEvent && ((outcome: 'ok' | 'unavailable') => {
-      if (checkoutReported) return;
-      checkoutReported = true;
-      observeIngressDatabase(
-        options.onIngressDatabaseEvent,
-        'metadata_checkout',
-        outcome,
-        observedAt,
-      );
-    });
+    const reportCheckout =
+      options.onIngressDatabaseEvent &&
+      ((outcome: 'ok' | 'unavailable') => {
+        if (checkoutReported) return;
+        checkoutReported = true;
+        observeIngressDatabase(
+          options.onIngressDatabaseEvent,
+          'metadata_checkout',
+          outcome,
+          observedAt,
+        );
+      });
     let client: PoolClient | undefined;
     let released = false;
     let stopped = false;

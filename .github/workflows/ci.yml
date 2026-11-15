@@ -104,8 +104,6 @@ jobs:
         run: pnpm boundaries
 
   ingress-diagnostic:
-    # Pending sanitizer validation and source review; explicitly enable only after review.
-    if: ${{ false }}
     name: Instrumented ingress diagnostics (non-gating)
     runs-on: ubuntu-24.04
     timeout-minutes: 20

@@ -3,7 +3,9 @@ import { closeSync, openSync, renameSync, unlinkSync, writeSync } from 'node:fs'
 
 /** Test-only atomic checkpoints. The caller supplies only bounded, sanitized data. */
 export function writeReferenceCheckpoint(
-  path: string, value: unknown, write: typeof writeSync = writeSync,
+  path: string,
+  value: unknown,
+  write: typeof writeSync = writeSync,
 ): void {
   const bytes = Buffer.from(JSON.stringify(value));
   if (bytes.length > 1_000_000) throw new Error('Diagnostic artifact bound exceeded');
@@ -18,7 +20,11 @@ export function writeReferenceCheckpoint(
     renameSync(temp, path);
   } finally {
     if (fd !== undefined) closeSync(fd);
-    try { unlinkSync(temp); } catch { /* renamed or not created */ }
+    try {
+      unlinkSync(temp);
+    } catch {
+      /* renamed or not created */
+    }
   }
 }
 
@@ -34,15 +40,25 @@ export function classifyReceipts(bodies: string[], expected: Map<string, number>
       const value: unknown = JSON.parse(body);
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
       const record = value as Record<string, unknown>;
-      if (Object.keys(record).length !== 2 || record['version'] !== 1 ||
-          typeof record['id'] !== 'string' || !/^[a-f0-9-]{36}$/.test(record['id'])) throw new Error();
+      if (
+        Object.keys(record).length !== 2 ||
+        record['version'] !== 1 ||
+        typeof record['id'] !== 'string' ||
+        !/^[a-f0-9-]{36}$/.test(record['id'])
+      )
+        throw new Error();
       const id = record['id'];
-      if (seen.has(id)) { duplicate++; continue; }
+      if (seen.has(id)) {
+        duplicate++;
+        continue;
+      }
       seen.add(id);
       const index = expected.get(id);
       if (index === undefined) unexpected++;
       else matched.add(index);
-    } catch { invalid++; }
+    } catch {
+      invalid++;
+    }
   }
   return { matched: [...matched], invalid, duplicate, unexpected };
 }
