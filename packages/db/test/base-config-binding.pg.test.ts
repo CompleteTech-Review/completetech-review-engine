@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -11,6 +11,68 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const head = 'a'.repeat(40), base = 'b'.repeat(40);
 
 describe.runIf(enabled)('base configuration binding on PostgreSQL 16', () => {
+  it('enforces tenant isolation and verified binding under a restricted role', async () => {
+    const f = await startSnapshotAdmissionFixture();
+    const role = `config_${randomUUID().replaceAll('-', '')}`;
+    try {
+      const a = await f.seedBinding(), b = await f.seedBinding();
+      const capture = { schemaVersion: 1, app: 'review' as const,
+        installationId: a.githubInstallationId, repositoryId: a.githubRepositoryId,
+        owner: a.owner, repo: a.repo, pullNumber: 7, headSha: head, baseSha: base,
+        mergeBaseSha: 'c'.repeat(40), files: [], diff: 'diff\n' };
+      const receipt = await openCommitSnapshotStore(f.database).admit(
+        { tenantId: a.tenantId, repositoryId: a.repositoryId, app: 'review', pullNumber: 7, expectedHeadSha: head },
+        async () => ({ snapshot: { ...capture, contentHash: hash(JSON.stringify(capture)) },
+          pullRequest: { title: 'Fixture', authorLogin: 'author', baseRef: 'main', headRef: 'topic', state: 'open' } }),
+      );
+      const admin = f.postgres.admin;
+      await admin.query(`CREATE ROLE "${role}" NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+      await admin.query(`GRANT USAGE ON SCHEMA "${f.schema}" TO "${role}"`);
+      for (const table of ['repository_config_snapshots', 'review_runs', 'commit_snapshots'])
+        await admin.query(`GRANT SELECT,INSERT,UPDATE,DELETE,TRUNCATE ON ${f.table(table)} TO "${role}"`);
+      const client = await admin.connect();
+      async function scoped(tenant: string | null, query: string, values: unknown[] = []) {
+        await client.query('BEGIN');
+        try {
+          await client.query(`SET LOCAL ROLE "${role}"`);
+          if (tenant !== null) await client.query("SELECT set_config('app.tenant_id',$1,true)", [tenant]);
+          const result = await client.query(query, values);
+          await client.query('COMMIT');
+          return result;
+        } catch (error) { await client.query('ROLLBACK'); throw error; }
+      }
+      try {
+        expect((await scoped(a.tenantId, 'SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')).rows)
+          .toEqual([{ rolsuper: false, rolbypassrls: false }]);
+        const insert = `INSERT INTO ${f.table('repository_config_snapshots')}
+          (tenant_id,repository_id,source_branch,source_sha,document,source_blob_sha,canonical_document,canonical_digest)
+          VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8) RETURNING id`;
+        const text = '{"schemaVersion":1}';
+        const values: unknown[] = [a.tenantId,a.repositoryId,'main',base,text,'d'.repeat(40),text,hash(text)];
+        await expect(scoped(null, `SELECT * FROM ${f.table('repository_config_snapshots')}`)).rejects.toMatchObject({ code: '42501' });
+        await expect(scoped(b.tenantId, insert, values)).rejects.toMatchObject({ code: '42501' });
+        for (const replacement of [{ index: 5, value: null }, { index: 7, value: null },
+          { index: 7, value: '0'.repeat(64) }, { index: 4, value: '{}' }]) {
+          const invalid = [...values]; invalid[replacement.index] = replacement.value;
+          await expect(scoped(a.tenantId, insert, invalid)).rejects.toMatchObject({ code: '23514' });
+        }
+        const id = (await scoped(a.tenantId, insert, values)).rows[0]!.id;
+        expect((await scoped(b.tenantId, `SELECT id FROM ${f.table('repository_config_snapshots')}`)).rows).toEqual([]);
+        expect((await scoped(b.tenantId, `UPDATE ${f.table('review_runs')} SET repository_config_snapshot_id=$1 WHERE id=$2`, [id,receipt.runId])).rowCount).toBe(0);
+        await scoped(a.tenantId, `UPDATE ${f.table('review_runs')} SET repository_config_snapshot_id=$1 WHERE id=$2`, [id,receipt.runId]);
+        expect((await scoped(a.tenantId, `SELECT repository_config_snapshot_id FROM ${f.table('review_runs')} WHERE id=$1`, [receipt.runId])).rows)
+          .toEqual([{ repository_config_snapshot_id: id }]);
+        for (const query of [
+          `UPDATE ${f.table('repository_config_snapshots')} SET source_blob_sha='${'e'.repeat(40)}' WHERE id='${id}'`,
+          `DELETE FROM ${f.table('repository_config_snapshots')} WHERE id='${id}'`,
+          `UPDATE ${f.table('review_runs')} SET repository_config_snapshot_id=NULL WHERE id='${receipt.runId}'`,
+          `DELETE FROM ${f.table('review_runs')} WHERE id='${receipt.runId}'`,
+          `TRUNCATE ${f.table('repository_config_snapshots')}`,
+        ]) await expect(scoped(a.tenantId, query)).rejects.toMatchObject({ code: '23514' });
+      } finally { client.release(); }
+    } finally { await f.close(); }
+  }, 60_000);
+
   it('binds only verified matching provenance and retains it across mutations and rollback', async () => {
     const f = await startSnapshotAdmissionFixture();
     try {
