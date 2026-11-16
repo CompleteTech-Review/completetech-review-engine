@@ -95,7 +95,7 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
     const ports: CatalogPorts = {
       resolve: vi.fn(
         () =>
-          new Promise((resolve) => {
+          new Promise<Awaited<ReturnType<CatalogPorts['resolve']>>>((resolve) => {
             finish = resolve;
           }),
       ),
@@ -110,12 +110,34 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
     finish(fixture());
     await vi.waitFor(() => expect(ports.resolve).toHaveBeenCalledOnce());
     await new Promise((resolve) => setTimeout(resolve, 0));
-    await expect(catalog.list()).rejects.toThrow('Catalog unavailable'); // second unresolved port times out
+    const second = catalog.list();
+    expect(ports.resolve).toHaveBeenCalledTimes(2);
+    await expect(second).rejects.toThrow('Catalog unavailable'); // second unresolved port times out
   });
   it('times out an unresolved port and forwards cancellation', async () => {
-    const ports: CatalogPorts = { resolve: vi.fn(() => new Promise(() => {})), audit: vi.fn() };
+    let finish!: (value: Awaited<ReturnType<CatalogPorts['resolve']>>) => void;
+    const ports: CatalogPorts = {
+      resolve: vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise<Awaited<ReturnType<CatalogPorts['resolve']>>>((resolve) => {
+              finish = resolve;
+            }),
+        )
+        .mockResolvedValue(fixture()),
+      audit: vi.fn().mockResolvedValue({ committed: true }),
+    };
     const catalog = createModelRegistryCatalog(ports, { timeoutMs: 10, maxConcurrency: 1 });
     await expect(catalog.list()).rejects.toThrow('Catalog unavailable');
     expect(vi.mocked(ports.resolve).mock.calls[0]![0].aborted).toBe(true);
+    await expect(catalog.list()).rejects.toThrow('Catalog unavailable');
+    expect(ports.resolve).toHaveBeenCalledOnce();
+    finish(fixture());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(catalog.list()).resolves.toEqual([
+      { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+    ]);
+    expect(ports.resolve).toHaveBeenCalledTimes(2);
   });
 });
