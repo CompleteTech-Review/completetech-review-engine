@@ -16,7 +16,10 @@ export interface DisposablePostgres {
   supervisorPid: number;
   watchdogPid: number;
   serverPid: number;
-  supervisorExited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
+  supervisorExited: Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+  }>;
   cleanupPhases(): { phase: string; elapsedMs: number }[];
   cleanupOutcome: FixtureCleanupOutcome;
   close(): Promise<void>;
@@ -196,7 +199,12 @@ export class FixtureCleanupOutcome {
 export function observeSupervisorLifecycle(child: ChildProcess) {
   const errors: unknown[] = [];
   const evidence = new ProcessEvidence(errors);
-  const observed = { exit: false, stderrEnd: false, stderrClose: false, ipc: false };
+  const observed = {
+    exit: false,
+    stderrEnd: false,
+    stderrClose: false,
+    ipc: false,
+  };
   let finishIpc!: () => void;
   let finishStderr!: () => void;
   let finishSpawnFailure!: () => void;
@@ -234,16 +242,17 @@ export function observeSupervisorLifecycle(child: ChildProcess) {
       resolve();
     });
   });
-  const supervisorExited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
-    (resolve) => {
-      finishSpawnFailure = () => resolve({ code: null, signal: null });
-      child.once('exit', (code, signal) => {
-        observed.exit = true;
-        evidence.event('exit');
-        resolve({ code, signal });
-      });
-    },
-  );
+  const supervisorExited = new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+  }>((resolve) => {
+    finishSpawnFailure = () => resolve({ code: null, signal: null });
+    child.once('exit', (code, signal) => {
+      observed.exit = true;
+      evidence.event('exit');
+      resolve({ code, signal });
+    });
+  });
   child.on('error', (error) => {
     errors.push(error);
     // Spawn failure has no exit or IPC disconnect event. Other child errors
@@ -357,18 +366,27 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     telemetryTail = window.slice(-Math.max(...markers.map((marker) => marker.length - 1)));
     phases.add(text);
   });
-  const startup = await new Promise<ReturnType<typeof supervisorMessage>>((resolve, reject) => {
-    child.once('message', (message: unknown) => resolve(supervisorMessage(message)));
-    child.once('error', reject);
-    child.once('exit', (code) =>
-      reject(
-        new Error(
-          `disposable PostgreSQL supervisor exited (${code}) [startup diagnostics: {"spawn":"unavailable","exit":"unavailable","reason":"unavailable"}]`,
-        ),
-      ),
-    );
+  type StartupOutcome =
+    | { kind: 'message'; value: ReturnType<typeof supervisorMessage> }
+    | { kind: 'child-error'; error: Error }
+    | { kind: 'early-exit'; code: number | null };
+  const outcome = await new Promise<StartupOutcome>((resolve) => {
+    const settle = (value: StartupOutcome) => {
+      child.removeListener('message', onMessage);
+      child.removeListener('error', onError);
+      child.removeListener('exit', onExit);
+      resolve(value);
+    };
+    const onMessage = (message: unknown) =>
+      settle({ kind: 'message', value: supervisorMessage(message) });
+    const onError = (error: Error) => settle({ kind: 'child-error', error });
+    const onExit = (code: number | null) => settle({ kind: 'early-exit', code });
+    child.once('message', onMessage);
+    child.once('error', onError);
+    child.once('exit', onExit);
   });
-  if (startup.kind !== 'startup') {
+  const startup = outcome.kind === 'message' ? outcome.value : undefined;
+  if (!startup || startup.kind !== 'startup') {
     const failures: unknown[] = [];
     if (child.connected) {
       try {
@@ -379,15 +397,29 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
       }
     }
     await awaitSupervisorShutdown(child, lifecycle, failures);
-    const error = startup.kind === 'error' ? startup.error : 'disposable PostgreSQL startup failed';
-    const diagnostics = startup.kind === 'error' ? startup.diagnostics : {};
+    const error =
+      outcome.kind === 'child-error'
+        ? outcome.error
+        : outcome.kind === 'early-exit'
+          ? new Error(
+              `disposable PostgreSQL supervisor exited (${outcome.code}) [startup diagnostics: {"spawn":"unavailable","exit":"unavailable","reason":"unavailable"}]`,
+            )
+          : new Error(
+              `Error: ${startup?.kind === 'error' ? startup.error : 'disposable PostgreSQL startup failed'} [startup diagnostics: ${JSON.stringify(startup?.kind === 'error' ? startup.diagnostics : {})}]`,
+            );
     // These references remain live after rejection: timeout is not exit evidence.
-    throw Object.assign(
-      new Error(`Error: ${error} [startup diagnostics: ${JSON.stringify(diagnostics)}]`),
-      { cleanup: { failures, lifecycleErrors: lifecycle.errors, evidence: lifecycle.evidence } },
-    );
+    throw Object.assign(error, {
+      cleanup: {
+        failures,
+        lifecycleErrors: lifecycle.errors,
+        evidence: lifecycle.evidence,
+      },
+    });
   }
-  const admin = new OwnedFixturePool({ ...startup.admin, connectionTimeoutMillis: 1000 });
+  const admin = new OwnedFixturePool({
+    ...startup.admin,
+    connectionTimeoutMillis: 1000,
+  });
   const worker = new OwnedFixturePool(startup.worker);
   const operations = new OwnedFixturePool(startup.worker);
   const pools = [admin, worker, operations];

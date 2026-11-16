@@ -57,7 +57,11 @@ async function start(root: string) {
   const child = new ControlledChild();
   boundary.child = child;
   const starting = startDisposablePostgres();
-  const config = { host: join(root, 'socket'), database: 'postgres', user: 'fixture' };
+  const config = {
+    host: join(root, 'socket'),
+    database: 'postgres',
+    user: 'fixture',
+  };
   child.emit('message', {
     type: 'startup',
     admin: config,
@@ -228,7 +232,12 @@ describe('public startup error shutdown observation', () => {
             failures: unknown[];
             lifecycleErrors: unknown[];
             evidence: {
-              observed: { exit: boolean; stderrEnd: boolean; stderrClose: boolean; ipc: boolean };
+              observed: {
+                exit: boolean;
+                stderrEnd: boolean;
+                stderrClose: boolean;
+                ipc: boolean;
+              };
             };
           };
         },
@@ -319,5 +328,134 @@ describe('public startup error shutdown observation', () => {
       expect.arrayContaining([expect.stringContaining('supervisor shutdown incomplete')]),
     );
     expect(child.kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
+  });
+});
+
+describe('early child startup events through the public controller', () => {
+  const budget =
+    CONTROLLER_SHUTDOWN_MS + 2 * SHUTDOWN_BUDGETS.supervisorExitMs + SHUTDOWN_BUDGETS.stdioMs;
+
+  function begin() {
+    const child = new ControlledChild();
+    boundary.child = child;
+    let settled = false;
+    const result = startDisposablePostgres().then(
+      () => {
+        throw new Error('startup unexpectedly succeeded');
+      },
+      (error: unknown) => {
+        settled = true;
+        return error as Error & {
+          cleanup: {
+            failures: unknown[];
+            lifecycleErrors: unknown[];
+            evidence: { observed: Record<Evidence, boolean> };
+          };
+        };
+      },
+    );
+    return { child, result, isSettled: () => settled };
+  }
+
+  it('keeps the original child error through bounded cleanup and late actual events', async () => {
+    vi.useFakeTimers();
+    const { child, result, isSettled } = begin();
+    const original = new Error('controlled child failure');
+    const disconnectError = new Error('controlled disconnect failure');
+    child.disconnect.mockImplementation(() => {
+      throw disconnectError;
+    });
+    child.emit('error', original);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(isSettled()).toBe(false);
+    await vi.advanceTimersByTimeAsync(budget);
+    const error = await result;
+    expect(error).toBe(original);
+    expect(error.message).toBe('controlled child failure');
+    expect(error.cleanup.lifecycleErrors).toContain(original);
+    expect(error.cleanup.failures).toContain(disconnectError);
+    expect(error.cleanup.failures.map(String)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('supervisor exit timed out'),
+        expect.stringContaining('supervisor shutdown incomplete'),
+      ]),
+    );
+    expect(child.kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
+    expect(error.cleanup.evidence.observed).toMatchObject({
+      exit: false,
+      ipc: false,
+      rootAbsent: false,
+    });
+    const lateError = new Error('late child error');
+    child.emit('error', lateError);
+    child.emit('exit', 0, null);
+    child.stderr.emit('end');
+    child.stderr.emit('close');
+    child.emit('disconnect');
+    expect(error.cleanup.lifecycleErrors).toContain(lateError);
+    expect(error.cleanup.evidence.observed).toMatchObject({
+      exit: true,
+      stderrEnd: true,
+      stderrClose: true,
+      ipc: true,
+      rootAbsent: false,
+    });
+  });
+
+  it('waits for pending stderr and IPC after an early exit and retains late evidence', async () => {
+    vi.useFakeTimers();
+    const { child, result, isSettled } = begin();
+    child.exitCode = 1;
+    child.emit('exit', 1, null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(isSettled()).toBe(false);
+    await vi.advanceTimersByTimeAsync(SHUTDOWN_BUDGETS.stdioMs);
+    const error = await result;
+    expect(error.message).toContain('supervisor exited (1)');
+    expect(error.message).toContain('startup diagnostics');
+    expect(error.cleanup.failures.map(String)).toEqual(
+      expect.arrayContaining([expect.stringContaining('supervisor shutdown incomplete')]),
+    );
+    expect(error.cleanup.evidence.observed).toMatchObject({
+      exit: true,
+      stderrEnd: false,
+      stderrClose: false,
+      ipc: false,
+      rootAbsent: false,
+    });
+    expect(child.kill).not.toHaveBeenCalled();
+    child.stderr.emit('end');
+    child.stderr.emit('close');
+    child.emit('disconnect');
+    expect(error.cleanup.evidence.observed).toMatchObject({
+      exit: true,
+      stderrEnd: true,
+      stderrClose: true,
+      ipc: true,
+      rootAbsent: false,
+    });
+  });
+
+  it('reports an early child error promptly when actual shutdown evidence is timely', async () => {
+    vi.useFakeTimers();
+    const { child, result } = begin();
+    const original = new Error('early child error with timely exit');
+    child.emit('error', original);
+    child.exitCode = 0;
+    child.emit('exit', 0, null);
+    child.stderr.emit('end');
+    child.stderr.emit('close');
+    child.emit('disconnect');
+    const error = await result;
+    expect(error).toBe(original);
+    expect(error.cleanup.failures).toEqual([]);
+    expect(error.cleanup.evidence.observed).toMatchObject({
+      exit: true,
+      stderrEnd: true,
+      stderrClose: true,
+      ipc: true,
+      rootAbsent: false,
+    });
+    expect(child.kill).not.toHaveBeenCalled();
   });
 });
