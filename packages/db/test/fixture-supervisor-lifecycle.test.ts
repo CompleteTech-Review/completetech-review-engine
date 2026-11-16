@@ -19,9 +19,8 @@ afterEach(() => vi.useRealTimers());
 describe('supervisor shutdown stages', () => {
   it('admits stop immediately and shares the promise even on reentry', async () => {
     const calls: string[] = [];
-    let lifecycle: ReturnType<typeof createSupervisorLifecycle>;
     let reentered: Promise<{ complete: boolean }> | undefined;
-    lifecycle = createSupervisorLifecycle({
+    const lifecycle = createSupervisorLifecycle({
       phase: (name) => {
         calls.push(name);
         if (name === 'pool-start') reentered = lifecycle.stop();
