@@ -733,6 +733,10 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0041_evaluation_runtime.down.sql', import.meta.url),
       'utf8',
     );
+    const grantInverse = readFileSync(
+      new URL('../migrations/0045_model_use_grants.down.sql', import.meta.url),
+      'utf8',
+    );
     const poolInverse = readFileSync(
       new URL('../migrations/0042_model_pools_and_tiers.down.sql', import.meta.url),
       'utf8',
@@ -896,6 +900,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         await client.query(`SET LOCAL search_path TO "${target}", public`);
         // Reverse the full later chain in order. Each inverse retains its guard.
         // A rejected 0023 downgrade rolls every preceding inverse back atomically.
+        await client.query(grantInverse);
         await client.query(poolInverse);
         await client.query(evaluationInverse);
         await client.query(registryInverse);
@@ -1209,6 +1214,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         '0041',
         '0042',
         '0044',
+        '0045',
       ]);
       expect(
         (
