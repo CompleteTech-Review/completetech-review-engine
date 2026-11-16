@@ -43,9 +43,9 @@ export async function withMigrationFixture<T>(
 ): Promise<T> {
   // Each fixture owns a separate cluster, supervised independently of its client.
   const cluster = await startDisposablePostgres();
-  const { schema, admin, worker, operations } = cluster;
-  diagnostics?.observe(cluster.cleanupPhases);
-  try {
+  const startup = async () => {
+    const { schema, admin, worker, operations } = cluster;
+    diagnostics?.observe(cluster.cleanupPhases);
     await admin.query(
       'CREATE SCHEMA ctr_catalog_helpers; GRANT USAGE ON SCHEMA ctr_catalog_helpers TO ctr',
     );
@@ -60,24 +60,31 @@ export async function withMigrationFixture<T>(
         LANGUAGE sql STABLE SET search_path TO "${schema}", public, pg_temp
         AS 'SELECT pg_catalog.${name}($1, $2)'`);
     }
-  } catch (error) {
-    await cluster.close();
-    throw error;
-  }
-  const roleState = async () => {
-    const result = await admin.query(`SELECT row_to_json(r)::text AS role,
+    const roleState = async () => {
+      const result = await admin.query(`SELECT row_to_json(r)::text AS role,
       shobj_description(r.oid, 'pg_authid') AS role_comment,
       (SELECT count(*) FROM pg_catalog.pg_largeobject_metadata) AS large_objects,
       (SELECT json_agg(s ORDER BY s.setdatabase) FROM pg_catalog.pg_db_role_setting s WHERE s.setrole = r.oid)::text AS settings,
       (SELECT json_agg(d ORDER BY d.defaclnamespace, d.defaclobjtype) FROM pg_catalog.pg_default_acl d WHERE d.defaclrole = r.oid)::text AS defaults,
       (SELECT json_agg(m ORDER BY m.roleid, m.member) FROM pg_catalog.pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid)::text AS memberships
       FROM pg_catalog.pg_authid r WHERE r.rolname = 'ctr'`);
-    return JSON.stringify(result.rows);
+      return JSON.stringify(result.rows);
+    };
+    const initialRoleState = await roleState();
+    return { schema, admin, worker, operations, roleState, initialRoleState };
   };
-  const initialRoleState = await roleState().catch(async (error: unknown) => {
-    await cluster.close();
+  let started: Awaited<ReturnType<typeof startup>>;
+  try {
+    started = await startup();
+  } catch (error) {
+    try {
+      await cluster.close();
+    } catch (closeError) {
+      throw new AggregateError([error, closeError], 'fixture startup and cleanup failed');
+    }
     throw error;
-  });
+  }
+  const { schema, admin, worker, operations, roleState, initialRoleState } = started;
   const rejectLargeObjects = async (client: PoolClient) => {
     const result = await client.query<{ present: boolean }>(
       'SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_largeobject_metadata) AS present',
