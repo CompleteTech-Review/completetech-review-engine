@@ -54,7 +54,9 @@ function boundaries(pendingQuery?: number) {
     }),
     end: vi.fn(() => endGate.promise),
   });
-  const Pool = vi.fn(function () {
+  let client!: EventEmitter;
+  const Pool = vi.fn(function (options: { Client: new () => EventEmitter }) {
+    client = new options.Client();
     return pool;
   });
   const fork = vi.fn(() => watchdog);
@@ -63,7 +65,7 @@ function boundaries(pendingQuery?: number) {
   vi.doMock('node:process', () => ({ default: proc }));
   vi.doMock('node:child_process', () => ({ fork }));
   vi.doMock('node:fs/promises', () => fs);
-  vi.doMock('pg', () => ({ default: { Pool } }));
+  vi.doMock('pg', () => ({ default: { Pool, Client: EventEmitter } }));
   const admin = {
     host: join(tmpdir(), 'ctrpg-Test123', 'socket'),
     database: 'postgres',
@@ -90,6 +92,8 @@ function boundaries(pendingQuery?: number) {
     queryEntered,
     endGate,
     disconnected,
+    endClient: () => client.emit('end'),
+    clientError: (error: Error) => client.emit('error', error),
   };
 }
 
@@ -111,7 +115,7 @@ describe('actual supervisor initialization', () => {
         await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
         f.start();
         await f.queryEntered.promise;
-        expect(f.Pool).toHaveBeenCalledExactlyOnceWith(f.admin);
+        expect(f.Pool).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(f.admin));
         expect(f.pool.query.mock.calls[0]?.[0]).toBe('SELECT 1');
         if (pending === 2)
           expect(f.pool.query.mock.calls[1]?.[0]).toMatch(
@@ -128,6 +132,7 @@ describe('actual supervisor initialization', () => {
         expect(f.proc.send.mock.calls.some(([message]) => message.type === 'startup')).toBe(false);
         expect(f.watchdog.disconnect).not.toHaveBeenCalled();
         f.endGate.resolve();
+        f.endClient();
         await vi.waitFor(() => expect(f.watchdog.disconnect).toHaveBeenCalledOnce());
         expect(f.proc.disconnect).not.toHaveBeenCalled();
         expect(f.stderr.write).not.toHaveBeenCalledWith(
@@ -151,7 +156,7 @@ describe('actual supervisor initialization', () => {
     await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
     f.start();
     await importing;
-    expect(f.Pool).toHaveBeenCalledExactlyOnceWith(f.admin);
+    expect(f.Pool).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(f.admin));
     const sql = f.pool.query.mock.calls.map(([query]) => query);
     expect(sql).toHaveLength(6);
     expect(sql[0]).toBe('SELECT 1');
@@ -181,6 +186,7 @@ describe('actual supervisor initialization', () => {
     await vi.waitFor(() => expect(f.pool.end).toHaveBeenCalledOnce());
     expect(f.watchdog.disconnect).not.toHaveBeenCalled();
     f.endGate.resolve();
+    f.endClient();
     await vi.waitFor(() => expect(f.watchdog.disconnect).toHaveBeenCalledOnce());
     expect(f.proc.disconnect).not.toHaveBeenCalled();
     f.exit();
@@ -202,6 +208,7 @@ describe('actual supervisor initialization', () => {
     expect(f.proc.exitCode).toBe(1);
     expect(f.watchdog.disconnect).not.toHaveBeenCalled();
     f.endGate.reject(new Error('fake pool secret'));
+    f.endClient();
     await vi.waitFor(() => expect(f.watchdog.disconnect).toHaveBeenCalledOnce());
     expect(f.proc.disconnect).not.toHaveBeenCalled();
     expect(JSON.stringify(f.stderr.write.mock.calls)).not.toContain('fake pool secret');
@@ -211,4 +218,49 @@ describe('actual supervisor initialization', () => {
     expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE_PHASE supervisor shutdown-end\n');
     expect(f.proc.exitCode).toBe(1);
   });
+});
+
+it('waits for the actual client end after pool.end and records a late client error', async () => {
+  const f = boundaries();
+  const importing = import('./support/disposable-postgres-supervisor.mjs');
+  await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+  f.start();
+  await importing;
+  f.proc.emit('SIGTERM');
+  await vi.waitFor(() => expect(f.pool.end).toHaveBeenCalledOnce());
+  f.endGate.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(f.watchdog.disconnect).not.toHaveBeenCalled();
+  f.clientError(new Error('private late error'));
+  f.pool.emit('error', new Error('private pool error'));
+  expect(f.proc.exitCode).toBe(1);
+  expect(f.watchdog.disconnect).not.toHaveBeenCalled();
+  f.endClient();
+  await vi.waitFor(() => expect(f.watchdog.disconnect).toHaveBeenCalledOnce());
+  f.exit();
+  await f.disconnected.promise;
+  expect(JSON.stringify(f.stderr.write.mock.calls)).not.toContain('private late error');
+  expect(JSON.stringify(f.stderr.write.mock.calls)).not.toContain('private pool error');
+  expect(JSON.stringify(f.proc.send.mock.calls)).not.toContain('private late error');
+  expect(JSON.stringify(f.proc.send.mock.calls)).not.toContain('private pool error');
+});
+
+it('records a nonzero watchdog exit after setup clients end', async () => {
+  const f = boundaries();
+  const importing = import('./support/disposable-postgres-supervisor.mjs');
+  await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+  f.start();
+  await importing;
+  f.proc.emit('SIGTERM');
+  await vi.waitFor(() => expect(f.pool.end).toHaveBeenCalledOnce());
+  f.endGate.resolve();
+  f.endClient();
+  await vi.waitFor(() => expect(f.watchdog.disconnect).toHaveBeenCalledOnce());
+  f.watchdog.exitCode = 1;
+  f.watchdog.emit('exit', 1, null);
+  await f.disconnected.promise;
+  expect(f.proc.exitCode).toBe(1);
+  expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE_PHASE supervisor watchdog-exit\n');
+  expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE_PHASE supervisor shutdown-end\n');
 });

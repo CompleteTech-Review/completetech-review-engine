@@ -8,6 +8,7 @@ import process from 'node:process';
 import { setTimeout } from 'node:timers';
 import pg from 'pg';
 import { createSupervisorLifecycle } from './fixture-supervisor-lifecycle.mjs';
+import { createSupervisorPool } from './fixture-supervisor-pool.mjs';
 import {
   fixedError,
   safeSend,
@@ -56,6 +57,7 @@ const schema = `ctr_fixture_${randomBytes(16).toString('hex')}`;
 const diagnostics = startupDiagnostics();
 diagnostics.phase('watchdog-start');
 let pool;
+let setupPool;
 let ownedRoot;
 let serverPid;
 // Subscribe immediately so even an early watchdog exit is evidence of settlement.
@@ -89,7 +91,7 @@ const lifecycle = createSupervisorLifecycle({
     process.exitCode = 1;
     process.stderr.write('CTR_FIXTURE supervisor cleanup failed\n');
   },
-  endPool: () => pool?.end(),
+  endPool: () => setupPool?.end(),
   stopWatchdog: async () => {
     if (watchdog.exitCode === null && watchdog.signalCode === null) {
       phase('watchdog-disconnect');
@@ -98,6 +100,8 @@ const lifecycle = createSupervisorLifecycle({
     await watchdogExited;
     phase('watchdog-exit');
     if (watchdog.signalCode) await recoverKilledWatchdog();
+    if (watchdog.signalCode || watchdog.exitCode !== 0)
+      throw new Error('disposable PostgreSQL watchdog cleanup failed');
   },
   disconnect: () => {
     if (process.connected) process.disconnect();
@@ -147,13 +151,11 @@ try {
     }
   });
   check();
-  pool = new pg.Pool(admin);
-  pool.on('error', () => {
-    if (!lifecycle.stopping) {
-      process.exitCode = 1;
-      stop('pool-error');
-    }
+  setupPool = createSupervisorPool(pg, admin, () => {
+    process.exitCode = 1;
+    stop('pool-error');
   });
+  pool = setupPool.pool;
   diagnostics.phase('readiness');
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
