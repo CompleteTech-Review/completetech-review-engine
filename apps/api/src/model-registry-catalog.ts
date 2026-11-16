@@ -27,14 +27,24 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const validId = (value: unknown): value is string => typeof value === 'string' && ID.test(value);
 const key = (ref: CatalogReference) => `${ref.modelId}:${ref.modelVersion}`;
 function reference(value: CatalogReference): CatalogReference {
-  if (
-    !value ||
-    !validId(value.modelId) ||
-    !Number.isSafeInteger(value.modelVersion) ||
-    value.modelVersion < 1
-  )
+  if (!value) throw new Error();
+  const modelId = value.modelId;
+  const modelVersion = value.modelVersion;
+  if (!validId(modelId) || !Number.isSafeInteger(modelVersion) || modelVersion < 1)
     throw new Error();
-  return { modelId: value.modelId, modelVersion: value.modelVersion };
+  return { modelId, modelVersion };
+}
+
+function snapshot<T>(value: T[], maximum: number): T[] {
+  if (!Array.isArray(value)) throw new Error();
+  const length = value.length;
+  if (!Number.isSafeInteger(length) || length < 0 || length > maximum) throw new Error();
+  const result: T[] = [];
+  for (let i = 0; i < length; i++) {
+    if (!Object.prototype.hasOwnProperty.call(value, i)) throw new Error();
+    result.push(value[i]!);
+  }
+  return result;
 }
 
 /** All failures have the same fixed message and never retain port errors as causes. */
@@ -76,56 +86,57 @@ export function createModelRegistryCatalog(
       const work = (async () => {
         try {
           const result = await ports.resolve(controller.signal);
+          if (!result) throw new Error();
+          const principal = result.principal;
+          const tenantId = result.tenantId;
+          const actorId = result.actorId;
+          const expiresAt = result.expiresAt;
+          const permitted = result.permitted;
+          const metadata = result.metadata;
           if (
-            !result ||
-            !result.principal ||
-            result.principal.verified !== true ||
-            !validId(result.tenantId) ||
-            !validId(result.actorId) ||
-            result.principal.tenantId !== result.tenantId ||
-            result.principal.actorId !== result.actorId ||
-            !Number.isSafeInteger(result.expiresAt) ||
-            !Array.isArray(result.permitted) ||
-            !Array.isArray(result.metadata) ||
-            result.permitted.length > MAX_ITEMS ||
-            result.metadata.length > MAX_ITEMS
+            !principal ||
+            principal.verified !== true ||
+            !validId(tenantId) ||
+            !validId(actorId) ||
+            principal.tenantId !== tenantId ||
+            principal.actorId !== actorId ||
+            !Number.isSafeInteger(expiresAt)
           )
             throw new Error();
-          ensureCurrent(result.expiresAt);
-          const refs = Array.from(result.permitted, reference);
+          ensureCurrent(expiresAt);
+          const refs = snapshot(permitted, MAX_ITEMS).map(reference);
+          const metadataSnapshot = snapshot(metadata, MAX_ITEMS);
           const allowed = new Set(refs.map(key));
-          if (allowed.size !== refs.length || result.metadata.length !== refs.length)
+          if (allowed.size !== refs.length || metadataSnapshot.length !== refs.length)
             throw new Error();
           const seen = new Set<string>();
-          const items = Array.from(result.metadata, (item): CatalogItem => {
+          const items = metadataSnapshot.map((item): CatalogItem => {
             const ref = reference(item);
             const id = key(ref);
+            const itemTenantId = item.tenantId;
+            const capabilities = snapshot(item.capabilities, 2);
             if (
-              item.tenantId !== result.tenantId ||
+              itemTenantId !== tenantId ||
               !allowed.has(id) ||
               seen.has(id) ||
-              !Array.isArray(item.capabilities) ||
-              item.capabilities.length > 2 ||
-              Array.from(item.capabilities).some(
-                (cap) => cap !== 'streaming' && cap !== 'structuredOutput',
-              ) ||
-              new Set(item.capabilities).size !== item.capabilities.length
+              capabilities.some((cap) => cap !== 'streaming' && cap !== 'structuredOutput') ||
+              new Set(capabilities).size !== capabilities.length
             )
               throw new Error();
             seen.add(id);
-            return { ...ref, capabilities: [...item.capabilities] };
+            return { ...ref, capabilities };
           });
           if (seen.size !== allowed.size) throw new Error();
           const audit = await ports.audit(
             {
-              tenantId: result.tenantId,
-              actorId: result.actorId,
+              tenantId,
+              actorId,
               references: refs.map((ref) => ({ ...ref })),
             },
             controller.signal,
           );
           if (!audit || audit.committed !== true) throw new Error();
-          ensureCurrent(result.expiresAt);
+          ensureCurrent(expiresAt);
           return items;
         } catch {
           throw new CatalogUnavailableError();

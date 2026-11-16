@@ -69,6 +69,102 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
       expect(ports.audit).not.toHaveBeenCalled();
     }
   });
+  it('uses bounded indexed values without invoking caller iterators', async () => {
+    const value = fixture();
+    const iterator = vi.fn(() => {
+      throw new Error('iterator must not be called');
+    });
+    value.permitted[Symbol.iterator] = iterator;
+    value.metadata[Symbol.iterator] = iterator;
+    value.metadata[0]!.capabilities[Symbol.iterator] = iterator;
+    const { catalog, ports } = setup(value);
+    await expect(catalog.list()).resolves.toEqual([
+      { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+    ]);
+    expect(iterator).not.toHaveBeenCalled();
+    expect(vi.mocked(ports.audit).mock.calls[0]![0].references).toEqual([
+      { modelId: 'model-a', modelVersion: 1 },
+    ]);
+  });
+  it('ignores overlong and stateful iterator yields and rejects invalid indexed values', async () => {
+    const value = fixture();
+    const overlong = vi.fn(function* () {
+      for (let i = 0; i < 129; i++) yield { modelId: `m${i}`, modelVersion: 1 };
+    });
+    value.permitted[Symbol.iterator] = overlong;
+    const capabilities = value.metadata[0]!.capabilities;
+    let calls = 0;
+    const changing = vi.fn(function* () {
+      calls++;
+      yield calls < 3 ? ('streaming' as const) : ('secret' as 'streaming');
+    });
+    capabilities[Symbol.iterator] = changing;
+    const good = setup(value);
+    await expect(good.catalog.list()).resolves.toEqual([
+      { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+    ]);
+    expect(overlong).not.toHaveBeenCalled();
+    expect(changing).not.toHaveBeenCalled();
+
+    const empty = fixture();
+    empty.permitted = [];
+    empty.metadata = [];
+    const unending = vi.fn(function* (): Generator<never> {
+      while (true) yield* [];
+    });
+    empty.permitted[Symbol.iterator] = unending;
+    empty.metadata[Symbol.iterator] = unending;
+    const bounded = setup(empty);
+    await expect(bounded.catalog.list()).resolves.toEqual([]);
+    expect(unending).not.toHaveBeenCalled();
+    expect(bounded.ports.audit).toHaveBeenCalledOnce();
+
+    const bad = fixture();
+    bad.metadata[0]!.capabilities[0] = 'secret' as 'streaming';
+    bad.metadata[0]!.capabilities[Symbol.iterator] = function* () {
+      yield 'streaming';
+    };
+    const invalid = setup(bad);
+    await expect(invalid.catalog.list()).rejects.toThrow(/^Catalog unavailable$/);
+    expect(invalid.ports.audit).not.toHaveBeenCalled();
+    const badRef = fixture();
+    badRef.permitted[0]!.modelVersion = 0;
+    badRef.permitted[Symbol.iterator] = function* () {
+      yield { modelId: 'model-a', modelVersion: 1 };
+    };
+    const invalidRef = setup(badRef);
+    await expect(invalidRef.catalog.list()).rejects.toThrow(/^Catalog unavailable$/);
+    expect(invalidRef.ports.audit).not.toHaveBeenCalled();
+  });
+  it('validates, audits, and returns the same primitive property snapshots', async () => {
+    const value = fixture();
+    const once = (object: object, property: string, first: unknown, later: unknown) => {
+      const getter = vi.fn().mockReturnValueOnce(first).mockReturnValue(later);
+      Object.defineProperty(object, property, { get: getter });
+      return getter;
+    };
+    const getters = [
+      once(value, 'tenantId', 'tenant', 'secret'),
+      once(value, 'actorId', 'actor', 'secret'),
+      once(value, 'expiresAt', Date.now() + 10_000, 0),
+      once(value.permitted[0]!, 'modelId', 'model-a', 'secret'),
+      once(value.permitted[0]!, 'modelVersion', 1, 99),
+      once(value.metadata[0]!, 'modelId', 'model-a', 'secret'),
+      once(value.metadata[0]!, 'modelVersion', 1, 99),
+      once(value.metadata[0]!, 'tenantId', 'tenant', 'secret'),
+      once(value.metadata[0]!.capabilities, '0', 'streaming', 'secret'),
+    ];
+    const { catalog, ports } = setup(value);
+    await expect(catalog.list()).resolves.toEqual([
+      { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+    ]);
+    expect(vi.mocked(ports.audit).mock.calls[0]![0]).toEqual({
+      tenantId: 'tenant',
+      actorId: 'actor',
+      references: [{ modelId: 'model-a', modelVersion: 1 }],
+    });
+    for (const getter of getters) expect(getter).toHaveBeenCalledOnce();
+  });
   it('audits and returns the complete dense permitted subset', async () => {
     const value = fixture();
     value.permitted.push({ modelId: 'model-b', modelVersion: 2 });
