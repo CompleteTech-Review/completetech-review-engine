@@ -4,17 +4,12 @@ import { mkdtemp, mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
-import { clearTimeout, setTimeout } from 'node:timers';
-import { promisify } from 'node:util';
 import { safeSend } from './disposable-postgres-diagnostics.mjs';
+import { createWatchdogLifecycle } from './fixture-watchdog-lifecycle.mjs';
 
-// This process directly owns the postmaster. It survives supervisor SIGKILL
-// and disposes the exact cluster when the supervisor's IPC channel closes.
-// The supervisor may die before cleanup. Lost phase telemetry must not interrupt it.
 process.stderr.on('error', (error) => {
   if (error.code !== 'EPIPE') throw error;
 });
-const execute = promisify(execFile);
 const phasesEmitted = new Set();
 const phase = (label) => {
   if (!phasesEmitted.has(label)) {
@@ -22,51 +17,54 @@ const phase = (label) => {
     process.stderr.write(`CTR_FIXTURE_PHASE watchdog ${label}\n`);
   }
 };
-let root;
-let server;
-let stopping = false;
-let initializing = true;
-let closing = false;
-async function close() {
-  if (closing) return;
-  closing = true;
-  if (server?.pid && server.exitCode === null && server.signalCode === null) {
-    const exited = new Promise((resolve) => server.once('exit', resolve));
-    phase('sigint');
-    server.kill('SIGINT');
-    const timer = setTimeout(() => {
-      phase('sigkill');
-      server.kill('SIGKILL');
-    }, 10000);
-    await exited;
-    phase('server-exit');
-    clearTimeout(timer);
-  }
-  phase('remove-start');
-  if (root) await rm(root, { recursive: true, force: true });
-  phase('remove-end');
-  if (process.connected) process.disconnect();
-}
-function stop() {
-  phase('stop');
-  stopping = true;
-  if (!initializing) void close();
-}
+const failure = () => {
+  process.exitCode = 1;
+  process.stderr.write('CTR_FIXTURE watchdog cleanup failed\n');
+};
+const lifecycle = createWatchdogLifecycle({
+  phase,
+  failure,
+  remove: (root) => rm(root, { recursive: true, force: true }),
+  disconnect: () => {
+    if (process.connected) process.disconnect();
+  },
+});
+const stop = () => {
+  lifecycle.stop().then((result) => {
+    if (!result.complete) failure();
+  }, failure);
+};
 process.on('disconnect', stop);
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
+const check = () => {
+  if (lifecycle.stopping || !process.connected) throw new Error('supervisor disconnected');
+};
+// Only this execFile child is cancellable; its callback proves completion.
+const execute = (file, args, options = {}) =>
+  new Promise((resolve, reject) => {
+    const child = execFile(file, args, options, (error, stdout) => {
+      lifecycle.setOperation(undefined);
+      if (error) reject(error);
+      else resolve(stdout);
+    });
+    lifecycle.setOperation(child);
+  });
 try {
-  const bin =
-    process.env.CTR_TEST_PG_BINDIR || (await execute('pg_config', ['--bindir'])).stdout.trim();
+  const bin = process.env.CTR_TEST_PG_BINDIR || (await execute('pg_config', ['--bindir'])).trim();
   if (!bin.startsWith('/')) throw new Error('PostgreSQL binary directory must be absolute');
-  if (!process.connected || stopping) throw new Error('supervisor disconnected');
-  root = await mkdtemp(join(tmpdir(), 'ctrpg-'));
+  check();
+  const root = await mkdtemp(join(tmpdir(), 'ctrpg-'));
+  lifecycle.setRoot(root);
+  check();
   const data = join(root, 'data');
   const socket = join(root, 'socket');
   const passwordFile = join(root, 'password');
   const password = randomBytes(32).toString('hex');
   await mkdir(socket, { mode: 0o700 });
+  check();
   await writeFile(passwordFile, `${password}\n`, { mode: 0o600 });
+  check();
   await execute(
     join(bin, 'initdb'),
     [
@@ -84,9 +82,10 @@ try {
     ],
     { timeout: 30000 },
   );
+  check();
   await unlink(passwordFile);
-  if (!process.connected || stopping) throw new Error('supervisor disconnected');
-  server = spawn(
+  check();
+  const server = spawn(
     'setpriv',
     [
       '--pdeathsig',
@@ -108,26 +107,32 @@ try {
     { stdio: 'ignore' },
   );
   let spawnReported = false;
+  const exited = new Promise((resolve) => {
+    server.once('exit', (code, signal) => {
+      safeSend(process, { type: 'telemetry', event: 'exit', code, signal });
+      resolve(true);
+      if (!lifecycle.stopping) {
+        process.exitCode = 1;
+        stop();
+      }
+    });
+    server.on('error', () => {
+      if (!spawnReported) {
+        spawnReported = true;
+        safeSend(process, { type: 'telemetry', event: 'spawn-error' });
+      }
+      // A failed spawn with no pid cannot produce a postmaster or an exit event.
+      if (!server.pid) resolve(false);
+      process.exitCode = 1;
+      stop();
+    });
+  });
+  lifecycle.setServer(server, exited);
   server.on('spawn', () => {
     spawnReported = true;
     safeSend(process, { type: 'telemetry', event: 'spawn' });
   });
-  server.on('error', () => {
-    if (!spawnReported) {
-      spawnReported = true;
-      safeSend(process, { type: 'telemetry', event: 'spawn-error' });
-    }
-    process.exitCode = 1;
-    stop();
-  });
-  server.on('exit', (code, signal) => {
-    safeSend(process, { type: 'telemetry', event: 'exit', code, signal });
-    if (!closing) {
-      process.exitCode = 1;
-      stop();
-    }
-  });
-  if (!process.connected || stopping) throw new Error('supervisor disconnected');
+  check();
   process.send({
     type: 'startup',
     host: socket,
@@ -141,10 +146,10 @@ try {
       '-c TimeZone=UTC -c DateStyle=ISO,MDY -c IntervalStyle=postgres -c extra_float_digits=1 -c bytea_output=hex',
     serverPid: server.pid,
   });
-  initializing = false;
-  if (stopping) await close();
 } catch {
   safeSend(process, { type: 'error' });
-  await close();
   process.exitCode = 1;
+  stop();
+} finally {
+  lifecycle.finishInitialization();
 }
