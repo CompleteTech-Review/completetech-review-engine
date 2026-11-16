@@ -542,15 +542,15 @@ class RequiredChecksTests(unittest.TestCase):
         step = workflow["jobs"]["database"]["steps"][0]
         statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected")
         for database in statuses:
-            for planner in statuses:
-                with self.subTest(database=database, planner=planner):
-                    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
-                    if database:
-                        env["DATABASE_RESULT"] = database
-                    if planner:
-                        env["PLANNER_RESULT"] = planner
-                    result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False)
-                    self.assertEqual(result.returncode == 0, database == planner == "success")
+            for operators in statuses:
+                for planner in statuses:
+                    with self.subTest(database=database, operators=operators, planner=planner):
+                        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+                        for key, value in (("DATABASE_RESULT", database), ("OPERATORS_RESULT", operators), ("PLANNER_RESULT", planner)):
+                            if value:
+                                env[key] = value
+                        result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False)
+                        self.assertEqual(result.returncode == 0, database == operators == planner == "success")
 
     def test_database_aggregate_rejects_relaxed_controls(self) -> None:
         path = self.workflows / "ci.yml"
@@ -558,9 +558,19 @@ class RequiredChecksTests(unittest.TestCase):
         changes = [
             ("    if: ${{ always() }}\n", ""),
             ("    if: ${{ always() }}", "    if: ${{ success() }}"),
-            ("    needs: [database-work, planner-operator]", "    needs: [database-work]"),
-            ('test "$DATABASE_RESULT" = success && test "$PLANNER_RESULT" = success', 'test "$DATABASE_RESULT" = success || test "$PLANNER_RESULT" = success'),
+            ("    needs: [database-work, database-operators, planner-operator]", "    needs: [database-work]"),
+            ("    needs: [database-work, database-operators, planner-operator]", "    needs: [database-work, planner-operator]"),
+            ('test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success', 'test "$DATABASE_RESULT" = success || test "$PLANNER_RESULT" = success'),
             ("${{ needs.planner-operator.result }}", "success"),
+            ("${{ needs.database-operators.result }}", "success"),
+            ("  database-operators:\n", "  missing-operators:\n"),
+            ("    name: Database operator integrations\n", "    name: Database operator integrations\n    if: false\n"),
+            ("    name: Database operator integrations\n", "    name: Database operator integrations\n    continue-on-error: true\n"),
+            ("    name: Database operator integrations\n", "    name: Database operator integrations\n    strategy: {matrix: {x: [1]}}\n"),
+            ("    name: Database operator integrations\n", "    name: Database operator integrations\n    uses: ./reusable.yml\n"),
+            ("    name: Database operator integrations\n", "    name: Database operator integrations\n    needs: [database-work]\n"),
+            ("      - name: Authorization HTTP and owned database contract\n", "      - name: Authorization HTTP and owned database contract\n        if: false\n"),
+            ("      - name: Authorization HTTP and owned database contract\n", "      - name: Authorization HTTP and owned database contract\n        continue-on-error: true\n"),
             ("    name: Database migrations\n", "    name: Database migrations\n    continue-on-error: true\n"),
             ("    name: Database migration execution\n", "    name: Database migration execution\n    continue-on-error: true\n"),
             ("    name: Planner operator integration\n", "    name: Planner operator integration\n    if: false\n"),
