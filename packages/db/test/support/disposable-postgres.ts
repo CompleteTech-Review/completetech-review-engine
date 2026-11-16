@@ -17,7 +17,83 @@ export interface DisposablePostgres {
   serverPid: number;
   supervisorExited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
   cleanupPhases(): { phase: string; elapsedMs: number }[];
+  cleanupOutcome: FixtureCleanupOutcome;
   close(): Promise<void>;
+}
+
+export interface FixtureCleanupSnapshot {
+  closeSettled: boolean;
+  finalizations: ('not-started' | 'pending' | 'fulfilled' | 'rejected')[];
+  pools: ReturnType<OwnedFixturePool['cleanupStatus']>[];
+  failures: unknown[];
+  complete: boolean;
+}
+
+/** A live owner, independent of the bounded close promise. whenSettled never rejects;
+ * a permanently stranded delegate, lease, or client leaves it pending. */
+export class FixtureCleanupOutcome {
+  private closeSettled = false;
+  private readonly finalizations: FixtureCleanupSnapshot['finalizations'];
+  private readonly failures: unknown[] = [];
+  private resolveSettled!: () => void;
+  private readonly settled = new Promise<void>((resolve) => {
+    this.resolveSettled = resolve;
+  });
+  constructor(
+    private readonly pools: OwnedFixturePool[],
+    private readonly lifecycleErrors: unknown[],
+  ) {
+    this.finalizations = pools.map(() => 'not-started');
+  }
+  snapshot(): FixtureCleanupSnapshot {
+    const pools = this.pools.map((pool) => pool.cleanupStatus());
+    return {
+      closeSettled: this.closeSettled,
+      finalizations: [...this.finalizations],
+      pools,
+      failures: [
+        ...new Set([
+          ...this.failures,
+          ...this.lifecycleErrors,
+          ...this.pools.flatMap((pool) => pool.failures),
+        ]),
+      ],
+      complete:
+        this.closeSettled &&
+        this.finalizations.every((state) => state === 'fulfilled') &&
+        pools.every((pool) => pool.delegates === 0 && pool.leases === 0 && pool.clients === 0),
+    };
+  }
+  whenSettled(): Promise<void> {
+    return this.settled;
+  }
+  record(error: unknown): void {
+    this.failures.push(error);
+  }
+  startFinalizations(): Promise<void>[] {
+    return this.pools.map((pool, index) => {
+      this.finalizations[index] = 'pending';
+      return pool.finalize().then(
+        () => {
+          this.finalizations[index] = 'fulfilled';
+        },
+        (error: unknown) => {
+          this.record(error);
+          this.finalizations[index] = 'rejected';
+        },
+      );
+    });
+  }
+  markCloseSettled(finalizations: Promise<void>[]): void {
+    this.closeSettled = true;
+    // Rejected finalization is settled but remains visibly incomplete. Wait for
+    // actual delegate, lease and client evidence rather than a timeout.
+    void Promise.all([
+      ...finalizations,
+      ...this.pools.map((pool) => pool.drained()),
+      ...this.pools.map((pool) => pool.clientsEnded()),
+    ]).then(() => this.resolveSettled());
+  }
 }
 
 // Observe each owned handle before startup can emit any lifecycle events.  An
@@ -205,6 +281,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   const worker = new OwnedFixturePool(startup.worker);
   const operations = new OwnedFixturePool(startup.worker);
   const pools = [admin, worker, operations];
+  const cleanupOutcome = new FixtureCleanupOutcome(pools, lifecycle.errors);
   let closePromise: Promise<void> | undefined;
   const close = (): Promise<void> => {
     if (closePromise) return closePromise;
@@ -230,17 +307,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
       }
       // Schedule every finalization, even after timeout. Each pool waits for its
       // own native delegates, so pending callbacks remain able to release.
-      const finalized = new Set<OwnedFixturePool>();
-      const finalizations = pools.map((pool) =>
-        pool
-          .finalize()
-          .catch((error: unknown) => {
-            failures.push(error);
-          })
-          .finally(() => {
-            finalized.add(pool);
-          }),
-      );
+      const finalizations = cleanupOutcome.startFinalizations();
       try {
         await Promise.race([Promise.all(finalizations), deadline]);
         await Promise.race([Promise.all(pools.map((pool) => pool.clientsEnded())), deadline]);
@@ -250,9 +317,12 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
         if (timer) clearTimeout(timer);
       }
 
-      if (finalized.size !== pools.length)
+      const finalized = cleanupOutcome
+        .snapshot()
+        .finalizations.filter((state) => state !== 'pending').length;
+      if (finalized !== pools.length)
         failures.push(
-          new Error(`fixture pool finalization incomplete (${finalized.size}/${pools.length})`),
+          new Error(`fixture pool finalization incomplete (${finalized}/${pools.length})`),
         );
 
       if (child.exitCode !== null || child.signalCode !== null || !child.connected) {
@@ -271,7 +341,9 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
       if (observedMarkers.size !== markers.length) {
         failures.push(new Error('disposable PostgreSQL shutdown evidence incomplete'));
       }
-      failures.push(...lifecycle.errors, ...pools.flatMap((pool) => pool.failures));
+      failures.push(...cleanupOutcome.snapshot().failures);
+      for (const failure of failures) cleanupOutcome.record(failure);
+      cleanupOutcome.markCloseSettled(finalizations);
       const unique = [...new Set(failures)];
       if (unique.length === 1) throw unique[0];
       if (unique.length) throw new AggregateError(unique, String(unique[0]));
@@ -289,6 +361,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     serverPid: startup.serverPid,
     supervisorExited,
     cleanupPhases: phases.snapshot,
+    cleanupOutcome,
     close,
   };
 }

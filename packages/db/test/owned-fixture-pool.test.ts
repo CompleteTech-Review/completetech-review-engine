@@ -1,5 +1,123 @@
 import { describe, expect, it, vi } from 'vitest';
 import { startDisposablePostgres } from './support/disposable-postgres.js';
+import { FixtureCleanupOutcome } from './support/disposable-postgres.js';
+import { OwnedFixturePool } from './support/owned-fixture-pool.js';
+import { Pool, type PoolClient } from 'pg';
+
+describe('deferred cleanup ownership with a controlled native driver', () => {
+  it('retains a native acquisition failure after bounded close settles', async () => {
+    let native!: (error: Error, client?: PoolClient, done?: () => void) => void;
+    const connect = vi.spyOn(Pool.prototype, 'connect').mockImplementation(((
+      callback: typeof native,
+    ) => {
+      native = callback;
+    }) as typeof Pool.prototype.connect);
+    const pool = new OwnedFixturePool({});
+    const end = vi.spyOn(pool, 'end').mockResolvedValue(undefined);
+    try {
+      const outcome = new FixtureCleanupOutcome([pool], []);
+      const acquisition = pool.connect().catch((error: unknown) => error);
+      pool.seal();
+      pool.cancelPending();
+      expect(await acquisition).toBeInstanceOf(Error);
+      const finalizations = outcome.startFinalizations();
+      const timeout = new Error('fixture connections were not released');
+      outcome.record(timeout);
+      const close = Promise.reject(timeout);
+      outcome.markCloseSettled(finalizations);
+      await expect(close).rejects.toBe(timeout);
+      expect(outcome.snapshot()).toMatchObject({
+        closeSettled: true,
+        complete: false,
+        finalizations: ['pending'],
+        pools: [{ delegates: 1 }],
+      });
+      expect(end).not.toHaveBeenCalled();
+      const failure = new Error('late native connect');
+      native(failure);
+      await outcome.whenSettled();
+      expect(outcome.snapshot().failures).toContain(failure);
+      expect(outcome.snapshot()).toMatchObject({
+        complete: true,
+        finalizations: ['fulfilled'],
+        pools: [{ delegates: 0, leases: 0, clients: 0 }],
+      });
+      expect(end).toHaveBeenCalledOnce();
+    } finally {
+      connect.mockRestore();
+      end.mockRestore();
+    }
+  });
+
+  it('keeps a late throwing release owned and finalization visibly pending', async () => {
+    let native!: (error: undefined, client: PoolClient, done: () => void) => void;
+    const connect = vi.spyOn(Pool.prototype, 'connect').mockImplementation(((
+      callback: typeof native,
+    ) => {
+      native = callback;
+    }) as typeof Pool.prototype.connect);
+    const pool = new OwnedFixturePool({});
+    const end = vi.spyOn(pool, 'end').mockResolvedValue(undefined);
+    try {
+      const outcome = new FixtureCleanupOutcome([pool], []);
+      const acquisition = pool.connect().catch((error: unknown) => error);
+      pool.seal();
+      pool.cancelPending();
+      await acquisition;
+      const finalizations = outcome.startFinalizations();
+      const timeout = new Error('fixture connections were not released');
+      outcome.record(timeout);
+      const close = Promise.reject(timeout);
+      outcome.markCloseSettled(finalizations);
+      await expect(close).rejects.toBe(timeout);
+      const failure = new Error('late native release');
+      native(undefined, {} as PoolClient, () => {
+        throw failure;
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(outcome.snapshot().failures).toContain(failure);
+      expect(outcome.snapshot()).toMatchObject({
+        complete: false,
+        finalizations: ['pending'],
+        pools: [{ delegates: 1 }],
+      });
+      expect(end).not.toHaveBeenCalled();
+      let settled = false;
+      void outcome.whenSettled().then(() => {
+        settled = true;
+      });
+      await Promise.resolve();
+      expect(settled).toBe(false);
+    } finally {
+      connect.mockRestore();
+      end.mockRestore();
+    }
+  });
+
+  it('retains a delayed finalization failure without claiming completion', async () => {
+    const pool = new OwnedFixturePool({});
+    let rejectEnd!: (error: unknown) => void;
+    const end = vi.spyOn(pool, 'end').mockImplementation(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectEnd = reject;
+        }),
+    );
+    try {
+      const outcome = new FixtureCleanupOutcome([pool], []);
+      const finalizations = outcome.startFinalizations();
+      outcome.markCloseSettled(finalizations);
+      await Promise.resolve();
+      const failure = new Error('late end');
+      rejectEnd(failure);
+      await outcome.whenSettled();
+      expect(outcome.snapshot()).toMatchObject({ complete: false, finalizations: ['rejected'] });
+      expect(outcome.snapshot().failures).toContain(failure);
+    } finally {
+      end.mockRestore();
+    }
+  });
+});
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
 
@@ -112,6 +230,14 @@ describe.skipIf(!enabled)('fixture pool shutdown admission', () => {
       const closing = cluster.close();
       expect(await queued).toBeInstanceOf(Error);
       await expect(closing).rejects.toThrow('fixture connections were not released');
+      expect(cluster.close()).toBe(closing);
+      expect(cluster.cleanupOutcome.snapshot()).toMatchObject({
+        closeSettled: true,
+        complete: false,
+      });
+      const lateFailure = new Error('late pool failure after close');
+      cluster.worker.emit('error', lateFailure);
+      expect(cluster.cleanupOutcome.snapshot().failures).toContain(lateFailure);
       expect(adminEnd).toHaveBeenCalledOnce();
       expect(operationsEnd).toHaveBeenCalledOnce();
       expect(workerEnd).not.toHaveBeenCalled();
@@ -120,5 +246,6 @@ describe.skipIf(!enabled)('fixture pool shutdown admission', () => {
     }
     // Late native callbacks must drain before the worker's native end is called.
     await vi.waitFor(() => expect(workerEnd).toHaveBeenCalledOnce());
+    await cluster.cleanupOutcome.whenSettled();
   });
 });

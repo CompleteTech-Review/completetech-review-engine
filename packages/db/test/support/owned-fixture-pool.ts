@@ -17,6 +17,11 @@ export class OwnedFixturePool extends Pool {
   private readonly waiters = new Set<() => void>();
   readonly failures: unknown[] = [];
 
+  /** Live accounting; a failed release deliberately remains outstanding. */
+  cleanupStatus() {
+    return { delegates: this.delegates, leases: this.leases, clients: this.clients.size };
+  }
+
   constructor(config: PoolConfig) {
     const clients = new Set<Client>();
     let changed = () => {};
