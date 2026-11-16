@@ -1,6 +1,9 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Pool } from 'pg';
+import { existsSync } from 'node:fs';
+import { dirname } from 'node:path';
+import type { Pool } from 'pg';
+import { OwnedFixturePool } from './owned-fixture-pool.js';
 import { fixturePhases } from './fixture-phases.js';
 import { supervisorMessage } from './disposable-postgres-diagnostics.mjs';
 
@@ -29,9 +32,24 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   const supervisorExited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
     (resolve) => child.once('exit', (code, signal) => resolve({ code, signal })),
   );
+  const childErrors: unknown[] = [];
+  child.on('error', (error) => childErrors.push(error));
+  const childClosed = new Promise<void>((resolve) => child.once('close', () => resolve()));
+  // Preserve only a bounded overlap for phase markers split across chunks.
+  let telemetryTail = '';
+  const markers = [
+    'CTR_FIXTURE_PHASE watchdog server-exit',
+    'CTR_FIXTURE_PHASE watchdog remove-end',
+    'CTR_FIXTURE_PHASE supervisor watchdog-exit',
+  ];
+  const observedMarkers = new Set<string>();
   const phases = fixturePhases();
+  child.stderr?.on('error', (error) => childErrors.push(error));
   child.stderr?.on('data', (chunk: Buffer) => {
     const text = chunk.toString();
+    const window = telemetryTail + text;
+    for (const marker of markers) if (window.includes(marker)) observedMarkers.add(marker);
+    telemetryTail = window.slice(-Math.max(...markers.map((marker) => marker.length - 1)));
     phases.add(text);
   });
   const startup = await new Promise<ReturnType<typeof supervisorMessage>>((resolve, reject) => {
@@ -56,21 +74,75 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     const diagnostics = startup.kind === 'error' ? startup.diagnostics : {};
     throw new Error(`Error: ${error} [startup diagnostics: ${JSON.stringify(diagnostics)}]`);
   }
-  const admin = new Pool({ ...startup.admin, connectionTimeoutMillis: 1000 });
-  const worker = new Pool(startup.worker);
-  const operations = new Pool(startup.worker);
-  let closing = false;
-  let connectionFailed = false;
-  for (const pool of [admin, worker, operations]) {
-    pool.on('error', () => {
-      if (!closing) connectionFailed = true;
+  const admin = new OwnedFixturePool({ ...startup.admin, connectionTimeoutMillis: 1000 });
+  const worker = new OwnedFixturePool(startup.worker);
+  const operations = new OwnedFixturePool(startup.worker);
+  const pools = [admin, worker, operations];
+  let closePromise: Promise<void> | undefined;
+  const close = (): Promise<void> => {
+    if (closePromise) return closePromise;
+    // Assign the promise before invoking any caller callbacks during cancellation.
+    let resolveClose!: () => void;
+    let rejectClose!: (error: unknown) => void;
+    closePromise = new Promise<void>((resolve, reject) => {
+      resolveClose = resolve;
+      rejectClose = reject;
     });
-    pool.on('connect', (client) => {
-      client.on('error', () => {
-        if (!closing) connectionFailed = true;
+    for (const pool of pools) pool.seal();
+    const run = async () => {
+      const failures: unknown[] = [];
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('fixture connections were not released')), 1000);
       });
-    });
-  }
+      try {
+        for (const pool of pools) pool.cancelPending();
+        await Promise.race([Promise.all(pools.map((pool) => pool.drained())), deadline]);
+        const outcomes = await Promise.race([
+          Promise.allSettled(pools.map((pool) => Promise.resolve().then(() => pool.end()))),
+          deadline,
+        ]);
+        for (const outcome of outcomes)
+          if (outcome.status === 'rejected') failures.push(outcome.reason);
+        await Promise.race([Promise.all(pools.map((pool) => pool.clientsEnded())), deadline]);
+      } catch (error) {
+        failures.push(error);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+
+      if (child.exitCode !== null || child.signalCode !== null || !child.connected) {
+        failures.push(new Error('disposable PostgreSQL supervisor exited early'));
+      } else {
+        try {
+          child.disconnect();
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      const exit = await supervisorExited;
+      if (
+        exit.code !== 0 &&
+        !failures.some(
+          (error) => error instanceof Error && error.message.includes('supervisor exited early'),
+        )
+      ) {
+        failures.push(new Error(`disposable PostgreSQL supervisor exited (${exit.code})`));
+      }
+      await childClosed;
+      if (existsSync(dirname(String(startup.worker.host))))
+        failures.push(new Error('disposable PostgreSQL root cleanup incomplete'));
+      if (observedMarkers.size !== markers.length) {
+        failures.push(new Error('disposable PostgreSQL shutdown evidence incomplete'));
+      }
+      failures.push(...childErrors, ...pools.flatMap((pool) => pool.failures));
+      const unique = [...new Set(failures)];
+      if (unique.length === 1) throw unique[0];
+      if (unique.length) throw new AggregateError(unique, String(unique[0]));
+    };
+    void run().then(resolveClose, rejectClose);
+    return closePromise;
+  };
   return {
     admin,
     worker,
@@ -81,34 +153,6 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     serverPid: startup.serverPid,
     supervisorExited,
     cleanupPhases: phases.snapshot,
-    close: async () => {
-      closing = true;
-      const drained = Promise.allSettled([admin.end(), worker.end(), operations.end()]);
-      if (child.exitCode !== null || child.signalCode !== null || !child.connected)
-        throw new Error('disposable PostgreSQL supervisor exited early');
-      const exited = new Promise<void>((resolve, reject) => {
-        child.once('exit', (code) => {
-          if (code === 0) resolve();
-          else reject(new Error(`disposable PostgreSQL supervisor exited (${code})`));
-        });
-      });
-      child.disconnect();
-      await exited;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const pools = await Promise.race([
-        drained,
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error('fixture connections were not released')),
-            1000,
-          );
-        }),
-      ]).finally(() => {
-        if (timer) clearTimeout(timer);
-      });
-      const failedPool = pools.find((result) => result.status === 'rejected');
-      if (failedPool?.status === 'rejected') throw failedPool.reason;
-      if (connectionFailed) throw new Error('disposable PostgreSQL connection failed');
-    },
+    close,
   };
 }

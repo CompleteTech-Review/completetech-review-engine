@@ -148,6 +148,26 @@ describe.skipIf(!fixtureTestsEnabled)('disposable migration isolation', () => {
     }
   });
 
+  it.each(['admin', 'worker', 'operations'] as const)(
+    'allows a checked-out %s client to finish before shutdown',
+    async (name) => {
+      const cluster = await startDisposablePostgres();
+      const client = await cluster[name].connect();
+      let ended = false;
+      client.once('end', () => {
+        ended = true;
+      });
+      const first = cluster.close();
+      expect(cluster.close()).toBe(first);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect((await client.query('SELECT 1 AS n')).rows[0]?.n).toBe(1);
+      client.release();
+      await first;
+      expect(ended).toBe(true);
+      expect(cluster.close()).toBe(first);
+    },
+  );
+
   it('stops its cluster even when a fixture client fails to release a connection', async () => {
     const cluster = await startDisposablePostgres();
     const root = dirname(String(cluster.worker.options.host));

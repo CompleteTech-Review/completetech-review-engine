@@ -1,0 +1,100 @@
+import { describe, expect, it, vi } from 'vitest';
+import { startDisposablePostgres } from './support/disposable-postgres.js';
+
+const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
+
+describe.skipIf(!enabled)('fixture pool shutdown admission', () => {
+  it.each(['admin', 'worker', 'operations'] as const)(
+    'settles queued connect and query callers without dispatch on %s',
+    async (name) => {
+      const cluster = await startDisposablePostgres();
+      const pool = cluster[name];
+      const held = await Promise.all(
+        Array.from({ length: pool.options.max ?? 10 }, () => pool.connect()),
+      );
+      let callbackCount = 0;
+      let queryCallbackCount = 0;
+      const callback = new Promise<Error | undefined>((resolve) =>
+        pool.connect((error) => {
+          callbackCount++;
+          resolve(error);
+        }),
+      );
+      const queued = pool.connect().catch((error: unknown) => error);
+      const query = pool.query('SELECT 1').catch((error: unknown) => error);
+      const queryCallback = new Promise<Error>((resolve) =>
+        pool.query('SELECT 1', (error) => {
+          queryCallbackCount++;
+          resolve(error!);
+        }),
+      );
+      const closing = cluster.close();
+      expect(await callback).toBeInstanceOf(Error);
+      expect(await queued).toBeInstanceOf(Error);
+      expect(await query).toBeInstanceOf(Error);
+      expect(await queryCallback).toBeInstanceOf(Error);
+      await expect(pool.connect()).rejects.toThrow('fixture is closing');
+      for (const client of held) client.release();
+      await closing;
+      expect(callbackCount).toBe(1);
+      expect(queryCallbackCount).toBe(1);
+    },
+  );
+
+  it('seals every pool before a cancelled callback can reenter close', async () => {
+    const cluster = await startDisposablePostgres();
+    const held = await Promise.all(
+      Array.from({ length: cluster.admin.options.max ?? 10 }, () => cluster.admin.connect()),
+    );
+    let repeated: Promise<void> | undefined;
+    let reentered: Promise<unknown> | undefined;
+    cluster.admin.connect(() => {
+      repeated = cluster.close();
+      reentered = cluster.worker.connect().catch((error: unknown) => error);
+    });
+    const closing = cluster.close();
+    expect(repeated).toBe(closing);
+    expect(await reentered).toBeInstanceOf(Error);
+    for (const client of held) client.release();
+    await closing;
+  });
+
+  it('retains simultaneous pool errors and native end failures on repeated close', async () => {
+    const cluster = await startDisposablePostgres();
+    const first = new Error('first pool error');
+    const second = new Error('second pool error');
+    const endFailure = new Error('native end failure');
+    cluster.admin.emit('error', first);
+    cluster.worker.emit('error', second);
+    const end = vi.spyOn(cluster.operations, 'end').mockImplementation(() => {
+      throw endFailure;
+    });
+    const closing = cluster.close();
+    expect(cluster.close()).toBe(closing);
+    const failure = await closing.catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect((failure as AggregateError).errors).toEqual(
+      expect.arrayContaining([first, second, endFailure]),
+    );
+    expect(cluster.close()).toBe(closing);
+    await expect(cluster.close()).rejects.toBe(failure);
+    end.mockRestore();
+  });
+
+  it('records a throwing cancellation callback once and continues shutdown', async () => {
+    const cluster = await startDisposablePostgres();
+    const held = await Promise.all(
+      Array.from({ length: cluster.worker.options.max ?? 10 }, () => cluster.worker.connect()),
+    );
+    const failure = new Error('consumer callback');
+    let calls = 0;
+    cluster.worker.connect(() => {
+      calls++;
+      throw failure;
+    });
+    const closing = cluster.close();
+    for (const client of held) client.release();
+    await expect(closing).rejects.toBe(failure);
+    expect(calls).toBe(1);
+  });
+});
