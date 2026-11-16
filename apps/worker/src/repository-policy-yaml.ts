@@ -1,5 +1,5 @@
 import { RepositoryPolicySchema, type RepositoryPolicy } from '@ctr/core';
-import { isAlias, isMap, isScalar, isSeq, parseAllDocuments, type Node } from 'yaml';
+import { isAlias, isMap, isScalar, isSeq, Composer, Parser, type Node } from 'yaml';
 
 const MAX_BYTES = 512 * 1024;
 const MAX_DEPTH = 64;
@@ -31,7 +31,10 @@ export function parseRepositoryPolicyYaml(input: unknown): RepositoryPolicy {
       Buffer.byteLength(input, 'utf8') > MAX_BYTES
     )
       return invalid();
-    const documents = parseAllDocuments(input, {
+    // The pinned dependency logs input tokens under either debug flag. Fail before parsing;
+    // never mutate process-wide environment or console functions to suppress its output.
+    if (process.env['LOG_TOKENS'] || process.env['LOG_STREAM']) return invalid();
+    const composer = new Composer({
       version: '1.2',
       schema: 'core',
       merge: false,
@@ -40,7 +43,18 @@ export function parseRepositoryPolicyYaml(input: unknown): RepositoryPolicy {
       strict: true,
       prettyErrors: false,
     });
-    if (documents.length !== 1) return invalid();
+    const documents = [];
+    let seenDocument = false;
+    for (const token of new Parser().parse(input)) {
+      // Composer.end() can attach trailing directives to the previous document without
+      // reporting an incomplete prelude. Inspect CST token kinds, never scalar text.
+      if (token.type === 'directive' && seenDocument) return invalid();
+      if (token.type === 'document') seenDocument = true;
+      documents.push(...composer.next(token));
+    }
+    documents.push(...composer.end());
+    const stream = composer.streamInfo();
+    if (stream.errors.length || stream.warnings.length || documents.length !== 1) return invalid();
     const doc = documents[0];
     if (
       !doc ||

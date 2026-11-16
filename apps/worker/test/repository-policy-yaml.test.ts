@@ -4,7 +4,10 @@ import { parseRepositoryPolicyYaml } from '../src/repository-policy-yaml.js';
 
 const message = 'Invalid repository policy YAML';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe('repository policy YAML', () => {
   it('accepts YAML 1.2, Unicode, multiline text and the existing optional fields', () => {
@@ -77,6 +80,49 @@ customInstructions: |
       expect((error as Error).message).toBe(message);
       expect((error as Error).cause).toBeUndefined();
     }
+  });
+
+  it.each(['LOG_TOKENS', 'LOG_STREAM'])('fails closed without logging or mutating %s', (flag) => {
+    vi.stubEnv('LOG_TOKENS', '');
+    vi.stubEnv('LOG_STREAM', '');
+    vi.stubEnv(flag, '0'); // Even a nonempty false-looking string enables dependency logging.
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const dir = vi.spyOn(console, 'dir').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const input of ['schemaVersion: 1', 'schemaVersion: [']) {
+      expect(() => parseRepositoryPolicyYaml(input)).toThrow(message);
+      expect(process.env[flag]).toBe('0');
+    }
+    expect(log).not.toHaveBeenCalled();
+    expect(dir).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '...\n'])('rejects trailing directives after a document ending in %j', (end) => {
+    for (const directive of [
+      '%YAML 1.1',
+      '%YAML 1.2',
+      '%TAG !e! tag:example.com,2026:',
+      '%YAML invalid',
+      '%UNKNOWN x',
+    ]) {
+      expect(() => parseRepositoryPolicyYaml(`schemaVersion: 1\n${end}${directive}\n`)).toThrow(
+        message,
+      );
+    }
+  });
+
+  it('allows directive-like text in scalar content and trailing comments', () => {
+    expect(
+      parseRepositoryPolicyYaml(
+        'schemaVersion: 1\ncustomInstructions: "%YAML 1.1"\n...\n# %YAML 1.1\n',
+      ),
+    ).toEqual({ schemaVersion: 1, customInstructions: '%YAML 1.1' });
+    expect(
+      parseRepositoryPolicyYaml('schemaVersion: 1\ncustomInstructions: |\n  %YAML 1.1\n'),
+    ).toEqual({ schemaVersion: 1, customInstructions: '%YAML 1.1\n' });
   });
 
   it('measures UTF-8 bytes, including multibyte characters, at the exact limit', () => {
