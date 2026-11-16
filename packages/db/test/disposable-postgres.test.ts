@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { withMigrationFixture } from './support/migration-fixture.js';
 import {
   awaitSupervisorShutdown,
+  FixtureCleanupOutcome,
   observeSupervisorLifecycle,
   startDisposablePostgres,
 } from './support/disposable-postgres.js';
@@ -23,6 +24,81 @@ describe('supervisor lifecycle observation', () => {
     child.stderr = new EventEmitter();
     return child;
   }
+
+  it.each([
+    'exit',
+    'stderrEnd',
+    'stderrClose',
+    'ipc',
+    'serverExit',
+    'removeEnd',
+    'watchdogExit',
+    'rootAbsent',
+  ] as const)(
+    'keeps fixture completion pending for missing %s and accepts late actual evidence',
+    async (missing) => {
+      vi.useFakeTimers();
+      const root = mkdtempSync(join(tmpdir(), 'ctr-evidence-'));
+      try {
+        const child = fakeChild();
+        Object.assign(child, { exitCode: null, signalCode: null, kill: vi.fn(() => true) });
+        const lifecycle = observeSupervisorLifecycle(child as unknown as ChildProcess);
+        const outcome = new FixtureCleanupOutcome([], lifecycle.errors, lifecycle.evidence);
+        const deliver = {
+          exit: () => child.emit('exit', 0, null),
+          stderrEnd: () => child.stderr.emit('end'),
+          stderrClose: () => child.stderr.emit('close'),
+          ipc: () => child.emit('disconnect'),
+          serverExit: () => lifecycle.evidence.data('CTR_FIXTURE_PHASE watchdog server-exit\n'),
+          removeEnd: () => lifecycle.evidence.data('CTR_FIXTURE_PHASE watchdog remove-end\n'),
+          watchdogExit: () =>
+            lifecycle.evidence.data('CTR_FIXTURE_PHASE supervisor watchdog-exit\n'),
+          rootAbsent: () => rmSync(root, { recursive: true }),
+        };
+        lifecycle.evidence.watchRoot(root);
+        const boundedFailures: unknown[] = [];
+        const shutdown = awaitSupervisorShutdown(
+          child as unknown as ChildProcess,
+          lifecycle,
+          boundedFailures,
+        );
+        for (const key of Object.keys(deliver) as (keyof typeof deliver)[])
+          if (key !== missing) deliver[key]();
+        await vi.advanceTimersByTimeAsync(14000);
+        await shutdown;
+        const closeError = new Error('bounded close failed');
+        outcome.record(closeError);
+        outcome.markCloseSettled([]);
+        const lateError = new Error('late process error');
+        child.emit('error', lateError);
+        let settled = false;
+        void outcome.whenSettled().then(() => {
+          settled = true;
+        });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(settled).toBe(false);
+        expect(outcome.snapshot().complete).toBe(false);
+        expect(outcome.snapshot().process[missing]).toBe(false);
+        expect(outcome.snapshot().failures).toContain(lateError);
+        deliver[missing]();
+        await vi.advanceTimersByTimeAsync(200);
+        await outcome.whenSettled();
+        expect(outcome.snapshot().complete).toBe(true);
+        expect(outcome.snapshot().failures).toContain(closeError);
+        if (missing === 'stderrEnd')
+          expect(outcome.snapshot().failures).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                message: expect.stringContaining('stderr closed before end'),
+              }),
+            ]),
+          );
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('allows normal shutdown after two seconds without signaling or timeout', async () => {
     vi.useFakeTimers();

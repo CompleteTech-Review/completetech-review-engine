@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { startDisposablePostgres } from './support/disposable-postgres.js';
-import { FixtureCleanupOutcome } from './support/disposable-postgres.js';
+import { FixtureCleanupOutcome, ProcessEvidence } from './support/disposable-postgres.js';
 import { OwnedFixturePool } from './support/owned-fixture-pool.js';
 import { Pool, type PoolClient } from 'pg';
+
+function completedProcess(): ProcessEvidence {
+  const evidence = new ProcessEvidence([]);
+  for (const key of Object.keys(evidence.observed) as (keyof typeof evidence.observed)[])
+    evidence.event(key);
+  return evidence;
+}
 
 describe('deferred cleanup ownership with a controlled native driver', () => {
   it('retains a native acquisition failure after bounded close settles', async () => {
@@ -15,7 +22,7 @@ describe('deferred cleanup ownership with a controlled native driver', () => {
     const pool = new OwnedFixturePool({});
     const end = vi.spyOn(pool, 'end').mockResolvedValue(undefined);
     try {
-      const outcome = new FixtureCleanupOutcome([pool], []);
+      const outcome = new FixtureCleanupOutcome([pool], [], completedProcess());
       const acquisition = pool.connect().catch((error: unknown) => error);
       pool.seal();
       pool.cancelPending();
@@ -59,7 +66,7 @@ describe('deferred cleanup ownership with a controlled native driver', () => {
     const pool = new OwnedFixturePool({});
     const end = vi.spyOn(pool, 'end').mockResolvedValue(undefined);
     try {
-      const outcome = new FixtureCleanupOutcome([pool], []);
+      const outcome = new FixtureCleanupOutcome([pool], [], completedProcess());
       const acquisition = pool.connect().catch((error: unknown) => error);
       pool.seal();
       pool.cancelPending();
@@ -104,13 +111,19 @@ describe('deferred cleanup ownership with a controlled native driver', () => {
         }),
     );
     try {
-      const outcome = new FixtureCleanupOutcome([pool], []);
+      const outcome = new FixtureCleanupOutcome([pool], [], completedProcess());
       const finalizations = outcome.startFinalizations();
       outcome.markCloseSettled(finalizations);
       await Promise.resolve();
       const failure = new Error('late end');
       rejectEnd(failure);
-      await outcome.whenSettled();
+      await vi.waitFor(() => expect(outcome.snapshot().finalizations).toEqual(['rejected']));
+      let settled = false;
+      void outcome.whenSettled().then(() => {
+        settled = true;
+      });
+      await Promise.resolve();
+      expect(settled).toBe(false);
       expect(outcome.snapshot()).toMatchObject({ complete: false, finalizations: ['rejected'] });
       expect(outcome.snapshot().failures).toContain(failure);
     } finally {

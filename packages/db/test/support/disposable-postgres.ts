@@ -1,6 +1,6 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Pool } from 'pg';
 import { OwnedFixturePool } from './owned-fixture-pool.js';
@@ -26,7 +26,95 @@ export interface FixtureCleanupSnapshot {
   finalizations: ('not-started' | 'pending' | 'fulfilled' | 'rejected')[];
   pools: ReturnType<OwnedFixturePool['cleanupStatus']>[];
   failures: unknown[];
+  process: ProcessEvidenceSnapshot;
   complete: boolean;
+}
+
+export interface ProcessEvidenceSnapshot {
+  exit: boolean;
+  stderrEnd: boolean;
+  stderrClose: boolean;
+  ipc: boolean;
+  serverExit: boolean;
+  removeEnd: boolean;
+  watchdogExit: boolean;
+  rootAbsent: boolean;
+}
+
+/** Persistent actual evidence, separate from the bounded shutdown waits. */
+export class ProcessEvidence {
+  readonly observed: ProcessEvidenceSnapshot = {
+    exit: false,
+    stderrEnd: false,
+    stderrClose: false,
+    ipc: false,
+    serverExit: false,
+    removeEnd: false,
+    watchdogExit: false,
+    rootAbsent: false,
+  };
+  private resolve!: () => void;
+  readonly settled = new Promise<void>((resolve) => {
+    this.resolve = resolve;
+  });
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private root: string | undefined;
+  private tail = '';
+  private done = false;
+  constructor(private readonly errors: unknown[]) {}
+  event(key: keyof ProcessEvidenceSnapshot): void {
+    this.observed[key] = true;
+    if (key === 'removeEnd' && this.root) this.pollRoot();
+    this.check();
+  }
+  data(text: string): void {
+    const markers = {
+      serverExit: 'CTR_FIXTURE_PHASE watchdog server-exit',
+      removeEnd: 'CTR_FIXTURE_PHASE watchdog remove-end',
+      watchdogExit: 'CTR_FIXTURE_PHASE supervisor watchdog-exit',
+    } as const;
+    const window = this.tail + text;
+    for (const [key, marker] of Object.entries(markers))
+      if (window.includes(marker)) this.event(key as keyof typeof markers);
+    this.tail = window.slice(
+      -Math.max(...Object.values(markers).map((marker) => marker.length - 1)),
+    );
+  }
+  watchRoot(root: string): void {
+    this.root = root;
+    this.pollRoot();
+  }
+  private pollRoot(): void {
+    if (
+      !this.root ||
+      !this.observed.removeEnd ||
+      this.done ||
+      this.observed.rootAbsent ||
+      this.timer
+    )
+      return;
+    try {
+      lstatSync(this.root);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.event('rootAbsent');
+        return;
+      }
+      this.errors.push(error);
+    }
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.pollRoot();
+    }, 100);
+    this.timer.unref();
+  }
+  private check(): void {
+    if (!this.done && Object.values(this.observed).every(Boolean)) {
+      this.done = true;
+      if (this.timer) clearTimeout(this.timer);
+      this.resolve();
+    }
+  }
 }
 
 /** A live owner, independent of the bounded close promise. whenSettled never rejects;
@@ -42,6 +130,7 @@ export class FixtureCleanupOutcome {
   constructor(
     private readonly pools: OwnedFixturePool[],
     private readonly lifecycleErrors: unknown[],
+    private readonly processEvidence: ProcessEvidence,
   ) {
     this.finalizations = pools.map(() => 'not-started');
   }
@@ -51,6 +140,7 @@ export class FixtureCleanupOutcome {
       closeSettled: this.closeSettled,
       finalizations: [...this.finalizations],
       pools,
+      process: { ...this.processEvidence.observed },
       failures: [
         ...new Set([
           ...this.failures,
@@ -60,6 +150,7 @@ export class FixtureCleanupOutcome {
       ],
       complete:
         this.closeSettled &&
+        Object.values(this.processEvidence.observed).every(Boolean) &&
         this.finalizations.every((state) => state === 'fulfilled') &&
         pools.every((pool) => pool.delegates === 0 && pool.leases === 0 && pool.clients === 0),
     };
@@ -90,9 +181,12 @@ export class FixtureCleanupOutcome {
     // actual delegate, lease and client evidence rather than a timeout.
     void Promise.all([
       ...finalizations,
+      this.processEvidence.settled,
       ...this.pools.map((pool) => pool.drained()),
       ...this.pools.map((pool) => pool.clientsEnded()),
-    ]).then(() => this.resolveSettled());
+    ]).then(() => {
+      if (this.finalizations.every((state) => state === 'fulfilled')) this.resolveSettled();
+    });
   }
 }
 
@@ -100,6 +194,7 @@ export class FixtureCleanupOutcome {
 // error is evidence of failure, never a substitute for a successful event.
 export function observeSupervisorLifecycle(child: ChildProcess) {
   const errors: unknown[] = [];
+  const evidence = new ProcessEvidence(errors);
   const observed = { exit: false, stderrEnd: false, stderrClose: false, ipc: false };
   let finishIpc!: () => void;
   let finishStderr!: () => void;
@@ -108,6 +203,7 @@ export function observeSupervisorLifecycle(child: ChildProcess) {
     finishIpc = resolve;
     child.once('disconnect', () => {
       observed.ipc = true;
+      evidence.event('ipc');
       resolve();
     });
   });
@@ -123,9 +219,11 @@ export function observeSupervisorLifecycle(child: ChildProcess) {
     stderr.once('end', () => {
       ended = true;
       observed.stderrEnd = true;
+      evidence.event('stderrEnd');
     });
     stderr.once('close', () => {
       observed.stderrClose = true;
+      evidence.event('stderrClose');
       if (!ended)
         errors.push(new Error('disposable PostgreSQL supervisor stderr closed before end'));
       resolve();
@@ -140,6 +238,7 @@ export function observeSupervisorLifecycle(child: ChildProcess) {
       finishSpawnFailure = () => resolve({ code: null, signal: null });
       child.once('exit', (code, signal) => {
         observed.exit = true;
+        evidence.event('exit');
         resolve({ code, signal });
       });
     },
@@ -160,6 +259,7 @@ export function observeSupervisorLifecycle(child: ChildProcess) {
     stderrClosed,
     errors,
     observed,
+    evidence,
     ipcFailed: finishIpc,
   };
 }
@@ -250,6 +350,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   const phases = fixturePhases();
   child.stderr?.on('data', (chunk: Buffer) => {
     const text = chunk.toString();
+    lifecycle.evidence.data(text);
     const window = telemetryTail + text;
     for (const marker of markers) if (window.includes(marker)) observedMarkers.add(marker);
     telemetryTail = window.slice(-Math.max(...markers.map((marker) => marker.length - 1)));
@@ -281,7 +382,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   const worker = new OwnedFixturePool(startup.worker);
   const operations = new OwnedFixturePool(startup.worker);
   const pools = [admin, worker, operations];
-  const cleanupOutcome = new FixtureCleanupOutcome(pools, lifecycle.errors);
+  const cleanupOutcome = new FixtureCleanupOutcome(pools, lifecycle.errors, lifecycle.evidence);
   let closePromise: Promise<void> | undefined;
   const close = (): Promise<void> => {
     if (closePromise) return closePromise;
@@ -336,6 +437,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
         }
       }
       await awaitSupervisorShutdown(child, lifecycle, failures);
+      lifecycle.evidence.watchRoot(dirname(String(startup.worker.host)));
       if (existsSync(dirname(String(startup.worker.host))))
         failures.push(new Error('disposable PostgreSQL root cleanup incomplete'));
       if (observedMarkers.size !== markers.length) {
