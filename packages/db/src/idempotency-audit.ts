@@ -16,6 +16,18 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'model_use_grant_locks',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'actor_type', 'actor_id'],
+    note: 'One retained serialization identity per tenant actor; duplicate keys cannot create another lock row. Trusted mutation and catalog store integration remains separate.',
+  },
+  {
+    table: 'model_use_grants',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'actor_type', 'actor_id', 'model_id', 'model_version'],
+    note: 'One retained exact-version permission identity per tenant actor; expiry and revocation may change while identity, delete and truncate guards retain the key. This schema does not provision permissions or implement audited mutation replay.',
+  },
+  {
     table: 'eval_corpora',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'corpus_digest'],

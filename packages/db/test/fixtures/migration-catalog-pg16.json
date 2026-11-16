@@ -170,6 +170,11 @@
       "version": "0044",
       "name": "0044_snapshot_base_ref.sql",
       "checksum": "d56533429a5ce8fce7685a673ed41cff1ae3e7b99718e3862078fa8a1fc589ba"
+    },
+    {
+      "version": "0045",
+      "name": "0045_model_use_grants.sql",
+      "checksum": "4f5e7fde9102323d415b0dafa040aa08f6119417a075bf68818cf21c0c9d0417"
     }
   ],
   "catalog": [
@@ -337,6 +342,16 @@
       "kind": "array_type",
       "name": "_model_registry_versions",
       "definition": ["model_registry_versions", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_model_use_grant_locks",
+      "definition": ["model_use_grant_locks", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_model_use_grants",
+      "definition": ["model_use_grants", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -7985,6 +8000,236 @@
       "definition": [
         3,
         "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_use_grant_locks.actor_id",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_use_grant_locks.actor_type",
+      "definition": [
+        2,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_use_grant_locks.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_use_grants.actor_id",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_use_grants.actor_type",
+      "definition": [
+        2,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_use_grants.expires_at",
+      "definition": [
+        6,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_use_grants.model_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_use_grants.model_version",
+      "definition": [
+        5,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_use_grants.revoked_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_use_grants.tenant_id",
+      "definition": [
+        1,
+        "uuid",
         true,
         null,
         "",
@@ -19048,6 +19293,16 @@
     },
     {
       "kind": "composite_type",
+      "name": "model_use_grant_locks",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "model_use_grants",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "organizations",
       "definition": ["ctr", null, null]
     },
@@ -21942,6 +22197,120 @@
       "kind": "constraint",
       "name": "model_registry_versions.model_registry_versions_version_check",
       "definition": ["CHECK (version > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grant_locks.model_use_grant_locks_actor_id_check",
+      "definition": [
+        "CHECK (actor_id ~ '^[A-Za-z0-9_.:@-]{1,128}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grant_locks.model_use_grant_locks_actor_type_check",
+      "definition": [
+        "CHECK (actor_type = ANY (ARRAY['user'::text, 'github_app'::text, 'system'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grant_locks.model_use_grant_locks_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, actor_type, actor_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grant_locks.model_use_grant_locks_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grants.model_use_grants_actor_id_check",
+      "definition": [
+        "CHECK (actor_id ~ '^[A-Za-z0-9_.:@-]{1,128}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grants.model_use_grants_actor_type_check",
+      "definition": [
+        "CHECK (actor_type = ANY (ARRAY['user'::text, 'github_app'::text, 'system'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grants.model_use_grants_expires_at_check",
+      "definition": [
+        "CHECK (isfinite(expires_at) AND expires_at >= '0001-01-01 00:00:00+00'::timestamp with time zone AND expires_at < '10000-01-01 00:00:00+00'::timestamp with time zone)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grants.model_use_grants_model_version_check",
+      "definition": ["CHECK (model_version > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grants.model_use_grants_pkey",
+      "definition": [
+        "PRIMARY KEY (tenant_id, actor_type, actor_id, model_id, model_version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grants.model_use_grants_revoked_at_check",
+      "definition": [
+        "CHECK (revoked_at IS NULL OR isfinite(revoked_at) AND revoked_at >= '0001-01-01 00:00:00+00'::timestamp with time zone AND revoked_at < '10000-01-01 00:00:00+00'::timestamp with time zone)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grants.model_use_grants_tenant_id_actor_type_actor_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, actor_type, actor_id) REFERENCES model_use_grant_locks(tenant_id, actor_type, actor_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_use_grants.model_use_grants_tenant_id_model_id_model_version_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, model_id, model_version) REFERENCES model_registry_versions(tenant_id, id, version)",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -25734,6 +26103,26 @@
     },
     {
       "kind": "function",
+      "name": "guard_model_use_grant_identity()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_model_use_grant_identity()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'model use grant identities cannot be deleted' USING ERRCODE = '23514';\n  END IF;\n  IF TG_TABLE_NAME = 'model_use_grants' THEN\n    IF (NEW.tenant_id, NEW.actor_type, NEW.actor_id, NEW.model_id, NEW.model_version)\n       IS DISTINCT FROM (OLD.tenant_id, OLD.actor_type, OLD.actor_id, OLD.model_id, OLD.model_version) THEN\n      RAISE EXCEPTION 'model use grant identity is immutable' USING ERRCODE = '23514';\n    END IF;\n  ELSE\n    IF (NEW.tenant_id, NEW.actor_type, NEW.actor_id)\n       IS DISTINCT FROM (OLD.tenant_id, OLD.actor_type, OLD.actor_id) THEN\n      RAISE EXCEPTION 'model use grant lock identity is immutable' USING ERRCODE = '23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "guard_model_use_grant_truncate()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_model_use_grant_truncate()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'model use grant identities cannot be truncated' USING ERRCODE = '23514';\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "guard_provider_activation_reviews()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_provider_activation_reviews()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n    WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n  ) THEN\n    RAISE EXCEPTION 'provider activation evidence requires its actual owner' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'provider activation evidence cannot be deleted' USING ERRCODE = '23514';\n  END IF;\n  IF TG_OP = 'UPDATE' THEN\n    IF (to_jsonb(NEW) - 'revoked_at') IS DISTINCT FROM (to_jsonb(OLD) - 'revoked_at')\n      OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at) THEN\n      RAISE EXCEPTION 'provider activation evidence is immutable' USING ERRCODE = '23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
@@ -28182,6 +28571,36 @@
       "name": "model_registry_versions_pkey",
       "definition": [
         "CREATE UNIQUE INDEX model_registry_versions_pkey ON <fixture_schema>.model_registry_versions USING btree (tenant_id, id, version)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "model_use_grant_locks_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX model_use_grant_locks_pkey ON <fixture_schema>.model_use_grant_locks USING btree (tenant_id, actor_type, actor_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "model_use_grants_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX model_use_grants_pkey ON <fixture_schema>.model_use_grants USING btree (tenant_id, actor_type, actor_id, model_id, model_version)",
         true,
         true,
         true,
@@ -37049,6 +37468,190 @@
       "name": "model_registry_versions_pkey.3",
       "definition": [
         "version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_use_grant_locks_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_use_grant_locks_pkey.2",
+      "definition": [
+        "actor_type",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_use_grant_locks_pkey.3",
+      "definition": [
+        "actor_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_use_grants_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_use_grants_pkey.2",
+      "definition": [
+        "actor_type",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_use_grants_pkey.3",
+      "definition": [
+        "actor_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_use_grants_pkey.4",
+      "definition": [
+        "model_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_use_grants_pkey.5",
+      "definition": [
+        "model_version",
         "integer",
         false,
         "",
@@ -46509,6 +47112,56 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"model_registry_versions\", \"model_use_grants_tenant_id_model_id_model_version_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_registry_versions\", \"model_use_grants_tenant_id_model_id_model_version_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_use_grant_locks\", \"model_use_grant_locks_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_use_grant_locks\", \"model_use_grant_locks_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_use_grant_locks\", \"model_use_grants_tenant_id_actor_type_actor_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_use_grant_locks\", \"model_use_grants_tenant_id_actor_type_actor_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_use_grants\", \"model_use_grants_tenant_id_actor_type_actor_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_use_grants\", \"model_use_grants_tenant_id_actor_type_actor_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_use_grants\", \"model_use_grants_tenant_id_model_id_model_version_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_use_grants\", \"model_use_grants_tenant_id_model_id_model_version_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"organizations\", \"installations_organization_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -48079,6 +48732,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"tenants\", \"model_use_grant_locks_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"model_use_grant_locks_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"tenants\", \"organizations_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -49622,6 +50285,54 @@
     {
       "kind": "policy",
       "name": "model_registry_versions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_use_grant_locks.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_use_grant_locks.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_use_grants.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_use_grants.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -51301,6 +52012,46 @@
     },
     {
       "kind": "relation",
+      "name": "model_use_grant_locks",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "model_use_grants",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "organizations",
       "definition": [
         "r",
@@ -52803,6 +53554,42 @@
       "name": "model_registry_versions.model_registry_versions_no_truncate",
       "definition": [
         "CREATE TRIGGER model_registry_versions_no_truncate BEFORE TRUNCATE ON model_registry_versions FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_use_grant_locks.model_use_grant_locks_identity",
+      "definition": [
+        "CREATE TRIGGER model_use_grant_locks_identity BEFORE DELETE OR UPDATE ON model_use_grant_locks FOR EACH ROW EXECUTE FUNCTION guard_model_use_grant_identity()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_use_grant_locks.model_use_grant_locks_no_truncate",
+      "definition": [
+        "CREATE TRIGGER model_use_grant_locks_no_truncate BEFORE TRUNCATE ON model_use_grant_locks FOR EACH STATEMENT EXECUTE FUNCTION guard_model_use_grant_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_use_grants.model_use_grants_identity",
+      "definition": [
+        "CREATE TRIGGER model_use_grants_identity BEFORE DELETE OR UPDATE ON model_use_grants FOR EACH ROW EXECUTE FUNCTION guard_model_use_grant_identity()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_use_grants.model_use_grants_no_truncate",
+      "definition": [
+        "CREATE TRIGGER model_use_grants_no_truncate BEFORE TRUNCATE ON model_use_grants FOR EACH STATEMENT EXECUTE FUNCTION guard_model_use_grant_truncate()",
         "O",
         null
       ]

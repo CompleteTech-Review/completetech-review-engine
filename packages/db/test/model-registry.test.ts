@@ -583,8 +583,8 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
       'model_registry_states',
       'provider_activation_reviews',
     ];
-    // CASCADE reaches this 0042 foreign-key dependent when truncating registry versions.
-    const truncateGrantTables = [...tables, 'allowed_model_pool_members'];
+    // CASCADE reaches the 0042 and 0045 foreign-key dependents of registry versions.
+    const truncateGrantTables = [...tables, 'allowed_model_pool_members', 'model_use_grants'];
     for (const table of truncateGrantTables) {
       await fixture.admin.query(`GRANT TRUNCATE ON "${schema}"."${table}" TO "${role}"`);
     }
