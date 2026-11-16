@@ -60,8 +60,25 @@ let pool;
 let setupPool;
 let ownedRoot;
 let serverPid;
-// Subscribe immediately so even an early watchdog exit is evidence of settlement.
-const watchdogExited = new Promise((resolve) => watchdog.once('exit', resolve));
+// An error without a PID means fork failed and there will be no exit event.
+// Errors from a child with a PID do not release ownership of that child.
+let watchdogError = false;
+let watchdogFailedSpawn = false;
+let lifecycle;
+let resolveWatchdog;
+const watchdogSettled = new Promise((resolve) => {
+  resolveWatchdog = resolve;
+  watchdog.once('exit', () => resolve('exit'));
+});
+watchdog.on('error', () => {
+  watchdogError = true;
+  if (watchdog.pid == null) {
+    watchdogFailedSpawn = true;
+    resolveWatchdog('failed-spawn');
+  }
+  process.exitCode = 1;
+  if (lifecycle) void stop('watchdog-error');
+});
 async function recoverKilledWatchdog() {
   if (!ownedRoot || !serverPid) return;
   const deadline = Date.now() + 10000;
@@ -85,7 +102,7 @@ async function recoverKilledWatchdog() {
     throw new Error('owned postmaster did not stop after watchdog termination');
   await rm(ownedRoot, { recursive: true, force: true });
 }
-const lifecycle = createSupervisorLifecycle({
+lifecycle = createSupervisorLifecycle({
   phase,
   failure: () => {
     process.exitCode = 1;
@@ -97,10 +114,10 @@ const lifecycle = createSupervisorLifecycle({
       phase('watchdog-disconnect');
       if (watchdog.connected) watchdog.disconnect();
     }
-    await watchdogExited;
-    phase('watchdog-exit');
-    if (watchdog.signalCode) await recoverKilledWatchdog();
-    if (watchdog.signalCode || watchdog.exitCode !== 0)
+    const settlement = await watchdogSettled;
+    if (settlement === 'exit') phase('watchdog-exit');
+    if (settlement === 'exit' && watchdog.signalCode) await recoverKilledWatchdog();
+    if (watchdogFailedSpawn || watchdogError || watchdog.signalCode || watchdog.exitCode !== 0)
       throw new Error('disposable PostgreSQL watchdog cleanup failed');
   },
   disconnect: () => {

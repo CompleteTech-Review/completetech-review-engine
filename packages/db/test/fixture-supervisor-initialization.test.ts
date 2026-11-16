@@ -30,7 +30,7 @@ function boundaries(pendingQuery?: number) {
   });
   const watchdog = Object.assign(new EventEmitter(), {
     stderr: new EventEmitter(),
-    pid: 456,
+    pid: 456 as number | undefined,
     exitCode: null as number | null,
     signalCode: null as string | null,
     connected: true,
@@ -107,6 +107,45 @@ afterEach(() => {
 });
 
 describe('actual supervisor initialization', () => {
+  it('settles a failed fork without inventing a watchdog exit or owned root', async () => {
+    const f = boundaries();
+    const importing = import('./support/disposable-postgres-supervisor.mjs');
+    await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+    f.watchdog.pid = undefined;
+    f.watchdog.emit('error', new Error('private spawn error'));
+    await importing;
+    await vi.waitFor(() => expect(f.proc.disconnect).toHaveBeenCalledOnce(), { timeout: 500 });
+    expect(f.proc.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+    expect(f.proc.exitCode).toBe(1);
+    expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE supervisor cleanup failed\n');
+    expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE_PHASE supervisor shutdown-end\n');
+    expect(f.stderr.write).not.toHaveBeenCalledWith('CTR_FIXTURE_PHASE supervisor watchdog-exit\n');
+    expect(f.Pool).not.toHaveBeenCalled();
+    expect(f.fs.readFile).not.toHaveBeenCalled();
+    expect(f.fs.rm).not.toHaveBeenCalled();
+    expect(JSON.stringify(f.proc.send.mock.calls)).not.toContain('private spawn error');
+  });
+
+  it('keeps a watchdog with a PID owned after errors until its actual exit', async () => {
+    const f = boundaries();
+    const importing = import('./support/disposable-postgres-supervisor.mjs');
+    await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+    f.watchdog.emit('error', new Error('private watchdog error'));
+    await importing;
+    await vi.waitFor(() => expect(f.watchdog.disconnect).toHaveBeenCalledOnce());
+    expect(f.proc.disconnect).not.toHaveBeenCalled();
+    expect(f.stderr.write).not.toHaveBeenCalledWith('CTR_FIXTURE_PHASE supervisor watchdog-exit\n');
+    f.watchdog.emit('error', new Error('private late watchdog error'));
+    expect(f.proc.disconnect).not.toHaveBeenCalled();
+    f.watchdog.exitCode = 1;
+    f.watchdog.emit('exit', 1, null);
+    await f.disconnected.promise;
+    expect(f.proc.exitCode).toBe(1);
+    expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE supervisor cleanup failed\n');
+    expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE_PHASE supervisor watchdog-exit\n');
+    expect(JSON.stringify(f.stderr.write.mock.calls)).not.toContain('private late watchdog error');
+  });
+
   for (const pending of [1, 2]) {
     for (const trigger of ['disconnect', 'SIGTERM'] as const) {
       it(`stops during ${pending === 1 ? 'readiness' : 'setup'} on ${trigger}`, async () => {
