@@ -26,7 +26,7 @@ export function createWatchdogLifecycle({ phase, failure, remove, disconnect }) 
           } catch {
             fail();
           }
-          const timer = setTimeout(() => {
+          const timer = globalThis.setTimeout(() => {
             if (server.exitCode === null && server.signalCode === null) {
               phase('sigkill');
               try {
@@ -37,7 +37,7 @@ export function createWatchdogLifecycle({ phase, failure, remove, disconnect }) 
             }
           }, SHUTDOWN_BUDGETS.serverGraceMs);
           const didExit = await serverExit;
-          clearTimeout(timer);
+          globalThis.clearTimeout(timer);
           if (didExit) phase('server-exit');
         } else {
           if (await serverExit) phase('server-exit');

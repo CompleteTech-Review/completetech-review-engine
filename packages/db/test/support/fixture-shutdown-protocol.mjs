@@ -31,15 +31,15 @@ export function observeWithin(workPromise, ms, failuresArray) {
   }
 
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve({ status: 'timeout' }), ms);
+    const timer = globalThis.setTimeout(() => resolve({ status: 'timeout' }), ms);
     Promise.resolve(workPromise).then(
       (value) => {
-        clearTimeout(timer);
+        globalThis.clearTimeout(timer);
         resolve({ status: 'fulfilled', value });
       },
       (reason) => {
         failuresArray.push(reason);
-        clearTimeout(timer);
+        globalThis.clearTimeout(timer);
         resolve({ status: 'rejected', reason });
       },
     );
