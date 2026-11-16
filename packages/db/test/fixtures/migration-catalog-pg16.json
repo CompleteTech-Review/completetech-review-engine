@@ -165,6 +165,11 @@
       "version": "0042",
       "name": "0042_model_pools_and_tiers.sql",
       "checksum": "fc2806fdba2f4c209edd59f8d228ea95aa68a55ce48a7d07e65fb703714eeddb"
+    },
+    {
+      "version": "0044",
+      "name": "0044_snapshot_base_ref.sql",
+      "checksum": "d56533429a5ce8fce7685a673ed41cff1ae3e7b99718e3862078fa8a1fc589ba"
     }
   ],
   "catalog": [
@@ -1884,6 +1889,29 @@
       "name": "commit_snapshots.capture_app_namespace",
       "definition": [
         12,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "commit_snapshots.capture_base_ref",
+      "definition": [
+        16,
         "text",
         false,
         null,
@@ -19599,6 +19627,17 @@
       "kind": "constraint",
       "name": "commit_snapshots.commit_snapshots_base_sha_check",
       "definition": ["CHECK (base_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "commit_snapshots.commit_snapshots_capture_base_ref_size",
+      "definition": [
+        "CHECK (capture_base_ref IS NULL OR octet_length(capture_base_ref) >= 1 AND octet_length(capture_base_ref) <= 1024)",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
