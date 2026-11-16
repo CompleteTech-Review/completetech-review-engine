@@ -318,6 +318,69 @@ jobs:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
 
+      - name: Check committed migration catalog
+        run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
+
+      - name: Idempotency audit
+        run: pnpm idempotency:audit
+        env:
+          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+          DB_TESTS_REQUIRED: '1'
+
+      - name: Run migration CLI
+        run: pnpm db:migrate
+        env:
+          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+      - name: Load billing fixtures (proves insertion)
+        run: |
+          pnpm db:fixtures --target ci > "$RUNNER_TEMP/billing-fixtures-load.log"
+          cat "$RUNNER_TEMP/billing-fixtures-load.log"
+          # Matches only a positive insert count, so the first load must insert rows.
+          grep -E 'billing fixtures loaded in schema public \(ci target\): [1-9][0-9]* row\(s\) inserted' "$RUNNER_TEMP/billing-fixtures-load.log"
+        env:
+          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+      - name: Confirm billing fixtures are idempotent
+        run: |
+          pnpm db:fixtures --target ci > "$RUNNER_TEMP/billing-fixtures-rerun.log"
+          cat "$RUNNER_TEMP/billing-fixtures-rerun.log"
+          grep -q 'billing fixtures already present in schema public (ci target): 0 row(s) inserted' "$RUNNER_TEMP/billing-fixtures-rerun.log"
+        env:
+          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+  database-operators:
+    name: Database operator integrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          # Avoid optional post-job cache archiving within the database job deadline.
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install disposable fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+
       - name: Build authorization integration dependencies
         run: pnpm --filter @ctr/api... -r build
 
@@ -347,9 +410,6 @@ jobs:
         env:
           CTR_INSTALLATION_INTEGRATION: '1'
 
-      - name: Check committed migration catalog
-        run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
-
       - name: Build model registry operator dependencies
         run: pnpm --filter @ctr/model-registry... build
 
@@ -357,34 +417,6 @@ jobs:
         run: pnpm --filter @ctr/model-registry exec vitest run test/operator-integration.test.ts
         env:
           CTR_REGISTRY_DATABASE_TESTS: '1'
-
-      - name: Idempotency audit
-        run: pnpm idempotency:audit
-        env:
-          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
-          DB_TESTS_REQUIRED: '1'
-
-      - name: Run migration CLI
-        run: pnpm db:migrate
-        env:
-          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
-
-      - name: Load billing fixtures (proves insertion)
-        run: |
-          pnpm db:fixtures --target ci > "$RUNNER_TEMP/billing-fixtures-load.log"
-          cat "$RUNNER_TEMP/billing-fixtures-load.log"
-          # Matches only a positive insert count, so the first load must insert rows.
-          grep -E 'billing fixtures loaded in schema public \(ci target\): [1-9][0-9]* row\(s\) inserted' "$RUNNER_TEMP/billing-fixtures-load.log"
-        env:
-          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
-
-      - name: Confirm billing fixtures are idempotent
-        run: |
-          pnpm db:fixtures --target ci > "$RUNNER_TEMP/billing-fixtures-rerun.log"
-          cat "$RUNNER_TEMP/billing-fixtures-rerun.log"
-          grep -q 'billing fixtures already present in schema public (ci target): 0 row(s) inserted' "$RUNNER_TEMP/billing-fixtures-rerun.log"
-        env:
-          DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
 
   planner-operator:
     name: Planner operator integration
@@ -429,15 +461,16 @@ jobs:
 
   database:
     name: Database migrations
-    needs: [database-work, planner-operator]
+    needs: [database-work, database-operators, planner-operator]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Require both database and planner success
+      - name: Require all database and planner success
         shell: bash
         env:
           DATABASE_RESULT: ${{ needs.database-work.result }}
+          OPERATORS_RESULT: ${{ needs.database-operators.result }}
           PLANNER_RESULT: ${{ needs.planner-operator.result }}
         run: |
-          test "$DATABASE_RESULT" = success && test "$PLANNER_RESULT" = success
+          test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success
