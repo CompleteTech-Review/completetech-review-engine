@@ -30,6 +30,9 @@ describe.runIf(enabled)('base configuration binding on PostgreSQL 16', () => {
       await admin.query(`GRANT USAGE ON SCHEMA "${f.schema}" TO "${role}"`);
       for (const table of ['repository_config_snapshots', 'review_runs', 'commit_snapshots'])
         await admin.query(`GRANT SELECT,INSERT,UPDATE,DELETE,TRUNCATE ON ${f.table(table)} TO "${role}"`);
+      // Permit the disposable fixture's FK cascade so retention triggers, rather
+      // than a missing privilege or RESTRICT error, must reject this operation.
+      await admin.query(`GRANT TRUNCATE ON ALL TABLES IN SCHEMA "${f.schema}" TO "${role}"`);
       const client = await admin.connect();
       async function scoped(tenant: string | null, query: string, values: unknown[] = []) {
         await client.query('BEGIN');
@@ -67,8 +70,9 @@ describe.runIf(enabled)('base configuration binding on PostgreSQL 16', () => {
           `DELETE FROM ${f.table('repository_config_snapshots')} WHERE id='${id}'`,
           `UPDATE ${f.table('review_runs')} SET repository_config_snapshot_id=NULL WHERE id='${receipt.runId}'`,
           `DELETE FROM ${f.table('review_runs')} WHERE id='${receipt.runId}'`,
-          `TRUNCATE ${f.table('repository_config_snapshots')}`,
         ]) await expect(scoped(a.tenantId, query)).rejects.toMatchObject({ code: '23514' });
+        await expect(scoped(a.tenantId, `TRUNCATE ${f.table('repository_config_snapshots')}, ${f.table('review_runs')} CASCADE`))
+          .rejects.toMatchObject({ code: '23514', message: 'configuration retention prohibits truncate' });
       } finally { client.release(); }
     } finally { await f.close(); }
   }, 60_000);
