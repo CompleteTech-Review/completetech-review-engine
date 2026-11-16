@@ -98,6 +98,15 @@ class ImageWorkspaceClosureTests(unittest.TestCase):
                 self.assertIn(f"@ctr/{app}", manifests)
                 self.assertEqual(missing_workspace_manifests(manifests), set())
 
+    def test_versioned_dependency_patches_exist_before_each_image_install(self) -> None:
+        for app in ("api", "web", "worker"):
+            with self.subTest(app=app):
+                text = (ROOT / "apps" / app / "Dockerfile").read_text(encoding="utf-8")
+                before_install = text.split("RUN pnpm install", 1)[0]
+                self.assertRegex(before_install, r"(?m)^COPY patches patches$")
+                self.assertTrue((ROOT / "patches/yaml@2.9.1.patch").is_file())
+                self.assertIn("patches/yaml@2.9.1.patch", (ROOT / "pnpm-workspace.yaml").read_text())
+
     def test_selected_runtime_dependencies_have_source_and_build_steps(self) -> None:
         for app in ("api", "web", "worker"):
             with self.subTest(app=app):

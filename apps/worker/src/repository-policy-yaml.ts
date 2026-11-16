@@ -31,9 +31,6 @@ export function parseRepositoryPolicyYaml(input: unknown): RepositoryPolicy {
       Buffer.byteLength(input, 'utf8') > MAX_BYTES
     )
       return invalid();
-    // The pinned dependency logs input tokens under either debug flag. Fail before parsing;
-    // never mutate process-wide environment or console functions to suppress its output.
-    if (process.env['LOG_TOKENS'] || process.env['LOG_STREAM']) return invalid();
     const composer = new Composer({
       version: '1.2',
       schema: 'core',

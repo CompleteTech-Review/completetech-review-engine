@@ -82,23 +82,25 @@ customInstructions: |
     }
   });
 
-  it.each(['LOG_TOKENS', 'LOG_STREAM'])('fails closed without logging or mutating %s', (flag) => {
-    vi.stubEnv('LOG_TOKENS', '');
-    vi.stubEnv('LOG_STREAM', '');
-    vi.stubEnv(flag, '0'); // Even a nonempty false-looking string enables dependency logging.
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const dir = vi.spyOn(console, 'dir').mockImplementation(() => {});
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    for (const input of ['schemaVersion: 1', 'schemaVersion: [']) {
-      expect(() => parseRepositoryPolicyYaml(input)).toThrow(message);
+  it.each(['LOG_TOKENS', 'LOG_STREAM'])(
+    'decodes deterministically without logging or mutating %s',
+    (flag) => {
+      vi.stubEnv('LOG_TOKENS', '');
+      vi.stubEnv('LOG_STREAM', '');
+      vi.stubEnv(flag, '0'); // Even a nonempty false-looking string enables dependency logging.
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const dir = vi.spyOn(console, 'dir').mockImplementation(() => {});
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(parseRepositoryPolicyYaml('schemaVersion: 1')).toEqual({ schemaVersion: 1 });
+      expect(() => parseRepositoryPolicyYaml('schemaVersion: [')).toThrow(message);
       expect(process.env[flag]).toBe('0');
-    }
-    expect(log).not.toHaveBeenCalled();
-    expect(dir).not.toHaveBeenCalled();
-    expect(warn).not.toHaveBeenCalled();
-    expect(error).not.toHaveBeenCalled();
-  });
+      expect(log).not.toHaveBeenCalled();
+      expect(dir).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['', '...\n'])('rejects trailing directives after a document ending in %j', (end) => {
     for (const directive of [

@@ -1,0 +1,36 @@
+--- a/dist/parse/parser.js
++++ b/dist/parse/parser.js
+@@ -1,6 +1,5 @@
+ 'use strict';
+ 
+-var node_process = require('process');
+ var cst = require('./cst.js');
+ var lexer = require('./lexer.js');
+ 
+@@ -175,8 +174,6 @@
+      */
+     *next(source) {
+         this.source = source;
+-        if (node_process.env.LOG_TOKENS)
+-            console.log('|', cst.prettyToken(source));
+         if (this.atScalar) {
+             this.atScalar = false;
+             yield* this.step();
+--- a/dist/compose/composer.js
++++ b/dist/compose/composer.js
+@@ -1,6 +1,5 @@
+ 'use strict';
+ 
+-var node_process = require('process');
+ var directives = require('../doc/directives.js');
+ var Document = require('../doc/Document.js');
+ var errors = require('../errors.js');
+@@ -136,8 +135,6 @@
+     }
+     /** Advance the composer by one CST token. */
+     *next(token) {
+-        if (node_process.env.LOG_STREAM)
+-            console.dir(token, { depth: null });
+         switch (token.type) {
+             case 'directive':
+                 this.directives.add(token.source, (offset, message, warning) => {
