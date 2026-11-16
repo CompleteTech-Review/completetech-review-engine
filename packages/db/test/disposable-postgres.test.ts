@@ -1,4 +1,5 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -6,13 +7,127 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { withMigrationFixture } from './support/migration-fixture.js';
-import { startDisposablePostgres } from './support/disposable-postgres.js';
+import {
+  observeSupervisorLifecycle,
+  startDisposablePostgres,
+} from './support/disposable-postgres.js';
+
+describe('supervisor lifecycle observation', () => {
+  function fakeChild(pid: number | undefined = 123) {
+    const child = new EventEmitter() as EventEmitter & { pid?: number; stderr: EventEmitter };
+    child.pid = pid;
+    child.stderr = new EventEmitter();
+    return child;
+  }
+
+  it('settles after exit, stderr end and close, and disconnect without aggregate close', async () => {
+    const child = fakeChild();
+    const lifecycle = observeSupervisorLifecycle(child as unknown as ChildProcess);
+    let settled = false;
+    const completion = Promise.all([
+      lifecycle.supervisorExited,
+      lifecycle.stderrClosed,
+      lifecycle.ipcDisconnected,
+    ]).then(() => {
+      settled = true;
+    });
+    child.emit('disconnect');
+    child.stderr.emit('end');
+    child.stderr.emit('close');
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    child.emit('exit', 0, null);
+    await completion;
+    expect(lifecycle.errors).toEqual([]);
+  });
+
+  it('retains premature stderr close and process errors while waiting for exit', async () => {
+    const child = fakeChild();
+    const lifecycle = observeSupervisorLifecycle(child as unknown as ChildProcess);
+    const processError = new Error('IPC failure');
+    child.stderr.emit('close');
+    child.emit('error', processError);
+    child.emit('exit', null, 'SIGTERM');
+    await Promise.all([lifecycle.stderrClosed, lifecycle.ipcDisconnected]);
+    await expect(lifecycle.supervisorExited).resolves.toEqual({ code: null, signal: 'SIGTERM' });
+    expect(lifecycle.errors).toContain(processError);
+    expect(lifecycle.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ message: expect.stringContaining('stderr closed before end') }),
+      ]),
+    );
+  });
+
+  it('settles stderr errors and retains the actual error', async () => {
+    const child = fakeChild();
+    const lifecycle = observeSupervisorLifecycle(child as unknown as ChildProcess);
+    const error = new Error('stderr read failure');
+    child.stderr.emit('error', error);
+    child.emit('exit', 0, null);
+    child.emit('disconnect');
+    await Promise.all([
+      lifecycle.stderrClosed,
+      lifecycle.ipcDisconnected,
+      lifecycle.supervisorExited,
+    ]);
+    expect(lifecycle.errors).toContain(error);
+  });
+
+  it('settles an IPC disconnect failure while still requiring exit and stderr closure', async () => {
+    const child = fakeChild();
+    const lifecycle = observeSupervisorLifecycle(child as unknown as ChildProcess);
+    lifecycle.ipcFailed();
+    child.emit('exit', 0, null);
+    child.stderr.emit('end');
+    child.stderr.emit('close');
+    await Promise.all([
+      lifecycle.stderrClosed,
+      lifecycle.ipcDisconnected,
+      lifecycle.supervisorExited,
+    ]);
+  });
+
+  it('settles a spawn failure without waiting for events that cannot occur', async () => {
+    const child = fakeChild();
+    child.pid = undefined;
+    const lifecycle = observeSupervisorLifecycle(child as unknown as ChildProcess);
+    const error = new Error('spawn failure');
+    child.emit('error', error);
+    await Promise.all([
+      lifecycle.stderrClosed,
+      lifecycle.ipcDisconnected,
+      lifecycle.supervisorExited,
+    ]);
+    expect(lifecycle.errors).toContain(error);
+  });
+});
 
 const fixtureTestsEnabled = Boolean(
   process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS'],
 );
 
 describe.skipIf(!fixtureTestsEnabled)('disposable migration isolation', () => {
+  it('settles close after a query and complete owned cleanup', async () => {
+    const cluster = await startDisposablePostgres();
+    const root = dirname(String(cluster.worker.options.host));
+    await cluster.worker.query('SELECT 1');
+    const closing = cluster.close();
+    expect(cluster.close()).toBe(closing);
+    await closing;
+    expect(cluster.close()).toBe(closing);
+    await expect(cluster.supervisorExited).resolves.toEqual({ code: 0, signal: null });
+    expect(existsSync(root)).toBe(false);
+    const phases = cluster.cleanupPhases().map(({ phase }) => phase);
+    expect(phases).toEqual(
+      expect.arrayContaining([
+        'watchdog server-exit',
+        'watchdog remove-end',
+        'supervisor watchdog-exit',
+        'supervisor shutdown-end',
+      ]),
+    );
+  });
+
   it.each([
     ['public schema', 'CREATE TABLE public.escaped (id integer)'],
     ['another schema', 'CREATE SCHEMA escaped'],

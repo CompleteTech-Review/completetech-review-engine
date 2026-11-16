@@ -20,6 +20,58 @@ export interface DisposablePostgres {
   close(): Promise<void>;
 }
 
+// Observe each owned handle before startup can emit any lifecycle events.  An
+// error is evidence of failure, never a substitute for a successful event.
+export function observeSupervisorLifecycle(child: ChildProcess) {
+  const errors: unknown[] = [];
+  let finishIpc!: () => void;
+  let finishStderr!: () => void;
+  let finishSpawnFailure!: () => void;
+  const ipcDisconnected = new Promise<void>((resolve) => {
+    finishIpc = resolve;
+    child.once('disconnect', resolve);
+  });
+  const stderrClosed = new Promise<void>((resolve) => {
+    finishStderr = resolve;
+    const stderr = child.stderr;
+    if (!stderr) {
+      errors.push(new Error('disposable PostgreSQL supervisor stderr unavailable'));
+      resolve();
+      return;
+    }
+    let ended = false;
+    stderr.once('end', () => {
+      ended = true;
+    });
+    stderr.once('close', () => {
+      if (!ended)
+        errors.push(new Error('disposable PostgreSQL supervisor stderr closed before end'));
+      resolve();
+    });
+    stderr.on('error', (error) => {
+      errors.push(error);
+      resolve();
+    });
+  });
+  const supervisorExited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
+    (resolve) => {
+      finishSpawnFailure = () => resolve({ code: null, signal: null });
+      child.once('exit', (code, signal) => resolve({ code, signal }));
+    },
+  );
+  child.on('error', (error) => {
+    errors.push(error);
+    // Spawn failure has no exit or IPC disconnect event. Other child errors
+    // can be IPC failures, but still require the actual process exit.
+    if (child.pid === undefined) {
+      finishSpawnFailure();
+      finishStderr();
+    }
+    finishIpc();
+  });
+  return { supervisorExited, ipcDisconnected, stderrClosed, errors, ipcFailed: finishIpc };
+}
+
 export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   const script = fileURLToPath(new URL('./disposable-postgres-supervisor.mjs', import.meta.url));
   const env = { ...process.env };
@@ -29,12 +81,8 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     env,
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
-  const supervisorExited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
-    (resolve) => child.once('exit', (code, signal) => resolve({ code, signal })),
-  );
-  const childErrors: unknown[] = [];
-  child.on('error', (error) => childErrors.push(error));
-  const childClosed = new Promise<void>((resolve) => child.once('close', () => resolve()));
+  const lifecycle = observeSupervisorLifecycle(child);
+  const { supervisorExited } = lifecycle;
   // Preserve only a bounded overlap for phase markers split across chunks.
   let telemetryTail = '';
   const markers = [
@@ -44,7 +92,6 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
   ];
   const observedMarkers = new Set<string>();
   const phases = fixturePhases();
-  child.stderr?.on('error', (error) => childErrors.push(error));
   child.stderr?.on('data', (chunk: Buffer) => {
     const text = chunk.toString();
     const window = telemetryTail + text;
@@ -118,6 +165,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
           child.disconnect();
         } catch (error) {
           failures.push(error);
+          lifecycle.ipcFailed();
         }
       }
       const exit = await supervisorExited;
@@ -129,13 +177,13 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
       ) {
         failures.push(new Error(`disposable PostgreSQL supervisor exited (${exit.code})`));
       }
-      await childClosed;
+      await Promise.all([lifecycle.stderrClosed, lifecycle.ipcDisconnected]);
       if (existsSync(dirname(String(startup.worker.host))))
         failures.push(new Error('disposable PostgreSQL root cleanup incomplete'));
       if (observedMarkers.size !== markers.length) {
         failures.push(new Error('disposable PostgreSQL shutdown evidence incomplete'));
       }
-      failures.push(...childErrors, ...pools.flatMap((pool) => pool.failures));
+      failures.push(...lifecycle.errors, ...pools.flatMap((pool) => pool.failures));
       const unique = [...new Set(failures)];
       if (unique.length === 1) throw unique[0];
       if (unique.length) throw new AggregateError(unique, String(unique[0]));
