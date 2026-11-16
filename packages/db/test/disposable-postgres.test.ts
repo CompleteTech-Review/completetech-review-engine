@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { withMigrationFixture } from './support/migration-fixture.js';
+import { CONTROLLER_SHUTDOWN_MS, SHUTDOWN_BUDGETS } from './support/fixture-shutdown-protocol.mjs';
 import {
   awaitSupervisorShutdown,
   FixtureCleanupOutcome,
@@ -64,7 +65,9 @@ describe('supervisor lifecycle observation', () => {
         );
         for (const key of Object.keys(deliver) as (keyof typeof deliver)[])
           if (key !== missing) deliver[key]();
-        await vi.advanceTimersByTimeAsync(14000);
+        await vi.advanceTimersByTimeAsync(
+          CONTROLLER_SHUTDOWN_MS + 2 * SHUTDOWN_BUDGETS.supervisorExitMs + SHUTDOWN_BUDGETS.stdioMs,
+        );
         await shutdown;
         const closeError = new Error('bounded close failed');
         outcome.record(closeError);
@@ -142,7 +145,7 @@ describe('supervisor lifecycle observation', () => {
         failures,
       );
       child.emit('exit', 0, null);
-      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(SHUTDOWN_BUDGETS.stdioMs);
       await shutdown;
       expect(kill).not.toHaveBeenCalled();
       expect(failures).toEqual(
@@ -175,13 +178,15 @@ describe('supervisor lifecycle observation', () => {
         lifecycle,
         failures,
       );
-      await vi.advanceTimersByTimeAsync(9999);
+      await vi.advanceTimersByTimeAsync(CONTROLLER_SHUTDOWN_MS - 1);
       expect(kill).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
       expect(kill.mock.calls).toEqual([['SIGTERM']]);
-      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(SHUTDOWN_BUDGETS.supervisorExitMs);
       expect(kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
-      await vi.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(
+        SHUTDOWN_BUDGETS.supervisorExitMs + SHUTDOWN_BUDGETS.stdioMs,
+      );
       await shutdown;
       expect(kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
       expect(failures).toEqual(
@@ -216,7 +221,7 @@ describe('supervisor lifecycle observation', () => {
         lifecycle,
         failures,
       );
-      await vi.advanceTimersByTimeAsync(10000);
+      await vi.advanceTimersByTimeAsync(CONTROLLER_SHUTDOWN_MS);
       await shutdown;
       expect(kill).toHaveBeenCalledTimes(1);
       expect(failures).toEqual(
