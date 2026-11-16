@@ -1,0 +1,121 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CatalogUnavailableError,
+  createModelRegistryCatalog,
+} from '../src/model-registry-catalog.js';
+import type { CatalogPorts } from '../src/model-registry-catalog.js';
+
+function fixture(modelId = 'model-a'): Awaited<ReturnType<CatalogPorts['resolve']>> {
+  return {
+    principal: { verified: true, tenantId: 'tenant', actorId: 'actor' },
+    tenantId: 'tenant',
+    actorId: 'actor',
+    expiresAt: Date.now() + 10_000,
+    permitted: [{ modelId, modelVersion: 1 }],
+    metadata: [{ tenantId: 'tenant', modelId, modelVersion: 1, capabilities: ['streaming'] }],
+  };
+}
+function setup(value = fixture()) {
+  const ports: CatalogPorts = {
+    resolve: vi.fn().mockResolvedValue(value),
+    audit: vi.fn().mockResolvedValue({ committed: true }),
+  };
+  return {
+    ports,
+    catalog: createModelRegistryCatalog(ports, { timeoutMs: 1000, maxConcurrency: 1 }),
+  };
+}
+describe('unregistered catalog seam with synthetic trusted ports', () => {
+  it('returns only each caller’s explicitly permitted subset and strips private fields', async () => {
+    const first = fixture();
+    Object.assign(first.metadata[0]!, {
+      endpoint: 'secret-endpoint',
+      vaultReference: 'secret-vault',
+    });
+    const a = setup(first);
+    const b = setup(fixture('model-b'));
+    expect(await a.catalog.list()).toEqual([
+      { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+    ]);
+    expect(await b.catalog.list()).toEqual([
+      { modelId: 'model-b', modelVersion: 1, capabilities: ['streaming'] },
+    ]);
+    expect(JSON.stringify(vi.mocked(a.ports.audit).mock.calls)).not.toContain('secret');
+  });
+  it('fails closed for mismatched identity, cross-tenant or non-subset metadata and malformed bounds', async () => {
+    const cases = [fixture(), fixture(), fixture(), fixture(), fixture(), fixture()];
+    cases[0]!.principal.verified = false as true;
+    cases[1]!.principal.actorId = 'other';
+    cases[2]!.metadata[0]!.tenantId = 'other';
+    cases[3]!.metadata[0]!.modelId = 'other';
+    cases[4]!.metadata[0]!.capabilities = ['private' as 'streaming'];
+    cases[5]!.permitted = Array.from({ length: 129 }, (_, i) => ({
+      modelId: `m${i}`,
+      modelVersion: 1,
+    }));
+    for (const value of cases)
+      await expect(setup(value).catalog.list()).rejects.toThrow('Catalog unavailable');
+  });
+  it('requires authority and committed audit, without exposing their errors', async () => {
+    const { ports, catalog } = setup();
+    vi.mocked(ports.resolve).mockRejectedValueOnce(new Error('secret authority'));
+    await expect(catalog.list()).rejects.toThrow(/^Catalog unavailable$/);
+    vi.mocked(ports.audit).mockResolvedValueOnce({ committed: false } as unknown as {
+      committed: true;
+    });
+    await expect(catalog.list()).rejects.toBeInstanceOf(CatalogUnavailableError);
+    vi.mocked(ports.audit).mockRejectedValueOnce(new Error('secret audit'));
+    await expect(catalog.list()).rejects.toThrow(/^Catalog unavailable$/);
+  });
+  it('accepts an explicit audited empty subset', async () => {
+    const value = fixture();
+    value.permitted = [];
+    value.metadata = [];
+    const { catalog, ports } = setup(value);
+    expect(await catalog.list()).toEqual([]);
+    expect(ports.audit).toHaveBeenCalledOnce();
+  });
+  it('never succeeds after decision expiry during audit', async () => {
+    vi.useFakeTimers();
+    try {
+      const value = fixture();
+      value.expiresAt = Date.now() + 20;
+      const { ports, catalog } = setup(value);
+      vi.mocked(ports.audit).mockImplementation(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+        return { committed: true };
+      });
+      await expect(catalog.list()).rejects.toThrow('Catalog unavailable');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('aborts the wait and holds the concurrency slot until the port settles', async () => {
+    let finish!: (value: ReturnType<typeof fixture>) => void;
+    const ports: CatalogPorts = {
+      resolve: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      ),
+      audit: vi.fn().mockResolvedValue({ committed: true }),
+    };
+    const catalog = createModelRegistryCatalog(ports, { timeoutMs: 1000, maxConcurrency: 1 });
+    const controller = new AbortController();
+    const pending = catalog.list(controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toThrow('Catalog unavailable');
+    await expect(catalog.list()).rejects.toThrow('Catalog unavailable');
+    finish(fixture());
+    await vi.waitFor(() => expect(ports.resolve).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(catalog.list()).rejects.toThrow('Catalog unavailable'); // second unresolved port times out
+  });
+  it('times out an unresolved port and forwards cancellation', async () => {
+    const ports: CatalogPorts = { resolve: vi.fn(() => new Promise(() => {})), audit: vi.fn() };
+    const catalog = createModelRegistryCatalog(ports, { timeoutMs: 10, maxConcurrency: 1 });
+    await expect(catalog.list()).rejects.toThrow('Catalog unavailable');
+    expect(vi.mocked(ports.resolve).mock.calls[0]![0].aborted).toBe(true);
+  });
+});
