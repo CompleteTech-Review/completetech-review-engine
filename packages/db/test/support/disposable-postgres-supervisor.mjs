@@ -7,6 +7,8 @@ import { fileURLToPath, URL } from 'node:url';
 import process from 'node:process';
 import { setTimeout } from 'node:timers';
 import pg from 'pg';
+import { createSupervisorLifecycle } from './fixture-supervisor-lifecycle.mjs';
+import { createSupervisorPool } from './fixture-supervisor-pool.mjs';
 import {
   fixedError,
   safeSend,
@@ -55,11 +57,28 @@ const schema = `ctr_fixture_${randomBytes(16).toString('hex')}`;
 const diagnostics = startupDiagnostics();
 diagnostics.phase('watchdog-start');
 let pool;
-let closing = false;
-let initializing = true;
-let stopRequested = false;
+let setupPool;
 let ownedRoot;
 let serverPid;
+// An error without a PID means fork failed and there will be no exit event.
+// Errors from a child with a PID do not release ownership of that child.
+let watchdogError = false;
+let watchdogFailedSpawn = false;
+let lifecycle;
+let resolveWatchdog;
+const watchdogSettled = new Promise((resolve) => {
+  resolveWatchdog = resolve;
+  watchdog.once('exit', () => resolve('exit'));
+});
+watchdog.on('error', () => {
+  watchdogError = true;
+  if (watchdog.pid === undefined || watchdog.pid === null) {
+    watchdogFailedSpawn = true;
+    resolveWatchdog('failed-spawn');
+  }
+  process.exitCode = 1;
+  if (lifecycle) void stop('watchdog-error');
+});
 async function recoverKilledWatchdog() {
   if (!ownedRoot || !serverPid) return;
   const deadline = Date.now() + 10000;
@@ -83,29 +102,42 @@ async function recoverKilledWatchdog() {
     throw new Error('owned postmaster did not stop after watchdog termination');
   await rm(ownedRoot, { recursive: true, force: true });
 }
-async function shutdown() {
-  if (closing) return;
-  closing = true;
-  phase('pool-start');
-  if (pool) await pool.end().catch(() => {});
-  phase('pool-end');
-  if (watchdog.exitCode === null && watchdog.signalCode === null) {
-    const exited = new Promise((resolve) => watchdog.once('exit', resolve));
-    phase('watchdog-disconnect');
-    if (watchdog.connected) watchdog.disconnect();
-    await exited;
-    phase('watchdog-exit');
-  }
-  if (watchdog.signalCode) await recoverKilledWatchdog();
-  phase('shutdown-end');
-  if (process.connected) process.disconnect();
-}
+lifecycle = createSupervisorLifecycle({
+  phase,
+  failure: () => {
+    process.exitCode = 1;
+    process.stderr.write('CTR_FIXTURE supervisor cleanup failed\n');
+  },
+  endPool: () => setupPool?.end(),
+  stopWatchdog: async () => {
+    if (watchdog.exitCode === null && watchdog.signalCode === null) {
+      phase('watchdog-disconnect');
+      if (watchdog.connected) watchdog.disconnect();
+    }
+    const settlement = await watchdogSettled;
+    if (settlement === 'exit') phase('watchdog-exit');
+    if (settlement === 'exit' && watchdog.signalCode) await recoverKilledWatchdog();
+    if (watchdogFailedSpawn || watchdogError || watchdog.signalCode || watchdog.exitCode !== 0)
+      throw new Error('disposable PostgreSQL watchdog cleanup failed');
+  },
+  disconnect: () => {
+    if (process.connected) process.disconnect();
+  },
+});
 function stop(trigger) {
   diagnostics.trigger(trigger);
   phase('stop');
-  stopRequested = true;
-  if (!initializing) void shutdown();
+  return lifecycle.stop();
 }
+const check = () => {
+  if (
+    lifecycle.stopping ||
+    !process.connected ||
+    watchdog.exitCode !== null ||
+    watchdog.signalCode !== null
+  )
+    throw new Error('disposable PostgreSQL exited during startup');
+};
 process.on('disconnect', () => stop('controller-disconnect'));
 process.on('SIGTERM', () => stop('sigterm'));
 process.on('SIGINT', () => stop('sigint'));
@@ -130,41 +162,45 @@ try {
   ownedRoot = root;
   serverPid = pid;
   watchdog.on('exit', () => {
-    if (!closing) {
+    if (!lifecycle.stopping) {
       process.exitCode = 1;
       stop('watchdog-exit');
     }
   });
-  if (stopRequested || !process.connected) throw new Error('fixture controller disconnected');
-  pool = new pg.Pool(admin);
-  pool.on('error', () => {
-    if (!closing) {
-      process.exitCode = 1;
-      stop('pool-error');
-    }
+  check();
+  setupPool = createSupervisorPool(pg, admin, () => {
+    process.exitCode = 1;
+    stop('pool-error');
   });
+  pool = setupPool.pool;
   diagnostics.phase('readiness');
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
-    if (stopRequested || watchdog.exitCode !== null)
-      throw new Error('disposable PostgreSQL exited during startup');
+    check();
     try {
       await pool.query('SELECT 1');
+      check();
       ready = true;
       break;
     } catch (error) {
       diagnostics.readiness(error);
+      check();
       await new Promise((resolve) => setTimeout(resolve, 50));
+      check();
     }
   }
   if (!ready) throw new Error('disposable PostgreSQL did not start');
   diagnostics.phase('setup');
   await pool.query(`CREATE ROLE ctr LOGIN PASSWORD '${workerPassword}'`);
+  check();
   await pool.query('REVOKE CREATE ON DATABASE postgres FROM PUBLIC');
+  check();
   await pool.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
+  check();
   await pool.query('CREATE EXTENSION btree_gist WITH SCHEMA public');
+  check();
   await pool.query(`CREATE SCHEMA "${schema}" AUTHORIZATION ctr`);
-  if (!process.connected || stopRequested) throw new Error('fixture controller disconnected');
+  check();
   process.send({
     type: 'startup',
     admin,
@@ -175,14 +211,14 @@ try {
     serverPid,
   });
   diagnostics.phase('complete');
-  initializing = false;
-  if (stopRequested) await shutdown();
 } catch (error) {
   safeSend(process, {
     type: 'error',
     error: fixedError(error),
     diagnostics: diagnostics.snapshot(),
   });
-  await shutdown();
   process.exitCode = 1;
+  void stop('startup-error');
+} finally {
+  lifecycle.finishInitialization();
 }
