@@ -56,6 +56,36 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
     for (const value of cases)
       await expect(setup(value).catalog.list()).rejects.toThrow('Catalog unavailable');
   });
+  it('rejects holes in permitted, metadata, and capabilities before audit', async () => {
+    const permitted = fixture();
+    permitted.permitted = new Array(1);
+    const metadata = fixture();
+    metadata.metadata = new Array(1);
+    const capabilities = fixture();
+    capabilities.metadata[0]!.capabilities = new Array(1);
+    for (const value of [permitted, metadata, capabilities]) {
+      const { catalog, ports } = setup(value);
+      await expect(catalog.list()).rejects.toThrow(/^Catalog unavailable$/);
+      expect(ports.audit).not.toHaveBeenCalled();
+    }
+  });
+  it('audits and returns the complete dense permitted subset', async () => {
+    const value = fixture();
+    value.permitted.push({ modelId: 'model-b', modelVersion: 2 });
+    value.metadata.unshift({
+      tenantId: 'tenant',
+      modelId: 'model-b',
+      modelVersion: 2,
+      capabilities: ['streaming', 'structuredOutput'],
+    });
+    const { catalog, ports } = setup(value);
+    await expect(catalog.list()).resolves.toEqual([
+      { modelId: 'model-b', modelVersion: 2, capabilities: ['streaming', 'structuredOutput'] },
+      { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+    ]);
+    expect(ports.audit).toHaveBeenCalledOnce();
+    expect(vi.mocked(ports.audit).mock.calls[0]![0].references).toEqual(value.permitted);
+  });
   it('requires authority and committed audit, without exposing their errors', async () => {
     const { ports, catalog } = setup();
     vi.mocked(ports.resolve).mockRejectedValueOnce(new Error('secret authority'));

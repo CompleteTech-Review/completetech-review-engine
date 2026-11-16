@@ -92,12 +92,12 @@ export function createModelRegistryCatalog(
           )
             throw new Error();
           ensureCurrent(result.expiresAt);
-          const refs = result.permitted.map(reference);
+          const refs = Array.from(result.permitted, reference);
           const allowed = new Set(refs.map(key));
           if (allowed.size !== refs.length || result.metadata.length !== refs.length)
             throw new Error();
           const seen = new Set<string>();
-          const items = result.metadata.map((item): CatalogItem => {
+          const items = Array.from(result.metadata, (item): CatalogItem => {
             const ref = reference(item);
             const id = key(ref);
             if (
@@ -106,13 +106,16 @@ export function createModelRegistryCatalog(
               seen.has(id) ||
               !Array.isArray(item.capabilities) ||
               item.capabilities.length > 2 ||
-              item.capabilities.some((cap) => cap !== 'streaming' && cap !== 'structuredOutput') ||
+              Array.from(item.capabilities).some(
+                (cap) => cap !== 'streaming' && cap !== 'structuredOutput',
+              ) ||
               new Set(item.capabilities).size !== item.capabilities.length
             )
               throw new Error();
             seen.add(id);
             return { ...ref, capabilities: [...item.capabilities] };
           });
+          if (seen.size !== allowed.size) throw new Error();
           const audit = await ports.audit(
             {
               tenantId: result.tenantId,
