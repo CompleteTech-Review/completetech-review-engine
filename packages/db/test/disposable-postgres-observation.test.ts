@@ -210,3 +210,114 @@ describe('actual disposable PostgreSQL close observation', () => {
     },
   );
 });
+
+describe('public startup error shutdown observation', () => {
+  const budget =
+    CONTROLLER_SHUTDOWN_MS + 2 * SHUTDOWN_BUDGETS.supervisorExitMs + SHUTDOWN_BUDGETS.stdioMs;
+
+  function begin() {
+    const child = new ControlledChild();
+    boundary.child = child;
+    const result = startDisposablePostgres().then(
+      () => {
+        throw new Error('startup unexpectedly succeeded');
+      },
+      (error: unknown) =>
+        error as Error & {
+          cleanup: {
+            failures: unknown[];
+            lifecycleErrors: unknown[];
+            evidence: {
+              observed: { exit: boolean; stderrEnd: boolean; stderrClose: boolean; ipc: boolean };
+            };
+          };
+        },
+    );
+    child.emit('message', {
+      type: 'error',
+      error: 'disposable PostgreSQL did not start',
+      diagnostics: { phase: 'readiness', spawn: 'spawn' },
+    });
+    return { child, result };
+  }
+
+  it('rejects after bounded escalation when exit never arrives and retains late evidence', async () => {
+    vi.useFakeTimers();
+    const { child, result } = begin();
+    await vi.advanceTimersByTimeAsync(budget);
+    const error = await result;
+    expect(error.message).toContain('disposable PostgreSQL did not start');
+    expect(error.message).toContain('"phase":"readiness"');
+    expect(child.disconnect).toHaveBeenCalledOnce();
+    expect(child.kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
+    expect(error.cleanup.failures.map(String)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('supervisor exit timed out'),
+        expect.stringContaining('supervisor shutdown incomplete'),
+      ]),
+    );
+    expect(error.cleanup.evidence.observed).toMatchObject({
+      exit: false,
+      stderrEnd: false,
+      stderrClose: false,
+      ipc: false,
+    });
+    const lateError = new Error('late child error');
+    child.emit('error', lateError);
+    child.exitCode = 0;
+    child.emit('exit', 0, null);
+    child.stderr.emit('end');
+    child.stderr.emit('close');
+    child.emit('disconnect');
+    expect(error.cleanup.lifecycleErrors).toContain(lateError);
+    expect(error.cleanup.evidence.observed).toMatchObject({
+      exit: true,
+      stderrEnd: true,
+      stderrClose: true,
+      ipc: true,
+    });
+    expect(error.cleanup.failures.map(String)).toEqual(
+      expect.arrayContaining([expect.stringContaining('supervisor shutdown incomplete')]),
+    );
+  });
+
+  it('rejects promptly with the startup diagnostic after timely actual exit', async () => {
+    vi.useFakeTimers();
+    const { child, result } = begin();
+    child.exitCode = 0;
+    child.emit('exit', 0, null);
+    child.stderr.emit('end');
+    child.stderr.emit('close');
+    child.emit('disconnect');
+    const error = await result;
+    expect(error.message).toContain('disposable PostgreSQL did not start');
+    expect(error.message).toContain('"phase":"readiness"');
+    expect(error.cleanup.failures).toEqual([]);
+    expect(error.cleanup.evidence.observed).toMatchObject({
+      exit: true,
+      stderrEnd: true,
+      stderrClose: true,
+      ipc: true,
+    });
+    expect(child.kill).not.toHaveBeenCalled();
+  });
+
+  it('preserves the startup error and disconnect failure while attempting cleanup', async () => {
+    vi.useFakeTimers();
+    const { child, result } = begin();
+    const disconnectError = new Error('controlled disconnect failure');
+    child.disconnect.mockImplementation(() => {
+      throw disconnectError;
+    });
+    // The startup continuation runs after the message handler resolves.
+    await vi.advanceTimersByTimeAsync(budget);
+    const error = await result;
+    expect(error.message).toContain('disposable PostgreSQL did not start');
+    expect(error.message).toContain('"phase":"readiness"');
+    expect(error.cleanup.failures).toContain(disconnectError);
+    expect(error.cleanup.failures.map(String)).toEqual(
+      expect.arrayContaining([expect.stringContaining('supervisor shutdown incomplete')]),
+    );
+    expect(child.kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
+  });
+});

@@ -369,15 +369,23 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
     );
   });
   if (startup.kind !== 'startup') {
-    const exited = new Promise<void>((resolve) => {
-      if (child.exitCode !== null || child.signalCode !== null) resolve();
-      else child.once('exit', () => resolve());
-    });
-    if (child.connected) child.disconnect();
-    await exited;
+    const failures: unknown[] = [];
+    if (child.connected) {
+      try {
+        child.disconnect();
+      } catch (error) {
+        failures.push(error);
+        lifecycle.ipcFailed();
+      }
+    }
+    await awaitSupervisorShutdown(child, lifecycle, failures);
     const error = startup.kind === 'error' ? startup.error : 'disposable PostgreSQL startup failed';
     const diagnostics = startup.kind === 'error' ? startup.diagnostics : {};
-    throw new Error(`Error: ${error} [startup diagnostics: ${JSON.stringify(diagnostics)}]`);
+    // These references remain live after rejection: timeout is not exit evidence.
+    throw Object.assign(
+      new Error(`Error: ${error} [startup diagnostics: ${JSON.stringify(diagnostics)}]`),
+      { cleanup: { failures, lifecycleErrors: lifecycle.errors, evidence: lifecycle.evidence } },
+    );
   }
   const admin = new OwnedFixturePool({ ...startup.admin, connectionTimeoutMillis: 1000 });
   const worker = new OwnedFixturePool(startup.worker);
