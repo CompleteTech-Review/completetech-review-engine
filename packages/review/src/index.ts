@@ -88,3 +88,11 @@ export {
 export { executeMockStage, type MockStageResult } from './bounded-mock-stage.js';
 
 export { buildSharedPrContext, SharedPrContextError } from './shared-pr-context.js';
+
+export { observeSymbolFile, SymbolFileError } from './symbol-file-observer.js';
+export type {
+  SymbolFileInput,
+  SymbolFileItem,
+  SymbolFileObservation,
+  SymbolKind,
+} from './symbol-file-observer.js';
