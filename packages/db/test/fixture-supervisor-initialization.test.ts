@@ -115,7 +115,10 @@ describe('actual supervisor initialization', () => {
     f.watchdog.emit('error', new Error('private spawn error'));
     await importing;
     await vi.waitFor(() => expect(f.proc.disconnect).toHaveBeenCalledOnce(), { timeout: 500 });
-    expect(f.proc.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+    expect(f.proc.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'error' }),
+      expect.any(Function),
+    );
     expect(f.proc.exitCode).toBe(1);
     expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE supervisor cleanup failed\n');
     expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE_PHASE supervisor shutdown-end\n');

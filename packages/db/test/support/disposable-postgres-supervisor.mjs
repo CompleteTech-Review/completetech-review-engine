@@ -72,7 +72,7 @@ const watchdogSettled = new Promise((resolve) => {
 });
 watchdog.on('error', () => {
   watchdogError = true;
-  if (watchdog.pid == null) {
+  if (watchdog.pid === undefined || watchdog.pid === null) {
     watchdogFailedSpawn = true;
     resolveWatchdog('failed-spawn');
   }
