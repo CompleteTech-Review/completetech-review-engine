@@ -1,3 +1,4 @@
+import type * as ChildProcess from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -8,14 +9,14 @@ import { startDisposablePostgres } from './support/disposable-postgres.js';
 const boundary = vi.hoisted(() => ({ preload: '' }));
 
 vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:child_process')>();
+  const actual = await importOriginal<typeof ChildProcess>();
   const supervisor = fileURLToPath(
     new URL('./support/disposable-postgres-supervisor.mjs', import.meta.url),
   );
   const fork: typeof actual.fork = ((
     modulePath: string | URL,
     args: string[],
-    options: import('node:child_process').ForkOptions,
+    options: ChildProcess.ForkOptions,
   ) => {
     if (String(modulePath) !== supervisor || !boundary.preload)
       return actual.fork(modulePath, args, options);
@@ -104,10 +105,6 @@ describe.skipIf(!enabled)('real watchdog failure propagation', () => {
       expect(outcome.complete).toBe(true);
       expect(Object.values(outcome.process).every(Boolean)).toBe(true);
       expect(existsSync(root)).toBe(false);
-      await expect(cluster.supervisorExited).resolves.toEqual({
-        code: inject ? 1 : 0,
-        signal: null,
-      });
       if (inject) {
         expect(readFileSync(marker, 'utf8')).toBe('controlled-watchdog-sigint-failure\n');
         expect(outcome.failures.length).toBeGreaterThan(0);
@@ -115,6 +112,10 @@ describe.skipIf(!enabled)('real watchdog failure propagation', () => {
         expect(existsSync(marker)).toBe(false);
         expect(outcome.failures).toEqual([]);
       }
+      await expect(cluster.supervisorExited).resolves.toEqual({
+        code: inject ? 1 : 0,
+        signal: null,
+      });
     } catch (error) {
       record(error);
     } finally {
