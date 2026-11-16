@@ -14,7 +14,10 @@ import {
 
 describe('supervisor lifecycle observation', () => {
   function fakeChild(pid: number | undefined = 123) {
-    const child = new EventEmitter() as EventEmitter & { pid?: number; stderr: EventEmitter };
+    const child = new EventEmitter() as EventEmitter & {
+      pid: number | undefined;
+      stderr: EventEmitter;
+    };
     child.pid = pid;
     child.stderr = new EventEmitter();
     return child;
