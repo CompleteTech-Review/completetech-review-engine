@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startDisposablePostgres } from './support/disposable-postgres.js';
+import { CONTROLLER_SHUTDOWN_MS, SHUTDOWN_BUDGETS } from './support/fixture-shutdown-protocol.mjs';
 
 const boundary = vi.hoisted(() => ({ child: undefined as unknown }));
 
@@ -164,7 +165,9 @@ describe('actual disposable PostgreSQL close observation', () => {
         await vi.advanceTimersByTimeAsync(0);
         expect(child.disconnect).toHaveBeenCalledOnce();
         deliverExcept(child, root, missing);
-        await vi.advanceTimersByTimeAsync(13000);
+        await vi.advanceTimersByTimeAsync(
+          CONTROLLER_SHUTDOWN_MS + 2 * SHUTDOWN_BUDGETS.supervisorExitMs + SHUTDOWN_BUDGETS.stdioMs,
+        );
         const closeResult = await result;
         expect(closeResult.status).toBe('rejected');
         if (closeResult.status !== 'rejected') throw new Error('close unexpectedly succeeded');

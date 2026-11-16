@@ -6,6 +6,7 @@ import type { Pool } from 'pg';
 import { OwnedFixturePool } from './owned-fixture-pool.js';
 import { fixturePhases } from './fixture-phases.js';
 import { supervisorMessage } from './disposable-postgres-diagnostics.mjs';
+import { CONTROLLER_SHUTDOWN_MS, SHUTDOWN_BUDGETS } from './fixture-shutdown-protocol.mjs';
 
 export interface DisposablePostgres {
   admin: Pool;
@@ -287,7 +288,7 @@ export async function awaitSupervisorShutdown(
       if (timer) clearTimeout(timer);
     }
   };
-  if (!(await wait(exit, 10000))) {
+  if (!(await wait(exit, CONTROLLER_SHUTDOWN_MS))) {
     failures.push(new Error('disposable PostgreSQL supervisor exit timed out'));
     // ChildProcess.kill targets only the forked child; never signal a PID or group.
     try {
@@ -296,17 +297,17 @@ export async function awaitSupervisorShutdown(
     } catch (error) {
       failures.push(error);
     }
-    if (!(await wait(exit, 1000))) {
+    if (!(await wait(exit, SHUTDOWN_BUDGETS.supervisorExitMs))) {
       try {
         if (child.exitCode === null && child.signalCode === null && !child.kill('SIGKILL'))
           failures.push(new Error('disposable PostgreSQL supervisor SIGKILL was not delivered'));
       } catch (error) {
         failures.push(error);
       }
-      await wait(exit, 1000);
+      await wait(exit, SHUTDOWN_BUDGETS.supervisorExitMs);
     }
   }
-  await wait(evidence, 1000);
+  await wait(evidence, SHUTDOWN_BUDGETS.stdioMs);
   const { observed } = lifecycle;
   if (!observed.exit || !observed.stderrEnd || !observed.stderrClose || !observed.ipc)
     failures.push(
