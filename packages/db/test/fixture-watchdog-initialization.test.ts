@@ -102,7 +102,11 @@ describe('actual watchdog initialization', () => {
     const importing = import('./support/disposable-postgres-watchdog.mjs');
     await f.execEntered.promise;
     expect(f.execFile).toHaveBeenCalledOnce();
-    expect(f.execFile.mock.calls[0][0]).toBe('/postgres/bin/initdb');
+    const firstCall = f.execFile.mock.calls[0];
+    if (!firstCall) {
+      throw new Error('Expected an initdb call');
+    }
+    expect(firstCall[0]).toBe('/postgres/bin/initdb');
     f.proc.emit('SIGTERM');
     f.proc.emit('disconnect');
     expect(f.ownedChild.kill).toHaveBeenCalledExactlyOnceWith('SIGTERM');
