@@ -26,6 +26,56 @@ function setup(value = fixture()) {
   };
 }
 describe('unregistered catalog seam with synthetic trusted ports', () => {
+  it('sanitizes malformed options and throwing option getters at construction', () => {
+    const { ports } = setup();
+    const secret = new Error('secret configuration detail', { cause: 'secret cause' });
+    const arbitrary = { secret: 'arbitrary thrown value' };
+    const timeout = vi.fn((): number => {
+      throw secret;
+    });
+    const concurrency = vi.fn((): number => {
+      throw arbitrary;
+    });
+    const readTimeout = vi.fn(() => 1000);
+    const options: Parameters<typeof createModelRegistryCatalog>[1][] = [
+      {
+        get timeoutMs() {
+          return timeout();
+        },
+        maxConcurrency: 1,
+      },
+      {
+        get timeoutMs() {
+          return readTimeout();
+        },
+        get maxConcurrency() {
+          return concurrency();
+        },
+      },
+      null as unknown as Parameters<typeof createModelRegistryCatalog>[1],
+      undefined as unknown as Parameters<typeof createModelRegistryCatalog>[1],
+    ];
+    for (const option of options) {
+      let caught: unknown;
+      try {
+        createModelRegistryCatalog(ports, option);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(CatalogUnavailableError);
+      expect(caught).not.toBe(secret);
+      expect(caught).not.toBe(arbitrary);
+      expect((caught as CatalogUnavailableError).name).toBe('CatalogUnavailableError');
+      expect((caught as CatalogUnavailableError).message).toBe('Catalog unavailable');
+      expect((caught as CatalogUnavailableError).cause).toBeUndefined();
+      expect(JSON.stringify(caught)).not.toContain('secret');
+    }
+    expect(timeout).toHaveBeenCalledOnce();
+    expect(readTimeout).toHaveBeenCalledOnce();
+    expect(concurrency).toHaveBeenCalledOnce();
+    expect(ports.resolve).not.toHaveBeenCalled();
+    expect(ports.audit).not.toHaveBeenCalled();
+  });
   it('returns only each caller’s explicitly permitted subset and strips private fields', async () => {
     const first = fixture();
     Object.assign(first.metadata[0]!, {
