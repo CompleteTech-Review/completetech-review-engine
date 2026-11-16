@@ -88,15 +88,21 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
   });
   it('ignores overlong and stateful iterator yields and rejects invalid indexed values', async () => {
     const value = fixture();
-    const overlong = vi.fn(function* () {
+    const overlong = vi.fn(function* (): Generator<
+      { modelId: string; modelVersion: number },
+      undefined,
+      unknown
+    > {
       for (let i = 0; i < 129; i++) yield { modelId: `m${i}`, modelVersion: 1 };
+      return undefined;
     });
     value.permitted[Symbol.iterator] = overlong;
     const capabilities = value.metadata[0]!.capabilities;
     let calls = 0;
-    const changing = vi.fn(function* () {
+    const changing = vi.fn(function* (): Generator<'streaming', undefined, unknown> {
       calls++;
       yield calls < 3 ? ('streaming' as const) : ('secret' as 'streaming');
+      return undefined;
     });
     capabilities[Symbol.iterator] = changing;
     const good = setup(value);
@@ -121,16 +127,26 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
 
     const bad = fixture();
     bad.metadata[0]!.capabilities[0] = 'secret' as 'streaming';
-    bad.metadata[0]!.capabilities[Symbol.iterator] = function* () {
+    bad.metadata[0]!.capabilities[Symbol.iterator] = function* (): Generator<
+      'streaming',
+      undefined,
+      unknown
+    > {
       yield 'streaming';
+      return undefined;
     };
     const invalid = setup(bad);
     await expect(invalid.catalog.list()).rejects.toThrow(/^Catalog unavailable$/);
     expect(invalid.ports.audit).not.toHaveBeenCalled();
     const badRef = fixture();
     badRef.permitted[0]!.modelVersion = 0;
-    badRef.permitted[Symbol.iterator] = function* () {
+    badRef.permitted[Symbol.iterator] = function* (): Generator<
+      { modelId: string; modelVersion: number },
+      undefined,
+      unknown
+    > {
       yield { modelId: 'model-a', modelVersion: 1 };
+      return undefined;
     };
     const invalidRef = setup(badRef);
     await expect(invalidRef.catalog.list()).rejects.toThrow(/^Catalog unavailable$/);
