@@ -256,6 +256,55 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
     expect(ports.resolve).toHaveBeenCalledTimes(2);
     await expect(second).rejects.toThrow('Catalog unavailable'); // second unresolved port times out
   });
+  it('uses the once-read validated configuration for timeout and retained concurrency', async () => {
+    vi.useFakeTimers();
+    try {
+      let finish!: (value: Awaited<ReturnType<CatalogPorts['resolve']>>) => void;
+      const ports: CatalogPorts = {
+        resolve: vi
+          .fn()
+          .mockImplementationOnce(
+            () =>
+              new Promise<Awaited<ReturnType<CatalogPorts['resolve']>>>((resolve) => {
+                finish = resolve;
+              }),
+          )
+          .mockResolvedValue(fixture()),
+        audit: vi.fn().mockResolvedValue({ committed: true }),
+      };
+      const timeout = vi.fn().mockReturnValueOnce(10).mockReturnValue(30_000);
+      const concurrency = vi.fn().mockReturnValueOnce(1).mockReturnValue(Infinity);
+      const catalog = createModelRegistryCatalog(ports, {
+        get timeoutMs() {
+          return timeout();
+        },
+        get maxConcurrency() {
+          return concurrency();
+        },
+      });
+      const pending = catalog.list();
+      const rejected = expect(pending).rejects.toThrow(/^Catalog unavailable$/);
+      await expect(catalog.list()).rejects.toThrow(/^Catalog unavailable$/);
+      expect(ports.resolve).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(9);
+      expect(vi.mocked(ports.resolve).mock.calls[0]![0].aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await rejected;
+      expect(vi.mocked(ports.resolve).mock.calls[0]![0].aborted).toBe(true);
+      await expect(catalog.list()).rejects.toThrow(/^Catalog unavailable$/);
+      expect(ports.resolve).toHaveBeenCalledOnce();
+      finish(fixture());
+      await vi.advanceTimersByTimeAsync(0);
+      await expect(catalog.list()).resolves.toEqual([
+        { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+      ]);
+      expect(ports.resolve).toHaveBeenCalledTimes(2);
+      expect(timeout).toHaveBeenCalledOnce();
+      expect(concurrency).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('times out an unresolved port and forwards cancellation', async () => {
     let finish!: (value: Awaited<ReturnType<CatalogPorts['resolve']>>) => void;
     const ports: CatalogPorts = {

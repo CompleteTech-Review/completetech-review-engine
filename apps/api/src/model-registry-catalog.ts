@@ -59,16 +59,16 @@ export function createModelRegistryCatalog(
   ports: CatalogPorts,
   options: { timeoutMs: number; maxConcurrency: number },
 ) {
+  const { timeoutMs, maxConcurrency } = options;
   if (
-    !Number.isSafeInteger(options.timeoutMs) ||
-    options.timeoutMs < 1 ||
-    options.timeoutMs > MAX_WAIT_MS ||
-    !Number.isSafeInteger(options.maxConcurrency) ||
-    options.maxConcurrency < 1 ||
-    options.maxConcurrency > 128
+    !Number.isSafeInteger(timeoutMs) ||
+    timeoutMs < 1 ||
+    timeoutMs > MAX_WAIT_MS ||
+    !Number.isSafeInteger(maxConcurrency) ||
+    maxConcurrency < 1 ||
+    maxConcurrency > 128
   )
     throw new CatalogUnavailableError();
-  const { timeoutMs, maxConcurrency } = options;
   let active = 0;
   return {
     async list(signal?: AbortSignal): Promise<CatalogItem[]> {
