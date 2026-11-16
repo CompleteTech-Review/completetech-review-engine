@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { withMigrationFixture } from './support/migration-fixture.js';
 import {
+  awaitSupervisorShutdown,
   observeSupervisorLifecycle,
   startDisposablePostgres,
 } from './support/disposable-postgres.js';
@@ -22,6 +23,141 @@ describe('supervisor lifecycle observation', () => {
     child.stderr = new EventEmitter();
     return child;
   }
+
+  it('allows normal shutdown after two seconds without signaling or timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const child = fakeChild();
+      const kill = vi.fn((_signal: NodeJS.Signals) => true);
+      Object.assign(child, { exitCode: null, signalCode: null, kill });
+      const lifecycle = observeSupervisorLifecycle(child as unknown as ChildProcess);
+      const failures: unknown[] = [];
+      const shutdown = awaitSupervisorShutdown(
+        child as unknown as ChildProcess,
+        lifecycle,
+        failures,
+      );
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(kill).not.toHaveBeenCalled();
+      expect(failures).toEqual([]);
+      child.emit('exit', 0, null);
+      child.stderr.emit('end');
+      child.stderr.emit('close');
+      child.emit('disconnect');
+      await shutdown;
+      expect(kill).not.toHaveBeenCalled();
+      expect(failures).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports missing stream and IPC evidence after a normal exit', async () => {
+    vi.useFakeTimers();
+    try {
+      const child = fakeChild();
+      const kill = vi.fn((_signal: NodeJS.Signals) => true);
+      Object.assign(child, { exitCode: null, signalCode: null, kill });
+      const lifecycle = observeSupervisorLifecycle(child as unknown as ChildProcess);
+      const failures: unknown[] = [];
+      const shutdown = awaitSupervisorShutdown(
+        child as unknown as ChildProcess,
+        lifecycle,
+        failures,
+      );
+      child.emit('exit', 0, null);
+      await vi.advanceTimersByTimeAsync(1000);
+      await shutdown;
+      expect(kill).not.toHaveBeenCalled();
+      expect(failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            message: expect.stringContaining('exit=true, stderr=false, ipc=false'),
+          }),
+        ]),
+      );
+      expect(failures).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ message: expect.stringContaining('exit timed out') }),
+        ]),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('escalates only the owned child and reports missing exit, stderr and IPC evidence', async () => {
+    vi.useFakeTimers();
+    try {
+      const child = fakeChild();
+      const kill = vi.fn((_signal: NodeJS.Signals) => true);
+      Object.assign(child, { exitCode: null, signalCode: null, kill });
+      const lifecycle = observeSupervisorLifecycle(child as unknown as ChildProcess);
+      const failures: unknown[] = [];
+      const shutdown = awaitSupervisorShutdown(
+        child as unknown as ChildProcess,
+        lifecycle,
+        failures,
+      );
+      await vi.advanceTimersByTimeAsync(9999);
+      expect(kill).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(kill.mock.calls).toEqual([['SIGTERM']]);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
+      await vi.advanceTimersByTimeAsync(2000);
+      await shutdown;
+      expect(kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
+      expect(failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ message: expect.stringContaining('exit timed out') }),
+          expect.objectContaining({
+            message: expect.stringContaining('exit=false, stderr=false, ipc=false'),
+          }),
+        ]),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('uses actual lifecycle events after escalation', async () => {
+    vi.useFakeTimers();
+    try {
+      const child = fakeChild();
+      const kill = vi.fn(() => {
+        child.emit('exit', null, 'SIGTERM');
+        child.stderr.emit('end');
+        child.stderr.emit('close');
+        child.emit('disconnect');
+        return true;
+      });
+      Object.assign(child, { exitCode: null, signalCode: null, kill });
+      const lifecycle = observeSupervisorLifecycle(child as unknown as ChildProcess);
+      const failures: unknown[] = [];
+      const shutdown = awaitSupervisorShutdown(
+        child as unknown as ChildProcess,
+        lifecycle,
+        failures,
+      );
+      await vi.advanceTimersByTimeAsync(10000);
+      await shutdown;
+      expect(kill).toHaveBeenCalledTimes(1);
+      expect(failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ message: expect.stringContaining('exit timed out') }),
+          expect.objectContaining({ message: expect.stringContaining('SIGTERM') }),
+        ]),
+      );
+      expect(failures).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ message: expect.stringContaining('shutdown incomplete') }),
+        ]),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('settles after exit, stderr end and close, and disconnect without aggregate close', async () => {
     const child = fakeChild();

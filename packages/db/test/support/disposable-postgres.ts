@@ -24,12 +24,16 @@ export interface DisposablePostgres {
 // error is evidence of failure, never a substitute for a successful event.
 export function observeSupervisorLifecycle(child: ChildProcess) {
   const errors: unknown[] = [];
+  const observed = { exit: false, stderrEnd: false, stderrClose: false, ipc: false };
   let finishIpc!: () => void;
   let finishStderr!: () => void;
   let finishSpawnFailure!: () => void;
   const ipcDisconnected = new Promise<void>((resolve) => {
     finishIpc = resolve;
-    child.once('disconnect', resolve);
+    child.once('disconnect', () => {
+      observed.ipc = true;
+      resolve();
+    });
   });
   const stderrClosed = new Promise<void>((resolve) => {
     finishStderr = resolve;
@@ -42,8 +46,10 @@ export function observeSupervisorLifecycle(child: ChildProcess) {
     let ended = false;
     stderr.once('end', () => {
       ended = true;
+      observed.stderrEnd = true;
     });
     stderr.once('close', () => {
+      observed.stderrClose = true;
       if (!ended)
         errors.push(new Error('disposable PostgreSQL supervisor stderr closed before end'));
       resolve();
@@ -56,7 +62,10 @@ export function observeSupervisorLifecycle(child: ChildProcess) {
   const supervisorExited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
     (resolve) => {
       finishSpawnFailure = () => resolve({ code: null, signal: null });
-      child.once('exit', (code, signal) => resolve({ code, signal }));
+      child.once('exit', (code, signal) => {
+        observed.exit = true;
+        resolve({ code, signal });
+      });
     },
   );
   child.on('error', (error) => {
@@ -69,7 +78,78 @@ export function observeSupervisorLifecycle(child: ChildProcess) {
     }
     finishIpc();
   });
-  return { supervisorExited, ipcDisconnected, stderrClosed, errors, ipcFailed: finishIpc };
+  return {
+    supervisorExited,
+    ipcDisconnected,
+    stderrClosed,
+    errors,
+    observed,
+    ipcFailed: finishIpc,
+  };
+}
+
+// Bound each phase without treating a timer or signal delivery as exit evidence.
+export async function awaitSupervisorShutdown(
+  child: ChildProcess,
+  lifecycle: ReturnType<typeof observeSupervisorLifecycle>,
+  failures: unknown[],
+): Promise<void> {
+  let exited = false;
+  const exit = lifecycle.supervisorExited.then((result) => {
+    exited = true;
+    return result;
+  });
+  const evidence = Promise.all([exit, lifecycle.stderrClosed, lifecycle.ipcDisconnected]);
+  const wait = async (promise: Promise<unknown>, ms: number): Promise<boolean> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), ms);
+    });
+    try {
+      return await Promise.race([promise.then(() => true), timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+  if (!(await wait(exit, 10000))) {
+    failures.push(new Error('disposable PostgreSQL supervisor exit timed out'));
+    // ChildProcess.kill targets only the forked child; never signal a PID or group.
+    try {
+      if (child.exitCode === null && child.signalCode === null && !child.kill('SIGTERM'))
+        failures.push(new Error('disposable PostgreSQL supervisor SIGTERM was not delivered'));
+    } catch (error) {
+      failures.push(error);
+    }
+    if (!(await wait(exit, 1000))) {
+      try {
+        if (child.exitCode === null && child.signalCode === null && !child.kill('SIGKILL'))
+          failures.push(new Error('disposable PostgreSQL supervisor SIGKILL was not delivered'));
+      } catch (error) {
+        failures.push(error);
+      }
+      await wait(exit, 1000);
+    }
+  }
+  await wait(evidence, 1000);
+  const { observed } = lifecycle;
+  if (!observed.exit || !observed.stderrEnd || !observed.stderrClose || !observed.ipc)
+    failures.push(
+      new Error(
+        `disposable PostgreSQL supervisor shutdown incomplete (exit=${observed.exit}, stderr=${observed.stderrEnd && observed.stderrClose}, ipc=${observed.ipc})`,
+      ),
+    );
+  if (exited) {
+    const result = await exit;
+    if (
+      result.code !== 0 &&
+      !failures.some(
+        (error) => error instanceof Error && error.message.includes('supervisor exited early'),
+      )
+    )
+      failures.push(
+        new Error(`disposable PostgreSQL supervisor exited (${result.code}, ${result.signal})`),
+      );
+  }
 }
 
 export async function startDisposablePostgres(): Promise<DisposablePostgres> {
@@ -142,21 +222,38 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
       const deadline = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('fixture connections were not released')), 1000);
       });
+      for (const pool of pools) pool.cancelPending();
       try {
-        for (const pool of pools) pool.cancelPending();
         await Promise.race([Promise.all(pools.map((pool) => pool.drained())), deadline]);
-        const outcomes = await Promise.race([
-          Promise.allSettled(pools.map((pool) => Promise.resolve().then(() => pool.end()))),
-          deadline,
-        ]);
-        for (const outcome of outcomes)
-          if (outcome.status === 'rejected') failures.push(outcome.reason);
-        await Promise.race([Promise.all(pools.map((pool) => pool.clientsEnded())), deadline]);
       } catch (error) {
         failures.push(error);
+      }
+      // Schedule every finalization, even after timeout. Each pool waits for its
+      // own native delegates, so pending callbacks remain able to release.
+      const finalized = new Set<OwnedFixturePool>();
+      const finalizations = pools.map((pool) =>
+        pool
+          .finalize()
+          .catch((error: unknown) => {
+            failures.push(error);
+          })
+          .finally(() => {
+            finalized.add(pool);
+          }),
+      );
+      try {
+        await Promise.race([Promise.all(finalizations), deadline]);
+        await Promise.race([Promise.all(pools.map((pool) => pool.clientsEnded())), deadline]);
+      } catch (error) {
+        if (!failures.includes(error)) failures.push(error);
       } finally {
         if (timer) clearTimeout(timer);
       }
+
+      if (finalized.size !== pools.length)
+        failures.push(
+          new Error(`fixture pool finalization incomplete (${finalized.size}/${pools.length})`),
+        );
 
       if (child.exitCode !== null || child.signalCode !== null || !child.connected) {
         failures.push(new Error('disposable PostgreSQL supervisor exited early'));
@@ -168,16 +265,7 @@ export async function startDisposablePostgres(): Promise<DisposablePostgres> {
           lifecycle.ipcFailed();
         }
       }
-      const exit = await supervisorExited;
-      if (
-        exit.code !== 0 &&
-        !failures.some(
-          (error) => error instanceof Error && error.message.includes('supervisor exited early'),
-        )
-      ) {
-        failures.push(new Error(`disposable PostgreSQL supervisor exited (${exit.code})`));
-      }
-      await Promise.all([lifecycle.stderrClosed, lifecycle.ipcDisconnected]);
+      await awaitSupervisorShutdown(child, lifecycle, failures);
       if (existsSync(dirname(String(startup.worker.host))))
         failures.push(new Error('disposable PostgreSQL root cleanup incomplete'));
       if (observedMarkers.size !== markers.length) {

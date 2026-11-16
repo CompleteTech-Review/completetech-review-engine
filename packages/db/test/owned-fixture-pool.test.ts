@@ -97,4 +97,28 @@ describe.skipIf(!enabled)('fixture pool shutdown admission', () => {
     await expect(closing).rejects.toBe(failure);
     expect(calls).toBe(1);
   });
+  it('finalizes idle pools on timeout and defers native end behind queued delegates', async () => {
+    const cluster = await startDisposablePostgres();
+    await cluster.admin.query('SELECT 1');
+    await cluster.operations.query('SELECT 1');
+    const held = await Promise.all(
+      Array.from({ length: cluster.worker.options.max ?? 10 }, () => cluster.worker.connect()),
+    );
+    const queued = cluster.worker.connect().catch((error: unknown) => error);
+    const adminEnd = vi.spyOn(cluster.admin, 'end');
+    const workerEnd = vi.spyOn(cluster.worker, 'end');
+    const operationsEnd = vi.spyOn(cluster.operations, 'end');
+    try {
+      const closing = cluster.close();
+      expect(await queued).toBeInstanceOf(Error);
+      await expect(closing).rejects.toThrow('fixture connections were not released');
+      expect(adminEnd).toHaveBeenCalledOnce();
+      expect(operationsEnd).toHaveBeenCalledOnce();
+      expect(workerEnd).not.toHaveBeenCalled();
+    } finally {
+      for (const client of held) client.release(true);
+    }
+    // Late native callbacks must drain before the worker's native end is called.
+    await vi.waitFor(() => expect(workerEnd).toHaveBeenCalledOnce());
+  });
 });

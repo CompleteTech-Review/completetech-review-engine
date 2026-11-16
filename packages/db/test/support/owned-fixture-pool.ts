@@ -66,6 +66,10 @@ export class OwnedFixturePool extends Pool {
   drained(): Promise<void> {
     return this.waitFor(() => this.delegates === 0 && this.leases === 0);
   }
+  // Never end the native pool while its queued connect callbacks can be stranded.
+  finalize(): Promise<void> {
+    return this.waitFor(() => this.delegates === 0).then(() => this.end());
+  }
   clientsEnded(): Promise<void> {
     return this.waitFor(() => this.clients.size === 0);
   }
