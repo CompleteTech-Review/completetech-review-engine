@@ -438,3 +438,18 @@ The owner inverse refuses retained data and requires stopping callers and preser
 records first. Migration number 0042 is provisional pending acceptance of 0041.
 The original Product Spec section 9 remains unrecovered; this bounded schema cannot
 assert full issue 327 acceptance or substitute for the missing contract.
+
+## Unregistered catalog source seam (Refs #330, #287, #328)
+
+The server-only catalog seam is not registered as a route. Trusted composition must
+supply a verified tenant and actor, an explicit exact-version permitted subset,
+reviewed capability labels and a committed audit confirmation. It validates tenant
+and actor binding, exact subset completeness, bounded records and decision expiry;
+errors are fixed and return no port diagnostics. Timeouts and aborts bound the
+caller wait, while a concurrency slot remains occupied until underlying port work
+settles. Ports must honor cancellation and bound their own resource use. A legitimate
+explicit empty permitted subset can return empty after audit; unavailable authority
+cannot. This interface neither derives model-use permission from review access,
+identity or pool membership nor supplies production authorization. Synthetic tests
+are not a grant matrix. Trusted integration, a public API, production policy and
+independent review remain necessary for issue #330 acceptance.
