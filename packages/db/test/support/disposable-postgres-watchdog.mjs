@@ -116,7 +116,7 @@ try {
         stop();
       }
     });
-    server.once('error', () => {
+    server.on('error', () => {
       if (!spawnReported) {
         spawnReported = true;
         safeSend(process, { type: 'telemetry', event: 'spawn-error' });

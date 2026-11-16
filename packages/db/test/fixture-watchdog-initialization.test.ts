@@ -178,3 +178,89 @@ describe('actual watchdog initialization', () => {
     expect(f.proc.exitCode).toBe(0);
   });
 });
+
+describe('actual watchdog postmaster error ownership', () => {
+  it('owns repeated live and late errors until and after actual exit', async () => {
+    vi.useFakeTimers();
+    const f = boundaries();
+    const importing = import('./support/disposable-postgres-watchdog.mjs');
+    await f.execEntered.promise;
+    f.completeExec(null);
+    await importing;
+    expect(f.spawn).toHaveBeenCalledOnce();
+    f.server.emit('spawn');
+    expect(() => f.server.emit('error', new Error('secret first error'))).not.toThrow();
+    expect(() => f.server.emit('error', new Error('secret second error'))).not.toThrow();
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(() => f.server.emit('error', new Error('secret late error'))).not.toThrow();
+    expect(f.proc.exitCode).toBe(1);
+    expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE watchdog cleanup failed\n');
+    expect(f.fs.rm).not.toHaveBeenCalled();
+    expect(f.proc.disconnect).not.toHaveBeenCalled();
+    expect(f.stderr.write).not.toHaveBeenCalledWith('CTR_FIXTURE_PHASE watchdog server-exit\n');
+    expect(f.proc.send).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'telemetry', event: 'exit' }),
+      expect.anything(),
+    );
+    expect(f.server.kill).toHaveBeenCalledWith('SIGINT');
+    expect(f.ownedChild.kill).not.toHaveBeenCalled();
+    expect(f.unrelatedChild.kill).not.toHaveBeenCalled();
+    expect(JSON.stringify(f.stderr.write.mock.calls)).not.toContain('secret');
+    expect(JSON.stringify(f.proc.send.mock.calls)).not.toContain('secret');
+
+    f.server.signalCode = 'SIGKILL';
+    f.server.emit('exit', null, 'SIGKILL');
+    await f.disconnected.promise;
+    expect(() => f.server.emit('error', new Error('secret after exit'))).not.toThrow();
+    expect(f.proc.send).toHaveBeenCalledWith(
+      { type: 'telemetry', event: 'exit', code: null, signal: 'SIGKILL' },
+      expect.any(Function),
+    );
+    expect(f.stderr.write).toHaveBeenCalledWith('CTR_FIXTURE_PHASE watchdog server-exit\n');
+    expect(f.fs.rm).toHaveBeenCalledExactlyOnceWith(f.root, { recursive: true, force: true });
+    expect(f.fs.rm.mock.invocationCallOrder[0]).toBeLessThan(
+      f.proc.disconnect.mock.invocationCallOrder[0]!,
+    );
+    expect(
+      f.stderr.write.mock.invocationCallOrder[
+        f.stderr.write.mock.calls.findIndex(
+          ([value]) => value === 'CTR_FIXTURE_PHASE watchdog server-exit\n',
+        )
+      ],
+    ).toBeLessThan(f.fs.rm.mock.invocationCallOrder[0]!);
+    expect(f.proc.exitCode).toBe(1);
+    expect(JSON.stringify(f.stderr.write.mock.calls)).not.toContain('secret');
+    expect(JSON.stringify(f.proc.send.mock.calls)).not.toContain('secret');
+  });
+
+  it('settles a failed spawn without a pid without fabricating an exit', async () => {
+    const f = boundaries();
+    Object.defineProperty(f.server, 'pid', { value: undefined });
+    const importing = import('./support/disposable-postgres-watchdog.mjs');
+    await f.execEntered.promise;
+    f.completeExec(null);
+    await importing;
+    expect(f.spawn).toHaveBeenCalledOnce();
+    expect(() => f.server.emit('error', new Error('secret spawn failure'))).not.toThrow();
+    await f.disconnected.promise;
+    expect(() => f.server.emit('error', new Error('secret late spawn failure'))).not.toThrow();
+    expect(f.proc.send).toHaveBeenCalledWith(
+      { type: 'telemetry', event: 'spawn-error' },
+      expect.any(Function),
+    );
+    expect(f.proc.send).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'telemetry', event: 'exit' }),
+      expect.anything(),
+    );
+    expect(f.stderr.write).not.toHaveBeenCalledWith('CTR_FIXTURE_PHASE watchdog server-exit\n');
+    expect(f.server.kill).not.toHaveBeenCalled();
+    expect(f.unrelatedChild.kill).not.toHaveBeenCalled();
+    expect(f.fs.rm).toHaveBeenCalledExactlyOnceWith(f.root, { recursive: true, force: true });
+    expect(f.fs.rm.mock.invocationCallOrder[0]).toBeLessThan(
+      f.proc.disconnect.mock.invocationCallOrder[0]!,
+    );
+    expect(f.proc.exitCode).toBe(1);
+    expect(JSON.stringify(f.proc.send.mock.calls)).not.toContain('secret');
+    expect(JSON.stringify(f.stderr.write.mock.calls)).not.toContain('secret');
+  });
+});
