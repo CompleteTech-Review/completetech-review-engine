@@ -47,6 +47,14 @@ it.each(['pool', 'watchdog', 'epipe', 'epipe-fallback'])(
     );
     await writeFile(join(dir, 'disposable-postgres-supervisor.mjs'), await readFile(support));
     await writeFile(
+      join(dir, 'fixture-supervisor-lifecycle.mjs'),
+      await readFile(new URL('./support/fixture-supervisor-lifecycle.mjs', import.meta.url)),
+    );
+    await writeFile(
+      join(dir, 'fixture-shutdown-protocol.mjs'),
+      await readFile(new URL('./support/fixture-shutdown-protocol.mjs', import.meta.url)),
+    );
+    await writeFile(
       join(dir, 'disposable-postgres-diagnostics.mjs'),
       await readFile(new URL('./support/disposable-postgres-diagnostics.mjs', import.meta.url)),
     );
