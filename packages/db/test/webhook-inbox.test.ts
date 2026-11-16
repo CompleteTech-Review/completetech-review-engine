@@ -733,6 +733,10 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0041_evaluation_runtime.down.sql', import.meta.url),
       'utf8',
     );
+    const baseRefInverse = readFileSync(
+      new URL('../migrations/0044_snapshot_base_ref.down.sql', import.meta.url),
+      'utf8',
+    );
     const grantInverse = readFileSync(
       new URL('../migrations/0045_model_use_grants.down.sql', import.meta.url),
       'utf8',
@@ -901,6 +905,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         // Reverse the full later chain in order. Each inverse retains its guard.
         // A rejected 0023 downgrade rolls every preceding inverse back atomically.
         await client.query(grantInverse);
+        await client.query(baseRefInverse);
         await client.query(poolInverse);
         await client.query(evaluationInverse);
         await client.query(registryInverse);
@@ -956,11 +961,14 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       const laterObjects = await fixture.admin.query(
         `SELECT to_regclass($1) AS evidence,
            EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=$2
-             AND table_name='commit_snapshots' AND column_name='capture_document') AS capture`,
+             AND table_name='commit_snapshots' AND column_name='capture_document') AS capture,
+           EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=$2
+             AND table_name='commit_snapshots' AND column_name='capture_base_ref') AS base_ref`,
         [`${target}.review_execution_evidence`, target],
       );
       expect(laterObjects.rows[0]?.evidence === null).toBe(scenario === 'roundtrip');
       expect(laterObjects.rows[0]?.capture).toBe(scenario !== 'roundtrip');
+      expect(laterObjects.rows[0]?.base_ref).toBe(scenario !== 'roundtrip');
       const forced = (
         await fixture.admin.query(
           `SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND relname=ANY($2::text[]) ORDER BY relname`,

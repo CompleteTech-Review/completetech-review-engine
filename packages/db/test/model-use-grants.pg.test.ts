@@ -151,4 +151,113 @@ describe.runIf(enabled)('model use grant migration on PostgreSQL', () => {
       await fixture.close();
     }
   }, 60_000);
+
+  it('retains a lock-only identity in another tenant after refused owner rollback', async () => {
+    const fixture = await startSnapshotAdmissionFixture();
+    try {
+      const row = await fixture.seedBinding();
+      const locks = fixture.table('model_use_grant_locks');
+      const grants = fixture.table('model_use_grants');
+      await fixture.postgres.admin.query(`INSERT INTO ${locks} VALUES ($1,'user','retained')`, [
+        row.tenantId,
+      ]);
+      expect(
+        (await fixture.postgres.admin.query(`SELECT count(*)::int AS n FROM ${grants}`)).rows[0]?.n,
+      ).toBe(0);
+      const client = await fixture.postgres.worker.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL search_path TO "${fixture.schema}",pg_catalog`);
+        await client.query("SELECT set_config('app.tenant_id',$1,true)", [randomUUID()]);
+        const authority = await client.query(
+          `SELECT r.rolsuper,r.rolbypassrls,c.relowner=r.oid AS owns
+          FROM pg_roles r JOIN pg_class c ON c.oid=$1::regclass WHERE r.rolname=current_user`,
+          [locks],
+        );
+        expect(authority.rows).toEqual([{ rolsuper: false, rolbypassrls: false, owns: true }]);
+        await expect(
+          client.query(await migration('0045_model_use_grants.down.sql')),
+        ).rejects.toMatchObject({ code: '23514' });
+        await client.query('ROLLBACK');
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+      expect(
+        (await fixture.postgres.admin.query(`SELECT tenant_id,actor_id FROM ${locks}`)).rows,
+      ).toEqual([{ tenant_id: row.tenantId, actor_id: 'retained' }]);
+      const flags = await fixture.postgres.admin.query(
+        `SELECT relname,relforcerowsecurity FROM pg_class WHERE oid IN ($1::regclass,$2::regclass) ORDER BY relname`,
+        [locks, grants],
+      );
+      expect(flags.rows).toEqual([
+        { relname: 'model_use_grant_locks', relforcerowsecurity: true },
+        { relname: 'model_use_grants', relforcerowsecurity: true },
+      ]);
+    } finally {
+      await fixture.close();
+    }
+  }, 60_000);
+
+  it('restores 0045 tables and FORCE RLS when the following 0044 inverse refuses retained provenance', async () => {
+    const fixture = await startSnapshotAdmissionFixture();
+    try {
+      const row = await fixture.seedBinding();
+      const pr = await fixture.postgres.admin.query(
+        `INSERT INTO ${fixture.table('pull_requests')}
+        (tenant_id,repository_id,github_pr_number,title,author_login,base_ref,head_ref,state)
+        VALUES($1,$2,7,'retained','author','main','topic','open') RETURNING id`,
+        [row.tenantId, row.repositoryId],
+      );
+      await fixture.postgres.admin.query(
+        `INSERT INTO ${fixture.table('commit_snapshots')}
+        (tenant_id,repository_id,pull_request_id,head_sha,capture_base_ref) VALUES($1,$2,$3,$4,'retained')`,
+        [row.tenantId, row.repositoryId, pr.rows[0]!.id, 'a'.repeat(40)],
+      );
+      const client = await fixture.postgres.worker.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL search_path TO "${fixture.schema}",pg_catalog`);
+        await client.query("SELECT set_config('app.tenant_id',$1,true)", [randomUUID()]);
+        const authority = await client.query(
+          `SELECT r.rolsuper,r.rolbypassrls,c.relowner=r.oid AS owns
+          FROM pg_roles r JOIN pg_class c ON c.oid=$1::regclass WHERE r.rolname=current_user`,
+          [fixture.table('commit_snapshots')],
+        );
+        expect(authority.rows).toEqual([{ rolsuper: false, rolbypassrls: false, owns: true }]);
+        await client.query(await migration('0045_model_use_grants.down.sql'));
+        expect(
+          (
+            await client.query('SELECT to_regclass($1) AS object', [
+              fixture.table('model_use_grants'),
+            ])
+          ).rows[0]?.object,
+        ).toBeNull();
+        await expect(
+          client.query(await migration('0044_snapshot_base_ref.down.sql')),
+        ).rejects.toMatchObject({ code: '23514' });
+        await client.query('ROLLBACK');
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+      const names = ['commit_snapshots', 'model_use_grant_locks', 'model_use_grants'];
+      const flags = await fixture.postgres.admin.query(
+        `SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND relname=ANY($2::text[]) ORDER BY relname`,
+        [fixture.schema, names],
+      );
+      expect(flags.rows).toEqual(
+        names.map((relname) => ({ relname, relrowsecurity: true, relforcerowsecurity: true })),
+      );
+      expect(
+        (
+          await fixture.postgres.admin.query(
+            `SELECT capture_base_ref FROM ${fixture.table('commit_snapshots')}`,
+          )
+        ).rows,
+      ).toEqual([{ capture_base_ref: 'retained' }]);
+    } finally {
+      await fixture.close();
+    }
+  }, 60_000);
 });

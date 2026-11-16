@@ -5,8 +5,9 @@ ALTER TABLE model_use_grant_locks NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE model_use_grants NO FORCE ROW LEVEL SECURITY;
 SET LOCAL row_security = off;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM model_use_grants) THEN
-    RAISE EXCEPTION 'cannot discard retained model use grants' USING ERRCODE = '23514';
+  IF EXISTS (SELECT 1 FROM model_use_grants)
+     OR EXISTS (SELECT 1 FROM model_use_grant_locks) THEN
+    RAISE EXCEPTION 'cannot discard retained model use grant identities' USING ERRCODE = '23514';
   END IF;
 END $$;
 ALTER TABLE model_use_grants FORCE ROW LEVEL SECURITY;
