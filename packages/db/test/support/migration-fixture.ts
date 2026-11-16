@@ -80,7 +80,9 @@ export async function withMigrationFixture<T>(
     try {
       await cluster.close();
     } catch (closeError) {
-      throw new AggregateError([error, closeError], 'fixture startup and cleanup failed');
+      throw new AggregateError([error, closeError], 'fixture startup and cleanup failed', {
+        cause: closeError,
+      });
     }
     throw error;
   }

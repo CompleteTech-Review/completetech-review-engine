@@ -96,6 +96,8 @@ describe('migration fixture startup failures', () => {
     expect(errors).toHaveLength(2);
     expect(errors[0]).toBe(original);
     expect(errors[1]).toBe(closeError);
+    expect(Object.prototype.hasOwnProperty.call(error, 'cause')).toBe(true);
+    expect((error as AggregateError).cause).toBe(closeError);
     expect(close).toHaveBeenCalledOnce();
     expect(use).not.toHaveBeenCalled();
   });
