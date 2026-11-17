@@ -319,6 +319,38 @@ describe('owned database verification launcher', () => {
     });
   });
 
+  it.each([
+    ['log', 3, 'phase-failed'],
+    ['json', 3, 'phase-failed'],
+    ['log', 0, 'phase-evidence-failed'],
+  ])(
+    'records the phase outcome when its %s evidence cannot be written',
+    async (artifact, code, category) => {
+      await expect(
+        runDatabaseVerification(
+          { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive },
+          {
+            phases: [{ name: 'probe', args: node(`process.exit(${code})`) }],
+            capacity: ample,
+            start: async (temporary) => {
+              mkdirSync(join(onlyRun(), `probe.${artifact}`));
+              return fakeStart()(temporary);
+            },
+          },
+        ),
+      ).rejects.toMatchObject({
+        category,
+        message: expect.stringContaining('bounded evidence incomplete'),
+      });
+      expect(result(onlyRun())).toMatchObject({
+        passed: false,
+        failureCategory: category,
+        phases: [{ name: 'probe', passed: code === 0 }],
+        phaseEvidenceFailures: [{ name: 'probe', artifact }],
+      });
+    },
+  );
+
   it('distinguishes filesystem space from inode capacity before starting', async () => {
     for (const [capacity, category] of [
       [

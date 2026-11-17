@@ -370,10 +370,9 @@ interface PhaseResult {
 async function runPhase(
   phase: VerificationPhase,
   options: VerificationOptions,
-  archive: string,
   env: NodeJS.ProcessEnv,
   secrets: readonly string[],
-): Promise<PhaseResult> {
+): Promise<{ result: PhaseResult; output: string }> {
   const log = new BoundedLog(secrets, phase.expectedOutput);
   let stopReason: PhaseResult['stopReason'];
   let spawnFailed = false;
@@ -443,9 +442,7 @@ async function runPhase(
     outputBytes: log.totalBytes,
     ...(log.storage ? { storage: log.storage } : {}),
   };
-  await writeFile(join(archive, `${phase.name}.log`), output, { mode: 0o600 });
-  await writeJson(join(archive, `${phase.name}.json`), phaseResult);
-  return phaseResult;
+  return { result: phaseResult, output };
 }
 
 function writeJson(path: string, value: unknown): Promise<void> {
@@ -555,6 +552,7 @@ export async function runDatabaseVerification(
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const archive = await mkdtemp(join(archiveParent, `run-${stamp}-`));
   const phaseResults: PhaseResult[] = [];
+  const phaseEvidenceFailures: { name: string; artifact: string }[] = [];
   let failure: VerificationFailure | undefined;
   let temporary: string | undefined;
   let retainedTemporary: string | undefined;
@@ -590,9 +588,18 @@ export async function runDatabaseVerification(
     const secrets = [url, cluster.connection.password, ...inheritedSecrets(process.env)];
     for (const phase of phases) {
       if (options.signal?.aborted) throw new VerificationFailure('cancelled');
-      const result = await runPhase(phase, options, archive, env, secrets);
+      const { result, output } = await runPhase(phase, options, env, secrets);
       phaseResults.push(result);
+      const writes = await Promise.allSettled([
+        writeFile(join(archive, `${phase.name}.log`), output, { mode: 0o600 }),
+        writeJson(join(archive, `${phase.name}.json`), result),
+      ]);
+      for (const [index, artifact] of ['log', 'json'].entries()) {
+        if (writes[index]?.status === 'rejected')
+          phaseEvidenceFailures.push({ name: phase.name, artifact });
+      }
       if (!result.passed) throw new VerificationFailure(result.failureCategory ?? 'phase-failed');
+      if (phaseEvidenceFailures.length) throw new VerificationFailure('phase-evidence-failed');
     }
   } catch (error) {
     const storage = storageDiagnosis(error);
@@ -641,7 +648,12 @@ export async function runDatabaseVerification(
       failureCategory: failure?.category,
       cleanupFailureCategory,
       startupCleanup,
-      phases: phaseResults.map(({ name, passed }) => ({ name, passed })),
+      phases: phaseResults.map(({ name, passed, failureCategory }) => ({
+        name,
+        passed,
+        failureCategory,
+      })),
+      ...(phaseEvidenceFailures.length ? { phaseEvidenceFailures } : {}),
       dataRetention: retainedTemporary ? 'cluster disposal not confirmed' : 'owned data removed',
       ...(retainedTemporary ? { retainedTemporary } : {}),
       completed: new Date().toISOString(),
@@ -672,7 +684,7 @@ export async function runDatabaseVerification(
   if (failure)
     throw new VerificationFailure(
       failure.category,
-      `${failure.message}; bounded evidence${resultWriteFailed ? ' incomplete' : ''}: ${archive}`,
+      `${failure.message}; bounded evidence${resultWriteFailed || phaseEvidenceFailures.length ? ' incomplete' : ''}: ${archive}`,
     );
   return archive;
 }
