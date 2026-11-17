@@ -280,4 +280,92 @@ describe('createWriteQueue', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(vi.getTimerCount()).toBe(0);
   });
+  it('keeps a live installation when a stale refill timer fires after an early idle', async () => {
+    const limits: WriteQueueLimits = {
+      minIntervalMs: 0,
+      buckets: [{ capacity: 1, refillPerMs: 1 / 1000 }],
+      maxQueuedPerInstallation: 10,
+    };
+    const queue = createWriteQueue({ limits });
+    const first = record(queue, 1);
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.all(first.done);
+    // A refill timer is now armed. Move the clock past its deadline without firing it,
+    // then let pause(id, 0) find the buckets full and forget the installation.
+    vi.setSystemTime(Date.now() + 1000);
+    queue.pause('42', 0);
+
+    let active = 0;
+    let peak = 0;
+    const dispatched: string[] = [];
+    let release!: () => void;
+    const held = queue.schedule({ installationId: '42', method: 'PATCH' }, () => {
+      dispatched.push('held');
+      active += 1;
+      peak = Math.max(peak, active);
+      return new Promise<void>((resolve) => {
+        release = () => {
+          active -= 1;
+          resolve();
+        };
+      });
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dispatched).toEqual(['held']);
+    // The old refill timer must not fire against, or delete, the new live state.
+    await vi.advanceTimersByTimeAsync(1000);
+    const next = queue.schedule({ installationId: '42', method: 'PATCH' }, () => {
+      dispatched.push('next');
+      active += 1;
+      peak = Math.max(peak, active);
+      active -= 1;
+      return Promise.resolve();
+    });
+    // Before the fix the stale timer deleted the live state, so this write started on a
+    // fresh state with full buckets while the held write was still running.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(dispatched).toEqual(['held']);
+    expect(queue.pending('42')).toBe(1);
+    release();
+    await held;
+    await vi.advanceTimersByTimeAsync(0);
+    await next;
+    expect(dispatched).toEqual(['held', 'next']);
+    expect(peak).toBe(1);
+  });
+
+  it('keeps the process alive only while writes are waiting', async () => {
+    const unref = vi.fn();
+    const realSetTimeout = globalThis.setTimeout;
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      callback: () => void,
+      delay?: number,
+    ) => {
+      const handle = realSetTimeout(callback, delay);
+      const original = handle.unref.bind(handle);
+      handle.unref = () => {
+        unref();
+        return original();
+      };
+      return handle;
+    }) as typeof setTimeout);
+    try {
+      const limits: WriteQueueLimits = {
+        minIntervalMs: 0,
+        buckets: [{ capacity: 1, refillPerMs: 1 / 1000 }],
+        maxQueuedPerInstallation: 10,
+      };
+      const queue = createWriteQueue({ limits });
+      const writes = record(queue, 2);
+      await vi.advanceTimersByTimeAsync(0);
+      // The second write waits on a refill timer, which must stay referenced.
+      expect(unref).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1000);
+      await Promise.all(writes.done);
+      // With nothing waiting, the refill-only timer no longer holds the process open.
+      expect(unref).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

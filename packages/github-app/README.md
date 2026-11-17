@@ -44,5 +44,7 @@ holds an installation's writes, for example after a `Retry-After`. More than 1,0
 writes per installation are refused with `busy`.
 
 The queue is in-process. It does not coordinate several workers that share an
-installation, and it does not retry. Retry-After handling and annotation batching are
+installation, and it does not retry. While writes are waiting, its timer keeps the process
+alive so they are not dropped on exit; a timer that only waits for buckets to refill does
+not. Writes still queued when a process is killed are lost and were never sent. Retry-After handling and annotation batching are
 separate work.

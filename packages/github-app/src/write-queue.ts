@@ -209,9 +209,16 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
   function idle(id: string, current: Installation, at: number): void {
     // Forget an installation only once forgetting it is indistinguishable from keeping
     // it: no queue, nothing running, every bucket full and no spacing or pause pending.
+    // Clear any armed timer first: a refill timer left behind would later run against a
+    // forgotten state and, without the identity check, delete a newer live state.
     const full = buckets.every((bucket, index) => current.tokens[index]! >= bucket.capacity);
-    if (current.queue.length === 0 && !current.running && full && current.nextAt <= at)
-      installations.delete(id);
+    if (current.queue.length === 0 && !current.running && full && current.nextAt <= at) {
+      if (current.timer) {
+        clearTimeout(current.timer);
+        current.timer = undefined;
+      }
+      if (installations.get(id) === current) installations.delete(id);
+    }
   }
 
   function arm(id: string, current: Installation, delay: number): void {
@@ -220,7 +227,11 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
       current.timer = undefined;
       drain(id, current);
     }, delay);
-    current.timer.unref?.();
+    // A timer that only waits for buckets to refill must not keep the process alive, but
+    // one that dispatches waiting writes must, or a short-lived process would exit with
+    // those writes unsettled. drain() re-arms whenever the queue changes, so the choice
+    // is always made against the current queue.
+    if (current.queue.length === 0) current.timer.unref?.();
   }
 
   function drain(id: string, current: Installation): void {
