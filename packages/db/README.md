@@ -433,7 +433,8 @@ server binaries with `btree_gist` (set `CTR_TEST_PG_BINDIR` when `pg_config` is 
 `PATH`), `setpriv` from util-linux, and Linux `/proc`.
 
 ```bash
-pnpm --filter @ctr/db verify:owned [--temp-root <abs dir>] [--archive-dir <abs dir>] [--keep-runs <n>]
+pnpm --filter @ctr/db verify:owned [--temp-root <abs dir>] [--archive-dir <abs dir>] [--keep-runs <n>] \
+  [--phase-timeout-minutes <1-240>]
 ```
 
 The phases run in order, each with `DB_TESTS_REQUIRED=1` and `CTR_FIXTURE_TESTS=1`, and
@@ -441,7 +442,10 @@ the first failure stops the run: migration inventory, the full `@ctr/db` test su
 workers), the committed catalog check, the idempotency audit, the migration CLI, and the first
 and repeated billing fixture loads (which must report inserted rows, then zero rows).
 Migrations are applied as committed; no deadline or test guard is relaxed. Each phase has a
-15-minute deadline.
+deadline, 15 minutes by default, and a phase that reaches it fails as `timeout`. The default is
+sized from CI: the whole CI database job is capped at 10 minutes, and its longest step, the full
+suite, took about 8 minutes on a hosted runner, so 15 minutes is roughly twice that. On a slower
+or busier host, raise it with `--phase-timeout-minutes`.
 
 Ownership and cleanup:
 
@@ -450,10 +454,13 @@ Ownership and cleanup:
   to `CTR_DB_VERIFY_TMPDIR`, then the operating system temporary directory.
 - The cluster is the existing disposable fixture: its supervisor and watchdog stop the exact
   postmaster they started and remove its `ctrpg-*` root. On success, failure or cancellation
-  the launcher closes the cluster, waits up to 15 seconds for every `ctrpg-*` root under its
-  directory to disappear, and then removes the directory with its remaining scratch files
+  the launcher closes the cluster, waits up to 15 seconds for every `ctrpg-*` entry at any
+  depth under its directory (including the gate's own `ctrvt-*/ctrverify-*/ctrpg-*` layout) to
+  disappear, and then removes the directory with its remaining scratch files
   (compile caches). It never deletes a `ctrpg-*` root itself. If one remains, the run fails as
-  `cluster-data-not-disposed` and the path is recorded in `result.json`.
+  `cluster-data-not-disposed`, the directory is kept, and its path is recorded in
+  `result.json`. A subdirectory it cannot read is treated the same way, since it could hold a
+  cluster root.
 - Each phase runs as `setpriv --pdeathsig TERM node ...`, so the kernel sends it SIGTERM if
   the launcher dies. On cancellation (SIGINT, SIGTERM, SIGHUP) or a deadline, the launcher
   sends SIGTERM to that exact child, then SIGKILL after 10 seconds. It never signals a PID
@@ -472,10 +479,12 @@ refuses to start with less than 512 MiB or 10,000 inodes free (`filesystem-space
 exceeded` fails as `user-quota-exhausted`; `ENOSPC`/`No space left on device` fails as
 `filesystem-space-exhausted`.
 
-PostgreSQL Unix socket paths are limited to 107 bytes. The deepest owned socket is
-`<temp-root>/ctrverify-XXXXXX/ctrverify-XXXXXX/ctrpg-XXXXXX/socket/.s.PGSQL.5432` (the gate's
-own launcher test nests one more root), so the resolved temporary root must be at most 32
-bytes. `/tmp` and `/var/tmp` qualify. When `/tmp` is a small or quota-limited tmpfs, choose a
+PostgreSQL Unix socket paths are limited to 107 bytes, and the launcher keeps a margin below
+that (100 bytes). The deepest owned socket is
+`<temp-root>/ctrverify-XXXXXX/ctrvt-XXXXXX/ctrverify-XXXXXX/ctrpg-XXXXXX/socket/.s.PGSQL.5432`
+(the gate's own launcher tests create a `ctrvt-*` parent and a nested launcher root), which is
+the temporary root plus 81 bytes, so the resolved temporary root must be at most 19 bytes. The
+launcher checks this before starting anything. `/tmp` and `/var/tmp` qualify. When `/tmp` is a small or quota-limited tmpfs, choose a
 short directory on a larger filesystem you own, for example
 `--temp-root /var/tmp` or a private `mkdir -m 700` directory with a short path. This only
 changes where test clusters live; production database behavior is unchanged.

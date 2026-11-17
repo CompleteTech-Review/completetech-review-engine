@@ -1,25 +1,32 @@
 import { spawn } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   assertTemporarySocketRoot,
   BoundedLog,
   clusterRoots,
+  deepestSocketPath,
+  GATE_SOCKET_NESTING,
   HEAD_BYTES,
+  LAUNCHER_TEST_PREFIX,
   inheritedSecrets,
   PARTIAL_LINE_BYTES,
   parseVerificationArguments,
+  PHASE_SOCKET_NESTING,
+  PHASE_TIMEOUT_MS,
   pruneArchive,
   quotaFromMountinfo,
   runDatabaseVerification,
@@ -52,7 +59,7 @@ let closes: number;
 let roots: string[];
 beforeEach(() => {
   // Keep the parent short: socket path bounds apply to fake runs too.
-  parent = mkdtempSync(join(tmpdir(), 'ctrvt-'));
+  parent = mkdtempSync(join(tmpdir(), LAUNCHER_TEST_PREFIX));
   archive = join(parent, 'archive');
   closes = 0;
   roots = [];
@@ -266,7 +273,10 @@ describe('owned database verification launcher', () => {
     expect(await pruneArchive(archive, 1)).toHaveLength(1);
   });
 
-  it('kills its phase and lets the cluster owner dispose data when the launcher dies', async () => {
+  // Fake mode proves only that the phase dies with the launcher and that the launcher's
+  // survivors never delete the owned root. Watchdog disposal of real cluster data is proved
+  // by the real-PostgreSQL variant below, which runs in the CI database job.
+  it('kills its phase when the launcher dies and leaves the owned root to its owner', async () => {
     const pidFile = join(parent, 'owner-phase.pid');
     const owner = spawn(
       process.execPath,
@@ -280,7 +290,30 @@ describe('owned database verification launcher', () => {
     await waitFor(() => !alive(pid));
     // The fake cluster has no independent watchdog, so its root is still retained
     // and visible rather than removed by the launcher's survivors.
-    expect(readdirSync(parent).some((name) => name.startsWith('ctrverify-'))).toBe(true);
+    const owned = readdirSync(parent).filter((name) => name.startsWith('ctrverify-'));
+    expect(owned).toHaveLength(1);
+    expect(existsSync(join(parent, owned[0] ?? '', 'ctrpg-owner', 'data'))).toBe(true);
+  });
+
+  it('nests launcher tests exactly as the gate socket bound assumes', async () => {
+    let temporary = '';
+    await runDatabaseVerification(
+      { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive },
+      {
+        phases: [],
+        capacity: ample,
+        start: async (directory) => {
+          temporary = directory;
+          return fakeStart()(directory);
+        },
+      },
+    );
+    // Below the gate's TMPDIR (the launcher's own ctrverify root), each launcher test adds
+    // the remaining GATE_SOCKET_NESTING segments, byte for byte.
+    const segments = relative(realpathSync(tmpdir()), temporary).split('/');
+    expect(segments.map((name) => name.replace(/[A-Za-z0-9]{6}$/, 'XXXXXX'))).toEqual(
+      GATE_SOCKET_NESTING.slice(1),
+    );
   });
 });
 
@@ -354,14 +387,42 @@ describe('verification diagnostics', () => {
     ).toEqual(['long-enough-secret']);
   });
 
-  it('finds cluster roots nested under owned verification roots', async () => {
+  it('finds cluster roots at any depth under any directory name', async () => {
     const owned = mkdtempSync(join(parent, 'ctrverify-'));
-    mkdirSync(join(owned, 'ctrverify-inner', 'ctrpg-nested'), { recursive: true });
-    mkdirSync(join(owned, 'other', 'ctrpg-ignored'), { recursive: true });
-    expect(await clusterRoots(owned)).toEqual(['ctrverify-inner/ctrpg-nested']);
+    mkdirSync(join(owned, 'ctrverify-inner', 'ctrpg-nested', 'data', 'ctrpg-not-entered'), {
+      recursive: true,
+    });
+    mkdirSync(join(owned, 'other', 'ctrpg-elsewhere'), { recursive: true });
+    mkdirSync(join(owned, 'ctrvt-abcdef', 'ctrverify-ghijkl', 'ctrpg-gate'), { recursive: true });
+    mkdirSync(join(owned, 'a', 'b', 'c', 'd', 'e', 'f', 'ctrpg-deep'), { recursive: true });
+    mkdirSync(join(owned, 'cache', 'plain'), { recursive: true });
+    expect(await clusterRoots(owned)).toEqual([
+      'a/b/c/d/e/f/ctrpg-deep',
+      'ctrverify-inner/ctrpg-nested',
+      'ctrvt-abcdef/ctrverify-ghijkl/ctrpg-gate',
+      'other/ctrpg-elsewhere',
+    ]);
   });
 
-  it('reports a nested cluster root as not disposed instead of deleting it', async () => {
+  it.skipIf(process.getuid?.() === 0)(
+    'treats an unreadable directory as possibly holding a cluster root',
+    async () => {
+      const owned = mkdtempSync(join(parent, 'ctrverify-'));
+      mkdirSync(join(owned, 'locked'));
+      chmodSync(join(owned, 'locked'), 0);
+      try {
+        expect(await clusterRoots(owned)).toEqual(['locked']);
+      } finally {
+        chmodSync(join(owned, 'locked'), 0o700);
+      }
+    },
+  );
+
+  it.each([
+    [['ctrverify-inner', 'ctrpg-left']],
+    [['ctrvt-abcdef', 'ctrverify-ghijkl', 'ctrpg-left']],
+    [['scratch', 'ctrpg-left']],
+  ])('reports nested cluster root %j as not disposed instead of deleting it', async (layout) => {
     let nested = '';
     await expect(
       runDatabaseVerification(
@@ -376,7 +437,7 @@ describe('verification diagnostics', () => {
           capacity: ample,
           start: async (temporary) => {
             const cluster = await fakeStart()(temporary);
-            nested = join(temporary, 'ctrverify-inner', 'ctrpg-left');
+            nested = join(temporary, ...layout);
             mkdirSync(join(nested, 'data'), { recursive: true });
             writeFileSync(join(nested, 'data', 'PG_VERSION'), '16');
             return cluster;
@@ -405,10 +466,34 @@ describe('verification diagnostics', () => {
     expect(quotaFromMountinfo('', '/tmp')).toBe('unknown');
   });
 
-  it('rejects a temporary root too long for PostgreSQL sockets', () => {
-    expect(() => assertTemporarySocketRoot('/tmp')).not.toThrow();
-    expect(() => assertTemporarySocketRoot(`/${'a'.repeat(31)}`)).not.toThrow();
-    expect(() => assertTemporarySocketRoot(`/${'a'.repeat(32)}`)).toThrow(/at most 32 bytes/);
+  it('rejects a temporary root too long for the deepest gate PostgreSQL socket', () => {
+    // <root>/ctrverify-X/ctrvt-X/ctrverify-X/ctrpg-X/socket/.s.PGSQL.5432 is root + 81 bytes.
+    expect(
+      Buffer.byteLength(deepestSocketPath('/r', GATE_SOCKET_NESTING)) - Buffer.byteLength('/r'),
+    ).toBe(81);
+    for (const root of ['/tmp', '/var/tmp', `/${'a'.repeat(18)}`])
+      expect(() => assertTemporarySocketRoot(root)).not.toThrow();
+    expect(() => assertTemporarySocketRoot(`/${'a'.repeat(19)}`)).toThrow(/at most 19 bytes/);
+    expect(() => assertTemporarySocketRoot(`/${'a'.repeat(31)}`)).toThrow(/at most 19 bytes/);
+    // Caller-supplied phases start only the launcher's own cluster.
+    expect(() =>
+      assertTemporarySocketRoot(`/${'a'.repeat(48)}`, PHASE_SOCKET_NESTING),
+    ).not.toThrow();
+    expect(() => assertTemporarySocketRoot(`/${'a'.repeat(49)}`, PHASE_SOCKET_NESTING)).toThrow(
+      /at most 49 bytes/,
+    );
+  });
+
+  it('fails the fixed gate at preflight when the root cannot hold the nested socket', async () => {
+    const long = join(parent, 'x'.repeat(Math.max(1, 20 - Buffer.byteLength(parent))));
+    mkdirSync(long, { recursive: true });
+    await expect(
+      runDatabaseVerification(
+        { cwd: process.cwd(), temporaryParent: long, archiveParent: archive },
+        { start: fakeStart(), capacity: ample },
+      ),
+    ).rejects.toThrow(/temporary-root-too-long|too long for PostgreSQL Unix sockets/);
+    expect(roots).toEqual([]);
   });
 
   it('parses only the documented options', () => {
@@ -419,7 +504,15 @@ describe('verification diagnostics', () => {
       keepRuns: 3,
       archiveParent: '/r/.artifacts/db-verification',
     });
+    expect(parseVerificationArguments([], '/r').phaseTimeoutMs).toBeUndefined();
+    expect(PHASE_TIMEOUT_MS).toBe(15 * 60_000);
+    expect(parseVerificationArguments(['--phase-timeout-minutes', '45'], '/r').phaseTimeoutMs).toBe(
+      45 * 60_000,
+    );
     for (const args of [
+      ['--phase-timeout-minutes', '0'],
+      ['--phase-timeout-minutes', '241'],
+      ['--phase-timeout-minutes', '1.5'],
       ['--database-url', 'postgres://x'],
       ['--temp-root'],
       ['--keep-runs', 'many'],
@@ -450,9 +543,14 @@ describe.skipIf(!realEnabled)('owned database verification with real PostgreSQL'
     );
     const owned = JSON.parse(readFileSync(join(evidence, 'owned.json'), 'utf8')) as {
       temporary: string;
+      socketDirectory: string;
       serverPid: number;
     };
     expect(owned.serverPid).toBeGreaterThan(0);
+    // Inside the gate this is its deepest socket, so it must match the preflight model exactly.
+    expect(Buffer.byteLength(join(owned.socketDirectory, '.s.PGSQL.5432'))).toBe(
+      Buffer.byteLength(deepestSocketPath(realpathSync(parent), PHASE_SOCKET_NESTING)),
+    );
     expect(alive(owned.serverPid)).toBe(false);
     expect(existsSync(owned.temporary)).toBe(false);
   }, 60_000);

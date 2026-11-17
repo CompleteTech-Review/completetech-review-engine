@@ -25,6 +25,12 @@ const DEFAULT_KEEP_RUNS = 10;
 const RUN_MARKER = '.ctr-db-verification-run';
 /** PostgreSQL's sun_path buffer is 108 bytes; keep a margin below it. */
 export const SOCKET_PATH_LIMIT = 100;
+/**
+ * Default per-phase deadline. CI's whole database job is capped at 10 minutes, and its
+ * full-suite step is the longest phase (about 8 minutes on a hosted runner), so 15 minutes
+ * is roughly twice the observed time. Slower hosts raise it with --phase-timeout-minutes.
+ */
+export const PHASE_TIMEOUT_MS = 15 * 60_000;
 
 export interface VerificationPhase {
   readonly name: string;
@@ -279,15 +285,33 @@ export async function temporaryCapacity(parent: string): Promise<TemporaryCapaci
   };
 }
 
+const VERIFY_SEGMENT = 'ctrverify-XXXXXX';
+/** Prefix of the parent directory the gate's own launcher tests create under TMPDIR. */
+export const LAUNCHER_TEST_PREFIX = 'ctrvt-';
+/**
+ * Directories between the temporary root and the deepest cluster root of the fixed gate:
+ * the launcher's own root, then (inside the full suite) a launcher test's ctrvt-* parent and
+ * the nested launcher root it creates. mkdtemp adds six characters to each prefix.
+ */
+export const GATE_SOCKET_NESTING: readonly string[] = [
+  VERIFY_SEGMENT,
+  `${LAUNCHER_TEST_PREFIX}XXXXXX`,
+  VERIFY_SEGMENT,
+];
+/** Nesting for caller-supplied phases, which start only the launcher's own cluster. */
+export const PHASE_SOCKET_NESTING: readonly string[] = [VERIFY_SEGMENT];
+
+/** The longest socket path a cluster can get below `parent` with the given nesting. */
+export function deepestSocketPath(parent: string, nesting: readonly string[]): string {
+  return join(parent, ...nesting, 'ctrpg-XXXXXX', 'socket', '.s.PGSQL.5432');
+}
+
 /** Reject parents whose deepest owned socket would exceed SOCKET_PATH_LIMIT. */
-export function assertTemporarySocketRoot(parent: string, verificationRoots = 2): void {
-  const socket = join(
-    parent,
-    ...Array<string>(verificationRoots).fill('ctrverify-XXXXXX'),
-    'ctrpg-XXXXXX',
-    'socket',
-    '.s.PGSQL.5432',
-  );
+export function assertTemporarySocketRoot(
+  parent: string,
+  nesting: readonly string[] = GATE_SOCKET_NESTING,
+): void {
+  const socket = deepestSocketPath(parent, nesting);
   if (Buffer.byteLength(socket) > SOCKET_PATH_LIMIT)
     throw new VerificationFailure(
       'temporary-root-too-long',
@@ -353,7 +377,7 @@ async function runPhase(
   const onAbort = () => stop('cancelled');
   options.signal?.addEventListener('abort', onAbort, { once: true });
   if (options.signal?.aborted) stop('cancelled');
-  const timeout = setTimeout(() => stop('timeout'), options.phaseTimeoutMs ?? 900_000);
+  const timeout = setTimeout(() => stop('timeout'), options.phaseTimeoutMs ?? PHASE_TIMEOUT_MS);
   const result = await exited;
   clearTimeout(timeout);
   if (escalation) clearTimeout(escalation);
@@ -417,28 +441,31 @@ export async function pruneArchive(parent: string, keep: number): Promise<string
 }
 
 /**
- * Cluster roots anywhere inside the owned directory: at its top level and under
- * nested ctrverify-* roots (the real launcher test nests one). Symlinks are not followed.
+ * Every ctrpg-* entry anywhere inside the owned directory, at any depth and under any
+ * directory name (the gate nests one under a ctrvt- parent and a ctrverify- root). A cluster root is
+ * reported, not entered. Symlinks are not followed. A directory that cannot be read may hold
+ * a cluster root, so it is reported too and the owned directory is retained.
  */
 export async function clusterRoots(temporary: string): Promise<string[]> {
   const found: string[] = [];
-  const visit = async (directory: string, relative: string, depth: number): Promise<void> => {
+  const visit = async (directory: string, relative: string): Promise<void> => {
     let entries;
     try {
       entries = await readdir(directory, { withFileTypes: true });
     } catch (error) {
-      // A nested root removed by its own owner mid-walk holds nothing to report.
-      if (depth > 0 && (error as NodeJS.ErrnoException).code === 'ENOENT') return;
-      throw error;
+      if (!relative) throw error;
+      // A nested directory removed by its own owner mid-walk holds nothing to report.
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') found.push(relative);
+      return;
     }
     for (const entry of entries) {
       const path = relative ? `${relative}/${entry.name}` : entry.name;
       if (entry.name.startsWith('ctrpg-')) found.push(path);
-      else if (entry.isDirectory() && entry.name.startsWith('ctrverify-') && depth < 4)
-        await visit(join(directory, entry.name), path, depth + 1);
+      else if (entry.isDirectory()) await visit(join(directory, entry.name), path);
     }
   };
-  await visit(temporary, '', 0);
+  await visit(temporary, '');
   return found.sort();
 }
 
@@ -457,8 +484,11 @@ export async function runDatabaseVerification(
   if (!isAbsolute(options.archiveParent) || !isAbsolute(temporaryInput))
     throw new VerificationFailure('invalid-arguments', 'verification directories must be absolute');
   const parent = await realpath(temporaryInput);
-  // The fixed gate's own real launcher test nests one more ctrverify root under TMPDIR.
-  assertTemporarySocketRoot(parent, ports.phases === undefined ? 2 : 1);
+  // The fixed gate's own launcher tests nest ctrvt-*/ctrverify-* below the launcher's TMPDIR.
+  assertTemporarySocketRoot(
+    parent,
+    ports.phases === undefined ? GATE_SOCKET_NESTING : PHASE_SOCKET_NESTING,
+  );
   await mkdir(options.archiveParent, { recursive: true, mode: 0o700 });
   const archiveParent = await realpath(options.archiveParent);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -482,7 +512,11 @@ export async function runDatabaseVerification(
     // Startup is bounded by the fixture's own deadlines; cancellation then closes it.
     cluster = await (ports.start ?? startOwnedCluster)(temporary);
     const url = connectionUrl(cluster.connection);
-    await writeJson(join(archive, 'owned.json'), { temporary, ...cluster.processes });
+    await writeJson(join(archive, 'owned.json'), {
+      temporary,
+      socketDirectory: cluster.connection.host,
+      ...cluster.processes,
+    });
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const key of Object.keys(env)) if (key.startsWith('PG')) delete env[key];
     Object.assign(env, {
@@ -549,7 +583,8 @@ export async function runDatabaseVerification(
 }
 
 const USAGE =
-  'usage: verify:owned [--temp-root <absolute dir>] [--archive-dir <absolute dir>] [--keep-runs <n>]';
+  'usage: verify:owned [--temp-root <absolute dir>] [--archive-dir <absolute dir>] [--keep-runs <n>] [--phase-timeout-minutes <1-240>]';
+const OPTIONS = ['--temp-root', '--archive-dir', '--keep-runs', '--phase-timeout-minutes'];
 
 export function parseVerificationArguments(
   args: readonly string[],
@@ -558,18 +593,24 @@ export function parseVerificationArguments(
   let temporaryParent = process.env['CTR_DB_VERIFY_TMPDIR'] || undefined;
   let archiveParent = resolve(cwd, '../../.artifacts/db-verification');
   let keepRuns: number | undefined;
+  let phaseTimeoutMs: number | undefined;
   const seen = new Set<string>();
   for (let i = 0; i < args.length; i += 2) {
     const key = args[i] ?? '';
     const value = args[i + 1];
-    if (!['--temp-root', '--archive-dir', '--keep-runs'].includes(key) || !value || seen.has(key))
+    if (!OPTIONS.includes(key) || !value || seen.has(key))
       throw new VerificationFailure('invalid-arguments', USAGE);
     seen.add(key);
     if (key === '--temp-root') temporaryParent = value;
     else if (key === '--archive-dir') archiveParent = value;
     else {
       if (!/^[0-9]+$/.test(value)) throw new VerificationFailure('invalid-arguments', USAGE);
-      keepRuns = Number(value);
+      if (key === '--keep-runs') keepRuns = Number(value);
+      else {
+        const minutes = Number(value);
+        if (minutes < 1 || minutes > 240) throw new VerificationFailure('invalid-arguments', USAGE);
+        phaseTimeoutMs = minutes * 60_000;
+      }
     }
   }
   return {
@@ -577,5 +618,6 @@ export function parseVerificationArguments(
     archiveParent,
     ...(temporaryParent === undefined ? {} : { temporaryParent }),
     ...(keepRuns === undefined ? {} : { keepRuns }),
+    ...(phaseTimeoutMs === undefined ? {} : { phaseTimeoutMs }),
   };
 }
