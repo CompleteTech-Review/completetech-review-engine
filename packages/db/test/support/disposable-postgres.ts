@@ -338,10 +338,14 @@ export async function awaitSupervisorShutdown(
   }
 }
 
-export async function startDisposablePostgres(): Promise<DisposablePostgres> {
+export async function startDisposablePostgres(
+  options: { temporaryDirectory?: string } = {},
+): Promise<DisposablePostgres> {
   const script = fileURLToPath(new URL('./disposable-postgres-supervisor.mjs', import.meta.url));
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith('PG')) delete env[key];
+  // The supervisor and watchdog create and validate their ctrpg-* root beneath TMPDIR.
+  if (options.temporaryDirectory !== undefined) env['TMPDIR'] = options.temporaryDirectory;
   const child: ChildProcess = fork(script, [], {
     execArgv: [],
     env,

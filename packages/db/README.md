@@ -423,3 +423,70 @@ lock. The extension ownership test installs `hstore` only in its owned cluster.
 
 Up and down use different search paths, so inverse definitions using `SET search_path
 FROM CURRENT` must explicitly restore the original setting.
+
+## Owned local verification
+
+`pnpm --filter @ctr/db verify:owned` runs the same database gate as the CI database job
+against a private PostgreSQL cluster that the command creates and disposes. It never accepts
+a caller `DATABASE_URL`, and it removes inherited `PG*` settings. It needs PostgreSQL 16
+server binaries with `btree_gist` (set `CTR_TEST_PG_BINDIR` when `pg_config` is not on
+`PATH`), `setpriv` from util-linux, and Linux `/proc`.
+
+```bash
+pnpm --filter @ctr/db verify:owned [--temp-root <abs dir>] [--archive-dir <abs dir>] [--keep-runs <n>]
+```
+
+The phases run in order, each with `DB_TESTS_REQUIRED=1` and `CTR_FIXTURE_TESTS=1`, and
+the first failure stops the run: migration inventory, the full `@ctr/db` test suite (two
+workers), the committed catalog check, the idempotency audit, the migration CLI, and the first
+and repeated billing fixture loads (which must report inserted rows, then zero rows).
+Migrations are applied as committed; no deadline or test guard is relaxed. Each phase has a
+15-minute deadline.
+
+Ownership and cleanup:
+
+- The launcher creates `<temp-root>/ctrverify-XXXXXX` and sets it as `TMPDIR` for the cluster
+  and every phase, so nested fixture clusters live beneath it too. The temporary root defaults
+  to `CTR_DB_VERIFY_TMPDIR`, then the operating system temporary directory.
+- The cluster is the existing disposable fixture: its supervisor and watchdog stop the exact
+  postmaster they started and remove its `ctrpg-*` root. On success, failure or cancellation
+  the launcher closes the cluster, waits up to 15 seconds for every `ctrpg-*` root under its
+  directory to disappear, and then removes the directory with its remaining scratch files
+  (compile caches). It never deletes a `ctrpg-*` root itself. If one remains, the run fails as
+  `cluster-data-not-disposed` and the path is recorded in `result.json`.
+- Each phase runs as `setpriv --pdeathsig TERM node ...`, so the kernel sends it SIGTERM if
+  the launcher dies. On cancellation (SIGINT, SIGTERM, SIGHUP) or a deadline, the launcher
+  sends SIGTERM to that exact child, then SIGKILL after 10 seconds. It never signals a PID
+  number or a process group. If the launcher is killed, fixture supervisors lose their IPC
+  owner and their watchdogs dispose their clusters. The leftover `ctrverify-*` directory then
+  holds only scratch files; check that it has no `ctrpg-*` entry before removing it. A
+  process that deliberately escapes its parent (for example by daemonizing) is outside this
+  contract.
+
+Before starting, the launcher records `capacity.json` for the temporary root: filesystem free
+bytes, free inodes, and whether the mount enforces a user quota (`usrquota`, `grpquota`,
+`prjquota` in `/proc/self/mountinfo`). Node cannot read the quota itself, so an enforced
+quota is reported as `enforced-not-measured`; free space is not proof of quota headroom. It
+refuses to start with less than 512 MiB or 10,000 inodes free (`filesystem-space-insufficient`,
+`filesystem-inodes-insufficient`). A phase whose output reports `EDQUOT`/`Disk quota
+exceeded` fails as `user-quota-exhausted`; `ENOSPC`/`No space left on device` fails as
+`filesystem-space-exhausted`.
+
+PostgreSQL Unix socket paths are limited to 107 bytes. The deepest owned socket is
+`<temp-root>/ctrverify-XXXXXX/ctrverify-XXXXXX/ctrpg-XXXXXX/socket/.s.PGSQL.5432` (the gate's
+own launcher test nests one more root), so the resolved temporary root must be at most 32
+bytes. `/tmp` and `/var/tmp` qualify. When `/tmp` is a small or quota-limited tmpfs, choose a
+short directory on a larger filesystem you own, for example
+`--temp-root /var/tmp` or a private `mkdir -m 700` directory with a short path. This only
+changes where test clusters live; production database behavior is unchanged.
+
+Retained evidence goes to `--archive-dir` (default `.artifacts/db-verification` at the
+repository root, which is ignored by git). Each run writes a private `run-*` directory with
+`capacity.json`, `owned.json` (owned directory and process IDs), one `.json` result and one
+`.log` per phase, and `result.json`. No cluster data is archived. Logs are redacted line by
+line (generated passwords, the connection URL, any `postgres://` URL, and values of inherited
+variables whose names look like secrets), stripped of control characters, and bounded to the
+first 16 KiB and the last 48 KiB of each phase's output. Retention policy: the launcher keeps
+the newest `--keep-runs` runs (default 10) and deletes older `run-*` directories that carry
+its marker file; it never touches other entries in the archive directory. Put the archive on
+a persistent filesystem rather than tmpfs when the evidence must survive a reboot.

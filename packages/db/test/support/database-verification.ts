@@ -1,0 +1,515 @@
+import { spawn } from 'node:child_process';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  statfs,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join, resolve } from 'node:path';
+import { startDisposablePostgres } from './disposable-postgres.js';
+
+/** Bytes of redacted output retained per phase: the first HEAD_BYTES and the last TAIL_BYTES. */
+export const HEAD_BYTES = 16_384;
+export const TAIL_BYTES = 49_152;
+const LINE_BYTES = 4_096;
+const MIN_FREE_BYTES = 512 * 1024 * 1024;
+const MIN_FREE_INODES = 10_000;
+const DEFAULT_KEEP_RUNS = 10;
+const RUN_MARKER = '.ctr-db-verification-run';
+/** PostgreSQL's sun_path buffer is 108 bytes; keep a margin below it. */
+export const SOCKET_PATH_LIMIT = 100;
+
+export interface VerificationPhase {
+  readonly name: string;
+  /** Arguments to the current Node executable; never a shell command. */
+  readonly args: readonly string[];
+  readonly expectedOutput?: RegExp;
+}
+
+const tsx = ['--import', 'tsx'];
+const vitest = 'node_modules/vitest/vitest.mjs';
+
+/** The fixed gate, mirroring the CI database job. Run with packages/db as cwd. */
+export const DATABASE_VERIFICATION_PHASES: readonly VerificationPhase[] = [
+  { name: 'inventory', args: [...tsx, 'test/support/catalog-baseline.ts', '--inventory'] },
+  { name: 'tests', args: [vitest, 'run', '--maxWorkers=2'] },
+  { name: 'catalog', args: [...tsx, 'test/support/catalog-baseline.ts', '--check'] },
+  { name: 'idempotency', args: [vitest, 'run', 'test/idempotency-audit.test.ts'] },
+  { name: 'migrations', args: [...tsx, 'src/migrate.ts'] },
+  {
+    name: 'fixtures-first',
+    args: [...tsx, 'src/load-billing-fixtures.ts', '--target', 'ci'],
+    expectedOutput:
+      /billing fixtures loaded in schema public \(ci target\): [1-9][0-9]* row\(s\) inserted/,
+  },
+  {
+    name: 'fixtures-repeat',
+    args: [...tsx, 'src/load-billing-fixtures.ts', '--target', 'ci'],
+    expectedOutput:
+      /billing fixtures already present in schema public \(ci target\): 0 row\(s\) inserted/,
+  },
+];
+
+/** The narrow view of an owned cluster that the launcher needs. */
+export interface OwnedCluster {
+  readonly connection: { user: string; password: string; host: string; port: number };
+  readonly processes: { supervisorPid: number; watchdogPid: number; serverPid: number };
+  close(): Promise<void>;
+}
+
+export interface VerificationOptions {
+  readonly cwd: string;
+  readonly archiveParent: string;
+  readonly temporaryParent?: string;
+  readonly keepRuns?: number;
+  readonly signal?: AbortSignal;
+  readonly phaseTimeoutMs?: number;
+  readonly killGraceMs?: number;
+  readonly cleanupWaitMs?: number;
+}
+
+/** Ports allow deterministic lifecycle tests; the CLI always uses the defaults. */
+export interface VerificationPorts {
+  readonly start?: (temporaryDirectory: string) => Promise<OwnedCluster>;
+  readonly phases?: readonly VerificationPhase[];
+  readonly capacity?: typeof temporaryCapacity;
+}
+
+export async function startOwnedCluster(temporaryDirectory: string): Promise<OwnedCluster> {
+  const cluster = await startDisposablePostgres({ temporaryDirectory });
+  const options = cluster.admin.options;
+  return {
+    connection: {
+      user: String(options.user),
+      password: String(options.password),
+      host: String(options.host),
+      port: Number(options.port ?? 5432),
+    },
+    processes: {
+      supervisorPid: cluster.supervisorPid,
+      watchdogPid: cluster.watchdogPid,
+      serverPid: cluster.serverPid,
+    },
+    close: () => cluster.close(),
+  };
+}
+
+export function connectionUrl(connection: OwnedCluster['connection']): string {
+  const url = new URL('postgres://localhost/postgres');
+  url.username = encodeURIComponent(connection.user);
+  url.password = encodeURIComponent(connection.password);
+  url.searchParams.set('host', connection.host);
+  url.searchParams.set('port', String(connection.port));
+  return url.href;
+}
+
+export function redactLine(line: string, secrets: readonly string[]): string {
+  const escape = String.fromCharCode(27);
+  let clean = line.replace(new RegExp(`${escape}\\[[0-?]*[ -/]*[@-~]`, 'g'), '');
+  clean = [...clean]
+    .filter((character) => {
+      const code = character.charCodeAt(0);
+      return (code >= 32 && code !== 127) || code === 9;
+    })
+    .join('');
+  for (const secret of [...secrets].filter(Boolean).sort((a, b) => b.length - a.length))
+    clean = clean.split(secret).join('[redacted]');
+  clean = clean.replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi, '[database URL redacted]');
+  return Buffer.byteLength(clean) > LINE_BYTES
+    ? `${Buffer.from(clean).subarray(0, LINE_BYTES).toString('utf8')} [line truncated]`
+    : clean;
+}
+
+export type StorageFailure = 'user-quota-exhausted' | 'filesystem-space-exhausted';
+
+export function storageFailure(text: string): StorageFailure | undefined {
+  if (/EDQUOT|disk quota exceeded/i.test(text)) return 'user-quota-exhausted';
+  if (/ENOSPC|no space left on device/i.test(text)) return 'filesystem-space-exhausted';
+  return undefined;
+}
+
+/**
+ * Bounded, line-redacted log. Secrets are removed from each complete line before
+ * anything is retained, so truncation can never keep a partial credential.
+ */
+export class BoundedLog {
+  private partial = '';
+  private head: string[] = [];
+  private headBytes = 0;
+  private tail: string[] = [];
+  private tailBytes = 0;
+  private omitted = 0;
+  totalBytes = 0;
+  storage: StorageFailure | undefined;
+  constructor(private readonly secrets: readonly string[]) {}
+  write(chunk: Buffer): void {
+    this.totalBytes += chunk.length;
+    const lines = (this.partial + chunk.toString('utf8')).split('\n');
+    this.partial = lines.pop() ?? '';
+    // An unterminated line is cut at a bounded length; its remainder is dropped.
+    if (Buffer.byteLength(this.partial) > LINE_BYTES * 4) {
+      lines.push(this.partial.slice(0, LINE_BYTES * 2));
+      this.partial = '';
+    }
+    for (const line of lines) this.add(line);
+  }
+  private add(raw: string): void {
+    this.storage = this.storage === 'user-quota-exhausted' ? this.storage : storageFailure(raw);
+    const line = redactLine(raw, this.secrets) + '\n';
+    const size = Buffer.byteLength(line);
+    if (this.headBytes + size <= HEAD_BYTES && this.tail.length === 0) {
+      this.head.push(line);
+      this.headBytes += size;
+      return;
+    }
+    this.tail.push(line);
+    this.tailBytes += size;
+    while (this.tailBytes > TAIL_BYTES && this.tail.length > 0) {
+      this.tailBytes -= Buffer.byteLength(this.tail.shift() ?? '');
+      this.omitted++;
+    }
+  }
+  text(): string {
+    if (this.partial) {
+      this.add(this.partial);
+      this.partial = '';
+    }
+    const gap = this.omitted ? [`[${this.omitted} line(s) omitted]\n`] : [];
+    return [...this.head, ...gap, ...this.tail].join('');
+  }
+}
+
+export interface TemporaryCapacity {
+  filesystemAvailableBytes: number;
+  filesystemAvailableInodes: number;
+  /** Node cannot read quotactl; this states whether the mount enforces one. */
+  userQuota: 'enforced-not-measured' | 'not-enabled' | 'unknown';
+}
+
+export function quotaFromMountinfo(
+  mountinfo: string,
+  path: string,
+): TemporaryCapacity['userQuota'] {
+  let best: { point: string; options: string } | undefined;
+  for (const line of mountinfo.split('\n')) {
+    const [left, right] = line.split(' - ');
+    const fields = left?.split(' ') ?? [];
+    const point = fields[4]?.replace(/\\040/g, ' ');
+    if (!point || right === undefined) continue;
+    const inside = point === '/' || path === point || path.startsWith(`${point}/`);
+    if (inside && (!best || point.length >= best.point.length))
+      best = { point, options: `${fields[5] ?? ''},${right.split(' ')[2] ?? ''}` };
+  }
+  if (!best) return 'unknown';
+  return /(?:^|,)(?:usr|grp|prj)?quota(?:,|$)|(?:^|,)(?:usr|grp|prj)jquota=/.test(best.options)
+    ? 'enforced-not-measured'
+    : 'not-enabled';
+}
+
+export async function temporaryCapacity(parent: string): Promise<TemporaryCapacity> {
+  const stats = await statfs(parent);
+  let userQuota: TemporaryCapacity['userQuota'] = 'unknown';
+  try {
+    userQuota = quotaFromMountinfo(await readFile('/proc/self/mountinfo', 'utf8'), parent);
+  } catch {
+    // Without mountinfo the quota state is unknown, never assumed absent.
+  }
+  return {
+    filesystemAvailableBytes: stats.bavail * stats.bsize,
+    filesystemAvailableInodes: stats.ffree,
+    userQuota,
+  };
+}
+
+/** Reject parents whose deepest owned socket would exceed SOCKET_PATH_LIMIT. */
+export function assertTemporarySocketRoot(parent: string, verificationRoots = 2): void {
+  const socket = join(
+    parent,
+    ...Array<string>(verificationRoots).fill('ctrverify-XXXXXX'),
+    'ctrpg-XXXXXX',
+    'socket',
+    '.s.PGSQL.5432',
+  );
+  if (Buffer.byteLength(socket) > SOCKET_PATH_LIMIT)
+    throw new VerificationFailure(
+      'temporary-root-too-long',
+      `temporary root ${parent} is too long for PostgreSQL Unix sockets; choose one of at most ${SOCKET_PATH_LIMIT - (Buffer.byteLength(socket) - Buffer.byteLength(parent))} bytes`,
+    );
+}
+
+export class VerificationFailure extends Error {
+  constructor(
+    readonly category: string,
+    message = `database verification failed (${category})`,
+  ) {
+    super(message);
+  }
+}
+
+interface PhaseResult {
+  name: string;
+  code: number | null;
+  signal: NodeJS.Signals | null;
+  passed: boolean;
+  stopReason?: 'cancelled' | 'timeout';
+  failureCategory?: string;
+  outputBytes: number;
+  storage?: StorageFailure;
+}
+
+async function runPhase(
+  phase: VerificationPhase,
+  options: VerificationOptions,
+  archive: string,
+  env: NodeJS.ProcessEnv,
+  secrets: readonly string[],
+): Promise<PhaseResult> {
+  const log = new BoundedLog(secrets);
+  let stopReason: PhaseResult['stopReason'];
+  let spawnFailed = false;
+  // setpriv makes the kernel deliver SIGTERM to the phase if this launcher dies.
+  // ChildProcess.kill targets only this exact child; never signal a PID or group.
+  const child = spawn('setpriv', ['--pdeathsig', 'TERM', process.execPath, ...phase.args], {
+    cwd: options.cwd,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stdout.on('data', (chunk: Buffer) => log.write(chunk));
+  child.stderr.on('data', (chunk: Buffer) => log.write(chunk));
+  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((done) => {
+    child.once('exit', (code, signal) => done({ code, signal }));
+    child.once('error', () => {
+      spawnFailed = true;
+      if (child.pid === undefined) done({ code: null, signal: null });
+    });
+  });
+  let escalation: ReturnType<typeof setTimeout> | undefined;
+  const stop = (reason: 'cancelled' | 'timeout') => {
+    if (stopReason || child.exitCode !== null || child.signalCode !== null) return;
+    stopReason = reason;
+    child.kill('SIGTERM');
+    escalation = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    }, options.killGraceMs ?? 10_000);
+  };
+  const onAbort = () => stop('cancelled');
+  options.signal?.addEventListener('abort', onAbort, { once: true });
+  if (options.signal?.aborted) stop('cancelled');
+  const timeout = setTimeout(() => stop('timeout'), options.phaseTimeoutMs ?? 900_000);
+  const result = await exited;
+  clearTimeout(timeout);
+  if (escalation) clearTimeout(escalation);
+  options.signal?.removeEventListener('abort', onAbort);
+  // A descendant can keep inherited pipes open; bound the wait, then stop reading.
+  await Promise.race([
+    Promise.all([
+      new Promise((done) =>
+        child.stdout.readableEnded ? done(0) : child.stdout.once('close', done),
+      ),
+      new Promise((done) =>
+        child.stderr.readableEnded ? done(0) : child.stderr.once('close', done),
+      ),
+    ]),
+    new Promise((done) => setTimeout(done, 5_000).unref()),
+  ]);
+  child.stdout.destroy();
+  child.stderr.destroy();
+  const output = log.text();
+  const missingOutput = phase.expectedOutput !== undefined && !phase.expectedOutput.test(output);
+  const passed = !spawnFailed && !stopReason && result.code === 0 && !missingOutput;
+  const failureCategory = passed
+    ? undefined
+    : (stopReason ??
+      (spawnFailed
+        ? 'phase-launch-failed'
+        : (log.storage ??
+          (missingOutput && result.code === 0 ? 'expected-output-missing' : 'phase-failed'))));
+  const phaseResult: PhaseResult = {
+    name: phase.name,
+    ...result,
+    passed,
+    ...(stopReason ? { stopReason } : {}),
+    ...(failureCategory ? { failureCategory } : {}),
+    outputBytes: log.totalBytes,
+    ...(log.storage ? { storage: log.storage } : {}),
+  };
+  await writeFile(join(archive, `${phase.name}.log`), output, { mode: 0o600 });
+  await writeJson(join(archive, `${phase.name}.json`), phaseResult);
+  return phaseResult;
+}
+
+function writeJson(path: string, value: unknown): Promise<void> {
+  return writeFile(path, JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
+}
+
+/** Remove only marked run directories this launcher created, oldest first. */
+export async function pruneArchive(parent: string, keep: number): Promise<string[]> {
+  const runs: string[] = [];
+  for (const entry of await readdir(parent, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^run-[0-9TZ-]+-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
+    try {
+      if ((await lstat(join(parent, entry.name, RUN_MARKER))).isFile()) runs.push(entry.name);
+    } catch {
+      // Unmarked directories are not owned by this launcher.
+    }
+  }
+  const removed = runs.sort().slice(0, Math.max(0, runs.length - keep));
+  for (const name of removed) await rm(join(parent, name), { recursive: true, force: true });
+  return removed;
+}
+
+async function clusterRoots(temporary: string): Promise<string[]> {
+  return (await readdir(temporary)).filter((name) => name.startsWith('ctrpg-'));
+}
+
+export async function runDatabaseVerification(
+  options: VerificationOptions,
+  ports: VerificationPorts = {},
+): Promise<string> {
+  const phases = ports.phases ?? DATABASE_VERIFICATION_PHASES;
+  const keepRuns = options.keepRuns ?? DEFAULT_KEEP_RUNS;
+  if (!Number.isInteger(keepRuns) || keepRuns < 1 || keepRuns > 1000)
+    throw new VerificationFailure(
+      'invalid-arguments',
+      'keep-runs must be an integer from 1 to 1000',
+    );
+  const temporaryInput = options.temporaryParent ?? tmpdir();
+  if (!isAbsolute(options.archiveParent) || !isAbsolute(temporaryInput))
+    throw new VerificationFailure('invalid-arguments', 'verification directories must be absolute');
+  const parent = await realpath(temporaryInput);
+  // The fixed gate's own real launcher test nests one more ctrverify root under TMPDIR.
+  assertTemporarySocketRoot(parent, ports.phases === undefined ? 2 : 1);
+  await mkdir(options.archiveParent, { recursive: true, mode: 0o700 });
+  const archiveParent = await realpath(options.archiveParent);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const archive = await mkdtemp(join(archiveParent, `run-${stamp}-`));
+  await writeFile(join(archive, RUN_MARKER), '', { mode: 0o600 });
+  const capacity = await (ports.capacity ?? temporaryCapacity)(parent);
+  const phaseResults: PhaseResult[] = [];
+  let failure: VerificationFailure | undefined;
+  let temporary: string | undefined;
+  let remaining: string[] = [];
+  let cluster: OwnedCluster | undefined;
+  let failureDetail: string | undefined;
+  try {
+    await writeJson(join(archive, 'capacity.json'), { parent, ...capacity });
+    if (capacity.filesystemAvailableBytes < MIN_FREE_BYTES)
+      throw new VerificationFailure('filesystem-space-insufficient');
+    if (capacity.filesystemAvailableInodes < MIN_FREE_INODES)
+      throw new VerificationFailure('filesystem-inodes-insufficient');
+    temporary = await mkdtemp(join(parent, 'ctrverify-'));
+    if (options.signal?.aborted) throw new VerificationFailure('cancelled');
+    // Startup is bounded by the fixture's own deadlines; cancellation then closes it.
+    cluster = await (ports.start ?? startOwnedCluster)(temporary);
+    const url = connectionUrl(cluster.connection);
+    await writeJson(join(archive, 'owned.json'), { temporary, ...cluster.processes });
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    for (const key of Object.keys(env)) if (key.startsWith('PG')) delete env[key];
+    Object.assign(env, {
+      TMPDIR: temporary,
+      DATABASE_URL: url,
+      DB_TESTS_REQUIRED: '1',
+      CTR_FIXTURE_TESTS: '1',
+    });
+    const secrets = [
+      url,
+      cluster.connection.password,
+      ...Object.entries(process.env)
+        .filter(([key]) =>
+          /SECRET|TOKEN|PASSWORD|CREDENTIAL|(?:^|_)KEY(?:_|$)|DATABASE_URL/i.test(key),
+        )
+        .map(([, value]) => value ?? ''),
+    ];
+    for (const phase of phases) {
+      if (options.signal?.aborted) throw new VerificationFailure('cancelled');
+      const result = await runPhase(phase, options, archive, env, secrets);
+      phaseResults.push(result);
+      if (!result.passed) throw new VerificationFailure(result.failureCategory ?? 'phase-failed');
+    }
+  } catch (error) {
+    // Fixture startup errors carry fixed labels; still redact and bound them.
+    if (!(error instanceof VerificationFailure) && error instanceof Error)
+      failureDetail = redactLine(error.message, []);
+    failure =
+      error instanceof VerificationFailure
+        ? error
+        : new VerificationFailure(
+            storageFailure(error instanceof Error ? error.message : '') ?? 'startup-failed',
+          );
+  } finally {
+    if (cluster) {
+      try {
+        await cluster.close();
+      } catch {
+        failure ??= new VerificationFailure('cluster-cleanup-failed');
+      }
+    }
+    if (temporary) {
+      // The watchdogs own cluster data. Wait for their disposal; never delete a ctrpg root.
+      const deadline = Date.now() + (options.cleanupWaitMs ?? 15_000);
+      remaining = await clusterRoots(temporary);
+      while (remaining.length > 0 && Date.now() < deadline) {
+        await new Promise((done) => setTimeout(done, 100));
+        remaining = await clusterRoots(temporary);
+      }
+      if (remaining.length === 0) await rm(temporary, { recursive: true, force: true });
+      else failure ??= new VerificationFailure('cluster-data-not-disposed');
+    }
+    if (options.signal?.aborted && !failure) failure = new VerificationFailure('cancelled');
+    await writeJson(join(archive, 'result.json'), {
+      passed: failure === undefined,
+      failureCategory: failure?.category,
+      ...(failureDetail ? { failureDetail } : {}),
+      phases: phaseResults.map(({ name, passed }) => ({ name, passed })),
+      dataRetention:
+        remaining.length === 0 ? 'owned data removed' : 'cluster disposal not confirmed',
+      ...(remaining.length ? { retainedTemporary: temporary } : {}),
+      completed: new Date().toISOString(),
+    });
+    await pruneArchive(archiveParent, keepRuns);
+  }
+  if (failure)
+    throw new VerificationFailure(
+      failure.category,
+      `${failure.message}; bounded evidence: ${archive}`,
+    );
+  return archive;
+}
+
+const USAGE =
+  'usage: verify:owned [--temp-root <absolute dir>] [--archive-dir <absolute dir>] [--keep-runs <n>]';
+
+export function parseVerificationArguments(
+  args: readonly string[],
+  cwd: string,
+): VerificationOptions {
+  let temporaryParent = process.env['CTR_DB_VERIFY_TMPDIR'] || undefined;
+  let archiveParent = resolve(cwd, '../../.artifacts/db-verification');
+  let keepRuns: number | undefined;
+  const seen = new Set<string>();
+  for (let i = 0; i < args.length; i += 2) {
+    const key = args[i] ?? '';
+    const value = args[i + 1];
+    if (!['--temp-root', '--archive-dir', '--keep-runs'].includes(key) || !value || seen.has(key))
+      throw new VerificationFailure('invalid-arguments', USAGE);
+    seen.add(key);
+    if (key === '--temp-root') temporaryParent = value;
+    else if (key === '--archive-dir') archiveParent = value;
+    else {
+      if (!/^[0-9]+$/.test(value)) throw new VerificationFailure('invalid-arguments', USAGE);
+      keepRuns = Number(value);
+    }
+  }
+  return {
+    cwd,
+    archiveParent,
+    ...(temporaryParent === undefined ? {} : { temporaryParent }),
+    ...(keepRuns === undefined ? {} : { keepRuns }),
+  };
+}

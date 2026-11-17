@@ -1,0 +1,28 @@
+import {
+  parseVerificationArguments,
+  runDatabaseVerification,
+  VerificationFailure,
+} from './support/database-verification.js';
+
+const cancellation = new AbortController();
+let signalCode = 0;
+for (const [signal, code] of [
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+  ['SIGHUP', 129],
+] as const)
+  process.once(signal, () => {
+    signalCode = code;
+    process.stderr.write(`Received ${signal}; stopping the owned database and its phase.\n`);
+    cancellation.abort();
+  });
+try {
+  const options = parseVerificationArguments(process.argv.slice(2), process.cwd());
+  const archive = await runDatabaseVerification({ ...options, signal: cancellation.signal });
+  process.stdout.write(`Owned database verification passed. Bounded evidence: ${archive}\n`);
+} catch (error) {
+  process.stderr.write(
+    `${error instanceof VerificationFailure ? error.message : `database verification failed (launcher-error): ${error instanceof Error ? error.message : 'unknown'}`}\n`,
+  );
+  process.exitCode = signalCode || 1;
+}

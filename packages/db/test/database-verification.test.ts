@@ -1,0 +1,385 @@
+import { spawn } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  assertTemporarySocketRoot,
+  BoundedLog,
+  HEAD_BYTES,
+  parseVerificationArguments,
+  pruneArchive,
+  quotaFromMountinfo,
+  runDatabaseVerification,
+  storageFailure,
+  TAIL_BYTES,
+  type OwnedCluster,
+  type VerificationPhase,
+} from './support/database-verification.js';
+
+const PASSWORD = 'f'.repeat(64);
+const node = (code: string): string[] => ['-e', code];
+const ample = async () => ({
+  filesystemAvailableBytes: 2 ** 40,
+  filesystemAvailableInodes: 10 ** 7,
+  userQuota: 'not-enabled' as const,
+});
+const alive = (pid: number) => existsSync(`/proc/${pid}`);
+
+async function waitFor(condition: () => boolean, ms = 20_000): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error('condition not reached');
+    await new Promise((done) => setTimeout(done, 50));
+  }
+}
+
+let parent: string;
+let archive: string;
+let closes: number;
+let roots: string[];
+beforeEach(() => {
+  // Keep the parent short: socket path bounds apply to fake runs too.
+  parent = mkdtempSync(join(tmpdir(), 'ctrvt-'));
+  archive = join(parent, 'archive');
+  closes = 0;
+  roots = [];
+  // Unrelated artifacts beside the owned roots must survive every outcome.
+  mkdirSync(join(parent, 'ctrpg-unrelated'));
+  writeFileSync(join(parent, 'ctrpg-unrelated', 'data'), 'keep');
+});
+afterEach(() => {
+  expect(readFileSync(join(parent, 'ctrpg-unrelated', 'data'), 'utf8')).toBe('keep');
+  rmSync(parent, { recursive: true, force: true });
+});
+
+function fakeStart(dispose = true) {
+  return async (temporary: string): Promise<OwnedCluster> => {
+    const root = join(temporary, 'ctrpg-fake');
+    roots.push(root);
+    await mkdir(join(root, 'data'), { recursive: true });
+    writeFileSync(join(root, 'data', 'PG_VERSION'), '16');
+    return {
+      connection: { user: 'ctr_admin', password: PASSWORD, host: join(root, 'socket'), port: 5432 },
+      processes: { supervisorPid: 1, watchdogPid: 2, serverPid: 3 },
+      close: async () => {
+        closes++;
+        if (dispose) await rm(root, { recursive: true });
+      },
+    };
+  };
+}
+
+function run(phases: VerificationPhase[], extra: Record<string, unknown> = {}, dispose = true) {
+  return runDatabaseVerification(
+    { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive, ...extra },
+    { phases, start: fakeStart(dispose), capacity: ample },
+  );
+}
+
+function result(path: string) {
+  return JSON.parse(readFileSync(join(path, 'result.json'), 'utf8')) as {
+    passed: boolean;
+    failureCategory?: string;
+    dataRetention: string;
+    phases: { name: string; passed: boolean }[];
+  };
+}
+
+function onlyRun(): string {
+  const runs = readdirSync(archive).filter((name) => name.startsWith('run-'));
+  expect(runs).toHaveLength(1);
+  return join(archive, runs[0] ?? '');
+}
+
+describe('owned database verification launcher', () => {
+  it('passes required flags, redacts credentials and removes the owned root', async () => {
+    const evidence = await run([
+      {
+        name: 'probe',
+        args: node(
+          'console.log([process.env.DB_TESTS_REQUIRED, process.env.CTR_FIXTURE_TESTS, process.env.TMPDIR, process.env.DATABASE_URL].join(" ")); console.error("pw=" + decodeURIComponent(new URL(process.env.DATABASE_URL).password)); console.log("PGHOST=" + process.env.PGHOST);',
+        ),
+        expectedOutput: /^1 1 /,
+      },
+    ]);
+    const log = readFileSync(join(evidence, 'probe.log'), 'utf8');
+    expect(log).toMatch(/^1 1 \/.*ctrverify-[A-Za-z0-9]{6} \[redacted\]$/m);
+    expect(log).toContain('pw=[redacted]');
+    expect(log).toContain('PGHOST=undefined');
+    expect(log).not.toContain(PASSWORD);
+    expect(result(evidence)).toMatchObject({ passed: true, dataRetention: 'owned data removed' });
+    expect(closes).toBe(1);
+    expect(existsSync(roots[0] ?? '')).toBe(false);
+    expect(readdirSync(parent).filter((name) => name.startsWith('ctrverify-'))).toEqual([]);
+  });
+
+  it('stops at the first failed phase, closes the cluster and reports truthfully', async () => {
+    await expect(
+      run([
+        { name: 'fails', args: node('process.exit(3)') },
+        { name: 'never', args: node('require("fs").writeFileSync("never-ran", "")') },
+      ]),
+    ).rejects.toThrow(/database verification failed \(phase-failed\); bounded evidence: /);
+    const evidence = onlyRun();
+    expect(result(evidence)).toMatchObject({
+      passed: false,
+      failureCategory: 'phase-failed',
+      phases: [{ name: 'fails', passed: false }],
+    });
+    expect(JSON.parse(readFileSync(join(evidence, 'fails.json'), 'utf8'))).toMatchObject({
+      code: 3,
+    });
+    expect(existsSync(join(process.cwd(), 'never-ran'))).toBe(false);
+    expect(closes).toBe(1);
+    expect(existsSync(roots[0] ?? '')).toBe(false);
+  });
+
+  it.each([
+    [
+      'console.error("initdb: could not write: Disk quota exceeded"); process.exit(1)',
+      'user-quota-exhausted',
+    ],
+    [
+      'console.error("ENOSPC: no space left on device"); process.exit(1)',
+      'filesystem-space-exhausted',
+    ],
+    ['console.log("billing fixtures loaded")', 'expected-output-missing'],
+    ['process.exit(2)', 'phase-failed'],
+  ])('classifies phase failure %#', async (code, category) => {
+    const expectedOutput = category === 'expected-output-missing' ? /rows inserted/ : undefined;
+    await expect(
+      run([{ name: 'phase', args: node(code), ...(expectedOutput ? { expectedOutput } : {}) }]),
+    ).rejects.toThrow(`(${category})`);
+    expect(closes).toBe(1);
+  });
+
+  it('fails a phase whose script does not exist', async () => {
+    await expect(run([{ name: 'missing', args: ['/nonexistent/script.js'] }])).rejects.toThrow(
+      /phase-failed/,
+    );
+    expect(closes).toBe(1);
+  });
+
+  it('cancels a phase that ignores SIGTERM without touching unrelated processes', async () => {
+    const unrelated = spawn(process.execPath, node('setInterval(() => {}, 1000)'), {
+      stdio: 'ignore',
+    });
+    try {
+      const cancellation = new AbortController();
+      const pidFile = join(parent, 'phase.pid');
+      const pending = run(
+        [
+          {
+            name: 'stuck',
+            args: node(
+              `process.on("SIGTERM", () => {}); require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`,
+            ),
+          },
+        ],
+        { signal: cancellation.signal, killGraceMs: 200 },
+      );
+      await waitFor(() => existsSync(pidFile));
+      const pid = Number(readFileSync(pidFile, 'utf8'));
+      cancellation.abort();
+      await expect(pending).rejects.toThrow(/\(cancelled\)/);
+      expect(alive(pid)).toBe(false);
+      expect(JSON.parse(readFileSync(join(onlyRun(), 'stuck.json'), 'utf8'))).toMatchObject({
+        signal: 'SIGKILL',
+        stopReason: 'cancelled',
+      });
+      expect(alive(unrelated.pid ?? 0)).toBe(true);
+      expect(closes).toBe(1);
+      expect(existsSync(roots[0] ?? '')).toBe(false);
+    } finally {
+      unrelated.kill();
+    }
+  });
+
+  it('cancels before startup without creating a cluster', async () => {
+    const cancellation = new AbortController();
+    cancellation.abort();
+    await expect(run([], { signal: cancellation.signal })).rejects.toThrow(/\(cancelled\)/);
+    expect(roots).toEqual([]);
+  });
+
+  it('enforces the phase deadline', async () => {
+    await expect(
+      run([{ name: 'slow', args: node('setInterval(() => {}, 1000)') }], { phaseTimeoutMs: 300 }),
+    ).rejects.toThrow(/\(timeout\)/);
+    expect(closes).toBe(1);
+  });
+
+  it('never deletes a cluster root whose disposal was not confirmed', async () => {
+    await expect(run([], { cleanupWaitMs: 200 }, false)).rejects.toThrow(
+      /cluster-data-not-disposed/,
+    );
+    const root = roots[0] ?? '';
+    expect(readFileSync(join(root, 'data', 'PG_VERSION'), 'utf8')).toBe('16');
+    expect(result(onlyRun())).toMatchObject({ dataRetention: 'cluster disposal not confirmed' });
+  });
+
+  it('distinguishes filesystem space from inode capacity before starting', async () => {
+    for (const [capacity, category] of [
+      [
+        { filesystemAvailableBytes: 1, filesystemAvailableInodes: 10 ** 7 },
+        'filesystem-space-insufficient',
+      ],
+      [
+        { filesystemAvailableBytes: 2 ** 40, filesystemAvailableInodes: 5 },
+        'filesystem-inodes-insufficient',
+      ],
+    ] as const) {
+      await expect(
+        runDatabaseVerification(
+          { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive },
+          {
+            phases: [],
+            start: fakeStart(),
+            capacity: async () => ({ ...capacity, userQuota: 'enforced-not-measured' }),
+          },
+        ),
+      ).rejects.toThrow(category);
+    }
+    expect(roots).toEqual([]);
+    expect(readdirSync(parent).filter((name) => name.startsWith('ctrverify-'))).toEqual([]);
+  });
+
+  it('retains a bounded number of marked runs and ignores unmarked directories', async () => {
+    mkdirSync(join(archive, 'run-2000-01-01T00-00-00-000Z-AAAAAA'), { recursive: true });
+    for (let i = 0; i < 3; i++) await run([], { keepRuns: 2 });
+    const names = readdirSync(archive).sort();
+    expect(names).toHaveLength(3);
+    expect(names[0]).toBe('run-2000-01-01T00-00-00-000Z-AAAAAA');
+    expect(await pruneArchive(archive, 1)).toHaveLength(1);
+  });
+
+  it('kills its phase and lets the cluster owner dispose data when the launcher dies', async () => {
+    const pidFile = join(parent, 'owner-phase.pid');
+    const owner = spawn(
+      process.execPath,
+      ['--import', 'tsx', 'test/support/database-verification-owner.ts', parent, archive],
+      { stdio: 'ignore', env: { ...process.env, CTR_OWNER_PID_FILE: pidFile } },
+    );
+    await waitFor(() => existsSync(pidFile));
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    expect(alive(pid)).toBe(true);
+    owner.kill('SIGKILL');
+    await waitFor(() => !alive(pid));
+    // The fake cluster has no independent watchdog, so its root is still retained
+    // and visible rather than removed by the launcher's survivors.
+    expect(readdirSync(parent).some((name) => name.startsWith('ctrverify-'))).toBe(true);
+  });
+});
+
+describe('verification diagnostics', () => {
+  it('bounds the retained log and redacts secrets split across chunks', () => {
+    const log = new BoundedLog([PASSWORD]);
+    log.write(Buffer.from(`first ${PASSWORD.slice(0, 10)}`));
+    log.write(Buffer.from(`${PASSWORD.slice(10)} end\n`));
+    for (let i = 0; i < 5000; i++) log.write(Buffer.from(`line ${i} ${'x'.repeat(40)}\n`));
+    log.write(Buffer.from(`${'y'.repeat(100_000)}`));
+    const text = log.text();
+    expect(text.startsWith('first [redacted] end\n')).toBe(true);
+    expect(text).toMatch(/\[\d+ line\(s\) omitted\]/);
+    expect(text).toContain('line 4999');
+    expect(Buffer.byteLength(text)).toBeLessThan(HEAD_BYTES + TAIL_BYTES + 200);
+    expect(log.totalBytes).toBeGreaterThan(300_000);
+  });
+
+  it('separates quota from filesystem exhaustion', () => {
+    expect(storageFailure('write failed: EDQUOT')).toBe('user-quota-exhausted');
+    expect(storageFailure('No space left on device')).toBe('filesystem-space-exhausted');
+    expect(storageFailure('ordinary failure')).toBeUndefined();
+  });
+
+  it('reports whether the temporary mount enforces a user quota', () => {
+    const mountinfo = [
+      '22 1 0:21 / / rw,relatime - ext4 /dev/root rw',
+      '30 22 0:30 / /tmp rw,nosuid - tmpfs tmpfs rw,usrquota,size=16g',
+      '31 22 0:31 / /var/tmp rw - ext4 /dev/sdb rw',
+    ].join('\n');
+    expect(quotaFromMountinfo(mountinfo, '/tmp/x')).toBe('enforced-not-measured');
+    expect(quotaFromMountinfo(mountinfo, '/var/tmp')).toBe('not-enabled');
+    expect(quotaFromMountinfo(mountinfo, '/tmpfoo')).toBe('not-enabled');
+    expect(quotaFromMountinfo('', '/tmp')).toBe('unknown');
+  });
+
+  it('rejects a temporary root too long for PostgreSQL sockets', () => {
+    expect(() => assertTemporarySocketRoot('/tmp')).not.toThrow();
+    expect(() => assertTemporarySocketRoot(`/${'a'.repeat(31)}`)).not.toThrow();
+    expect(() => assertTemporarySocketRoot(`/${'a'.repeat(32)}`)).toThrow(/at most 32 bytes/);
+  });
+
+  it('parses only the documented options', () => {
+    expect(
+      parseVerificationArguments(['--temp-root', '/t', '--keep-runs', '3'], '/r/packages/db'),
+    ).toMatchObject({
+      temporaryParent: '/t',
+      keepRuns: 3,
+      archiveParent: '/r/.artifacts/db-verification',
+    });
+    for (const args of [
+      ['--database-url', 'postgres://x'],
+      ['--temp-root'],
+      ['--keep-runs', 'many'],
+      ['--temp-root', '/a', '--temp-root', '/b'],
+    ])
+      expect(() => parseVerificationArguments(args, '/r')).toThrow(/usage: verify:owned/);
+  });
+});
+
+const realEnabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
+describe.skipIf(!realEnabled)('owned database verification with real PostgreSQL', () => {
+  it('runs a phase against the private cluster, then stops the server and removes its root', async () => {
+    const evidence = await runDatabaseVerification(
+      { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive },
+      {
+        phases: [
+          {
+            name: 'query',
+            args: [
+              '--input-type=module',
+              '-e',
+              "import pg from 'pg'; const c = new pg.Client({ connectionString: process.env.DATABASE_URL }); await c.connect(); const r = await c.query(\"SELECT extnamespace::regnamespace::text AS s FROM pg_extension WHERE extname = 'btree_gist'\"); console.log('btree_gist in ' + r.rows[0].s); await c.end();",
+            ],
+            expectedOutput: /btree_gist in public/,
+          },
+        ],
+      },
+    );
+    const owned = JSON.parse(readFileSync(join(evidence, 'owned.json'), 'utf8')) as {
+      temporary: string;
+      serverPid: number;
+    };
+    expect(owned.serverPid).toBeGreaterThan(0);
+    expect(alive(owned.serverPid)).toBe(false);
+    expect(existsSync(owned.temporary)).toBe(false);
+  }, 60_000);
+
+  it('disposes the real cluster through its own watchdog when the launcher is killed', async () => {
+    const pidFile = join(parent, 'real-phase.pid');
+    const owner = spawn(
+      process.execPath,
+      ['--import', 'tsx', 'test/support/database-verification-owner.ts', parent, archive, 'real'],
+      { stdio: 'ignore', env: { ...process.env, CTR_OWNER_PID_FILE: pidFile } },
+    );
+    await waitFor(() => existsSync(pidFile), 45_000);
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    const temporary = readdirSync(parent).find((name) => name.startsWith('ctrverify-')) ?? '';
+    const ownedRoots = () =>
+      readdirSync(join(parent, temporary)).filter((name) => name.startsWith('ctrpg-'));
+    expect(ownedRoots()).toHaveLength(1);
+    owner.kill('SIGKILL');
+    await waitFor(() => !alive(pid) && ownedRoots().length === 0, 30_000);
+  }, 90_000);
+});
