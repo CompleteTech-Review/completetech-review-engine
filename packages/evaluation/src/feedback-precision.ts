@@ -52,8 +52,10 @@ export function scoreFeedbackPrecision(
     byId.set(finding.findingId, finding);
   }
 
-  const seen = new Map<string, string>();
-  const signals: CapturedFeedbackSignal[] = [];
+  // Keyed by idempotency key. A redelivery (same key, same signal apart from a later
+  // observation time, e.g. a webhook redelivered with a new receive time) counts once
+  // at its earliest time; any other difference under the same key is a bug.
+  const seen = new Map<string, { identity: string; signal: CapturedFeedbackSignal }>();
   for (const input of signalInputs) {
     const parsed = CapturedFeedbackSignalSchema.safeParse(input);
     if (!parsed.success) throw new FeedbackPrecisionError('signal');
@@ -63,16 +65,20 @@ export function scoreFeedbackPrecision(
     if (finding.reviewRunId !== signal.reviewRunId) {
       throw new FeedbackPrecisionError('review_run_mismatch');
     }
-    const identity = JSON.stringify(signal);
+    const identity = JSON.stringify({ ...signal, occurredAt: undefined });
     const previous = seen.get(signal.idempotencyKey);
     if (previous !== undefined) {
-      // A redelivered signal counts once; a different signal under the same key is a bug.
-      if (previous !== identity) throw new FeedbackPrecisionError('idempotency_conflict');
+      if (previous.identity !== identity) throw new FeedbackPrecisionError('idempotency_conflict');
+      if (Date.parse(signal.occurredAt) < Date.parse(previous.signal.occurredAt)) {
+        previous.signal = signal;
+      }
       continue;
     }
-    seen.set(signal.idempotencyKey, identity);
-    if (signal.actorType === 'user') signals.push(signal);
+    seen.set(signal.idempotencyKey, { identity, signal });
   }
+  const signals = [...seen.values()]
+    .map((entry) => entry.signal)
+    .filter((signal) => signal.actorType === 'user');
 
   signals.sort(
     (a, b) =>

@@ -76,7 +76,12 @@ function signal(
 export interface GitHubFeedbackDelivery {
   readonly event: string;
   readonly deliveryId: string;
-  /** When the delivery was received; thread events carry no event timestamp. */
+  /**
+   * When the delivery was received; thread events carry no event timestamp. A GitHub
+   * redelivery reuses the delivery GUID with a later receive time, so the mapped
+   * signals share an idempotency key and differ only in `occurredAt`; precision
+   * scoring treats those as one signal at the earliest time.
+   */
   readonly receivedAt: string;
   readonly payload: unknown;
 }
@@ -156,6 +161,11 @@ const REACTION_KIND: Readonly<Record<string, CapturedFeedbackKind | undefined>> 
  * GitHub sends no webhook for reactions, so they are read from the REST listing
  * `GET /repos/{owner}/{repo}/pulls/comments/{comment_id}/reactions`. `laugh` and
  * `eyes` carry no verdict and bot reactions are ignored.
+ *
+ * The result is a snapshot of the reactions present now. A reaction removed since an
+ * earlier poll is simply absent; this function cannot emit a withdrawal for it. The
+ * runtime that polls must replace, not append to, a comment's stored reaction signals
+ * (for example by deleting keys under `github:reaction:` that no longer appear).
  */
 export function mapCommentReactions(
   commentId: number,
@@ -230,7 +240,11 @@ export function mapAppliedSuggestion(
     throw new FeedbackPayloadError('start_line');
   }
   const suggestion = extractSuggestion(observation.commentBody);
-  if (suggestion === undefined || suggestion === observation.original) return [];
+  // An empty block deletes the range; deletions are not detected (a blank line at
+  // startLine would otherwise look like an applied deletion).
+  if (suggestion === undefined || suggestion === '' || suggestion === observation.original) {
+    return [];
+  }
   const expected = suggestion.split(/\r?\n/);
   const lines = observation.fileAtCommit.split(/\r?\n/);
   const start = observation.startLine - 1;

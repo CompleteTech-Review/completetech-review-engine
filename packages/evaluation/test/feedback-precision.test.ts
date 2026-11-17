@@ -71,6 +71,19 @@ describe('per-agent precision from feedback signals', () => {
     expect(result[0]?.accepted).toBe(1);
   });
 
+  it('treats a redelivery with a later receive time as the same signal at its first time', () => {
+    const resolve = signal('f1', 'resolve', 1);
+    const dismiss = signal('f1', 'dismiss', 5);
+    const redelivered = { ...resolve, occurredAt: '2026-11-03T12:09:00.000Z' };
+    for (const order of [
+      [resolve, dismiss, redelivered],
+      [redelivered, dismiss, resolve],
+    ]) {
+      const result = scoreFeedbackPrecision(findings.slice(0, 1), order);
+      expect(result[0]).toMatchObject({ accepted: 0, rejected: 1 });
+    }
+  });
+
   it('fails closed on signals not linked to a known finding or with conflicting keys', () => {
     const fail = (signals: unknown[], reason: string, input = findings) => {
       expect(() => scoreFeedbackPrecision(input, signals)).toThrow(FeedbackPrecisionError);

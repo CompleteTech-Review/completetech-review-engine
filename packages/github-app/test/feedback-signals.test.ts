@@ -196,6 +196,17 @@ describe('applied suggestion detection', () => {
     ).toEqual([]);
   });
 
+  it('does not report an empty (deletion) suggestion as applied', () => {
+    const deletion = {
+      ...observation,
+      commentBody: 'Remove this line.\n\n```suggestion\n```\n',
+      startLine: 2,
+      fileAtCommit: 'function f() {\n\nreturn limit;\n}\n',
+    };
+    expect(extractSuggestion(deletion.commentBody)).toBe('');
+    expect(mapAppliedSuggestion(deletion, index)).toEqual([]);
+  });
+
   it('rejects malformed observations', () => {
     expect(() =>
       mapAppliedSuggestion(
