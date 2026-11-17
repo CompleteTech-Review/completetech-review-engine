@@ -485,8 +485,10 @@ repository root, which is ignored by git). Each run writes a private `run-*` dir
 `capacity.json`, `owned.json` (owned directory and process IDs), one `.json` result and one
 `.log` per phase, and `result.json`. No cluster data is archived. Logs are redacted line by
 line (generated passwords, the connection URL, any `postgres://` URL, and values of inherited
-variables whose names look like secrets), stripped of control characters, and bounded to the
-first 16 KiB and the last 48 KiB of each phase's output. Retention policy: the launcher keeps
+variables whose names look like secrets and whose values are at least 8 characters), stripped
+of control characters, and bounded to the first 16 KiB and the last 48 KiB of each phase's
+output. A single line longer than 16 KiB is replaced by `[overlong line dropped]` rather than
+cut, so no fragment of a credential that spans the cut is retained. Retention policy: the launcher keeps
 the newest `--keep-runs` runs (default 10) and deletes older `run-*` directories that carry
 its marker file; it never touches other entries in the archive directory. Put the archive on
 a persistent filesystem rather than tmpfs when the evidence must survive a reboot.

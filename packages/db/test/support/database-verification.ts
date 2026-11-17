@@ -12,6 +12,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { startDisposablePostgres } from './disposable-postgres.js';
 
 /** Bytes of redacted output retained per phase: the first HEAD_BYTES and the last TAIL_BYTES. */
@@ -134,12 +135,30 @@ export function storageFailure(text: string): StorageFailure | undefined {
   return undefined;
 }
 
+/** An unterminated line longer than this is dropped whole: redaction needs the complete line. */
+export const PARTIAL_LINE_BYTES = LINE_BYTES * 4;
+/** Characters of a dropped line kept only to detect a storage error spanning chunks. */
+const STORAGE_SCAN_CHARS = 64;
+/** Inherited values shorter than this are not treated as secrets ('1', 'true', ports). */
+export const MIN_SECRET_LENGTH = 8;
+
+const STORAGE_SEVERITY: Record<StorageFailure, number> = {
+  'filesystem-space-exhausted': 1,
+  'user-quota-exhausted': 2,
+};
+
 /**
  * Bounded, line-redacted log. Secrets are removed from each complete line before
- * anything is retained, so truncation can never keep a partial credential.
+ * anything is retained, so truncation can never keep a partial credential. A line
+ * too long to buffer is dropped whole, never split, and the storage diagnosis keeps
+ * the most specific failure seen on any line.
  */
 export class BoundedLog {
+  private readonly decoder = new StringDecoder('utf8');
   private partial = '';
+  /** True while the rest of an overlong line is being discarded. */
+  private discarding = false;
+  private scan = '';
   private head: string[] = [];
   private headBytes = 0;
   private tail: string[] = [];
@@ -150,18 +169,43 @@ export class BoundedLog {
   constructor(private readonly secrets: readonly string[]) {}
   write(chunk: Buffer): void {
     this.totalBytes += chunk.length;
-    const lines = (this.partial + chunk.toString('utf8')).split('\n');
-    this.partial = lines.pop() ?? '';
-    // An unterminated line is cut at a bounded length; its remainder is dropped.
-    if (Buffer.byteLength(this.partial) > LINE_BYTES * 4) {
-      lines.push(this.partial.slice(0, LINE_BYTES * 2));
-      this.partial = '';
+    this.consume(this.decoder.write(chunk));
+  }
+  private consume(decoded: string): void {
+    let text = decoded;
+    if (this.discarding) {
+      const end = text.indexOf('\n');
+      this.noteStorage(this.scan + (end === -1 ? text : text.slice(0, end)));
+      if (end === -1) {
+        this.scan = (this.scan + text).slice(-STORAGE_SCAN_CHARS);
+        return;
+      }
+      this.discarding = false;
+      this.scan = '';
+      text = text.slice(end + 1);
     }
+    const lines = (this.partial + text).split('\n');
+    this.partial = lines.pop() ?? '';
     for (const line of lines) this.add(line);
+    if (Buffer.byteLength(this.partial) > PARTIAL_LINE_BYTES) {
+      // Any prefix could end inside a credential, so none of this line is retained.
+      this.noteStorage(this.partial);
+      this.retain('[overlong line dropped]\n');
+      this.scan = this.partial.slice(-STORAGE_SCAN_CHARS);
+      this.partial = '';
+      this.discarding = true;
+    }
+  }
+  private noteStorage(text: string): void {
+    const found = storageFailure(text);
+    if (found && (!this.storage || STORAGE_SEVERITY[found] > STORAGE_SEVERITY[this.storage]))
+      this.storage = found;
   }
   private add(raw: string): void {
-    this.storage = this.storage === 'user-quota-exhausted' ? this.storage : storageFailure(raw);
-    const line = redactLine(raw, this.secrets) + '\n';
+    this.noteStorage(raw);
+    this.retain(redactLine(raw, this.secrets) + '\n');
+  }
+  private retain(line: string): void {
     const size = Buffer.byteLength(line);
     if (this.headBytes + size <= HEAD_BYTES && this.tail.length === 0) {
       this.head.push(line);
@@ -176,13 +220,21 @@ export class BoundedLog {
     }
   }
   text(): string {
-    if (this.partial) {
-      this.add(this.partial);
-      this.partial = '';
-    }
+    const rest = this.decoder.end();
+    if (rest) this.consume(rest);
+    if (this.partial && !this.discarding) this.add(this.partial);
+    this.partial = '';
     const gap = this.omitted ? [`[${this.omitted} line(s) omitted]\n`] : [];
     return [...this.head, ...gap, ...this.tail].join('');
   }
+}
+
+/** Values of credential-named inherited variables, ignoring values too short to be secrets. */
+export function inheritedSecrets(env: NodeJS.ProcessEnv): string[] {
+  return Object.entries(env)
+    .filter(([key]) => /SECRET|TOKEN|PASSWORD|CREDENTIAL|(?:^|_)KEY(?:_|$)|DATABASE_URL/i.test(key))
+    .map(([, value]) => value ?? '')
+    .filter((value) => value.length >= MIN_SECRET_LENGTH);
 }
 
 export interface TemporaryCapacity {
@@ -364,8 +416,30 @@ export async function pruneArchive(parent: string, keep: number): Promise<string
   return removed;
 }
 
-async function clusterRoots(temporary: string): Promise<string[]> {
-  return (await readdir(temporary)).filter((name) => name.startsWith('ctrpg-'));
+/**
+ * Cluster roots anywhere inside the owned directory: at its top level and under
+ * nested ctrverify-* roots (the real launcher test nests one). Symlinks are not followed.
+ */
+export async function clusterRoots(temporary: string): Promise<string[]> {
+  const found: string[] = [];
+  const visit = async (directory: string, relative: string, depth: number): Promise<void> => {
+    let entries;
+    try {
+      entries = await readdir(directory, { withFileTypes: true });
+    } catch (error) {
+      // A nested root removed by its own owner mid-walk holds nothing to report.
+      if (depth > 0 && (error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw error;
+    }
+    for (const entry of entries) {
+      const path = relative ? `${relative}/${entry.name}` : entry.name;
+      if (entry.name.startsWith('ctrpg-')) found.push(path);
+      else if (entry.isDirectory() && entry.name.startsWith('ctrverify-') && depth < 4)
+        await visit(join(directory, entry.name), path, depth + 1);
+    }
+  };
+  await visit(temporary, '', 0);
+  return found.sort();
 }
 
 export async function runDatabaseVerification(
@@ -417,15 +491,7 @@ export async function runDatabaseVerification(
       DB_TESTS_REQUIRED: '1',
       CTR_FIXTURE_TESTS: '1',
     });
-    const secrets = [
-      url,
-      cluster.connection.password,
-      ...Object.entries(process.env)
-        .filter(([key]) =>
-          /SECRET|TOKEN|PASSWORD|CREDENTIAL|(?:^|_)KEY(?:_|$)|DATABASE_URL/i.test(key),
-        )
-        .map(([, value]) => value ?? ''),
-    ];
+    const secrets = [url, cluster.connection.password, ...inheritedSecrets(process.env)];
     for (const phase of phases) {
       if (options.signal?.aborted) throw new VerificationFailure('cancelled');
       const result = await runPhase(phase, options, archive, env, secrets);

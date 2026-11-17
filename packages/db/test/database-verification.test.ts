@@ -15,7 +15,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   assertTemporarySocketRoot,
   BoundedLog,
+  clusterRoots,
   HEAD_BYTES,
+  inheritedSecrets,
+  PARTIAL_LINE_BYTES,
   parseVerificationArguments,
   pruneArchive,
   quotaFromMountinfo,
@@ -294,6 +297,94 @@ describe('verification diagnostics', () => {
     expect(text).toContain('line 4999');
     expect(Buffer.byteLength(text)).toBeLessThan(HEAD_BYTES + TAIL_BYTES + 200);
     expect(log.totalBytes).toBeGreaterThan(300_000);
+  });
+
+  it('keeps the storage diagnosis when later output does not match', () => {
+    const log = new BoundedLog([]);
+    log.write(Buffer.from('Error: ENOSPC: no space left on device, write\n'));
+    log.write(Buffer.from('    at writeSync (node:fs:1:1)\nsummary: 1 failed\n'));
+    log.text();
+    expect(log.storage).toBe('filesystem-space-exhausted');
+    const both = new BoundedLog([]);
+    for (const line of ['ENOSPC', 'Disk quota exceeded', 'ENOSPC', 'trailing'])
+      both.write(Buffer.from(`${line}\n`));
+    expect(both.storage).toBe('user-quota-exhausted');
+  });
+
+  it('drops an overlong line whole so no fragment of a straddling secret survives', () => {
+    const secret = 'SECRETPASSWORD123';
+    const log = new BoundedLog([secret]);
+    log.write(Buffer.from('before\n'));
+    const filler = 'z'.repeat(PARTIAL_LINE_BYTES - 5);
+    log.write(Buffer.from(`${filler}${secret.slice(0, 10)}`));
+    log.write(Buffer.from(`${secret.slice(10)} more ENOSPC tail`));
+    log.write(Buffer.from(' still the same line\nafter\n'));
+    const text = log.text();
+    expect(text).not.toContain(secret.slice(10));
+    expect(text).not.toContain(secret.slice(0, 10));
+    expect(text).not.toContain('still the same line');
+    expect(text).toBe('before\n[overlong line dropped]\nafter\n');
+    expect(log.storage).toBe('filesystem-space-exhausted');
+  });
+
+  it('detects a storage error split across chunks of a dropped line', () => {
+    const log = new BoundedLog([]);
+    log.write(Buffer.from(`${'z'.repeat(PARTIAL_LINE_BYTES + 1)}EN`));
+    log.write(Buffer.from('OSPC\n'));
+    expect(log.storage).toBe('filesystem-space-exhausted');
+  });
+
+  it('decodes multi-byte characters split across chunks', () => {
+    const log = new BoundedLog([]);
+    const bytes = Buffer.from('caf\u00e9 \u2713 done\n');
+    log.write(bytes.subarray(0, 4));
+    log.write(bytes.subarray(4, 7));
+    log.write(bytes.subarray(7));
+    expect(log.text()).toBe('caf\u00e9 \u2713 done\n');
+  });
+
+  it('ignores short values of credential-named variables', () => {
+    expect(
+      inheritedSecrets({
+        CI_KEY: '1',
+        GITHUB_TOKEN: 'true',
+        API_SECRET: 'long-enough-secret',
+        HOME: '/home/someone-long',
+      }),
+    ).toEqual(['long-enough-secret']);
+  });
+
+  it('finds cluster roots nested under owned verification roots', async () => {
+    const owned = mkdtempSync(join(parent, 'ctrverify-'));
+    mkdirSync(join(owned, 'ctrverify-inner', 'ctrpg-nested'), { recursive: true });
+    mkdirSync(join(owned, 'other', 'ctrpg-ignored'), { recursive: true });
+    expect(await clusterRoots(owned)).toEqual(['ctrverify-inner/ctrpg-nested']);
+  });
+
+  it('reports a nested cluster root as not disposed instead of deleting it', async () => {
+    let nested = '';
+    await expect(
+      runDatabaseVerification(
+        {
+          cwd: process.cwd(),
+          temporaryParent: parent,
+          archiveParent: archive,
+          cleanupWaitMs: 200,
+        },
+        {
+          phases: [],
+          capacity: ample,
+          start: async (temporary) => {
+            const cluster = await fakeStart()(temporary);
+            nested = join(temporary, 'ctrverify-inner', 'ctrpg-left');
+            mkdirSync(join(nested, 'data'), { recursive: true });
+            writeFileSync(join(nested, 'data', 'PG_VERSION'), '16');
+            return cluster;
+          },
+        },
+      ),
+    ).rejects.toThrow(/cluster-data-not-disposed/);
+    expect(readFileSync(join(nested, 'data', 'PG_VERSION'), 'utf8')).toBe('16');
   });
 
   it('separates quota from filesystem exhaustion', () => {
