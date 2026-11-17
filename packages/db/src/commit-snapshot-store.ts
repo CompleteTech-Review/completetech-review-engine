@@ -144,14 +144,12 @@ function path(value: unknown): string {
   return checked;
 }
 
-function checkCapture(
-  provided: CapturedPullRequest,
+/** Internal shared canonical snapshot validator; not an authentication boundary. */
+export function verifyCanonicalSnapshot(
+  snapshot: Record<string, unknown>,
   binding: SnapshotAdmissionBinding,
-  request: SnapshotAdmissionRequest,
+  request: Pick<SnapshotAdmissionRequest, 'tenantId' | 'pullNumber' | 'expectedHeadSha'>,
 ) {
-  const captured = record(snapshotJson(provided));
-  const snapshot = record(captured.snapshot);
-  const metadata = record(captured.pullRequest);
   if (
     snapshot.schemaVersion !== 1 ||
     snapshot.app !== binding.app ||
@@ -173,8 +171,7 @@ function checkCapture(
     /[\uD800-\uDFFF]/u.test(snapshot.diff) ||
     typeof snapshot.contentHash !== 'string' ||
     !/^[0-9a-f]{64}$/.test(snapshot.contentHash) ||
-    Object.keys(snapshot).length !== 13 ||
-    metadata.state !== 'open'
+    Object.keys(snapshot).length !== 13
   )
     return fail('invalid_input');
   let total = 0;
@@ -266,6 +263,21 @@ function checkCapture(
     ...content,
     document,
     contentHash: snapshot.contentHash,
+  };
+}
+
+function checkCapture(
+  provided: CapturedPullRequest,
+  binding: SnapshotAdmissionBinding,
+  request: SnapshotAdmissionRequest,
+) {
+  const captured = record(snapshotJson(provided));
+  const snapshot = record(captured.snapshot);
+  const metadata = record(captured.pullRequest);
+  if (metadata.state !== 'open') return fail('invalid_input');
+  const checked = verifyCanonicalSnapshot(snapshot, binding, request);
+  return {
+    ...checked,
     title: string(metadata.title, 4096),
     authorLogin: string(metadata.authorLogin, 256),
     baseRef: branchRef(metadata.baseRef),
@@ -419,8 +431,8 @@ export function openCommitSnapshotStore(database: TenantDatabase) {
               const inserted = await queries.query<{ id: string }>(
                 `INSERT INTO commit_snapshots(tenant_id,repository_id,pull_request_id,head_sha,base_sha,diff,files,
                    capture_document,capture_content_hash,capture_app_namespace,capture_installation_id,
-                   capture_github_app_id,merge_base_sha)
-                 VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13)
+                   capture_github_app_id,merge_base_sha,capture_base_ref)
+                 VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14)
                  ON CONFLICT(tenant_id,repository_id,pull_request_id,head_sha) DO NOTHING RETURNING id`,
                 [
                   request.tenantId,
@@ -436,16 +448,18 @@ export function openCommitSnapshotStore(database: TenantDatabase) {
                   internalInstallationId,
                   binding.githubAppId,
                   checked.mergeBaseSha,
+                  checked.baseRef,
                 ],
               );
               const snapshot = await queries.query<{
                 id: string;
+                capture_base_ref: string | null;
                 capture_document: string | null;
                 capture_content_hash: string | null;
                 capture_installation_id: string | null;
                 capture_github_app_id: string | null;
               }>(
-                `SELECT id,capture_document,capture_content_hash,capture_installation_id,capture_github_app_id::text
+                `SELECT id,capture_base_ref,capture_document,capture_content_hash,capture_installation_id,capture_github_app_id::text
                  FROM commit_snapshots WHERE tenant_id=$1 AND repository_id=$2 AND pull_request_id=$3 AND head_sha=$4
                  FOR SHARE`,
                 [request.tenantId, request.repositoryId, pullRequestId, checked.headSha],
@@ -454,6 +468,7 @@ export function openCommitSnapshotStore(database: TenantDatabase) {
               if (
                 !row ||
                 !UUID.test(row.id) ||
+                row.capture_base_ref !== checked.baseRef ||
                 row.capture_document !== checked.document ||
                 row.capture_content_hash !== checked.contentHash ||
                 row.capture_installation_id !== internalInstallationId ||

@@ -1,0 +1,84 @@
+name: Evidence operator contract
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evidence-operator-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evidence-contract:
+    name: Evidence restricted role and service roundtrip
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      localstack:
+        image: localstack/localstack:4.2.0
+        env:
+          SERVICES: s3,kms,secretsmanager
+        ports:
+          - 4566:4566
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install owned PostgreSQL fixture binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+
+      - name: Build evidence and database dependencies
+        run: pnpm exec turbo run build --filter=@ctr/evidence
+
+      - name: Require restricted-role PostgreSQL metadata tests
+        env:
+          CTR_FIXTURE_TESTS: '1'
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+          REPORT: ${{ runner.temp }}/evidence-metadata.json
+        run: |
+          pnpm --filter @ctr/db exec vitest run test/evidence-artifacts.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$REPORT"
+          node -e 'const r = require(process.env.REPORT); const s = r.testResults; if (!r.success || r.numTotalTests !== 12 || r.numPassedTests !== 12 || r.numPendingTests !== 0 || r.numFailedTests !== 0 || s.length !== 1 || !s[0].name.endsWith("/test/evidence-artifacts.test.ts") || s[0].status !== "passed" || s[0].assertionResults.length !== 12 || s[0].assertionResults.some(t => t.status !== "passed")) process.exit(1)'
+
+      - name: Wait for loopback service endpoint
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:4566/_localstack/health; then
+              exit 0
+            fi
+            echo "Waiting for loopback endpoint ($attempt/60)"
+            sleep 1
+          done
+          exit 1
+
+      - name: Require PostgreSQL, S3, KMS, Secrets Manager and HTTP roundtrip
+        env:
+          EVIDENCE_SERVICE_TESTS_REQUIRED: '1'
+          EVIDENCE_LOCALSTACK_ENDPOINT: http://127.0.0.1:4566
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+          REPORT: ${{ runner.temp }}/evidence-service.json
+        run: |
+          pnpm --filter @ctr/evidence exec vitest run test/service-roundtrip.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$REPORT"
+          node -e 'const r = require(process.env.REPORT); const s = r.testResults; if (!r.success || r.numTotalTests !== 7 || r.numPassedTests !== 7 || r.numPendingTests !== 0 || r.numFailedTests !== 0 || s.length !== 1 || !s[0].name.endsWith("/test/service-roundtrip.test.ts") || s[0].status !== "passed" || s[0].assertionResults.length !== 7 || s[0].assertionResults.some(t => t.status !== "passed")) process.exit(1)'

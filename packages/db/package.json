@@ -24,10 +24,11 @@
     "audit:idempotency": "vitest run test/idempotency-audit.test.ts"
   },
   "dependencies": {
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "@ctr/queue": "workspace:*",
+    "@ctr/core": "workspace:*"
   },
   "devDependencies": {
-    "@ctr/core": "workspace:*",
     "@types/node": "^24.10.0",
     "@types/pg": "^8.15.5",
     "tsx": "^4.23.15",

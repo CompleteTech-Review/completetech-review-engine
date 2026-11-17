@@ -1,0 +1,75 @@
+"""Offline checks for the database partition and its required aggregate."""
+import os
+from pathlib import Path
+import re
+import subprocess
+import unittest
+
+WORKFLOW = Path(__file__).resolve().parents[2] / '.github/workflows/ci.yml'
+TEXT = WORKFLOW.read_text(encoding='utf-8')
+
+
+def job(name):
+    match = re.search(rf'^  {re.escape(name)}:\n(.*?)(?=^  [\w-]+:\n|\Z)', TEXT, re.M | re.S)
+    if not match:
+        raise AssertionError(f'missing job {name}')
+    return match.group(1)
+
+
+class DatabasePartitionTests(unittest.TestCase):
+    def test_aggregate_results(self):
+        aggregate = job('database')
+        self.assertIn('name: Database migrations', aggregate)
+        self.assertIn('needs: [database-work, database-operators, planner-operator]', aggregate)
+        self.assertIn('if: ${{ always() }}', aggregate)
+        dependencies = {'DATABASE_RESULT': 'database-work', 'OPERATORS_RESULT': 'database-operators',
+                        'PLANNER_RESULT': 'planner-operator'}
+        for var, dep in dependencies.items():
+            self.assertIn(f'{var}: ${{{{ needs.{dep}.result }}}}', aggregate)
+        script = re.search(r'        run: \|\n((?:          .*\n)+)', aggregate).group(1)
+        def run(values):
+            env = {key: value for key, value in os.environ.items() if key not in dependencies}
+            env.update(values)
+            return subprocess.run(['bash', '-e', '-c', script], env=env, check=False).returncode
+        success = dict.fromkeys(dependencies, 'success')
+        self.assertEqual(run(success), 0)
+        for var in dependencies:
+            for result in ('failure', 'cancelled', 'skipped', ''):
+                with self.subTest(variable=var, result=result or 'missing'):
+                    values = success.copy()
+                    if result:
+                        values[var] = result
+                    else:
+                        del values[var]
+                    self.assertNotEqual(run(values), 0)
+
+    def test_partition_commands_and_setup(self):
+        migration, operators = job('database-work'), job('database-operators')
+        for part in (migration, operators):
+            self.assertIn('timeout-minutes: 10', part)
+            self.assertIn('sudo apt-get install -y postgresql-16 postgresql-contrib util-linux', part)
+            self.assertIn('CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin', part)
+            self.assertNotIn('continue-on-error:', part)
+        self.assertIn('image: postgres:16-alpine', migration)
+        self.assertIn('CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public', migration)
+        migration_commands = ['tsx test/support/catalog-baseline.ts --inventory', 'pnpm --filter @ctr/db test',
+                              'tsx test/support/catalog-baseline.ts --check', 'pnpm idempotency:audit',
+                              'pnpm db:migrate', 'pnpm db:fixtures --target ci']
+        positions = [migration.index(command) for command in migration_commands]
+        self.assertEqual(positions, sorted(positions))
+        commands = ['test/authorization-integration.test.ts', 'test/identity-integration.test.ts',
+                    'test/persisted-mock.integration.test.ts', 'test/snapshot-admission.integration.test.ts',
+                    '@ctr/installations test:integration', 'test/operator-integration.test.ts']
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertEqual(operators.count(command), 1)
+                self.assertNotIn(command, migration)
+        for flag in ("CTR_FIXTURE_TESTS: '1'", "CTR_INSTALLATION_INTEGRATION: '1'",
+                     "CTR_REGISTRY_DATABASE_TESTS: '1'"):
+            self.assertIn(flag, operators)
+        self.assertEqual(migration.count('pnpm db:fixtures --target ci'), 2)
+        self.assertIn("DB_TESTS_REQUIRED: '1'", migration)
+
+
+if __name__ == '__main__':
+    unittest.main()

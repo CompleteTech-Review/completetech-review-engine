@@ -21,13 +21,19 @@ import {
   type FindingLifecycle,
 } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
+import { FingerprintAnchorError } from './fingerprint-anchor.js';
 import {
   MockModelGateway,
   type MockGatewayResponse,
   type ReviewModelGateway,
 } from './mock-gateway.js';
 import { createReviewTelemetry, type ReviewTelemetry } from './telemetry.js';
-import type { MockReviewResult, ReviewInput } from './types.js';
+import type {
+  MockReviewResult,
+  ReconciledMockReviewResult,
+  ReconciliationPrior,
+  ReviewInput,
+} from './types.js';
 
 const HEAD_SHA = /^[0-9a-f]{40}$/;
 
@@ -401,4 +407,235 @@ async function executeMockReview(
     failureMode: parsed.failureMode ?? 'fail_closed',
     reviewEventPolicy: parsed.reviewEventPolicy ?? 'comment_only',
   };
+}
+
+/** Offline supplied-snapshot annotations never change review or publication decisions. */
+export async function runMockReviewWithReconciliation(
+  input: ReviewInput,
+  prior: ReconciliationPrior,
+): Promise<ReconciledMockReviewResult> {
+  // Snapshot plain data before any await. Accessor rejection is consistency protection,
+  // not a hostile-proxy sandbox.
+  let nodes = 0;
+  let metadataBytes = 0;
+  let sourceBytes = 0;
+  const validString = (s: string) => {
+    if (s.includes('\0')) return false;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff) {
+        const d = s.charCodeAt(++i);
+        if (!(d >= 0xdc00 && d <= 0xdfff)) return false;
+      } else if (c >= 0xdc00 && c <= 0xdfff) return false;
+    }
+    return true;
+  };
+  type CopyRole =
+    | 'current-root'
+    | 'files'
+    | 'file'
+    | 'current-content'
+    | 'prior-root'
+    | 'prior-content'
+    | 'metadata';
+  const copy = (v: unknown, depth: number, role: CopyRole): unknown => {
+    if (++nodes > 100000 || depth > 16) throw new TypeError('Invalid reconciliation input');
+    if (typeof v === 'string') {
+      const source = role === 'current-content' || role === 'prior-content';
+      if (source && v.length > 512 * 1024) throw new TypeError('Invalid reconciliation input');
+      if (role === 'current-content' && sourceBytes + v.length > 4 * 1024 * 1024)
+        throw new TypeError('Invalid reconciliation input');
+      if (!source && metadataBytes + v.length > 65536)
+        throw new TypeError('Invalid reconciliation input');
+      if (!validString(v)) throw new TypeError('Invalid reconciliation input');
+      const bytes = Buffer.byteLength(v);
+      if (source && bytes > 512 * 1024) throw new TypeError('Invalid reconciliation input');
+      if (role === 'current-content') {
+        sourceBytes += bytes;
+        if (sourceBytes > 4 * 1024 * 1024) throw new TypeError('Invalid reconciliation input');
+      } else if (!source) {
+        metadataBytes += bytes;
+        if (metadataBytes > 65536) throw new TypeError('Invalid reconciliation input');
+      }
+      return v;
+    }
+    if (v === null || typeof v === 'boolean' || v === undefined) return v;
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    if (typeof v !== 'object') throw new TypeError('Invalid reconciliation input');
+    const a = Array.isArray(v),
+      proto = Object.getPrototypeOf(v);
+    if (a ? proto !== Array.prototype : proto !== Object.prototype && proto !== null)
+      throw new TypeError('Invalid reconciliation input');
+    if (role === 'files') {
+      if (!a) throw new TypeError('Invalid reconciliation input');
+      const length = Object.getOwnPropertyDescriptor(v, 'length');
+      if (
+        !length ||
+        !('value' in length) ||
+        !Number.isSafeInteger(length.value) ||
+        length.value > 100
+      )
+        throw new TypeError('Invalid reconciliation input');
+    }
+    const keys = Reflect.ownKeys(v);
+    if (keys.length > 100001 || keys.some((k) => typeof k !== 'string'))
+      throw new TypeError('Invalid reconciliation input');
+    if (a) {
+      const length = Object.getOwnPropertyDescriptor(v, 'length');
+      if (
+        !length ||
+        !('value' in length) ||
+        !Number.isSafeInteger(length.value) ||
+        length.value < 0 ||
+        keys.length !== length.value + 1
+      )
+        throw new TypeError('Invalid reconciliation input');
+      for (let i = 0; i < length.value; i++) {
+        const d = Object.getOwnPropertyDescriptor(v, String(i));
+        if (!d || !('value' in d) || !d.enumerable)
+          throw new TypeError('Invalid reconciliation input');
+      }
+    }
+    const out: Record<string, unknown> | unknown[] = a ? [] : {};
+    for (const key of keys as string[]) {
+      if (a && key === 'length') continue;
+      if (
+        a &&
+        (!/^(0|[1-9][0-9]*)$/.test(key) ||
+          Number(key) >= (v as unknown[]).length ||
+          String(Number(key)) !== key)
+      )
+        throw new TypeError('Invalid reconciliation input');
+      if (metadataBytes + key.length > 65536 || !validString(key))
+        throw new TypeError('Invalid reconciliation input');
+      metadataBytes += Buffer.byteLength(key);
+      if (metadataBytes > 65536 || key === '__proto__')
+        throw new TypeError('Invalid reconciliation input');
+      const d = Object.getOwnPropertyDescriptor(v, key);
+      if (!d || !('value' in d) || !d.enumerable)
+        throw new TypeError('Invalid reconciliation input');
+      const childRole: CopyRole =
+        role === 'current-root' && key === 'files'
+          ? 'files'
+          : role === 'files'
+            ? 'file'
+            : role === 'file' && key === 'content'
+              ? 'current-content'
+              : role === 'prior-root' && key === 'content'
+                ? 'prior-content'
+                : 'metadata';
+      Object.defineProperty(out, key, {
+        value: copy(d.value, depth + 1, childRole),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
+    return out;
+  };
+  let current: ReviewInput, history: ReconciliationPrior;
+  try {
+    current = ReviewInputSchema.parse(copy(input, 0, 'current-root')) as ReviewInput;
+    history = copy(prior, 0, 'prior-root') as ReconciliationPrior;
+    const priorKeys = [
+      'tenantId',
+      'repository',
+      'pullRequestNumber',
+      'headSha',
+      'path',
+      'content',
+      'fingerprint',
+      'state',
+      'agentKey',
+      'rule',
+      'algorithm',
+      'anchorCodec',
+    ];
+    if (
+      !history ||
+      Object.keys(history).length !== priorKeys.length ||
+      priorKeys.some((k) => !Object.hasOwn(history, k))
+    )
+      throw 0;
+    if (
+      !HEAD_SHA.test(history.headSha) ||
+      !HEAD_SHA.test(current.headSha) ||
+      history.headSha === current.headSha ||
+      history.tenantId !== current.tenantId ||
+      history.repository !== current.repository ||
+      history.pullRequestNumber !== current.pullRequestNumber ||
+      history.agentKey !== 'mock-reviewer' ||
+      history.rule !== 'security/no-eval' ||
+      history.algorithm !== 'ctr-finding/v2' ||
+      history.anchorCodec !== 'typescript-5.9.3/ast-v1' ||
+      !/^[0-9a-f]{32}$/.test(history.fingerprint) ||
+      !['open', 'resolved'].includes(history.state) ||
+      typeof history.path !== 'string' ||
+      !history.path ||
+      typeof history.content !== 'string' ||
+      !Array.isArray(current.files) ||
+      current.files.length > 100
+    )
+      throw 0;
+  } catch {
+    throw new TypeError('Invalid reconciliation input');
+  }
+  const result = await runMockReview(current);
+  const base = {
+    basis: 'supplied-snapshots-and-caller-asserted-history' as const,
+    priorHeadSha: history.headSha,
+    currentHeadSha: current.headSha,
+    fingerprint: history.fingerprint,
+    path: history.path,
+  };
+  const file = current.files.find((f) => f.path === history.path);
+  if (!file || !/\.(?:[cm]?[jt]s|[jt]sx)$/i.test(history.path))
+    return {
+      ...result,
+      reconciliation: { ...base, classification: 'unknown', reason: 'current_unavailable' },
+    };
+  try {
+    const { observeReconciliationTarget } = await import('./fingerprint-anchor.js');
+    const [before, after] = await observeReconciliationTarget(
+      history.path,
+      history.content,
+      file.content,
+      history.fingerprint,
+    );
+    if (before === null)
+      return {
+        ...result,
+        reconciliation: { ...base, classification: 'unknown', reason: 'target_unverified' },
+      };
+    if (after !== null)
+      return {
+        ...result,
+        reconciliation: {
+          ...base,
+          classification: history.state === 'resolved' ? 'regressed' : 'unchanged',
+          reason: 'matched',
+          currentLine: after,
+        },
+      };
+    return {
+      ...result,
+      reconciliation: {
+        ...base,
+        classification: history.state === 'resolved' ? 'unchanged' : 'resolved_in_observed_scope',
+        reason: 'absent',
+      },
+    };
+  } catch (error) {
+    return {
+      ...result,
+      reconciliation: {
+        ...base,
+        classification: 'unknown',
+        reason:
+          error instanceof FingerprintAnchorError && error.code === 'RESOURCE_LIMIT'
+            ? 'resource_limit'
+            : 'observation_failed',
+      },
+    };
+  }
 }

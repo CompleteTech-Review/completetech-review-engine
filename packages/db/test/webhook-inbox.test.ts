@@ -160,6 +160,69 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     inbox = createWebhookInbox(database, metadata);
   }, 30000);
 
+  it.skipIf(process.env.CTR_REFERENCE_EXPERIMENTS !== '1')(
+    'separately observes a held claim checkout and subsequent claim recovery',
+    async () => {
+      const events: Array<{ stage: string; outcome: string }> = [];
+      const isolated = openTenantDatabase({
+        connectionString: connectionString('ingress_tenant'),
+        schema,
+        maxConnections: 1,
+        transactionTimeoutMs: 10_000,
+        onIngressDatabaseEvent: (event) => {
+          events.push(event);
+        },
+      });
+      const store = createWebhookInbox(isolated, metadata);
+      let release!: () => void;
+      let entered!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const ready = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      let first: Promise<void> | undefined;
+      try {
+        const accepted = await store.accept(record());
+        if (accepted.kind !== 'ready') throw new Error('Synthetic fixture did not persist');
+        first = isolated.transaction(bindings[0]!.tenantId, async () => {
+          entered();
+          await held;
+        });
+        await ready;
+        const reference = { version: 1 as const, id: accepted.referenceId };
+        const attempt = await store.claim(
+          { owner: randomUUID(), limit: 1, leaseMs: 30_000, reference },
+          AbortSignal.timeout(2000),
+        );
+        expect(attempt).toHaveLength(0);
+        expect(attempt.unavailable).toBe(true);
+        release();
+        await first;
+        const recovered = await store.claim({
+          owner: randomUUID(),
+          limit: 1,
+          leaseMs: 30_000,
+          reference,
+        });
+        expect(recovered).toHaveLength(1);
+        expect(await store.defer(recovered[0]!, { delayMs: 10, outcome: 'unknown' })).toBe(true);
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(
+          events.some(
+            (event) => event.stage === 'tenant_checkout' && event.outcome === 'unavailable',
+          ),
+        ).toBe(true);
+      } finally {
+        release();
+        await first?.catch(() => {});
+        await isolated.close();
+      }
+    },
+    15_000,
+  );
+
   const cleanupDiagnostics = webhookCleanupDiagnostics();
   // eslint-disable-next-line no-empty-pattern -- Vitest requires a fixture destructuring pattern.
   aroundAll(async (runSuite, {}, suite) => {
@@ -171,6 +234,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       // the suite before runSuite returns, even when all close actions settled.
       cleanupDiagnostics.report(
         suite.result?.state === 'fail' && suite.result.hooks?.afterAll === 'run',
+        fixture?.cleanupPhases,
       );
     }
   });
@@ -665,6 +729,42 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0023_durable_webhook_ingress.down.sql', import.meta.url),
       'utf8',
     );
+    const evaluationInverse = readFileSync(
+      new URL('../migrations/0041_evaluation_runtime.down.sql', import.meta.url),
+      'utf8',
+    );
+    const baseRefInverse = readFileSync(
+      new URL('../migrations/0044_snapshot_base_ref.down.sql', import.meta.url),
+      'utf8',
+    );
+    const grantInverse = readFileSync(
+      new URL('../migrations/0045_model_use_grants.down.sql', import.meta.url),
+      'utf8',
+    );
+    const poolInverse = readFileSync(
+      new URL('../migrations/0042_model_pools_and_tiers.down.sql', import.meta.url),
+      'utf8',
+    );
+    const registryInverse = readFileSync(
+      new URL('../migrations/0040_model_registry.down.sql', import.meta.url),
+      'utf8',
+    );
+    const evidenceInverse = readFileSync(
+      new URL('../migrations/0039_evidence_artifacts.down.sql', import.meta.url),
+      'utf8',
+    );
+    const plannerInverse = readFileSync(
+      new URL('../migrations/0037_planner_comment_runtime.down.sql', import.meta.url),
+      'utf8',
+    );
+    const identityInverse = readFileSync(
+      new URL('../migrations/0036_identity_sessions.down.sql', import.meta.url),
+      'utf8',
+    );
+    const handoffInverse = readFileSync(
+      new URL('../migrations/0035_workflow_handoff.down.sql', import.meta.url),
+      'utf8',
+    );
     const lifecycleInverse = readFileSync(
       new URL('../migrations/0034_installation_lifecycle.down.sql', import.meta.url),
       'utf8',
@@ -804,6 +904,15 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         await client.query(`SET LOCAL search_path TO "${target}", public`);
         // Reverse the full later chain in order. Each inverse retains its guard.
         // A rejected 0023 downgrade rolls every preceding inverse back atomically.
+        await client.query(grantInverse);
+        await client.query(baseRefInverse);
+        await client.query(poolInverse);
+        await client.query(evaluationInverse);
+        await client.query(registryInverse);
+        await client.query(evidenceInverse);
+        await client.query(plannerInverse);
+        await client.query(identityInverse);
+        await client.query(handoffInverse);
         await client.query(lifecycleInverse);
         await client.query(snapshotInverse);
         await client.query(executionInverse);
@@ -829,6 +938,22 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           client.release();
         }
       }
+      const latestTables = await fixture.admin.query(
+        'SELECT to_regclass($1) AS planner, to_regclass($2) AS identity',
+        [`${target}.planner_comment_fences`, `${target}.identity_sessions`],
+      );
+      for (const value of Object.values(latestTables.rows[0]!))
+        expect(value === null).toBe(scenario === 'roundtrip');
+      const handoffTables = await fixture.admin.query(
+        'SELECT to_regclass($1) AS handoff, to_regclass($2) AS routes, to_regclass($3) AS receipts',
+        [
+          `${target}.review_workflow_handoffs`,
+          `${target}.webhook_consumer_routes`,
+          `${target}.webhook_workflow_receipts`,
+        ],
+      );
+      for (const value of Object.values(handoffTables.rows[0]!))
+        expect(value === null).toBe(scenario === 'roundtrip');
       const lifecycleTable = await fixture.admin.query(`SELECT to_regclass($1) AS object`, [
         `${target}.installation_lifecycle_receipts`,
       ]);
@@ -836,11 +961,14 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       const laterObjects = await fixture.admin.query(
         `SELECT to_regclass($1) AS evidence,
            EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=$2
-             AND table_name='commit_snapshots' AND column_name='capture_document') AS capture`,
+             AND table_name='commit_snapshots' AND column_name='capture_document') AS capture,
+           EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=$2
+             AND table_name='commit_snapshots' AND column_name='capture_base_ref') AS base_ref`,
         [`${target}.review_execution_evidence`, target],
       );
       expect(laterObjects.rows[0]?.evidence === null).toBe(scenario === 'roundtrip');
       expect(laterObjects.rows[0]?.capture).toBe(scenario !== 'roundtrip');
+      expect(laterObjects.rows[0]?.base_ref).toBe(scenario !== 'roundtrip');
       const forced = (
         await fixture.admin.query(
           `SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND relname=ANY($2::text[]) ORDER BY relname`,
@@ -1081,7 +1209,22 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       expect(
         (await runMigrations(fixture.worker, { directory: migrations, schema: upgradeSchema }))
           .applied,
-      ).toEqual(['0023', '0024', '0028', '0034']);
+      ).toEqual([
+        '0023',
+        '0024',
+        '0028',
+        '0034',
+        '0035',
+        '0036',
+        '0037',
+        '0039',
+        '0040',
+        '0041',
+        '0042',
+        '0044',
+        '0045',
+        '0046',
+      ]);
       expect(
         (
           await fixture.admin.query(

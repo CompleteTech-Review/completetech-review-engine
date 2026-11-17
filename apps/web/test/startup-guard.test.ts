@@ -3,6 +3,7 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -307,6 +308,47 @@ function assembleRuntime(dockerfile: string, deployRoot: string, runtimeRoot: st
   }
 }
 
+/** Copy only production content; ancestor names and ordinary files are retained. */
+function copyProductionBuild(buildDir: string, destination: string): void {
+  cpSync(buildDir, destination, {
+    recursive: true,
+    filter: (entry) =>
+      path.relative(buildDir, entry) === '' ||
+      !lstatSync(entry).isDirectory() ||
+      !['standalone', 'cache', 'dev'].includes(path.basename(entry)),
+  });
+}
+
+it('copies production files beneath a dev ancestor while excluding only generated directories', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'ctr-production-copy-'));
+  const source = path.join(root, 'dev', '.next');
+  const destination = path.join(root, 'copied');
+  const retained = [
+    'BUILD_ID',
+    'development.js',
+    'assets/dev',
+    'assets/cache',
+    'assets/standalone',
+  ];
+  const excluded = ['standalone/server.js', 'cache/data', 'chunks/dev/data', 'chunks/cache/data'];
+  try {
+    for (const file of [...retained, ...excluded]) {
+      const target = path.join(source, file);
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, file);
+    }
+    copyProductionBuild(source, destination);
+    for (const file of retained) {
+      expect(readFileSync(path.join(destination, file), 'utf8')).toBe(file);
+    }
+    for (const directory of ['standalone', 'cache', 'chunks/dev', 'chunks/cache']) {
+      expect(existsSync(path.join(destination, directory))).toBe(false);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 /**
  * A copy of the app directory that `next dev` and `next start` can run as-is. It is made in
  * the gitignored `.artifacts/` directory, exactly two levels below the repo root: next.config.ts
@@ -328,10 +370,7 @@ function assembleAppFixture(): string {
     path.join(appFixture, 'scripts', 'startup-guard.mjs'),
   );
   // The production build, without the standalone copy or caches.
-  cpSync(path.join(WEB_DIR, '.next'), path.join(appFixture, '.next'), {
-    recursive: true,
-    filter: (source) => !/[\\/](standalone|cache|dev)([\\/]|$)/.test(source),
-  });
+  copyProductionBuild(path.join(WEB_DIR, '.next'), path.join(appFixture, '.next'));
   symlinkSync(path.join(WEB_DIR, 'node_modules'), path.join(appFixture, 'node_modules'), 'dir');
   return appFixture;
 }

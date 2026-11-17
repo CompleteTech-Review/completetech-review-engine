@@ -15,9 +15,30 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@ctr/core#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/schemas/agent-manifest.v1.schema.json",
+        "$TURBO_ROOT$/schemas/examples/**"
+      ]
+    },
+    "@ctr/model-registry#test": {
+      "dependsOn": ["^build"],
+      "env": ["CTR_REGISTRY_DATABASE_TESTS", "CTR_TEST_PG_BINDIR"]
+    },
     "@ctr/db#test": {
       "dependsOn": ["^build"],
-      "env": ["DB_TESTS_REQUIRED", "CTR_FIXTURE_TESTS", "CTR_TEST_PG_BINDIR"]
+      "env": [
+        "DB_TESTS_REQUIRED",
+        "CTR_FIXTURE_TESTS",
+        "CTR_TEST_PG_BINDIR",
+        "CTR_REFERENCE_EXPERIMENTS"
+      ]
+    },
+    "@ctr/queue#test": {
+      "dependsOn": ["^build"],
+      "env": ["CTR_REFERENCE_EXPERIMENTS", "CTR_SQS_TEST_ENDPOINT"]
     },
     "lint": {
       "dependsOn": ["^build"]
@@ -25,14 +46,40 @@
     "typecheck": {
       "dependsOn": ["^build"]
     },
+    "@ctr/planner#test": {
+      "dependsOn": ["^build"],
+      "env": ["CTR_PLANNER_DATABASE_TESTS", "CTR_TEST_PG_BINDIR"]
+    },
+    "@ctr/evidence#test": {
+      "dependsOn": ["^build"],
+      "env": [
+        "EVIDENCE_SERVICE_TESTS_REQUIRED",
+        "EVIDENCE_LOCALSTACK_ENDPOINT",
+        "CTR_TEST_PG_BINDIR"
+      ]
+    },
     "@ctr/api#test": {
       "dependsOn": ["^build"],
+      "cache": false,
       "env": [
         "DB_TESTS_REQUIRED",
         "CTR_FIXTURE_TESTS",
         "CTR_TEST_PG_BINDIR",
         "CTR_INGRESS_INTEGRATION",
+        "CTR_REFERENCE_DIAGNOSTIC_FILE",
         "CTR_SQS_TEST_ENDPOINT"
+      ]
+    },
+    "@ctr/worker#test": {
+      "dependsOn": ["^build"],
+      "env": [
+        "DB_TESTS_REQUIRED",
+        "CTR_FIXTURE_TESTS",
+        "CTR_TEST_PG_BINDIR",
+        "CTR_QUEUE_ROLE_PG_TESTS",
+        "CTR_QUEUE_JOIN_TESTS",
+        "CTR_QUEUE_JOIN_SQS_ENDPOINT",
+        "CTR_TEMPORAL_CLI"
       ]
     }
   }

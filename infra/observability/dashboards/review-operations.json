@@ -8,7 +8,7 @@
     {
       "title": "Review operations runbook",
       "type": "link",
-      "url": "https://github.com/CompleteTech-Review/completetech-review/blob/main/docs/operations/review-telemetry-dashboard.md",
+      "url": "https://github.com/CompleteTech-Review/completetech-review-engine/blob/main/docs/operations/review-telemetry-dashboard.md",
       "targetBlank": true
     }
   ],
@@ -103,7 +103,7 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH tenant_row AS (\n  SELECT id FROM tenants WHERE slug = ${tenant:sqlstring}\n), false_positives AS (\n  SELECT count(DISTINCT fs.finding_id)::bigint AS n\n  FROM feedback_signals fs\n  WHERE fs.tenant_id = (SELECT id FROM tenant_row)\n    AND fs.finding_id IS NOT NULL\n    AND fs.signal IN ('false_positive', 'dismiss')\n), all_findings AS (\n  SELECT count(*)::bigint AS n\n  FROM findings f\n  WHERE f.tenant_id = (SELECT id FROM tenant_row)\n)\nSELECT false_positives.n AS false_positive_findings,\n       all_findings.n AS findings,\n       CASE WHEN all_findings.n = 0 THEN 0\n            ELSE false_positives.n::numeric / all_findings.n\n       END AS false_positive_rate\nFROM false_positives, all_findings"
+          "rawSql": "WITH tenant_row AS (\n  SELECT id FROM tenants WHERE slug = ${tenant:sqlstring}\n), false_positives AS (\n  SELECT count(DISTINCT fs.finding_id)::bigint AS n\n  FROM feedback_signals fs\n  WHERE fs.tenant_id = (SELECT id FROM tenant_row)\n    AND fs.finding_id IS NOT NULL\n    AND fs.signal IN ('false_positive', 'dismiss')\n), all_findings AS (\n  SELECT count(*)::bigint AS n\n  FROM findings f\n  WHERE f.tenant_id = (SELECT id FROM tenant_row)\n)\nSELECT false_positives.n AS false_positive_findings,\n       all_findings.n AS findings,\n       CASE WHEN all_findings.n = 0 THEN 0\n            ELSE false_positives.n::numeric / all_findings.n\n       END AS false_positive_rate\nFROM tenant_row, false_positives, all_findings"
         }
       ],
       "fieldConfig": {
@@ -139,7 +139,7 @@
         "definition": "SELECT slug FROM tenants ORDER BY slug",
         "hide": 0,
         "includeAll": false,
-        "label": "Tenant",
+        "label": "Tenant (pinned by datasource)",
         "multi": false,
         "name": "tenant",
         "options": [],

@@ -1,0 +1,1173 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import type { TenantDatabase, TenantQueries } from './tenant-database.js';
+
+/** Reserved commands in the first nonblank Markdown paragraph, never code/quotes. */
+export function isPlannerCommandCandidate(text: string): boolean {
+  if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > 262144) return false;
+  const line = text.split(/\r?\n/u).find((value) => value.trim().length > 0);
+  return line !== undefined && /^ {0,3}\/(?:answer|write|approve-plan)(?=$|\s)/u.test(line);
+}
+
+export const PLANNER_OUTCOMES = [
+  'dry_run_authorized',
+  'dry_run_ready',
+  'denied',
+  'stale',
+  'help',
+  'unsupported',
+  'permission_unavailable',
+] as const;
+export type PlannerOutcome = (typeof PLANNER_OUTCOMES)[number];
+export type PlannerPermission = 'admin' | 'maintain' | 'write' | 'triage' | 'read' | 'none';
+export type PlannerReplyBodies = Readonly<Record<PlannerOutcome, string>>;
+export interface PlannerBinding {
+  readonly app: 'planner';
+  readonly repositoryId: string;
+  readonly installationId: string;
+  readonly githubAppId: number;
+  readonly githubInstallationId: number;
+  readonly githubRepositoryId: number;
+  readonly owner: string;
+  readonly repo: string;
+}
+export interface PlannerDraft {
+  readonly tenantId: string;
+  readonly sessionId: string;
+  readonly repositoryId: string;
+  readonly issueNumber: number;
+  readonly version: number;
+  readonly contentHash: string;
+  readonly documentJson: string;
+  readonly verificationState: 'unverified_manual_preview';
+  readonly binding: PlannerBinding;
+}
+export interface PlannerDelivery {
+  readonly tenantId: string;
+  readonly referenceId: string;
+  readonly deliveryId: string;
+  readonly event: string;
+  readonly action: string | null;
+  readonly payload: Readonly<Record<string, unknown>>;
+  readonly rawBody: Buffer;
+  readonly rawSha256: string;
+  readonly retryBlocked: boolean;
+  readonly observationFence: string | null;
+  readonly issueNumber: number;
+  readonly commentId: number;
+  readonly senderId: number;
+  readonly commentAuthorId: number;
+  readonly commentBody: string;
+  readonly binding: PlannerBinding;
+}
+export interface PlannerReceipt {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly sessionId: string;
+  readonly repositoryId: string;
+  readonly issueNumber: number;
+  readonly version: number | null;
+  readonly contentHash: string | null;
+  readonly outcome: PlannerOutcome;
+  readonly body: string;
+  readonly bodyHash: string;
+  readonly marker: string;
+  readonly state: 'pending' | 'prepared' | 'sending' | 'uncertain' | 'verified';
+  readonly remoteCommentId: number | null;
+  readonly binding: PlannerBinding;
+}
+export interface PlannerPreviewInput {
+  readonly tenantId: string;
+  readonly repositoryId: string;
+  readonly issueNumber: number;
+  readonly documentJson: string;
+  readonly contentHash: string;
+}
+export interface PlannerDecisionInput {
+  readonly tenantId: string;
+  readonly referenceId: string;
+  readonly observationFence: string;
+  readonly commentId: number;
+  readonly actorId: number;
+  readonly actorLogin: string;
+  readonly command: 'approve_dry_run' | 'write_dry_run' | 'help' | 'unsupported';
+  readonly commandHash: string;
+  readonly expectedVersion?: number;
+  readonly expectedHash?: string;
+  readonly permission: PlannerPermission;
+  readonly permissionSource: 'github_live' | 'unresolved';
+  readonly permissionCheckedAt: string;
+  readonly liveCommentHash?: string;
+  readonly liveActorId?: number;
+  readonly replyBodies: PlannerReplyBodies;
+}
+export interface PlannerLeaseInput {
+  readonly tenantId: string;
+  readonly receiptId: string;
+  readonly owner: string;
+  readonly epoch: string;
+}
+export type PlannerClaim =
+  | { readonly mode: 'busy'; readonly receipt: PlannerReceipt }
+  | { readonly mode: 'verified'; readonly receipt: PlannerReceipt }
+  | {
+      readonly mode: 'send' | 'reconcile';
+      readonly receipt: PlannerReceipt;
+      readonly epoch: string;
+    };
+export interface PlannerStore {
+  ignoreDelivery(
+    input: {
+      readonly tenantId: string;
+      readonly referenceId: string;
+      readonly reason: 'bot' | 'non_command';
+    },
+    signal?: AbortSignal,
+  ): Promise<{ readonly auditId: string }>;
+  putPreview(input: PlannerPreviewInput, signal?: AbortSignal): Promise<PlannerDraft>;
+  getDraft(
+    input: {
+      readonly tenantId: string;
+      readonly repositoryId: string;
+      readonly issueNumber: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<PlannerDraft | null>;
+  loadDelivery(
+    input: { readonly tenantId: string; readonly referenceId: string },
+    signal?: AbortSignal,
+  ): Promise<PlannerDelivery | null>;
+  recordDecision(
+    input: PlannerDecisionInput,
+    signal?: AbortSignal,
+  ): Promise<{ readonly outcome: PlannerOutcome; readonly receipt: PlannerReceipt }>;
+  claimReceipt(
+    input: {
+      readonly tenantId: string;
+      readonly receiptId: string;
+      readonly owner: string;
+      readonly leaseMs: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<PlannerClaim>;
+  authorizeReceipt(input: PlannerLeaseInput, signal?: AbortSignal): Promise<boolean>;
+  beginSend(input: PlannerLeaseInput, signal?: AbortSignal): Promise<boolean>;
+  releaseBeforeSend(input: PlannerLeaseInput, signal?: AbortSignal): Promise<boolean>;
+  markUncertain(input: PlannerLeaseInput, signal?: AbortSignal): Promise<boolean>;
+  resolveNoEffect(
+    input: PlannerLeaseInput & { reason: 'not_dispatched' | 'rate_limited'; delayMs: number },
+    signal?: AbortSignal,
+  ): Promise<boolean>;
+  completeReceipt(
+    input: PlannerLeaseInput & {
+      readonly remoteAppId: number;
+      readonly remoteCommentId: number;
+      readonly remoteBodyHash: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<PlannerReceipt>;
+}
+export class PlannerStoreError extends Error {
+  constructor(readonly reason: 'invalid_input' | 'unavailable' | 'conflict' | 'stale_lease') {
+    super('Planner store ' + reason);
+    this.name = 'PlannerStoreError';
+  }
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const hash = /^[0-9a-f]{64}$/;
+const epoch = /^(?:0|[1-9][0-9]{0,18})$/;
+const permissions = ['admin', 'maintain', 'write', 'triage', 'read', 'none'];
+const digest = (text: string | Buffer) => createHash('sha256').update(text).digest('hex');
+const positive = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) > 0;
+type Row = Record<string, unknown>;
+type Result<T> = { ok: true; value: T } | { ok: false; reason: PlannerStoreError['reason'] };
+const ok = <T>(value: T): Result<T> => ({ ok: true, value });
+const bad = <T>(reason: PlannerStoreError['reason']): Result<T> => ({ ok: false, reason });
+function requireInput(valid: boolean): asserts valid {
+  if (!valid) throw new PlannerStoreError('invalid_input');
+}
+function object(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+function snapshot<T>(read: () => T): T {
+  try {
+    return read();
+  } catch {
+    throw new PlannerStoreError('invalid_input');
+  }
+}
+function tenantReference(tenantId: string, referenceId: string) {
+  requireInput(
+    typeof tenantId === 'string' &&
+      uuid.test(tenantId) &&
+      typeof referenceId === 'string' &&
+      uuid.test(referenceId),
+  );
+}
+function validDocument(documentJson: string, contentHash: string) {
+  if (
+    typeof documentJson !== 'string' ||
+    Buffer.byteLength(documentJson) > 65536 ||
+    Buffer.from(documentJson).toString('utf8') !== documentJson ||
+    typeof contentHash !== 'string' ||
+    !hash.test(contentHash) ||
+    digest(documentJson) !== contentHash
+  )
+    return false;
+  try {
+    return object(JSON.parse(documentJson) as unknown) !== null;
+  } catch {
+    return false;
+  }
+}
+async function lock(q: TenantQueries, key: string) {
+  await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [key]);
+}
+const sessionKey = (tenantId: string, repositoryId: string, issueNumber: number) =>
+  'planner-session:' + tenantId + ':' + repositoryId + ':' + issueNumber;
+async function binding(
+  q: TenantQueries,
+  tenantId: string,
+  repositoryId: string,
+): Promise<PlannerBinding | null> {
+  const route = (
+    await q.query<Row>(
+      "SELECT installation_id FROM repository_installation_bindings WHERE tenant_id=$1 AND repository_id=$2 AND app_namespace='planner'",
+      [tenantId, repositoryId],
+    )
+  ).rows[0];
+  if (!route || typeof route.installation_id !== 'string') return null;
+  const install = (
+    await q.query<Row>(
+      "SELECT id,github_app_id,github_installation_id FROM installations WHERE id=$1 AND tenant_id=$2 AND app_namespace='planner' AND suspended_at IS NULL FOR SHARE",
+      [route.installation_id, tenantId],
+    )
+  ).rows[0];
+  if (!install) return null;
+  const repo = (
+    await q.query<Row>(
+      "SELECT r.github_repo_id,r.full_name FROM repositories r JOIN repository_installation_bindings b ON b.tenant_id=r.tenant_id AND b.repository_id=r.id WHERE r.id=$1 AND r.tenant_id=$2 AND b.app_namespace='planner' AND b.installation_id=$3 AND b.github_app_id=$4 AND NOT r.archived FOR SHARE OF r,b",
+      [repositoryId, tenantId, route.installation_id, install.github_app_id],
+    )
+  ).rows[0];
+  const appId = Number(install.github_app_id),
+    installationId = Number(install.github_installation_id);
+  const repositoryNumber = Number(repo?.github_repo_id);
+  const names = typeof repo?.full_name === 'string' ? repo.full_name.split('/') : [];
+  if (
+    !repo ||
+    !positive(appId) ||
+    !positive(installationId) ||
+    !positive(repositoryNumber) ||
+    names.length !== 2 ||
+    names.some((name) => !/^[A-Za-z0-9_.-]{1,100}$/.test(name) || name === '.' || name === '..')
+  )
+    return null;
+  return Object.freeze({
+    app: 'planner',
+    repositoryId,
+    installationId: route.installation_id,
+    githubAppId: appId,
+    githubInstallationId: installationId,
+    githubRepositoryId: repositoryNumber,
+    owner: names[0]!,
+    repo: names[1]!,
+  });
+}
+function matchesSession(row: Row, current: PlannerBinding): boolean {
+  return (
+    row.installation_id === current.installationId &&
+    Number(row.github_app_id) === current.githubAppId &&
+    Number(row.github_installation_id) === current.githubInstallationId &&
+    Number(row.github_repository_id) === current.githubRepositoryId &&
+    row.repository_full_name === current.owner + '/' + current.repo
+  );
+}
+async function session(
+  q: TenantQueries,
+  tenantId: string,
+  repositoryId: string,
+  issueNumber: number,
+  current: PlannerBinding,
+): Promise<Row | null> {
+  const row = (
+    await q.query<Row>(
+      'SELECT * FROM planner_sessions WHERE tenant_id=$1 AND repository_id=$2 AND issue_number=$3',
+      [tenantId, repositoryId, issueNumber],
+    )
+  ).rows[0];
+  return row && matchesSession(row, current) ? row : null;
+}
+async function currentDraft(
+  q: TenantQueries,
+  tenantId: string,
+  saved: Row,
+  current: PlannerBinding,
+): Promise<PlannerDraft | null> {
+  const row = (
+    await q.query<Row>(
+      'SELECT * FROM planner_drafts WHERE tenant_id=$1 AND session_id=$2 AND version=$3',
+      [tenantId, saved.id, saved.current_version],
+    )
+  ).rows[0];
+  if (
+    !row ||
+    typeof row.document_json !== 'string' ||
+    typeof row.content_hash !== 'string' ||
+    !validDocument(row.document_json, row.content_hash) ||
+    row.verification_state !== 'unverified_manual_preview'
+  )
+    return null;
+  return Object.freeze({
+    tenantId,
+    sessionId: String(saved.id),
+    repositoryId: current.repositoryId,
+    issueNumber: Number(saved.issue_number),
+    version: Number(row.version),
+    contentHash: row.content_hash,
+    documentJson: row.document_json,
+    verificationState: 'unverified_manual_preview',
+    binding: current,
+  });
+}
+async function delivery(
+  q: TenantQueries,
+  tenantId: string,
+  referenceId: string,
+): Promise<PlannerDelivery | null> {
+  const row = (
+    await q.query<Row>(
+      "SELECT d.*,r.id AS repository_id FROM webhook_outbox o JOIN webhook_deliveries d ON d.id=o.delivery_id AND d.tenant_id=o.tenant_id AND d.installation_id=o.installation_id AND d.app_slug=o.app_namespace JOIN repositories r ON r.tenant_id=d.tenant_id AND r.github_repo_id::text=d.payload->'repository'->>'id' WHERE o.id=$1 AND o.tenant_id=$2 AND o.app_namespace='planner' AND o.state='queued' AND d.signature_valid AND d.event='issue_comment' AND d.action IN ('created','edited')",
+      [referenceId, tenantId],
+    )
+  ).rows[0];
+  if (
+    !row ||
+    typeof row.repository_id !== 'string' ||
+    !Buffer.isBuffer(row.raw_body) ||
+    row.raw_body.length > 25000000 ||
+    typeof row.raw_sha256 !== 'string' ||
+    digest(row.raw_body) !== row.raw_sha256
+  )
+    return null;
+  const headers = object(row.retained_headers);
+  const contentType = headers?.['content-type'];
+  if (
+    typeof contentType !== 'string' ||
+    contentType.length > 128 ||
+    /[^\x20-\x7e]/.test(contentType) ||
+    headers?.['x-github-event'] !== row.event ||
+    typeof headers?.['x-github-delivery'] !== 'string' ||
+    headers['x-github-delivery'].toLowerCase() !== String(row.delivery_id).toLowerCase()
+  )
+    return null;
+  let payload: Record<string, unknown> | null;
+  try {
+    const raw = new TextDecoder('utf-8', { fatal: true }).decode(row.raw_body);
+    const type = contentType.split(';', 1)[0]?.trim().toLowerCase();
+    if (type === 'application/json') payload = object(JSON.parse(raw));
+    else if (type === 'application/x-www-form-urlencoded' && !raw.includes('&')) {
+      const fields = [...new URLSearchParams(raw).entries()];
+      if (fields.length !== 1 || fields[0]?.[0] !== 'payload') return null;
+      payload = object(JSON.parse(fields[0][1]));
+    } else return null;
+  } catch {
+    return null;
+  }
+  if (!payload || !isDeepStrictEqual(payload, row.payload) || payload.action !== row.action)
+    return null;
+  const installation = object(payload.installation);
+  const repository = object(payload.repository);
+  const issue = object(payload.issue),
+    comment = object(payload.comment);
+  const sender = object(payload?.sender),
+    author = object(comment?.user);
+  if (
+    !payload ||
+    !positive(issue?.number) ||
+    (issue.number as number) > 2147483647 ||
+    !positive(comment?.id) ||
+    !positive(sender?.id) ||
+    !positive(author?.id) ||
+    typeof comment?.body !== 'string' ||
+    Buffer.byteLength(comment.body) > 262144
+  )
+    return null;
+  const current = await binding(q, tenantId, row.repository_id);
+  if (
+    !current ||
+    current.installationId !== row.installation_id ||
+    current.githubAppId !== Number(row.github_app_id) ||
+    installation?.id !== current.githubInstallationId ||
+    repository?.id !== current.githubRepositoryId ||
+    repository?.full_name !== `${current.owner}/${current.repo}`
+  )
+    return null;
+  const deferred = await q.query(
+    `SELECT 1 FROM planner_attempts a JOIN planner_receipts p ON p.tenant_id=a.tenant_id AND p.attempt_id=a.id
+     JOIN planner_sessions s ON s.tenant_id=a.tenant_id AND s.id=a.session_id
+     WHERE a.tenant_id=$1 AND s.repository_id=$2 AND s.issue_number=$3 AND a.comment_id=$4
+       AND p.state='pending' AND p.retry_not_before>clock_timestamp() LIMIT 1`,
+    [tenantId, current.repositoryId, issue.number, comment.id],
+  );
+  return {
+    tenantId,
+    referenceId,
+    deliveryId: String(row.id),
+    event: String(row.event),
+    action: typeof row.action === 'string' ? row.action : null,
+    payload,
+    rawBody: Buffer.from(row.raw_body),
+    rawSha256: row.raw_sha256,
+    retryBlocked: deferred.rows.length > 0,
+    observationFence: null,
+    issueNumber: issue.number as number,
+    commentId: comment.id as number,
+    senderId: sender.id as number,
+    commentAuthorId: author.id as number,
+    commentBody: comment.body,
+    binding: current,
+  };
+}
+async function receiptRow(
+  q: TenantQueries,
+  tenantId: string,
+  receiptId: string,
+  locked = false,
+): Promise<Row | undefined> {
+  return (
+    await q.query<Row>(
+      'SELECT p.*,a.outcome,a.requested_version,a.requested_hash,a.comment_id,a.actor_id,s.repository_id,s.issue_number,s.installation_id,s.github_app_id,s.github_installation_id,s.github_repository_id,s.repository_full_name,(p.lease_until>clock_timestamp()) AS lease_active,(p.retry_not_before>clock_timestamp()) AS retry_blocked FROM planner_receipts p JOIN planner_attempts a ON a.id=p.attempt_id AND a.tenant_id=p.tenant_id JOIN planner_sessions s ON s.id=p.session_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=$1 AND p.id=$2' +
+        (locked ? ' FOR UPDATE OF p' : ''),
+      [tenantId, receiptId],
+    )
+  ).rows[0];
+}
+function receipt(row: Row, tenantId: string, current: PlannerBinding): PlannerReceipt {
+  if (
+    typeof row.id !== 'string' ||
+    typeof row.body !== 'string' ||
+    typeof row.body_hash !== 'string' ||
+    digest(row.body) !== row.body_hash ||
+    !PLANNER_OUTCOMES.includes(row.outcome as PlannerOutcome)
+  )
+    throw new Error('Invalid retained planner receipt');
+  const marker = '<!-- ctr-planner-receipt:' + row.id + ' -->';
+  if (!row.body.endsWith(marker)) throw new Error('Invalid retained planner marker');
+  return Object.freeze({
+    id: row.id,
+    tenantId,
+    sessionId: String(row.session_id),
+    repositoryId: current.repositoryId,
+    issueNumber: Number(row.issue_number),
+    version: row.requested_version === null ? null : Number(row.requested_version),
+    contentHash: row.requested_hash === null ? null : String(row.requested_hash),
+    outcome: row.outcome as PlannerOutcome,
+    body: row.body,
+    bodyHash: row.body_hash,
+    marker,
+    state: row.state as PlannerReceipt['state'],
+    remoteCommentId: row.remote_comment_id === null ? null : Number(row.remote_comment_id),
+    binding: current,
+  });
+}
+function leaseInput(input: PlannerLeaseInput): PlannerLeaseInput {
+  const x = snapshot(() => ({
+    tenantId: input.tenantId,
+    receiptId: input.receiptId,
+    owner: input.owner,
+    epoch: input.epoch,
+  }));
+  tenantReference(x.tenantId, x.receiptId);
+  requireInput(
+    typeof x.owner === 'string' &&
+      uuid.test(x.owner) &&
+      typeof x.epoch === 'string' &&
+      epoch.test(x.epoch) &&
+      BigInt(x.epoch) <= 9223372036854775807n,
+  );
+  return x;
+}
+
+/** Server-owned commands only. Preview authorization never grants object writes. */
+export function createPlannerStore(database: TenantDatabase): PlannerStore {
+  async function run<T>(
+    tenantId: string,
+    operation: (q: TenantQueries) => Promise<Result<T>>,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    let result: Result<T>;
+    try {
+      result = await database.transaction(
+        tenantId,
+        async (q) => {
+          await q.query("SET LOCAL lock_timeout='750ms'");
+          return operation(q);
+        },
+        signal,
+      );
+    } catch {
+      throw new PlannerStoreError('unavailable');
+    }
+    if (!result.ok) throw new PlannerStoreError(result.reason);
+    return result.value;
+  }
+  async function lockedReceipt(
+    q: TenantQueries,
+    x: { tenantId: string; receiptId: string },
+  ): Promise<{ row: Row; current: PlannerBinding } | null> {
+    const observed = await receiptRow(q, x.tenantId, x.receiptId);
+    if (!observed || typeof observed.repository_id !== 'string') return null;
+    const current = await binding(q, x.tenantId, observed.repository_id);
+    if (!current || !matchesSession(observed, current)) return null;
+    await lock(q, sessionKey(x.tenantId, current.repositoryId, Number(observed.issue_number)));
+    const row = await receiptRow(q, x.tenantId, x.receiptId, true);
+    return row ? { row, current } : null;
+  }
+  // lockedReceipt holds the session advisory lock before locking the receipt.
+  // Every send and no-effect resolution for this issue therefore serializes at
+  // this check; an unresolved prior send continues to reserve its comment.
+  async function commentSendBlocked(
+    q: TenantQueries,
+    tenantId: string,
+    row: Row,
+  ): Promise<boolean> {
+    const result = await q.query(
+      `SELECT 1 FROM planner_attempts a JOIN planner_receipts p
+        ON p.tenant_id=a.tenant_id AND p.attempt_id=a.id
+       WHERE a.tenant_id=$1 AND a.session_id=$2 AND a.comment_id=$3 AND p.id<>$4
+         AND (p.state IN ('sending','uncertain') OR (p.state='pending' AND p.retry_not_before>clock_timestamp()))
+       LIMIT 1`,
+      [tenantId, row.session_id, row.comment_id, row.id],
+    );
+    return result.rows.length > 0;
+  }
+  // The latest observation for the whole comment governs this receipt. A later
+  // edit cannot grant authority to an older command, even by the same actor.
+  // lockedReceipt already holds the shared session lock used by recordDecision.
+  async function latestCommentDecisionAllows(
+    q: TenantQueries,
+    tenantId: string,
+    row: Row,
+  ): Promise<boolean> {
+    const observation = (
+      await q.query<Row>(
+        `SELECT o.attempt_id,a.actor_id,o.permission,o.permission_source,o.decision_outcome,
+        (f.created_at>clock_timestamp()-interval '15 seconds' AND f.created_at<=clock_timestamp()) AS acquisition_recent,
+        (o.permission_checked_at>clock_timestamp()-interval '15 seconds' AND o.permission_checked_at<=clock_timestamp()+interval '1 second') AS recent
+       FROM planner_comment_fences f
+       LEFT JOIN planner_delivery_observations o ON o.fence_id=f.id AND o.tenant_id=f.tenant_id
+       LEFT JOIN planner_attempts a ON a.tenant_id=o.tenant_id AND a.id=o.attempt_id
+       WHERE f.tenant_id=$1 AND f.session_id=$2 AND f.comment_id=$3 ORDER BY f.id DESC LIMIT 1`,
+        [tenantId, row.session_id, row.comment_id],
+      )
+    ).rows[0];
+    if (
+      !observation ||
+      observation.acquisition_recent !== true ||
+      observation.attempt_id !== row.attempt_id ||
+      String(observation.actor_id) !== String(row.actor_id) ||
+      observation.decision_outcome !== row.outcome
+    )
+      return false;
+    if (['dry_run_authorized', 'dry_run_ready'].includes(String(row.outcome)))
+      return (
+        observation.recent === true &&
+        observation.permission_source === 'github_live' &&
+        ['admin', 'maintain', 'write'].includes(String(observation.permission))
+      );
+    return true;
+  }
+  function owns(row: Row, x: PlannerLeaseInput): boolean {
+    return (
+      row.lease_owner === x.owner &&
+      String(row.lease_epoch) === x.epoch &&
+      row.lease_active === true
+    );
+  }
+  return {
+    async putPreview(input, signal) {
+      const x = snapshot(() => ({
+        tenantId: input.tenantId,
+        repositoryId: input.repositoryId,
+        issueNumber: input.issueNumber,
+        documentJson: input.documentJson,
+        contentHash: input.contentHash,
+      }));
+      tenantReference(x.tenantId, x.repositoryId);
+      requireInput(
+        positive(x.issueNumber) &&
+          x.issueNumber <= 2147483647 &&
+          validDocument(x.documentJson, x.contentHash),
+      );
+      return run(
+        x.tenantId,
+        async (q) => {
+          const current = await binding(q, x.tenantId, x.repositoryId);
+          if (!current) return bad('unavailable');
+          await lock(q, sessionKey(x.tenantId, x.repositoryId, x.issueNumber));
+          await q.query(
+            'INSERT INTO planner_sessions (tenant_id,repository_id,installation_id,github_app_id,github_installation_id,github_repository_id,repository_full_name,issue_number) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (tenant_id,repository_id,issue_number) DO NOTHING',
+            [
+              x.tenantId,
+              x.repositoryId,
+              current.installationId,
+              current.githubAppId,
+              current.githubInstallationId,
+              current.githubRepositoryId,
+              current.owner + '/' + current.repo,
+              x.issueNumber,
+            ],
+          );
+          const saved = await session(q, x.tenantId, x.repositoryId, x.issueNumber, current);
+          if (!saved) return bad('conflict');
+          const previous = await currentDraft(q, x.tenantId, saved, current);
+          if (previous?.contentHash === x.contentHash)
+            return previous.documentJson === x.documentJson ? ok(previous) : bad('conflict');
+          const next = previous ? previous.version + 1 : 1;
+          if (next > 2147483647) return bad('unavailable');
+          await q.query(
+            'INSERT INTO planner_drafts (tenant_id,session_id,version,document_json,content_hash) VALUES ($1,$2,$3,$4,$5)',
+            [x.tenantId, saved.id, next, x.documentJson, x.contentHash],
+          );
+          await q.query(
+            'UPDATE planner_sessions SET current_version=$3 WHERE tenant_id=$1 AND id=$2',
+            [x.tenantId, saved.id, next],
+          );
+          const created = await currentDraft(
+            q,
+            x.tenantId,
+            { ...saved, current_version: next },
+            current,
+          );
+          if (!created) throw new Error('Planner preview persistence unavailable');
+          return ok(created);
+        },
+        signal,
+      );
+    },
+    async getDraft(input, signal) {
+      const x = snapshot(() => ({
+        tenantId: input.tenantId,
+        repositoryId: input.repositoryId,
+        issueNumber: input.issueNumber,
+      }));
+      tenantReference(x.tenantId, x.repositoryId);
+      requireInput(positive(x.issueNumber) && x.issueNumber <= 2147483647);
+      return run(
+        x.tenantId,
+        async (q) => {
+          const current = await binding(q, x.tenantId, x.repositoryId);
+          if (!current) return ok(null);
+          const saved = await session(q, x.tenantId, x.repositoryId, x.issueNumber, current);
+          return ok(saved ? await currentDraft(q, x.tenantId, saved, current) : null);
+        },
+        signal,
+      );
+    },
+    async loadDelivery(input, signal) {
+      const x = snapshot(() => ({ tenantId: input.tenantId, referenceId: input.referenceId }));
+      tenantReference(x.tenantId, x.referenceId);
+      return run(
+        x.tenantId,
+        async (q) => {
+          const item = await delivery(q, x.tenantId, x.referenceId);
+          if (!item) return ok(null);
+          await lock(q, sessionKey(x.tenantId, item.binding.repositoryId, item.issueNumber));
+          // Revalidate signed bytes and binding after acquiring the session lock.
+          const checked = await delivery(q, x.tenantId, x.referenceId);
+          if (!checked) return ok(null);
+          const saved = await session(
+            q,
+            x.tenantId,
+            checked.binding.repositoryId,
+            checked.issueNumber,
+            checked.binding,
+          );
+          if (!saved) return ok(checked);
+          const issued = await q.query<{ id: string }>(
+            'INSERT INTO planner_comment_fences (tenant_id,session_id,comment_id,reference_id) VALUES($1,$2,$3,$4) RETURNING id::text',
+            [x.tenantId, saved.id, checked.commentId, x.referenceId],
+          );
+          if (!issued.rows[0]?.id) throw new Error('Planner observation fence unavailable');
+          return ok({ ...checked, observationFence: issued.rows[0].id });
+        },
+        signal,
+      );
+    },
+    async ignoreDelivery(input, signal) {
+      const x = snapshot(() => ({
+        tenantId: input.tenantId,
+        referenceId: input.referenceId,
+        reason: input.reason,
+      }));
+      tenantReference(x.tenantId, x.referenceId);
+      requireInput(x.reason === 'bot' || x.reason === 'non_command');
+      return run(
+        x.tenantId,
+        async (q) => {
+          await lock(q, 'planner-reference:' + x.tenantId + ':' + x.referenceId);
+          const item = await delivery(q, x.tenantId, x.referenceId);
+          if (!item) return bad('unavailable');
+          const comment = object(item.payload.comment),
+            sender = object(item.payload.sender),
+            author = object(comment?.user);
+          if (
+            (x.reason === 'bot' && !(sender?.type === 'Bot' && author?.type === 'Bot')) ||
+            (x.reason === 'non_command' && isPlannerCommandCandidate(item.commentBody))
+          )
+            return bad('conflict');
+          await lock(q, sessionKey(x.tenantId, item.binding.repositoryId, item.issueNumber));
+          const checked = await delivery(q, x.tenantId, x.referenceId);
+          if (!checked) return bad('unavailable');
+          const saved = await session(
+            q,
+            x.tenantId,
+            checked.binding.repositoryId,
+            checked.issueNumber,
+            checked.binding,
+          );
+          if (saved)
+            await q.query(
+              'INSERT INTO planner_comment_fences (tenant_id,session_id,comment_id,reference_id) VALUES($1,$2,$3,$4)',
+              [x.tenantId, saved.id, checked.commentId, x.referenceId],
+            );
+          const observed = (
+            await q.query(
+              'SELECT attempt_id FROM planner_delivery_observations WHERE tenant_id=$1 AND reference_id=$2',
+              [x.tenantId, x.referenceId],
+            )
+          ).rows[0];
+          if (observed) return bad('conflict');
+          await q.query(
+            'INSERT INTO planner_ignored_deliveries (tenant_id,reference_id,reason) VALUES ($1,$2,$3) ON CONFLICT (tenant_id,reference_id) DO NOTHING',
+            [x.tenantId, x.referenceId, x.reason],
+          );
+          const row = (
+            await q.query<{ id: string; reason: string }>(
+              'SELECT id,reason FROM planner_ignored_deliveries WHERE tenant_id=$1 AND reference_id=$2',
+              [x.tenantId, x.referenceId],
+            )
+          ).rows[0];
+          return row?.reason === x.reason ? ok({ auditId: row.id }) : bad('conflict');
+        },
+        signal,
+      );
+    },
+    async recordDecision(input, signal) {
+      const x = snapshot(() => ({
+        tenantId: input.tenantId,
+        referenceId: input.referenceId,
+        observationFence: input.observationFence,
+        commentId: input.commentId,
+        actorId: input.actorId,
+        actorLogin: input.actorLogin,
+        command: input.command,
+        commandHash: input.commandHash,
+        expectedVersion: input.expectedVersion,
+        expectedHash: input.expectedHash,
+        permission: input.permission,
+        permissionSource: input.permissionSource,
+        permissionCheckedAt: input.permissionCheckedAt,
+        liveCommentHash: input.liveCommentHash,
+        liveActorId: input.liveActorId,
+        replyBodies: Object.fromEntries(
+          PLANNER_OUTCOMES.map((key) => [key, input.replyBodies[key]]),
+        ) as Record<PlannerOutcome, string>,
+      }));
+      tenantReference(x.tenantId, x.referenceId);
+      requireInput(
+        typeof x.observationFence === 'string' &&
+          epoch.test(x.observationFence) &&
+          BigInt(x.observationFence) > 0n &&
+          BigInt(x.observationFence) <= 9223372036854775807n &&
+          positive(x.commentId) &&
+          positive(x.actorId) &&
+          typeof x.actorLogin === 'string' &&
+          /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(x.actorLogin) &&
+          ['approve_dry_run', 'write_dry_run', 'help', 'unsupported'].includes(x.command) &&
+          typeof x.commandHash === 'string' &&
+          hash.test(x.commandHash) &&
+          permissions.includes(x.permission) &&
+          ['github_live', 'unresolved'].includes(x.permissionSource) &&
+          typeof x.permissionCheckedAt === 'string' &&
+          Number.isFinite(Date.parse(x.permissionCheckedAt)) &&
+          (x.expectedVersion === undefined ||
+            (positive(x.expectedVersion) && x.expectedVersion <= 2147483647)) &&
+          (x.expectedHash === undefined ||
+            (typeof x.expectedHash === 'string' && hash.test(x.expectedHash))) &&
+          (x.liveCommentHash === undefined ||
+            (typeof x.liveCommentHash === 'string' && hash.test(x.liveCommentHash))) &&
+          (x.liveActorId === undefined || positive(x.liveActorId)) &&
+          PLANNER_OUTCOMES.every(
+            (key) =>
+              typeof x.replyBodies[key] === 'string' &&
+              x.replyBodies[key].trim().length > 0 &&
+              Buffer.byteLength(x.replyBodies[key]) <= 7900 &&
+              !x.replyBodies[key].includes('\0'),
+          ),
+      );
+      return run(
+        x.tenantId,
+        async (q) => {
+          await lock(q, 'planner-reference:' + x.tenantId + ':' + x.referenceId);
+          const item = await delivery(q, x.tenantId, x.referenceId);
+          if (
+            !item ||
+            item.commentId !== x.commentId ||
+            item.senderId !== x.actorId ||
+            item.commentAuthorId !== x.actorId ||
+            !isPlannerCommandCandidate(item.commentBody)
+          )
+            return bad('conflict');
+          if (
+            (
+              await q.query(
+                'SELECT id FROM planner_ignored_deliveries WHERE tenant_id=$1 AND reference_id=$2',
+                [x.tenantId, x.referenceId],
+              )
+            ).rows.length
+          )
+            return bad('conflict');
+          await lock(q, sessionKey(x.tenantId, item.binding.repositoryId, item.issueNumber));
+          const saved = await session(
+            q,
+            x.tenantId,
+            item.binding.repositoryId,
+            item.issueNumber,
+            item.binding,
+          );
+          const draft = saved ? await currentDraft(q, x.tenantId, saved, item.binding) : null;
+          if (!saved || !draft) return bad('unavailable');
+          const latestFence = (
+            await q.query<{ id: string; reference_id: string; acquisition_recent: boolean }>(
+              "SELECT id::text,reference_id,(created_at>clock_timestamp()-interval '15 seconds' AND created_at<=clock_timestamp()) AS acquisition_recent FROM planner_comment_fences f WHERE f.tenant_id=$1 AND f.session_id=$2 AND f.comment_id=$3 ORDER BY f.id DESC LIMIT 1",
+              [x.tenantId, saved.id, item.commentId],
+            )
+          ).rows[0];
+          if (
+            !latestFence ||
+            !latestFence.acquisition_recent ||
+            latestFence.id !== x.observationFence ||
+            latestFence.reference_id !== x.referenceId
+          )
+            return bad('conflict');
+          const now = (await q.query<{ now: string }>('SELECT clock_timestamp()::text AS now'))
+            .rows[0]?.now;
+          const checked = Date.parse(x.permissionCheckedAt),
+            at = Date.parse(now ?? '');
+          // A future or stale caller observation cannot authorize a preview, even if
+          // the trusted caller accidentally retained it across an asynchronous step.
+          if (!Number.isFinite(at) || checked > at + 1000 || at - checked > 15_000)
+            return bad('unavailable');
+          const liveMatches =
+            x.liveCommentHash === digest(item.commentBody) &&
+            x.liveActorId === item.commentAuthorId;
+          let outcome: PlannerOutcome;
+          if (!liveMatches)
+            outcome = x.permissionSource === 'unresolved' ? 'permission_unavailable' : 'stale';
+          else if (x.command === 'help') outcome = 'help';
+          else if (x.command === 'unsupported') outcome = 'unsupported';
+          else if (x.permissionSource !== 'github_live') outcome = 'permission_unavailable';
+          else if (!['admin', 'maintain', 'write'].includes(x.permission)) outcome = 'denied';
+          else if (draft.version !== x.expectedVersion || draft.contentHash !== x.expectedHash)
+            outcome = 'stale';
+          else if (x.command === 'approve_dry_run') outcome = 'dry_run_authorized';
+          else {
+            const approval = (
+              await q.query(
+                'SELECT id FROM planner_dry_run_authorizations WHERE tenant_id=$1 AND session_id=$2 AND draft_id=(SELECT id FROM planner_drafts WHERE tenant_id=$1 AND session_id=$2 AND version=$3)',
+                [x.tenantId, saved.id, draft.version],
+              )
+            ).rows[0];
+            outcome = approval ? 'dry_run_ready' : 'stale';
+          }
+          let attempt = (
+            await q.query<Row>(
+              'SELECT * FROM planner_attempts WHERE tenant_id=$1 AND session_id=$2 AND comment_id=$3 AND command_hash=$4',
+              [x.tenantId, saved.id, x.commentId, x.commandHash],
+            )
+          ).rows[0];
+          if (!attempt) {
+            attempt = (
+              await q.query<Row>(
+                'INSERT INTO planner_attempts (tenant_id,session_id,reference_id,comment_id,actor_id,actor_login,command,command_hash,requested_version,requested_hash,permission,permission_source,permission_checked_at,outcome) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *',
+                [
+                  x.tenantId,
+                  saved.id,
+                  x.referenceId,
+                  x.commentId,
+                  x.actorId,
+                  x.actorLogin,
+                  x.command,
+                  x.commandHash,
+                  x.expectedVersion ?? null,
+                  x.expectedHash ?? null,
+                  x.permission,
+                  x.permissionSource,
+                  x.permissionCheckedAt,
+                  outcome,
+                ],
+              )
+            ).rows[0];
+            if (!attempt) throw new Error('Planner attempt persistence unavailable');
+            if (outcome === 'dry_run_authorized')
+              await q.query(
+                'INSERT INTO planner_dry_run_authorizations (tenant_id,session_id,draft_id,attempt_id) SELECT $1,$2,id,$3 FROM planner_drafts WHERE tenant_id=$1 AND session_id=$2 AND version=$4',
+                [x.tenantId, saved.id, attempt.id, draft.version],
+              );
+            const id = randomUUID(),
+              body = x.replyBodies[outcome] + '\n\n<!-- ctr-planner-receipt:' + id + ' -->';
+            await q.query(
+              'INSERT INTO planner_receipts (id,tenant_id,session_id,attempt_id,body,body_hash) VALUES($1,$2,$3,$4,$5,$6)',
+              [id, x.tenantId, saved.id, attempt.id, body, digest(body)],
+            );
+          } else if (
+            (attempt.actor_id !== String(x.actorId) && Number(attempt.actor_id) !== x.actorId) ||
+            attempt.command !== x.command ||
+            Number(attempt.requested_version ?? 0) !== (x.expectedVersion ?? 0) ||
+            attempt.requested_hash !== (x.expectedHash ?? null)
+          )
+            return bad('conflict');
+          await q.query(
+            'INSERT INTO planner_delivery_observations (tenant_id,reference_id,attempt_id,permission,permission_source,permission_checked_at,decision_outcome,fence_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+            [
+              x.tenantId,
+              x.referenceId,
+              attempt.id,
+              x.permission,
+              x.permissionSource,
+              x.permissionCheckedAt,
+              outcome,
+              x.observationFence,
+            ],
+          );
+          const retained = (
+            await q.query<{ id: string }>(
+              'SELECT id FROM planner_receipts WHERE tenant_id=$1 AND attempt_id=$2',
+              [x.tenantId, attempt.id],
+            )
+          ).rows[0];
+          const row = retained ? await receiptRow(q, x.tenantId, retained.id) : undefined;
+          if (!row) throw new Error('Planner receipt persistence unavailable');
+          return ok({
+            outcome: row.outcome as PlannerOutcome,
+            receipt: receipt(row, x.tenantId, item.binding),
+          });
+        },
+        signal,
+      );
+    },
+    async claimReceipt(input, signal) {
+      const x = snapshot(() => ({
+        tenantId: input.tenantId,
+        receiptId: input.receiptId,
+        owner: input.owner,
+        leaseMs: input.leaseMs,
+      }));
+      tenantReference(x.tenantId, x.receiptId);
+      requireInput(
+        typeof x.owner === 'string' &&
+          uuid.test(x.owner) &&
+          Number.isInteger(x.leaseMs) &&
+          x.leaseMs >= 1000 &&
+          x.leaseMs <= 60_000,
+      );
+      return run(
+        x.tenantId,
+        async (q) => {
+          const held = await lockedReceipt(q, x);
+          if (!held) return bad('unavailable');
+          const { row, current } = held;
+          if (row.state === 'verified')
+            return ok({
+              mode: 'verified',
+              receipt: receipt(row, x.tenantId, current),
+            } as PlannerClaim);
+          if (row.lease_active === true || row.retry_blocked === true)
+            return ok({ mode: 'busy', receipt: receipt(row, x.tenantId, current) } as PlannerClaim);
+          if (BigInt(String(row.lease_epoch)) >= 9223372036854775807n) return bad('unavailable');
+          const mode = row.state === 'sending' || row.state === 'uncertain' ? 'reconcile' : 'send';
+          await q.query(
+            "UPDATE planner_receipts SET state=CASE WHEN state='pending' THEN 'prepared' ELSE state END,lease_owner=$3,lease_epoch=lease_epoch+1,lease_until=clock_timestamp()+($4::integer*interval '1 millisecond') WHERE tenant_id=$1 AND id=$2",
+            [x.tenantId, x.receiptId, x.owner, x.leaseMs],
+          );
+          const updated = await receiptRow(q, x.tenantId, x.receiptId);
+          if (!updated) throw new Error('Planner claim persistence unavailable');
+          return ok({
+            mode,
+            epoch: String(updated.lease_epoch),
+            receipt: receipt(updated, x.tenantId, current),
+          } as PlannerClaim);
+        },
+        signal,
+      );
+    },
+    async authorizeReceipt(input, signal) {
+      const x = leaseInput(input);
+      return run(
+        x.tenantId,
+        async (q) => {
+          const held = await lockedReceipt(q, x);
+          if (
+            !held ||
+            !owns(held.row, x) ||
+            !['prepared', 'sending', 'uncertain'].includes(String(held.row.state))
+          )
+            return ok(false);
+          if (await commentSendBlocked(q, x.tenantId, held.row)) return ok(false);
+          if (!(await latestCommentDecisionAllows(q, x.tenantId, held.row))) return ok(false);
+          if (['dry_run_authorized', 'dry_run_ready'].includes(String(held.row.outcome))) {
+            const saved = await session(
+              q,
+              x.tenantId,
+              held.current.repositoryId,
+              Number(held.row.issue_number),
+              held.current,
+            );
+            const draft = saved ? await currentDraft(q, x.tenantId, saved, held.current) : null;
+            if (
+              !draft ||
+              draft.version !== Number(held.row.requested_version) ||
+              draft.contentHash !== held.row.requested_hash
+            )
+              return ok(false);
+          }
+          return ok(true);
+        },
+        signal,
+      );
+    },
+    async beginSend(input, signal) {
+      const x = leaseInput(input);
+      return run(
+        x.tenantId,
+        async (q) => {
+          const held = await lockedReceipt(q, x);
+          if (!held || !owns(held.row, x) || held.row.state !== 'prepared') return ok(false);
+          if (await commentSendBlocked(q, x.tenantId, held.row)) return ok(false);
+          if (!(await latestCommentDecisionAllows(q, x.tenantId, held.row))) return ok(false);
+          await q.query(
+            "UPDATE planner_receipts SET state='sending' WHERE tenant_id=$1 AND id=$2",
+            [x.tenantId, x.receiptId],
+          );
+          return ok(true);
+        },
+        signal,
+      );
+    },
+    async releaseBeforeSend(input, signal) {
+      const x = leaseInput(input);
+      return run(
+        x.tenantId,
+        async (q) => {
+          const held = await lockedReceipt(q, x);
+          if (!held || !owns(held.row, x) || held.row.state !== 'prepared') return ok(false);
+          await q.query(
+            "UPDATE planner_receipts SET state='pending',lease_owner=NULL,lease_until=NULL WHERE tenant_id=$1 AND id=$2",
+            [x.tenantId, x.receiptId],
+          );
+          return ok(true);
+        },
+        signal,
+      );
+    },
+    async resolveNoEffect(input, signal) {
+      const x = {
+        ...leaseInput(input),
+        ...snapshot(() => ({ reason: input.reason, delayMs: input.delayMs })),
+      };
+      requireInput(
+        (x.reason === 'not_dispatched' || x.reason === 'rate_limited') &&
+          Number.isInteger(x.delayMs) &&
+          x.delayMs >= (x.reason === 'rate_limited' ? 60_000 : 0) &&
+          x.delayMs <= 604_800_000,
+      );
+      return run(
+        x.tenantId,
+        async (q) => {
+          const held = await lockedReceipt(q, x);
+          if (!held || !owns(held.row, x) || held.row.state !== 'sending') return ok(false);
+          const resolution = await q.query<{ retry_not_before: string }>(
+            "INSERT INTO planner_send_resolutions (tenant_id,receipt_id,lease_epoch,lease_owner,reason,retry_not_before) VALUES ($1,$2,$3,$4,$5,clock_timestamp()+($6::integer*interval '1 millisecond')) RETURNING retry_not_before::text",
+            [x.tenantId, x.receiptId, x.epoch, x.owner, x.reason, x.delayMs],
+          );
+          const retryAt = resolution.rows[0]?.retry_not_before;
+          if (!retryAt) throw new Error('Planner send resolution unavailable');
+          await q.query(
+            "UPDATE planner_receipts SET state='pending',lease_owner=NULL,lease_until=NULL,retry_not_before=$3 WHERE tenant_id=$1 AND id=$2",
+            [x.tenantId, x.receiptId, retryAt],
+          );
+          return ok(true);
+        },
+        signal,
+      );
+    },
+    async markUncertain(input, signal) {
+      const x = leaseInput(input);
+      return run(
+        x.tenantId,
+        async (q) => {
+          const held = await lockedReceipt(q, x);
+          if (
+            !held ||
+            !owns(held.row, x) ||
+            !['sending', 'uncertain'].includes(String(held.row.state))
+          )
+            return ok(false);
+          await q.query(
+            "UPDATE planner_receipts SET state='uncertain',lease_owner=NULL,lease_until=NULL WHERE tenant_id=$1 AND id=$2",
+            [x.tenantId, x.receiptId],
+          );
+          return ok(true);
+        },
+        signal,
+      );
+    },
+    async completeReceipt(input, signal) {
+      const x = {
+        ...leaseInput(input),
+        ...snapshot(() => ({
+          remoteAppId: input.remoteAppId,
+          remoteCommentId: input.remoteCommentId,
+          remoteBodyHash: input.remoteBodyHash,
+        })),
+      };
+      requireInput(
+        positive(x.remoteAppId) &&
+          positive(x.remoteCommentId) &&
+          typeof x.remoteBodyHash === 'string' &&
+          hash.test(x.remoteBodyHash),
+      );
+      return run(
+        x.tenantId,
+        async (q) => {
+          const held = await lockedReceipt(q, x);
+          if (!held) return bad('unavailable');
+          if (held.row.state === 'verified')
+            return Number(held.row.remote_comment_id) === x.remoteCommentId &&
+              held.current.githubAppId === x.remoteAppId &&
+              held.row.body_hash === x.remoteBodyHash
+              ? ok(receipt(held.row, x.tenantId, held.current))
+              : bad('conflict');
+          if (!owns(held.row, x) || !['sending', 'uncertain'].includes(String(held.row.state)))
+            return bad('stale_lease');
+          if (held.current.githubAppId !== x.remoteAppId || held.row.body_hash !== x.remoteBodyHash)
+            return bad('conflict');
+          await q.query(
+            "UPDATE planner_receipts SET state='verified',remote_comment_id=$3,verified_at=clock_timestamp(),lease_owner=NULL,lease_until=NULL WHERE tenant_id=$1 AND id=$2",
+            [x.tenantId, x.receiptId, x.remoteCommentId],
+          );
+          const updated = await receiptRow(q, x.tenantId, x.receiptId);
+          if (!updated) throw new Error('Planner completion persistence unavailable');
+          return ok(receipt(updated, x.tenantId, held.current));
+        },
+        signal,
+      );
+    },
+  };
+}
