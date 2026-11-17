@@ -175,6 +175,11 @@
       "version": "0045",
       "name": "0045_model_use_grants.sql",
       "checksum": "4f5e7fde9102323d415b0dafa040aa08f6119417a075bf68818cf21c0c9d0417"
+    },
+    {
+      "version": "0046",
+      "name": "0046_base_config_binding.sql",
+      "checksum": "f2302409dafe059792edf2e52786a3728fc293f9aad56d9b88b2b987fbdcd7b5"
     }
   ],
   "catalog": [
@@ -12941,6 +12946,52 @@
     },
     {
       "kind": "column",
+      "name": "repository_config_snapshots.canonical_digest",
+      "definition": [
+        10,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "repository_config_snapshots.canonical_document",
+      "definition": [
+        9,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "repository_config_snapshots.captured_at",
       "definition": [
         7,
@@ -13023,6 +13074,29 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "repository_config_snapshots.source_blob_sha",
+      "definition": [
+        8,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -14648,6 +14722,29 @@
         4,
         "uuid",
         true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_runs.repository_config_snapshot_id",
+      "definition": [
+        14,
+        "uuid",
+        false,
         null,
         "",
         "",
@@ -23890,6 +23987,11 @@
     },
     {
       "kind": "constraint",
+      "name": "repository_config_snapshots.repository_config_binding_key",
+      "definition": ["UNIQUE (id, repository_id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "repository_config_snapshots.repository_config_snapshots_id_tenant_id_key",
       "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
     },
@@ -23935,6 +24037,17 @@
       "name": "repository_config_snapshots.repository_config_snapshots_tenant_id_repository_id_source__key",
       "definition": [
         "UNIQUE (tenant_id, repository_id, source_branch, source_sha)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "repository_config_snapshots.repository_config_verified_shape",
+      "definition": [
+        "CHECK (source_blob_sha IS NULL AND canonical_document IS NULL AND canonical_digest IS NULL OR source_blob_sha IS NOT NULL AND canonical_digest IS NOT NULL AND source_blob_sha ~ '^[0-9a-f]{40}$'::text AND canonical_document IS NOT NULL AND octet_length(canonical_document) <= 1048576 AND canonical_digest ~ '^[0-9a-f]{64}$'::text AND canonical_document::jsonb = document AND canonical_digest = encode(sha256(convert_to(canonical_document, 'UTF8'::name)), 'hex'::text))",
         false,
         false,
         true,
@@ -24503,6 +24616,17 @@
       "name": "review_runs.review_runs_commit_snapshot_id_head_sha_pull_request_id_re_fkey",
       "definition": [
         "FOREIGN KEY (commit_snapshot_id, head_sha, pull_request_id, repository_id, tenant_id) REFERENCES commit_snapshots(id, head_sha, pull_request_id, repository_id, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_runs.review_runs_config_snapshot_fk",
+      "definition": [
+        "FOREIGN KEY (repository_config_snapshot_id, repository_id, tenant_id) REFERENCES repository_config_snapshots(id, repository_id, tenant_id) ON DELETE RESTRICT",
         false,
         false,
         true,
@@ -26093,6 +26217,16 @@
     },
     {
       "kind": "function",
+      "name": "guard_bound_config_run()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_bound_config_run()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE c record; s record;\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.repository_config_snapshot_id IS NOT NULL THEN\n      RAISE EXCEPTION 'bound review run is retained' USING ERRCODE = '23514';\n    END IF;\n    RETURN OLD;\n  END IF;\n  IF TG_OP = 'UPDATE' AND OLD.repository_config_snapshot_id IS NOT NULL THEN\n    IF (NEW.repository_config_snapshot_id, NEW.tenant_id, NEW.repository_id, NEW.pull_request_id,\n        NEW.commit_snapshot_id, NEW.head_sha, NEW.id)\n       IS DISTINCT FROM\n       (OLD.repository_config_snapshot_id, OLD.tenant_id, OLD.repository_id, OLD.pull_request_id,\n        OLD.commit_snapshot_id, OLD.head_sha, OLD.id) THEN\n      RAISE EXCEPTION 'bound review run identity is immutable' USING ERRCODE = '23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF NEW.repository_config_snapshot_id IS NULL THEN RETURN NEW; END IF;\n  -- FOR SHARE conflicts with updates/deletes, including non-key updates. Invoker\n  -- visibility is required; absent or hidden rows fail closed. The locks last to commit.\n  EXECUTE format('SELECT source_branch, source_sha, canonical_document FROM %I.repository_config_snapshots WHERE id=$1 AND repository_id=$2 AND tenant_id=$3 FOR SHARE', TG_TABLE_SCHEMA)\n    INTO c USING NEW.repository_config_snapshot_id, NEW.repository_id, NEW.tenant_id;\n  IF c.canonical_document IS NULL THEN\n    RAISE EXCEPTION 'verified configuration unavailable' USING ERRCODE = '23514';\n  END IF;\n  EXECUTE format('SELECT base_sha, capture_base_ref, capture_document FROM %I.commit_snapshots WHERE id=$1 AND repository_id=$2 AND tenant_id=$3 AND pull_request_id=$4 AND head_sha=$5 FOR SHARE', TG_TABLE_SCHEMA)\n    INTO s USING NEW.commit_snapshot_id, NEW.repository_id, NEW.tenant_id, NEW.pull_request_id, NEW.head_sha;\n  IF s.capture_document IS NULL OR s.capture_base_ref IS NULL\n    OR s.base_sha IS DISTINCT FROM c.source_sha OR s.capture_base_ref IS DISTINCT FROM c.source_branch THEN\n    RAISE EXCEPTION 'verified capture base does not match configuration' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "guard_commit_snapshot_capture()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_commit_snapshot_capture()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE\n  document jsonb;\n  bound boolean;\n  operator_owned boolean;\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.capture_document IS NOT NULL THEN\n      SELECT EXISTS (\n        SELECT 1 FROM pg_catalog.pg_roles r\n        JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n        WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n      ) INTO operator_owned;\n      IF NOT operator_owned THEN\n        RAISE EXCEPTION 'verified snapshot deletion requires retention administration'\n          USING ERRCODE = '42501';\n      END IF;\n    END IF;\n    RETURN OLD;\n  END IF;\n  IF TG_OP = 'UPDATE' THEN\n    IF OLD.capture_document IS NOT NULL OR NEW.capture_document IS NOT NULL THEN\n      RAISE EXCEPTION 'verified snapshot provenance is immutable'\n        USING ERRCODE = '23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF NEW.capture_document IS NULL THEN RETURN NEW; END IF;\n  IF octet_length(NEW.capture_document) > 10485760 THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END IF;\n  BEGIN\n    document := NEW.capture_document::jsonb;\n  EXCEPTION WHEN data_exception THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END;\n  IF jsonb_typeof(document) IS DISTINCT FROM 'object'\n    OR jsonb_typeof(NEW.files) IS DISTINCT FROM 'array' THEN\n    RAISE EXCEPTION 'invalid snapshot capture document' USING ERRCODE = '23514';\n  END IF;\n  IF NOT coalesce(\n    jsonb_typeof(document) = 'object'\n    AND (SELECT count(*) = 12 FROM jsonb_object_keys(document))\n    AND document->'schemaVersion' = '1'::jsonb\n    AND document->'app' = to_jsonb(NEW.capture_app_namespace)\n    AND document->'headSha' = to_jsonb(NEW.head_sha)\n    AND document->'baseSha' = to_jsonb(NEW.base_sha)\n    AND document->'mergeBaseSha' = to_jsonb(NEW.merge_base_sha)\n    AND document->'diff' = to_jsonb(NEW.diff)\n    AND document->'files' = NEW.files AND jsonb_typeof(NEW.files) = 'array'\n    AND jsonb_array_length(NEW.files) <= 300\n    AND jsonb_typeof(document->'owner') = 'string'\n    AND jsonb_typeof(document->'repo') = 'string'\n    AND jsonb_typeof(document->'installationId') = 'number'\n    AND jsonb_typeof(document->'repositoryId') = 'number'\n    AND jsonb_typeof(document->'pullNumber') = 'number'\n    AND NEW.capture_content_hash = encode(sha256(convert_to(NEW.capture_document, 'UTF8')), 'hex'),\n    false\n  ) THEN\n    RAISE EXCEPTION 'snapshot capture integrity mismatch' USING ERRCODE = '23514';\n  END IF;\n\n  -- Invoker rights preserve RLS. The FK authenticates installation identity;\n  -- this query also binds its GitHub IDs, repository grant and actual PR number.\n  EXECUTE format(\n    'SELECT EXISTS (\n       SELECT 1 FROM %1$I.repositories r\n       JOIN %1$I.pull_requests p ON p.repository_id = r.id AND p.tenant_id = r.tenant_id\n       JOIN %1$I.repository_installation_bindings b ON b.repository_id = r.id AND b.tenant_id = r.tenant_id\n       JOIN %1$I.installations i ON i.id = b.installation_id AND i.tenant_id = b.tenant_id\n       WHERE r.id = $1 AND r.tenant_id = $2 AND p.id = $3\n         AND NOT r.archived AND i.suspended_at IS NULL\n         AND b.installation_id = $4 AND b.app_namespace = $5 AND b.github_app_id = $6\n         AND i.app_namespace = b.app_namespace AND i.github_app_id = b.github_app_id\n         AND $7->''installationId'' = to_jsonb(i.github_installation_id)\n         AND $7->''repositoryId'' = to_jsonb(r.github_repo_id)\n         AND $7->''pullNumber'' = to_jsonb(p.github_pr_number)\n         AND (($7->>''owner'') || ''/'' || ($7->>''repo'')) = r.full_name\n     )', TG_TABLE_SCHEMA)\n    INTO bound USING NEW.repository_id, NEW.tenant_id, NEW.pull_request_id,\n      NEW.capture_installation_id, NEW.capture_app_namespace, NEW.capture_github_app_id, document;\n  IF NOT coalesce(bound, false) THEN\n    RAISE EXCEPTION 'snapshot capture binding mismatch' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
@@ -26166,6 +26300,16 @@
       "name": "guard_registry_version_immutability()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_registry_version_immutability()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'registry versions are immutable' USING ERRCODE = '23514';\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "guard_verified_config_snapshot()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_verified_config_snapshot()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.canonical_document IS NOT NULL THEN\n      RAISE EXCEPTION 'verified configuration provenance is retained' USING ERRCODE = '23514';\n    END IF;\n    RETURN OLD;\n  END IF;\n  IF OLD.canonical_document IS NOT NULL OR NEW.canonical_document IS NOT NULL THEN\n    RAISE EXCEPTION 'verified configuration provenance is immutable' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -26516,6 +26660,16 @@
       "name": "record_model_invocation_usage()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.record_model_invocation_usage()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  EXECUTE format(\n    'INSERT INTO %I.usage_events\n       (tenant_id, reservation_id, review_run_id, kind, units, cost_micros,\n        idempotency_key, details)\n     VALUES ($1, $2, $3, ''model'', $4, $5, $6, $7)',\n    TG_TABLE_SCHEMA\n  ) USING\n    NEW.tenant_id,\n    NEW.reservation_id,\n    NEW.review_run_id,\n    NEW.billable_units,\n    NEW.cost_micros,\n    'model-invocation:' || NEW.id,\n    jsonb_build_object(\n      'invocation_id', NEW.id,\n      'provider', NEW.provider,\n      'model', NEW.model,\n      'input_tokens', NEW.input_tokens,\n      'output_tokens', NEW.output_tokens,\n      'cache_read_tokens', NEW.cache_read_tokens,\n      'cache_write_tokens', NEW.cache_write_tokens\n    );\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "reject_config_binding_truncate()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.reject_config_binding_truncate()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'configuration retention prohibits truncate' USING ERRCODE = '23514';\nEND $function$\n",
         "ctr",
         null,
         null
@@ -29663,6 +29817,21 @@
     },
     {
       "kind": "index",
+      "name": "repository_config_binding_key",
+      "definition": [
+        "CREATE UNIQUE INDEX repository_config_binding_key ON <fixture_schema>.repository_config_snapshots USING btree (id, repository_id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "repository_config_snapshots_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX repository_config_snapshots_id_tenant_id_key ON <fixture_schema>.repository_config_snapshots USING btree (id, tenant_id)",
@@ -30011,6 +30180,21 @@
       "name": "review_run_agents_tenant_run_idx",
       "definition": [
         "CREATE INDEX review_run_agents_tenant_run_idx ON <fixture_schema>.review_run_agents USING btree (tenant_id, review_run_id, stage)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_runs_config_snapshot_idx",
+      "definition": [
+        "CREATE INDEX review_runs_config_snapshot_idx ON <fixture_schema>.review_runs USING btree (repository_config_snapshot_id, repository_id, tenant_id)",
         true,
         true,
         true,
@@ -41191,6 +41375,75 @@
     },
     {
       "kind": "index_column",
+      "name": "repository_config_binding_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "repository_config_binding_key.2",
+      "definition": [
+        "repository_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "repository_config_binding_key.3",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "repository_config_snapshots_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -42445,6 +42698,75 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_runs_config_snapshot_idx.1",
+      "definition": [
+        "repository_config_snapshot_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_runs_config_snapshot_idx.2",
+      "definition": [
+        "repository_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_runs_config_snapshot_idx.3",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -47982,6 +48304,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"repository_config_snapshots\", \"review_runs_config_snapshot_fk\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"repository_config_snapshots\", \"review_runs_config_snapshot_fk\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"repository_installation_bindings\", \"repository_installation_bindi_installation_id_organization_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -48258,6 +48590,16 @@
     {
       "kind": "internal_trigger",
       "name": "[\"review_runs\", \"review_runs_commit_snapshot_id_head_sha_pull_request_id_re_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"review_runs_config_snapshot_fk\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"review_runs_config_snapshot_fk\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -53866,6 +54208,24 @@
     },
     {
       "kind": "trigger",
+      "name": "repository_config_snapshots.repository_config_no_truncate",
+      "definition": [
+        "CREATE TRIGGER repository_config_no_truncate BEFORE TRUNCATE ON repository_config_snapshots FOR EACH STATEMENT EXECUTE FUNCTION reject_config_binding_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "repository_config_snapshots.repository_config_verified_guard",
+      "definition": [
+        "CREATE TRIGGER repository_config_verified_guard BEFORE DELETE OR UPDATE ON repository_config_snapshots FOR EACH ROW EXECUTE FUNCTION guard_verified_config_snapshot()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "repository_installation_bindings.repository_installation_operator_guard",
       "definition": [
         "CREATE TRIGGER repository_installation_operator_guard BEFORE INSERT OR DELETE OR UPDATE ON repository_installation_bindings FOR EACH ROW EXECUTE FUNCTION repository_installation_operator_guard()",
@@ -53941,6 +54301,24 @@
       "name": "review_runs.review_runs_assign_key",
       "definition": [
         "CREATE TRIGGER review_runs_assign_key BEFORE INSERT ON review_runs FOR EACH ROW EXECUTE FUNCTION assign_idempotency_key()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_runs.review_runs_config_guard",
+      "definition": [
+        "CREATE TRIGGER review_runs_config_guard BEFORE INSERT OR DELETE OR UPDATE ON review_runs FOR EACH ROW EXECUTE FUNCTION guard_bound_config_run()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_runs.review_runs_config_no_truncate",
+      "definition": [
+        "CREATE TRIGGER review_runs_config_no_truncate BEFORE TRUNCATE ON review_runs FOR EACH STATEMENT EXECUTE FUNCTION reject_config_binding_truncate()",
         "O",
         null
       ]
