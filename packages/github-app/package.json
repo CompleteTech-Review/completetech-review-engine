@@ -18,6 +18,10 @@
     "./planner": {
       "types": "./dist/planner.d.ts",
       "default": "./dist/planner.js"
+    },
+    "./feedback-signals": {
+      "types": "./dist/feedback-signals.d.ts",
+      "default": "./dist/feedback-signals.js"
     }
   },
   "scripts": {

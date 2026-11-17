@@ -25,7 +25,7 @@ The modulus-boundary unit test simulates a parser reporting a low modulus on a g
 
 ## Feedback signals
 
-`mapGitHubFeedbackDelivery`, `mapCommentReactions` and `mapAppliedSuggestion` turn GitHub activity on our published inline comments and reviews into `CapturedFeedbackSignal` values from `@ctr/core`. Each signal names the finding it is about; activity on objects missing from the caller's `PublishedFindingIndex`, and activity by bot accounts, produces no signal. Malformed payloads throw `FeedbackPayloadError`.
+`@ctr/github-app/feedback-signals` exports `mapGitHubFeedbackDelivery`, `mapCommentReactions` and `mapAppliedSuggestion`, which turn GitHub activity on our published inline comments and reviews into `CapturedFeedbackSignal` values from `@ctr/core`. Each signal names the finding it is about; activity on objects missing from the caller's `PublishedFindingIndex`, and activity by bot accounts, produces no signal. Malformed payloads throw `FeedbackPayloadError`.
 
 | GitHub source                                                              | Signal                                         |
 | -------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -34,4 +34,4 @@ The modulus-boundary unit test simulates a parser reporting a low modulus on a g
 | Comment reactions `+1`, `heart`, `hooray`, `rocket` / `-1`, `confused`     | `thumbs_up` / `thumbs_down`                    |
 | A human-authored commit that makes the anchored range equal the suggestion | `suggestion_applied`                           |
 
-GitHub sends no webhook for reactions or applied suggestions, so callers read reactions from the REST reaction listing and pass the file at the pushed commit for suggestion detection. These are pure functions that make no GitHub requests; they are tested with synthetic fixture payloads only.
+GitHub sends no webhook for reactions or applied suggestions, so callers read reactions from the REST reaction listing and pass the file at the pushed commit for suggestion detection. The subpath keeps `@ctr/core` out of the dependency-free CLI entry points. These are pure functions that make no GitHub requests; they are tested with synthetic fixture payloads only.
