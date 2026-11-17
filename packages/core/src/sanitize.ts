@@ -1167,21 +1167,32 @@ function redactCredentials(
 
 /** Find credential-shaped assignment keys beyond the normal 500-unit grammar. */
 function overlongCredentialKeys(input: string): RedactionSpan[] {
-  if (!CREDENTIAL_KEY_PRESENT.test(input) || !/[A-Za-z0-9_.-]{501}/.test(input)) return [];
+  if (input.length <= 500 || !CREDENTIAL_KEY_PRESENT.test(input)) return [];
+  if (!/["']/.test(input) && !/[A-Za-z0-9_.-]{501}/.test(input)) return [];
   const spans: RedactionSpan[] = [];
   for (const match of input.matchAll(/[A-Za-z0-9_.-]+/g)) {
     const key = match[0];
-    if (key.length <= 500) continue;
     const credential = CREDENTIAL_KEY_PRESENT.exec(key);
     if (!credential) continue;
-    if (credential.index <= 500 && key.length - credential.index - credential[0].length <= 500)
-      continue;
-    let end = match.index + key.length;
-    const opener = input[match.index - 1];
-    if ((opener === '"' || opener === "'") && input[end] === opener) end++;
-    while (end < input.length && /\s/.test(input[end]!)) end++;
-    if (input[end] === ':' || input[end] === '=')
-      spans.push({ start: match.index, end: match.index + key.length });
+    let start = match.index;
+    let end = start + key.length;
+    let separator = end;
+    while (separator < input.length && /\s/.test(input[separator]!)) separator++;
+    const quote = input[separator];
+    if (quote === '"' || quote === "'") {
+      let opener = start - 1;
+      while (opener >= 0 && /\s/.test(input[opener]!)) opener--;
+      if (input[opener] === quote) {
+        // Include padding inside the quotes in the private replacement span.
+        start = opener + 1;
+        end = separator++;
+        while (separator < input.length && /\s/.test(input[separator]!)) separator++;
+      }
+    }
+    const credentialStart = match.index + credential.index;
+    const credentialEnd = credentialStart + credential[0].length;
+    if (credentialStart - start <= 500 && end - credentialEnd <= 500) continue;
+    if (input[separator] === ':' || input[separator] === '=') spans.push({ start, end });
   }
   return spans;
 }

@@ -455,6 +455,14 @@ describe('published text sanitizer', () => {
     expect(result).toContain('REDACTED');
   });
 
+  it('redacts fields with whitespace inside quoted key boundaries', () => {
+    for (const input of ['{" password ": "example"}', "'\tpassword\t' = example"]) {
+      const result = sanitizePublishedText(input);
+      expect(result).toContain('REDACTED');
+      expect(result).not.toContain('example');
+    }
+  });
+
   it('redacts quoted and punctuated assignment values', () => {
     const result = sanitizePublishedText(
       '{"password": " hunter2", "secret": "ab,cd"} ' +
