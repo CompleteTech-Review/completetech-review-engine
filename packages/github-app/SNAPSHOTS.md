@@ -80,8 +80,18 @@ repository ID and fixed `contents: read` and `pull_requests: read` permissions;
 the latter reads PR metadata and the former reads the pinned comparison. GitHub
 also grants its required read-only metadata permission. A returned scope that
 contradicts these permissions or an included repository list is rejected. The
-client snapshots credential configuration at construction, caches its token only
-until expiry minus 60 seconds, and clears the cache on a 401 or `close()`. It does
+client snapshots credential configuration at construction. Tokens live in one
+process-local installation cache shared by every call path (snapshot, base-config,
+admission metadata, planner comments and lifecycle reconciliation). An entry is
+keyed by App, signing client ID and key path, installation, verified App ID where
+the path checks one, the exact repository set and the exact permission set, so
+paths share a token only when they would mint an identical least-privilege token.
+A token is served only until expiry minus 60 seconds (lifecycle also requires it
+to outlive its 30-second capture deadline). A 401 drops that credential for every
+holder, and a lifecycle observation of a suspended or deleted installation drops
+all of its scopes. `close()` ends the client but leaves a shared entry to expire;
+the cache holds at most 256 scopes and is never exported. Injected test
+transports get isolated partitions. It does
 not retry failed requests or automatically replay token creation. A subsequent
 explicit capture can mint again. Closing cancels active requests and rejects
 future captures; it does not remotely revoke a token already issued. Recreate a
