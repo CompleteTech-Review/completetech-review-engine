@@ -80,7 +80,7 @@ describe.each([
 
 describe('coverage report validation', () => {
   it('reads LCOV header comments and per-file versions without trimming source paths', () => {
-    const path = ' src/a.ts ';
+    const path = ' src/a,b.ts ';
     const input = bytes(
       [
         '#generated report',
@@ -163,6 +163,7 @@ describe('coverage report validation', () => {
     ['VER after end_of_record', 'SF:src/a.ts\nend_of_record\nVER:rev\n'],
     ['duplicate VER', 'SF:src/a.ts\nVER:rev\nVER:rev\nend_of_record\n'],
     ['nested SF', 'SF:src/a.ts\nSF:src/b.ts\nend_of_record\n'],
+    ['indexed SF', 'SF:12,src/a.ts\nDA:1,1\nend_of_record\n'],
     ['unknown key', 'SF:src/a.ts\nXX:1\nend_of_record\n'],
     ['line without key', 'SF:src/a.ts\ngarbage\nend_of_record\n'],
     ['negative hits', 'SF:src/a.ts\nDA:1,-1\nend_of_record\n'],

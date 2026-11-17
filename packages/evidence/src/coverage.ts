@@ -141,7 +141,7 @@ function parseLcov(input: Uint8Array, root: string | undefined): HitTable {
     if (key === 'TN') {
       if (current) throw new NormalizationError('invalid_coverage');
     } else if (key === 'SF') {
-      if (current) throw new NormalizationError('invalid_coverage');
+      if (current || /^[0-9]+,/u.test(value)) throw new NormalizationError('invalid_coverage');
       current = { path: repositoryRelativePath(value, 'invalid_coverage', root), lines: new Map() };
     } else if (!current) throw new NormalizationError('invalid_coverage');
     else if (key === 'VER') {

@@ -47,7 +47,9 @@ never selects its parser. For every changed file it returns changed lines that a
 covered, uncovered or not instrumented, as ranges, plus whether the report has a
 record for the file. The supported LCOV subset accepts blank lines, `#` comment
 lines, and `TN` between source sections or before the first one. An `SF` record
-opens each section and preserves filename whitespace. The section allows one
+opens each section and preserves filename whitespace. A payload beginning with
+digits followed by a comma is reserved for indexed SF syntax and raises
+`invalid_coverage`. Other commas are allowed in filenames. The section allows one
 nonempty `VER`, `DA` records with optional checksums, and `LF`/`LH` totals
 that must agree with the `DA` lines when present. It ends with `end_of_record`.
 Within a section, the parser skips the payloads of function records `FN`,
