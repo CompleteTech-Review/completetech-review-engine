@@ -193,6 +193,9 @@ describe('check-run client over loopback HTTP', () => {
     ['completed without a conclusion', { status: 'completed', conclusion: null }],
     ['an unknown status', { status: 'waiting' }],
     ['a non-https details URL', { details_url: 'http://app.example.test/' }],
+    ['another name', { name: 'Other' }],
+    ['another status', { status: 'in_progress' }],
+    ['another details URL', { details_url: 'https://elsewhere.example.test/dashboard/runs/x' }],
   ])('rejects a create response from %s', async (_label, patch) => {
     const { client } = await loopback((seen, response) => {
       if (seen.path === '/repos/owner/repo/check-runs') {
@@ -232,6 +235,33 @@ describe('check-run client over loopback HTTP', () => {
       }
     });
     await expect(client.update(5001, inProgress)).rejects.toMatchObject({ reason: 'response' });
+  });
+
+  it.each([
+    ['a different conclusion', completed, { conclusion: 'failure' }],
+    ['another status', completed, { status: 'in_progress', conclusion: null }],
+    ['another details URL', completed, { details_url: 'https://elsewhere.example.test/x' }],
+    ['another in_progress details URL', inProgress, { details_url: 'https://elsewhere.test/x' }],
+    ['a conclusion while in progress', inProgress, { status: 'completed', conclusion: 'success' }],
+  ])('rejects an update response with %s', async (_label, request, patch) => {
+    const { client } = await loopback((seen, response, state) => {
+      if (seen.method === 'PATCH') {
+        Object.assign(state, seen.body as Record<string, unknown>);
+        response.writeHead(200).end(
+          JSON.stringify({
+            id: 5001,
+            app: { id: 900 },
+            name: create.name,
+            head_sha: head,
+            conclusion: null,
+            ...state,
+            ...patch,
+          }),
+        );
+        return true;
+      }
+    });
+    await expect(client.update(5001, request)).rejects.toMatchObject({ reason: 'response' });
   });
 
   it('does not follow redirects', async () => {

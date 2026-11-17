@@ -200,6 +200,30 @@ describe('aggregate check-run lifecycle', () => {
     expect(lifecycle.status).toBe('queued');
   });
 
+  it.each([
+    ['a different conclusion', (r: CheckRunRecord) => ({ ...r, conclusion: 'success' })],
+    ['a missing conclusion', (r: CheckRunRecord) => ({ ...r, conclusion: null })],
+  ])('rejects a completed response with %s without advancing', async (_label, tamper) => {
+    let tampered = false;
+    const { writer } = fakeWriter((record) => {
+      if (record.status !== 'completed' || tampered) return record;
+      tampered = true;
+      return tamper(record);
+    });
+    const lifecycle = createAggregateCheckLifecycle(writer, {
+      runId,
+      headSha,
+      dashboardOrigin: origin,
+      existing: { id: 9, status: 'in_progress' },
+    });
+    await expect(lifecycle.complete(composed)).rejects.toMatchObject({ reason: 'response' });
+    expect(lifecycle.status).toBe('in_progress');
+    await expect(lifecycle.complete(composed)).resolves.toMatchObject({
+      status: 'completed',
+      conclusion: 'failure',
+    });
+  });
+
   it('rejects a composed check for another head or name', async () => {
     const { writer } = fakeWriter();
     const lifecycle = createAggregateCheckLifecycle(writer, {
@@ -254,6 +278,14 @@ describe('aggregate check-run lifecycle', () => {
         existing: { id: 1, status: 'bogus' as 'queued' },
       }),
     ).toThrow(CheckRunLifecycleError);
+    for (const inherited of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(() =>
+        createAggregateCheckLifecycle(writer, {
+          ...base,
+          existing: { id: 1, status: inherited as 'queued' },
+        }),
+      ).toThrow('existing check run status is invalid');
+    }
   });
 });
 

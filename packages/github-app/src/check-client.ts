@@ -332,10 +332,17 @@ export function createCheckRunClientInternal(
         external_id: request.external_id,
         details_url: request.details_url,
       };
-      return metadata(
+      const record = metadata(
         await exchange('POST', base, await credential(signal), body, 201, signal),
         request.head_sha,
       );
+      if (
+        record.name !== request.name ||
+        record.status !== request.status ||
+        record.detailsUrl !== request.details_url
+      )
+        return fail('response');
+      return record;
     },
     async update(
       id: number,
@@ -362,12 +369,20 @@ export function createCheckRunClientInternal(
                 text: request.output.text,
               },
             };
-      // The caller (the aggregate lifecycle) checks the echoed head against its run.
-      return metadata(
+      // A PATCH carries neither the name nor the head, so the caller (the aggregate
+      // lifecycle) must check the echoed name and head against its run.
+      const record = metadata(
         await exchange('PATCH', `${base}/${id}`, await credential(signal), body, 200, signal),
         undefined,
         id,
       );
+      if (
+        record.status !== request.status ||
+        record.detailsUrl !== request.details_url ||
+        record.conclusion !== (request.status === 'completed' ? request.conclusion : null)
+      )
+        return fail('response');
+      return record;
     },
     close(): void {
       closed = true;

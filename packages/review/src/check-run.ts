@@ -145,7 +145,8 @@ export interface AggregateCheckLifecycle {
  * Drive the one aggregate check for a run through queued, in_progress and completed.
  *
  * Each step is sent only after the previous one was accepted, and every response must
- * echo the expected name, head, status and details URL. A failed request leaves the
+ * echo the expected name, head, status and details URL, plus the exact conclusion that
+ * was sent (`null` before completion). A failed request leaves the
  * local state unchanged, so the caller may retry the same step or resume later with
  * `existing`. This object holds no durable state of its own.
  */
@@ -166,7 +167,10 @@ export function createAggregateCheckLifecycle(
     if (!Number.isSafeInteger(options.existing.id) || options.existing.id <= 0) {
       throw new CheckRunLifecycleError('configuration', 'existing check run id is invalid');
     }
-    if (!(options.existing.status in ORDER)) {
+    if (
+      typeof options.existing.status !== 'string' ||
+      !Object.hasOwn(ORDER, options.existing.status)
+    ) {
       throw new CheckRunLifecycleError('configuration', 'existing check run status is invalid');
     }
     checkRunId = options.existing.id;
@@ -174,7 +178,12 @@ export function createAggregateCheckLifecycle(
   }
   let busy = false;
 
-  function verify(record: CheckRunRecord, expected: CheckRunStatus, id?: number): CheckRunRecord {
+  function verify(
+    record: CheckRunRecord,
+    expected: CheckRunStatus,
+    id: number | undefined,
+    conclusion: CheckConclusion | null,
+  ): CheckRunRecord {
     if (
       !record ||
       !Number.isSafeInteger(record.id) ||
@@ -184,7 +193,7 @@ export function createAggregateCheckLifecycle(
       record.headSha !== headSha ||
       record.status !== expected ||
       record.detailsUrl !== detailsUrl ||
-      (expected === 'completed') !== (record.conclusion !== null)
+      record.conclusion !== conclusion
     ) {
       throw new CheckRunLifecycleError('response', `check run response does not match ${expected}`);
     }
@@ -194,6 +203,7 @@ export function createAggregateCheckLifecycle(
   async function step(
     to: CheckRunStatus,
     send: () => Promise<CheckRunRecord>,
+    conclusion: CheckConclusion | null = null,
   ): Promise<CheckRunRecord> {
     if (busy) throw new CheckRunLifecycleError('transition', 'a check run step is in flight');
     if (status === 'unstarted') {
@@ -208,7 +218,7 @@ export function createAggregateCheckLifecycle(
     }
     busy = true;
     try {
-      const record = verify(await send(), to, checkRunId);
+      const record = verify(await send(), to, checkRunId, conclusion);
       checkRunId = record.id;
       status = to;
       return record;
@@ -259,18 +269,22 @@ export function createAggregateCheckLifecycle(
         summary: check.output.summary,
         text: check.output.text,
       };
-      return step('completed', () =>
-        writer.update(
-          checkRunId!,
-          {
-            status: 'completed',
-            conclusion: check.conclusion,
-            completed_at: now().toISOString(),
-            details_url: detailsUrl,
-            output,
-          },
-          signal,
-        ),
+      const conclusion = check.conclusion;
+      return step(
+        'completed',
+        () =>
+          writer.update(
+            checkRunId!,
+            {
+              status: 'completed',
+              conclusion,
+              completed_at: now().toISOString(),
+              details_url: detailsUrl,
+              output,
+            },
+            signal,
+          ),
+        conclusion,
       );
     },
   };

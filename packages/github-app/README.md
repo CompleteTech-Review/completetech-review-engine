@@ -32,7 +32,11 @@ repository and rejects a token response that grants anything else (other than
 `metadata: read`). `create` sends `POST /repos/{owner}/{repo}/check-runs` (expects 201)
 and `update` sends `PATCH /repos/{owner}/{repo}/check-runs/{id}` (expects 200). Each
 response must come from the bound App ID, carry a full head SHA and a known status, and
-have a conclusion only when completed. Redirects are not followed, bodies are capped at
+have a conclusion only when completed. The client also requires each response to echo
+the status and `details_url` it sent, the name on `create`, and the exact conclusion on a
+completing `update`. An `update` request carries neither the check name nor the head
+SHA, so a caller that uses this client directly must compare the echoed `name` and
+`headSha` against its own run; `createAggregateCheckLifecycle` does this. Redirects are not followed, bodies are capped at
 1 MiB, and each request has a ten-second deadline. A rejected write reports its HTTP
 status and any integer `Retry-After` seconds; the client never retries on its own.
 
