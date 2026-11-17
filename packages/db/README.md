@@ -502,10 +502,11 @@ line (generated passwords, the connection URL, any `postgres://` URL, and values
 variables whose names look like secrets and whose values are at least 8 characters, including
 each line of a multiline value), stripped
 of control characters, and bounded to the first 16 KiB and the last 48 KiB of each phase's
-output. A single line longer than 16 KiB is replaced by `[overlong line dropped]` rather than
+output. Credential matching uses the same control-character normalization as the log. A single line longer than 16 KiB is replaced by `[overlong line dropped]` rather than
 cut, so no fragment of a credential that spans the cut is retained. Retention policy: the launcher keeps
 the newest `--keep-runs` finalized runs (default 10) by completion time. A marker appears
-after `result.json` and only when temporary data disposal is confirmed. Concurrent completions
+after the atomic `result.json` write and only when temporary data disposal is confirmed.
+If writing that result fails, the command preserves the primary failure category and reports incomplete evidence. Concurrent completions
 can briefly exceed the retention count until the next finalization. Interrupted runs, legacy
 runs and runs with unresolved cleanup stay available for manual review. Remove those archives
 only after confirming that their owner has stopped and its retained data has been handled. Put the archive on

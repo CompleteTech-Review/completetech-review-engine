@@ -6,6 +6,7 @@ import {
   readFile,
   readdir,
   realpath,
+  rename,
   rm,
   statfs,
   writeFile,
@@ -18,7 +19,7 @@ import {
   storageDiagnosis,
   type StorageFailure,
 } from './disposable-postgres-diagnostics.mjs';
-import { startDisposablePostgres } from './disposable-postgres.js';
+import { ProcessEvidence, startDisposablePostgres } from './disposable-postgres.js';
 
 /** Bytes of redacted output retained per phase: the first HEAD_BYTES and the last TAIL_BYTES. */
 export const HEAD_BYTES = 16_384;
@@ -121,16 +122,23 @@ export function connectionUrl(connection: OwnedCluster['connection']): string {
   return url.href;
 }
 
-export function redactLine(line: string, secrets: readonly string[]): string {
+function cleanLogText(line: string): string {
   const escape = String.fromCharCode(27);
-  let clean = line.replace(new RegExp(`${escape}\\[[0-?]*[ -/]*[@-~]`, 'g'), '');
-  clean = [...clean]
+  const withoutEscapes = line.replace(new RegExp(`${escape}\\[[0-?]*[ -/]*[@-~]`, 'g'), '');
+  return [...withoutEscapes]
     .filter((character) => {
       const code = character.charCodeAt(0);
       return (code >= 32 && code !== 127) || code === 9;
     })
     .join('');
-  for (const secret of [...secrets].filter(Boolean).sort((a, b) => b.length - a.length))
+}
+
+export function redactLine(line: string, secrets: readonly string[]): string {
+  let clean = cleanLogText(line);
+  for (const secret of secrets
+    .map(cleanLogText)
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length))
     clean = clean.split(secret).join('[redacted]');
   clean = clean.replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi, '[database URL redacted]');
   return Buffer.byteLength(clean) > LINE_BYTES
@@ -444,6 +452,34 @@ function writeJson(path: string, value: unknown): Promise<void> {
   return writeFile(path, JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
 }
 
+async function writeResult(archive: string, value: unknown): Promise<void> {
+  const pending = join(archive, '.result.pending');
+  try {
+    await writeFile(pending, JSON.stringify(value, null, 2) + '\n', {
+      mode: 0o600,
+      flag: 'wx',
+    });
+    await rename(pending, join(archive, 'result.json'));
+  } catch (error) {
+    await rm(pending, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+function observedStartupCleanup(error: unknown) {
+  if (
+    !(error instanceof Error) ||
+    !('cleanup' in error) ||
+    typeof error.cleanup !== 'object' ||
+    !error.cleanup
+  )
+    return undefined;
+  if (!('evidence' in error.cleanup) || !(error.cleanup.evidence instanceof ProcessEvidence))
+    return undefined;
+  const { exit, stderrEnd, stderrClose, ipc } = error.cleanup.evidence.observed;
+  return { supervisorExit: exit, stderrClosed: stderrEnd && stderrClose, ipcClosed: ipc };
+}
+
 /** Remove only finalized run directories, oldest first. Incomplete runs require manual review. */
 export async function pruneArchive(parent: string, keep: number): Promise<string[]> {
   const runs: { name: string; finalizedAt: number }[] = [];
@@ -523,6 +559,8 @@ export async function runDatabaseVerification(
   let temporary: string | undefined;
   let retainedTemporary: string | undefined;
   let cleanupFailureCategory: string | undefined;
+  let startupCleanup: ReturnType<typeof observedStartupCleanup>;
+  let resultWriteFailed = false;
   let cluster: OwnedCluster | undefined;
   try {
     const capacity = await (ports.capacity ?? temporaryCapacity)(parent);
@@ -558,10 +596,17 @@ export async function runDatabaseVerification(
     }
   } catch (error) {
     const storage = storageDiagnosis(error);
+    if (!cluster) {
+      startupCleanup = observedStartupCleanup(error);
+      if (startupCleanup && Object.values(startupCleanup).some((complete) => !complete))
+        cleanupFailureCategory = 'startup-cleanup-unconfirmed';
+    }
     failure =
       error instanceof VerificationFailure
         ? error
-        : new VerificationFailure(storage ?? 'startup-failed');
+        : new VerificationFailure(
+            storage ?? (cluster ? 'phase-evidence-failed' : 'startup-failed'),
+          );
   } finally {
     if (cluster) {
       try {
@@ -591,38 +636,43 @@ export async function runDatabaseVerification(
     }
     if (options.signal?.aborted) failure ??= new VerificationFailure('cancelled');
     if (cleanupFailureCategory) failure ??= new VerificationFailure(cleanupFailureCategory);
-    const evidence = {
+    const evidence = () => ({
       passed: failure === undefined,
       failureCategory: failure?.category,
       cleanupFailureCategory,
+      startupCleanup,
       phases: phaseResults.map(({ name, passed }) => ({ name, passed })),
       dataRetention: retainedTemporary ? 'cluster disposal not confirmed' : 'owned data removed',
       ...(retainedTemporary ? { retainedTemporary } : {}),
       completed: new Date().toISOString(),
-    };
-    const resultPath = join(archive, 'result.json');
-    await writeJson(resultPath, evidence);
-    if (!retainedTemporary) {
-      try {
-        // Reserve a slot before publishing this run's marker. An overlapping finalization
-        // can temporarily exceed the target; the next run reconciles it.
-        await pruneArchive(archiveParent, keepRuns - 1);
-        await writeFile(join(archive, FINALIZED_MARKER), '', { mode: 0o600, flag: 'wx' });
-      } catch {
-        failure ??= new VerificationFailure('archive-finalization-failed');
-        await writeJson(resultPath, {
-          ...evidence,
-          passed: false,
-          failureCategory: failure.category,
-          archiveFinalizationFailed: true,
-        });
+    });
+    try {
+      await writeResult(archive, evidence());
+      if (!retainedTemporary) {
+        try {
+          // Reserve a slot before publishing this run's marker. An overlapping finalization
+          // can temporarily exceed the target; the next run reconciles it.
+          await pruneArchive(archiveParent, keepRuns - 1);
+          await writeFile(join(archive, FINALIZED_MARKER), '', { mode: 0o600, flag: 'wx' });
+        } catch {
+          failure ??= new VerificationFailure('archive-finalization-failed');
+          await writeResult(archive, { ...evidence(), archiveFinalizationFailed: true });
+        }
       }
+      if (options.signal?.aborted && !failure) {
+        failure = new VerificationFailure('cancelled');
+        await rm(join(archive, FINALIZED_MARKER), { force: true });
+        await writeResult(archive, evidence());
+      }
+    } catch {
+      resultWriteFailed = true;
+      failure ??= new VerificationFailure('archive-write-failed');
     }
   }
   if (failure)
     throw new VerificationFailure(
       failure.category,
-      `${failure.message}; bounded evidence: ${archive}`,
+      `${failure.message}; bounded evidence${resultWriteFailed ? ' incomplete' : ''}: ${archive}`,
     );
   return archive;
 }

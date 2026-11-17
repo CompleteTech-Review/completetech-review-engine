@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
+import { ProcessEvidence } from './support/disposable-postgres.js';
 import { tmpdir } from 'node:os';
 import { basename, join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -276,6 +277,48 @@ describe('owned database verification launcher', () => {
     });
   });
 
+  it('retains startup evidence when fixture teardown is unconfirmed', async () => {
+    const fixtureEvidence = new ProcessEvidence([]);
+    fixtureEvidence.event('ipc');
+    const startupError = Object.assign(new Error('fixture startup failed'), {
+      cleanup: { evidence: fixtureEvidence },
+    });
+    await expect(
+      runDatabaseVerification(
+        { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive },
+        {
+          phases: [],
+          capacity: ample,
+          start: () => Promise.reject(startupError),
+        },
+      ),
+    ).rejects.toMatchObject({ category: 'startup-failed' });
+    expect(result(onlyRun())).toMatchObject({
+      cleanupFailureCategory: 'startup-cleanup-unconfirmed',
+      startupCleanup: { supervisorExit: false, stderrClosed: false, ipcClosed: true },
+      dataRetention: 'cluster disposal not confirmed',
+    });
+  });
+
+  it('keeps a phase failure if result evidence cannot be written', async () => {
+    await expect(
+      runDatabaseVerification(
+        { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive },
+        {
+          phases: [{ name: 'probe', args: node('process.exit(3)') }],
+          capacity: ample,
+          start: async (temporary) => {
+            mkdirSync(join(onlyRun(), 'result.json'));
+            return fakeStart()(temporary);
+          },
+        },
+      ),
+    ).rejects.toMatchObject({
+      category: 'phase-failed',
+      message: expect.stringContaining('bounded evidence incomplete'),
+    });
+  });
+
   it('distinguishes filesystem space from inode capacity before starting', async () => {
     for (const [capacity, category] of [
       [
@@ -483,6 +526,12 @@ describe('verification diagnostics', () => {
     log.write(Buffer.from(`${'z'.repeat(PARTIAL_LINE_BYTES + 1)}EN`));
     log.write(Buffer.from('OSPC\n'));
     expect(log.storage).toBe('filesystem-space-exhausted');
+  });
+
+  it('compares redaction values after the same control-character normalization', () => {
+    const log = new BoundedLog(['fixture\u0001value']);
+    log.write(Buffer.from('status fixture\u0001value ready\n'));
+    expect(log.text()).toBe('status [redacted] ready\n');
   });
 
   it('decodes multi-byte characters split across chunks', () => {
