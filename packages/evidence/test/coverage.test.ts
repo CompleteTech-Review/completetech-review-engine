@@ -79,6 +79,37 @@ describe.each([
 });
 
 describe('coverage report validation', () => {
+  it('reads LCOV header comments and per-file versions without trimming source paths', () => {
+    const path = ' src/a.ts ';
+    const input = bytes(
+      [
+        '#generated report',
+        'TN:unit',
+        'SF:' + path,
+        'VER:revision-1',
+        'DA:1,1',
+        'end_of_record',
+        '',
+      ].join('\r\n'),
+    );
+    const result = normalizeCoverage(
+      input,
+      provenance,
+      [path, path.trim()].map((path) => ({ path, lines: [{ start: 1, end: 1 }] })),
+      { format: 'lcov' },
+    );
+    expect(result.files).toEqual([
+      { path, reported: true, covered: [{ start: 1, end: 1 }], uncovered: [], notInstrumented: [] },
+      {
+        path: path.trim(),
+        reported: false,
+        covered: [],
+        uncovered: [],
+        notInstrumented: [{ start: 1, end: 1 }],
+      },
+    ]);
+  });
+
   it('strips the trusted checkout root and merges duplicate lcov records', () => {
     const input = bytes(
       'SF:/ci/repo/src/a.ts\nDA:1,0\nend_of_record\nSF:./src/a.ts\nDA:1,2\nend_of_record\n',
@@ -101,6 +132,9 @@ describe('coverage report validation', () => {
 
   it.each([
     ['DA outside a record', 'DA:1,1\n'],
+    ['VER before SF', 'VER:rev\nSF:src/a.ts\nend_of_record\n'],
+    ['VER after DA', 'SF:src/a.ts\nDA:1,1\nVER:rev\nend_of_record\n'],
+    ['duplicate VER', 'SF:src/a.ts\nVER:rev\nVER:rev\nend_of_record\n'],
     ['nested SF', 'SF:src/a.ts\nSF:src/b.ts\nend_of_record\n'],
     ['unknown key', 'SF:src/a.ts\nXX:1\nend_of_record\n'],
     ['line without key', 'SF:src/a.ts\ngarbage\nend_of_record\n'],

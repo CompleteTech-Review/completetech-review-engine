@@ -102,7 +102,7 @@ const LCOV_KEYS = new Set([
   'VER',
 ]);
 
-/** Parses lcov tracefiles strictly: every record opens with SF and closes with end_of_record. */
+/** Parses line coverage from LCOV tracefiles, preserving the literal SF path. */
 function parseLcov(input: Uint8Array, root: string | undefined): HitTable {
   let source: string;
   try {
@@ -111,11 +111,13 @@ function parseLcov(input: Uint8Array, root: string | undefined): HitTable {
     throw new NormalizationError('invalid_input');
   }
   const table = new HitTable();
+  let versionAllowed = false;
   let current: { path: string; lines: Map<number, number>; found?: number; hit?: number } | null =
     null;
-  for (const rawLine of source.split(/\r?\n/u)) {
-    const line = rawLine.trim();
-    if (!line) continue;
+  for (const line of source.split(/\r?\n/u)) {
+    if (!line.trim() || line.startsWith('#')) continue;
+    const canReadVersion = versionAllowed;
+    versionAllowed = false;
     if (line === 'end_of_record') {
       if (!current) throw new NormalizationError('invalid_coverage');
       // LF/LH, when present, must agree with the DA lines, which catches truncation.
@@ -134,11 +136,14 @@ function parseLcov(input: Uint8Array, root: string | undefined): HitTable {
     const key = separator < 0 ? line : line.slice(0, separator);
     const value = line.slice(separator + 1);
     if (separator < 0 || !LCOV_KEYS.has(key)) throw new NormalizationError('invalid_coverage');
-    if (key === 'TN' || key === 'VER') {
+    if (key === 'TN') {
       if (current) throw new NormalizationError('invalid_coverage');
+    } else if (key === 'VER') {
+      if (!canReadVersion || value.length === 0) throw new NormalizationError('invalid_coverage');
     } else if (key === 'SF') {
       if (current) throw new NormalizationError('invalid_coverage');
       current = { path: repositoryRelativePath(value, 'invalid_coverage', root), lines: new Map() };
+      versionAllowed = true;
     } else if (!current) throw new NormalizationError('invalid_coverage');
     else if (key === 'DA') {
       const [number, hits, ...rest] = value.split(',');

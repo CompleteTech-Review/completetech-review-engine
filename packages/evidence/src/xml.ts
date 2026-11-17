@@ -19,6 +19,9 @@ export const XML_MAX_TEXT = 4096;
 const MAX_ATTRIBUTES = 64;
 const NAME = /[A-Za-z_][-A-Za-z0-9_.:]*/y;
 const SPACE = /[ \t\r\n]*/y;
+const DECLARATION =
+  /^<\?xml[ \t\n]+version[ \t\n]*=[ \t\n]*(?:"1\.0"|'1\.0')(?:[ \t\n]+encoding[ \t\n]*=[ \t\n]*(?:"[Uu][Tt][Ff]-8"|'[Uu][Tt][Ff]-8'))?(?:[ \t\n]+standalone[ \t\n]*=[ \t\n]*(?:"(?:yes|no)"|'(?:yes|no)'))?[ \t\n]*\?>/u;
+const PUBLIC_ID = /^(?:[- a-zA-Z0-9\r\n()+,./:=?;!*#@$_%]|')*$/u;
 const PREDEFINED: Readonly<Record<string, string>> = {
   amp: '&',
   lt: '<',
@@ -42,7 +45,7 @@ function allowedCharacter(point: number): boolean {
 function decodeEntities(raw: string): string {
   if (!raw.includes('&')) return raw;
   const decoded = raw.replace(/&([^&;<]{1,16});/gu, (_match, entity: string) => {
-    if (entity in PREDEFINED) return PREDEFINED[entity]!;
+    if (Object.hasOwn(PREDEFINED, entity)) return PREDEFINED[entity]!;
     const numeric = /^#(?:x([0-9A-Fa-f]{1,6})|([0-9]{1,7}))$/u.exec(entity);
     if (!numeric) throw new NormalizationError('invalid_input');
     const point = numeric[1] === undefined ? Number(numeric[2]) : parseInt(numeric[1], 16);
@@ -57,16 +60,15 @@ function decodeEntities(raw: string): string {
 
 /**
  * Parses a small, safe XML subset into an element tree. It never resolves external
- * resources: a DOCTYPE without an internal subset is skipped, an internal subset,
- * custom entities and processing instructions other than the declaration are
- * rejected. Size, nesting depth and element count are bounded before allocation grows.
+ * resources. It accepts a matching DOCTYPE with an optional external identifier
+ * and rejects internal subsets, custom entities and other processing instructions.
  */
 export function parseBoundedXml(input: Uint8Array, limits: XmlLimits): XmlElement {
   if (!(input instanceof Uint8Array)) throw new NormalizationError('invalid_input');
   if (input.byteLength > limits.maxBytes) throw new NormalizationError('size_limit');
   let source: string;
   try {
-    source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(input);
+    source = new TextDecoder('utf-8', { fatal: true }).decode(input).replace(/\r\n?/gu, '\n');
   } catch {
     throw new NormalizationError('invalid_input');
   }
@@ -79,7 +81,7 @@ export function parseBoundedXml(input: Uint8Array, limits: XmlLimits): XmlElemen
   const stack: XmlElement[] = [];
   let root: XmlElement | undefined;
   let elements = 0;
-  let doctypeAllowed = true;
+  let doctypeName: string | undefined;
   let index = 0;
   const name = (): string => {
     NAME.lastIndex = index;
@@ -95,36 +97,42 @@ export function parseBoundedXml(input: Uint8Array, limits: XmlLimits): XmlElemen
     return skipped;
   };
   const appendText = (value: string): void => {
-    const current = stack.at(-1);
-    if (!current) {
-      if (value.trim()) fail();
-      return;
-    }
+    const current = stack.at(-1) ?? fail();
     if (current.text.length < XML_MAX_TEXT)
       current.text = (current.text + value).slice(0, XML_MAX_TEXT);
   };
+  const quoted = (): string => {
+    const quote = source[index];
+    if (quote !== '"' && quote !== "'") return fail();
+    const end = source.indexOf(quote, index + 1);
+    if (end < 0) return fail();
+    const value = source.slice(index + 1, end);
+    index = end + 1;
+    return value;
+  };
 
   if (source.startsWith('<?xml')) {
-    const end = source.indexOf('?>');
-    if (end < 0) fail();
-    const declaration = source.slice(5, end);
-    if (!/^\s/u.test(declaration)) fail();
-    const encoding = /encoding\s*=\s*["']([^"']*)["']/u.exec(declaration);
-    if (encoding && encoding[1]!.toLowerCase() !== 'utf-8') fail();
-    index = end + 2;
+    const declaration = DECLARATION.exec(source) ?? fail();
+    index = declaration[0].length;
   }
 
   while (index < source.length) {
     const next = source.indexOf('<', index);
     if (next !== index) {
       const end = next < 0 ? source.length : next;
-      appendText(decodeEntities(source.slice(index, end)));
+      const value = source.slice(index, end);
+      if (stack.length === 0) {
+        if (/[^ \t\n]/u.test(value)) fail();
+      } else {
+        if (value.includes(']]>')) fail();
+        appendText(decodeEntities(value));
+      }
       index = end;
       continue;
     }
     if (source.startsWith('<!--', index)) {
       const end = source.indexOf('-->', index + 4);
-      if (end < 0) fail();
+      if (end < 0 || source.slice(index + 4, end + 1).includes('--')) fail();
       index = end + 3;
     } else if (source.startsWith('<![CDATA[', index)) {
       const end = source.indexOf(']]>', index + 9);
@@ -132,10 +140,18 @@ export function parseBoundedXml(input: Uint8Array, limits: XmlLimits): XmlElemen
       appendText(source.slice(index + 9, end));
       index = end + 3;
     } else if (source.startsWith('<!DOCTYPE', index)) {
-      const end = source.indexOf('>', index);
-      if (!doctypeAllowed || end < 0 || source.slice(index, end).includes('[')) fail();
-      doctypeAllowed = false;
-      index = end + 1;
+      if (root || doctypeName !== undefined) fail();
+      index += '<!DOCTYPE'.length;
+      if (space() === 0) fail();
+      doctypeName = name();
+      if (space() > 0 && source[index] !== '>') {
+        const kind = name();
+        if ((kind !== 'SYSTEM' && kind !== 'PUBLIC') || space() === 0) fail();
+        if (kind === 'PUBLIC' && (!PUBLIC_ID.test(quoted()) || space() === 0)) fail();
+        quoted();
+        space();
+      }
+      if (source[index++] !== '>') fail();
     } else if (source.startsWith('<!', index) || source.startsWith('<?', index)) {
       fail();
     } else if (source.startsWith('</', index)) {
@@ -147,13 +163,13 @@ export function parseBoundedXml(input: Uint8Array, limits: XmlLimits): XmlElemen
     } else {
       index += 1;
       if (root && stack.length === 0) fail();
-      doctypeAllowed = false;
       const element: XmlElement = {
         name: name(),
         attributes: new Map<string, string>(),
         children: [],
         text: '',
       };
+      if (!root && doctypeName !== undefined && doctypeName !== element.name) fail();
       if (++elements > limits.maxElements) throw new NormalizationError('size_limit');
       if (stack.length + 1 > limits.maxDepth) throw new NormalizationError('depth_limit');
       const attributes = element.attributes as Map<string, string>;
@@ -166,14 +182,9 @@ export function parseBoundedXml(input: Uint8Array, limits: XmlLimits): XmlElemen
         if (source[index] !== '=') fail();
         index += 1;
         space();
-        const quote = source[index];
-        if (quote !== '"' && quote !== "'") fail();
-        const end = source.indexOf(quote!, index + 1);
-        if (end < 0) fail();
-        const raw = source.slice(index + 1, end);
+        const raw = quoted();
         if (raw.includes('<') || attributes.has(key) || attributes.size >= MAX_ATTRIBUTES) fail();
         attributes.set(key, decodeEntities(raw.replace(/[\t\r\n]/gu, ' ')));
-        index = end + 1;
       }
       const parent = stack.at(-1);
       if (parent) parent.children.push(element);

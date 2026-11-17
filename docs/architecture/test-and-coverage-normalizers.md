@@ -26,15 +26,30 @@ never inferred from `classname`. Each case gets a `change` of `changed_line`,
 `changed_file`, `unchanged_file` or `unmapped`. A report without test cases is
 rejected.
 
+The `line` attribute must be a positive, 1-based source line. The Vitest JUnit
+reporter and `jest-junit` omit `file` by default. Their `addFileAttribute` options
+emit the file path and leave the line unset, so these reports map at file
+granularity. See the [Vitest JUnit reporter source](https://github.com/vitest-dev/vitest/blob/main/packages/vitest/src/node/reporters/junit.ts)
+and [jest-junit testcase serializer](https://github.com/jest-community/jest-junit/blob/master/utils/buildJsonResults.js).
+
+Pytest's default `xunit2` output omits both attributes. Pytest's `xunit1` and
+`legacy` output includes zero-based lines. A trusted caller must convert those
+lines to 1-based before normalization. See the [pytest serializer](https://github.com/pytest-dev/pytest/blob/main/src/_pytest/junitxml.py)
+and [pytest's XML output examples](https://github.com/pytest-dev/pytest/blob/main/doc/en/how-to/output.rst).
+
 ## Coverage
 
 `normalizeCoverage(bytes, provenance, changedFiles, { format, repositoryRoot? })`
 reads `lcov` or `cobertura-xml`; the trusted caller chooses the format, the report
 never selects its parser. For every changed file it returns changed lines that are
 covered, uncovered or not instrumented, as ranges, plus whether the report has a
-record for the file. lcov records must open with `SF` and close with
-`end_of_record`; `LF`/`LH`, when present, must agree with the `DA` lines, which
-catches truncated output. Cobertura uses class `filename` and class-level `line`
+record for the file. LCOV accepts `#` comment lines, an optional `TN` before a
+record, and an optional `VER` immediately after `SF`. The `SF` payload preserves
+filename whitespace. Each record ends with `end_of_record`. When present,
+`LF`/`LH` must agree with the `DA` lines, which catches truncated output.
+See the [LCOV tracefile format in geninfo(1)](https://github.com/linux-test-project/lcov/blob/master/docs/man/geninfo.rst#tracefile-format).
+
+Cobertura uses class `filename` and class-level `line`
 records; `<sources>` paths are machine paths and are ignored.
 
 ## Paths
@@ -45,12 +60,17 @@ rejects the whole report instead of being guessed at.
 
 ## Bounded XML
 
-Both XML formats use a small parser in `src/xml.ts`: UTF-8 only, at most 8 MiB
-(JUnit) or 16 MiB (coverage), bounded depth and element count, the five predefined
-entities and character references only. A DOCTYPE without an internal subset is
-skipped and never fetched; internal subsets, custom entities, and processing
-instructions other than the XML declaration are rejected, so entity expansion and
-external entity resolution cannot happen.
+Both XML formats use a UTF-8 subset of XML 1.0. The parser accepts an optional
+XML declaration, well-formed comments, and a DOCTYPE whose name matches the root.
+A DOCTYPE may carry a quoted `SYSTEM` or `PUBLIC` external identifier, which the
+parser skips without loading. Internal subsets, custom entities, and other
+processing instructions raise `invalid_input`. The parser expands only the five
+predefined entities and bounded character references. XML names use ASCII letters
+or underscores to start, with ASCII letters, digits, underscores, hyphens, dots,
+and colons allowed thereafter. See the [XML 1.0 specification](https://www.w3.org/TR/xml/).
+
+Limits are 8 MiB for JUnit and 16 MiB for coverage, with additional bounds on
+depth and element count.
 
 ## Rejection reasons
 

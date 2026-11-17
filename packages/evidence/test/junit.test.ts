@@ -26,6 +26,33 @@ function fails(input: Uint8Array, reason: NormalizationError['reason'], changed 
 }
 
 describe('JUnit normalization', () => {
+  it.each([
+    '<!DOCTYPE testsuite>',
+    '<!DOCTYPE testsuite PUBLIC "-//Example//DTD Report 1.0//EN" "report.dtd">',
+  ])('accepts XML 1.0 with well-formed comments and %s', (doctype) => {
+    const report = xml(
+      "<?xml version = '1.0'\r\n encoding='UTF-8' standalone='yes'?>\r\n" +
+        '<!--report-->' +
+        doctype +
+        '<testsuite>' +
+        '<testcase name="A &amp; B &#x1F331;"/>' +
+        '</testsuite><!--end-->',
+    );
+    const result = normalizeJunit(report, provenance, changes);
+    expect(result.testCases[0]?.name).toBe('A & B 🌱');
+  });
+
+  it('requires explicit file and line attributes for a changed-line match', () => {
+    const input = suite(
+      '<testcase name="default reporter" classname="src/parser.test.ts"/>' +
+        '<testcase name="file attribute enabled" file="src/parser.test.ts"/>',
+    );
+    expect(normalizeJunit(input, provenance, changes).testCases).toMatchObject([
+      { path: null, line: null, change: 'unmapped' },
+      { path: 'src/parser.test.ts', line: null, change: 'changed_file' },
+    ]);
+  });
+
   it('maps every test case to its file, line, status and changed-line match', () => {
     const result = normalizeJunit(fixture('junit-mixed.xml'), provenance, changes);
     expect(result).toMatchObject({
@@ -157,6 +184,10 @@ describe('JUnit normalization', () => {
     ['processing instruction', '<testsuite><?php x ?><testcase name="a"/></testsuite>'],
     ['text outside root', 'junk<testsuite><testcase name="a"/></testsuite>'],
     ['non-UTF-8 declaration', '<?xml version="1.0" encoding="ISO-8859-1"?><testsuite/>'],
+    ['declaration without version', '<?xml encoding="UTF-8"?><testsuite/>'],
+    ['malformed comment', '<!--two--words--><testsuite/>'],
+    ['doctype without a name', '<!DOCTYPE ><testsuite/>'],
+    ['doctype with a different root name', '<!DOCTYPE testsuites><testsuite/>'],
     ['forbidden character reference', '<testsuite><testcase name="&#0;"/></testsuite>'],
   ])('rejects malformed XML: %s', (_label, value) => {
     fails(xml(value), 'invalid_input');
