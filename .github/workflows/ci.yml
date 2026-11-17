@@ -103,6 +103,86 @@ jobs:
       - name: Enforce package boundaries
         run: pnpm boundaries
 
+  ingress-diagnostic:
+    name: Instrumented ingress diagnostics (non-gating)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      localstack:
+        image: localstack/localstack:4.2.0
+        env:
+          SERVICES: sqs
+        ports:
+          - 4566:4566
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Wait for LocalStack
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
+              exit 0
+            fi
+            echo "Waiting for LocalStack ($attempt/60)"
+            sleep 1
+          done
+          exit 1
+      - name: Install ingress fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+      - name: Create private diagnostic directory
+        run: |
+          diagnostic_dir="$(mktemp -d "$RUNNER_TEMP/ingress-diagnostic.XXXXXXXX")"
+          chmod 700 "$diagnostic_dir"
+          echo "CTR_REFERENCE_DIAGNOSTIC_FILE=$diagnostic_dir/reference" >> "$GITHUB_ENV"
+      - name: Build ingress integration dependencies
+        run: pnpm --filter @ctr/api^... build
+      - name: Instrumented joined durable ingress integration
+        run: pnpm --filter @ctr/api test:integration
+        env:
+          CTR_INGRESS_INTEGRATION: '1'
+          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+      - name: Validate direct sanitized checkpoint
+        id: validate_direct
+        if: always()
+        run: node apps/api/test/support/validate-reference-checkpoint.mjs "${CTR_REFERENCE_DIAGNOSTIC_FILE}.direct.json"
+      - name: Retain direct sanitized checkpoint
+        if: ${{ always() && steps.validate_direct.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ingress-direct-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.CTR_REFERENCE_DIAGNOSTIC_FILE }}.direct.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Validate finite latency sanitized checkpoint
+        id: validate_finite
+        if: always()
+        run: node apps/api/test/support/validate-reference-checkpoint.mjs "${CTR_REFERENCE_DIAGNOSTIC_FILE}.finite-send-latency.json"
+      - name: Retain finite latency sanitized checkpoint
+        if: ${{ always() && steps.validate_finite.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ingress-finite-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.CTR_REFERENCE_DIAGNOSTIC_FILE }}.finite-send-latency.json
+          if-no-files-found: error
+          retention-days: 3
+
   workflow-lint:
     name: Workflow lint
     runs-on: ubuntu-latest
@@ -177,8 +257,8 @@ jobs:
         run: |
           OPA_BIN="$(go env GOPATH)/bin/opa" bash scripts/test-policies.sh
 
-  database:
-    name: Database migrations
+  database-work:
+    name: Database migration execution
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -211,7 +291,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-          cache: pnpm
+          # Avoid optional post-job cache archiving within the database job deadline.
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -228,35 +309,14 @@ jobs:
       - name: Check migration inventory before tests
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --inventory
 
+      - name: Build database test dependencies
+        run: pnpm --filter @ctr/db^... -r build
+
       - name: Run migration tests
         run: pnpm --filter @ctr/db test
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
-
-      - name: Build authorization integration dependencies
-        run: pnpm --filter @ctr/api... -r build
-
-      - name: Authorization HTTP and owned database contract
-        run: pnpm --filter @ctr/api exec vitest run test/authorization-integration.test.ts --maxWorkers=1
-        env:
-          CTR_FIXTURE_TESTS: '1'
-
-      - name: Build persisted mock execution dependencies
-        run: pnpm exec turbo run build --filter=@ctr/worker...
-
-      - name: Exercise persisted mock worker execution with real tenant roles
-        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts --maxWorkers=1
-        env:
-          CTR_FIXTURE_TESTS: '1'
-
-      - name: Build installation control integration dependencies
-        run: pnpm --filter @ctr/installations... -r build
-
-      - name: Installation operator HTTP and owned database contract
-        run: pnpm --filter @ctr/installations test:integration --maxWorkers=1
-        env:
-          CTR_INSTALLATION_INTEGRATION: '1'
 
       - name: Check committed migration catalog
         run: pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --check
@@ -288,3 +348,129 @@ jobs:
           grep -q 'billing fixtures already present in schema public (ci target): 0 row(s) inserted' "$RUNNER_TEMP/billing-fixtures-rerun.log"
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
+
+  database-operators:
+    name: Database operator integrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          # Avoid optional post-job cache archiving within the database job deadline.
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install disposable fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+
+      - name: Build authorization integration dependencies
+        run: pnpm --filter @ctr/api... -r build
+
+      - name: Authorization HTTP and owned database contract
+        run: pnpm --filter @ctr/api exec vitest run test/authorization-integration.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
+      - name: GitHub identity, sessions and audited HTTP contract
+        run: pnpm --filter @ctr/api exec vitest run test/identity-integration.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
+      - name: Build persisted mock execution dependencies
+        run: pnpm exec turbo run build --filter=@ctr/worker...
+
+      - name: Exercise persisted mock worker execution with real tenant roles
+        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts --maxWorkers=1
+        env:
+          CTR_FIXTURE_TESTS: '1'
+
+      - name: Build installation control integration dependencies
+        run: pnpm --filter @ctr/installations... -r build
+
+      - name: Installation operator HTTP and owned database contract
+        run: pnpm --filter @ctr/installations test:integration --maxWorkers=1
+        env:
+          CTR_INSTALLATION_INTEGRATION: '1'
+
+      - name: Build model registry operator dependencies
+        run: pnpm --filter @ctr/model-registry... build
+
+      - name: Exercise the registry operator with an owned tenant database role
+        run: pnpm --filter @ctr/model-registry exec vitest run test/operator-integration.test.ts
+        env:
+          CTR_REGISTRY_DATABASE_TESTS: '1'
+
+  planner-operator:
+    name: Planner operator integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install disposable fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+
+      - name: Build planner integration dependencies
+        run: pnpm --filter @ctr/planner... -r build
+
+      - name: Planner comment HTTP and owned database contract
+        env:
+          CTR_PLANNER_DATABASE_TESTS: '1'
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+        run: |
+          pnpm --filter @ctr/planner exec vitest run test/planner-service.integration.test.ts --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/planner-service.json"
+          node -e 'const r = require(process.argv[1]); if (r.success !== true || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) { throw new Error("planner service test did not pass exactly once without skips"); }' "$RUNNER_TEMP/planner-service.json"
+
+  database:
+    name: Database migrations
+    needs: [database-work, database-operators, planner-operator]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require all database and planner success
+        shell: bash
+        env:
+          DATABASE_RESULT: ${{ needs.database-work.result }}
+          OPERATORS_RESULT: ${{ needs.database-operators.result }}
+          PLANNER_RESULT: ${{ needs.planner-operator.result }}
+        run: |
+          test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success

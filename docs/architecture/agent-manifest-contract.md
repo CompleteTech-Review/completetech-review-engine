@@ -84,3 +84,20 @@ The examples are tested against the runtime schema, including preservation of al
 fields. Negative tests cover unknown properties, missing references, wrong schema
 versions, unsupported tiers, invalid numeric limits and lost attribution. They do
 not establish the registry/runtime acceptance criteria of later issues.
+
+## Illustrative inventory conformance
+
+Core tests discover direct children of `schemas/examples` whose names begin with
+`agent` (case-insensitively). Each must be a regular file named
+`agent-<lowercase-hyphenated-name>.v1.json`; unexpected agent-like names and an
+empty inventory fail. Every discovered unmodified JSON value must satisfy the
+published draft-2020-12 schema and the runtime V1 parser without losing fields.
+The core test cache includes the published schema and examples directory. These
+are illustrative examples, not an authoritative production inventory or evidence
+of thirty executable specialists. Validation does not resolve references or
+establish runtime attribution; original section 6A remains unavailable.
+
+The harness uses ordinary `JSON.parse` semantics: duplicate object keys are not
+detected and later values replace earlier ones. Filename labels are bounded and
+sanitized for entry naming, file-read/JSON, and conformance failures; directory
+listing and initial schema loading errors may retain underlying filesystem details.

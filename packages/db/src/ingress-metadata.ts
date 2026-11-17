@@ -1,3 +1,4 @@
+import { observeIngressDatabase, type IngressDatabaseObserver } from './ingress-observer.js';
 import { Pool, type PoolClient, type QueryResultRow } from 'pg';
 
 export interface DueCursor {
@@ -45,6 +46,7 @@ export function dueDiscoverySql(schema: string, mode: 'first' | 'after' | 'refer
 export function openIngressMetadata(options: {
   connectionString: string;
   schema?: string;
+  onIngressDatabaseEvent?: IngressDatabaseObserver;
 }): IngressMetadata {
   const schema = options.schema ?? 'public';
   if (!options.connectionString || !/^[a-z_][a-z0-9_]{0,62}$/.test(schema))
@@ -62,6 +64,20 @@ export function openIngressMetadata(options: {
     signal?: AbortSignal,
   ): Promise<R[]> {
     if (closed || signal?.aborted) throw new Error('Ingress metadata unavailable');
+    const observedAt = options.onIngressDatabaseEvent ? performance.now() : 0;
+    let checkoutReported = false;
+    const reportCheckout =
+      options.onIngressDatabaseEvent &&
+      ((outcome: 'ok' | 'unavailable') => {
+        if (checkoutReported) return;
+        checkoutReported = true;
+        observeIngressDatabase(
+          options.onIngressDatabaseEvent,
+          'metadata_checkout',
+          outcome,
+          observedAt,
+        );
+      });
     let client: PoolClient | undefined;
     let released = false;
     let stopped = false;
@@ -80,9 +96,10 @@ export function openIngressMetadata(options: {
     const timer = setTimeout(stop, 2000);
     signal?.addEventListener('abort', stop, { once: true });
     try {
-      return await Promise.race([
+      const result = await Promise.race([
         (async () => {
           client = await pool.connect();
+          if (!stopped) reportCheckout?.('ok');
           client.on('error', stop);
           if (stopped) {
             release(true);
@@ -121,7 +138,16 @@ export function openIngressMetadata(options: {
           if (signal?.aborted || stopped) stop();
         }),
       ]);
+      observeIngressDatabase(options.onIngressDatabaseEvent, 'metadata_query', 'ok', observedAt);
+      return result;
     } catch {
+      reportCheckout?.('unavailable');
+      observeIngressDatabase(
+        options.onIngressDatabaseEvent,
+        'metadata_query',
+        'unavailable',
+        observedAt,
+      );
       release(true);
       throw new Error('Ingress metadata unavailable');
     } finally {

@@ -39,18 +39,45 @@ it.each(['pool', 'watchdog', 'epipe', 'epipe-fallback'])(
     await writeFile(
       join(dir, 'node_modules', 'pg', 'index.mjs'),
       `
+    import { EventEmitter } from 'node:events';
     import { access } from 'node:fs/promises'; import { setTimeout as delay } from 'node:timers/promises';
-    export default { Pool: class { on() {} async query() {} async end() {
-      if (process.env.FAULT !== 'watchdog') for (;;) { try { await access(process.env.RELEASE); return; } catch { await delay(10); } }
-    } } };
+    class Client extends EventEmitter {}
+    class Pool extends EventEmitter {
+      constructor(options) { super(); this.Client = options.Client; }
+      async query() { this.client ??= new this.Client(); }
+      async end() {
+        const client = this.client;
+        void (async () => {
+          if (process.env.FAULT !== 'watchdog') for (;;) { try { await access(process.env.RELEASE); break; } catch { await delay(10); } }
+          client.emit('end');
+        })();
+      }
+    }
+    export default { Client, Pool };
   `,
     );
     await writeFile(join(dir, 'disposable-postgres-supervisor.mjs'), await readFile(support));
     await writeFile(
+      join(dir, 'fixture-supervisor-pool.mjs'),
+      await readFile(new URL('./support/fixture-supervisor-pool.mjs', import.meta.url)),
+    );
+    await writeFile(
+      join(dir, 'fixture-supervisor-lifecycle.mjs'),
+      await readFile(new URL('./support/fixture-supervisor-lifecycle.mjs', import.meta.url)),
+    );
+    await writeFile(
+      join(dir, 'fixture-shutdown-protocol.mjs'),
+      await readFile(new URL('./support/fixture-shutdown-protocol.mjs', import.meta.url)),
+    );
+    await writeFile(
+      join(dir, 'disposable-postgres-diagnostics.mjs'),
+      await readFile(new URL('./support/disposable-postgres-diagnostics.mjs', import.meta.url)),
+    );
+    await writeFile(
       join(dir, 'disposable-postgres-watchdog.mjs'),
       `
     import { access } from 'node:fs/promises'; import { setTimeout as delay } from 'node:timers/promises';
-    process.send({host:${JSON.stringify(join(root, 'socket'))},serverPid:process.pid});
+    process.send({type:'startup',host:${JSON.stringify(join(root, 'socket'))},serverPid:process.pid});
     if (process.env.FAULT === 'epipe-fallback') {
       const timer = setInterval(async () => { try { await access(process.env.KILL_TRIGGER); clearInterval(timer); process.kill(process.pid, 'SIGKILL'); } catch {} }, 10);
     }
@@ -98,7 +125,11 @@ it.each(['pool', 'watchdog', 'epipe', 'epipe-fallback'])(
       },
     });
     const phases = fixturePhases();
-    child.stderr?.on('data', (chunk: Buffer) => phases.add(chunk.toString()));
+    let stderr = '';
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString();
+      phases.add(chunk.toString());
+    });
     const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) =>
       child.once('exit', (code, signal) => resolve({ code, signal })),
     );
@@ -152,11 +183,16 @@ it.each(['pool', 'watchdog', 'epipe', 'epipe-fallback'])(
           throw new Error('test supervisor did not exit');
         }),
       ]);
-      expect(result).toEqual({ code: 0, signal: null });
+      // The deliberately killed watchdog is a cleanup failure even after recovery removes the root.
+      expect(result).toEqual({ code: fault === 'epipe-fallback' ? 1 : 0, signal: null });
       if (fault.startsWith('epipe')) await expect(access(marker)).resolves.toBeUndefined();
-      if (fault === 'epipe-fallback')
+      if (fault === 'epipe-fallback') {
+        await expect(access(watchdogExit)).resolves.toBeUndefined();
+        expect(stderr).toContain('CTR_FIXTURE supervisor cleanup failed\n');
+        expect(phases.snapshot().map((event) => event.phase)).toContain('supervisor watchdog-exit');
+        expect(phases.snapshot().map((event) => event.phase)).toContain('supervisor shutdown-end');
         await expect(access(root)).rejects.toMatchObject({ code: 'ENOENT' });
-      else await rm(root, { recursive: true, force: true });
+      } else await rm(root, { recursive: true, force: true });
       await rm(dir, { recursive: true, force: true });
     }
   },

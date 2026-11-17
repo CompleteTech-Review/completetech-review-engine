@@ -54,7 +54,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });
 child.unref();
-writeFileSync(process.argv[2], String(child.pid));
+writeFileSync(process.argv[2], String(child.pid) + '\\n');
 setInterval(() => {}, 1000);
 `;
 
@@ -93,6 +93,20 @@ async function waitFor(predicate: () => boolean): Promise<void> {
     }
     await sleep(20);
   }
+}
+
+/** A newline terminates the PID publication; a partial positive number is not ready. */
+function readCompletePid(file: string): number | undefined {
+  let content: string;
+  try {
+    content = readFileSync(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  if (!/^[1-9][0-9]*\n$/.test(content)) return undefined;
+  const pid = Number(content.slice(0, -1));
+  return Number.isSafeInteger(pid) && pid <= 2_147_483_647 ? pid : undefined;
 }
 
 /** A process is running unless ps reports no row or a zombie state. */
@@ -154,6 +168,23 @@ afterAll(async () => {
 // These use /proc, so they run on Linux only. Elsewhere the group fallback has no
 // per-process identity to test against, and the containment checks below still run.
 const IS_LINUX = process.platform === 'linux';
+
+describe('PID handoff', () => {
+  it('waits for a complete positive PID, not an empty or partial numeric write', () => {
+    const file = path.join(base, 'partial.pid');
+    expect(readCompletePid(file)).toBeUndefined();
+    writeFileSync(file, '');
+    expect(readCompletePid(file)).toBeUndefined();
+    writeFileSync(file, '12');
+    expect(readCompletePid(file)).toBeUndefined();
+    writeFileSync(file, '12345\n');
+    expect(readCompletePid(file)).toBe(12345);
+    for (const invalid of ['0\n', '-1\n', '12x\n', '2147483648\n']) {
+      writeFileSync(file, invalid);
+      expect(readCompletePid(file)).toBeUndefined();
+    }
+  });
+});
 
 describe.skipIf(!IS_LINUX)('owned process lifecycle', () => {
   it(
@@ -286,8 +317,13 @@ describe.skipIf(!IS_LINUX)('owned process lifecycle', () => {
           env: env(),
         },
       );
-      await waitFor(() => existsSync(path.join(base, 'detached.pid')));
-      const grandchild = Number(readFileSync(path.join(base, 'detached.pid'), 'utf8'));
+      const pidFile = path.join(base, 'detached.pid');
+      let grandchild: number | undefined;
+      await waitFor(() => {
+        grandchild = readCompletePid(pidFile);
+        return grandchild !== undefined;
+      });
+      if (grandchild === undefined) throw new Error('detached PID handoff unavailable');
       try {
         expect(isRunning(grandchild)).toBe(true);
         await stopOwned(launch);

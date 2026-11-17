@@ -114,6 +114,7 @@ function model() {
           if (!stagedSnapshot) {
             stagedSnapshot = {
               id: snapshotId,
+              capture_base_ref: parameters[13],
               capture_document: parameters[7],
               capture_content_hash: parameters[8],
               capture_installation_id: parameters[10],
@@ -148,6 +149,9 @@ function model() {
     },
     committed: () => ({ snapshot, run }),
     internalInstallationId,
+    legacy: () => {
+      if (snapshot) snapshot.capture_base_ref = null;
+    },
   };
 }
 
@@ -254,6 +258,40 @@ describe('snapshot admission source boundary', () => {
     const two = await store.admit(identity, async () => capture());
     expect(two).toEqual({ ...one, replayed: true });
     expect(fixture.statements.some((sql) => sql.startsWith('UPDATE review_runs'))).toBe(false);
+  });
+
+  it('rejects changed and unknown branch provenance while retaining the original capture', async () => {
+    const fixture = model();
+    const store = openCommitSnapshotStore(fixture.database);
+    const first = await store.admit(identity, async () => capture());
+    const acquired = capture();
+    await expect(
+      store.admit(identity, async () => ({
+        ...acquired,
+        pullRequest: { ...acquired.pullRequest, baseRef: 'release' },
+      })),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    expect(fixture.committed().snapshot?.capture_base_ref).toBe('main');
+    expect((await store.admit(identity, async () => capture())).snapshotId).toBe(first.snapshotId);
+    fixture.legacy();
+    await expect(store.admit(identity, async () => capture())).rejects.toMatchObject({
+      reason: 'conflict',
+    });
+    expect(fixture.committed().snapshot?.capture_base_ref).toBeNull();
+  });
+
+  it('rejects missing or invalid acquired base branch before writes', async () => {
+    for (const baseRef of ['', 'bad ref', undefined]) {
+      const fixture = model();
+      const acquired = capture();
+      await expect(
+        openCommitSnapshotStore(fixture.database).admit(identity, async () => ({
+          ...acquired,
+          pullRequest: { ...acquired.pullRequest, baseRef: baseRef as string },
+        })),
+      ).rejects.toMatchObject({ reason: 'invalid_input' });
+      expect(fixture.statements.some((sql) => sql.startsWith('INSERT'))).toBe(false);
+    }
   });
 
   it('does not return or retain admission when COMMIT fails; retry remains possible', async () => {
@@ -470,6 +508,158 @@ describe.runIf(enabled)('real checked-role snapshot admission', () => {
         head_ref: 'topic',
       },
     ]);
+  });
+
+  it('persists branch independently, rejects changed replay, and rolls back PR updates', async () => {
+    const { row, request, trusted, store } = await seeded();
+    const first = await store.admit(request, async () => capture(trusted));
+    const acquired = capture(trusted);
+    await expect(
+      store.admit(request, async () => ({
+        ...acquired,
+        pullRequest: { ...acquired.pullRequest, baseRef: 'release' },
+      })),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    const saved = await fixture.postgres.admin.query(
+      `SELECT s.capture_base_ref,p.base_ref FROM ${fixture.table('commit_snapshots')} s
+       JOIN ${fixture.table('pull_requests')} p ON p.id=s.pull_request_id WHERE s.id=$1`,
+      [first.snapshotId],
+    );
+    expect(saved.rows).toEqual([{ capture_base_ref: 'main', base_ref: 'main' }]);
+    await fixture.postgres.admin.query(
+      `UPDATE ${fixture.table('pull_requests')} SET base_ref='later' WHERE tenant_id=$1`,
+      [row.tenantId],
+    );
+    expect(
+      (
+        await fixture.postgres.admin.query(
+          `SELECT capture_base_ref FROM ${fixture.table('commit_snapshots')} WHERE id=$1`,
+          [first.snapshotId],
+        )
+      ).rows,
+    ).toEqual([{ capture_base_ref: 'main' }]);
+    await expect(
+      fixture.database.transaction(row.tenantId, (q) =>
+        q.query('UPDATE commit_snapshots SET capture_base_ref=$1 WHERE id=$2', [
+          'release',
+          first.snapshotId,
+        ]),
+      ),
+    ).rejects.toMatchObject({ reason: 'unavailable', message: 'Tenant database unavailable' });
+    // The checked application boundary sanitizes SQLSTATE. Verify the underlying
+    // trigger through the same restricted service role, without weakening that boundary.
+    const { Pool } = await import('pg');
+    const direct = new Pool({ connectionString: fixture.serviceConnectionString, max: 1 });
+    const client = await direct.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL search_path TO "${fixture.schema}",pg_catalog`);
+      await client.query("SELECT set_config('app.tenant_id',$1,true)", [row.tenantId]);
+      await expect(
+        client.query('UPDATE commit_snapshots SET capture_base_ref=$1 WHERE id=$2', [
+          'release',
+          first.snapshotId,
+        ]),
+      ).rejects.toMatchObject({ code: '23514' });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+      await direct.end();
+    }
+
+    expect((await store.admit(request, async () => capture(trusted))).replayed).toBe(true);
+    const other = await seeded();
+    const invisible = await fixture.database.transaction(other.row.tenantId, (q) =>
+      q.query('SELECT capture_base_ref FROM commit_snapshots WHERE id=$1', [first.snapshotId]),
+    );
+    expect(invisible.rows).toEqual([]);
+  });
+
+  it('preserves a genuine pre-0044 verified capture with unknown branch provenance', async () => {
+    const fixture = await startSnapshotAdmissionFixture();
+    const row = await fixture.seedBinding();
+    const request = {
+      tenantId: row.tenantId,
+      repositoryId: row.repositoryId,
+      app: row.app,
+      pullNumber: 7,
+      expectedHeadSha: headSha,
+    };
+    const trusted = {
+      app: row.app,
+      installationId: row.githubInstallationId,
+      repositoryId: row.githubRepositoryId,
+      githubAppId: row.githubAppId,
+      owner: row.owner,
+      repo: row.repo,
+    };
+    const store = openCommitSnapshotStore(fixture.database);
+    const directory = new URL('../migrations/', import.meta.url);
+    const { readFile } = await import('node:fs/promises');
+    const client = await fixture.postgres.worker.connect();
+    const apply = async (name: string) => {
+      await client.query('BEGIN');
+      try {
+        await client.query(`SET LOCAL search_path TO "${fixture.schema}",pg_catalog`);
+        await client.query(await readFile(new URL(name, directory), 'utf8'));
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    };
+    try {
+      await apply('0044_snapshot_base_ref.down.sql');
+      const acquired = capture(trusted);
+      const { contentHash, ...document } = acquired.snapshot as Record<string, unknown>;
+      const pr = await fixture.postgres.admin.query(
+        `INSERT INTO ${fixture.table('pull_requests')}
+         (tenant_id,repository_id,github_pr_number,title,author_login,base_ref,head_ref,state)
+         VALUES($1,$2,7,'Before migration','author','historic','topic','open') RETURNING id`,
+        [row.tenantId, row.repositoryId],
+      );
+      const saved = await fixture.postgres.admin.query(
+        `INSERT INTO ${fixture.table('commit_snapshots')}
+         (tenant_id,repository_id,pull_request_id,head_sha,base_sha,diff,files,
+          capture_document,capture_content_hash,capture_app_namespace,capture_installation_id,
+          capture_github_app_id,merge_base_sha)
+         VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        [
+          row.tenantId,
+          row.repositoryId,
+          pr.rows[0]!.id,
+          headSha,
+          document.baseSha,
+          document.diff,
+          JSON.stringify(document.files),
+          JSON.stringify(document),
+          contentHash,
+          row.app,
+          row.installationId,
+          row.githubAppId,
+          document.mergeBaseSha,
+        ],
+      );
+      await apply('0044_snapshot_base_ref.sql');
+      await expect(store.admit(request, async () => acquired)).rejects.toMatchObject({
+        reason: 'conflict',
+      });
+      const after = await fixture.postgres.admin.query(
+        `SELECT capture_base_ref,capture_document,capture_content_hash
+         FROM ${fixture.table('commit_snapshots')} WHERE id=$1`,
+        [saved.rows[0]!.id],
+      );
+      expect(after.rows).toEqual([
+        {
+          capture_base_ref: null,
+          capture_document: JSON.stringify(document),
+          capture_content_hash: contentHash,
+        },
+      ]);
+    } finally {
+      client.release();
+      await fixture.close();
+    }
   });
 
   it('persists genuine non-ASCII whitespace Git refs exactly in the real PR metadata', async () => {

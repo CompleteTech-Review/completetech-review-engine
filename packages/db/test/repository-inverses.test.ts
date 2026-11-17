@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { discoverMigrations } from '../src/migrations.js';
 import { inverseDiagnostics } from './support/inverse-diagnostics.js';
+import { inverseCleanupDiagnostics } from './support/inverse-cleanup-diagnostics.js';
 import { validateInverseFiles } from './support/inverse-files.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
 
@@ -39,6 +40,7 @@ describe.skipIf(!fixtureTestsEnabled)('repository migration inverses', () => {
   for (const [index, migration] of migrations.entries()) {
     it(`round trips migration prefix ${migration.version}`, async ({ onTestFailed }) => {
       const diagnostics = inverseDiagnostics(onTestFailed);
+      const cleanupDiagnostics = inverseCleanupDiagnostics(onTestFailed);
       const directory = mkdtempSync(join(tmpdir(), 'ctr-repository-inverses-'));
       try {
         const copyMigration = (name: string) => {
@@ -46,56 +48,59 @@ describe.skipIf(!fixtureTestsEnabled)('repository migration inverses', () => {
           for (const file of [name, down]) copyFileSync(join(source, file), join(directory, file));
         };
         for (const earlier of migrations.slice(0, index)) copyMigration(earlier.name);
-        await withMigrationFixture(directory, async (fixture) =>
-          diagnostics.callback(async () => {
-            diagnostics.setPhase('fixture ready');
-            const up = () => diagnostics.run('up', () => fixture.up());
-            const down = (steps?: number) => diagnostics.run('down', () => fixture.down(steps));
-            const catalog = () => diagnostics.run('catalog', () => fixture.catalog());
-            const pool = fixture.pool;
-            const empty = await catalog();
-            if (index > 0) await up();
-            const previous = await catalog();
-            copyMigration(migration.name);
-            await up();
-            const applied = await catalog();
-            if (migration.version === '0009') {
-              await diagnostics.run('insert fixture data', () =>
-                pool.query(
-                  `INSERT INTO "${fixture.schema}".tenants (slug, name) VALUES ('example', 'Example')`,
-                ),
-              );
-              await diagnostics.run('expected down rejection', () =>
-                expect(fixture.down()).rejects.toThrow('contains data'),
-              );
-              await diagnostics.run('delete fixture data', () =>
-                pool.query(`DELETE FROM "${fixture.schema}".tenants`),
-              );
-            }
-            if (Number(migration.version) >= 15) {
-              const downFile = migration.name.replace(/\.sql$/, '.down.sql');
-              rmSync(join(directory, downFile));
-              await diagnostics.run('expected down rejection', () =>
-                expect(fixture.down(1)).rejects.toThrow(downFile),
-              );
+        await withMigrationFixture(
+          directory,
+          async (fixture) =>
+            diagnostics.callback(async () => {
+              diagnostics.setPhase('fixture ready');
+              const up = () => diagnostics.run('up', () => fixture.up());
+              const down = (steps?: number) => diagnostics.run('down', () => fixture.down(steps));
+              const catalog = () => diagnostics.run('catalog', () => fixture.catalog());
+              const pool = fixture.pool;
+              const empty = await catalog();
+              if (index > 0) await up();
+              const previous = await catalog();
+              copyMigration(migration.name);
+              await up();
+              const applied = await catalog();
+              if (migration.version === '0009') {
+                await diagnostics.run('insert fixture data', () =>
+                  pool.query(
+                    `INSERT INTO "${fixture.schema}".tenants (slug, name) VALUES ('example', 'Example')`,
+                  ),
+                );
+                await diagnostics.run('expected down rejection', () =>
+                  expect(fixture.down()).rejects.toThrow('contains data'),
+                );
+                await diagnostics.run('delete fixture data', () =>
+                  pool.query(`DELETE FROM "${fixture.schema}".tenants`),
+                );
+              }
+              if (Number(migration.version) >= 15) {
+                const downFile = migration.name.replace(/\.sql$/, '.down.sql');
+                rmSync(join(directory, downFile));
+                await diagnostics.run('expected down rejection', () =>
+                  expect(fixture.down(1)).rejects.toThrow(downFile),
+                );
+                expect(await catalog()).toEqual(applied);
+                copyFileSync(join(source, downFile), join(directory, downFile));
+              }
+              await down(1);
+              expect(await catalog()).toEqual(previous);
+              await up();
               expect(await catalog()).toEqual(applied);
-              copyFileSync(join(source, downFile), join(directory, downFile));
-            }
-            await down(1);
-            expect(await catalog()).toEqual(previous);
-            await up();
-            expect(await catalog()).toEqual(applied);
-            await down();
-            expect(await catalog()).toEqual(empty);
-            await up();
-            expect(await catalog()).toEqual(applied);
-            await down();
-            diagnostics.setPhase('extension check');
-            const extension = await fixture.admin.query(
-              "SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'btree_gist'",
-            );
-            expect(extension.rows).toEqual([{ nspname: 'public' }]);
-          }),
+              await down();
+              expect(await catalog()).toEqual(empty);
+              await up();
+              expect(await catalog()).toEqual(applied);
+              await down();
+              diagnostics.setPhase('extension check');
+              const extension = await fixture.admin.query(
+                "SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'btree_gist'",
+              );
+              expect(extension.rows).toEqual([{ nspname: 'public' }]);
+            }),
+          cleanupDiagnostics,
         );
       } finally {
         rmSync(directory, { recursive: true, force: true });
@@ -104,22 +109,26 @@ describe.skipIf(!fixtureTestsEnabled)('repository migration inverses', () => {
   }
   it('round trips the complete actual migration directory', async ({ onTestFailed }) => {
     const diagnostics = inverseDiagnostics(onTestFailed);
+    const cleanupDiagnostics = inverseCleanupDiagnostics(onTestFailed);
     expect(migrations.length).toBeGreaterThan(0);
-    await withMigrationFixture(source, async (fixture) =>
-      diagnostics.callback(async () => {
-        diagnostics.setPhase('fixture ready');
-        const up = () => diagnostics.run('up', () => fixture.up());
-        const down = () => diagnostics.run('down', () => fixture.down());
-        const catalog = () => diagnostics.run('catalog', () => fixture.catalog());
-        const empty = await catalog();
-        await up();
-        const applied = await catalog();
-        await down();
-        expect(await catalog()).toEqual(empty);
-        await up();
-        expect(await catalog()).toEqual(applied);
-        await down();
-      }),
+    await withMigrationFixture(
+      source,
+      async (fixture) =>
+        diagnostics.callback(async () => {
+          diagnostics.setPhase('fixture ready');
+          const up = () => diagnostics.run('up', () => fixture.up());
+          const down = () => diagnostics.run('down', () => fixture.down());
+          const catalog = () => diagnostics.run('catalog', () => fixture.catalog());
+          const empty = await catalog();
+          await up();
+          const applied = await catalog();
+          await down();
+          expect(await catalog()).toEqual(empty);
+          await up();
+          expect(await catalog()).toEqual(applied);
+          await down();
+        }),
+      cleanupDiagnostics,
     );
   });
 });

@@ -104,3 +104,38 @@ export interface MockReviewResult {
   readonly failureMode: ReviewFailureMode;
   readonly reviewEventPolicy: ReviewEventPolicy;
 }
+
+/** Detached, caller-asserted offline history; it is not authenticated repository state. */
+export interface ReconciliationPrior {
+  readonly tenantId: string;
+  readonly repository: string;
+  readonly pullRequestNumber: number;
+  readonly headSha: string;
+  readonly path: string;
+  readonly content: string;
+  readonly fingerprint: string;
+  readonly state: 'open' | 'resolved';
+  readonly agentKey: 'mock-reviewer';
+  readonly rule: 'security/no-eval';
+  readonly algorithm: 'ctr-finding/v2';
+  readonly anchorCodec: 'typescript-5.9.3/ast-v1';
+}
+export interface ReconciliationAnnotation {
+  readonly basis: 'supplied-snapshots-and-caller-asserted-history';
+  readonly priorHeadSha: string;
+  readonly currentHeadSha: string;
+  readonly fingerprint: string;
+  readonly path: string;
+  readonly classification: 'unchanged' | 'resolved_in_observed_scope' | 'regressed' | 'unknown';
+  readonly reason:
+    | 'matched'
+    | 'absent'
+    | 'target_unverified'
+    | 'current_unavailable'
+    | 'observation_failed'
+    | 'resource_limit';
+  readonly currentLine?: number;
+}
+export type ReconciledMockReviewResult = MockReviewResult & {
+  readonly reconciliation: ReconciliationAnnotation;
+};

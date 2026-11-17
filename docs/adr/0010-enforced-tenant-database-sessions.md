@@ -116,3 +116,12 @@ Installation and repository authority is app-qualified. Unknown/bootstrap/contro
 inbox and lifecycle behavior under #281 remain outside this bounded ingress slice.
 Local reference qualification is synthetic protocol evidence, not production
 workload or AWS deployment qualification.
+
+## Internal admitted-capture reader extension (proposed implementation)
+
+The data package may also own a private single-client pool behind the fixed,
+read-only admitted-capture reader. It exposes no raw SQL or connection to its
+caller. It uses the same checked role and transaction-local tenant boundary but
+awaits owned checkout, query, transaction end and reset without a timeout race;
+a stalled driver can retain ownership indefinitely. This does not alter the
+existing tenant transaction factory or establish a general driver cleanup bound.

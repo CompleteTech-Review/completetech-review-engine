@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
 import { startDisposablePostgres } from './disposable-postgres.js';
+import type { InverseCleanupDiagnostics } from './inverse-cleanup-diagnostics.js';
 import {
   discoverMigrations,
   MigrationError,
@@ -38,11 +39,13 @@ export async function withMigrationFixture<T>(
     down: (steps?: number) => Promise<void>;
     catalog: () => Promise<string>;
   }) => Promise<T>,
+  diagnostics?: InverseCleanupDiagnostics,
 ): Promise<T> {
   // Each fixture owns a separate cluster, supervised independently of its client.
   const cluster = await startDisposablePostgres();
-  const { schema, admin, worker, operations } = cluster;
-  try {
+  const startup = async () => {
+    const { schema, admin, worker, operations } = cluster;
+    diagnostics?.observe(cluster.cleanupPhases);
     await admin.query(
       'CREATE SCHEMA ctr_catalog_helpers; GRANT USAGE ON SCHEMA ctr_catalog_helpers TO ctr',
     );
@@ -57,24 +60,33 @@ export async function withMigrationFixture<T>(
         LANGUAGE sql STABLE SET search_path TO "${schema}", public, pg_temp
         AS 'SELECT pg_catalog.${name}($1, $2)'`);
     }
-  } catch (error) {
-    await cluster.close();
-    throw error;
-  }
-  const roleState = async () => {
-    const result = await admin.query(`SELECT row_to_json(r)::text AS role,
+    const roleState = async () => {
+      const result = await admin.query(`SELECT row_to_json(r)::text AS role,
       shobj_description(r.oid, 'pg_authid') AS role_comment,
       (SELECT count(*) FROM pg_catalog.pg_largeobject_metadata) AS large_objects,
       (SELECT json_agg(s ORDER BY s.setdatabase) FROM pg_catalog.pg_db_role_setting s WHERE s.setrole = r.oid)::text AS settings,
       (SELECT json_agg(d ORDER BY d.defaclnamespace, d.defaclobjtype) FROM pg_catalog.pg_default_acl d WHERE d.defaclrole = r.oid)::text AS defaults,
       (SELECT json_agg(m ORDER BY m.roleid, m.member) FROM pg_catalog.pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid)::text AS memberships
       FROM pg_catalog.pg_authid r WHERE r.rolname = 'ctr'`);
-    return JSON.stringify(result.rows);
+      return JSON.stringify(result.rows);
+    };
+    const initialRoleState = await roleState();
+    return { schema, admin, worker, operations, roleState, initialRoleState };
   };
-  const initialRoleState = await roleState().catch(async (error: unknown) => {
-    await cluster.close();
+  let started: Awaited<ReturnType<typeof startup>>;
+  try {
+    started = await startup();
+  } catch (error) {
+    try {
+      await cluster.close();
+    } catch (closeError) {
+      throw new AggregateError([error, closeError], 'fixture startup and cleanup failed', {
+        cause: closeError,
+      });
+    }
     throw error;
-  });
+  }
+  const { schema, admin, worker, operations, roleState, initialRoleState } = started;
   const rejectLargeObjects = async (client: PoolClient) => {
     const result = await client.query<{ present: boolean }>(
       'SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_largeobject_metadata) AS present',
@@ -518,7 +530,7 @@ export async function withMigrationFixture<T>(
           FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = $1 AND NOT t.tgisinternal
           UNION ALL
-          SELECT 'internal_trigger', c.relname || '.' || COALESCE(con.conname, '') || '.' || t.tgtype::text,
+          SELECT 'internal_trigger', json_build_array(c.relname, con.conname, t.tgtype, t.tgfoid::regprocedure::text)::text,
             json_build_array(t.tgenabled, t.tgdeferrable, t.tginitdeferred, t.tgfoid::regprocedure::text, encode(t.tgargs, 'escape'), obj_description(t.oid, 'pg_trigger'))::text
           FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
           LEFT JOIN pg_constraint con ON con.oid = t.tgconstraint
@@ -562,12 +574,18 @@ export async function withMigrationFixture<T>(
     callbackError = error;
     throw error;
   } finally {
-    await finishFixture(
-      callbackFailed,
-      callbackError,
-      () => cleanupFixture(admin, schema),
-      () => cluster.close(),
-    );
+    diagnostics?.mark('callback-complete');
+    diagnostics?.mark('cleanup-start');
+    try {
+      await finishFixture(
+        callbackFailed,
+        callbackError,
+        () => cleanupFixture(admin, schema),
+        () => (diagnostics ? diagnostics.close(() => cluster.close()) : cluster.close()),
+      );
+    } finally {
+      diagnostics?.mark('cleanup-settled');
+    }
   }
 }
 

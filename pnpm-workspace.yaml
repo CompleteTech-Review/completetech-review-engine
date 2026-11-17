@@ -7,3 +7,6 @@ onlyBuiltDependencies:
   - esbuild
   - protobufjs
   - sharp
+
+patchedDependencies:
+  yaml@2.9.1: patches/yaml@2.9.1.patch

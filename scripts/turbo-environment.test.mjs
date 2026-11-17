@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,15 +23,50 @@ const flags = {
   CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
 };
 
+const dbFlags = { ...flags, CTR_REFERENCE_EXPERIMENTS: '1' };
+
 const apiFlags = {
   ...flags,
   CTR_INGRESS_INTEGRATION: '1',
+  CTR_REFERENCE_DIAGNOSTIC_FILE: '/private/reference',
   CTR_SQS_TEST_ENDPOINT: 'http://127.0.0.1:4566',
+};
+
+const queueFlags = {
+  CTR_REFERENCE_EXPERIMENTS: '1',
+  CTR_SQS_TEST_ENDPOINT: 'http://127.0.0.1:4566',
+};
+
+const plannerFlags = {
+  CTR_PLANNER_DATABASE_TESTS: '1',
+  CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
+};
+
+const workerFlags = {
+  ...flags,
+  CTR_QUEUE_ROLE_PG_TESTS: '1',
+  CTR_QUEUE_JOIN_TESTS: '1',
+  CTR_QUEUE_JOIN_SQS_ENDPOINT: 'http://127.0.0.1:4566',
+  CTR_TEMPORAL_CLI: '/configured/temporal',
 };
 
 function runTurbo(cwd, extraEnv, args = [], packageName = '@ctr/db') {
   const env = { ...process.env };
-  for (const name of ['DATABASE_URL', ...Object.keys(apiFlags)]) delete env[name];
+  for (const name of [
+    'DATABASE_URL',
+    'TURBO_FORCE',
+    'TURBO_CACHE',
+    'TURBO_CACHE_DIR',
+    'TURBO_REMOTE_ONLY',
+    'TURBO_TOKEN',
+    'TURBO_TEAM',
+    ...Object.keys(dbFlags),
+    ...Object.keys(apiFlags),
+    ...Object.keys(queueFlags),
+    ...Object.keys(workerFlags),
+    ...Object.keys(plannerFlags),
+  ])
+    delete env[name];
   return spawnSync(
     process.execPath,
     [
@@ -123,12 +167,30 @@ test('child diagnostics redact secrets and URLs after normalizing terminal outpu
 });
 
 for (const { label, packageName, relativeDirectory, inputs } of [
-  { label: 'database', packageName: '@ctr/db', relativeDirectory: 'packages/db', inputs: flags },
+  { label: 'database', packageName: '@ctr/db', relativeDirectory: 'packages/db', inputs: dbFlags },
+  {
+    label: 'queue',
+    packageName: '@ctr/queue',
+    relativeDirectory: 'packages/queue',
+    inputs: queueFlags,
+  },
   {
     label: 'API integration',
     packageName: '@ctr/api',
     relativeDirectory: 'apps/api',
     inputs: apiFlags,
+  },
+  {
+    label: 'planner service',
+    packageName: '@ctr/planner',
+    relativeDirectory: 'packages/planner',
+    inputs: plannerFlags,
+  },
+  {
+    label: 'worker queue integration',
+    packageName: '@ctr/worker',
+    relativeDirectory: 'apps/worker',
+    inputs: workerFlags,
   },
 ]) {
   test(`${label} test inputs reach strict Turbo children and change their cache keys`, () => {
@@ -179,6 +241,22 @@ for (const { label, packageName, relativeDirectory, inputs } of [
         undeclaredInputAbsent: true,
       });
 
+      if (packageName === '@ctr/planner') {
+        const configurationPath = join(workspace, 'turbo.json');
+        const original = readFileSync(configurationPath, 'utf8');
+        const omitted = JSON.parse(original);
+        delete omitted.tasks['@ctr/planner#test'];
+        writeFileSync(configurationPath, JSON.stringify(omitted));
+        const negative = runTurbo(workspace, inputs, ['--force'], packageName);
+        assert.equal(
+          negative.status,
+          0,
+          childMessage('negative-control child must complete', negative),
+        );
+        assert.equal(JSON.parse(readFileSync(resultPath, 'utf8')).declaredInputsPresent, false);
+        writeFileSync(configurationPath, original);
+      }
+
       function taskHash(env) {
         const result = runTurbo(workspace, env, ['--dry=json'], packageName);
         assert.equal(result.status, 0, childMessage('Turbo dry-run must complete', result));
@@ -189,6 +267,7 @@ for (const { label, packageName, relativeDirectory, inputs } of [
         return task.hash;
       }
       const baseline = taskHash(inputs);
+      assert.notEqual(taskHash({}), baseline, `${label} unset inputs must change the cache key`);
       for (const name of Object.keys(inputs)) {
         assert.notEqual(
           taskHash({ ...inputs, [name]: `${inputs[name]}-changed` }),
@@ -201,6 +280,60 @@ for (const { label, packageName, relativeDirectory, inputs } of [
     }
   });
 }
+
+test('API test recreates an external diagnostic artifact on identical Turbo runs', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-artifact-'));
+  try {
+    const workspace = join(directory, 'workspace');
+    const target = join(workspace, 'apps/api');
+    mkdirSync(target, { recursive: true });
+    const packageManager = JSON.parse(
+      readFileSync(join(root, 'package.json'), 'utf8'),
+    ).packageManager;
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ name: 'artifact-regression', private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    const gitInit = spawnSync('git', ['init', '--quiet'], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(
+      gitInit.status,
+      0,
+      childMessage('fixture git initialization must succeed', gitInit),
+    );
+    copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
+    copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/api', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `
+      import { writeFileSync } from 'node:fs';
+      writeFileSync(process.env.CTR_REFERENCE_DIAGNOSTIC_FILE + '.direct.json', 'fresh checkpoint');
+    `,
+    );
+    const prefix = join(directory, 'reference');
+    const artifact = `${prefix}.direct.json`;
+    const inputs = { CTR_REFERENCE_DIAGNOSTIC_FILE: prefix };
+    const first = runTurbo(workspace, inputs, [], '@ctr/api');
+    assert.equal(first.status, 0, childMessage('first API test must execute', first));
+    assert.equal(readFileSync(artifact, 'utf8'), 'fresh checkpoint');
+    unlinkSync(artifact);
+    const second = runTurbo(workspace, inputs, [], '@ctr/api');
+    assert.equal(second.status, 0, childMessage('second API test must execute', second));
+    assert.ok(
+      existsSync(artifact),
+      childMessage('second API test must recreate the artifact', second),
+    );
+    assert.equal(readFileSync(artifact, 'utf8'), 'fresh checkpoint');
+    assert.match(second.stdout, /cache bypass, force executing/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test('required database tests invoked through Turbo fail instead of silently skipping', () => {
   const args = ['--force', '--', 'test/migrations.test.ts', '--maxWorkers=1'];

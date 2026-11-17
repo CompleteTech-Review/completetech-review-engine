@@ -21,6 +21,17 @@ export {
   type TenantDatabaseOptions,
   type TenantQueries,
 } from './tenant-database.js';
+
+export {
+  openIdentitySessionStore,
+  IdentitySessionStoreError,
+  type IdentitySessionStore,
+  type IdentitySessionStoreOptions,
+  type IdentityOAuthState,
+  type IdentitySessionRecord,
+  type IdentityMembership,
+  type IdentityCreateSession,
+} from './identity-session-store.js';
 export {
   openReviewExecutionStore,
   ReviewExecutionStoreError,
@@ -56,3 +67,101 @@ export {
   type CapturedPullRequest,
   type SnapshotAdmissionReceipt,
 } from './commit-snapshot-store.js';
+
+export {
+  openWorkflowConsumerRouting,
+  ConsumerRoutingError,
+  type ConsumerRouting,
+} from './workflow-consumer-routing.js';
+export {
+  openWorkflowHandoffStore,
+  cancelWorkflowHandoffBeforeStart,
+  WorkflowHandoffError,
+  type WorkflowHandoffStore,
+  type QueuedReviewDelivery,
+  type DeliveryResolution,
+} from './workflow-handoff.js';
+export {
+  createPlannerStore,
+  isPlannerCommandCandidate,
+  PlannerStoreError,
+  PLANNER_OUTCOMES,
+  type PlannerBinding,
+  type PlannerClaim,
+  type PlannerDecisionInput,
+  type PlannerDelivery,
+  type PlannerDraft,
+  type PlannerLeaseInput,
+  type PlannerOutcome,
+  type PlannerPermission,
+  type PlannerPreviewInput,
+  type PlannerReceipt,
+  type PlannerReplyBodies,
+  type PlannerStore,
+} from './planner-store.js';
+
+export {
+  createModelRegistryStore,
+  registryProviderFingerprint,
+  RegistryStoreError,
+  type ModelRegistryStore,
+  type RegistryActivationReview,
+  type RegistryConnectionInput,
+  type RegistryConnectionRecord,
+  type RegistryHealthInput,
+  type RegistryModelInput,
+  type RegistryModelRecord,
+  type RegistryModelReference,
+  type RegistryProviderId,
+  type RegistrySelection,
+  type RegistryStoreErrorReason,
+  type RegistryVersionState,
+} from './model-registry.js';
+
+export {
+  createEvidenceMetadataStore,
+  EvidenceMetadataError,
+  type EvidenceArtifactBinding,
+  type EvidenceArtifactReservation,
+  type EvidenceArtifactMetadata,
+  type EvidenceMetadataStore,
+} from './evidence-artifacts.js';
+
+export {
+  openEvaluationStore,
+  evaluationDocumentDigest,
+  EvaluationStoreError,
+  type EvaluationStatus,
+  type EvaluationConfiguration,
+  type EvaluationCaseProvenance,
+  type EvaluationCorpusProvenance,
+  type EvaluationRuntimeProvenance,
+  type EvaluationCaseResult,
+  type EvaluationMetrics,
+  type EvaluationOutcome,
+  type EvaluationBeginRequest,
+  type EvaluationFinishRequest,
+  type EvaluationReceipt,
+} from './evaluation-store.js';
+export type { IngressDatabaseEvent, IngressDatabaseObserver } from './ingress-observer.js';
+
+export {
+  createModelPoolStore,
+  type PoolMember,
+  type PoolDefinition,
+  type TierMapping,
+} from './model-pool-store.js';
+
+export {
+  createAgentManifestRegistry,
+  AgentManifestRegistryError,
+  type ValidatedAgentManifestRecord,
+} from './agent-manifest-registry.js';
+
+export {
+  openAdmittedCaptureReader,
+  AdmittedCaptureReaderError,
+  type AdmittedCaptureReader,
+  type AdmittedCaptureRequest,
+  type AdmittedCaptureRead,
+} from './admitted-capture-reader.js';

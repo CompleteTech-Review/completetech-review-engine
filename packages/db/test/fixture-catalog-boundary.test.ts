@@ -6,6 +6,38 @@ import { withMigrationFixture } from './support/migration-fixture.js';
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
 describe.skipIf(!enabled)('fixture catalog and session boundary', () => {
+  it('distinguishes self-referencing foreign key triggers across fresh captures', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ctr-catalog-self-fk-'));
+    try {
+      writeFileSync(
+        join(dir, '0001_item.sql'),
+        'CREATE TABLE item(id integer PRIMARY KEY, parent_id integer, CONSTRAINT item_parent_fk FOREIGN KEY (parent_id) REFERENCES item(id))',
+      );
+      const capture = () =>
+        withMigrationFixture(dir, async (fixture) => {
+          await fixture.up();
+          const first = await fixture.catalog();
+          expect(await fixture.catalog()).toEqual(first);
+          return first;
+        });
+      const first = await capture();
+      expect(await capture()).toEqual(first);
+      const records = JSON.parse(first) as { kind: string; name: string; definition: string }[];
+      const keys = records.map(({ kind, name }) => JSON.stringify([kind, name]));
+      expect(new Set(keys).size).toBe(keys.length);
+      const triggers = records.filter(({ kind }) => kind === 'internal_trigger');
+      const updates = triggers.filter(({ name }) => {
+        const identity = JSON.parse(name) as [string, string, number, string];
+        return identity[0] === 'item' && identity[1] === 'item_parent_fk' && identity[2] === 17;
+      });
+      expect(updates).toHaveLength(2);
+      expect(
+        updates.map(({ name }) => (JSON.parse(name) as [string, string, number, string])[3]).sort(),
+      ).toEqual(['"RI_FKey_check_upd"()', '"RI_FKey_noaction_upd"()']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it('detects comment drift despite the reported function overload', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ctr-catalog-overload-'));
     try {

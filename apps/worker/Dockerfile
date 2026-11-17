@@ -7,6 +7,7 @@ RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
 WORKDIR /repo
 
 FROM base AS build
+COPY patches patches
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json turbo.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/worker/package.json apps/worker/package.json
@@ -29,8 +30,8 @@ COPY packages/observability packages/observability
 COPY packages/github-app packages/github-app
 RUN pnpm --filter @ctr/core build \
     && pnpm --filter @ctr/config build \
-    && pnpm --filter @ctr/db build \
     && pnpm --filter @ctr/queue build \
+    && pnpm --filter @ctr/db build \
     && pnpm --filter @ctr/observability build \
     && pnpm --filter @ctr/review build \
     && pnpm --filter @ctr/github-app build \
