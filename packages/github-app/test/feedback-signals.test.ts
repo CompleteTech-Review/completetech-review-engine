@@ -146,6 +146,11 @@ describe('reaction feedback mapping', () => {
     expect(mapCommentReactions(404, reactions, index)).toEqual([]);
   });
 
+  it.each(['unknown', 'constructor'])('skips unsupported reactions (%s)', (content) => {
+    const unsupported = { id: 5, content, user: human, created_at: receivedAt };
+    expect(mapCommentReactions(101, [unsupported], index)).toEqual([]);
+  });
+
   it('rejects malformed reaction listings', () => {
     expect(() => mapCommentReactions(101, { items: [] }, index)).toThrow('reactions');
     expect(() => mapCommentReactions(101, [{ id: 1, content: '+1', user: human }], index)).toThrow(

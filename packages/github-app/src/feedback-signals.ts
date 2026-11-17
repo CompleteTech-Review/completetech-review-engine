@@ -182,7 +182,10 @@ export function mapCommentReactions(
     const reaction = object(value, 'reaction');
     const who = actor(reaction['user'], 'reaction_user');
     const content = reaction['content'];
-    const kind = typeof content === 'string' ? REACTION_KIND[content] : undefined;
+    const kind =
+      typeof content === 'string' && Object.hasOwn(REACTION_KIND, content)
+        ? REACTION_KIND[content]
+        : undefined;
     if (who.bot || kind === undefined) continue;
     const createdAt = reaction['created_at'];
     if (typeof createdAt !== 'string') throw new FeedbackPayloadError('reaction_created_at');
