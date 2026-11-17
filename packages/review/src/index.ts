@@ -32,6 +32,22 @@ export {
   type ReviewFindingSpecs,
 } from './fixture-gateway.js';
 export {
+  AGGREGATE_CHECK_NAME,
+  CheckRunLifecycleError,
+  assertCheckRunTransition,
+  createAggregateCheckLifecycle,
+  dashboardRunUrl,
+  type AggregateCheckLifecycle,
+  type AggregateCheckOptions,
+  type CheckRunCreateRequest,
+  type CheckRunOutput,
+  type CheckRunRecord,
+  type CheckRunStatus,
+  type CheckRunUpdateRequest,
+  type CheckRunWriter,
+  type ComposedCheck,
+} from './check-run.js';
+export {
   MAX_REVIEW_BODY_LENGTH,
   ReviewBodyTooLargeError,
   applyNoiseBudget,

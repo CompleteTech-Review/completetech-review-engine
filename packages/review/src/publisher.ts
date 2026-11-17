@@ -21,6 +21,7 @@ import type {
   ReviewFailureMode,
   WorkflowState,
 } from '@ctr/core';
+import { AGGREGATE_CHECK_NAME } from './check-run.js';
 import type { MockReviewResult } from './types.js';
 
 /**
@@ -117,7 +118,7 @@ export interface DryRunPayload {
     readonly comments: readonly InlineComment[];
   };
   readonly check: {
-    readonly name: 'CompleteTech Review';
+    readonly name: typeof AGGREGATE_CHECK_NAME;
     readonly head_sha: string;
     readonly status: 'completed';
     readonly conclusion: CheckConclusion;
@@ -423,12 +424,12 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
       comments: budgeted.inline.map(({ comment }) => comment),
     },
     check: {
-      name: 'CompleteTech Review',
+      name: AGGREGATE_CHECK_NAME,
       head_sha: result.headSha,
       status: 'completed',
       conclusion: mapping.checkConclusion,
       output: {
-        title: 'CompleteTech Review',
+        title: AGGREGATE_CHECK_NAME,
         summary: summaryBody,
         text: body,
       },

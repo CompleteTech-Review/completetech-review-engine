@@ -22,3 +22,21 @@ node packages/github-app/test/production-proof.mjs /tmp/ctr-app-delivery-proof
 The proof generates its own key and replaces fetch in the child process. It makes no GitHub request and does not prove registration or grants.
 
 The modulus-boundary unit test simulates a parser reporting a low modulus on a generated 2048-bit key. It does not generate or exercise an actual weak RSA key; separate synthetic tests verify strong RSA signing and reject EC keys.
+
+## Aggregate check runs
+
+`createCheckRunClient(binding)` writes check runs for one repository. The trusted
+binding names the App, its numeric App ID, the installation and the repository. Each
+client mints an installation token that requests only `checks: write` for that one
+repository and rejects a token response that grants anything else (other than
+`metadata: read`). `create` sends `POST /repos/{owner}/{repo}/check-runs` (expects 201)
+and `update` sends `PATCH /repos/{owner}/{repo}/check-runs/{id}` (expects 200). Each
+response must come from the bound App ID, carry a full head SHA and a known status, and
+have a conclusion only when completed. Redirects are not followed, bodies are capped at
+1 MiB, and each request has a ten-second deadline. A rejected write reports its HTTP
+status and any integer `Retry-After` seconds; the client never retries on its own.
+
+The sequencing (queued, then in_progress, then completed with a conclusion) and the
+dashboard `details_url` live in `@ctr/review` (`createAggregateCheckLifecycle`), which
+accepts this client as its writer. Tests use a loopback HTTP server only; no write to
+GitHub has been made with a real App installation.

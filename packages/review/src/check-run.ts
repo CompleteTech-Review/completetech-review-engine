@@ -1,0 +1,277 @@
+import type { CheckConclusion } from '@ctr/core';
+
+/**
+ * The stable aggregate check name. Branch protection and rulesets match this string,
+ * so changing it silently drops the merge gate; see #392 for the naming decision.
+ */
+export const AGGREGATE_CHECK_NAME = 'CompleteTech Review' as const;
+
+export type CheckRunStatus = 'queued' | 'in_progress' | 'completed';
+
+const ORDER: Readonly<Record<CheckRunStatus, number>> = {
+  queued: 0,
+  in_progress: 1,
+  completed: 2,
+};
+
+export class CheckRunLifecycleError extends Error {
+  constructor(
+    readonly reason: 'transition' | 'configuration' | 'response',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'CheckRunLifecycleError';
+  }
+}
+
+/**
+ * Reject any transition other than exactly one step forward:
+ * `queued` -> `in_progress` -> `completed`. A completed check is terminal.
+ */
+export function assertCheckRunTransition(from: CheckRunStatus, to: CheckRunStatus): void {
+  if (ORDER[to] !== ORDER[from] + 1) {
+    throw new CheckRunLifecycleError('transition', `check run cannot move from ${from} to ${to}`);
+  }
+}
+
+const RUN_ID = /^[A-Za-z0-9._-]{1,128}$/;
+const SHA = /^[0-9a-f]{40}$/;
+const MAX_URL_LENGTH = 2048;
+
+/**
+ * Build the dashboard run page URL attached to the check as `details_url`.
+ *
+ * `dashboardOrigin` is the deployment's own HTTPS origin (no path, query, fragment or
+ * credentials). The run page lives at `/dashboard/runs/<runId>`.
+ */
+export function dashboardRunUrl(dashboardOrigin: string, runId: string): string {
+  let origin: URL;
+  try {
+    origin = new URL(dashboardOrigin);
+  } catch {
+    throw new CheckRunLifecycleError('configuration', 'dashboard origin is not a URL');
+  }
+  if (
+    origin.protocol !== 'https:' ||
+    origin.username ||
+    origin.password ||
+    origin.search ||
+    origin.hash ||
+    origin.pathname !== '/' ||
+    origin.origin !== dashboardOrigin.replace(/\/$/, '')
+  ) {
+    throw new CheckRunLifecycleError(
+      'configuration',
+      'dashboard origin must be a bare https origin',
+    );
+  }
+  if (typeof runId !== 'string' || !RUN_ID.test(runId) || runId === '.' || runId === '..') {
+    throw new CheckRunLifecycleError('configuration', 'run id is not a safe path segment');
+  }
+  const url = `${origin.origin}/dashboard/runs/${runId}`;
+  if (url.length > MAX_URL_LENGTH) {
+    throw new CheckRunLifecycleError('configuration', 'details URL is too long');
+  }
+  return url;
+}
+
+export interface CheckRunOutput {
+  readonly title: string;
+  readonly summary: string;
+  readonly text: string;
+}
+
+export type CheckRunCreateRequest = Readonly<{
+  name: typeof AGGREGATE_CHECK_NAME;
+  head_sha: string;
+  status: 'queued';
+  external_id: string;
+  details_url: string;
+}>;
+
+export type CheckRunUpdateRequest =
+  | Readonly<{ status: 'in_progress'; started_at: string; details_url: string }>
+  | Readonly<{
+      status: 'completed';
+      conclusion: CheckConclusion;
+      completed_at: string;
+      details_url: string;
+      output: CheckRunOutput;
+    }>;
+
+/** The fields of a check run the lifecycle trusts after the writer validated them. */
+export interface CheckRunRecord {
+  readonly id: number;
+  readonly name: string;
+  readonly headSha: string;
+  readonly status: CheckRunStatus;
+  readonly conclusion: string | null;
+  readonly detailsUrl: string;
+}
+
+/** Transport seam; `@ctr/github-app`'s check-run client satisfies it. */
+export interface CheckRunWriter {
+  create(request: CheckRunCreateRequest, signal?: AbortSignal): Promise<CheckRunRecord>;
+  update(id: number, request: CheckRunUpdateRequest, signal?: AbortSignal): Promise<CheckRunRecord>;
+}
+
+export interface AggregateCheckOptions {
+  readonly runId: string;
+  readonly headSha: string;
+  readonly dashboardOrigin: string;
+  /** Resume a check already created for this run, for example after a worker restart. */
+  readonly existing?: Readonly<{ id: number; status: CheckRunStatus }>;
+  readonly now?: () => Date;
+}
+
+/** The completed check the consolidated composer renders (`DryRunPayload['check']`). */
+export interface ComposedCheck {
+  readonly name: string;
+  readonly head_sha: string;
+  readonly conclusion: CheckConclusion;
+  readonly output: CheckRunOutput;
+}
+
+export interface AggregateCheckLifecycle {
+  readonly status: CheckRunStatus | 'unstarted';
+  readonly checkRunId: number | undefined;
+  readonly detailsUrl: string;
+  queue(signal?: AbortSignal): Promise<CheckRunRecord>;
+  start(signal?: AbortSignal): Promise<CheckRunRecord>;
+  complete(check: ComposedCheck, signal?: AbortSignal): Promise<CheckRunRecord>;
+}
+
+/**
+ * Drive the one aggregate check for a run through queued, in_progress and completed.
+ *
+ * Each step is sent only after the previous one was accepted, and every response must
+ * echo the expected name, head, status and details URL. A failed request leaves the
+ * local state unchanged, so the caller may retry the same step or resume later with
+ * `existing`. This object holds no durable state of its own.
+ */
+export function createAggregateCheckLifecycle(
+  writer: CheckRunWriter,
+  options: AggregateCheckOptions,
+): AggregateCheckLifecycle {
+  if (typeof options.headSha !== 'string' || !SHA.test(options.headSha)) {
+    throw new CheckRunLifecycleError('configuration', 'head SHA must be a full lowercase SHA');
+  }
+  const detailsUrl = dashboardRunUrl(options.dashboardOrigin, options.runId);
+  const headSha = options.headSha;
+  const externalId = `run:${options.runId}`;
+  const now = options.now ?? (() => new Date());
+  let status: CheckRunStatus | 'unstarted' = 'unstarted';
+  let checkRunId: number | undefined;
+  if (options.existing) {
+    if (!Number.isSafeInteger(options.existing.id) || options.existing.id <= 0) {
+      throw new CheckRunLifecycleError('configuration', 'existing check run id is invalid');
+    }
+    if (!(options.existing.status in ORDER)) {
+      throw new CheckRunLifecycleError('configuration', 'existing check run status is invalid');
+    }
+    checkRunId = options.existing.id;
+    status = options.existing.status;
+  }
+  let busy = false;
+
+  function verify(record: CheckRunRecord, expected: CheckRunStatus, id?: number): CheckRunRecord {
+    if (
+      !record ||
+      !Number.isSafeInteger(record.id) ||
+      record.id <= 0 ||
+      (id !== undefined && record.id !== id) ||
+      record.name !== AGGREGATE_CHECK_NAME ||
+      record.headSha !== headSha ||
+      record.status !== expected ||
+      record.detailsUrl !== detailsUrl ||
+      (expected === 'completed') !== (record.conclusion !== null)
+    ) {
+      throw new CheckRunLifecycleError('response', `check run response does not match ${expected}`);
+    }
+    return record;
+  }
+
+  async function step(
+    to: CheckRunStatus,
+    send: () => Promise<CheckRunRecord>,
+  ): Promise<CheckRunRecord> {
+    if (busy) throw new CheckRunLifecycleError('transition', 'a check run step is in flight');
+    if (status === 'unstarted') {
+      if (to !== 'queued') {
+        throw new CheckRunLifecycleError(
+          'transition',
+          `check run cannot move from unstarted to ${to}`,
+        );
+      }
+    } else {
+      assertCheckRunTransition(status, to);
+    }
+    busy = true;
+    try {
+      const record = verify(await send(), to, checkRunId);
+      checkRunId = record.id;
+      status = to;
+      return record;
+    } finally {
+      busy = false;
+    }
+  }
+
+  return {
+    get status() {
+      return status;
+    },
+    get checkRunId() {
+      return checkRunId;
+    },
+    detailsUrl,
+    queue(signal) {
+      return step('queued', () =>
+        writer.create(
+          {
+            name: AGGREGATE_CHECK_NAME,
+            head_sha: headSha,
+            status: 'queued',
+            external_id: externalId,
+            details_url: detailsUrl,
+          },
+          signal,
+        ),
+      );
+    },
+    start(signal) {
+      return step('in_progress', () =>
+        writer.update(
+          checkRunId!,
+          { status: 'in_progress', started_at: now().toISOString(), details_url: detailsUrl },
+          signal,
+        ),
+      );
+    },
+    complete(check, signal) {
+      if (!check || check.name !== AGGREGATE_CHECK_NAME || check.head_sha !== headSha) {
+        return Promise.reject(
+          new CheckRunLifecycleError('configuration', 'composed check is for another name or head'),
+        );
+      }
+      const output = {
+        title: check.output.title,
+        summary: check.output.summary,
+        text: check.output.text,
+      };
+      return step('completed', () =>
+        writer.update(
+          checkRunId!,
+          {
+            status: 'completed',
+            conclusion: check.conclusion,
+            completed_at: now().toISOString(),
+            details_url: detailsUrl,
+            output,
+          },
+          signal,
+        ),
+      );
+    },
+  };
+}

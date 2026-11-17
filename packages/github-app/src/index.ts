@@ -1,4 +1,9 @@
 import {
+  createCheckRunClientInternal,
+  type CheckRunBinding,
+  type CheckRunClient,
+} from './check-client.js';
+import {
   createAdmissionCaptureClientInternal,
   type AdmissionBinding,
   type AdmissionCaptureClient,
@@ -51,4 +56,20 @@ export type {
 } from './admission-capture.js';
 export function createAdmissionCaptureClient(binding: AdmissionBinding): AdmissionCaptureClient {
   return createAdmissionCaptureClientInternal(binding, process.env, fetch);
+}
+
+export { CheckRunError } from './check-client.js';
+export type {
+  CheckRunBinding,
+  CheckRunClient,
+  CheckRunCreate,
+  CheckRunMetadata,
+  CheckRunOutput,
+  CheckRunReason,
+  CheckRunStatus,
+  CheckRunUpdate,
+} from './check-client.js';
+/** Privileged caller supplies a trusted installation binding and the App's numeric ID. */
+export function createCheckRunClient(binding: CheckRunBinding): CheckRunClient {
+  return createCheckRunClientInternal(binding, process.env, fetch);
 }
