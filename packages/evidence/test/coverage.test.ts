@@ -1,0 +1,178 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { ChangedFile } from '../src/changed-lines.js';
+import { COVERAGE_MAX_BYTES, normalizeCoverage, type CoverageFormat } from '../src/coverage.js';
+import { NormalizationError, type TrustedToolProvenance } from '../src/sarif.js';
+
+const provenance: TrustedToolProvenance = { toolName: 'c8', toolVersion: '10.1.0', tier: 1 };
+const fixture = (name: string) =>
+  readFileSync(new URL(`../../../fixtures/evidence/${name}`, import.meta.url));
+const bytes = (value: string) => Buffer.from(value);
+
+function fails(
+  input: Uint8Array,
+  format: CoverageFormat,
+  reason: NormalizationError['reason'],
+  changed: ChangedFile[] = [{ path: 'src/a.ts', lines: [{ start: 1, end: 1 }] }],
+): void {
+  try {
+    normalizeCoverage(input, provenance, changed, { format });
+    expect.fail('expected normalization failure');
+  } catch (error) {
+    expect(error).toBeInstanceOf(NormalizationError);
+    expect((error as NormalizationError).reason).toBe(reason);
+  }
+}
+
+describe.each([
+  ['lcov', 'coverage.lcov', 'src/parser.ts'],
+  ['cobertura-xml', 'coverage-cobertura.xml', 'src/parser.py'],
+] as const)('%s coverage normalization', (format, name, path) => {
+  it('classifies changed lines as covered, uncovered or not instrumented', () => {
+    const result = normalizeCoverage(
+      fixture(name),
+      provenance,
+      [
+        { path, lines: [{ start: 2, end: 6 }] },
+        { path: 'src/missing.ts', lines: [{ start: 1, end: 2 }] },
+      ],
+      { format },
+    );
+    expect(result).toEqual({
+      format,
+      source: 'test',
+      evidenceLevel: 'test_reproduced',
+      tier: 1,
+      tool: { name: 'c8', version: '10.1.0' },
+      summary: {
+        reportedFiles: format === 'lcov' ? 2 : 1,
+        changedLines: 7,
+        changedLinesCovered: 2,
+        changedLinesUncovered: 1,
+        changedLinesNotInstrumented: 4,
+      },
+      files: [
+        {
+          path,
+          reported: true,
+          covered: [
+            { start: 2, end: 2 },
+            { start: 5, end: 5 },
+          ],
+          uncovered: [{ start: 3, end: 3 }],
+          notInstrumented: [
+            { start: 4, end: 4 },
+            { start: 6, end: 6 },
+          ],
+        },
+        {
+          path: 'src/missing.ts',
+          reported: false,
+          covered: [],
+          uncovered: [],
+          notInstrumented: [{ start: 1, end: 2 }],
+        },
+      ].sort((left, right) => (left.path < right.path ? -1 : 1)),
+    });
+    expect(Object.isFrozen(result.files)).toBe(true);
+  });
+});
+
+describe('coverage report validation', () => {
+  it('strips the trusted checkout root and merges duplicate lcov records', () => {
+    const input = bytes(
+      'SF:/ci/repo/src/a.ts\nDA:1,0\nend_of_record\nSF:./src/a.ts\nDA:1,2\nend_of_record\n',
+    );
+    const result = normalizeCoverage(
+      input,
+      provenance,
+      [{ path: 'src/a.ts', lines: [{ start: 1, end: 1 }] }],
+      { format: 'lcov', repositoryRoot: '/ci/repo' },
+    );
+    expect(result.files[0]!.covered).toEqual([{ start: 1, end: 1 }]);
+    fails(input, 'lcov', 'invalid_coverage');
+  });
+
+  it('rejects a truncated lcov record whose LF/LH totals disagree', () => {
+    fails(fixture('coverage-truncated.lcov'), 'lcov', 'invalid_coverage');
+    fails(bytes('SF:src/a.ts\nDA:1,1\nLF:2\nend_of_record\n'), 'lcov', 'invalid_coverage');
+    fails(bytes('SF:src/a.ts\nDA:1,0\nLH:1\nend_of_record\n'), 'lcov', 'invalid_coverage');
+  });
+
+  it.each([
+    ['DA outside a record', 'DA:1,1\n'],
+    ['nested SF', 'SF:src/a.ts\nSF:src/b.ts\nend_of_record\n'],
+    ['unknown key', 'SF:src/a.ts\nXX:1\nend_of_record\n'],
+    ['line without key', 'SF:src/a.ts\ngarbage\nend_of_record\n'],
+    ['negative hits', 'SF:src/a.ts\nDA:1,-1\nend_of_record\n'],
+    ['fractional hits', 'SF:src/a.ts\nDA:1,1.5\nend_of_record\n'],
+    ['zero line', 'SF:src/a.ts\nDA:0,1\nend_of_record\n'],
+    ['extra DA fields', 'SF:src/a.ts\nDA:1,1,abc,def\nend_of_record\n'],
+    ['absolute path', 'SF:/etc/passwd\nDA:1,1\nend_of_record\n'],
+    ['traversal', 'SF:../a.ts\nDA:1,1\nend_of_record\n'],
+    ['stray end_of_record', 'end_of_record\n'],
+    ['empty report', '\n\n'],
+  ])('rejects malformed lcov: %s', (_label, value) => {
+    fails(bytes(value), 'lcov', 'invalid_coverage');
+  });
+
+  it('accepts an lcov DA checksum field', () => {
+    const result = normalizeCoverage(
+      bytes('SF:src/a.ts\nDA:1,4,abcdef\nend_of_record\n'),
+      provenance,
+      [{ path: 'src/a.ts', lines: [{ start: 1, end: 1 }] }],
+      { format: 'lcov' },
+    );
+    expect(result.summary.changedLinesCovered).toBe(1);
+  });
+
+  it.each([
+    [
+      'missing filename',
+      '<coverage><packages><package><classes><class/></classes></package></packages></coverage>',
+    ],
+    [
+      'invalid hits',
+      '<coverage><packages><package><classes><class filename="src/a.ts"><lines><line number="1" hits="x"/></lines></class></classes></package></packages></coverage>',
+    ],
+    [
+      'invalid number',
+      '<coverage><packages><package><classes><class filename="src/a.ts"><lines><line number="0" hits="1"/></lines></class></classes></package></packages></coverage>',
+    ],
+    [
+      'absolute filename',
+      '<coverage><packages><package><classes><class filename="/abs/a.ts"/></classes></package></packages></coverage>',
+    ],
+    ['no classes', '<coverage><packages/></coverage>'],
+  ])('rejects malformed Cobertura: %s', (_label, value) => {
+    fails(bytes(value), 'cobertura-xml', 'invalid_coverage');
+  });
+
+  it('rejects malformed XML, wrong roots and DTD internal subsets with typed reasons', () => {
+    fails(bytes('<coverage><packages></coverage>'), 'cobertura-xml', 'invalid_input');
+    fails(bytes('<testsuites/>'), 'cobertura-xml', 'unsupported_format');
+    fails(
+      bytes(
+        '<!DOCTYPE coverage [<!ENTITY x SYSTEM "file:///etc/passwd">]><coverage>&x;</coverage>',
+      ),
+      'cobertura-xml',
+      'invalid_input',
+    );
+  });
+
+  it('rejects unknown formats, oversized input and invalid UTF-8', () => {
+    expect(() =>
+      normalizeCoverage(bytes(''), provenance, [], {
+        format: 'jacoco' as CoverageFormat,
+      }),
+    ).toThrow(expect.objectContaining({ reason: 'unsupported_format' }));
+    fails(new Uint8Array(COVERAGE_MAX_BYTES + 1), 'lcov', 'size_limit');
+    fails(new Uint8Array([0x53, 0x46, 0x3a, 0xff]), 'lcov', 'invalid_input');
+  });
+
+  it('rejects changed lines beyond the bound', () => {
+    fails(bytes('SF:src/a.ts\nDA:1,1\nend_of_record\n'), 'lcov', 'invalid_changed_lines', [
+      { path: 'src/a.ts', lines: [{ start: 1, end: 200_001 }] },
+    ]);
+  });
+});

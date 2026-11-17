@@ -1,0 +1,149 @@
+import {
+  checkedRepositoryRoot,
+  indexChangedLines,
+  matchChange,
+  positiveInteger,
+  repositoryRelativePath,
+  type ChangeMatch,
+  type ChangedFile,
+} from './changed-lines.js';
+import { assertProvenance, NormalizationError, type TrustedToolProvenance } from './sarif.js';
+import { childElements, parseBoundedXml, type XmlElement } from './xml.js';
+
+export const JUNIT_MAX_BYTES = 8 * 1024 * 1024;
+export const JUNIT_MAX_DEPTH = 32;
+export const JUNIT_MAX_ELEMENTS = 200_000;
+export const JUNIT_MAX_TEST_CASES = 20_000;
+
+export type TestStatus = 'passed' | 'failed' | 'error' | 'skipped';
+
+export interface NormalizedTestCase {
+  readonly name: string;
+  readonly classname: string | null;
+  readonly status: TestStatus;
+  readonly path: string | null;
+  readonly line: number | null;
+  /** The failure, error or skip message, bounded; null for passing tests. */
+  readonly message: string | null;
+  readonly change: ChangeMatch;
+}
+
+export interface NormalizedJunit {
+  readonly format: 'junit-xml';
+  readonly source: 'test';
+  readonly evidenceLevel: 'test_reproduced';
+  readonly tier: 0 | 1 | 2;
+  readonly tool: { readonly name: string; readonly version: string };
+  readonly summary: Readonly<Record<TestStatus | 'tests' | 'failingOnChangedLines', number>>;
+  readonly testCases: readonly NormalizedTestCase[];
+}
+
+export interface JunitOptions {
+  /** Trusted absolute checkout root, stripped from absolute `file` attributes. */
+  readonly repositoryRoot?: string;
+}
+
+const MESSAGE_MAX = 2000;
+
+function name(value: string | undefined, maximum: number): string {
+  if (value === undefined || !value.trim() || value.length > maximum)
+    throw new NormalizationError('invalid_junit');
+  return value;
+}
+
+function outcome(testCase: XmlElement): { status: TestStatus; message: string | null } {
+  const ranked: ReadonlyArray<[string, TestStatus]> = [
+    ['error', 'error'],
+    ['failure', 'failed'],
+    ['skipped', 'skipped'],
+  ];
+  for (const [element, status] of ranked) {
+    const found = childElements(testCase, element)[0];
+    if (found) {
+      const message = (found.attributes.get('message') ?? found.text).trim();
+      return { status, message: message ? message.slice(0, MESSAGE_MAX) : null };
+    }
+  }
+  return { status: 'passed', message: null };
+}
+
+/**
+ * Normalizes a JUnit XML report (a `testsuites` root or a single `testsuite`) and
+ * maps every test case onto the pull request's changed lines through its `file` and
+ * `line` attributes. A test case without a file stays `unmapped`; locations are never
+ * inferred from class names. Normalization does not prove the tests ran: the caller
+ * supplies trusted execution provenance.
+ */
+export function normalizeJunit(
+  input: Uint8Array,
+  provenance: TrustedToolProvenance,
+  changedFiles: readonly ChangedFile[],
+  options: JunitOptions = {},
+): NormalizedJunit {
+  assertProvenance(provenance);
+  const root = checkedRepositoryRoot(options.repositoryRoot, 'invalid_junit');
+  const changes = indexChangedLines(changedFiles);
+  const document = parseBoundedXml(input, {
+    maxBytes: JUNIT_MAX_BYTES,
+    maxDepth: JUNIT_MAX_DEPTH,
+    maxElements: JUNIT_MAX_ELEMENTS,
+  });
+  if (document.name !== 'testsuites' && document.name !== 'testsuite')
+    throw new NormalizationError('unsupported_format');
+
+  const testCases: NormalizedTestCase[] = [];
+  const visit = (suite: XmlElement, inheritedFile: string | undefined): void => {
+    const suiteFile = suite.attributes.get('file') ?? inheritedFile;
+    for (const child of suite.children) {
+      if (child.name === 'testsuite') visit(child, suiteFile);
+      else if (child.name === 'testcase') {
+        if (testCases.length >= JUNIT_MAX_TEST_CASES) throw new NormalizationError('size_limit');
+        const file = child.attributes.get('file') ?? suiteFile;
+        const path =
+          file === undefined ? null : repositoryRelativePath(file, 'invalid_junit', root);
+        const rawLine = child.attributes.get('line');
+        const line = rawLine === undefined ? null : positiveInteger(rawLine, 'invalid_junit');
+        const classname = child.attributes.get('classname');
+        const { status, message } = outcome(child);
+        testCases.push(
+          Object.freeze({
+            name: name(child.attributes.get('name'), 1024),
+            classname: classname === undefined ? null : name(classname, 1024),
+            status,
+            path,
+            line: path === null ? null : line,
+            message,
+            change: matchChange(changes, path, line),
+          }),
+        );
+      }
+    }
+  };
+  if (document.name === 'testsuite') visit(document, undefined);
+  else
+    for (const suite of childElements(document, 'testsuite')) {
+      visit(suite, undefined);
+    }
+  if (testCases.length === 0) throw new NormalizationError('invalid_junit');
+
+  const count = (status: TestStatus) => testCases.filter((test) => test.status === status).length;
+  return Object.freeze({
+    format: 'junit-xml',
+    source: 'test',
+    evidenceLevel: 'test_reproduced',
+    tier: provenance.tier,
+    tool: Object.freeze({ name: provenance.toolName, version: provenance.toolVersion }),
+    summary: Object.freeze({
+      tests: testCases.length,
+      passed: count('passed'),
+      failed: count('failed'),
+      error: count('error'),
+      skipped: count('skipped'),
+      failingOnChangedLines: testCases.filter(
+        (test) =>
+          (test.status === 'failed' || test.status === 'error') && test.change === 'changed_line',
+      ).length,
+    }),
+    testCases: Object.freeze(testCases),
+  });
+}
