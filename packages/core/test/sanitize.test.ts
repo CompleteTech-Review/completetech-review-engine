@@ -463,6 +463,13 @@ describe('published text sanitizer', () => {
     }
   });
 
+  it('preserves semicolon-delimited fields after quoted values', () => {
+    const result = sanitizePublishedText('"password" = "sample; value";status=ready');
+    expect(result).toContain(';status=ready');
+    expect(result).toContain('REDACTED');
+    expect(result).not.toContain('sample');
+  });
+
   it('redacts quoted and punctuated assignment values', () => {
     const result = sanitizePublishedText(
       '{"password": " hunter2", "secret": "ab,cd"} ' +

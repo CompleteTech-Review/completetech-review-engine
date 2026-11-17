@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import { overlongAssignmentKeySpan } from './assignment-key.js';
 import { mappedPublicationParser, type PublicationSourceRange } from './publication-source.js';
 
 export const DEFAULT_PUBLISHED_TEXT_LIMIT = 4000;
@@ -214,8 +215,8 @@ function compositeValueSpans(text: string): readonly RedactionSpan[] {
 }
 
 const QUOTED_KEY_PATTERNS: readonly RegExp[] = [
-  /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
-  /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
+  /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,;\s}]*|'(?:[^'\\]|\\.)*'[^,;\s}]*|[^,;\s}]+)/gi,
+  /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,;\s}]*|'(?:[^'\\]|\\.)*'[^,;\s}]*|[^,;\s}]+)/gi,
 ];
 
 function stripControlCharacters(text: string): string {
@@ -1174,25 +1175,15 @@ function overlongCredentialKeys(input: string): RedactionSpan[] {
     const key = match[0];
     const credential = CREDENTIAL_KEY_PRESENT.exec(key);
     if (!credential) continue;
-    let start = match.index;
-    let end = start + key.length;
-    let separator = end;
-    while (separator < input.length && /\s/.test(input[separator]!)) separator++;
-    const quote = input[separator];
-    if (quote === '"' || quote === "'") {
-      let opener = start - 1;
-      while (opener >= 0 && /\s/.test(input[opener]!)) opener--;
-      if (input[opener] === quote) {
-        // Include padding inside the quotes in the private replacement span.
-        start = opener + 1;
-        end = separator++;
-        while (separator < input.length && /\s/.test(input[separator]!)) separator++;
-      }
-    }
     const credentialStart = match.index + credential.index;
-    const credentialEnd = credentialStart + credential[0].length;
-    if (credentialStart - start <= 500 && end - credentialEnd <= 500) continue;
-    if (input[separator] === ':' || input[separator] === '=') spans.push({ start, end });
+    const span = overlongAssignmentKeySpan(
+      input,
+      match.index,
+      key.length,
+      credentialStart,
+      credential[0].length,
+    );
+    if (span) spans.push(span);
   }
   return spans;
 }
