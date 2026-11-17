@@ -1,0 +1,283 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  classifyGitHubRequest,
+  createWriteQueue,
+  DEFAULT_WRITE_QUEUE_LIMITS,
+  GITHUB_SECONDARY_RATE_LIMITS,
+  maxWritesInWindow,
+  requestPoints,
+  WriteQueueError,
+  type WriteQueueLimits,
+} from '../src/write-queue.js';
+
+const MINUTE = 60_000;
+const HOUR = 3_600_000;
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: 1_700_000_000_000 });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Schedule `count` writes and record the fake-clock time each one is dispatched. */
+function record(
+  queue: ReturnType<typeof createWriteQueue>,
+  count: number,
+  installationId = '42',
+  method = 'PATCH',
+) {
+  const times: number[] = [];
+  const done = Array.from({ length: count }, (_, index) =>
+    queue.schedule({ installationId, method }, () => {
+      times.push(Date.now());
+      return Promise.resolve(index);
+    }),
+  );
+  return { times, done };
+}
+
+describe('secondary rate limit contract', () => {
+  it('records the public GitHub secondary limits', () => {
+    expect(GITHUB_SECONDARY_RATE_LIMITS).toEqual({
+      maxConcurrentRequests: 100,
+      restPointsPerMinute: 900,
+      readPoints: 1,
+      writePoints: 5,
+      contentRequestsPerMinute: 80,
+      contentRequestsPerHour: 500,
+      minWriteIntervalMs: 1000,
+    });
+  });
+
+  it('sizes the default buckets within the per-minute and per-hour limits from full', () => {
+    const [minute, hour] = DEFAULT_WRITE_QUEUE_LIMITS.buckets;
+    expect(maxWritesInWindow(minute!, MINUTE)).toBeLessThanOrEqual(
+      GITHUB_SECONDARY_RATE_LIMITS.contentRequestsPerMinute,
+    );
+    expect(maxWritesInWindow(hour!, HOUR)).toBeLessThanOrEqual(
+      GITHUB_SECONDARY_RATE_LIMITS.contentRequestsPerHour,
+    );
+    const writesPerMinute = Math.min(
+      maxWritesInWindow(minute!, MINUTE),
+      maxWritesInWindow(hour!, MINUTE),
+      MINUTE / DEFAULT_WRITE_QUEUE_LIMITS.minIntervalMs,
+    );
+    expect(writesPerMinute * GITHUB_SECONDARY_RATE_LIMITS.writePoints).toBeLessThanOrEqual(
+      GITHUB_SECONDARY_RATE_LIMITS.restPointsPerMinute,
+    );
+  });
+
+  it('counts check-run create and update as writes', () => {
+    expect(classifyGitHubRequest('POST')).toBe('write');
+    expect(classifyGitHubRequest('patch')).toBe('write');
+    expect(classifyGitHubRequest('PUT')).toBe('write');
+    expect(classifyGitHubRequest('DELETE')).toBe('write');
+    expect(classifyGitHubRequest('GET')).toBe('read');
+    expect(requestPoints('PATCH')).toBe(5);
+    expect(requestPoints('HEAD')).toBe(1);
+    expect(() => classifyGitHubRequest('TRACE')).toThrow(WriteQueueError);
+  });
+});
+
+describe('createWriteQueue', () => {
+  it('dispatches writes serially at least one second apart, check-run updates included', async () => {
+    const queue = createWriteQueue();
+    let active = 0;
+    let peak = 0;
+    const times: number[] = [];
+    const done = ['POST', 'PATCH', 'PATCH'].map((method) =>
+      queue.schedule({ installationId: '42', method }, async () => {
+        active++;
+        peak = Math.max(peak, active);
+        times.push(Date.now());
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        active--;
+      }),
+    );
+    expect(queue.pending('42')).toBe(2);
+    await vi.advanceTimersByTimeAsync(5000);
+    await Promise.all(done);
+    expect(peak).toBe(1);
+    expect(times[1]! - times[0]!).toBe(1000);
+    expect(times[2]! - times[1]!).toBe(1000);
+    expect(queue.pending('42')).toBe(0);
+  });
+
+  it('never exceeds 80 writes per minute or 500 per hour in any sliding window', async () => {
+    const queue = createWriteQueue();
+    const { times, done } = record(queue, 700);
+    await vi.advanceTimersByTimeAsync(2 * HOUR);
+    await Promise.all(done);
+    expect(times).toHaveLength(700);
+    let minuteMax = 0;
+    let hourMax = 0;
+    for (let start = 0; start < times.length; start++) {
+      let minuteEnd = start;
+      while (minuteEnd < times.length && times[minuteEnd]! < times[start]! + MINUTE) minuteEnd++;
+      let hourEnd = start;
+      while (hourEnd < times.length && times[hourEnd]! < times[start]! + HOUR) hourEnd++;
+      minuteMax = Math.max(minuteMax, minuteEnd - start);
+      hourMax = Math.max(hourMax, hourEnd - start);
+    }
+    expect(minuteMax).toBeLessThanOrEqual(80);
+    expect(hourMax).toBeLessThanOrEqual(500);
+    // Once the hourly burst is spent, writes settle at the sustained 400 per hour.
+    expect(times[0]).toBe(1_700_000_000_000);
+    expect(times[699]! - times[600]!).toBeGreaterThanOrEqual(99 * (HOUR / 400));
+    expect(times[699]! - times[600]!).toBeLessThan(99 * (HOUR / 400) + 1000);
+  });
+
+  it('keeps installations independent', async () => {
+    const queue = createWriteQueue();
+    const a = record(queue, 2, '1');
+    const b = record(queue, 2, '2');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(a.times).toHaveLength(1);
+    expect(b.times).toHaveLength(1);
+    expect(a.times[0]).toBe(b.times[0]);
+    await vi.advanceTimersByTimeAsync(1000);
+    await Promise.all([...a.done, ...b.done]);
+  });
+
+  it('charges a failed write and keeps draining', async () => {
+    const limits: WriteQueueLimits = {
+      minIntervalMs: 0,
+      buckets: [{ capacity: 1, refillPerMs: 1 / 1000 }],
+      maxQueuedPerInstallation: 10,
+    };
+    const queue = createWriteQueue({ limits });
+    const failed = queue.schedule({ installationId: '42', method: 'POST' }, () =>
+      Promise.reject(new Error('boom')),
+    );
+    const failedAssertion = expect(failed).rejects.toThrow('boom');
+    const { times, done } = record(queue, 1);
+    await vi.advanceTimersByTimeAsync(0);
+    await failedAssertion;
+    expect(times).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    await Promise.all(done);
+    expect(times).toEqual([1_700_000_001_000]);
+  });
+
+  it('holds writes during a pause', async () => {
+    const queue = createWriteQueue();
+    queue.pause('42', 30_000);
+    const { times, done } = record(queue, 1);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(times).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    await Promise.all(done);
+    expect(times).toEqual([1_700_000_030_000]);
+  });
+
+  it('removes an aborted queued write without charging it', async () => {
+    const limits: WriteQueueLimits = {
+      minIntervalMs: 0,
+      buckets: [{ capacity: 1, refillPerMs: 1 / 1000 }],
+      maxQueuedPerInstallation: 10,
+    };
+    const queue = createWriteQueue({ limits });
+    const first = record(queue, 1);
+    const controller = new AbortController();
+    const write = vi.fn(() => Promise.resolve('never'));
+    const aborted = queue.schedule(
+      { installationId: '42', method: 'PATCH' },
+      write,
+      controller.signal,
+    );
+    const third = record(queue, 1);
+    controller.abort();
+    await expect(aborted).rejects.toMatchObject({ reason: 'cancelled' });
+    await vi.advanceTimersByTimeAsync(1000);
+    await Promise.all([...first.done, ...third.done]);
+    expect(write).not.toHaveBeenCalled();
+    expect(third.times).toEqual([1_700_000_001_000]);
+  });
+
+  it('forwards abort to a dispatched write', async () => {
+    const queue = createWriteQueue();
+    const controller = new AbortController();
+    let seen: AbortSignal | undefined;
+    const running = queue.schedule(
+      { installationId: '42', method: 'PATCH' },
+      (signal) => {
+        seen = signal;
+        return new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(new Error('aborted'))),
+        );
+      },
+      controller.signal,
+    );
+    const assertion = expect(running).rejects.toThrow('aborted');
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort();
+    await assertion;
+    expect(seen?.aborted).toBe(true);
+  });
+
+  it('refuses invalid, read, pre-aborted and overflowing requests', async () => {
+    const queue = createWriteQueue({
+      limits: { ...DEFAULT_WRITE_QUEUE_LIMITS, maxQueuedPerInstallation: 1 },
+    });
+    const ok = () => Promise.resolve();
+    await expect(queue.schedule({ installationId: '42', method: 'GET' }, ok)).rejects.toMatchObject(
+      { reason: 'configuration' },
+    );
+    await expect(queue.schedule({ installationId: '0', method: 'POST' }, ok)).rejects.toMatchObject(
+      { reason: 'configuration' },
+    );
+    await expect(
+      queue.schedule({ installationId: '42', method: 'TRACE' }, ok),
+    ).rejects.toMatchObject({ reason: 'configuration' });
+    await expect(
+      queue.schedule({ installationId: '42', method: 'POST' }, ok, AbortSignal.abort()),
+    ).rejects.toMatchObject({ reason: 'cancelled' });
+    const first = queue.schedule({ installationId: '42', method: 'POST' }, ok);
+    const second = queue.schedule({ installationId: '42', method: 'POST' }, ok);
+    await expect(
+      queue.schedule({ installationId: '42', method: 'POST' }, ok),
+    ).rejects.toMatchObject({ reason: 'busy' });
+    expect(() => queue.pause('42', -1)).toThrow(WriteQueueError);
+    await vi.advanceTimersByTimeAsync(1000);
+    await Promise.all([first, second]);
+  });
+
+  it('rejects invalid limits', () => {
+    expect(() =>
+      createWriteQueue({
+        limits: { minIntervalMs: 0, buckets: [], maxQueuedPerInstallation: 1 },
+      }),
+    ).toThrow(WriteQueueError);
+    expect(() =>
+      createWriteQueue({
+        limits: {
+          minIntervalMs: 0,
+          buckets: [{ capacity: 1, refillPerMs: 0 }],
+          maxQueuedPerInstallation: 1,
+        },
+      }),
+    ).toThrow(WriteQueueError);
+  });
+
+  it('forgets an idle installation only once its buckets have refilled', async () => {
+    const limits: WriteQueueLimits = {
+      minIntervalMs: 0,
+      buckets: [{ capacity: 1, refillPerMs: 1 / 1000 }],
+      maxQueuedPerInstallation: 10,
+    };
+    const queue = createWriteQueue({ limits });
+    const first = record(queue, 1);
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.all(first.done);
+    // Immediately after the write the bucket is empty, so a second write still waits.
+    const second = record(queue, 1);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(second.times).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    await Promise.all(second.done);
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

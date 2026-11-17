@@ -22,3 +22,27 @@ node packages/github-app/test/production-proof.mjs /tmp/ctr-app-delivery-proof
 The proof generates its own key and replaces fetch in the child process. It makes no GitHub request and does not prove registration or grants.
 
 The modulus-boundary unit test simulates a parser reporting a low modulus on a generated 2048-bit key. It does not generate or exercise an actual weak RSA key; separate synthetic tests verify strong RSA signing and reject EC keys.
+
+## Write queue
+
+`createWriteQueue()` paces GitHub writes per installation. Spec §4A is not in this
+repository, so the limits come from GitHub's public
+[secondary rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#about-secondary-rate-limits):
+100 concurrent requests, 900 REST points per minute (reads cost 1, writes 5), 80
+content-generating requests per minute and 500 per hour, and at least one second between
+mutative requests.
+
+Every POST, PATCH, PUT and DELETE counts as a write and as content-generating, including
+check-run creates and updates, because GitHub does not list which endpoints generate
+content. Each installation has its own FIFO queue. Writes run one at a time, at least one
+second apart, and each takes a token from two buckets: 20 tokens refilled at 60 per
+minute, and 100 tokens refilled at 400 per hour. Even from full buckets that allows at
+most 80 writes in any minute and 500 in any hour, and leaves at least 600 of the 900
+points per minute for reads. A write is charged when dispatched, whether it succeeds or
+fails. Aborting before dispatch removes it without charge. `pause(installationId, ms)`
+holds an installation's writes, for example after a `Retry-After`. More than 1,000 waiting
+writes per installation are refused with `busy`.
+
+The queue is in-process. It does not coordinate several workers that share an
+installation, and it does not retry. Retry-After handling and annotation batching are
+separate work.
