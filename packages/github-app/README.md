@@ -22,3 +22,16 @@ node packages/github-app/test/production-proof.mjs /tmp/ctr-app-delivery-proof
 The proof generates its own key and replaces fetch in the child process. It makes no GitHub request and does not prove registration or grants.
 
 The modulus-boundary unit test simulates a parser reporting a low modulus on a generated 2048-bit key. It does not generate or exercise an actual weak RSA key; separate synthetic tests verify strong RSA signing and reject EC keys.
+
+## Feedback signals
+
+`mapGitHubFeedbackDelivery`, `mapCommentReactions` and `mapAppliedSuggestion` turn GitHub activity on our published inline comments and reviews into `CapturedFeedbackSignal` values from `@ctr/core`. Each signal names the finding it is about; activity on objects missing from the caller's `PublishedFindingIndex`, and activity by bot accounts, produces no signal. Malformed payloads throw `FeedbackPayloadError`.
+
+| GitHub source                                                              | Signal                                         |
+| -------------------------------------------------------------------------- | ---------------------------------------------- |
+| `pull_request_review_thread` resolved / unresolved                         | `resolve` / `reopen`                           |
+| `pull_request_review` dismissed (one of our reviews)                       | `override` for each finding the review carried |
+| Comment reactions `+1`, `heart`, `hooray`, `rocket` / `-1`, `confused`     | `thumbs_up` / `thumbs_down`                    |
+| A human-authored commit that makes the anchored range equal the suggestion | `suggestion_applied`                           |
+
+GitHub sends no webhook for reactions or applied suggestions, so callers read reactions from the REST reaction listing and pass the file at the pushed commit for suggestion detection. These are pure functions that make no GitHub requests; they are tested with synthetic fixture payloads only.

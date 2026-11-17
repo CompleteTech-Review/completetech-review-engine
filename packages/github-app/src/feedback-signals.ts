@@ -1,0 +1,251 @@
+import {
+  CapturedFeedbackSignalSchema,
+  type CapturedFeedbackKind,
+  type CapturedFeedbackSignal,
+  type FeedbackSource,
+} from '@ctr/core';
+
+/** The finding a published GitHub object (inline comment or review) belongs to. */
+export interface PublishedFindingRef {
+  readonly findingId: string;
+  readonly reviewRunId: string;
+}
+
+/**
+ * What this installation published, keyed by GitHub ids. Only objects in this index
+ * produce signals; feedback on anything else is not ours and is ignored.
+ */
+export interface PublishedFindingIndex {
+  readonly comments: ReadonlyMap<number, PublishedFindingRef>;
+  readonly reviews: ReadonlyMap<number, readonly PublishedFindingRef[]>;
+}
+
+export class FeedbackPayloadError extends Error {
+  constructor(readonly reason: string) {
+    super(`GitHub feedback payload invalid: ${reason}`);
+    this.name = 'FeedbackPayloadError';
+  }
+}
+
+type Json = Record<string, unknown>;
+
+function object(value: unknown, reason: string): Json {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new FeedbackPayloadError(reason);
+  }
+  return value as Json;
+}
+
+function githubId(value: unknown, reason: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    throw new FeedbackPayloadError(reason);
+  }
+  return value;
+}
+
+interface Actor {
+  readonly id: number;
+  readonly bot: boolean;
+}
+
+function actor(value: unknown, reason: string): Actor {
+  const user = object(value, reason);
+  return { id: githubId(user['id'], reason), bot: user['type'] === 'Bot' };
+}
+
+function signal(
+  ref: PublishedFindingRef,
+  kind: CapturedFeedbackKind,
+  source: FeedbackSource,
+  who: Actor,
+  occurredAt: string,
+  idempotencyKey: string,
+): CapturedFeedbackSignal {
+  return CapturedFeedbackSignalSchema.parse({
+    findingId: ref.findingId,
+    reviewRunId: ref.reviewRunId,
+    kind,
+    source,
+    actorType: 'user',
+    actorId: `github:${who.id}`,
+    occurredAt,
+    idempotencyKey,
+  });
+}
+
+export interface GitHubFeedbackDelivery {
+  readonly event: string;
+  readonly deliveryId: string;
+  /** When the delivery was received; thread events carry no event timestamp. */
+  readonly receivedAt: string;
+  readonly payload: unknown;
+}
+
+/**
+ * Map one verified webhook delivery to feedback signals:
+ * - `pull_request_review_thread` resolved/unresolved on a thread rooted at one of our
+ *   inline comments -> `resolve` / `reopen`;
+ * - `pull_request_review` dismissed on one of our reviews -> `override` for each finding
+ *   the review carried (the developer set aside the review's verdict).
+ * Bot senders, other events and objects we did not publish yield no signals.
+ */
+export function mapGitHubFeedbackDelivery(
+  delivery: GitHubFeedbackDelivery,
+  index: PublishedFindingIndex,
+): CapturedFeedbackSignal[] {
+  if (!delivery.deliveryId) throw new FeedbackPayloadError('delivery_id');
+  const payload = object(delivery.payload, 'payload');
+  const action = payload['action'];
+  if (delivery.event === 'pull_request_review_thread') {
+    if (action !== 'resolved' && action !== 'unresolved') return [];
+    const sender = actor(payload['sender'], 'sender');
+    if (sender.bot) return [];
+    const thread = object(payload['thread'], 'thread');
+    const comments = thread['comments'];
+    if (!Array.isArray(comments) || comments.length === 0) {
+      throw new FeedbackPayloadError('thread_comments');
+    }
+    const root = comments
+      .map((comment) => object(comment, 'thread_comment'))
+      .find((comment) => comment['in_reply_to_id'] === undefined);
+    if (root === undefined) throw new FeedbackPayloadError('thread_root');
+    const ref = index.comments.get(githubId(root['id'], 'thread_root_id'));
+    if (ref === undefined) return [];
+    const kind = action === 'resolved' ? 'resolve' : 'reopen';
+    return [
+      signal(
+        ref,
+        kind,
+        'github_review_thread',
+        sender,
+        delivery.receivedAt,
+        `github:delivery:${delivery.deliveryId}:${ref.findingId}`,
+      ),
+    ];
+  }
+  if (delivery.event === 'pull_request_review') {
+    if (action !== 'dismissed') return [];
+    const sender = actor(payload['sender'], 'sender');
+    if (sender.bot) return [];
+    const review = object(payload['review'], 'review');
+    const refs = index.reviews.get(githubId(review['id'], 'review_id')) ?? [];
+    return refs.map((ref) =>
+      signal(
+        ref,
+        'override',
+        'github_review',
+        sender,
+        delivery.receivedAt,
+        `github:delivery:${delivery.deliveryId}:${ref.findingId}`,
+      ),
+    );
+  }
+  return [];
+}
+
+const REACTION_KIND: Readonly<Record<string, CapturedFeedbackKind | undefined>> = Object.freeze({
+  '+1': 'thumbs_up',
+  heart: 'thumbs_up',
+  hooray: 'thumbs_up',
+  rocket: 'thumbs_up',
+  '-1': 'thumbs_down',
+  confused: 'thumbs_down',
+});
+
+/**
+ * GitHub sends no webhook for reactions, so they are read from the REST listing
+ * `GET /repos/{owner}/{repo}/pulls/comments/{comment_id}/reactions`. `laugh` and
+ * `eyes` carry no verdict and bot reactions are ignored.
+ */
+export function mapCommentReactions(
+  commentId: number,
+  reactions: unknown,
+  index: PublishedFindingIndex,
+): CapturedFeedbackSignal[] {
+  const ref = index.comments.get(githubId(commentId, 'comment_id'));
+  if (ref === undefined) return [];
+  if (!Array.isArray(reactions)) throw new FeedbackPayloadError('reactions');
+  const signals: CapturedFeedbackSignal[] = [];
+  for (const value of reactions) {
+    const reaction = object(value, 'reaction');
+    const who = actor(reaction['user'], 'reaction_user');
+    const content = reaction['content'];
+    const kind = typeof content === 'string' ? REACTION_KIND[content] : undefined;
+    if (who.bot || kind === undefined) continue;
+    const createdAt = reaction['created_at'];
+    if (typeof createdAt !== 'string') throw new FeedbackPayloadError('reaction_created_at');
+    const id = githubId(reaction['id'], 'reaction_id');
+    signals.push(
+      signal(
+        ref,
+        kind,
+        'github_reaction',
+        who,
+        createdAt,
+        `github:reaction:${id}:${ref.findingId}`,
+      ),
+    );
+  }
+  return signals;
+}
+
+/** The replacement text of the single ```suggestion block in a comment body, if any. */
+export function extractSuggestion(body: string): string | undefined {
+  const blocks = [...body.matchAll(/^```suggestion[^\S\r\n]*\r?\n([\s\S]*?)^```[^\S\r\n]*$/gm)];
+  if (blocks.length !== 1) return undefined;
+  return blocks[0]![1]!.replace(/\r?\n$/, '');
+}
+
+export interface SuggestionObservation {
+  readonly commentId: number;
+  /** Body of our published inline comment. */
+  readonly commentBody: string;
+  /** 1-based first line of the suggestion's range in the file at the new commit. */
+  readonly startLine: number;
+  /** The lines the suggestion replaced, as reviewed. */
+  readonly original: string;
+  /** The file content at the pushed commit. */
+  readonly fileAtCommit: string;
+  readonly commit: {
+    readonly sha: string;
+    readonly authorId: number;
+    readonly authorIsBot: boolean;
+    readonly committedAt: string;
+  };
+}
+
+/**
+ * GitHub sends no "suggestion applied" event. A suggestion counts as applied when a
+ * human-authored commit makes the anchored range equal the suggested text, and that
+ * text differs from what was reviewed. Anything else yields no signal.
+ */
+export function mapAppliedSuggestion(
+  observation: SuggestionObservation,
+  index: PublishedFindingIndex,
+): CapturedFeedbackSignal[] {
+  const ref = index.comments.get(githubId(observation.commentId, 'comment_id'));
+  if (ref === undefined || observation.commit.authorIsBot) return [];
+  if (!/^[0-9a-f]{40}$/.test(observation.commit.sha)) throw new FeedbackPayloadError('commit_sha');
+  if (!Number.isSafeInteger(observation.startLine) || observation.startLine < 1) {
+    throw new FeedbackPayloadError('start_line');
+  }
+  const suggestion = extractSuggestion(observation.commentBody);
+  if (suggestion === undefined || suggestion === observation.original) return [];
+  const expected = suggestion.split(/\r?\n/);
+  const lines = observation.fileAtCommit.split(/\r?\n/);
+  const start = observation.startLine - 1;
+  const actual = lines.slice(start, start + expected.length);
+  if (actual.length !== expected.length || actual.some((line, i) => line !== expected[i])) {
+    return [];
+  }
+  return [
+    signal(
+      ref,
+      'suggestion_applied',
+      'github_suggestion',
+      { id: githubId(observation.commit.authorId, 'commit_author'), bot: false },
+      observation.commit.committedAt,
+      `github:suggestion:${observation.commentId}:${observation.commit.sha}`,
+    ),
+  ];
+}

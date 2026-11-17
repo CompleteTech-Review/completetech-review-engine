@@ -293,6 +293,10 @@ importers:
         version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1(patch_hash=0c2de4f22548fbb7db0d748ce5315925c27cbe4529751f0dea43737edfc42adb)))
 
   packages/github-app:
+    dependencies:
+      '@ctr/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@types/node':
         specifier: ^24.10.0

@@ -52,3 +52,17 @@ export type {
 export function createAdmissionCaptureClient(binding: AdmissionBinding): AdmissionCaptureClient {
   return createAdmissionCaptureClientInternal(binding, process.env, fetch);
 }
+
+export {
+  FeedbackPayloadError,
+  extractSuggestion,
+  mapAppliedSuggestion,
+  mapCommentReactions,
+  mapGitHubFeedbackDelivery,
+} from './feedback-signals.js';
+export type {
+  GitHubFeedbackDelivery,
+  PublishedFindingIndex,
+  PublishedFindingRef,
+  SuggestionObservation,
+} from './feedback-signals.js';

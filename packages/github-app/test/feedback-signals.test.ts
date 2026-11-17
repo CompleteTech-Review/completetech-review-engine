@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FeedbackPayloadError,
+  extractSuggestion,
+  mapAppliedSuggestion,
+  mapCommentReactions,
+  mapGitHubFeedbackDelivery,
+  type PublishedFindingIndex,
+} from '../src/feedback-signals.js';
+
+const f1 = { findingId: 'finding-1', reviewRunId: 'run-1' };
+const f2 = { findingId: 'finding-2', reviewRunId: 'run-1' };
+const index: PublishedFindingIndex = {
+  comments: new Map([
+    [101, f1],
+    [102, f2],
+  ]),
+  reviews: new Map([[900, [f1, f2]]]),
+};
+const human = { login: 'dev', id: 7, type: 'User' };
+const bot = { login: 'other[bot]', id: 8, type: 'Bot' };
+const receivedAt = '2026-11-03T12:00:00.000Z';
+
+// Shapes follow the GitHub webhook and REST payloads; values are synthetic.
+function thread(action: string, sender = human, rootId = 101) {
+  return {
+    event: 'pull_request_review_thread',
+    deliveryId: 'delivery-1',
+    receivedAt,
+    payload: {
+      action,
+      sender,
+      thread: {
+        node_id: 'PRRT_x',
+        comments: [
+          { id: 555, in_reply_to_id: rootId, body: 'reply' },
+          { id: rootId, body: 'finding' },
+        ],
+      },
+    },
+  };
+}
+
+describe('GitHub webhook feedback mapping', () => {
+  it('maps thread resolution on our comment to a resolve signal linked to the finding', () => {
+    expect(mapGitHubFeedbackDelivery(thread('resolved'), index)).toEqual([
+      {
+        ...f1,
+        kind: 'resolve',
+        source: 'github_review_thread',
+        actorType: 'user',
+        actorId: 'github:7',
+        occurredAt: receivedAt,
+        idempotencyKey: 'github:delivery:delivery-1:finding-1',
+      },
+    ]);
+    expect(mapGitHubFeedbackDelivery(thread('unresolved'), index)[0]?.kind).toBe('reopen');
+  });
+
+  it('ignores bots, other actions, other events and threads we did not publish', () => {
+    expect(mapGitHubFeedbackDelivery(thread('resolved', bot), index)).toEqual([]);
+    expect(mapGitHubFeedbackDelivery(thread('created'), index)).toEqual([]);
+    expect(mapGitHubFeedbackDelivery(thread('resolved', human, 999), index)).toEqual([]);
+    expect(mapGitHubFeedbackDelivery({ ...thread('resolved'), event: 'push' }, index)).toEqual([]);
+  });
+
+  it('maps a dismissed review to an override for each finding it carried', () => {
+    const signals = mapGitHubFeedbackDelivery(
+      {
+        event: 'pull_request_review',
+        deliveryId: 'delivery-2',
+        receivedAt,
+        payload: { action: 'dismissed', sender: human, review: { id: 900, state: 'dismissed' } },
+      },
+      index,
+    );
+    expect(signals.map((s) => [s.findingId, s.kind, s.source])).toEqual([
+      ['finding-1', 'override', 'github_review'],
+      ['finding-2', 'override', 'github_review'],
+    ]);
+    expect(new Set(signals.map((s) => s.idempotencyKey)).size).toBe(2);
+  });
+
+  it('fails closed on malformed payloads', () => {
+    const bad =
+      (payload: unknown, event = 'pull_request_review_thread') =>
+      () =>
+        mapGitHubFeedbackDelivery({ event, deliveryId: 'd', receivedAt, payload }, index);
+    expect(bad(null)).toThrow(FeedbackPayloadError);
+    expect(bad({ action: 'resolved', sender: human, thread: { comments: [] } })).toThrow(
+      'thread_comments',
+    );
+    expect(
+      bad({
+        action: 'resolved',
+        sender: human,
+        thread: { comments: [{ id: 1, in_reply_to_id: 2 }] },
+      }),
+    ).toThrow('thread_root');
+    expect(bad({ action: 'resolved', sender: { id: 'x' }, thread: {} })).toThrow('sender');
+    expect(
+      bad({ action: 'dismissed', sender: human, review: { id: -1 } }, 'pull_request_review'),
+    ).toThrow('review_id');
+    expect(() =>
+      mapGitHubFeedbackDelivery({ ...thread('resolved'), receivedAt: 'yesterday' }, index),
+    ).toThrow();
+    expect(() =>
+      mapGitHubFeedbackDelivery({ ...thread('resolved'), deliveryId: '' }, index),
+    ).toThrow('delivery_id');
+  });
+});
+
+describe('reaction feedback mapping', () => {
+  const reactions = [
+    { id: 1, content: '+1', user: human, created_at: '2026-11-03T12:01:00Z' },
+    { id: 2, content: 'confused', user: { ...human, id: 9 }, created_at: '2026-11-03T12:02:00Z' },
+    { id: 3, content: 'eyes', user: human, created_at: '2026-11-03T12:03:00Z' },
+    { id: 4, content: '-1', user: bot, created_at: '2026-11-03T12:04:00Z' },
+  ];
+
+  it('maps verdict reactions from humans and skips neutral and bot reactions', () => {
+    expect(
+      mapCommentReactions(101, reactions, index).map((s) => [s.kind, s.actorId, s.idempotencyKey]),
+    ).toEqual([
+      ['thumbs_up', 'github:7', 'github:reaction:1:finding-1'],
+      ['thumbs_down', 'github:9', 'github:reaction:2:finding-1'],
+    ]);
+    expect(mapCommentReactions(404, reactions, index)).toEqual([]);
+  });
+
+  it('rejects malformed reaction listings', () => {
+    expect(() => mapCommentReactions(101, { items: [] }, index)).toThrow('reactions');
+    expect(() => mapCommentReactions(101, [{ id: 1, content: '+1', user: human }], index)).toThrow(
+      'reaction_created_at',
+    );
+    expect(() => mapCommentReactions(0, [], index)).toThrow('comment_id');
+  });
+});
+
+describe('applied suggestion detection', () => {
+  const body = 'Use a constant.\n\n```suggestion\nconst limit = MAX;\nreturn limit;\n```\n';
+  const observation = {
+    commentId: 102,
+    commentBody: body,
+    startLine: 2,
+    original: 'return 10;',
+    fileAtCommit: 'function f() {\nconst limit = MAX;\nreturn limit;\n}\n',
+    commit: {
+      sha: 'a'.repeat(40),
+      authorId: 7,
+      authorIsBot: false,
+      committedAt: '2026-11-03T12:05:00Z',
+    },
+  };
+
+  it('extracts exactly one suggestion block', () => {
+    expect(extractSuggestion(body)).toBe('const limit = MAX;\nreturn limit;');
+    expect(extractSuggestion('no suggestion')).toBeUndefined();
+    expect(extractSuggestion(`${body}\n${body}`)).toBeUndefined();
+  });
+
+  it('emits suggestion_applied when the commit makes the range equal the suggestion', () => {
+    expect(mapAppliedSuggestion(observation, index)).toEqual([
+      {
+        ...f2,
+        kind: 'suggestion_applied',
+        source: 'github_suggestion',
+        actorType: 'user',
+        actorId: 'github:7',
+        occurredAt: '2026-11-03T12:05:00Z',
+        idempotencyKey: `github:suggestion:102:${'a'.repeat(40)}`,
+      },
+    ]);
+  });
+
+  it('emits nothing when the range differs, the author is a bot or the comment is not ours', () => {
+    expect(mapAppliedSuggestion({ ...observation, startLine: 1 }, index)).toEqual([]);
+    expect(
+      mapAppliedSuggestion(
+        { ...observation, fileAtCommit: 'function f() {\nconst limit = MAX;\n' },
+        index,
+      ),
+    ).toEqual([]);
+    expect(
+      mapAppliedSuggestion(
+        { ...observation, commit: { ...observation.commit, authorIsBot: true } },
+        index,
+      ),
+    ).toEqual([]);
+    expect(mapAppliedSuggestion({ ...observation, commentId: 404 }, index)).toEqual([]);
+    expect(
+      mapAppliedSuggestion(
+        { ...observation, original: 'const limit = MAX;\nreturn limit;' },
+        index,
+      ),
+    ).toEqual([]);
+  });
+
+  it('rejects malformed observations', () => {
+    expect(() =>
+      mapAppliedSuggestion(
+        { ...observation, commit: { ...observation.commit, sha: 'HEAD' } },
+        index,
+      ),
+    ).toThrow('commit_sha');
+    expect(() => mapAppliedSuggestion({ ...observation, startLine: 0 }, index)).toThrow(
+      'start_line',
+    );
+  });
+});
