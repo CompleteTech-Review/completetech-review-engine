@@ -426,13 +426,16 @@ FROM CURRENT` must explicitly restore the original setting.
 
 ## Owned local verification
 
-`pnpm --filter @ctr/db verify:owned` runs the same database gate as the CI database job
+`pnpm --filter @ctr/db verify:owned` runs the database verification phases from the CI database job
 against a private PostgreSQL cluster that the command creates and disposes. It never accepts
 a caller `DATABASE_URL`, and it removes inherited `PG*` settings. It needs PostgreSQL 16
 server binaries with `btree_gist` (set `CTR_TEST_PG_BINDIR` when `pg_config` is not on
 `PATH`), `setpriv` from util-linux, and Linux `/proc`.
 
+Build the database package dependencies first, as CI does. Rebuild them after changing their source.
+
 ```bash
+pnpm --filter @ctr/db^... -r build
 pnpm --filter @ctr/db verify:owned [--temp-root <abs dir>] [--archive-dir <abs dir>] [--keep-runs <n>] \
   [--phase-timeout-minutes <1-240>]
 ```
@@ -475,7 +478,7 @@ bytes, free inodes, and whether the mount enforces a user quota (`usrquota`, `gr
 `prjquota` in `/proc/self/mountinfo`). Node cannot read the quota itself, so an enforced
 quota is reported as `enforced-not-measured`; free space is not proof of quota headroom. It
 refuses to start with less than 512 MiB or 10,000 inodes free (`filesystem-space-insufficient`,
-`filesystem-inodes-insufficient`). A phase whose output reports `EDQUOT`/`Disk quota
+`filesystem-inodes-insufficient`). Startup and verification phases report storage failures using fixed categories. Output reporting `EDQUOT`/`Disk quota
 exceeded` fails as `user-quota-exhausted`; `ENOSPC`/`No space left on device` fails as
 `filesystem-space-exhausted`.
 
@@ -494,10 +497,13 @@ repository root, which is ignored by git). Each run writes a private `run-*` dir
 `capacity.json`, `owned.json` (owned directory and process IDs), one `.json` result and one
 `.log` per phase, and `result.json`. No cluster data is archived. Logs are redacted line by
 line (generated passwords, the connection URL, any `postgres://` URL, and values of inherited
-variables whose names look like secrets and whose values are at least 8 characters), stripped
+variables whose names look like secrets and whose values are at least 8 characters, including
+each line of a multiline value), stripped
 of control characters, and bounded to the first 16 KiB and the last 48 KiB of each phase's
 output. A single line longer than 16 KiB is replaced by `[overlong line dropped]` rather than
 cut, so no fragment of a credential that spans the cut is retained. Retention policy: the launcher keeps
-the newest `--keep-runs` runs (default 10) and deletes older `run-*` directories that carry
-its marker file; it never touches other entries in the archive directory. Put the archive on
+the newest `--keep-runs` finalized runs (default 10) and deletes older runs with a
+finalization marker written after `result.json`. Interrupted and legacy runs without this
+marker are kept for manual review. Remove those archives only after confirming that their
+owner has stopped. Put the archive on
 a persistent filesystem rather than tmpfs when the evidence must survive a reboot.

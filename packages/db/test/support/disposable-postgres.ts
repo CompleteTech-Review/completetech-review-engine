@@ -413,6 +413,7 @@ export async function startDisposablePostgres(
             );
     // These references remain live after rejection: timeout is not exit evidence.
     throw Object.assign(error, {
+      ...(startup?.kind === 'error' && startup.storage ? { storage: startup.storage } : {}),
       cleanup: {
         failures,
         lifecycleErrors: lifecycle.errors,

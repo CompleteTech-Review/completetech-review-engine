@@ -4,7 +4,11 @@ import { mkdtemp, mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
-import { safeSend } from './disposable-postgres-diagnostics.mjs';
+import {
+  classifyStorageFailure,
+  safeSend,
+  storageDiagnosis,
+} from './disposable-postgres-diagnostics.mjs';
 import { createWatchdogLifecycle } from './fixture-watchdog-lifecycle.mjs';
 
 process.stderr.on('error', (error) => {
@@ -43,10 +47,16 @@ const check = () => {
 // Only this execFile child is cancellable; its callback proves completion.
 const execute = (file, args, options = {}) =>
   new Promise((resolve, reject) => {
-    const child = execFile(file, args, options, (error, stdout) => {
+    const child = execFile(file, args, options, (error, stdout, stderr) => {
       lifecycle.setOperation(undefined);
-      if (error) reject(error);
-      else resolve(stdout);
+      if (error) {
+        // initdb reports filesystem write failures in stderr and typically exits with code 1.
+        reject(
+          Object.assign(error, {
+            storage: storageDiagnosis(error) ?? classifyStorageFailure(stderr),
+          }),
+        );
+      } else resolve(stdout);
     });
     lifecycle.setOperation(child);
   });
@@ -80,7 +90,7 @@ try {
       '--encoding=UTF8',
       '--locale=C',
     ],
-    { timeout: 30000 },
+    { timeout: 30000, env: { ...process.env, LC_ALL: 'C' } },
   );
   check();
   await unlink(passwordFile);
@@ -146,8 +156,9 @@ try {
       '-c TimeZone=UTC -c DateStyle=ISO,MDY -c IntervalStyle=postgres -c extra_float_digits=1 -c bytea_output=hex',
     serverPid: server.pid,
   });
-} catch {
-  safeSend(process, { type: 'error' });
+} catch (error) {
+  const storage = storageDiagnosis(error);
+  safeSend(process, { type: 'error', ...(storage ? { storage } : {}) });
   process.exitCode = 1;
   stop();
 } finally {

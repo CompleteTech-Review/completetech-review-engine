@@ -13,6 +13,7 @@ import {
   fixedError,
   safeSend,
   startupDiagnostics,
+  storageDiagnosis,
   watchdogMessage,
 } from './disposable-postgres-diagnostics.mjs';
 
@@ -147,7 +148,12 @@ try {
       const parsed = watchdogMessage(message, diagnostics);
       if (parsed.kind === 'telemetry') return;
       if (parsed.kind === 'startup') resolve(parsed);
-      else reject(new Error('disposable PostgreSQL watchdog startup failed'));
+      else
+        reject(
+          Object.assign(new Error('disposable PostgreSQL watchdog startup failed'), {
+            storage: parsed.storage,
+          }),
+        );
     });
     watchdog.once('error', reject);
     watchdog.once('exit', () => reject(new Error('disposable PostgreSQL watchdog startup failed')));
@@ -184,6 +190,7 @@ try {
       break;
     } catch (error) {
       diagnostics.readiness(error);
+      if (storageDiagnosis(error)) throw error;
       check();
       await new Promise((resolve) => setTimeout(resolve, 50));
       check();
@@ -212,9 +219,11 @@ try {
   });
   diagnostics.phase('complete');
 } catch (error) {
+  const storage = storageDiagnosis(error);
   safeSend(process, {
     type: 'error',
     error: fixedError(error),
+    ...(storage ? { storage } : {}),
     diagnostics: diagnostics.snapshot(),
   });
   process.exitCode = 1;

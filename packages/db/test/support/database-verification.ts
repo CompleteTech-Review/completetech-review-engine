@@ -13,6 +13,11 @@ import {
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import {
+  classifyStorageFailure,
+  storageDiagnosis,
+  type StorageFailure,
+} from './disposable-postgres-diagnostics.mjs';
 import { startDisposablePostgres } from './disposable-postgres.js';
 
 /** Bytes of redacted output retained per phase: the first HEAD_BYTES and the last TAIL_BYTES. */
@@ -22,7 +27,7 @@ const LINE_BYTES = 4_096;
 const MIN_FREE_BYTES = 512 * 1024 * 1024;
 const MIN_FREE_INODES = 10_000;
 const DEFAULT_KEEP_RUNS = 10;
-const RUN_MARKER = '.ctr-db-verification-run';
+const FINALIZED_MARKER = '.ctr-db-verification-finalized';
 /** PostgreSQL's sun_path buffer is 108 bytes; keep a margin below it. */
 export const SOCKET_PATH_LIMIT = 100;
 /**
@@ -133,13 +138,10 @@ export function redactLine(line: string, secrets: readonly string[]): string {
     : clean;
 }
 
-export type StorageFailure = 'user-quota-exhausted' | 'filesystem-space-exhausted';
-
-export function storageFailure(text: string): StorageFailure | undefined {
-  if (/EDQUOT|disk quota exceeded/i.test(text)) return 'user-quota-exhausted';
-  if (/ENOSPC|no space left on device/i.test(text)) return 'filesystem-space-exhausted';
-  return undefined;
-}
+export {
+  classifyStorageFailure as storageFailure,
+  type StorageFailure,
+} from './disposable-postgres-diagnostics.mjs';
 
 /** An unterminated line longer than this is dropped whole: redaction needs the complete line. */
 export const PARTIAL_LINE_BYTES = LINE_BYTES * 4;
@@ -153,6 +155,10 @@ const STORAGE_SEVERITY: Record<StorageFailure, number> = {
   'user-quota-exhausted': 2,
 };
 
+function lineStream() {
+  return { decoder: new StringDecoder('utf8'), partial: '', discarding: false, scan: '' };
+}
+
 /**
  * Bounded, line-redacted log. Secrets are removed from each complete line before
  * anything is retained, so truncation can never keep a partial credential. A line
@@ -160,11 +166,7 @@ const STORAGE_SEVERITY: Record<StorageFailure, number> = {
  * the most specific failure seen on any line.
  */
 export class BoundedLog {
-  private readonly decoder = new StringDecoder('utf8');
-  private partial = '';
-  /** True while the rest of an overlong line is being discarded. */
-  private discarding = false;
-  private scan = '';
+  private readonly streams = { stdout: lineStream(), stderr: lineStream() };
   private head: string[] = [];
   private headBytes = 0;
   private tail: string[] = [];
@@ -173,37 +175,38 @@ export class BoundedLog {
   totalBytes = 0;
   storage: StorageFailure | undefined;
   constructor(private readonly secrets: readonly string[]) {}
-  write(chunk: Buffer): void {
+  write(chunk: Buffer, source: 'stdout' | 'stderr' = 'stdout'): void {
     this.totalBytes += chunk.length;
-    this.consume(this.decoder.write(chunk));
+    const stream = this.streams[source];
+    this.consume(stream, stream.decoder.write(chunk));
   }
-  private consume(decoded: string): void {
+  private consume(stream: ReturnType<typeof lineStream>, decoded: string): void {
     let text = decoded;
-    if (this.discarding) {
+    if (stream.discarding) {
       const end = text.indexOf('\n');
-      this.noteStorage(this.scan + (end === -1 ? text : text.slice(0, end)));
+      this.noteStorage(stream.scan + (end === -1 ? text : text.slice(0, end)));
       if (end === -1) {
-        this.scan = (this.scan + text).slice(-STORAGE_SCAN_CHARS);
+        stream.scan = (stream.scan + text).slice(-STORAGE_SCAN_CHARS);
         return;
       }
-      this.discarding = false;
-      this.scan = '';
+      stream.discarding = false;
+      stream.scan = '';
       text = text.slice(end + 1);
     }
-    const lines = (this.partial + text).split('\n');
-    this.partial = lines.pop() ?? '';
+    const lines = (stream.partial + text).split('\n');
+    stream.partial = lines.pop() ?? '';
     for (const line of lines) this.add(line);
-    if (Buffer.byteLength(this.partial) > PARTIAL_LINE_BYTES) {
+    if (Buffer.byteLength(stream.partial) > PARTIAL_LINE_BYTES) {
       // Any prefix could end inside a credential, so none of this line is retained.
-      this.noteStorage(this.partial);
+      this.noteStorage(stream.partial);
       this.retain('[overlong line dropped]\n');
-      this.scan = this.partial.slice(-STORAGE_SCAN_CHARS);
-      this.partial = '';
-      this.discarding = true;
+      stream.scan = stream.partial.slice(-STORAGE_SCAN_CHARS);
+      stream.partial = '';
+      stream.discarding = true;
     }
   }
   private noteStorage(text: string): void {
-    const found = storageFailure(text);
+    const found = classifyStorageFailure(text);
     if (found && (!this.storage || STORAGE_SEVERITY[found] > STORAGE_SEVERITY[this.storage]))
       this.storage = found;
   }
@@ -226,10 +229,12 @@ export class BoundedLog {
     }
   }
   text(): string {
-    const rest = this.decoder.end();
-    if (rest) this.consume(rest);
-    if (this.partial && !this.discarding) this.add(this.partial);
-    this.partial = '';
+    for (const stream of Object.values(this.streams)) {
+      const rest = stream.decoder.end();
+      if (rest) this.consume(stream, rest);
+      if (stream.partial && !stream.discarding) this.add(stream.partial);
+      stream.partial = '';
+    }
     const gap = this.omitted ? [`[${this.omitted} line(s) omitted]\n`] : [];
     return [...this.head, ...gap, ...this.tail].join('');
   }
@@ -240,7 +245,8 @@ export function inheritedSecrets(env: NodeJS.ProcessEnv): string[] {
   return Object.entries(env)
     .filter(([key]) => /SECRET|TOKEN|PASSWORD|CREDENTIAL|(?:^|_)KEY(?:_|$)|DATABASE_URL/i.test(key))
     .map(([, value]) => value ?? '')
-    .filter((value) => value.length >= MIN_SECRET_LENGTH);
+    .filter((value) => value.length >= MIN_SECRET_LENGTH)
+    .flatMap((value) => value.split(/\r\n|[\r\n]/).filter(Boolean));
 }
 
 export interface TemporaryCapacity {
@@ -357,7 +363,7 @@ async function runPhase(
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout.on('data', (chunk: Buffer) => log.write(chunk));
-  child.stderr.on('data', (chunk: Buffer) => log.write(chunk));
+  child.stderr.on('data', (chunk: Buffer) => log.write(chunk, 'stderr'));
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((done) => {
     child.once('exit', (code, signal) => done({ code, signal }));
     child.once('error', () => {
@@ -424,15 +430,15 @@ function writeJson(path: string, value: unknown): Promise<void> {
   return writeFile(path, JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
 }
 
-/** Remove only marked run directories this launcher created, oldest first. */
+/** Remove only finalized run directories, oldest first. Incomplete runs require manual review. */
 export async function pruneArchive(parent: string, keep: number): Promise<string[]> {
   const runs: string[] = [];
   for (const entry of await readdir(parent, { withFileTypes: true })) {
     if (!entry.isDirectory() || !/^run-[0-9TZ-]+-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
     try {
-      if ((await lstat(join(parent, entry.name, RUN_MARKER))).isFile()) runs.push(entry.name);
+      if ((await lstat(join(parent, entry.name, FINALIZED_MARKER))).isFile()) runs.push(entry.name);
     } catch {
-      // Unmarked directories are not owned by this launcher.
+      // Missing marker means the archive is not eligible for automatic pruning.
     }
   }
   const removed = runs.sort().slice(0, Math.max(0, runs.length - keep));
@@ -493,15 +499,13 @@ export async function runDatabaseVerification(
   const archiveParent = await realpath(options.archiveParent);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const archive = await mkdtemp(join(archiveParent, `run-${stamp}-`));
-  await writeFile(join(archive, RUN_MARKER), '', { mode: 0o600 });
-  const capacity = await (ports.capacity ?? temporaryCapacity)(parent);
   const phaseResults: PhaseResult[] = [];
   let failure: VerificationFailure | undefined;
   let temporary: string | undefined;
   let remaining: string[] = [];
   let cluster: OwnedCluster | undefined;
-  let failureDetail: string | undefined;
   try {
+    const capacity = await (ports.capacity ?? temporaryCapacity)(parent);
     await writeJson(join(archive, 'capacity.json'), { parent, ...capacity });
     if (capacity.filesystemAvailableBytes < MIN_FREE_BYTES)
       throw new VerificationFailure('filesystem-space-insufficient');
@@ -533,15 +537,11 @@ export async function runDatabaseVerification(
       if (!result.passed) throw new VerificationFailure(result.failureCategory ?? 'phase-failed');
     }
   } catch (error) {
-    // Fixture startup errors carry fixed labels; still redact and bound them.
-    if (!(error instanceof VerificationFailure) && error instanceof Error)
-      failureDetail = redactLine(error.message, []);
+    const storage = storageDiagnosis(error);
     failure =
       error instanceof VerificationFailure
         ? error
-        : new VerificationFailure(
-            storageFailure(error instanceof Error ? error.message : '') ?? 'startup-failed',
-          );
+        : new VerificationFailure(storage ?? 'startup-failed');
   } finally {
     if (cluster) {
       try {
@@ -565,13 +565,13 @@ export async function runDatabaseVerification(
     await writeJson(join(archive, 'result.json'), {
       passed: failure === undefined,
       failureCategory: failure?.category,
-      ...(failureDetail ? { failureDetail } : {}),
       phases: phaseResults.map(({ name, passed }) => ({ name, passed })),
       dataRetention:
         remaining.length === 0 ? 'owned data removed' : 'cluster disposal not confirmed',
       ...(remaining.length ? { retainedTemporary: temporary } : {}),
       completed: new Date().toISOString(),
     });
+    await writeFile(join(archive, FINALIZED_MARKER), '', { mode: 0o600, flag: 'wx' });
     await pruneArchive(archiveParent, keepRuns);
   }
   if (failure)

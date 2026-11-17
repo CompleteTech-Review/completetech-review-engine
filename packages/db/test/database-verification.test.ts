@@ -12,8 +12,8 @@ import {
 } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { basename, join, relative } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   assertTemporarySocketRoot,
   BoundedLog,
@@ -278,6 +278,80 @@ describe('owned database verification launcher', () => {
     expect(await pruneArchive(archive, 1)).toHaveLength(1);
   });
 
+  it('preserves an active archive when another run finalizes and prunes', async () => {
+    const abandoned = join(archive, 'run-2000-01-01T00-00-00-000Z-AAAAAA');
+    mkdirSync(abandoned, { recursive: true });
+    writeFileSync(join(abandoned, '.ctr-db-verification-run'), '');
+    let markEntered!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      markEntered = resolve;
+    });
+    let resume!: () => void;
+    const paused = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const first = runDatabaseVerification(
+      { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive, keepRuns: 1 },
+      {
+        phases: [{ name: 'probe', args: node('console.log("first finished")') }],
+        capacity: ample,
+        start: async (temporary) => {
+          markEntered();
+          await paused;
+          return fakeStart()(temporary);
+        },
+      },
+    );
+    try {
+      await entered;
+      const active = readdirSync(archive).find((name) => name !== basename(abandoned)) ?? '';
+      expect(active).toMatch(/^run-/);
+      const other = await run([], { keepRuns: 1 });
+      expect(result(other).passed).toBe(true);
+      expect(existsSync(join(archive, active, 'capacity.json'))).toBe(true);
+      expect(existsSync(join(archive, active, 'result.json'))).toBe(false);
+    } finally {
+      resume();
+      await first;
+    }
+    expect(readdirSync(archive)).toHaveLength(2);
+    expect(existsSync(abandoned)).toBe(true);
+  });
+
+  it.each([
+    ['No space left on device', 'filesystem-space-exhausted'],
+    ['Disk quota exceeded', 'user-quota-exhausted'],
+  ])('reports startup storage failure from initdb output: %s', async (message, category) => {
+    const bin = join(parent, 'fake-bin');
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, 'initdb'),
+      `#!/bin/sh\nprintf '%s\\n' 'synthetic-private-path: ${message}' >&2\nexit 1\n`,
+      { mode: 0o700 },
+    );
+    vi.stubEnv('CTR_TEST_PG_BINDIR', bin);
+    try {
+      await expect(
+        runDatabaseVerification(
+          { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive },
+          { phases: [], capacity: ample },
+        ),
+      ).rejects.toMatchObject({ category });
+      const finalized = onlyRun();
+      expect(result(finalized)).toMatchObject({
+        passed: false,
+        failureCategory: category,
+        dataRetention: 'owned data removed',
+      });
+      expect(readFileSync(join(finalized, 'result.json'), 'utf8')).not.toContain(
+        'synthetic-private-path',
+      );
+      expect(readdirSync(parent).filter((name) => name.startsWith('ctrverify-'))).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   // Fake mode proves only that the phase dies with the launcher and that the launcher's
   // survivors never delete the owned root. Watchdog disposal of real cluster data is proved
   // by the real-PostgreSQL variant below, which runs in the CI database job.
@@ -379,6 +453,15 @@ describe('verification diagnostics', () => {
     log.write(bytes.subarray(4, 7));
     log.write(bytes.subarray(7));
     expect(log.text()).toBe('caf\u00e9 \u2713 done\n');
+  });
+
+  it('decodes stdout and stderr independently while sharing the retained log', () => {
+    const log = new BoundedLog(inheritedSecrets({ API_SECRET: 'first line\r\nsecond line' }));
+    const stdout = Buffer.from('café first line\nstdout end');
+    log.write(stdout.subarray(0, 4));
+    log.write(Buffer.from('stderr second line\n'), 'stderr');
+    log.write(stdout.subarray(4));
+    expect(log.text()).toBe('stderr [redacted]\ncafé [redacted]\nstdout end\n');
   });
 
   it('ignores short values of credential-named variables', () => {
