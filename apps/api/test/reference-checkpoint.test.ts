@@ -137,8 +137,9 @@ describe('sanitized checkpoint schema', () => {
       receiptProbe: 'unavailable',
       probeTermination: 'unavailable',
     };
-    const { readValidatedCheckpoint } = (await import(url.href)) as {
+    const { readValidatedCheckpoint, stageValidatedCheckpoint } = (await import(url.href)) as {
       readValidatedCheckpoint(path: string): unknown;
+      stageValidatedCheckpoint(source: string, destination: string): void;
     };
     const dir = mkdtempSync(join(tmpdir(), 'ctr-validator-'));
     const path = join(dir, 'checkpoint.json');
@@ -148,6 +149,11 @@ describe('sanitized checkpoint schema', () => {
     try {
       writeFileSync(path, JSON.stringify(initial), { mode: 0o600 });
       expect(readValidatedCheckpoint(path)).toEqual(initial);
+      const staged = join(dir, 'staged.json');
+      stageValidatedCheckpoint(path, staged);
+      expect(readFileSync(staged, 'utf8')).toBe(JSON.stringify(initial) + '\n');
+      expect(readValidatedCheckpoint(staged)).toEqual(initial);
+      expect(() => stageValidatedCheckpoint(path, staged)).toThrow();
       symlinkSync(path, link);
       expect(() => readValidatedCheckpoint(link)).toThrow();
       expect(() => readValidatedCheckpoint(dir)).toThrow();
@@ -187,6 +193,7 @@ describe('sanitized checkpoint schema', () => {
       {
         ...after,
         probeTermination: 'unreported',
+        truncated: null,
         offers: [
           { ...observedRows[0], receiptObserved: false },
           { ...observedRows[1], status: 503, state: 'pending', receiptObserved: false },
@@ -212,6 +219,7 @@ describe('sanitized checkpoint schema', () => {
       { ...after, probeTermination: 'batch_bound', truncated: false },
       { ...after, probeTermination: 'three_empty', truncated: true },
       { ...after, probeTermination: 'unreported', truncated: true },
+      { ...after, probeTermination: 'unreported', truncated: false },
       { ...unavailable, probeTermination: null },
       {
         ...after,

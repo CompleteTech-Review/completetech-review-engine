@@ -752,7 +752,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
         variant,
         phase,
         incomplete: true,
-        truncated: probeTermination === 'batch_bound',
+        truncated: probeTermination === 'unreported' ? null : probeTermination === 'batch_bound',
         probeTermination,
         completedCount: completed.length,
         unknownOfferCount: 1000 - completed.length,

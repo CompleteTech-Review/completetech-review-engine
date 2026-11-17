@@ -108,12 +108,14 @@ jobs:
         id: validate-ingress-failure
         if: ${{ failure() && steps.joined-ingress.outcome == 'failure' }}
         run: |
+          staging_dir="$(mktemp -d "$RUNNER_TEMP/ingress-validated.XXXXXXXX")"
           for variant in direct finite-send-latency; do
             checkpoint="${CTR_REFERENCE_FAILURE_FILE}.${variant}.json"
             if [ -e "$checkpoint" ] || [ -L "$checkpoint" ]; then
-              node apps/api/test/support/validate-reference-checkpoint.mjs "$checkpoint"
+              node apps/api/test/support/validate-reference-checkpoint.mjs "$checkpoint" "$staging_dir/$variant.json"
             fi
           done
+          printf 'staging-dir=%s\n' "$staging_dir" >> "$GITHUB_OUTPUT"
 
       - name: Retain sanitized ingress failure checkpoints
         if: ${{ failure() && steps.validate-ingress-failure.outcome == 'success' }}
@@ -121,8 +123,8 @@ jobs:
         with:
           name: ingress-gating-failure-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ env.CTR_REFERENCE_FAILURE_FILE }}.direct.json
-            ${{ env.CTR_REFERENCE_FAILURE_FILE }}.finite-send-latency.json
+            ${{ steps.validate-ingress-failure.outputs.staging-dir }}/direct.json
+            ${{ steps.validate-ingress-failure.outputs.staging-dir }}/finite-send-latency.json
           if-no-files-found: ignore
           retention-days: 3
 
