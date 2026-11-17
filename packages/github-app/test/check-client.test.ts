@@ -86,6 +86,8 @@ async function loopback(override?: Handler) {
     } else if (seen.method === 'PATCH' && seen.path === '/repos/owner/repo/check-runs/5001') {
       Object.assign(state, body);
       response.writeHead(200);
+    } else if (seen.method === 'GET' && seen.path === '/repos/owner/repo/check-runs/5001') {
+      response.writeHead(200);
     } else {
       response.writeHead(404).end('{}');
       return;
@@ -131,10 +133,12 @@ describe('check-run client over loopback HTTP', () => {
       id: 5001,
       name: 'CompleteTech Review',
       headSha: head,
+      externalId: create.external_id,
       status: 'queued',
       conclusion: null,
       detailsUrl,
     });
+    expect(await client.get(5001)).toMatchObject({ id: 5001, externalId: create.external_id });
     expect((await client.update(5001, inProgress)).status).toBe('in_progress');
     expect(await client.update(5001, completed)).toMatchObject({
       status: 'completed',
@@ -145,6 +149,7 @@ describe('check-run client over loopback HTTP', () => {
     expect(requests.map((r) => `${r.method} ${r.path}`)).toEqual([
       'POST /app/installations/42/access_tokens',
       'POST /repos/owner/repo/check-runs',
+      'GET /repos/owner/repo/check-runs/5001',
       'PATCH /repos/owner/repo/check-runs/5001',
       'PATCH /repos/owner/repo/check-runs/5001',
     ]);
@@ -157,8 +162,9 @@ describe('check-run client over loopback HTTP', () => {
       requests.slice(1).every((r) => r.authorization === 'Bearer synthetic-installation-token'),
     ).toBe(true);
     expect(requests[1]!.body).toEqual(create);
-    expect(requests[2]!.body).toEqual(inProgress);
-    expect(requests[3]!.body).toEqual(completed);
+    expect(requests[2]!.body).toBeUndefined();
+    expect(requests[3]!.body).toEqual(inProgress);
+    expect(requests[4]!.body).toEqual(completed);
   });
 
   it.each([
@@ -194,6 +200,7 @@ describe('check-run client over loopback HTTP', () => {
     ['an unknown status', { status: 'waiting' }],
     ['a non-https details URL', { details_url: 'http://app.example.test/' }],
     ['another name', { name: 'Other' }],
+    ['another run marker', { external_id: 'run:other' }],
     ['another status', { status: 'in_progress' }],
     ['another details URL', { details_url: 'https://elsewhere.example.test/dashboard/runs/x' }],
   ])('rejects a create response from %s', async (_label, patch) => {
@@ -204,6 +211,7 @@ describe('check-run client over loopback HTTP', () => {
             id: 5001,
             app: { id: 900 },
             name: create.name,
+            external_id: create.external_id,
             head_sha: head,
             status: 'queued',
             conclusion: null,
@@ -217,6 +225,22 @@ describe('check-run client over loopback HTTP', () => {
     await expect(client.create(create)).rejects.toMatchObject({ reason: 'response' });
   });
 
+  it.each([
+    ['another App', { app: { id: 1 } }],
+    ['another ID', { id: 5002 }],
+    ['a missing run marker', { external_id: null }],
+  ])('rejects a read response with %s', async (_label, patch) => {
+    const { client, requests } = await loopback((seen, response, state) => {
+      if (seen.method === 'GET') {
+        response.writeHead(200).end(JSON.stringify({ ...state, app: { id: 900 }, ...patch }));
+        return true;
+      }
+    });
+    await client.create(create);
+    await expect(client.get(5001)).rejects.toMatchObject({ reason: 'response' });
+    expect(requests.at(-1)?.method).toBe('GET');
+  });
+
   it('rejects an update response for another check id', async () => {
     const { client } = await loopback((seen, response) => {
       if (seen.method === 'PATCH') {
@@ -225,6 +249,7 @@ describe('check-run client over loopback HTTP', () => {
             id: 5002,
             app: { id: 900 },
             name: create.name,
+            external_id: create.external_id,
             head_sha: head,
             status: 'in_progress',
             conclusion: null,
@@ -252,6 +277,7 @@ describe('check-run client over loopback HTTP', () => {
             id: 5001,
             app: { id: 900 },
             name: create.name,
+            external_id: create.external_id,
             head_sha: head,
             conclusion: null,
             ...state,

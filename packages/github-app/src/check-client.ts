@@ -24,12 +24,14 @@ export type CheckRunMetadata = Readonly<{
   id: number;
   name: string;
   headSha: string;
+  externalId: string;
   status: CheckRunStatus;
   conclusion: string | null;
   detailsUrl: string;
 }>;
 export type CheckRunClient = Readonly<{
   create(request: CheckRunCreate, signal?: AbortSignal): Promise<CheckRunMetadata>;
+  get(id: number, signal?: AbortSignal): Promise<CheckRunMetadata>;
   update(id: number, request: CheckRunUpdate, signal?: AbortSignal): Promise<CheckRunMetadata>;
   close(): void;
 }>;
@@ -216,10 +218,10 @@ export function createCheckRunClientInternal(
   const lifetime = new AbortController();
 
   async function exchange(
-    method: 'POST' | 'PATCH',
+    method: 'GET' | 'POST' | 'PATCH',
     path: string,
     credential: string,
-    body: object,
+    body: object | undefined,
     expected: number,
     signal: AbortSignal | undefined,
   ): Promise<unknown> {
@@ -246,7 +248,7 @@ export function createCheckRunClientInternal(
           'User-Agent': 'ctr-check-publisher',
           'X-GitHub-Api-Version': '2026-03-10',
         },
-        body: JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       if (response.status !== expected) {
         await response.body?.cancel().catch(() => {});
@@ -305,6 +307,7 @@ export function createCheckRunClientInternal(
       !SHA.test(v.head_sha) ||
       (headSha !== undefined && v.head_sha !== headSha) ||
       typeof v.name !== 'string' ||
+      !text(v.external_id, 1, 255) ||
       (status !== 'queued' && status !== 'in_progress' && status !== 'completed') ||
       !(v.conclusion === null || (typeof v.conclusion === 'string' && v.conclusion.length < 64)) ||
       (status === 'completed') !== (v.conclusion !== null) ||
@@ -315,6 +318,7 @@ export function createCheckRunClientInternal(
       id: v.id,
       name: v.name,
       headSha: v.head_sha,
+      externalId: v.external_id,
       status,
       conclusion: v.conclusion as string | null,
       detailsUrl: v.details_url,
@@ -338,11 +342,21 @@ export function createCheckRunClientInternal(
       );
       if (
         record.name !== request.name ||
+        record.externalId !== request.external_id ||
         record.status !== request.status ||
         record.detailsUrl !== request.details_url
       )
         return fail('response');
       return record;
+    },
+    async get(id: number, signal?: AbortSignal): Promise<CheckRunMetadata> {
+      if (closed) return fail('closed');
+      if (!positive(id)) return fail('request');
+      return metadata(
+        await exchange('GET', `${base}/${id}`, await credential(signal), undefined, 200, signal),
+        undefined,
+        id,
+      );
     },
     async update(
       id: number,
@@ -369,8 +383,7 @@ export function createCheckRunClientInternal(
                 text: request.output.text,
               },
             };
-      // A PATCH carries neither the name nor the head, so the caller (the aggregate
-      // lifecycle) must check the echoed name and head against its run.
+      // The lifecycle checks the identity against its run before and after PATCH.
       const record = metadata(
         await exchange('PATCH', `${base}/${id}`, await credential(signal), body, 200, signal),
         undefined,

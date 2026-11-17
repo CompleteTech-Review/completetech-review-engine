@@ -23,38 +23,55 @@ type Call =
   | { kind: 'create'; request: CheckRunCreateRequest }
   | { kind: 'update'; id: number; request: CheckRunUpdateRequest };
 
-function fakeWriter(tamper?: (record: CheckRunRecord) => CheckRunRecord) {
+function fakeWriter(tamper?: (record: CheckRunRecord) => CheckRunRecord, persistedRunId = runId) {
+  const externalId = `run:${persistedRunId}`;
+  const reads: number[] = [];
+  let current: CheckRunRecord | undefined;
   const calls: Call[] = [];
   const echo = (record: CheckRunRecord) => (tamper ? tamper(record) : record);
   const writer: CheckRunWriter = {
     create(request) {
       calls.push({ kind: 'create', request });
+      current = {
+        id: 77,
+        name: request.name,
+        headSha: request.head_sha,
+        externalId: request.external_id,
+        status: 'queued',
+        conclusion: null,
+        detailsUrl: request.details_url,
+      };
+      return Promise.resolve(echo(current));
+    },
+    get(id) {
+      reads.push(id);
       return Promise.resolve(
-        echo({
-          id: 77,
-          name: request.name,
-          headSha: request.head_sha,
-          status: 'queued',
+        current ?? {
+          id,
+          name: AGGREGATE_CHECK_NAME,
+          headSha,
+          externalId,
+          status: 'in_progress',
           conclusion: null,
-          detailsUrl: request.details_url,
-        }),
+          detailsUrl: `${origin}/dashboard/runs/${persistedRunId}`,
+        },
       );
     },
     update(id, request) {
       calls.push({ kind: 'update', id, request });
-      return Promise.resolve(
-        echo({
-          id,
-          name: AGGREGATE_CHECK_NAME,
-          headSha,
-          status: request.status,
-          conclusion: request.status === 'completed' ? request.conclusion : null,
-          detailsUrl: request.details_url,
-        }),
-      );
+      current = {
+        id,
+        name: AGGREGATE_CHECK_NAME,
+        headSha,
+        externalId,
+        status: request.status,
+        conclusion: request.status === 'completed' ? request.conclusion : null,
+        detailsUrl: request.details_url,
+      };
+      return Promise.resolve(echo(current));
     },
   };
-  return { writer, calls };
+  return { writer, calls, reads };
 }
 
 const composed: ComposedCheck = {
@@ -138,7 +155,7 @@ describe('aggregate check-run lifecycle', () => {
   });
 
   it('resumes an existing check from its persisted status', async () => {
-    const { writer, calls } = fakeWriter();
+    const { writer, calls, reads } = fakeWriter();
     const lifecycle = createAggregateCheckLifecycle(writer, {
       runId,
       headSha,
@@ -146,27 +163,52 @@ describe('aggregate check-run lifecycle', () => {
       existing: { id: 9, status: 'in_progress' },
     });
     await lifecycle.complete(composed);
+    expect(reads).toEqual([9]);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ kind: 'update', id: 9 });
   });
 
-  it('keeps the previous state when the writer fails, so the step can be retried', async () => {
-    const { writer } = fakeWriter();
-    let failures = 1;
-    const flaky: CheckRunWriter = {
-      create: (request, signal) =>
-        failures-- > 0 ? Promise.reject(new Error('network')) : writer.create(request, signal),
-      update: writer.update,
+  it('requires reconciliation when GitHub may have accepted create before a transport error', async () => {
+    const { writer, calls } = fakeWriter();
+    const acceptThenFail: CheckRunWriter = {
+      ...writer,
+      async create(request, signal) {
+        await writer.create(request, signal);
+        throw new Error('network');
+      },
     };
-    const lifecycle = createAggregateCheckLifecycle(flaky, {
+    const lifecycle = createAggregateCheckLifecycle(acceptThenFail, {
       runId,
       headSha,
       dashboardOrigin: origin,
     });
     await expect(lifecycle.queue()).rejects.toThrow('network');
-    expect(lifecycle.status).toBe('unstarted');
-    await lifecycle.queue();
-    expect(lifecycle.status).toBe('queued');
+    expect(lifecycle.status).toBe('create_uncertain');
+    expect(lifecycle.checkRunId).toBeUndefined();
+    await expect(lifecycle.queue()).rejects.toThrow('check run creation requires reconciliation');
+    expect(calls.map((call) => call.kind)).toEqual(['create']);
+  });
+
+  it.each([
+    ['another id', { id: 10 }],
+    ['another name', { name: 'Other' }],
+    ['another head', { headSha: 'b'.repeat(40) }],
+    ['another run marker', { externalId: 'run:different' }],
+    ['another details URL', { detailsUrl: 'https://elsewhere.test/run' }],
+    ['an advanced status', { status: 'completed' as const, conclusion: 'failure' }],
+  ])('does not PATCH a resumed ID with %s', async (_label, patch) => {
+    const { writer, calls } = fakeWriter();
+    const lifecycle = createAggregateCheckLifecycle(
+      {
+        ...writer,
+        async get(id, signal) {
+          return { ...(await writer.get(id, signal)), ...patch };
+        },
+      },
+      { runId, headSha, dashboardOrigin: origin, existing: { id: 9, status: 'in_progress' } },
+    );
+    await expect(lifecycle.complete(composed)).rejects.toMatchObject({ reason: 'response' });
+    expect(calls).toEqual([]);
   });
 
   it.each([
@@ -183,7 +225,8 @@ describe('aggregate check-run lifecycle', () => {
       dashboardOrigin: origin,
     });
     await expect(lifecycle.queue()).rejects.toMatchObject({ reason: 'response' });
-    expect(lifecycle.status).toBe('unstarted');
+    expect(lifecycle.status).toBe('create_uncertain');
+    await expect(lifecycle.queue()).rejects.toMatchObject({ reason: 'transition' });
   });
 
   it('rejects an update response for another check id', async () => {
@@ -204,12 +247,9 @@ describe('aggregate check-run lifecycle', () => {
     ['a different conclusion', (r: CheckRunRecord) => ({ ...r, conclusion: 'success' })],
     ['a missing conclusion', (r: CheckRunRecord) => ({ ...r, conclusion: null })],
   ])('rejects a completed response with %s without advancing', async (_label, tamper) => {
-    let tampered = false;
-    const { writer } = fakeWriter((record) => {
-      if (record.status !== 'completed' || tampered) return record;
-      tampered = true;
-      return tamper(record);
-    });
+    const { writer, calls } = fakeWriter((record) =>
+      record.status === 'completed' ? tamper(record) : record,
+    );
     const lifecycle = createAggregateCheckLifecycle(writer, {
       runId,
       headSha,
@@ -218,10 +258,8 @@ describe('aggregate check-run lifecycle', () => {
     });
     await expect(lifecycle.complete(composed)).rejects.toMatchObject({ reason: 'response' });
     expect(lifecycle.status).toBe('in_progress');
-    await expect(lifecycle.complete(composed)).resolves.toMatchObject({
-      status: 'completed',
-      conclusion: 'failure',
-    });
+    await expect(lifecycle.complete(composed)).rejects.toMatchObject({ reason: 'response' });
+    expect(calls).toHaveLength(1);
   });
 
   it('rejects a composed check for another head or name', async () => {
@@ -245,11 +283,11 @@ describe('aggregate check-run lifecycle', () => {
     let release!: () => void;
     const { writer } = fakeWriter();
     const slow: CheckRunWriter = {
+      ...writer,
       create: (request, signal) =>
         new Promise<void>((resolve) => (release = resolve)).then(() =>
           writer.create(request, signal),
         ),
-      update: writer.update,
     };
     const lifecycle = createAggregateCheckLifecycle(slow, {
       runId,
@@ -299,7 +337,7 @@ describe('composer to lifecycle', () => {
       files: [{ path: 'src/a.ts', content: 'function f(x: string) { eval(x); }' }],
     });
     const payload = renderDryRunPayload(result);
-    const { writer, calls } = fakeWriter();
+    const { writer, calls } = fakeWriter(undefined, payload.runId);
     const lifecycle = createAggregateCheckLifecycle(writer, {
       runId: payload.runId,
       headSha: payload.headSha,

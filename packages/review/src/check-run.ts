@@ -104,6 +104,7 @@ export interface CheckRunRecord {
   readonly id: number;
   readonly name: string;
   readonly headSha: string;
+  readonly externalId: string;
   readonly status: CheckRunStatus;
   readonly conclusion: string | null;
   readonly detailsUrl: string;
@@ -112,6 +113,7 @@ export interface CheckRunRecord {
 /** Transport seam; `@ctr/github-app`'s check-run client satisfies it. */
 export interface CheckRunWriter {
   create(request: CheckRunCreateRequest, signal?: AbortSignal): Promise<CheckRunRecord>;
+  get(id: number, signal?: AbortSignal): Promise<CheckRunRecord>;
   update(id: number, request: CheckRunUpdateRequest, signal?: AbortSignal): Promise<CheckRunRecord>;
 }
 
@@ -133,7 +135,7 @@ export interface ComposedCheck {
 }
 
 export interface AggregateCheckLifecycle {
-  readonly status: CheckRunStatus | 'unstarted';
+  readonly status: CheckRunStatus | 'unstarted' | 'create_uncertain';
   readonly checkRunId: number | undefined;
   readonly detailsUrl: string;
   queue(signal?: AbortSignal): Promise<CheckRunRecord>;
@@ -144,11 +146,10 @@ export interface AggregateCheckLifecycle {
 /**
  * Drive the one aggregate check for a run through queued, in_progress and completed.
  *
- * Each step is sent only after the previous one was accepted, and every response must
- * echo the expected name, head, status and details URL, plus the exact conclusion that
- * was sent (`null` before completion). A failed request leaves the
- * local state unchanged, so the caller may retry the same step or resume later with
- * `existing`. This object holds no durable state of its own.
+ * Check the existing run's identity and last accepted status before each update.
+ * After a failed create or an invalid create response, this instance stops sending
+ * writes because GitHub may have accepted the POST. The caller owns durable send
+ * intent and reconciliation across restarts and must supply only reconciled state.
  */
 export function createAggregateCheckLifecycle(
   writer: CheckRunWriter,
@@ -161,7 +162,7 @@ export function createAggregateCheckLifecycle(
   const headSha = options.headSha;
   const externalId = `run:${options.runId}`;
   const now = options.now ?? (() => new Date());
-  let status: CheckRunStatus | 'unstarted' = 'unstarted';
+  let status: CheckRunStatus | 'unstarted' | 'create_uncertain' = 'unstarted';
   let checkRunId: number | undefined;
   if (options.existing) {
     if (!Number.isSafeInteger(options.existing.id) || options.existing.id <= 0) {
@@ -191,6 +192,7 @@ export function createAggregateCheckLifecycle(
       (id !== undefined && record.id !== id) ||
       record.name !== AGGREGATE_CHECK_NAME ||
       record.headSha !== headSha ||
+      record.externalId !== externalId ||
       record.status !== expected ||
       record.detailsUrl !== detailsUrl ||
       record.conclusion !== conclusion
@@ -203,9 +205,13 @@ export function createAggregateCheckLifecycle(
   async function step(
     to: CheckRunStatus,
     send: () => Promise<CheckRunRecord>,
+    signal: AbortSignal | undefined,
     conclusion: CheckConclusion | null = null,
   ): Promise<CheckRunRecord> {
     if (busy) throw new CheckRunLifecycleError('transition', 'a check run step is in flight');
+    if (status === 'create_uncertain') {
+      throw new CheckRunLifecycleError('transition', 'check run creation requires reconciliation');
+    }
     if (status === 'unstarted') {
       if (to !== 'queued') {
         throw new CheckRunLifecycleError(
@@ -218,10 +224,17 @@ export function createAggregateCheckLifecycle(
     }
     busy = true;
     try {
+      if (status !== 'unstarted') {
+        const id = checkRunId!;
+        verify(await writer.get(id, signal), status, id, null);
+      }
       const record = verify(await send(), to, checkRunId, conclusion);
       checkRunId = record.id;
       status = to;
       return record;
+    } catch (error) {
+      if (to === 'queued') status = 'create_uncertain';
+      throw error;
     } finally {
       busy = false;
     }
@@ -236,26 +249,32 @@ export function createAggregateCheckLifecycle(
     },
     detailsUrl,
     queue(signal) {
-      return step('queued', () =>
-        writer.create(
-          {
-            name: AGGREGATE_CHECK_NAME,
-            head_sha: headSha,
-            status: 'queued',
-            external_id: externalId,
-            details_url: detailsUrl,
-          },
-          signal,
-        ),
+      return step(
+        'queued',
+        () =>
+          writer.create(
+            {
+              name: AGGREGATE_CHECK_NAME,
+              head_sha: headSha,
+              status: 'queued',
+              external_id: externalId,
+              details_url: detailsUrl,
+            },
+            signal,
+          ),
+        signal,
       );
     },
     start(signal) {
-      return step('in_progress', () =>
-        writer.update(
-          checkRunId!,
-          { status: 'in_progress', started_at: now().toISOString(), details_url: detailsUrl },
-          signal,
-        ),
+      return step(
+        'in_progress',
+        () =>
+          writer.update(
+            checkRunId!,
+            { status: 'in_progress', started_at: now().toISOString(), details_url: detailsUrl },
+            signal,
+          ),
+        signal,
       );
     },
     complete(check, signal) {
@@ -284,6 +303,7 @@ export function createAggregateCheckLifecycle(
             },
             signal,
           ),
+        signal,
         conclusion,
       );
     },

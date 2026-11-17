@@ -30,17 +30,19 @@ binding names the App, its numeric App ID, the installation and the repository. 
 client mints an installation token that requests only `checks: write` for that one
 repository and rejects a token response that grants anything else (other than
 `metadata: read`). `create` sends `POST /repos/{owner}/{repo}/check-runs` (expects 201)
-and `update` sends `PATCH /repos/{owner}/{repo}/check-runs/{id}` (expects 200). Each
-response must come from the bound App ID, carry a full head SHA and a known status, and
-have a conclusion only when completed. The client also requires each response to echo
-the status and `details_url` it sent, the name on `create`, and the exact conclusion on a
-completing `update`. An `update` request carries neither the check name nor the head
-SHA, so a caller that uses this client directly must compare the echoed `name` and
-`headSha` against its own run; `createAggregateCheckLifecycle` does this. Redirects are not followed, bodies are capped at
-1 MiB, and each request has a ten-second deadline. A rejected write reports its HTTP
+and `get` and `update` send `GET` and `PATCH` to
+`/repos/{owner}/{repo}/check-runs/{id}` (expect 200). Responses must belong to the
+bound App, include a run marker (`external_id`), carry a full head SHA and a known
+status, and have a conclusion only when completed. Writes must echo the status and
+details URL sent. Create must also echo the name and marker. A completing update
+must echo the exact conclusion. The lifecycle verifies the run's identity and prior
+status before every update. Redirects are blocked, bodies are capped at 1 MiB, and
+each request has a ten-second deadline. A rejected write reports its HTTP
 status and any integer `Retry-After` seconds; the client never retries on its own.
 
 The sequencing (queued, then in_progress, then completed with a conclusion) and the
 dashboard `details_url` live in `@ctr/review` (`createAggregateCheckLifecycle`), which
-accepts this client as its writer. Tests use a loopback HTTP server only; no write to
-GitHub has been made with a real App installation.
+accepts this client as its writer. If create fails, the lifecycle blocks further
+writes in that instance and requires reconciliation before resuming. The caller
+owns durable send intent and reconciliation across restarts. Tests exercise the
+transport against a loopback HTTP server with synthetic App credentials.
