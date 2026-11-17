@@ -11,9 +11,11 @@ Retain DBOS Transact TypeScript with PostgreSQL as a contingency candidate for *
 Temporal Cloud decision is revisited. DBOS offers primitives for durable execution, deterministic
 recovery and queued work. The application would still need an engine adapter, a version-aware
 interpreter, equivalent recovery guarantees across the queue handoff, and idempotent external effects.
-Treat a switch as a planned cutover. Existing Temporal histories should stay on Temporal and drain
-or be resolved there before decommissioning it. An unresolved start stays bound to its original
-engine until reconciled. The DBOS migration guide maps application code and describes distinct
+Any switch requires an owner-accepted amending ADR and a cutover plan with the workflow-history
+migration plan required by ADR 0009. The proposed history disposition is to drain or resolve
+in-flight workflows on Temporal and retain their histories and audit references under the approved
+retention policy before decommissioning the engine. Route newly admitted runs to DBOS only after the
+cutover. An unresolved start stays bound to its original engine until reconciled. The DBOS migration guide maps application code and describes distinct
 execution identities. Temporal uses a workflow ID and run ID, while DBOS uses a workflow ID.
 [DBOS migration guide](https://docs.dbos.dev/explanations/migrating-from-temporal)
 
@@ -48,6 +50,32 @@ records no runtime trial, performance result or deployment approval.
 | **Durable admission and replay.** The [queue orchestrator tests](../../apps/worker/test/queue-orchestrator.test.ts) require committed confirmation before receipt deletion, current authority on replay, and recovery without recapturing frozen inputs. The [handoff integration tests](../../packages/db/test/workflow-handoff.integration.test.ts) assert convergence, canonical identity and tenant isolation. | An explicit DBOS workflow ID can deduplicate starts. Require retained evidence tying the exact canonical input and digest to the accepted execution, queue and application version before confirming the handoff. Reconcile a lost start response and refuse to recreate a previously confirmed execution after history deletion. Keep authoritative admission, start identity and confirmation in application storage. Queue deduplication covers an active window, so durable identity must survive that window and retention. [Workflow IDs](https://docs.dbos.dev/typescript/tutorials/workflow-tutorial), [queue deduplication](https://docs.dbos.dev/typescript/tutorials/queue-tutorial), [retention](https://docs.dbos.dev/production/retention/)                                                                  |
 | **External effects, budget and cancellation.** The [adapter tests](../../apps/worker/test/temporal-handoff.test.ts) cover ambiguous starts, mismatched identity and cancelled handoffs. The [idempotency contract](idempotency-keys.md) and [publication safety tests](publication-safety-tests.md) describe application-owned effect and publication controls.                                                    | DBOS transactions can checkpoint a qualifying PostgreSQL commit exactly once. External calls in interrupted steps may repeat, including if an earlier executor remains active during recovery. Preserve tenant-scoped effect keys, reservations and receipts. Reconcile ambiguity without assuming a failed call or refunding a reservation. Map deadlines, heartbeat or stuck-work detection, bounded attempts and cancellation by behavior. Durable messages can carry wake-ups for human gates, with role and run authority checked in the application. [Transactions](https://docs.dbos.dev/typescript/tutorials/transaction-tutorial), [concurrent executions](https://docs.dbos.dev/explanations/concurrent-executions), [workflow communication](https://docs.dbos.dev/typescript/tutorials/workflow-communication) |
 | **Queue and recovery operations.** The [reference runbook](../operations/queue-temporal-reference.md) distinguishes ingress, orchestration and execution roles and describes lease and recovery behavior.                                                                                                                                                                                                          | DBOS queues provide concurrency controls. Prove worker placement and permission separation against #438 and preserve the SQS admission handoff. Select and drill cross-worker recovery via Conductor or operator-managed coordination. Define PostgreSQL backup, restore, capacity and retention against the reconciliation window. DBOS checkpoints do not establish the required recovery objectives. [Queues](https://docs.dbos.dev/typescript/tutorials/queue-tutorial), [recovery](https://docs.dbos.dev/production/workflow-recovery)                                                                                                                                                                                                                                                                                |
+
+## Recovery operations and licensing
+
+- **Managed Conductor.** Workers connect to the control plane over an outbound WebSocket.
+  Conductor detects failed executors and asks healthy workers to recover from checkpoints, which
+  supports high availability. The team still operates PostgreSQL and needs to review egress,
+  control-plane operator access, support access, and where metadata and any viewable workflow
+  data are processed. Verify the terms and enforcement of application-side metadata-only mode.
+  [Conductor overview](https://docs.dbos.dev/conductor/overview),
+  [recovery](https://docs.dbos.dev/production/workflow-recovery)
+- **Manual coordination.** Operators own liveness detection, the decision to trigger recovery
+  for an executor, and ensuring a compatible worker is available. DBOS fences checkpoint writes
+  by workflow ownership. A worker that loses ownership can still repeat an external effect before
+  reaching its next checkpoint, so effect idempotency and reconciliation are required. Monitor
+  stale work and recovery latency, and drill lost workers, overlapping executors and database restore.
+  [Recovery](https://docs.dbos.dev/production/workflow-recovery),
+  [concurrent executions](https://docs.dbos.dev/explanations/concurrent-executions)
+- **Licensing.** The TypeScript core SDK is MIT-licensed. Transact Enterprise is a commercial
+  extension, and the current TypeScript Conductor integration requires the matching Enterprise
+  package. Managed Conductor service terms and the self-hosted Conductor software license are
+  separate from the core license. Confirm pinned versions, required features and applicable
+  commercial or service terms before authorizing a trial.
+  [TypeScript package](https://github.com/dbos-inc/dbos-transact-ts/blob/main/package.json),
+  [Transact Enterprise](https://docs.dbos.dev/explanations/transact-enterprise),
+  [Conductor integration](https://docs.dbos.dev/conductor/overview),
+  [Conductor software license](https://www.dbos.dev/conductor-license)
 
 ## Verification and follow-up
 
