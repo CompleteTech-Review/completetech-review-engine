@@ -164,6 +164,7 @@ describe('owned database verification launcher', () => {
       'filesystem-space-exhausted',
     ],
     ['console.log("billing fixtures loaded")', 'expected-output-missing'],
+    ['console.error("rows inserted")', 'expected-output-missing'],
     ['process.exit(2)', 'phase-failed'],
   ])('classifies phase failure %#', async (code, category) => {
     const expectedOutput = category === 'expected-output-missing' ? /rows inserted/ : undefined;
@@ -171,6 +172,20 @@ describe('owned database verification launcher', () => {
       run([{ name: 'phase', args: node(code), ...(expectedOutput ? { expectedOutput } : {}) }]),
     ).rejects.toThrow(`(${category})`);
     expect(closes).toBe(1);
+  });
+
+  it('keeps stdout outcome evidence even when the archive omits that line', async () => {
+    const evidence = await run([
+      {
+        name: 'fixtures',
+        args: node(
+          'const block = ("fixture progress ".repeat(40) + "\\n").repeat(160); process.stdout.write(block + "rows inserted\\n" + block);',
+        ),
+        expectedOutput: /rows inserted/,
+      },
+    ]);
+    expect(result(evidence).passed).toBe(true);
+    expect(readFileSync(join(evidence, 'fixtures.log'), 'utf8')).not.toContain('rows inserted');
   });
 
   it('fails a phase whose script does not exist', async () => {
@@ -240,7 +255,25 @@ describe('owned database verification launcher', () => {
     );
     const root = roots[0] ?? '';
     expect(readFileSync(join(root, 'data', 'PG_VERSION'), 'utf8')).toBe('16');
-    expect(result(onlyRun())).toMatchObject({ dataRetention: 'cluster disposal not confirmed' });
+    const unresolved = onlyRun();
+    expect(result(unresolved)).toMatchObject({
+      dataRetention: 'cluster disposal not confirmed',
+      retainedTemporary: join(root, '..'),
+    });
+    const evidence = await run([], { keepRuns: 1 });
+    expect(result(evidence).passed).toBe(true);
+    expect(existsSync(join(unresolved, 'result.json'))).toBe(true);
+  });
+
+  it('records unconfirmed cleanup without replacing a phase failure', async () => {
+    await expect(
+      run([{ name: 'probe', args: node('process.exit(3)') }], { cleanupWaitMs: 0 }, false),
+    ).rejects.toMatchObject({ category: 'phase-failed' });
+    expect(result(onlyRun())).toMatchObject({
+      failureCategory: 'phase-failed',
+      cleanupFailureCategory: 'cluster-data-not-disposed',
+      retainedTemporary: join(roots[0] ?? '', '..'),
+    });
   });
 
   it('distinguishes filesystem space from inode capacity before starting', async () => {
@@ -312,7 +345,7 @@ describe('owned database verification launcher', () => {
       expect(existsSync(join(archive, active, 'result.json'))).toBe(false);
     } finally {
       resume();
-      await first;
+      expect(result(await first).passed).toBe(true);
     }
     expect(readdirSync(archive)).toHaveLength(2);
     expect(existsSync(abandoned)).toBe(true);
@@ -439,6 +472,12 @@ describe('verification diagnostics', () => {
     expect(log.storage).toBe('filesystem-space-exhausted');
   });
 
+  it('drops an overlong complete line in the same chunk', () => {
+    const log = new BoundedLog([]);
+    log.write(Buffer.from(`before\n${'z'.repeat(PARTIAL_LINE_BYTES + 1)}\nafter\n`));
+    expect(log.text()).toBe('before\n[overlong line dropped]\nafter\n');
+  });
+
   it('detects a storage error split across chunks of a dropped line', () => {
     const log = new BoundedLog([]);
     log.write(Buffer.from(`${'z'.repeat(PARTIAL_LINE_BYTES + 1)}EN`));
@@ -547,9 +586,11 @@ describe('verification diagnostics', () => {
       '22 1 0:21 / / rw,relatime - ext4 /dev/root rw',
       '30 22 0:30 / /tmp rw,nosuid - tmpfs tmpfs rw,usrquota,size=16g',
       '31 22 0:31 / /var/tmp rw - ext4 /dev/sdb rw',
+      '32 22 0:32 / /tmp/group rw - ext4 /dev/sdc rw,grpquota',
     ].join('\n');
     expect(quotaFromMountinfo(mountinfo, '/tmp/x')).toBe('enforced-not-measured');
     expect(quotaFromMountinfo(mountinfo, '/var/tmp')).toBe('not-enabled');
+    expect(quotaFromMountinfo(mountinfo, '/tmp/group/x')).toBe('unknown');
     expect(quotaFromMountinfo(mountinfo, '/tmpfoo')).toBe('not-enabled');
     expect(quotaFromMountinfo('', '/tmp')).toBe('unknown');
   });

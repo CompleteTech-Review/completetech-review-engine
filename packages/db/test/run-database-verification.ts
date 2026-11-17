@@ -11,7 +11,8 @@ for (const [signal, code] of [
   ['SIGTERM', 143],
   ['SIGHUP', 129],
 ] as const)
-  process.once(signal, () => {
+  process.on(signal, () => {
+    if (cancellation.signal.aborted) return;
     signalCode = code;
     process.stderr.write(`Received ${signal}; stopping the owned database and its phase.\n`);
     cancellation.abort();

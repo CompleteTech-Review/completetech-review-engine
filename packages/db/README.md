@@ -464,8 +464,9 @@ Ownership and cleanup:
   `cluster-data-not-disposed`, the directory is kept, and its path is recorded in
   `result.json`. A subdirectory it cannot read is treated the same way, since it could hold a
   cluster root.
-- Each phase runs as `setpriv --pdeathsig TERM node ...`, so the kernel sends it SIGTERM if
-  the launcher dies. On cancellation (SIGINT, SIGTERM, SIGHUP) or a deadline, the launcher
+- Each phase runs as `setpriv --pdeathsig TERM node ...`. Once the signal is installed, the
+  kernel sends the direct child SIGTERM if the launcher dies. This does not cover loss before
+  signal installation or a phase that ignores SIGTERM after the launcher dies. On cancellation (SIGINT, SIGTERM, SIGHUP) or a deadline, the launcher
   sends SIGTERM to that exact child, then SIGKILL after 10 seconds. It never signals a PID
   number or a process group. If the launcher is killed, fixture supervisors lose their IPC
   owner and their watchdogs dispose their clusters. The leftover `ctrverify-*` directory then
@@ -474,11 +475,12 @@ Ownership and cleanup:
   contract.
 
 Before starting, the launcher records `capacity.json` for the temporary root: filesystem free
-bytes, free inodes, and whether the mount enforces a user quota (`usrquota`, `grpquota`,
-`prjquota` in `/proc/self/mountinfo`). Node cannot read the quota itself, so an enforced
-quota is reported as `enforced-not-measured`; free space is not proof of quota headroom. It
+bytes, free inodes, and whether `/proc/self/mountinfo` reports a user quota. Group and project
+quota flags alone leave the user-quota state unknown. Node cannot read the quota itself, so an
+enforced user quota is reported as `enforced-not-measured`; free space is not proof of quota headroom. It
 refuses to start with less than 512 MiB or 10,000 inodes free (`filesystem-space-insufficient`,
-`filesystem-inodes-insufficient`). Startup and verification phases report storage failures using fixed categories. Output reporting `EDQUOT`/`Disk quota
+`filesystem-inodes-insufficient`). The launcher reports allowlisted storage diagnoses from fixture initialization and verification phases.
+A failure reported only by the postmaster can still be classified as a generic startup error. Output reporting `EDQUOT`/`Disk quota
 exceeded` fails as `user-quota-exhausted`; `ENOSPC`/`No space left on device` fails as
 `filesystem-space-exhausted`.
 
@@ -502,8 +504,9 @@ each line of a multiline value), stripped
 of control characters, and bounded to the first 16 KiB and the last 48 KiB of each phase's
 output. A single line longer than 16 KiB is replaced by `[overlong line dropped]` rather than
 cut, so no fragment of a credential that spans the cut is retained. Retention policy: the launcher keeps
-the newest `--keep-runs` finalized runs (default 10) and deletes older runs with a
-finalization marker written after `result.json`. Interrupted and legacy runs without this
-marker are kept for manual review. Remove those archives only after confirming that their
-owner has stopped. Put the archive on
+the newest `--keep-runs` finalized runs (default 10) by completion time. A marker appears
+after `result.json` and only when temporary data disposal is confirmed. Concurrent completions
+can briefly exceed the retention count until the next finalization. Interrupted runs, legacy
+runs and runs with unresolved cleanup stay available for manual review. Remove those archives
+only after confirming that their owner has stopped and its retained data has been handled. Put the archive on
 a persistent filesystem rather than tmpfs when the evidence must survive a reboot.

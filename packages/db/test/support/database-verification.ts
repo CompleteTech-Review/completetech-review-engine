@@ -174,13 +174,17 @@ export class BoundedLog {
   private omitted = 0;
   totalBytes = 0;
   storage: StorageFailure | undefined;
-  constructor(private readonly secrets: readonly string[]) {}
+  matchedStdout = false;
+  constructor(
+    private readonly secrets: readonly string[],
+    private readonly expectedStdout?: RegExp,
+  ) {}
   write(chunk: Buffer, source: 'stdout' | 'stderr' = 'stdout'): void {
     this.totalBytes += chunk.length;
     const stream = this.streams[source];
-    this.consume(stream, stream.decoder.write(chunk));
+    this.consume(stream, stream.decoder.write(chunk), source === 'stdout');
   }
-  private consume(stream: ReturnType<typeof lineStream>, decoded: string): void {
+  private consume(stream: ReturnType<typeof lineStream>, decoded: string, stdout: boolean): void {
     let text = decoded;
     if (stream.discarding) {
       const end = text.indexOf('\n');
@@ -195,7 +199,7 @@ export class BoundedLog {
     }
     const lines = (stream.partial + text).split('\n');
     stream.partial = lines.pop() ?? '';
-    for (const line of lines) this.add(line);
+    for (const line of lines) this.add(line, stdout);
     if (Buffer.byteLength(stream.partial) > PARTIAL_LINE_BYTES) {
       // Any prefix could end inside a credential, so none of this line is retained.
       this.noteStorage(stream.partial);
@@ -210,8 +214,16 @@ export class BoundedLog {
     if (found && (!this.storage || STORAGE_SEVERITY[found] > STORAGE_SEVERITY[this.storage]))
       this.storage = found;
   }
-  private add(raw: string): void {
+  private add(raw: string, stdout: boolean): void {
     this.noteStorage(raw);
+    if (Buffer.byteLength(raw) > PARTIAL_LINE_BYTES) {
+      this.retain('[overlong line dropped]\n');
+      return;
+    }
+    if (stdout && this.expectedStdout && !this.matchedStdout) {
+      this.expectedStdout.lastIndex = 0;
+      this.matchedStdout = this.expectedStdout.test(raw);
+    }
     this.retain(redactLine(raw, this.secrets) + '\n');
   }
   private retain(line: string): void {
@@ -229,10 +241,11 @@ export class BoundedLog {
     }
   }
   text(): string {
-    for (const stream of Object.values(this.streams)) {
+    for (const [source, stream] of Object.entries(this.streams)) {
+      const stdout = source === 'stdout';
       const rest = stream.decoder.end();
-      if (rest) this.consume(stream, rest);
-      if (stream.partial && !stream.discarding) this.add(stream.partial);
+      if (rest) this.consume(stream, rest, stdout);
+      if (stream.partial && !stream.discarding) this.add(stream.partial, stdout);
       stream.partial = '';
     }
     const gap = this.omitted ? [`[${this.omitted} line(s) omitted]\n`] : [];
@@ -271,9 +284,10 @@ export function quotaFromMountinfo(
       best = { point, options: `${fields[5] ?? ''},${right.split(' ')[2] ?? ''}` };
   }
   if (!best) return 'unknown';
-  return /(?:^|,)(?:usr|grp|prj)?quota(?:,|$)|(?:^|,)(?:usr|grp|prj)jquota=/.test(best.options)
-    ? 'enforced-not-measured'
-    : 'not-enabled';
+  if (/(?:^|,)(?:usr)?quota(?:,|$)|(?:^|,)usrjquota=/.test(best.options))
+    return 'enforced-not-measured';
+  if (/(?:^|,)(?:grp|prj)(?:quota(?:,|$)|jquota=)/.test(best.options)) return 'unknown';
+  return 'not-enabled';
 }
 
 export async function temporaryCapacity(parent: string): Promise<TemporaryCapacity> {
@@ -352,7 +366,7 @@ async function runPhase(
   env: NodeJS.ProcessEnv,
   secrets: readonly string[],
 ): Promise<PhaseResult> {
-  const log = new BoundedLog(secrets);
+  const log = new BoundedLog(secrets, phase.expectedOutput);
   let stopReason: PhaseResult['stopReason'];
   let spawnFailed = false;
   // setpriv makes the kernel deliver SIGTERM to the phase if this launcher dies.
@@ -403,7 +417,7 @@ async function runPhase(
   child.stdout.destroy();
   child.stderr.destroy();
   const output = log.text();
-  const missingOutput = phase.expectedOutput !== undefined && !phase.expectedOutput.test(output);
+  const missingOutput = phase.expectedOutput !== undefined && !log.matchedStdout;
   const passed = !spawnFailed && !stopReason && result.code === 0 && !missingOutput;
   const failureCategory = passed
     ? undefined
@@ -432,16 +446,21 @@ function writeJson(path: string, value: unknown): Promise<void> {
 
 /** Remove only finalized run directories, oldest first. Incomplete runs require manual review. */
 export async function pruneArchive(parent: string, keep: number): Promise<string[]> {
-  const runs: string[] = [];
+  const runs: { name: string; finalizedAt: number }[] = [];
   for (const entry of await readdir(parent, { withFileTypes: true })) {
     if (!entry.isDirectory() || !/^run-[0-9TZ-]+-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
     try {
-      if ((await lstat(join(parent, entry.name, FINALIZED_MARKER))).isFile()) runs.push(entry.name);
-    } catch {
-      // Missing marker means the archive is not eligible for automatic pruning.
+      const marker = await lstat(join(parent, entry.name, FINALIZED_MARKER));
+      if (marker.isFile()) runs.push({ name: entry.name, finalizedAt: marker.mtimeMs });
+    } catch (error) {
+      // Another run may be pruning this archive, or the archive may not be finalized.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
-  const removed = runs.sort().slice(0, Math.max(0, runs.length - keep));
+  const removed = runs
+    .sort((a, b) => a.finalizedAt - b.finalizedAt || a.name.localeCompare(b.name))
+    .slice(0, Math.max(0, runs.length - keep))
+    .map(({ name }) => name);
   for (const name of removed) await rm(join(parent, name), { recursive: true, force: true });
   return removed;
 }
@@ -502,7 +521,8 @@ export async function runDatabaseVerification(
   const phaseResults: PhaseResult[] = [];
   let failure: VerificationFailure | undefined;
   let temporary: string | undefined;
-  let remaining: string[] = [];
+  let retainedTemporary: string | undefined;
+  let cleanupFailureCategory: string | undefined;
   let cluster: OwnedCluster | undefined;
   try {
     const capacity = await (ports.capacity ?? temporaryCapacity)(parent);
@@ -547,32 +567,57 @@ export async function runDatabaseVerification(
       try {
         await cluster.close();
       } catch {
-        failure ??= new VerificationFailure('cluster-cleanup-failed');
+        cleanupFailureCategory = 'cluster-cleanup-failed';
       }
     }
     if (temporary) {
-      // The watchdogs own cluster data. Wait for their disposal; never delete a ctrpg root.
-      const deadline = Date.now() + (options.cleanupWaitMs ?? 15_000);
-      remaining = await clusterRoots(temporary);
-      while (remaining.length > 0 && Date.now() < deadline) {
-        await new Promise((done) => setTimeout(done, 100));
-        remaining = await clusterRoots(temporary);
+      retainedTemporary = temporary;
+      try {
+        // The watchdogs own cluster data. Wait for their disposal; never delete a ctrpg root.
+        const deadline = Date.now() + (options.cleanupWaitMs ?? 15_000);
+        let remaining = await clusterRoots(temporary);
+        while (remaining.length > 0 && Date.now() < deadline) {
+          await new Promise((done) => setTimeout(done, 100));
+          remaining = await clusterRoots(temporary);
+        }
+        if (remaining.length > 0) cleanupFailureCategory ??= 'cluster-data-not-disposed';
+        else if (!cleanupFailureCategory) {
+          await rm(temporary, { recursive: true, force: true });
+          retainedTemporary = undefined;
+        }
+      } catch {
+        cleanupFailureCategory ??= 'temporary-cleanup-failed';
       }
-      if (remaining.length === 0) await rm(temporary, { recursive: true, force: true });
-      else failure ??= new VerificationFailure('cluster-data-not-disposed');
     }
-    if (options.signal?.aborted && !failure) failure = new VerificationFailure('cancelled');
-    await writeJson(join(archive, 'result.json'), {
+    if (options.signal?.aborted) failure ??= new VerificationFailure('cancelled');
+    if (cleanupFailureCategory) failure ??= new VerificationFailure(cleanupFailureCategory);
+    const evidence = {
       passed: failure === undefined,
       failureCategory: failure?.category,
+      cleanupFailureCategory,
       phases: phaseResults.map(({ name, passed }) => ({ name, passed })),
-      dataRetention:
-        remaining.length === 0 ? 'owned data removed' : 'cluster disposal not confirmed',
-      ...(remaining.length ? { retainedTemporary: temporary } : {}),
+      dataRetention: retainedTemporary ? 'cluster disposal not confirmed' : 'owned data removed',
+      ...(retainedTemporary ? { retainedTemporary } : {}),
       completed: new Date().toISOString(),
-    });
-    await writeFile(join(archive, FINALIZED_MARKER), '', { mode: 0o600, flag: 'wx' });
-    await pruneArchive(archiveParent, keepRuns);
+    };
+    const resultPath = join(archive, 'result.json');
+    await writeJson(resultPath, evidence);
+    if (!retainedTemporary) {
+      try {
+        // Reserve a slot before publishing this run's marker. An overlapping finalization
+        // can temporarily exceed the target; the next run reconciles it.
+        await pruneArchive(archiveParent, keepRuns - 1);
+        await writeFile(join(archive, FINALIZED_MARKER), '', { mode: 0o600, flag: 'wx' });
+      } catch {
+        failure ??= new VerificationFailure('archive-finalization-failed');
+        await writeJson(resultPath, {
+          ...evidence,
+          passed: false,
+          failureCategory: failure.category,
+          archiveFinalizationFailed: true,
+        });
+      }
+    }
   }
   if (failure)
     throw new VerificationFailure(
