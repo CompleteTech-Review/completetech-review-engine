@@ -269,9 +269,8 @@ export async function listTenantAuditEvents(
     values.push(...params);
     where.push(sql(start));
   };
-  // Escape LIKE wildcards; categories contain '_' which would otherwise match any character.
-  if (query.category)
-    add((n) => `action LIKE $${n} ESCAPE '\\'`, `${query.category.replace(/_/g, '\\_')}.%`);
+  // A literal prefix test, so '_' in plan_write is never a LIKE wildcard.
+  if (query.category) add((n) => `starts_with(action, $${n})`, `${query.category}.`);
   if (query.action) add((n) => `action = $${n}`, query.action);
   if (query.actorId) add((n) => `actor_id = $${n}`, query.actorId);
   if (query.headSha) add((n) => `head_sha = $${n}`, query.headSha);

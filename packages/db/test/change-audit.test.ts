@@ -194,7 +194,7 @@ describe('tenant audit query validation and paging', () => {
     const select = calls.at(-1)!;
     expect(select.sql).toContain('tenant_id = $1');
     expect(select.sql).toContain('ORDER BY occurred_at DESC, id DESC');
-    expect(select.values).toEqual([tenantId, 'plan\\_write.%', 'github:42', sha, 3]);
+    expect(select.values).toEqual([tenantId, 'plan_write.', 'github:42', sha, 3]);
 
     await listTenantAuditEvents(database, tenantId, {
       action: 'model.updated',
