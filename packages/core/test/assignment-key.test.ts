@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { overlongAssignmentKeySpan } from '../src/assignment-key.js';
+import { overlongAssignmentKeySpan, QUOTED_ASSIGNMENT_VALUE } from '../src/assignment-key.js';
 
 describe('assignment key boundaries', () => {
   const marker = 'field';
@@ -24,5 +24,19 @@ describe('assignment key boundaries', () => {
   it('keeps separator padding outside the key span', () => {
     const input = 'field' + ' '.repeat(501) + '= example';
     expect(overlongAssignmentKeySpan(input, 0, marker.length, 0, marker.length)).toBeUndefined();
+  });
+});
+
+describe('quoted assignment value boundaries', () => {
+  const value = new RegExp('^' + QUOTED_ASSIGNMENT_VALUE);
+
+  it.each([
+    ['"alpha";beta', '"alpha";beta'],
+    ["'alpha';beta", "'alpha';beta"],
+    ['alpha;beta', 'alpha;beta'],
+    ['"alpha; beta"; status=ready', '"alpha; beta"'],
+    ['alpha; "status flag":ready', 'alpha'],
+  ])('reads the complete value from %s', (input, expected) => {
+    expect(value.exec(input)?.[0]).toBe(expected);
   });
 });

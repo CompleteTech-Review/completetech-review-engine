@@ -25,3 +25,10 @@ export function overlongAssignmentKeySpan(
   if (markerStart - start <= 500 && end - markerEnd <= 500) return;
   if (input[separator] === ':' || input[separator] === '=') return { start, end };
 }
+
+// A semicolon attached to a value remains part of that value unless it
+// introduces a complete next field. Check only bounded, single-line prefixes.
+const NEXT_SEMICOLON_FIELD = String.raw`;[ \t]{0,64}(?:\uE000CTRQK\d{1,8}\uE001|(?:[A-Za-z0-9_.-]{1,1100}|"[^"\r\n]{1,1100}"|'[^'\r\n]{1,1100}')[ \t]{0,64}[:=])`;
+const VALUE_SUFFIX_CHARACTER = String.raw`(?:(?!${NEXT_SEMICOLON_FIELD})[^,\s}])`;
+
+export const QUOTED_ASSIGNMENT_VALUE = String.raw`(?:"(?:[^"\\]|\\.)*"${VALUE_SUFFIX_CHARACTER}*|'(?:[^'\\]|\\.)*'${VALUE_SUFFIX_CHARACTER}*|${VALUE_SUFFIX_CHARACTER}+)`;

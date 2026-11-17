@@ -1,5 +1,5 @@
 import MarkdownIt from 'markdown-it';
-import { overlongAssignmentKeySpan } from './assignment-key.js';
+import { overlongAssignmentKeySpan, QUOTED_ASSIGNMENT_VALUE } from './assignment-key.js';
 import { mappedPublicationParser, type PublicationSourceRange } from './publication-source.js';
 
 export const DEFAULT_PUBLISHED_TEXT_LIMIT = 4000;
@@ -215,8 +215,14 @@ function compositeValueSpans(text: string): readonly RedactionSpan[] {
 }
 
 const QUOTED_KEY_PATTERNS: readonly RegExp[] = [
-  /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,;\s}]*|'(?:[^'\\]|\\.)*'[^,;\s}]*|[^,;\s}]+)/gi,
-  /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,;\s}]*|'(?:[^'\\]|\\.)*'[^,;\s}]*|[^,;\s}]+)/gi,
+  new RegExp(
+    String.raw`("([^"\r\n]{0,500}(?:${CREDENTIAL_KEY_SOURCE})[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*${QUOTED_ASSIGNMENT_VALUE}`,
+    'gi',
+  ),
+  new RegExp(
+    String.raw`('([^'\r\n]{0,500}(?:${CREDENTIAL_KEY_SOURCE})[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*${QUOTED_ASSIGNMENT_VALUE}`,
+    'gi',
+  ),
 ];
 
 function stripControlCharacters(text: string): string {
