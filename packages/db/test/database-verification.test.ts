@@ -191,9 +191,14 @@ describe('owned database verification launcher', () => {
         [
           {
             name: 'stuck',
-            args: node(
-              `process.on("SIGTERM", () => {}); require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`,
-            ),
+            // The pid-file path reaches the fixed script as an argument, never as code.
+            args: [
+              ...node(
+                'process.on("SIGTERM", () => {}); require("fs").writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000);',
+              ),
+              '--',
+              pidFile,
+            ],
           },
         ],
         { signal: cancellation.signal, killGraceMs: 200 },
