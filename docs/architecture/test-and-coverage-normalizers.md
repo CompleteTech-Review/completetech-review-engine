@@ -13,8 +13,10 @@ into the evidence store or a runtime yet.
 Callers pass `ChangedFile[]`: repository-relative head paths with inclusive line
 ranges of added or modified lines. Paths must already be clean (no leading `/`,
 `./`, `..`, empty segments, backslashes, colons or control characters), paths are
-unique, ranges are positive and ordered, and the total is at most 200,000 lines
-across at most 5,000 files. Violations raise `invalid_changed_lines`.
+unique, and each range has positive endpoints in ascending order. The input
+allows up to 5,000 files and 200,000 ranges before merging, covering up to
+200,000 distinct lines. Sparse lists and other violations raise
+`invalid_changed_lines`.
 
 ## JUnit XML
 
@@ -43,10 +45,15 @@ and [pytest's XML output examples](https://github.com/pytest-dev/pytest/blob/mai
 reads `lcov` or `cobertura-xml`; the trusted caller chooses the format, the report
 never selects its parser. For every changed file it returns changed lines that are
 covered, uncovered or not instrumented, as ranges, plus whether the report has a
-record for the file. LCOV accepts `#` comment lines, an optional `TN` before a
-record, and an optional `VER` immediately after `SF`. The `SF` payload preserves
-filename whitespace. Each record ends with `end_of_record`. When present,
-`LF`/`LH` must agree with the `DA` lines, which catches truncated output.
+record for the file. The supported LCOV subset accepts blank lines, `#` comment
+lines, and `TN` between source sections or before the first one. An `SF` record
+opens each section and preserves filename whitespace. The section allows one
+nonempty `VER`, `DA` records with optional checksums, and `LF`/`LH` totals
+that must agree with the `DA` lines when present. It ends with `end_of_record`.
+Within a section, the parser skips the payloads of function records `FN`,
+`FNDA`, `FNF`, `FNH`, `FNL`, and `FNA`, and branch records `BRDA`, `BRF`,
+and `BRH`. Other keys, including the upstream `KF` marker, raise
+`invalid_coverage`.
 See the [LCOV tracefile format in geninfo(1)](https://github.com/linux-test-project/lcov/blob/master/docs/man/geninfo.rst#tracefile-format).
 
 Cobertura uses class `filename` and class-level `line`

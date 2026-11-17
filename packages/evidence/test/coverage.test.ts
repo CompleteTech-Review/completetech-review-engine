@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { ChangedFile } from '../src/changed-lines.js';
+import { CHANGED_MAX_LINES, type ChangedFile, type LineRange } from '../src/changed-lines.js';
 import { COVERAGE_MAX_BYTES, normalizeCoverage, type CoverageFormat } from '../src/coverage.js';
 import { NormalizationError, type TrustedToolProvenance } from '../src/sarif.js';
 
@@ -124,6 +124,33 @@ describe('coverage report validation', () => {
     fails(input, 'lcov', 'invalid_coverage');
   });
 
+  it('reads a file version after DA and before end_of_record', () => {
+    const result = normalizeCoverage(
+      bytes('SF:src/a.ts\nDA:1,1\nLF:1\nLH:1\nVER:rev\nend_of_record\n'),
+      provenance,
+      [{ path: 'src/a.ts', lines: [{ start: 1, end: 1 }] }],
+      { format: 'lcov' },
+    );
+    expect(result.files[0]?.covered).toEqual([{ start: 1, end: 1 }]);
+  });
+
+  it('rejects sparse file and range lists with a typed reason', () => {
+    const input = bytes('SF:src/a.ts\nDA:1,1\nend_of_record\n');
+    fails(input, 'lcov', 'invalid_changed_lines', new Array<ChangedFile>(1));
+    fails(input, 'lcov', 'invalid_changed_lines', [
+      { path: 'src/a.ts', lines: new Array<LineRange>(1) },
+    ]);
+  });
+
+  it('caps the aggregate number of raw ranges before merging duplicates', () => {
+    const input = bytes('SF:src/a.ts\nDA:1,1\nend_of_record\n');
+    const range = { start: 1, end: 1 };
+    fails(input, 'lcov', 'invalid_changed_lines', [
+      { path: 'src/a.ts', lines: Array<LineRange>(CHANGED_MAX_LINES / 2).fill(range) },
+      { path: 'src/b.ts', lines: Array<LineRange>(CHANGED_MAX_LINES / 2 + 1).fill(range) },
+    ]);
+  });
+
   it('rejects a truncated lcov record whose LF/LH totals disagree', () => {
     fails(fixture('coverage-truncated.lcov'), 'lcov', 'invalid_coverage');
     fails(bytes('SF:src/a.ts\nDA:1,1\nLF:2\nend_of_record\n'), 'lcov', 'invalid_coverage');
@@ -133,7 +160,7 @@ describe('coverage report validation', () => {
   it.each([
     ['DA outside a record', 'DA:1,1\n'],
     ['VER before SF', 'VER:rev\nSF:src/a.ts\nend_of_record\n'],
-    ['VER after DA', 'SF:src/a.ts\nDA:1,1\nVER:rev\nend_of_record\n'],
+    ['VER after end_of_record', 'SF:src/a.ts\nend_of_record\nVER:rev\n'],
     ['duplicate VER', 'SF:src/a.ts\nVER:rev\nVER:rev\nend_of_record\n'],
     ['nested SF', 'SF:src/a.ts\nSF:src/b.ts\nend_of_record\n'],
     ['unknown key', 'SF:src/a.ts\nXX:1\nend_of_record\n'],

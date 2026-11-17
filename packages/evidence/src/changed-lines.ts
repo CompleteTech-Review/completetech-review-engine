@@ -81,14 +81,25 @@ export function indexChangedLines(files: readonly ChangedFile[]): ChangedLineInd
     throw new NormalizationError('invalid_changed_lines');
   const index = new Map<string, readonly LineRange[]>();
   let total = 0;
-  for (const file of files) {
-    if (!file || typeof file.path !== 'string' || !Array.isArray(file.lines))
+  let rawRangeCount = 0;
+  for (const [position, file] of files.entries()) {
+    if (
+      !Object.hasOwn(files, position) ||
+      !file ||
+      typeof file.path !== 'string' ||
+      !Array.isArray(file.lines)
+    )
       throw new NormalizationError('invalid_changed_lines');
     const path = repositoryRelativePath(file.path, 'invalid_changed_lines');
     if (path !== file.path || index.has(path))
       throw new NormalizationError('invalid_changed_lines');
-    const ranges: LineRange[] = (file.lines as readonly LineRange[]).map((range) => {
+    const inputRanges = file.lines as readonly LineRange[];
+    rawRangeCount += inputRanges.length;
+    if (rawRangeCount > CHANGED_MAX_LINES) throw new NormalizationError('invalid_changed_lines');
+    const ranges: LineRange[] = [];
+    for (const [position, range] of inputRanges.entries()) {
       if (
+        !Object.hasOwn(inputRanges, position) ||
         !range ||
         !Number.isSafeInteger(range.start) ||
         !Number.isSafeInteger(range.end) ||
@@ -96,8 +107,8 @@ export function indexChangedLines(files: readonly ChangedFile[]): ChangedLineInd
         range.end < range.start
       )
         throw new NormalizationError('invalid_changed_lines');
-      return { start: range.start, end: range.end };
-    });
+      ranges.push({ start: range.start, end: range.end });
+    }
     ranges.sort((left, right) => left.start - right.start);
     const merged: LineRange[] = [];
     for (const range of ranges) {

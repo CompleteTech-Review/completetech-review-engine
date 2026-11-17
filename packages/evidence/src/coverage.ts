@@ -111,13 +111,15 @@ function parseLcov(input: Uint8Array, root: string | undefined): HitTable {
     throw new NormalizationError('invalid_input');
   }
   const table = new HitTable();
-  let versionAllowed = false;
-  let current: { path: string; lines: Map<number, number>; found?: number; hit?: number } | null =
-    null;
+  let current: {
+    path: string;
+    lines: Map<number, number>;
+    found?: number;
+    hit?: number;
+    hasVersion?: boolean;
+  } | null = null;
   for (const line of source.split(/\r?\n/u)) {
     if (!line.trim() || line.startsWith('#')) continue;
-    const canReadVersion = versionAllowed;
-    versionAllowed = false;
     if (line === 'end_of_record') {
       if (!current) throw new NormalizationError('invalid_coverage');
       // LF/LH, when present, must agree with the DA lines, which catches truncation.
@@ -138,14 +140,15 @@ function parseLcov(input: Uint8Array, root: string | undefined): HitTable {
     if (separator < 0 || !LCOV_KEYS.has(key)) throw new NormalizationError('invalid_coverage');
     if (key === 'TN') {
       if (current) throw new NormalizationError('invalid_coverage');
-    } else if (key === 'VER') {
-      if (!canReadVersion || value.length === 0) throw new NormalizationError('invalid_coverage');
     } else if (key === 'SF') {
       if (current) throw new NormalizationError('invalid_coverage');
       current = { path: repositoryRelativePath(value, 'invalid_coverage', root), lines: new Map() };
-      versionAllowed = true;
     } else if (!current) throw new NormalizationError('invalid_coverage');
-    else if (key === 'DA') {
+    else if (key === 'VER') {
+      if (current.hasVersion || value.length === 0)
+        throw new NormalizationError('invalid_coverage');
+      current.hasVersion = true;
+    } else if (key === 'DA') {
       const [number, hits, ...rest] = value.split(',');
       if (rest.length > 1) throw new NormalizationError('invalid_coverage');
       const lineNumber = positiveInteger(number, 'invalid_coverage');
