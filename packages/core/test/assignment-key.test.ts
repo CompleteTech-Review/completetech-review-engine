@@ -36,6 +36,8 @@ describe('quoted assignment value boundaries', () => {
     ['alpha;beta', 'alpha;beta'],
     ['"alpha; beta"; status=ready', '"alpha; beta"'],
     ['alpha; "status flag":ready', 'alpha'],
+    [['alpha; status', ' '.repeat(65), '=ready'].join(''), 'alpha'],
+    ['alpha; status\n=ready', 'alpha'],
   ])('reads the complete value from %s', (input, expected) => {
     expect(value.exec(input)?.[0]).toBe(expected);
   });

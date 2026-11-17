@@ -27,8 +27,9 @@ export function overlongAssignmentKeySpan(
 }
 
 // A semicolon attached to a value remains part of that value unless it
-// introduces a complete next field. Check only bounded, single-line prefixes.
-const NEXT_SEMICOLON_FIELD = String.raw`;[ \t]{0,64}(?:\uE000CTRQK\d{1,8}\uE001|(?:[A-Za-z0-9_.-]{1,1100}|"[^"\r\n]{1,1100}"|'[^'\r\n]{1,1100}')[ \t]{0,64}[:=])`;
+// introduces a complete next field. Bound the name and accept the same
+// whitespace that the scalar assignment grammar accepts.
+const NEXT_SEMICOLON_FIELD = String.raw`;\s*(?:\uE000CTRQK\d{1,8}\uE001|(?:[A-Za-z0-9_.-]{1,1100}|"[^"\r\n]{1,1100}"|'[^'\r\n]{1,1100}')\s*[:=])`;
 const VALUE_SUFFIX_CHARACTER = String.raw`(?:(?!${NEXT_SEMICOLON_FIELD})[^,\s}])`;
 
 export const QUOTED_ASSIGNMENT_VALUE = String.raw`(?:"(?:[^"\\]|\\.)*"${VALUE_SUFFIX_CHARACTER}*|'(?:[^'\\]|\\.)*'${VALUE_SUFFIX_CHARACTER}*|${VALUE_SUFFIX_CHARACTER}+)`;
