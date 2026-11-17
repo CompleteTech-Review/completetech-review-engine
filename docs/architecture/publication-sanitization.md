@@ -155,7 +155,7 @@ Generic privacy uses three observations of the same immutable publication input:
    values, including URLs and email addresses. A complete empty quoted HTML
    credential attribute also does not reopen the value in following prose.
 
-   The policy is accepted as a delegated engineering decision in [ADR 0011](../adr/0011-ambiguous-publication-credential-continuations.md); it is not a human approval and remains reversible by a replacement ADR.
+   The policy is proposed in [ADR 0011](../adr/0011-ambiguous-publication-credential-continuations.md); owner disposition is pending.
    An owned pending header followed by removed markup and a quoted or composite
    continuation is ambiguous: the markup may be the whole value or a formatting
    gap before the value. For example, in

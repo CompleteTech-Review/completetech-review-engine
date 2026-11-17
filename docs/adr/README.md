@@ -64,5 +64,5 @@ marks `needs:adr`/`needs:decision` as though it were settled.
 | [0008](0008-hosting-platform-and-iac.md)                       | Hosting platform and infrastructure-as-code    | Accepted   |
 | [0009](0009-temporal-deployment.md)                            | Temporal deployment: Temporal Cloud            | Accepted   |
 | [0010](0010-enforced-tenant-database-sessions.md)              | Enforced tenant database sessions              | Accepted   |
-| [0011](0011-ambiguous-publication-credential-continuations.md) | Ambiguous publication credential continuations | Accepted   |
+| [0011](0011-ambiguous-publication-credential-continuations.md) | Ambiguous publication credential continuations | Proposed   |
 | [0012](0012-provider-source-activation-boundary.md)            | Provider source and activation boundary        | Accepted   |
