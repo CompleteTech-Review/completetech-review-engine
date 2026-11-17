@@ -250,7 +250,9 @@ describe('admission capture', () => {
       const { client, calls } = fixture({ app });
       const result = await client.capture(request);
       expect(calls[0]).toBe('GET /app');
-      expect(calls.filter((entry) => entry.endsWith('/access_tokens'))).toHaveLength(2);
+      // The metadata and snapshot paths hold the identical repository-scoped
+      // contents/pull_requests binding, so they share one cached installation token.
+      expect(calls.filter((entry) => entry.endsWith('/access_tokens'))).toHaveLength(1);
       expect(result.pullRequest).toEqual({
         title: 'Actual GitHub title',
         authorLogin: 'dependabot[bot]',
