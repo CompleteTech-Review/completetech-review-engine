@@ -1,5 +1,6 @@
 import { createAppJwt } from './app-auth.js';
 import type { App } from './app-auth.js';
+import { cachedToken, invalidateToken, storeToken, type TokenScope } from './token-cache.js';
 
 export type InstallationBinding = Readonly<{
   app: App;
@@ -142,7 +143,16 @@ export function createInstallationClient(
     [`${prefix}_CLIENT_ID`]: environment[`${prefix}_CLIENT_ID`],
     [`${prefix}_PRIVATE_KEY_PATH`]: environment[`${prefix}_PRIVATE_KEY_PATH`],
   };
-  let token: { value: string; expires: number } | undefined;
+  // Fixed least-privilege scope for this call path; shared with any other client
+  // holding the identical binding through the process-wide installation cache.
+  const scope: TokenScope = {
+    app: binding.app,
+    clientId: env[`${prefix}_CLIENT_ID`],
+    keyPath: env[`${prefix}_PRIVATE_KEY_PATH`],
+    installationId: binding.installationId,
+    repositories: [binding.repositoryId],
+    permissions: { contents: 'read', pull_requests: 'read' },
+  };
   let closed = false;
   const lifetime = new AbortController();
 
@@ -184,7 +194,7 @@ export function createInstallationClient(
       }
       if (response.status !== (data ? 201 : 200)) {
         await response.body?.cancel().catch(() => {});
-        if (response.status === 401) token = undefined;
+        if (response.status === 401) invalidateToken(transport, scope, credential);
         throw new SnapshotTransportError('http', response.status);
       }
       const result = await read(response, json, controller.signal);
@@ -247,7 +257,8 @@ export function createInstallationClient(
       ) {
         path = `/repos/${binding.owner}/${binding.repo}/git/blobs/${operation.sha}`;
       } else return fail('configuration');
-      if (!token || Date.now() >= token.expires - 60000) {
+      let credential = cachedToken(transport, scope);
+      if (!credential) {
         let jwt: string;
         try {
           jwt = await createAppJwt(binding.app, env);
@@ -262,22 +273,21 @@ export function createInstallationClient(
             jwt,
             true,
             signal,
-            {
-              repository_ids: [binding.repositoryId],
-              permissions: { contents: 'read', pull_requests: 'read' },
-            },
+            { repository_ids: [binding.repositoryId], permissions: { ...scope.permissions } },
           ),
           binding.repositoryId,
         );
         if (closed) return fail('closed');
         if (signal.aborted) return fail('cancelled');
-        token = minted;
+        storeToken(transport, scope, minted);
+        credential = minted.value;
       }
-      return exchange(path, token.value, json, signal);
+      return exchange(path, credential, json, signal);
     },
     close(): void {
+      // Closing ends this client only; the shared cache entry expires on its own
+      // and remains scoped to the identical binding.
       closed = true;
-      token = undefined;
       lifetime.abort();
     },
   };

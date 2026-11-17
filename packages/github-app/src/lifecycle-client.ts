@@ -1,4 +1,11 @@
 import { createAppJwt } from './app-auth.js';
+import {
+  cachedToken,
+  evictInstallation,
+  invalidateToken,
+  storeToken,
+  type TokenScope,
+} from './token-cache.js';
 
 export interface LifecycleBinding {
   readonly tenantId: string;
@@ -122,6 +129,18 @@ export async function captureInstallationLifecycle(
     [`${prefix}_PRIVATE_KEY_PATH`]: sourceEnvironment[`${prefix}_PRIVATE_KEY_PATH`],
   };
   const transport = options.transport ?? fetch;
+  // Installation-wide metadata:read is the minimum that can enumerate the selected
+  // repositories. Reconciliations of one installation reuse it until expiry minus
+  // the shared safety margin instead of minting on every capture.
+  const scope: TokenScope = {
+    app: binding.app,
+    clientId: environment[`${prefix}_CLIENT_ID`],
+    keyPath: environment[`${prefix}_PRIVATE_KEY_PATH`],
+    installationId: binding.githubInstallationId,
+    appId: binding.githubAppId,
+    repositories: 'all',
+    permissions: { metadata: 'read' },
+  };
   const lifetime = new AbortController();
   let timedOut = false;
   const stop = () => lifetime.abort();
@@ -202,6 +221,7 @@ export async function captureInstallationLifecycle(
       }
       if (response.status !== (body ? 201 : 200)) {
         void response.body?.cancel().catch(() => {});
+        if (response.status === 401) invalidateToken(transport, scope, credential);
         return fail('http', response.status);
       }
       if (!response.body) return fail('response');
@@ -267,7 +287,8 @@ export async function captureInstallationLifecycle(
       });
     }
     const first = await request(path, appJwt, undefined, true);
-    if (first === null)
+    if (first === null) {
+      evictInstallation(transport, scope);
       return Object.freeze({
         state: 'deleted',
         installationId: binding.githubInstallationId,
@@ -276,34 +297,42 @@ export async function captureInstallationLifecycle(
         suspendedAt: null,
         repositories: Object.freeze([]),
       });
+    }
     const initial = installation(first);
+    if (initial.suspendedAt !== null) evictInstallation(transport, scope);
     let repositories: readonly LifecycleRepository[] = Object.freeze([]);
     if (initial.suspendedAt === null) {
-      const token = object(
-        await request(`${path}/access_tokens`, appJwt, { permissions: { metadata: 'read' } }),
-      );
-      if (
-        typeof token.token !== 'string' ||
-        token.token.length < 1 ||
-        token.token.length > 4096 ||
-        [...token.token].some(
-          (character) => character.charCodeAt(0) < 33 || character.charCodeAt(0) > 126,
+      async function mint(): Promise<string> {
+        const token = object(
+          await request(`${path}/access_tokens`, appJwt, { permissions: { ...scope.permissions } }),
+        );
+        if (
+          typeof token.token !== 'string' ||
+          token.token.length < 1 ||
+          token.token.length > 4096 ||
+          [...token.token].some(
+            (character) => character.charCodeAt(0) < 33 || character.charCodeAt(0) > 126,
+          )
         )
-      )
-        return fail('response');
-      const expires = timestamp(token.expires_at);
-      if (
-        Date.parse(expires) <= Date.now() + maxTotalMs ||
-        Date.parse(expires) > Date.now() + 65 * 60000
-      )
-        return fail('response');
-      const permissions = object(token.permissions);
-      if (
-        permissions.metadata !== 'read' ||
-        Object.entries(permissions).some(([name, level]) => name !== 'metadata' || level !== 'read')
-      )
-        return fail('response');
-      const credential = token.token;
+          return fail('response');
+        const expires = timestamp(token.expires_at);
+        if (
+          Date.parse(expires) <= Date.now() + maxTotalMs ||
+          Date.parse(expires) > Date.now() + 65 * 60000
+        )
+          return fail('response');
+        const permissions = object(token.permissions);
+        if (
+          permissions.metadata !== 'read' ||
+          Object.entries(permissions).some(
+            ([name, level]) => name !== 'metadata' || level !== 'read',
+          )
+        )
+          return fail('response');
+        storeToken(transport, scope, { value: token.token, expires: Date.parse(expires) });
+        return token.token;
+      }
+      const credential = cachedToken(transport, scope, maxTotalMs) ?? (await mint());
       async function enumerate(): Promise<readonly LifecycleRepository[]> {
         const rows: LifecycleRepository[] = [];
         const seen = new Set<string>();
