@@ -111,12 +111,14 @@ function parseLcov(input: Uint8Array, root: string | undefined): HitTable {
     throw new NormalizationError('invalid_input');
   }
   const table = new HitTable();
+  const versions = new Map<string, string>();
+  const checksums = new Map<string, Map<number, string>>();
   let current: {
     path: string;
     lines: Map<number, number>;
     found?: number;
     hit?: number;
-    hasVersion?: boolean;
+    sawVersion?: boolean;
   } | null = null;
   for (const line of source.split(/\r?\n/u)) {
     if (!line.trim() || line.startsWith('#')) continue;
@@ -145,18 +147,34 @@ function parseLcov(input: Uint8Array, root: string | undefined): HitTable {
       current = { path: repositoryRelativePath(value, 'invalid_coverage', root), lines: new Map() };
     } else if (!current) throw new NormalizationError('invalid_coverage');
     else if (key === 'VER') {
-      if (current.hasVersion || value.length === 0)
+      const previous = versions.get(current.path);
+      if (current.sawVersion || !value || (previous !== undefined && previous !== value))
         throw new NormalizationError('invalid_coverage');
-      current.hasVersion = true;
+      current.sawVersion = true;
+      versions.set(current.path, value);
     } else if (key === 'DA') {
-      const [number, hits, ...rest] = value.split(',');
-      if (rest.length > 1) throw new NormalizationError('invalid_coverage');
+      const [number, hits, checksum, ...extra] = value.split(',');
+      if (extra.length > 0) throw new NormalizationError('invalid_coverage');
       const lineNumber = positiveInteger(number, 'invalid_coverage');
+      if (checksum) {
+        let fileChecksums = checksums.get(current.path);
+        if (!fileChecksums) {
+          fileChecksums = new Map();
+          checksums.set(current.path, fileChecksums);
+        }
+        const previous = fileChecksums.get(lineNumber);
+        if (previous !== undefined && previous !== checksum)
+          throw new NormalizationError('invalid_coverage');
+        fileChecksums.set(lineNumber, checksum);
+      }
       current.lines.set(lineNumber, (current.lines.get(lineNumber) ?? 0) + hitCount(hits));
       if (current.lines.size > COVERAGE_MAX_LINE_RECORDS)
         throw new NormalizationError('size_limit');
-    } else if (key === 'LF') current.found = hitCount(value);
-    else if (key === 'LH') current.hit = hitCount(value);
+    } else if (key === 'LF' || key === 'LH') {
+      const summary = key === 'LF' ? 'found' : 'hit';
+      if (current[summary] !== undefined) throw new NormalizationError('invalid_coverage');
+      current[summary] = hitCount(value);
+    }
   }
   if (current || table.files.size === 0) throw new NormalizationError('invalid_coverage');
   return table;

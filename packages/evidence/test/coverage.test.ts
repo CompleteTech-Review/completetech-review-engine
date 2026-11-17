@@ -151,6 +151,26 @@ describe('coverage report validation', () => {
     ]);
   });
 
+  it('merges only compatible explicit LCOV source identities', () => {
+    const section = (version: string, checksum: string, hits: number) =>
+      ['SF:src/a.ts', 'VER:' + version, ['DA:1', hits, checksum].join(','), 'end_of_record'].join(
+        '\n',
+      ) + '\n';
+    const first = section('revision-a', 'line-a', 0);
+    const matched = section('revision-a', 'line-a', 1);
+    const report = normalizeCoverage(
+      bytes(first + matched),
+      provenance,
+      [{ path: 'src/a.ts', lines: [{ start: 1, end: 1 }] }],
+      { format: 'lcov' },
+    );
+    expect(report.files.find((file) => file.path === 'src/a.ts')?.covered).toEqual([
+      { start: 1, end: 1 },
+    ]);
+    fails(bytes(first + section('revision-b', 'line-a', 1)), 'lcov', 'invalid_coverage');
+    fails(bytes(first + section('revision-a', 'line-b', 1)), 'lcov', 'invalid_coverage');
+  });
+
   it('rejects a truncated lcov record whose LF/LH totals disagree', () => {
     fails(fixture('coverage-truncated.lcov'), 'lcov', 'invalid_coverage');
     fails(bytes('SF:src/a.ts\nDA:1,1\nLF:2\nend_of_record\n'), 'lcov', 'invalid_coverage');
@@ -161,6 +181,8 @@ describe('coverage report validation', () => {
     ['DA outside a record', 'DA:1,1\n'],
     ['VER before SF', 'VER:rev\nSF:src/a.ts\nend_of_record\n'],
     ['VER after end_of_record', 'SF:src/a.ts\nend_of_record\nVER:rev\n'],
+    ['duplicate LF', 'SF:src/a.ts\nDA:1,1\nLF:2\nLF:1\nend_of_record\n'],
+    ['duplicate LH', 'SF:src/a.ts\nDA:1,1\nLH:0\nLH:1\nend_of_record\n'],
     ['duplicate VER', 'SF:src/a.ts\nVER:rev\nVER:rev\nend_of_record\n'],
     ['nested SF', 'SF:src/a.ts\nSF:src/b.ts\nend_of_record\n'],
     ['indexed SF', 'SF:12,src/a.ts\nDA:1,1\nend_of_record\n'],

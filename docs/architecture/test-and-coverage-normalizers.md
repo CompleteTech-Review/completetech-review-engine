@@ -50,8 +50,11 @@ lines, and `TN` between source sections or before the first one. An `SF` record
 opens each section and preserves filename whitespace. A payload beginning with
 digits followed by a comma is reserved for indexed SF syntax and raises
 `invalid_coverage`. Other commas are allowed in filenames. The section allows one
-nonempty `VER`, `DA` records with optional checksums, and `LF`/`LH` totals
-that must agree with the `DA` lines when present. It ends with `end_of_record`.
+nonempty `VER`, `DA` records with optional checksums, and at most one each of
+`LF` and `LH`. Supplied totals must agree with the `DA` lines. Conflicting
+explicit versions for the same repository file or explicit checksums for the
+same source line raise `invalid_coverage` before the records can be combined.
+A section ends with `end_of_record`.
 Within a section, the parser skips the payloads of function records `FN`,
 `FNDA`, `FNF`, `FNH`, `FNL`, and `FNA`, and branch records `BRDA`, `BRF`,
 and `BRH`. Other keys, including the upstream `KF` marker, raise
