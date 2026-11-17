@@ -180,6 +180,11 @@
       "version": "0046",
       "name": "0046_base_config_binding.sql",
       "checksum": "f2302409dafe059792edf2e52786a3728fc293f9aad56d9b88b2b987fbdcd7b5"
+    },
+    {
+      "version": "0047",
+      "name": "0047_review_run_change_areas.sql",
+      "checksum": "e592b473d614faaea69ef4f01e70796c8ee790a74d1d00970ef9c5d73194b957"
     }
   ],
   "catalog": [
@@ -487,6 +492,11 @@
       "kind": "array_type",
       "name": "_review_run_agents",
       "definition": ["review_run_agents", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_review_run_change_areas",
+      "definition": ["review_run_change_areas", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -14533,6 +14543,167 @@
     },
     {
       "kind": "column",
+      "name": "review_run_change_areas.classification",
+      "definition": [
+        5,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_change_areas.classification_digest",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_change_areas.created_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_change_areas.head_sha",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_change_areas.review_run_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_change_areas.taxonomy_version",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_change_areas.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "review_runs.commit_snapshot_id",
       "definition": [
         5,
@@ -19526,6 +19697,11 @@
     {
       "kind": "composite_type",
       "name": "review_run_agents",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "review_run_change_areas",
       "definition": ["ctr", null, null]
     },
     {
@@ -24613,6 +24789,115 @@
     },
     {
       "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_check",
+      "definition": [
+        "CHECK ((classification ->> 'taxonomyVersion'::text) IS NOT NULL AND (classification ->> 'taxonomyVersion'::text) = taxonomy_version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_classification_check",
+      "definition": [
+        "CHECK (jsonb_typeof(classification) = 'object'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_classification_check1",
+      "definition": [
+        "CHECK (jsonb_typeof(classification -> 'files'::text) = 'array'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_classification_check2",
+      "definition": [
+        "CHECK (jsonb_typeof(classification -> 'areas'::text) = 'array'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_classification_check3",
+      "definition": [
+        "CHECK (octet_length(classification::text) <= 8388608)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_classification_digest_check",
+      "definition": [
+        "CHECK (classification_digest ~ '^[0-9a-f]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, review_run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_review_run_id_head_sha_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, head_sha, tenant_id) REFERENCES review_runs(id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_taxonomy_version_check",
+      "definition": [
+        "CHECK (taxonomy_version ~ '^ctr-areas-v[1-9][0-9]*$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_change_areas.review_run_change_areas_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "review_runs.review_runs_commit_snapshot_id_head_sha_pull_request_id_re_fkey",
       "definition": [
         "FOREIGN KEY (commit_snapshot_id, head_sha, pull_request_id, repository_id, tenant_id) REFERENCES commit_snapshots(id, head_sha, pull_request_id, repository_id, tenant_id) ON DELETE RESTRICT",
@@ -26580,6 +26865,16 @@
       "name": "prevent_review_execution_evidence_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_execution_evidence_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review execution evidence is immutable' USING ERRCODE = '23514';\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_review_run_change_area_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_run_change_area_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review run change areas are immutable' USING ERRCODE = '23514';\nEND $function$\n",
         "ctr",
         null,
         null
@@ -30180,6 +30475,21 @@
       "name": "review_run_agents_tenant_run_idx",
       "definition": [
         "CREATE INDEX review_run_agents_tenant_run_idx ON <fixture_schema>.review_run_agents USING btree (tenant_id, review_run_id, stage)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_run_change_areas_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX review_run_change_areas_pkey ON <fixture_schema>.review_run_change_areas USING btree (tenant_id, review_run_id)",
         true,
         true,
         true,
@@ -42709,6 +43019,52 @@
     },
     {
       "kind": "index_column",
+      "name": "review_run_change_areas_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_run_change_areas_pkey.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "review_runs_config_snapshot_idx.1",
       "definition": [
         "repository_config_snapshot_id",
@@ -48484,6 +48840,26 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"review_run_change_areas\", \"review_run_change_areas_review_run_id_head_sha_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_run_change_areas\", \"review_run_change_areas_review_run_id_head_sha_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_run_change_areas\", \"review_run_change_areas_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_run_change_areas\", \"review_run_change_areas_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"review_runs\", \"consensus_decisions_review_run_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -48581,6 +48957,16 @@
       "kind": "internal_trigger",
       "name": "[\"review_runs\", \"review_run_agents_review_run_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_cascade_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"review_run_change_areas_review_run_id_head_sha_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"review_run_change_areas_review_run_id_head_sha_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -49311,6 +49697,16 @@
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"review_run_agents_tenant_id_fkey\", 9, \"\\\"RI_FKey_cascade_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"review_run_change_areas_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"review_run_change_areas_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -51286,6 +51682,30 @@
     },
     {
       "kind": "policy",
+      "name": "review_run_change_areas.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_run_change_areas.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "review_runs.ctr_tenant_access",
       "definition": [
         "*",
@@ -52954,6 +53374,26 @@
     },
     {
       "kind": "relation",
+      "name": "review_run_change_areas",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "review_runs",
       "definition": [
         "r",
@@ -54292,6 +54732,24 @@
       "name": "review_run_agents.review_run_agents_key_immutable",
       "definition": [
         "CREATE TRIGGER review_run_agents_key_immutable BEFORE UPDATE ON review_run_agents FOR EACH ROW EXECUTE FUNCTION prevent_idempotency_key_change()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_run_change_areas.review_run_change_areas_immutable",
+      "definition": [
+        "CREATE TRIGGER review_run_change_areas_immutable BEFORE DELETE OR UPDATE ON review_run_change_areas FOR EACH ROW EXECUTE FUNCTION prevent_review_run_change_area_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_run_change_areas.review_run_change_areas_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_run_change_areas_prevent_truncate BEFORE TRUNCATE ON review_run_change_areas FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_run_change_area_mutation()",
         "O",
         null
       ]
