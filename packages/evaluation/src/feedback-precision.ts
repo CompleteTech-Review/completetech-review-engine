@@ -52,9 +52,8 @@ export function scoreFeedbackPrecision(
     byId.set(finding.findingId, finding);
   }
 
-  // Keyed by idempotency key. A redelivery (same key, same signal apart from a later
-  // observation time, e.g. a webhook redelivered with a new receive time) counts once
-  // at its earliest time; any other difference under the same key is a bug.
+  // GitHub webhook redeliveries can change their receipt time. All other sources
+  // carry an immutable event time as part of the signal identity.
   const seen = new Map<string, { identity: string; signal: CapturedFeedbackSignal }>();
   for (const input of signalInputs) {
     const parsed = CapturedFeedbackSignalSchema.safeParse(input);
@@ -65,7 +64,11 @@ export function scoreFeedbackPrecision(
     if (finding.reviewRunId !== signal.reviewRunId) {
       throw new FeedbackPrecisionError('review_run_mismatch');
     }
-    const identity = JSON.stringify({ ...signal, occurredAt: undefined });
+    const usesReceiptTime =
+      signal.source === 'github_review_thread' || signal.source === 'github_review';
+    const identity = JSON.stringify(
+      usesReceiptTime ? { ...signal, occurredAt: undefined } : signal,
+    );
     const previous = seen.get(signal.idempotencyKey);
     if (previous !== undefined) {
       if (previous.identity !== identity) throw new FeedbackPrecisionError('idempotency_conflict');

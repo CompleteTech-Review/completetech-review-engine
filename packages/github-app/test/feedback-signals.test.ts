@@ -81,6 +81,22 @@ describe('GitHub webhook feedback mapping', () => {
     expect(new Set(signals.map((s) => s.idempotencyKey)).size).toBe(2);
   });
 
+  it.each([{ id: 7 }, { id: 7, type: false }, { id: 7, type: 'Organization' }])(
+    'requires an explicit human or bot type on webhook and reaction actors (%j)',
+    (user) => {
+      const delivery = thread('resolved');
+      expect(() =>
+        mapGitHubFeedbackDelivery(
+          { ...delivery, payload: { ...delivery.payload, sender: user } },
+          index,
+        ),
+      ).toThrow('sender');
+      expect(() =>
+        mapCommentReactions(101, [{ id: 1, content: '+1', user, created_at: receivedAt }], index),
+      ).toThrow('reaction_user');
+    },
+  );
+
   it('fails closed on malformed payloads', () => {
     const bad =
       (payload: unknown, event = 'pull_request_review_thread') =>
@@ -97,7 +113,9 @@ describe('GitHub webhook feedback mapping', () => {
         thread: { comments: [{ id: 1, in_reply_to_id: 2 }] },
       }),
     ).toThrow('thread_root');
-    expect(bad({ action: 'resolved', sender: { id: 'x' }, thread: {} })).toThrow('sender');
+    expect(bad({ action: 'resolved', sender: { ...human, id: 'x' }, thread: {} })).toThrow(
+      'sender',
+    );
     expect(
       bad({ action: 'dismissed', sender: human, review: { id: -1 } }, 'pull_request_review'),
     ).toThrow('review_id');
@@ -144,6 +162,7 @@ describe('applied suggestion detection', () => {
     commentBody: body,
     startLine: 2,
     original: 'return 10;',
+    change: { startLine: 2, removed: 'return 10;', added: 'const limit = MAX;\nreturn limit;' },
     fileAtCommit: 'function f() {\nconst limit = MAX;\nreturn limit;\n}\n',
     commit: {
       sha: 'a'.repeat(40),
@@ -195,6 +214,41 @@ describe('applied suggestion detection', () => {
       ),
     ).toEqual([]);
   });
+
+  it('requires the anchored replacement in the candidate commit diff', () => {
+    const laterCommit = {
+      ...observation,
+      fileAtCommit: `${observation.fileAtCommit}const unrelated = true;\n`,
+      commit: { ...observation.commit, sha: 'b'.repeat(40) },
+    };
+    const { change, ...withoutChange } = laterCommit;
+    expect(mapAppliedSuggestion(withoutChange, index)).toEqual([]);
+    expect(
+      mapAppliedSuggestion(
+        { ...laterCommit, change: { startLine: 5, removed: '', added: 'const unrelated = true;' } },
+        index,
+      ),
+    ).toEqual([]);
+    expect(
+      mapAppliedSuggestion({ ...observation, change: { ...change, removed: 'return 20;' } }, index),
+    ).toEqual([]);
+    expect(
+      mapAppliedSuggestion({ ...observation, change: { ...change, added: '' } }, index),
+    ).toEqual([]);
+  });
+
+  it.each([undefined, null, 0, 'false'])(
+    'requires explicit non-bot commit authorship (%s)',
+    (authorIsBot) => {
+      const commit = { ...observation.commit, authorIsBot };
+      expect(
+        mapAppliedSuggestion(
+          { ...observation, commit: commit as unknown as typeof observation.commit },
+          index,
+        ),
+      ).toEqual([]);
+    },
+  );
 
   it('does not report an empty (deletion) suggestion as applied', () => {
     const deletion = {

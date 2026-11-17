@@ -71,17 +71,34 @@ describe('per-agent precision from feedback signals', () => {
     expect(result[0]?.accepted).toBe(1);
   });
 
-  it('treats a redelivery with a later receive time as the same signal at its first time', () => {
-    const resolve = signal('f1', 'resolve', 1);
-    const dismiss = signal('f1', 'dismiss', 5);
-    const redelivered = { ...resolve, occurredAt: '2026-11-03T12:09:00.000Z' };
+  it.each([
+    ['github_review_thread', 'resolve', 'dismiss'],
+    ['github_review', 'override', 'thumbs_up'],
+  ])('scores a %s redelivery at its earliest receipt time', (source, kind, laterKind) => {
+    const first = signal('f1', kind, 1, { source });
+    const later = signal('f1', laterKind, 5);
+    const redelivered = { ...first, occurredAt: '2026-11-03T12:09:00.000Z' };
+    const expected =
+      laterKind === 'dismiss' ? { accepted: 0, rejected: 1 } : { accepted: 1, rejected: 0 };
     for (const order of [
-      [resolve, dismiss, redelivered],
-      [redelivered, dismiss, resolve],
+      [first, later, redelivered],
+      [redelivered, later, first],
     ]) {
       const result = scoreFeedbackPrecision(findings.slice(0, 1), order);
-      expect(result[0]).toMatchObject({ accepted: 0, rejected: 1 });
+      expect(result[0]).toMatchObject(expected);
     }
+  });
+
+  it.each([
+    ['api', 'resolve'],
+    ['github_reaction', 'thumbs_up'],
+    ['github_suggestion', 'suggestion_applied'],
+  ])('rejects conflicting event timestamps from %s', (source, kind) => {
+    const first = signal('f1', kind, 1, { source });
+    const conflict = { ...first, occurredAt: '2026-11-03T12:09:00.000Z' };
+    expect(() => scoreFeedbackPrecision(findings, [first, conflict])).toThrow(
+      'idempotency_conflict',
+    );
   });
 
   it('fails closed on signals not linked to a known finding or with conflicting keys', () => {

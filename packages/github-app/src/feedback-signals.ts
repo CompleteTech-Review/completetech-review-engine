@@ -50,7 +50,9 @@ interface Actor {
 
 function actor(value: unknown, reason: string): Actor {
   const user = object(value, reason);
-  return { id: githubId(user['id'], reason), bot: user['type'] === 'Bot' };
+  const type = user['type'];
+  if (type !== 'User' && type !== 'Bot') throw new FeedbackPayloadError(reason);
+  return { id: githubId(user['id'], reason), bot: type === 'Bot' };
 }
 
 function signal(
@@ -216,6 +218,17 @@ export interface SuggestionObservation {
   readonly original: string;
   /** The file content at the pushed commit. */
   readonly fileAtCommit: string;
+  /**
+   * The contiguous replacement of the anchored range in the candidate commit's parent diff.
+   * Omit when that diff does not establish a replacement at the anchor.
+   */
+  readonly change?: {
+    /** 1-based first added line in the file at the candidate commit. */
+    readonly startLine: number;
+    /** Removed and added lines, joined by newlines. */
+    readonly removed: string;
+    readonly added: string;
+  };
   readonly commit: {
     readonly sha: string;
     readonly authorId: number;
@@ -226,26 +239,41 @@ export interface SuggestionObservation {
 
 /**
  * GitHub sends no "suggestion applied" event. A suggestion counts as applied when a
- * human-authored commit makes the anchored range equal the suggested text, and that
- * text differs from what was reviewed. Anything else yields no signal.
+ * human-authored commit replaces the reviewed lines at the anchor with the suggested
+ * text, as shown by its parent diff and the resulting file.
  */
 export function mapAppliedSuggestion(
   observation: SuggestionObservation,
   index: PublishedFindingIndex,
 ): CapturedFeedbackSignal[] {
   const ref = index.comments.get(githubId(observation.commentId, 'comment_id'));
-  if (ref === undefined || observation.commit.authorIsBot) return [];
+  if (ref === undefined || observation.commit.authorIsBot !== false) return [];
   if (!/^[0-9a-f]{40}$/.test(observation.commit.sha)) throw new FeedbackPayloadError('commit_sha');
   if (!Number.isSafeInteger(observation.startLine) || observation.startLine < 1) {
     throw new FeedbackPayloadError('start_line');
   }
   const suggestion = extractSuggestion(observation.commentBody);
+  const { change } = observation;
   // An empty block deletes the range; deletions are not detected (a blank line at
   // startLine would otherwise look like an applied deletion).
-  if (suggestion === undefined || suggestion === '' || suggestion === observation.original) {
+  if (
+    suggestion === undefined ||
+    suggestion === '' ||
+    change?.startLine !== observation.startLine
+  ) {
     return [];
   }
-  const expected = suggestion.split(/\r?\n/);
+  const normalize = (text: string) => text.replace(/\r\n/g, '\n');
+  const replacement = normalize(suggestion);
+  const original = normalize(observation.original);
+  if (
+    original === replacement ||
+    normalize(change.removed) !== original ||
+    normalize(change.added) !== replacement
+  ) {
+    return [];
+  }
+  const expected = replacement.split('\n');
   const lines = observation.fileAtCommit.split(/\r?\n/);
   const start = observation.startLine - 1;
   const actual = lines.slice(start, start + expected.length);
