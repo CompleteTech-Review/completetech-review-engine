@@ -713,7 +713,10 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     proxyStats?: () => Record<string, number>,
   ) {
     const stageAggregates = new Map<string, StageAggregate>();
-    const diagnosticPrefix = process.env.CTR_REFERENCE_DIAGNOSTIC_FILE;
+    const instrumentedPrefix = process.env.CTR_REFERENCE_DIAGNOSTIC_FILE;
+    const failurePrefix = process.env.CTR_REFERENCE_FAILURE_FILE;
+    const diagnosticPrefix = instrumentedPrefix ?? failurePrefix;
+    const failureOnly = Boolean(failurePrefix && !instrumentedPrefix);
     if (diagnosticPrefix && !diagnosticPrefix.startsWith('/'))
       throw new Error('Diagnostic file must be absolute');
     const diagnosticPath = diagnosticPrefix ? `${diagnosticPrefix}.${variant}.json` : undefined;
@@ -722,7 +725,8 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     let invalidReferences: number | null = null;
     let duplicateReferences: number | null = null;
     let unexpectedReferences: number | null = null;
-    let probeTermination: 'three_empty' | 'batch_bound' | 'unavailable' | null = null;
+    let probeTermination: 'three_empty' | 'batch_bound' | 'unreported' | 'unavailable' | null =
+      null;
     const checkpoint = (phase: string, receiptIds: Set<string> | null = null) => {
       if (!diagnosticPath) return;
       const byDelivery = new Map(
@@ -788,8 +792,8 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     let started = 0;
     let droppedStageWindows = 0;
     const databaseStages: Record<string, { count: number; totalMs: number; maxMs: number }> = {};
-    checkpoint('initial');
-    const databaseObserver = process.env.CTR_REFERENCE_DIAGNOSTIC_FILE
+    if (instrumentedPrefix) checkpoint('initial');
+    const databaseObserver = instrumentedPrefix
       ? (event: Readonly<IngressDatabaseEvent>) => {
           const key = `${event.stage}:${event.outcome}`;
           const aggregate = databaseStages[key] ?? { count: 0, totalMs: 0, maxMs: 0 };
@@ -865,7 +869,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
           const body = payload(offer.binding, offer.bytes);
           const actualOfferAtMs = performance.now() - started;
           const response = await send(port, offer.binding, body);
-          if (diagnosticPath) {
+          if (instrumentedPrefix) {
             completedResults.set(offer.index, response);
             completed.push({ index: offer.index, status: response.status });
             if (
@@ -884,7 +888,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       );
     } catch (error) {
       workloadFailed = true;
-      checkpoint('workload-failed');
+      if (instrumentedPrefix) checkpoint('workload-failed');
       throw error;
     } finally {
       clearInterval(sample);
@@ -900,32 +904,30 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
     const diagnosticQuery: Database['query'] = async (sql, values) => {
       return checkpointQuery(
         () => database.query(sql, values),
-        () => checkpoint('query-failure'),
+        () => {
+          if (instrumentedPrefix) checkpoint('query-failure');
+        },
       );
     };
     const queueLatency = await diagnosticQuery(
       `SELECT count(*)::integer AS queued_count, percentile_cont(0.99) WITHIN GROUP (ORDER BY extract(epoch FROM (o.queued_at-o.created_at))*1000) AS p99_queue_commit_ms, max(extract(epoch FROM (o.queued_at-o.created_at))*1000)::float AS max_queue_commit_ms FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=ANY($1::text[]) AND o.state='queued'`,
       [results.map((result) => result.id)],
     );
-    const expectedReferences = (
+    const expectedRows = (
       await diagnosticQuery(
-        `SELECT o.id FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=ANY($1::text[])`,
+        `SELECT d.delivery_id,o.id,o.state FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=ANY($1::text[])`,
         [results.map((result) => result.id)],
       )
-    ).rows.map((row) => String(row['id']));
-    if (diagnosticPath) {
-      diagnosticRows = (
-        await diagnosticQuery(
-          `SELECT d.delivery_id,o.id,o.state FROM __SCHEMA__.webhook_outbox o JOIN __SCHEMA__.webhook_deliveries d ON d.id=o.delivery_id WHERE d.delivery_id=ANY($1::text[])`,
-          [results.map((result) => result.id)],
-        )
-      ).rows;
+    ).rows;
+    const expectedReferences = expectedRows.map((row) => String(row['id']));
+    if (instrumentedPrefix) {
+      diagnosticRows = expectedRows;
       checkpoint('before-drain');
     }
     let bodies: string[] = [];
     let receiptProbeUnavailable = false;
     try {
-      if (!diagnosticPath) bodies = await queue.drain();
+      if (!instrumentedPrefix) bodies = await queue.drain();
       else {
         const helperUrl = new URL(
           '../../../packages/queue/test/support/reference-diagnostic-drain.mjs',
@@ -955,7 +957,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       }
     } catch {
       receiptProbeUnavailable = true;
-      if (diagnosticPath) probeTermination = 'unavailable';
+      if (instrumentedPrefix) probeTermination = 'unavailable';
     }
     const references = new Set<string>();
     invalidReferences = 0;
@@ -976,7 +978,7 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
         invalidReferences++;
       }
     }
-    if (diagnosticPath && !receiptProbeUnavailable) {
+    const classifyDiagnosticReceipts = () => {
       const deliveryToIndex = new Map(
         [...completedResults].map(([index, result]) => [result.id, index]),
       );
@@ -989,12 +991,13 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
       invalidReferences = classified.invalid;
       duplicateReferences = classified.duplicate;
       unexpectedReferences = classified.unexpected;
-    }
+    };
+    if (instrumentedPrefix && !receiptProbeUnavailable) classifyDiagnosticReceipts();
     if (receiptProbeUnavailable) {
       invalidReferences = null;
       duplicateReferences = null;
     }
-    if (diagnosticPath)
+    if (instrumentedPrefix)
       checkpoint(
         receiptProbeUnavailable ? 'drain-unavailable' : 'after-drain',
         receiptProbeUnavailable ? null : references,
@@ -1085,21 +1088,43 @@ describe.skipIf(!enabled)('joined signed HTTP / owned PostgreSQL / supported loc
         burstOfferedOverOneSecond: 40,
       }),
     );
-    expect(stageAggregates.size).toBeGreaterThan(0);
-    expect(receiptEvidence).toMatchObject({
-      probe: 'ok',
-      uniqueReferences: 1000,
-      invalidReferences: 0,
-      missingExpected: 0,
-      unexpectedReferences: 0,
-    });
-    expect(queueLatency.rows[0]?.['queued_count']).toBe(1000);
-    expect(stageAggregates.get('send:ok:none')?.count).toBe(1000);
-    expect(stageAggregates.get('confirm:ok:none')?.count).toBe(1000);
-    expect(results).toHaveLength(1000);
-    expect(statuses).toEqual({ '202': 1000 });
-    expect(latencies.at(-1)).toBeLessThan(10_000);
-    expect(pending.rows[0]?.['pending']).toBe(0);
+    try {
+      expect(stageAggregates.size).toBeGreaterThan(0);
+      expect(receiptEvidence).toMatchObject({
+        probe: 'ok',
+        uniqueReferences: 1000,
+        invalidReferences: 0,
+        missingExpected: 0,
+        unexpectedReferences: 0,
+      });
+      expect(queueLatency.rows[0]?.['queued_count']).toBe(1000);
+      expect(stageAggregates.get('send:ok:none')?.count).toBe(1000);
+      expect(stageAggregates.get('confirm:ok:none')?.count).toBe(1000);
+      expect(results).toHaveLength(1000);
+      expect(statuses).toEqual({ '202': 1000 });
+      expect(latencies.at(-1)).toBeLessThan(10_000);
+      expect(pending.rows[0]?.['pending']).toBe(0);
+    } catch (error) {
+      // The gating run uses the ordinary drain and collects evidence only after an assertion fails.
+      if (failureOnly) {
+        try {
+          for (const [index, result] of results.entries()) {
+            completedResults.set(index, result);
+            completed.push({ index, status: result.status });
+          }
+          diagnosticRows = expectedRows;
+          probeTermination = receiptProbeUnavailable ? 'unavailable' : 'unreported';
+          if (!receiptProbeUnavailable) classifyDiagnosticReceipts();
+          checkpoint(
+            receiptProbeUnavailable ? 'drain-unavailable' : 'after-drain',
+            receiptProbeUnavailable ? null : references,
+          );
+        } catch {
+          console.info('Reference failure checkpoint unavailable');
+        }
+      }
+      throw error;
+    }
   }
   it('accounts for every offer in the declared engineering reference at ten times sustained and burst rate', async () => {
     await exerciseReference();

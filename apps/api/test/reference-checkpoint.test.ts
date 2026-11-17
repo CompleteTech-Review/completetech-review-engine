@@ -184,6 +184,22 @@ describe('sanitized checkpoint schema', () => {
       unavailable,
       after,
       { ...after, probeTermination: 'batch_bound', truncated: true },
+      {
+        ...after,
+        probeTermination: 'unreported',
+        offers: [
+          { ...observedRows[0], receiptObserved: false },
+          { ...observedRows[1], status: 503, state: 'pending', receiptObserved: false },
+          { ...unknownOffers[2], status: 503, row: 'missing' },
+          ...observedRows.slice(3),
+        ],
+        intersections: {
+          missingRow: [2],
+          pendingMissing: [1],
+          acceptedMissing: [0],
+          unavailableMissing: [1],
+        },
+      },
     ])
       expect(validCheckpoint(value)).toBe(true);
     for (const value of [
@@ -195,6 +211,7 @@ describe('sanitized checkpoint schema', () => {
       { ...before, completedCount: 999, unknownOfferCount: 1, offers: rows.slice(0, 999) },
       { ...after, probeTermination: 'batch_bound', truncated: false },
       { ...after, probeTermination: 'three_empty', truncated: true },
+      { ...after, probeTermination: 'unreported', truncated: true },
       { ...unavailable, probeTermination: null },
       {
         ...after,

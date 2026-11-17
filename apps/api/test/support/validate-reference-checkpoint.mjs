@@ -140,7 +140,7 @@ export function validCheckpoint(v) {
       if (
         !afterRows ||
         v.receiptProbe !== 'partial' ||
-        !['three_empty', 'batch_bound'].includes(v.probeTermination) ||
+        !['three_empty', 'batch_bound', 'unreported'].includes(v.probeTermination) ||
         v.truncated !== (v.probeTermination === 'batch_bound')
       )
         return false;
