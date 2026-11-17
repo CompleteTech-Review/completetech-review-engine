@@ -126,29 +126,33 @@ export interface AggregateCheckOptions {
   readonly now?: () => Date;
 }
 
-/** The completed check the consolidated composer renders (`DryRunPayload['check']`). */
+/** The completed check the consolidated composer renders. */
 export interface ComposedCheck {
-  readonly name: string;
+  readonly name: typeof AGGREGATE_CHECK_NAME;
   readonly head_sha: string;
+  readonly status: 'completed';
   readonly conclusion: CheckConclusion;
   readonly output: CheckRunOutput;
 }
 
 export interface AggregateCheckLifecycle {
-  readonly status: CheckRunStatus | 'unstarted' | 'create_uncertain';
+  readonly status: CheckRunStatus | 'unstarted' | 'create_uncertain' | 'update_uncertain';
   readonly checkRunId: number | undefined;
   readonly detailsUrl: string;
   queue(signal?: AbortSignal): Promise<CheckRunRecord>;
   start(signal?: AbortSignal): Promise<CheckRunRecord>;
-  complete(check: ComposedCheck, signal?: AbortSignal): Promise<CheckRunRecord>;
+  complete(
+    payload: Readonly<{ runId: string; check: ComposedCheck }>,
+    signal?: AbortSignal,
+  ): Promise<CheckRunRecord>;
 }
 
 /**
  * Drive the one aggregate check for a run through queued, in_progress and completed.
  *
  * Check the existing run's identity and last accepted status before each update.
- * After a failed create or an invalid create response, this instance stops sending
- * writes because GitHub may have accepted the POST. The caller owns durable send
+ * After a failed write or an invalid write response, this instance stops sending
+ * writes because GitHub may have accepted the request. The caller owns durable send
  * intent and reconciliation across restarts and must supply only reconciled state.
  */
 export function createAggregateCheckLifecycle(
@@ -158,11 +162,12 @@ export function createAggregateCheckLifecycle(
   if (typeof options.headSha !== 'string' || !SHA.test(options.headSha)) {
     throw new CheckRunLifecycleError('configuration', 'head SHA must be a full lowercase SHA');
   }
-  const detailsUrl = dashboardRunUrl(options.dashboardOrigin, options.runId);
+  const runId = options.runId;
+  const detailsUrl = dashboardRunUrl(options.dashboardOrigin, runId);
   const headSha = options.headSha;
-  const externalId = `run:${options.runId}`;
+  const externalId = `run:${runId}`;
   const now = options.now ?? (() => new Date());
-  let status: CheckRunStatus | 'unstarted' | 'create_uncertain' = 'unstarted';
+  let status: CheckRunStatus | 'unstarted' | 'create_uncertain' | 'update_uncertain' = 'unstarted';
   let checkRunId: number | undefined;
   if (options.existing) {
     if (!Number.isSafeInteger(options.existing.id) || options.existing.id <= 0) {
@@ -204,13 +209,15 @@ export function createAggregateCheckLifecycle(
 
   async function step(
     to: CheckRunStatus,
-    send: () => Promise<CheckRunRecord>,
+    buildRequest: () => CheckRunCreateRequest | CheckRunUpdateRequest,
     signal: AbortSignal | undefined,
-    conclusion: CheckConclusion | null = null,
   ): Promise<CheckRunRecord> {
     if (busy) throw new CheckRunLifecycleError('transition', 'a check run step is in flight');
     if (status === 'create_uncertain') {
       throw new CheckRunLifecycleError('transition', 'check run creation requires reconciliation');
+    }
+    if (status === 'update_uncertain') {
+      throw new CheckRunLifecycleError('transition', 'check run update requires reconciliation');
     }
     if (status === 'unstarted') {
       if (to !== 'queued') {
@@ -228,13 +235,21 @@ export function createAggregateCheckLifecycle(
         const id = checkRunId!;
         verify(await writer.get(id, signal), status, id, null);
       }
-      const record = verify(await send(), to, checkRunId, conclusion);
-      checkRunId = record.id;
-      status = to;
-      return record;
-    } catch (error) {
-      if (to === 'queued') status = 'create_uncertain';
-      throw error;
+      const request = buildRequest();
+      try {
+        const response =
+          request.status === 'queued'
+            ? await writer.create(request, signal)
+            : await writer.update(checkRunId!, request, signal);
+        const conclusion = request.status === 'completed' ? request.conclusion : null;
+        const record = verify(response, to, checkRunId, conclusion);
+        checkRunId = record.id;
+        status = to;
+        return record;
+      } catch (error) {
+        status = to === 'queued' ? 'create_uncertain' : 'update_uncertain';
+        throw error;
+      }
     } finally {
       busy = false;
     }
@@ -251,36 +266,34 @@ export function createAggregateCheckLifecycle(
     queue(signal) {
       return step(
         'queued',
-        () =>
-          writer.create(
-            {
-              name: AGGREGATE_CHECK_NAME,
-              head_sha: headSha,
-              status: 'queued',
-              external_id: externalId,
-              details_url: detailsUrl,
-            },
-            signal,
-          ),
+        () => ({
+          name: AGGREGATE_CHECK_NAME,
+          head_sha: headSha,
+          status: 'queued',
+          external_id: externalId,
+          details_url: detailsUrl,
+        }),
         signal,
       );
     },
     start(signal) {
       return step(
         'in_progress',
-        () =>
-          writer.update(
-            checkRunId!,
-            { status: 'in_progress', started_at: now().toISOString(), details_url: detailsUrl },
-            signal,
-          ),
+        () => ({ status: 'in_progress', started_at: now().toISOString(), details_url: detailsUrl }),
         signal,
       );
     },
-    complete(check, signal) {
-      if (!check || check.name !== AGGREGATE_CHECK_NAME || check.head_sha !== headSha) {
+    complete(payload, signal) {
+      const check = payload?.check;
+      if (
+        payload?.runId !== runId ||
+        !check ||
+        check.name !== AGGREGATE_CHECK_NAME ||
+        check.status !== 'completed' ||
+        check.head_sha !== headSha
+      ) {
         return Promise.reject(
-          new CheckRunLifecycleError('configuration', 'composed check is for another name or head'),
+          new CheckRunLifecycleError('configuration', 'composed check does not match the run'),
         );
       }
       const output = {
@@ -291,20 +304,14 @@ export function createAggregateCheckLifecycle(
       const conclusion = check.conclusion;
       return step(
         'completed',
-        () =>
-          writer.update(
-            checkRunId!,
-            {
-              status: 'completed',
-              conclusion,
-              completed_at: now().toISOString(),
-              details_url: detailsUrl,
-              output,
-            },
-            signal,
-          ),
+        () => ({
+          status: 'completed',
+          conclusion,
+          completed_at: now().toISOString(),
+          details_url: detailsUrl,
+          output,
+        }),
         signal,
-        conclusion,
       );
     },
   };

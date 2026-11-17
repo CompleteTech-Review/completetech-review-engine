@@ -35,14 +35,16 @@ and `get` and `update` send `GET` and `PATCH` to
 bound App, include a run marker (`external_id`), carry a full head SHA and a known
 status, and have a conclusion only when completed. Writes must echo the status and
 details URL sent. Create must also echo the name and marker. A completing update
-must echo the exact conclusion. The lifecycle verifies the run's identity and prior
-status before every update. Redirects are blocked, bodies are capped at 1 MiB, and
+must echo the exact conclusion. The lifecycle uses a GET to verify the run's
+identity and prior status before every update. Callers of the transport's
+`update` method directly are responsible for that preflight. Redirects are blocked, bodies are capped at 1 MiB, and
 each request has a ten-second deadline. A rejected write reports its HTTP
 status and any integer `Retry-After` seconds; the client never retries on its own.
 
 The sequencing (queued, then in_progress, then completed with a conclusion) and the
 dashboard `details_url` live in `@ctr/review` (`createAggregateCheckLifecycle`), which
-accepts this client as its writer. If create fails, the lifecycle blocks further
-writes in that instance and requires reconciliation before resuming. The caller
-owns durable send intent and reconciliation across restarts. Tests exercise the
+accepts this client as its writer. Completion takes the composed check and its
+run ID together. Once the lifecycle hands off a write to the transport, a failure
+blocks further writes in that instance and requires reconciliation before resuming.
+The caller owns durable send intent and reconciliation across restarts. Tests exercise the
 transport against a loopback HTTP server with synthetic App credentials.

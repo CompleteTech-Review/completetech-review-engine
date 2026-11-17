@@ -21,7 +21,7 @@ import type {
   ReviewFailureMode,
   WorkflowState,
 } from '@ctr/core';
-import { AGGREGATE_CHECK_NAME } from './check-run.js';
+import { AGGREGATE_CHECK_NAME, type ComposedCheck } from './check-run.js';
 import type { MockReviewResult } from './types.js';
 
 /**
@@ -117,17 +117,7 @@ export interface DryRunPayload {
     readonly body: string;
     readonly comments: readonly InlineComment[];
   };
-  readonly check: {
-    readonly name: typeof AGGREGATE_CHECK_NAME;
-    readonly head_sha: string;
-    readonly status: 'completed';
-    readonly conclusion: CheckConclusion;
-    readonly output: {
-      readonly title: string;
-      readonly summary: string;
-      readonly text: string;
-    };
-  };
+  readonly check: ComposedCheck;
   readonly writes: readonly never[];
 }
 

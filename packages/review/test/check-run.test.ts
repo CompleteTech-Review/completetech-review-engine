@@ -9,9 +9,8 @@ import {
   type CheckRunRecord,
   type CheckRunUpdateRequest,
   type CheckRunWriter,
-  type ComposedCheck,
 } from '../src/check-run.js';
-import { renderDryRunPayload, runMockReview } from '../src/index.js';
+import { renderDryRunPayload, runMockReview, type DryRunPayload } from '../src/index.js';
 
 const headSha = 'a'.repeat(40);
 const origin = 'https://app.example.test';
@@ -74,11 +73,15 @@ function fakeWriter(tamper?: (record: CheckRunRecord) => CheckRunRecord, persist
   return { writer, calls, reads };
 }
 
-const composed: ComposedCheck = {
-  name: AGGREGATE_CHECK_NAME,
-  head_sha: headSha,
-  conclusion: 'failure',
-  output: { title: AGGREGATE_CHECK_NAME, summary: 'Blocking findings', text: 'body' },
+const composed: Pick<DryRunPayload, 'runId' | 'check'> = {
+  runId,
+  check: {
+    name: AGGREGATE_CHECK_NAME,
+    head_sha: headSha,
+    status: 'completed',
+    conclusion: 'failure',
+    output: { title: AGGREGATE_CHECK_NAME, summary: 'Blocking findings', text: 'body' },
+  },
 };
 
 describe('aggregate check-run lifecycle', () => {
@@ -126,7 +129,7 @@ describe('aggregate check-run lifecycle', () => {
           conclusion: 'failure',
           completed_at: '2026-11-17T12:00:00.000Z',
           details_url: detailsUrl,
-          output: composed.output,
+          output: composed.check.output,
         },
       },
     ]);
@@ -240,7 +243,8 @@ describe('aggregate check-run lifecycle', () => {
     });
     await lifecycle.queue();
     await expect(lifecycle.start()).rejects.toMatchObject({ reason: 'response' });
-    expect(lifecycle.status).toBe('queued');
+    expect(lifecycle.status).toBe('update_uncertain');
+    expect(lifecycle.checkRunId).toBe(77);
   });
 
   it.each([
@@ -257,8 +261,8 @@ describe('aggregate check-run lifecycle', () => {
       existing: { id: 9, status: 'in_progress' },
     });
     await expect(lifecycle.complete(composed)).rejects.toMatchObject({ reason: 'response' });
-    expect(lifecycle.status).toBe('in_progress');
-    await expect(lifecycle.complete(composed)).rejects.toMatchObject({ reason: 'response' });
+    expect(lifecycle.status).toBe('update_uncertain');
+    await expect(lifecycle.complete(composed)).rejects.toMatchObject({ reason: 'transition' });
     expect(calls).toHaveLength(1);
   });
 
@@ -271,12 +275,79 @@ describe('aggregate check-run lifecycle', () => {
       existing: { id: 9, status: 'in_progress' },
     });
     await expect(
-      lifecycle.complete({ ...composed, head_sha: 'c'.repeat(40) }),
+      lifecycle.complete({ ...composed, check: { ...composed.check, head_sha: 'c'.repeat(40) } }),
     ).rejects.toMatchObject({ reason: 'configuration' });
-    await expect(lifecycle.complete({ ...composed, name: 'Other' })).rejects.toMatchObject({
+    await expect(
+      lifecycle.complete({
+        ...composed,
+        check: { ...composed.check, name: 'Other' as typeof AGGREGATE_CHECK_NAME },
+      }),
+    ).rejects.toMatchObject({
       reason: 'configuration',
     });
     expect(lifecycle.status).toBe('in_progress');
+  });
+
+  it('rejects completion from a different run on the same head before reading or writing', async () => {
+    const { writer, calls, reads } = fakeWriter();
+    const lifecycle = createAggregateCheckLifecycle(writer, {
+      runId,
+      headSha,
+      dashboardOrigin: origin,
+      existing: { id: 9, status: 'in_progress' },
+    });
+    await expect(lifecycle.complete({ ...composed, runId: 'another-run' })).rejects.toMatchObject({
+      reason: 'configuration',
+    });
+    expect(lifecycle.status).toBe('in_progress');
+    expect(reads).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it('allows retry after a failed preflight read that sent no update', async () => {
+    const { writer, calls } = fakeWriter();
+    let failRead = true;
+    const lifecycle = createAggregateCheckLifecycle(
+      {
+        ...writer,
+        get: async (id, signal) => {
+          if (failRead) throw new Error('read failed');
+          return writer.get(id, signal);
+        },
+      },
+      { runId, headSha, dashboardOrigin: origin, existing: { id: 9, status: 'in_progress' } },
+    );
+    await expect(lifecycle.complete(composed)).rejects.toThrow('read failed');
+    expect(lifecycle.status).toBe('in_progress');
+    expect(calls).toEqual([]);
+    failRead = false;
+    await expect(lifecycle.complete(composed)).resolves.toMatchObject({ status: 'completed' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('blocks another update while an uncertain write could still be applied', async () => {
+    const { writer, calls, reads } = fakeWriter();
+    const pending: (() => Promise<CheckRunRecord>)[] = [];
+    const lifecycle = createAggregateCheckLifecycle(
+      {
+        ...writer,
+        async update(id, request, signal) {
+          pending.push(() => writer.update(id, request, signal));
+          throw new Error('network');
+        },
+      },
+      { runId, headSha, dashboardOrigin: origin, existing: { id: 9, status: 'in_progress' } },
+    );
+    await expect(lifecycle.complete(composed)).rejects.toThrow('network');
+    expect(lifecycle.status).toBe('update_uncertain');
+    expect(lifecycle.checkRunId).toBe(9);
+    expect(calls).toEqual([]);
+    await expect(lifecycle.complete(composed)).rejects.toThrow(
+      'check run update requires reconciliation',
+    );
+    expect(reads).toEqual([9]);
+    expect(pending).toHaveLength(1);
+    await expect(pending[0]!()).resolves.toMatchObject({ status: 'completed' });
   });
 
   it('rejects one concurrent step while another is in flight', async () => {
@@ -344,7 +415,7 @@ describe('composer to lifecycle', () => {
       dashboardOrigin: origin,
       existing: { id: 5, status: 'in_progress' },
     });
-    const record = await lifecycle.complete(payload.check);
+    const record = await lifecycle.complete(payload);
     expect(record.conclusion).toBe(payload.check.conclusion);
     expect(calls[0]).toMatchObject({
       request: {
