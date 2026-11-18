@@ -248,7 +248,14 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
     if (current.running) return;
     const at = now();
     refill(current, at);
-    if (current.queue.length === 0) {
+    let entry = current.queue[0];
+    while (entry?.signal?.aborted) {
+      current.queue.shift();
+      entry.abortSubscription?.[Symbol.dispose]();
+      entry.cancel();
+      entry = current.queue[0];
+    }
+    if (!entry) {
       const delay = Math.max(
         current.nextAt - at,
         ...buckets.map((bucket, index) =>
@@ -268,13 +275,8 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
       clearTimeout(current.timer);
       current.timer = undefined;
     }
-    const entry = current.queue.shift()!;
+    current.queue.shift();
     entry.abortSubscription?.[Symbol.dispose]();
-    if (entry.signal?.aborted) {
-      entry.cancel();
-      drain(id, current);
-      return;
-    }
     buckets.forEach((_, index) => {
       current.tokens[index]! -= 1;
     });

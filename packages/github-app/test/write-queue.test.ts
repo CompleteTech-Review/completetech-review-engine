@@ -281,6 +281,38 @@ describe('createWriteQueue', () => {
     expect(third.times).toEqual([1_700_000_001_000]);
   });
 
+  it('discards a shared-signal prefix in one drain and paces the remaining writes', async () => {
+    let clockOffset = 0;
+    const now = vi.fn(() => performance.now() + clockOffset);
+    const queue = createWriteQueue({ now });
+    const controller = new AbortController();
+    const request = { installationId: '42', method: 'PATCH' };
+    const cancelledWrite = vi.fn(() => Promise.resolve());
+    queue.pause('42', 1000);
+    const cancelled = Array.from({ length: 8 }, () =>
+      expect(queue.schedule(request, cancelledWrite, controller.signal)).rejects.toMatchObject({
+        reason: 'cancelled',
+      }),
+    );
+    const { times, done } = record(queue, 2);
+
+    // Expire the pause without firing its timer so abort starts the drain.
+    clockOffset = 1000;
+    now.mockClear();
+    controller.abort();
+    expect(now).toHaveBeenCalledOnce();
+    expect(cancelledWrite).not.toHaveBeenCalled();
+    expect(times).toEqual([1_700_000_000_000]);
+    expect(queue.pending('42')).toBe(1);
+    await Promise.all(cancelled);
+
+    await vi.advanceTimersByTimeAsync(999);
+    expect(times).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(Promise.all(done)).resolves.toEqual([0, 1]);
+    expect(times).toEqual([1_700_000_000_000, 1_700_000_001_000]);
+  });
+
   it('rechecks cancellation before dispatching and charging a write', async () => {
     const controller = new AbortController();
     const queue = createWriteQueue({
