@@ -174,7 +174,7 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
     }
     // On failure the outer transaction owns rollback; issuing RESET ROLE in an
     // aborted transaction would mask the original fixture error with 25P02.
-    const result = await client.query(insertStep(step));
+    const result = await client.query(insertStep(step, true));
     await client.query('RESET ROLE');
     return result;
   }
@@ -274,18 +274,20 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
                 ? { count: null, code: '42501' }
                 : { count: 1, code: undefined },
             );
-            if (!missingRls) {
-              const foreign = await probe(
-                client,
-                tenants[1 - direction]!,
-                insert.text,
-                insert.values,
-              );
-              expect(foreign, `${table} foreign INSERT`).toEqual({
-                count: null,
-                code: parentHidden[table] ?? '42501',
-              });
-            }
+            // Plain INSERT must fail on its own. RETURNING would additionally
+            // apply SELECT visibility and could hide a permissive WITH CHECK.
+            const foreign = await probe(
+              client,
+              tenants[1 - direction]!,
+              insert.text,
+              insert.values,
+            );
+            const insertGuard = operatorOnly.has(table) ? '42501' : parentHidden[table];
+            const foreignCode = missingRls ? insertGuard : (parentHidden[table] ?? '42501');
+            expect(foreign, `${table} foreign INSERT, missing RLS=${missingRls}`).toEqual({
+              count: foreignCode ? null : 1,
+              code: foreignCode,
+            });
             // Actual operator insertion proves the candidate is valid even where
             // ordinary tenant writes are deliberately prohibited.
             rows.push(
@@ -360,6 +362,92 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
       await client.query('SET CONSTRAINTS ALL IMMEDIATE');
     });
   }, 30_000);
+
+  it.each(['payment_provider_events', 'reconciliation_records'])(
+    '%s INSERT probes detect permissive write checks even when SELECT remains isolated',
+    async (table) => {
+      const definitions = async () =>
+        (
+          await fixture.admin.query<{
+            policyname: string;
+            permissive: string;
+            roles: string;
+            cmd: string;
+            qual: string;
+            with_check: string;
+          }>(
+            `SELECT policyname,permissive,roles::text,cmd,qual,with_check
+             FROM pg_policies WHERE schemaname=$1 AND tablename=$2 ORDER BY policyname`,
+            [fixture.schema, table],
+          )
+        ).rows;
+      const original = await definitions();
+      expect(original.map((policy) => policy.policyname)).toEqual([
+        'ctr_tenant_access',
+        'ctr_tenant_guard',
+      ]);
+      for (const permissiveCheck of [false, true]) {
+        await transaction(async (client) => {
+          if (permissiveCheck) {
+            for (const policy of original)
+              await client.query(
+                `ALTER POLICY ${quote(policy.policyname)} ON ${quote(table)} WITH CHECK (true)`,
+              );
+            const changed = (
+              await client.query(
+                `SELECT policyname,permissive,roles::text,cmd,qual,with_check
+                 FROM pg_policies WHERE schemaname=$1 AND tablename=$2 ORDER BY policyname`,
+                [fixture.schema, table],
+              )
+            ).rows;
+            expect(changed).toEqual(original.map((policy) => ({ ...policy, with_check: 'true' })));
+          }
+          const tenants = [randomUUID(), randomUUID()];
+          for (const [index, tenant] of tenants.entries())
+            await seed(
+              client,
+              matrixSteps(tenant, index + 1).find((step) => step.table === 'tenants')!,
+            );
+          const candidate = matrixSteps(tenants[0]!, 1).find((step) => step.table === table)!;
+          const plain = insertStep(candidate);
+          const returning = insertStep(candidate, true);
+          expect(await probe(client, tenants[0]!, plain.text, plain.values)).toEqual({
+            count: 1,
+            code: undefined,
+          });
+          expect(await probe(client, tenants[1]!, plain.text, plain.values)).toEqual(
+            permissiveCheck ? { count: 1, code: undefined } : { count: null, code: '42501' },
+          );
+          // The old INSERT RETURNING probe still rejects under the weakened
+          // write check. This proves why it cannot stand in for plain INSERT.
+          expect(await probe(client, tenants[1]!, returning.text, returning.values)).toEqual({
+            count: null,
+            code: '42501',
+          });
+          const unassigned = insertStep({
+            ...candidate,
+            row: { ...candidate.row, tenant_id: null },
+          });
+          expect(await probe(client, tenants[1]!, unassigned.text, unassigned.values)).toEqual(
+            permissiveCheck ? { count: 1, code: undefined } : { count: null, code: '42501' },
+          );
+          await seed(client, candidate);
+          const select = `SELECT * FROM ${quote(table)} WHERE id=$1`;
+          expect(await probe(client, tenants[0]!, select, [candidate.row['id']])).toEqual({
+            count: 1,
+            code: undefined,
+          });
+          expect(await probe(client, tenants[1]!, select, [candidate.row['id']])).toEqual({
+            count: 0,
+            code: undefined,
+          });
+        });
+        expect(await definitions(), `${table} rollback restores both policy definitions`).toEqual(
+          original,
+        );
+      }
+    },
+  );
 
   it.each(['payment_provider_events', 'reconciliation_records'])(
     '%s quarantines unassigned ingestion rows',

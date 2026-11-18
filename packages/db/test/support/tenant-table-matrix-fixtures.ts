@@ -624,7 +624,7 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
   ];
 }
 
-export function insertStep(step: MatrixStep) {
+export function insertStep(step: MatrixStep, returning = false) {
   const values: unknown[] = [];
   const expressions = Object.values(step.row).map((value) => {
     if (value && typeof value === 'object' && 'expression' in value)
@@ -633,7 +633,7 @@ export function insertStep(step: MatrixStep) {
     return `$${values.length}`;
   });
   return {
-    text: `INSERT INTO ${quote(step.table)} (${Object.keys(step.row).map(quote).join(',')}) OVERRIDING SYSTEM VALUE VALUES (${expressions.join(',')}) RETURNING *`,
+    text: `INSERT INTO ${quote(step.table)} (${Object.keys(step.row).map(quote).join(',')}) OVERRIDING SYSTEM VALUE VALUES (${expressions.join(',')})${returning ? ' RETURNING *' : ''}`,
     values,
   };
 }

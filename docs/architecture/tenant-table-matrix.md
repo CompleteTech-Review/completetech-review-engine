@@ -46,7 +46,10 @@ Each table receives populated, primary-key-addressable canaries for two syntheti
 tenants. The suite attempts SELECT, INSERT, UPDATE, and DELETE in both directions.
 INSERT candidates have fresh keys and already seeded dependencies; a same-tenant
 attempt runs against the exact same candidate before the administrative canary
-insert. SELECT must see one own row and zero foreign rows. Foreign UPDATE and
+insert. Tenant INSERT probes use plain INSERT and assert the affected-row count;
+only administrative seeding requests `RETURNING`. Otherwise an intact SELECT
+policy on returned rows could mask a broken INSERT write check. SELECT must see
+one own row and zero foreign rows. Foreign UPDATE and
 DELETE must affect zero rows, including on append-only tables. UPDATE uses a
 no-op assignment so a table's immutable identity constraints cannot reject a
 changed value before the visibility assertion is meaningful.
@@ -64,7 +67,8 @@ Same-tenant UPDATE/DELETE controls must either affect one row or raise the
 explicit table-specific immutable, transition, or operator guard SQLSTATE. The
 suite also runs an independent rollback transaction with **only the target table's
 RLS disabled before seeding the same synthetic graph**, then repeats the foreign
-read and mutation. This ordering avoids changing a table while deferred constraint
+INSERT, read, and mutation. Plain INSERT must succeed unless an explicitly named
+operator or parent-visibility guard still denies it. This ordering avoids changing a table while deferred constraint
 trigger events are pending; it does not suppress or force those events. The read
 must expose the canary and the mutation must match the same-tenant control.
 An append-only error is consequently distinguishable from a correctly invisible
@@ -84,6 +88,15 @@ a successful same-tenant INSERT. These failures establish denied access through
 the composed database controls; they are not misreported as isolated proof of the
 target table's INSERT `WITH CHECK` policy. Each such table still receives the
 populated SELECT/UPDATE/DELETE sensitivity probes above.
+
+The two nullable ingestion tables also receive a check-only counterfactual. Within
+an owned rollback transaction, both policy `WITH CHECK` clauses become permissive,
+while their SELECT `USING` predicates and all other policy fields remain intact.
+Plain foreign and unassigned INSERTs then succeed, whereas the old INSERT with
+`RETURNING` still raises `42501` and foreign SELECT still sees zero rows. The same
+probes reject under the unchanged policies, and rollback must restore both complete
+policy definitions. This demonstrates the INSERT probe's sensitivity separately
+from SELECT visibility; it does not change any deployed policy.
 
 Every probe rolls back. A separate complete-graph test forces deferred constraints
 immediate, including billing-channel completeness and model-pool membership.
