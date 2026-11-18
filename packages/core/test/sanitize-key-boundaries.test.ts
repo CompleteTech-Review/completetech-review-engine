@@ -816,3 +816,83 @@ describe('source cutoff boundaries before Markdown removal (#1186)', () => {
     },
   );
 });
+
+describe('adjacent quoted scalar association (#1186)', () => {
+  it.each(['se&#99;ret', 'api&lowbar;key', 'se&amp;#99;ret', '"db/se&#99;ret"'])(
+    'keeps encoded header %s separate from a preceding quoted value',
+    (key) => {
+      for (const previousKey of ['password', '"password"', "'password'"]) {
+        for (const previousQuote of ['"', "'"]) {
+          for (const previousValue of [
+            'EarlierValueCanary',
+            'EarlierSecretCanary',
+            `${'A'.repeat(501)}secretValueCanary`,
+          ]) {
+            for (const separator of [',', ';', ', ', ';\n']) {
+              const input = `${previousKey}=${previousQuote}${previousValue}${previousQuote}${separator}${key}="HeaderHeadCanary HeaderTailCanary" keep=evidence END`;
+              const output = sanitizePublishedText(input, { maxLength: 65535 });
+              for (const canary of [previousValue, 'HeaderHeadCanary', 'HeaderTailCanary']) {
+                expect(output, input).not.toContain(canary);
+              }
+              expect(output, input).toContain('keep=evidence END');
+              expect(output, input).not.toContain('CTRNAME');
+            }
+          }
+        }
+      }
+    },
+  );
+
+  it.each([
+    ['"', '&quot;'],
+    ['&quot;', '"'],
+    ["'", '&#39;'],
+    ['&#x22;', '"'],
+  ])('advances past a literal scalar before mixed quotes %s / %s', (open, close) => {
+    for (const previousKey of ['password', '"password"', "'password'"]) {
+      for (const previousQuote of ['"', "'"]) {
+        for (const separator of [',', ';', ', ', ';\n']) {
+          for (const key of ['secret', `${'A'.repeat(520)}secret`, `"${'A'.repeat(520)}secret"`]) {
+            const input = `${previousKey}=${previousQuote}EarlierValueCanary${previousQuote}${separator}${key}=${open}ScalarHeadCanary ScalarTailCanary${close} keep=evidence END`;
+            const output = sanitizePublishedText(input, { maxLength: 65535 });
+            for (const canary of ['EarlierValueCanary', 'ScalarHeadCanary', 'ScalarTailCanary']) {
+              expect(output, input).not.toContain(canary);
+            }
+            expect(output, input).toContain('keep=evidence END');
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('cutoffs inside unfinished inner entity units (#1186)', () => {
+  it.each(['&am&', '&am&#', '&am&#1', '&am&#11', '&am&#112'])(
+    'withholds the retained token when an inner unit ends at %s',
+    (partial) => {
+      for (const marker of ['', '**', '``']) {
+        const retained = `ghs_${'A'.repeat(18)}${marker}${partial}`;
+        const comment = '<!--' + 'X'.repeat(999 - retained.length - 7) + '-->';
+        const token = `ghs_${'A'.repeat(18)}${marker}&am&#112;;bsol;_PayloadCanary${marker}`;
+        const output = sanitizePublishedText(`${comment}${token}`, { maxLength: 100 });
+        expect(output, partial).toContain('REDACTED');
+        expect(output, partial).not.toContain('ghs');
+        expect(output, partial).not.toContain('A'.repeat(18));
+        expect(output, partial).not.toContain('PayloadCanary');
+        expect(Array.from(output).length).toBeLessThanOrEqual(100);
+      }
+    },
+  );
+
+  it('preserves short shapes separated from the incomplete inner entity', () => {
+    for (const separator of [' ', ',', ';', '&nbsp;']) {
+      const retained = `ghs_${'A'.repeat(18)}${separator}&am&#11`;
+      const comment = '<!--' + 'X'.repeat(999 - retained.length - 7) + '-->';
+      const output = sanitizePublishedText(`${comment}${retained}2;;bsol;_ordinary`, {
+        maxLength: 100,
+      });
+      expect(output, separator).not.toContain('REDACTED');
+      expect(output, separator).toContain('A'.repeat(18));
+    }
+  });
+});

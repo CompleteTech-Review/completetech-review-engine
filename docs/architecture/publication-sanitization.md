@@ -30,7 +30,9 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   A bounded stack handles repeatedly encoded names without repeated full-input passes;
   source positions preserve each original header and its semicolon boundaries.
   Header aliases include encoded outer quotes and trailing normalized padding through
-  the literal delimiter. Control removal occurs during entity recognition, including
+  the literal delimiter. A preceding quoted scalar is excluded from header aliases;
+  scalar recognition advances past completed literal values before finding the next
+  assignment. Control removal occurs during entity recognition, including
   when removing an inner control exposes the rest of an outer entity.
   Scalar quotes and installation-token units use that same bounded entity decoding
   so composed encodings cannot discard a credential prefix before a later pass.
@@ -54,7 +56,9 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   This includes cuts after an encoded escape introducer, within its escaped entity,
   across removable controls, or immediately after a flat formatting opener.
   Composed entity prefixes retain the same cutoff association after decoding their
-  complete inner units; their raw semicolons do not become token boundaries.
+  complete inner units, including a trailing stack of unfinished inner prefixes;
+  their raw semicolons do not become token boundaries. Actual separating whitespace
+  or punctuation still ends that association.
   Inline code
   delimiters may have any matching run width within the input bound. Token characters
   before non-token punctuation or whitespace remain private when separated ordinary

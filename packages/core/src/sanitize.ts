@@ -71,6 +71,7 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
   };
   let cutView: ReturnType<typeof decodedSourceView> | undefined;
   let cutPositions: Map<number, number> | undefined;
+  let cutEntityStart = Infinity;
   const partialEntityAtCut = (index: number): boolean => {
     if (cutAt === undefined || index >= cutAt || text.charAt(index) !== '&') return false;
     if (!cutView) {
@@ -79,15 +80,28 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
       cutView.starts.forEach((start, position) => {
         if (!cutPositions!.has(start)) cutPositions!.set(start, position);
       });
+      // A cut may split an inner entity before its semicolon. After complete
+      // reductions, retain the trailing stack of unfinished prefixes (&am&#11),
+      // not just a single prefix. Walk disjoint, bounded fragments once; a real
+      // separator or completed unknown entity stops this cutoff association.
+      let end = cutView.text.length;
+      while (end > 0) {
+        const start = cutView.text.lastIndexOf('&', end - 1);
+        if (
+          start < 0 ||
+          end - start > 34 ||
+          !/^&(?:#(?:[xX][0-9a-fA-F]{0,6}|[0-9]{0,7})?|[A-Za-z][A-Za-z0-9]{0,31})?$/.test(
+            cutView.text.slice(start, end),
+          )
+        ) {
+          break;
+        }
+        cutEntityStart = start;
+        end = start;
+      }
     }
     const position = cutPositions!.get(index);
-    return (
-      position !== undefined &&
-      cutView.text.length - position <= 34 &&
-      /^&(?:#(?:[xX][0-9a-fA-F]{0,6}|[0-9]{0,7})?|[A-Za-z][A-Za-z0-9]{0,31})?$/.test(
-        cutView.text.slice(position),
-      )
-    );
+    return position !== undefined && position >= cutEntityStart;
   };
   const unitAt = (index: number): { value: string; length: number } | undefined => {
     const unit = rawUnitAt(index);
@@ -380,11 +394,21 @@ function aliasOverlongCredentialKeys(text: string): {
   };
   const assignmentTail = (source: string, start: number, quote?: string): boolean =>
     assignmentEnd(source, start, quote) !== undefined;
+  const opensScalar = (source: string, start: number): boolean => {
+    for (let index = start - 1; index >= 0; index--) {
+      const character = source.charAt(index);
+      if (/\s/.test(character)) continue;
+      return character === ':' || character === '=';
+    }
+    return false;
+  };
   // Only alias assignment candidates. A long keyword-bearing value continuation
   // without a delimiter must remain part of the preceding value and be redacted.
   const quoted = text.replace(/"[^"\r\n]*"|'[^'\r\n]*'/g, (name, offset: number) => {
     const quote = name.charAt(0) as '"' | "'";
-    return candidate(name.slice(1, -1)) && assignmentTail(text, offset + name.length, quote)
+    return !opensScalar(text, offset) &&
+      candidate(name.slice(1, -1)) &&
+      assignmentTail(text, offset + name.length, quote)
       ? `${quote}${alias(name.slice(1, -1))}${quote}`
       : name;
   });
@@ -400,6 +424,15 @@ function aliasOverlongCredentialKeys(text: string): {
     const view = decodedSourceView(quoted);
     type Replacement = { start: number; end: number; value: string };
     const replacement = (start: number, end: number, quote?: string): Replacement | undefined => {
+      // A preceding quoted value is not a name, even if its tail contains the
+      // next encoded credential header. Validate the quoted name itself first.
+      if (
+        quote !== undefined &&
+        (opensScalar(view.text, start) ||
+          !CREDENTIAL_KEY_PATTERN.test(view.text.slice(start + 1, end - 1)))
+      ) {
+        return undefined;
+      }
       const delimiterAt = assignmentEnd(view.text, end, quote);
       if (delimiterAt === undefined) return undefined;
       const rawStart = view.starts[start]!;
@@ -465,12 +498,13 @@ const COMPOSITE_ASSIGNMENT_PATTERN = new RegExp(
  * The raw scalar grammar must not consume only the first word of an entity-quoted
  * value: that would erase its key before Markdown decodes the remaining words.
  * Read quote/backslash entities only inside an already recognized assignment value.
+ * Redact complete literal scalars here as well, so credential-shaped text inside a
+ * preceding value cannot later be mistaken for a quoted key with a malformed tail.
  * Keep the existing scalar suffix/next-assignment rules by replacing just the quoted
  * value with a literal quoted marker before those rules run. Do not decode prose or
  * code globally. An opening encoded quote without a close consumes the bounded tail.
  */
-function redactEntityQuotedValues(text: string): string {
-  if (!text.includes('&')) return text;
+function redactQuotedScalarValues(text: string): string {
   const assignments = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
   const unitAt = decodedUnitReader(text);
   let result = '';
@@ -486,6 +520,7 @@ function redactEntityQuotedValues(text: string): string {
     if (opener.value !== '"' && opener.value !== "'") continue;
     let end = valueStart + opener.length;
     let escaped = false;
+    let closed = false;
     let encoded = valueStart !== start || opener.length > 1;
     while (end < text.length) {
       const unit = unitAt(end);
@@ -495,13 +530,16 @@ function redactEntityQuotedValues(text: string): string {
       if (escaped) escaped = false;
       else if (unit.value === '\\') escaped = true;
       else if (unit.value === opener.value) {
+        closed = true;
         break;
       }
     }
-    // Literal-only values keep their existing grammar, including malformed ones.
-    if (!encoded) continue;
+    // Malformed literal-only values keep their existing grammar. Complete values
+    // are replaced as units before either later assignment matcher sees the text.
+    if (!closed && !encoded) continue;
     result += text.slice(cursor, start) + `"${REDACTED}"`;
     cursor = end;
+    // The completed scalar's closing quote cannot become the next key opener.
     assignments.lastIndex = end;
   }
   return result + text.slice(cursor);
@@ -799,7 +837,7 @@ function redactCredentials(input: string, cutAt?: number): string {
   for (const [pattern, replacement] of PRE_PATTERNS) text = text.replace(pattern, replacement);
   if (!CREDENTIAL_KEY_PATTERN.test(text) && !text.includes('&')) return text;
   const names = aliasOverlongCredentialKeys(text);
-  text = redactCompositeValues(redactEntityQuotedValues(names.text));
+  text = redactCompositeValues(redactQuotedScalarValues(names.text));
   const quoted = redactQuotedKeyAssignments(text);
   const firstDelimiter = quoted.text.search(/[:=]/);
   const singleDelimiter =

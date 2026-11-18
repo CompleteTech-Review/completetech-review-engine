@@ -68,3 +68,8 @@ for printable ASCII while retaining all resource assertions and input bounds.
 Apply the markup parser's actual source cutoff before parsing; do not relocate it
 to a shortened display after whitespace or reference definitions are removed.
 Preserve complete short token shapes separated from those source cutoffs.
+
+Keep preceding quoted scalars separate from following encoded credential headers.
+Consume complete literal and encoded scalars before later key matching, and retain
+cutoff provenance through unfinished inner entity prefixes without crossing real
+whitespace or punctuation boundaries.

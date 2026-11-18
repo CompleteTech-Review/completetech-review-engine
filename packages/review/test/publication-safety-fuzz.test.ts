@@ -926,3 +926,83 @@ describe('short token preservation before removed publication tails (#1186)', ()
     },
   );
 });
+
+describe('adjacent quoted scalar publication regressions (#1186)', () => {
+  it.each([
+    'password="EarlierValueCanary",se&#99;ret="HeaderHeadCanary HeaderTailCanary" keep=evidence END',
+    '"password"="EarlierValueCanary";api&lowbar;key="HeaderHeadCanary HeaderTailCanary" keep=evidence END',
+    "password='EarlierSecretCanary';se&amp;#99;ret='HeaderHeadCanary HeaderTailCanary' keep=evidence END",
+    '"password"="EarlierValueCanary";secret="ScalarHeadCanary ScalarTailCanary&quot; keep=evidence END',
+    'password="EarlierValueCanary",secret=&quot;ScalarHeadCanary ScalarTailCanary" keep=evidence END',
+    "'password'='EarlierValueCanary';secret=&#x27;ScalarHeadCanary ScalarTailCanary' keep=evidence END",
+  ])('withholds the full adjacent scalar on every public surface: %s', (input) => {
+    const payload = composeConsolidatedReview({
+      ...baseline,
+      repository: input,
+      policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
+      findings: baseline.findings.map((finding) => ({
+        ...finding,
+        severity: 'high',
+        evidenceLevel: 'static_tool',
+        confidence: 1,
+        title: input,
+        body: input,
+      })),
+    });
+    expect(payload.review.comments).toHaveLength(1);
+    for (const text of [
+      payload.review.body,
+      payload.review.comments[0]!.body,
+      payload.check.output.text ?? '',
+    ]) {
+      const rendered = renderedText(text);
+      for (const canary of [
+        'EarlierValueCanary',
+        'EarlierSecretCanary',
+        'HeaderHeadCanary',
+        'HeaderTailCanary',
+        'ScalarHeadCanary',
+        'ScalarTailCanary',
+      ]) {
+        expect(rendered, input).not.toContain(canary);
+      }
+      expect(rendered, input).toContain('keep=evidence END');
+    }
+  });
+});
+
+describe('unfinished inner token entity publication regressions (#1186)', () => {
+  it.each(['&am&', '&am&#', '&am&#1', '&am&#11', '&am&#112'])(
+    'withholds a title token cut within inner entity %s',
+    (partial) => {
+      const evidence = 'Ordinary evidence END ';
+      const retained = `ghs_${'A'.repeat(18)}${partial}`;
+      const comment = '<!--' + 'X'.repeat(1999 - evidence.length - retained.length - 7) + '-->';
+      const title = `${evidence}${comment}ghs_${'A'.repeat(18)}&am&#112;;bsol;_PayloadCanary`;
+      const payload = composeConsolidatedReview({
+        ...baseline,
+        policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
+        findings: baseline.findings.map((finding) => ({
+          ...finding,
+          severity: 'high',
+          evidenceLevel: 'static_tool',
+          confidence: 1,
+          title,
+          body: evidence,
+        })),
+      });
+      expect(payload.review.comments).toHaveLength(1);
+      for (const text of [
+        payload.review.body,
+        payload.review.comments[0]!.body,
+        payload.check.output.text ?? '',
+      ]) {
+        const rendered = renderedText(text);
+        expect(rendered).not.toContain('ghs_');
+        expect(rendered).not.toContain('A'.repeat(18));
+        expect(rendered).not.toContain('PayloadCanary');
+        expect(rendered).toContain('Ordinary evidence END');
+      }
+    },
+  );
+});
