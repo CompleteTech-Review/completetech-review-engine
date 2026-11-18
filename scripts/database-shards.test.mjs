@@ -1,0 +1,264 @@
+// Source selection and synthetic CLI evidence only: never execute repository DB tests here.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(import.meta.url);
+const repository = resolve(dirname(script), '..');
+const database = join(repository, 'packages/db');
+const require = createRequire(import.meta.url);
+const vitestPackage = require.resolve('vitest/package.json');
+const vitestRoot = dirname(vitestPackage);
+const vitestCLI = join(vitestRoot, 'vitest.mjs');
+const vitestAPI = import.meta.resolve('vitest');
+
+// Allowlist avoids even copying inherited DB/PG credentials, integration flags,
+// NODE_OPTIONS preloads or provider credentials into discovery and CLI children.
+function cleanEnvironment(extra = {}) {
+  const env = { CI: '1', NO_COLOR: '1' };
+  for (const key of ['PATH', 'HOME', 'USER', 'LOGNAME', 'TMPDIR', 'TMP', 'TEMP', 'SystemRoot']) {
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  }
+  return { ...env, ...extra };
+}
+
+async function pinnedVitest() {
+  assert.equal(JSON.parse(await readFile(vitestPackage, 'utf8')).version, '5.1.0');
+  assert.equal(
+    createRequire(join(database, 'package.json')).resolve('vitest/node'),
+    require.resolve('vitest/node'),
+    'discovery and @ctr/db must resolve the same pinned Vitest',
+  );
+  const api = await import('vitest/node');
+  assert.equal(api.version, '5.1.0');
+  return api;
+}
+
+function identity(spec) {
+  return JSON.stringify([spec.project.name, spec.moduleId, spec.pool]);
+}
+
+function unique(values) {
+  assert.equal(new Set(values).size, values.length, 'duplicate test specification or execution');
+  return [...values].sort();
+}
+
+async function selections(BaseSequencer, root, specs) {
+  const shards = [];
+  for (const index of [1, 2]) {
+    const sequencer = new BaseSequencer({ config: { root, shard: { index, count: 2 } } });
+    shards.push(await sequencer.shard([...specs]));
+  }
+  const ids = shards.map((shard) => unique(shard.map(identity)));
+  assert.ok(
+    ids.every((shard) => shard.length > 0),
+    'both shards must select tests',
+  );
+  assert.equal(ids[0].filter((id) => ids[1].includes(id)).length, 0, 'shards overlap');
+  assert.deepEqual(unique(ids.flat()), unique(specs.map(identity)), 'incomplete shard union');
+  return shards;
+}
+
+async function sourceFiles(directory) {
+  const files = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...(await sourceFiles(path)));
+    else if (entry.isFile() && entry.name.endsWith('.test.ts')) files.push(path);
+  }
+  return files.sort();
+}
+
+async function discover() {
+  assert.ok(
+    Object.keys(process.env).every(
+      (key) => !/^(?:DATABASE|DB_|PG|CTR_.*(?:TEST|INTEGRATION))/.test(key),
+    ),
+    'discovery must run in its isolated environment',
+  );
+  const { BaseSequencer, createVitest } = await pinnedVitest();
+  const ctx = await createVitest(
+    'test',
+    {
+      root: database,
+      config: join(database, 'vitest.config.ts'),
+      watch: false,
+    },
+    { envFile: false, envDir: false },
+  );
+  try {
+    assert.equal(ctx.config.sequence.sequencer, BaseSequencer, 'custom sequencer needs review');
+    assert.ok(!ctx.config.sequence.shuffle, 'shuffled selection needs review');
+    assert.equal(ctx.projects.length, 1, 'unexpected test projects');
+    const project = ctx.projects[0];
+    assert.equal(project.name, '');
+    assert.equal(project.config.root, database);
+    assert.equal(project.config.pool, 'forks');
+    assert.deepEqual(project.config.include, ['test/**/*.test.ts']);
+    assert.deepEqual(project.config.exclude, ['**/node_modules/**', '**/.git/**']);
+    assert.deepEqual(ctx.config.project, []);
+    for (const key of [
+      'shard',
+      'changed',
+      'related',
+      'lastFailed',
+      'testNamePattern',
+      'filenamePattern',
+    ]) {
+      assert.equal(ctx.config[key], undefined, `unexpected narrowing: ${key}`);
+    }
+    // Globbing does not start, collect, import or run the real test files or globalSetup.
+    const specs = await ctx.globTestSpecifications();
+    assert.ok(specs.length > 0, 'empty source suite');
+    unique(specs.map(identity));
+    assert.deepEqual(
+      unique(specs.map((spec) => spec.moduleId)),
+      await sourceFiles(join(database, 'test')),
+      'config discovery omits or adds source test files',
+    );
+    const shards = await selections(BaseSequencer, database, specs);
+    console.log(
+      JSON.stringify({
+        evidence: 'source selection only',
+        files: specs.length,
+        shards: shards.map((shard) => shard.length),
+        overlap: 0,
+      }),
+    );
+  } finally {
+    await ctx.close();
+  }
+}
+
+function child(args, options = {}) {
+  const result = spawnSync(process.execPath, args, {
+    cwd: repository,
+    env: cleanEnvironment(),
+    encoding: 'utf8',
+    timeout: 60_000,
+    maxBuffer: 2 * 1024 * 1024,
+    ...options,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.signal, null, result.stderr);
+  return result;
+}
+
+if (process.argv.includes('--discover')) {
+  await discover();
+} else {
+  test('pinned resolved config discovers a complete complementary source partition', () => {
+    const result = child([script, '--discover']);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    console.log(result.stdout.trim());
+  });
+
+  test('actual pinned Vitest CLI dispatches each synthetic file once and retains failures', async () => {
+    const { BaseSequencer } = await pinnedVitest();
+    const temporary = await mkdtemp(join(tmpdir(), 'ctr-db-shards-'));
+    try {
+      const files = [
+        'alpha.test.mjs',
+        'beta.test.mjs',
+        'with whitespace.test.mjs',
+        'nested/gamma.test.mjs',
+        'nested/also spaced.test.mjs',
+      ];
+      await mkdir(join(temporary, 'test/nested'), { recursive: true });
+      await writeFile(join(temporary, 'package.json'), '{"type":"module","private":true}\n');
+      const config = join(temporary, 'vitest.config.mjs');
+      await writeFile(
+        config,
+        `export default { envDir: false, test: {
+        environment: 'node', include: ['test/**/*.test.mjs'], globalSetup: []
+      } };\n`,
+      );
+      for (const [id, file] of files.entries()) {
+        await writeFile(
+          join(temporary, 'test', file),
+          `
+          import { test, expect } from ${JSON.stringify(vitestAPI)};
+          import { appendFileSync } from 'node:fs';
+          test('synthetic assertion ${id}', () => {
+            expect(${id} + 1).toBe(${id + 1});
+            appendFileSync(process.env.CTR_SHARD_MARKERS, ${JSON.stringify(`${id}\n`)});
+          });\n`,
+        );
+      }
+      const specs = files.map((file) => ({
+        project: { name: '' },
+        pool: 'forks',
+        moduleId: join(temporary, 'test', file),
+      }));
+      const selected = await selections(BaseSequencer, temporary, specs);
+      const executions = [];
+      for (const index of [1, 2]) {
+        const markers = join(temporary, `shard-${index}.log`);
+        const result = child(
+          [
+            vitestCLI,
+            'run',
+            '--root',
+            temporary,
+            '--config',
+            config,
+            '--maxWorkers=2',
+            `--shard=${index}/2`,
+          ],
+          {
+            cwd: temporary,
+            env: cleanEnvironment({ CTR_SHARD_MARKERS: markers }),
+          },
+        );
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        const actual = unique((await readFile(markers, 'utf8')).trim().split('\n'));
+        const expected = selected[index - 1].map((spec) => String(specs.indexOf(spec))).sort();
+        assert.deepEqual(actual, expected, `actual CLI dispatch differs for shard ${index}/2`);
+        executions.push(actual);
+      }
+      assert.equal(executions[0].filter((id) => executions[1].includes(id)).length, 0);
+      assert.deepEqual(
+        unique(executions.flat()),
+        files.map((_, id) => String(id)),
+      );
+      const failure = join(temporary, 'failure.test.mjs');
+      const failingSource = `import { test, expect } from ${JSON.stringify(vitestAPI)};
+        test('retains a synthetic failing assertion', () => expect(1).toBe(2));\n`;
+      await writeFile(failure, failingSource);
+      await writeFile(join(temporary, 'failure-peer.test.mjs'), failingSource);
+      const failureConfig = join(temporary, 'failure.config.mjs');
+      await writeFile(
+        failureConfig,
+        `export default { envDir: false, test: {
+        include: ['failure*.test.mjs'], environment: 'node', globalSetup: []
+      } };\n`,
+      );
+      const failed = child(
+        [
+          vitestCLI,
+          'run',
+          '--root',
+          temporary,
+          '--config',
+          failureConfig,
+          '--maxWorkers=2',
+          '--shard=1/2',
+        ],
+        { cwd: temporary },
+      );
+      assert.notEqual(failed.status, 0, 'failing assertion must propagate a nonzero exit');
+      assert.match(failed.stdout + failed.stderr, /retains a synthetic failing assertion/);
+      assert.match(failed.stdout + failed.stderr, /expected 1 to be 2/);
+      console.log(
+        'Synthetic CLI: five files executed once across 1/2 and 2/2; assertion failure retained.',
+      );
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+  });
+}
