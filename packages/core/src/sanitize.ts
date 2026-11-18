@@ -214,6 +214,19 @@ const CREDENTIAL_KEY_SOURCE =
 
 const CREDENTIAL_KEY_PATTERN = new RegExp(CREDENTIAL_KEY_SOURCE, 'i');
 
+/** Reuse repeated entity spellings within one bounded recognition scan. */
+function entityDecoder(): (entity: string) => string {
+  const decoded = new Map<string, string>();
+  return (entity) => {
+    const cached = decoded.get(entity);
+    if (cached !== undefined) return cached;
+    const value = stripControlCharacters(markdown.utils.unescapeAll(entity));
+    // Bound auxiliary storage even when every numeric spelling is different.
+    if (decoded.size < 128) decoded.set(entity, value);
+    return value;
+  };
+}
+
 /**
  * A recognition-only view of entity-bearing text, with raw source positions.
  * A small stack decodes newly exposed entities without rescanning the whole name:
@@ -226,6 +239,7 @@ function decodedSourceView(text: string): {
   readonly ends: readonly number[];
   readonly removed: readonly { start: number; end: number }[];
 } {
+  const decodeEntity = entityDecoder();
   const characters: string[] = [];
   const starts: number[] = [];
   const ends: number[] = [];
@@ -233,7 +247,9 @@ function decodedSourceView(text: string): {
   const removed: { start: number; end: number }[] = [];
   const entity = /^&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});$/;
   const append = (value: string, start: number, end: number): void => {
-    value = stripControlCharacters(value);
+    // Most raw units are printable ASCII. Avoid allocating a control-normalized
+    // string for every such character in a large recognition-only source map.
+    if (value.length !== 1 || value < ' ' || value > '~') value = stripControlCharacters(value);
     if (value === '') removed.push({ start, end });
     for (let index = 0; index < value.length; index++) {
       if (value.charAt(index) === '&') ampersands.push(characters.length);
@@ -251,7 +267,7 @@ function decodedSourceView(text: string): {
       if (characters.length - opening > 34) break;
       const candidate = characters.slice(opening).join('');
       if (!entity.test(candidate)) break;
-      const decoded = markdown.utils.unescapeAll(candidate);
+      const decoded = decodeEntity(candidate);
       if (decoded === candidate) break;
       const start = starts[opening]!;
       const end = ends.at(-1)!;
@@ -266,14 +282,19 @@ function decodedSourceView(text: string): {
 
 /** Decode one entity unit without losing its complete raw span or decoding display text. */
 function decodedUnitReader(text: string): (index: number) => { value: string; length: number } {
+  const decodeEntity = entityDecoder();
   const entity = /&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/y;
+  // A complete entity needs a remaining semicolon. Once it is absent, repeated
+  // ampersands cannot expose a composed unit and need no source-map construction.
+  // The caller separately retains incomplete units at an actual input cutoff.
+  const lastEntityEnd = text.lastIndexOf(';');
   let composed: Map<number, { value: string; length: number }> | undefined;
   return (index) => {
-    if (text.charAt(index) === '&') {
+    if (text.charAt(index) === '&' && index < lastEntityEnd) {
       entity.lastIndex = index;
       const match = entity.exec(text);
       if (match) {
-        const value = stripControlCharacters(markdown.utils.unescapeAll(match[0]));
+        const value = decodeEntity(match[0]);
         if (value !== '&') return { value, length: match[0].length };
       }
       if (match || text.slice(index + 1, index + 35).includes('&')) {
