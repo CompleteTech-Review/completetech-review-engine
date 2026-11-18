@@ -433,6 +433,9 @@ describe('explicit redacted fixture capture and disk replay', () => {
     await expect(recorder.replay(request)).rejects.toBeInstanceOf(FixtureRecorderError);
     await rm(path);
     await writeFile(path, original, { mode: 0o644 });
+    // The creation mode is filtered by the inherited umask; set and prove the unsafe bits.
+    await chmod(path, 0o644);
+    expect((await stat(path)).mode & 0o777).toBe(0o644);
     await expect(recorder.replay(request)).rejects.toBeInstanceOf(FixtureRecorderError);
   });
 });
