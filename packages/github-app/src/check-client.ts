@@ -1,0 +1,493 @@
+import { createAppJwt } from './app-auth.js';
+import { cachedToken, invalidateToken, storeToken, type TokenScope } from './token-cache.js';
+import { createWriteQueue, WriteQueueError, type WriteQueue } from './write-queue.js';
+import type { InstallationBinding } from './installation-client.js';
+
+export type CheckRunBinding = Readonly<InstallationBinding & { appId: number }>;
+export type CheckRunStatus = 'queued' | 'in_progress' | 'completed';
+export type CheckRunOutput = Readonly<{ title: string; summary: string; text: string }>;
+export type CheckRunCreate = Readonly<{
+  name: string;
+  head_sha: string;
+  status: 'queued';
+  external_id: string;
+  details_url: string;
+}>;
+export type CheckRunUpdate =
+  | Readonly<{ status: 'in_progress'; started_at: string; details_url: string }>
+  | Readonly<{
+      status: 'completed';
+      conclusion: 'success' | 'failure' | 'neutral' | 'action_required';
+      completed_at: string;
+      details_url: string;
+      output: CheckRunOutput;
+    }>;
+export type CheckRunMetadata = Readonly<{
+  id: number;
+  name: string;
+  headSha: string;
+  externalId: string;
+  status: CheckRunStatus;
+  conclusion: string | null;
+  detailsUrl: string;
+}>;
+export type CheckRunClient = Readonly<{
+  create(request: CheckRunCreate, signal?: AbortSignal): Promise<CheckRunMetadata>;
+  get(id: number, signal?: AbortSignal): Promise<CheckRunMetadata>;
+  update(id: number, request: CheckRunUpdate, signal?: AbortSignal): Promise<CheckRunMetadata>;
+  close(): void;
+}>;
+export type CheckRunReason =
+  | 'configuration'
+  | 'request'
+  | 'transport'
+  | 'timeout'
+  | 'cancelled'
+  | 'http'
+  | 'response'
+  | 'closed'
+  | 'busy';
+
+export class CheckRunError extends Error {
+  constructor(
+    readonly reason: CheckRunReason,
+    readonly status?: number,
+    /** Seconds from a `Retry-After` header on a rejected write, when GitHub sent one. */
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(`Check run request failed: ${reason}${status ? ` (${status})` : ''}`);
+    this.name = 'CheckRunError';
+  }
+}
+
+const fail = (reason: CheckRunReason, status?: number, retryAfter?: number): never => {
+  throw new CheckRunError(reason, status, retryAfter);
+};
+const positive = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) > 0;
+const SHA = /^[0-9a-f]{40}$/;
+const SEGMENT = /^[A-Za-z0-9_.-]{1,100}$/;
+const TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/;
+const CONCLUSIONS = new Set(['success', 'failure', 'neutral', 'action_required']);
+const MAX_BODY = 1024 * 1024;
+const MAX_OUTPUT = 65535;
+// Every production client shares this budget, even with distinct transport wrappers.
+const processWriteQueue = createWriteQueue();
+
+const codePoints = (value: string) => Array.from(value).length;
+const httpsUrl = (value: unknown): value is string => {
+  if (typeof value !== 'string' || value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && url.href === value;
+  } catch {
+    return false;
+  }
+};
+const text = (value: unknown, min: number, max: number): value is string =>
+  typeof value === 'string' &&
+  value.length >= min &&
+  codePoints(value) <= max &&
+  !value.includes('\0');
+
+function validateCreate(request: CheckRunCreate): void {
+  if (
+    !request ||
+    request.status !== 'queued' ||
+    !text(request.name, 1, 255) ||
+    typeof request.head_sha !== 'string' ||
+    !SHA.test(request.head_sha) ||
+    !text(request.external_id, 1, 255) ||
+    !httpsUrl(request.details_url)
+  )
+    fail('request');
+}
+
+function validateUpdate(id: number, request: CheckRunUpdate): void {
+  if (!positive(id) || !request || !httpsUrl(request.details_url)) return fail('request');
+  if (request.status === 'in_progress') {
+    if (typeof request.started_at !== 'string' || !TIMESTAMP.test(request.started_at))
+      fail('request');
+  } else if (request.status === 'completed') {
+    const output = request.output as Record<string, unknown> | undefined;
+    if (
+      !CONCLUSIONS.has(request.conclusion) ||
+      typeof request.completed_at !== 'string' ||
+      !TIMESTAMP.test(request.completed_at) ||
+      !output ||
+      !text(output.title, 1, 255) ||
+      !text(output.summary, 1, MAX_OUTPUT) ||
+      !text(output.text, 0, MAX_OUTPUT)
+    )
+      fail('request');
+  } else fail('request');
+}
+
+function tokenResponse(value: unknown, repositoryId: number): { value: string; expires: number } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return fail('response');
+  const v = value as Record<string, unknown>;
+  if (
+    typeof v.token !== 'string' ||
+    !/^[\x21-\x7e]{1,4096}$/.test(v.token) ||
+    typeof v.expires_at !== 'string' ||
+    !TIMESTAMP.test(v.expires_at)
+  )
+    return fail('response');
+  const expires = Date.parse(v.expires_at);
+  if (
+    !Number.isFinite(expires) ||
+    new Date(expires).toISOString() !==
+      (v.expires_at.includes('.') ? v.expires_at : v.expires_at.replace('Z', '.000Z')) ||
+    expires <= Date.now() + 60000 ||
+    expires > Date.now() + 65 * 60000
+  )
+    return fail('response');
+  const permissions = v.permissions as Record<string, unknown> | undefined;
+  if (
+    !permissions ||
+    typeof permissions !== 'object' ||
+    Array.isArray(permissions) ||
+    permissions.checks !== 'write' ||
+    Object.entries(permissions).some(
+      ([key, level]) => !(key === 'checks' && level === 'write') && key !== 'metadata',
+    ) ||
+    (permissions.metadata !== undefined && permissions.metadata !== 'read')
+  )
+    return fail('response');
+  if (
+    v.repositories !== undefined &&
+    (!Array.isArray(v.repositories) ||
+      v.repositories.length !== 1 ||
+      (v.repositories[0] as Record<string, unknown> | null)?.id !== repositoryId)
+  )
+    return fail('response');
+  return { value: v.token, expires };
+}
+
+async function readJson(response: Response, signal: AbortSignal): Promise<unknown> {
+  if (!response.body) return fail('response');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const abort = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal.addEventListener('abort', abort, { once: true });
+  try {
+    for (;;) {
+      if (signal.aborted) return fail('cancelled');
+      const item = await reader.read();
+      if (signal.aborted) return fail('cancelled');
+      if (item.done) break;
+      size += item.value.length;
+      if (size > MAX_BODY) return fail('response');
+      chunks.push(item.value);
+    }
+    if (signal.aborted) return fail('cancelled');
+    const decoded = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+      Buffer.concat(chunks),
+    );
+    return JSON.parse(decoded) as unknown;
+  } catch (error) {
+    if (error instanceof CheckRunError) throw error;
+    return signal.aborted ? fail('cancelled') : fail('response');
+  } finally {
+    signal.removeEventListener('abort', abort);
+    await reader.cancel().catch(() => {});
+  }
+}
+
+function retryAfter(headers: Headers): number | undefined {
+  const value = headers.get('retry-after');
+  return value !== null && /^\d{1,6}$/.test(value) ? Number(value) : undefined;
+}
+
+/**
+ * Internal seam: production pins the origin to api.github.com; tests inject `transport`.
+ * The caller must supply a trusted binding (installation, repository and the App's
+ * numeric ID); this client does not authorize tenant claims.
+ */
+export function createCheckRunClientInternal(
+  input: CheckRunBinding,
+  environment: NodeJS.ProcessEnv,
+  transport: typeof fetch = fetch,
+  queue: WriteQueue = processWriteQueue,
+): CheckRunClient {
+  const binding = { ...input };
+  if (
+    (binding.app !== 'review' && binding.app !== 'planner') ||
+    !positive(binding.appId) ||
+    !positive(binding.installationId) ||
+    !positive(binding.repositoryId) ||
+    typeof binding.owner !== 'string' ||
+    typeof binding.repo !== 'string' ||
+    !SEGMENT.test(binding.owner) ||
+    !SEGMENT.test(binding.repo) ||
+    ['.', '..'].includes(binding.owner) ||
+    ['.', '..'].includes(binding.repo)
+  )
+    return fail('configuration');
+  const prefix = binding.app === 'review' ? 'CTR_REVIEW_APP' : 'CTR_PLANNER_APP';
+  const env = {
+    [`${prefix}_CLIENT_ID`]: environment[`${prefix}_CLIENT_ID`],
+    [`${prefix}_PRIVATE_KEY_PATH`]: environment[`${prefix}_PRIVATE_KEY_PATH`],
+  };
+  const base = `/repos/${binding.owner}/${binding.repo}/check-runs`;
+  const scope: TokenScope = {
+    app: binding.app,
+    appId: binding.appId,
+    clientId: env[`${prefix}_CLIENT_ID`],
+    keyPath: env[`${prefix}_PRIVATE_KEY_PATH`],
+    installationId: binding.installationId,
+    repositories: [binding.repositoryId],
+    permissions: { checks: 'write' },
+  };
+  const installationId = String(binding.installationId);
+  let closed = false;
+  const lifetime = new AbortController();
+
+  async function exchange(
+    method: 'GET' | 'POST' | 'PATCH',
+    path: string,
+    credential: string,
+    body: object | undefined,
+    expected: number,
+    signal: AbortSignal | undefined,
+  ): Promise<unknown> {
+    if (closed) return fail('closed');
+    if (signal?.aborted) return fail('cancelled');
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    lifetime.signal.addEventListener('abort', abort, { once: true });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 10000);
+    try {
+      const response = await transport(new URL(path, 'https://api.github.com'), {
+        method,
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${credential}`,
+          'Content-Type': 'application/json',
+          'User-Agent': 'ctr-check-publisher',
+          'X-GitHub-Api-Version': '2026-03-10',
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      if (controller.signal.aborted) {
+        await response.body?.cancel().catch(() => {});
+        return fail('cancelled');
+      }
+      const retry = retryAfter(response.headers);
+      if (method !== 'GET' && retry !== undefined) queue.pause(installationId, retry * 1000);
+      if (response.status !== expected) {
+        await response.body?.cancel().catch(() => {});
+        if (response.status === 401) invalidateToken(transport, scope, credential);
+        return fail('http', response.status, retryAfter(response.headers));
+      }
+      return await readJson(response, controller.signal);
+    } catch (error) {
+      if (closed) return fail('closed');
+      if (timedOut) return fail('timeout');
+      if (signal?.aborted) return fail('cancelled');
+      if (error instanceof CheckRunError) throw error;
+      return fail('transport');
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      lifetime.signal.removeEventListener('abort', abort);
+    }
+  }
+
+  async function scheduled<T>(
+    method: string,
+    work: (signal: AbortSignal) => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    if (closed) return fail('closed');
+    const combined = signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal;
+    try {
+      return await queue.schedule({ installationId, method }, work, combined);
+    } catch (error) {
+      if (closed) return fail('closed');
+      if (combined.aborted) return fail('cancelled');
+      if (error instanceof WriteQueueError)
+        return fail(error.reason === 'busy' ? 'busy' : 'configuration');
+      throw error;
+    }
+  }
+
+  async function mint(signal: AbortSignal): Promise<string> {
+    let jwt: string;
+    try {
+      jwt = await createAppJwt(binding.app, env);
+    } catch {
+      return fail('configuration');
+    }
+    const minted = tokenResponse(
+      await exchange(
+        'POST',
+        `/app/installations/${binding.installationId}/access_tokens`,
+        jwt,
+        { repository_ids: [binding.repositoryId], permissions: { checks: 'write' } },
+        201,
+        signal,
+      ),
+      binding.repositoryId,
+    );
+    if (closed) return fail('closed');
+    if (signal.aborted) return fail('cancelled');
+    storeToken(transport, scope, minted);
+    return minted.value;
+  }
+
+  async function credential(signal: AbortSignal | undefined): Promise<string> {
+    if (closed) return fail('closed');
+    if (signal?.aborted) return fail('cancelled');
+    const existing = cachedToken(transport, scope);
+    if (existing) return existing;
+    return scheduled('POST', (dispatchSignal) => mint(dispatchSignal), signal);
+  }
+
+  async function write(
+    method: 'POST' | 'PATCH',
+    path: string,
+    body: object,
+    expected: number,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    for (;;) {
+      const result = await scheduled(
+        method,
+        async (dispatchSignal) => {
+          // A queue wait may outlive the token. Each dispatched callback performs
+          // exactly one HTTP write: mint when needed, otherwise send the check.
+          // The next write reacquires the queue, avoiding nested scheduling deadlocks.
+          const current = cachedToken(transport, scope);
+          if (!current) {
+            await mint(dispatchSignal);
+            return { minted: true as const };
+          }
+          return {
+            minted: false as const,
+            value: await exchange(method, path, current, body, expected, dispatchSignal),
+          };
+        },
+        signal,
+      );
+      if (!result.minted) return result.value;
+    }
+  }
+
+  function metadata(value: unknown, headSha: string | undefined, id?: number): CheckRunMetadata {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return fail('response');
+    const v = value as Record<string, unknown>;
+    const app = v.app as Record<string, unknown> | null | undefined;
+    const status = v.status;
+    if (
+      !positive(v.id) ||
+      (id !== undefined && v.id !== id) ||
+      !app ||
+      app.id !== binding.appId ||
+      typeof v.head_sha !== 'string' ||
+      !SHA.test(v.head_sha) ||
+      (headSha !== undefined && v.head_sha !== headSha) ||
+      typeof v.name !== 'string' ||
+      !text(v.external_id, 1, 255) ||
+      (status !== 'queued' && status !== 'in_progress' && status !== 'completed') ||
+      !(v.conclusion === null || (typeof v.conclusion === 'string' && v.conclusion.length < 64)) ||
+      (status === 'completed') !== (v.conclusion !== null) ||
+      !httpsUrl(v.details_url)
+    )
+      return fail('response');
+    return Object.freeze({
+      id: v.id,
+      name: v.name,
+      headSha: v.head_sha,
+      externalId: v.external_id,
+      status,
+      conclusion: v.conclusion as string | null,
+      detailsUrl: v.details_url,
+    });
+  }
+
+  return Object.freeze({
+    async create(request: CheckRunCreate, signal?: AbortSignal): Promise<CheckRunMetadata> {
+      if (closed) return fail('closed');
+      validateCreate(request);
+      const body = {
+        name: request.name,
+        head_sha: request.head_sha,
+        status: request.status,
+        external_id: request.external_id,
+        details_url: request.details_url,
+      };
+      const record = metadata(await write('POST', base, body, 201, signal), request.head_sha);
+      if (
+        record.name !== request.name ||
+        record.externalId !== request.external_id ||
+        record.status !== request.status ||
+        record.detailsUrl !== request.details_url
+      )
+        return fail('response');
+      return record;
+    },
+    async get(id: number, signal?: AbortSignal): Promise<CheckRunMetadata> {
+      if (closed) return fail('closed');
+      if (!positive(id)) return fail('request');
+      return metadata(
+        await exchange('GET', `${base}/${id}`, await credential(signal), undefined, 200, signal),
+        undefined,
+        id,
+      );
+    },
+    async update(
+      id: number,
+      request: CheckRunUpdate,
+      signal?: AbortSignal,
+    ): Promise<CheckRunMetadata> {
+      if (closed) return fail('closed');
+      validateUpdate(id, request);
+      const body =
+        request.status === 'in_progress'
+          ? {
+              status: request.status,
+              started_at: request.started_at,
+              details_url: request.details_url,
+            }
+          : {
+              status: request.status,
+              conclusion: request.conclusion,
+              completed_at: request.completed_at,
+              details_url: request.details_url,
+              output: {
+                title: request.output.title,
+                summary: request.output.summary,
+                text: request.output.text,
+              },
+            };
+      // The lifecycle checks the identity against its run before and after PATCH.
+      const record = metadata(
+        await write('PATCH', `${base}/${id}`, body, 200, signal),
+        undefined,
+        id,
+      );
+      if (
+        record.status !== request.status ||
+        record.detailsUrl !== request.details_url ||
+        record.conclusion !== (request.status === 'completed' ? request.conclusion : null)
+      )
+        return fail('response');
+      return record;
+    },
+    close(): void {
+      closed = true;
+      lifetime.abort();
+    },
+  });
+}

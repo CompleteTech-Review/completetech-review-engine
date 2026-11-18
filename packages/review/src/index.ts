@@ -96,3 +96,22 @@ export type {
   SymbolFileObservation,
   SymbolKind,
 } from './symbol-file-observer.js';
+
+export {
+  AGGREGATE_CHECK_NAME,
+  CheckRunLifecycleError,
+  assertCheckRunTransition,
+  createAggregateCheckLifecycle,
+  dashboardRunUrl,
+} from './check-run.js';
+export type {
+  AggregateCheckLifecycle,
+  AggregateCheckOptions,
+  CheckRunCreateRequest,
+  CheckRunOutput,
+  CheckRunRecord,
+  CheckRunStatus,
+  CheckRunUpdateRequest,
+  CheckRunWriter,
+  ComposedCheck,
+} from './check-run.js';
