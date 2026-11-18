@@ -30,6 +30,9 @@ export async function startSnapshotAdmissionFixture() {
         `GRANT SELECT, INSERT, UPDATE ON ${table(name)} TO snapshot_admission_service`,
       );
     }
+    await postgres.admin.query(
+      `GRANT SELECT, INSERT ON ${table('review_run_change_areas')} TO snapshot_admission_service`,
+    );
     const url = new URL('postgresql://localhost/postgres');
     url.username = 'snapshot_admission_service';
     url.password = password;

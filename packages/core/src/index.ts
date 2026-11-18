@@ -224,6 +224,23 @@ export {
   type MandatoryWhenDecision,
 } from './routing.js';
 export {
+  CHANGED_AREA_TAXONOMY_VERSION,
+  CHANGED_AREAS,
+  CHANGED_AREA_RULES,
+  FALLBACK_CHANGED_AREA,
+  ChangedAreaSchema,
+  ChangedFileAreasSchema,
+  ChangedAreaSummarySchema,
+  ChangedAreaClassificationSchema,
+  classifyChangedPath,
+  classifyChangedAreas,
+  type ChangedArea,
+  type ChangedAreaRule,
+  type ChangedFileAreas,
+  type ChangedAreaSummary,
+  type ChangedAreaClassification,
+} from './routing-areas.js';
+export {
   EnterprisePolicyRequestSchema,
   EnterprisePolicyBaseSchema,
   EnterpriseRuleDecisionSchema,

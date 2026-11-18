@@ -1,3 +1,5 @@
+import { constants } from 'node:os';
+
 // Only fixed, bounded values cross the diagnostic boundary.
 const phases = new Set(['watchdog-start', 'readiness', 'setup', 'complete']);
 const triggers = new Set([
@@ -27,6 +29,30 @@ export function data(object, key) {
     return undefined;
   }
 }
+const storageFailures = new Set(['user-quota-exhausted', 'filesystem-space-exhausted']);
+
+function validatedStorage(value) {
+  return storageFailures.has(value) ? value : undefined;
+}
+
+export function classifyStorageFailure(text) {
+  if (/EDQUOT|disk quota exceeded/i.test(text)) return 'user-quota-exhausted';
+  if (/ENOSPC|no space left on device/i.test(text)) return 'filesystem-space-exhausted';
+  return undefined;
+}
+
+export function storageDiagnosis(error) {
+  const code = data(error, 'code');
+  const reported = validatedStorage(data(error, 'storage'));
+  if (reported) return reported;
+  // libuv can expose EDQUOT as a numeric errno with an unknown symbolic code.
+  const errno = data(error, 'errno');
+  if (code === 'EDQUOT' || errno === -constants.errno.EDQUOT) return 'user-quota-exhausted';
+  if (code === 'ENOSPC' || code === '53100' || errno === -constants.errno.ENOSPC)
+    return 'filesystem-space-exhausted';
+  return undefined;
+}
+
 export function fixedError(error) {
   const message = data(error, 'message');
   return errors.has(message) ? message : 'disposable PostgreSQL startup failed';
@@ -105,7 +131,10 @@ export function watchdogMessage(message, diagnostics) {
     diagnostics.postmaster(message);
     return { kind: 'telemetry' };
   }
-  if (type === 'error') return { kind: 'error' };
+  if (type === 'error') {
+    const storage = validatedStorage(data(message, 'storage'));
+    return { kind: 'error', ...(storage ? { storage } : {}) };
+  }
   if (type !== 'startup') return { kind: 'invalid' };
   const host = data(message, 'host');
   const pid = data(message, 'serverPid');
@@ -128,12 +157,15 @@ export function watchdogMessage(message, diagnostics) {
 }
 export function supervisorMessage(message) {
   const type = data(message, 'type');
-  if (type === 'error')
+  if (type === 'error') {
+    const storage = validatedStorage(data(message, 'storage'));
     return {
       kind: 'error',
       error: fixedError({ message: data(message, 'error') }),
       diagnostics: validatedDiagnostics(data(message, 'diagnostics')),
+      ...(storage ? { storage } : {}),
     };
+  }
   if (type !== 'startup') return { kind: 'invalid' };
   const admin = data(message, 'admin');
   const worker = data(message, 'worker');

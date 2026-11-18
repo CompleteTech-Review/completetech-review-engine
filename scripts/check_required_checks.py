@@ -261,7 +261,7 @@ def pull_request_filter_problems(pr_filter: object) -> list[str]:
 # to prove that skipped, cancelled, missing or failed prerequisites fail the gate.
 DATABASE_AGGREGATE = {
     "name": "Database migrations",
-    "needs": ["database-work", "database-operators", "planner-operator"],
+    "needs": ["database-work", "database-operators", "planner-operator", "database-owned"],
     "if": "${{ always() }}",
     "runs-on": "ubuntu-24.04",
     "timeout-minutes": 10,
@@ -272,8 +272,9 @@ DATABASE_AGGREGATE = {
             "DATABASE_RESULT": "${{ needs.database-work.result }}",
             "OPERATORS_RESULT": "${{ needs.database-operators.result }}",
             "PLANNER_RESULT": "${{ needs.planner-operator.result }}",
+            "OWNED_RESULT": "${{ needs.database-owned.result }}",
         },
-        "run": 'test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success\n',
+        "run": 'test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success\n',
     }],
 }
 

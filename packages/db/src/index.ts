@@ -55,6 +55,13 @@ export {
   type ReviewExecutionOutcome,
   type ReviewExecutionReceipt,
 } from './review-execution-store.js';
+export {
+  openChangeAreaStore,
+  snapshotChangedPaths,
+  ChangeAreaStoreError,
+  type ChangeAreaRequest,
+  type ChangeAreaReceipt,
+} from './change-area-store.js';
 export { openIngressMetadata, type IngressMetadata } from './ingress-metadata.js';
 export {
   createWebhookInbox,

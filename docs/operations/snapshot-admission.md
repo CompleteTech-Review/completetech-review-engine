@@ -2,7 +2,8 @@
 
 This operator/server path joins actual GitHub App acquisition to tenant-checked
 PostgreSQL admission. It creates the PullRequest from acquired metadata, records
-an immutable full-text CommitSnapshot and admits an idempotent ReviewRun. Optional
+an immutable full-text CommitSnapshot, admits an idempotent ReviewRun, and records
+its versioned changed-area classification before returning admission. Optional
 execution calls the configured [persisted mock worker](persisted-mock-execution.md).
 It advances #340 (`CTR-E07-F01-T01`), CTR-REQ-001, CTR-REQ-011 and CTR-REQ-018.
 Source/protocol fixtures are not evidence of registered Apps, production grants,
@@ -20,12 +21,14 @@ configuration is a privileged operator action. No public request selects its
 tenant, installation or credential. Dashboard OAuth and installation bootstrap
 remain separate work.
 
-Apply the complete ordered migration chain with the migration owner (including 0028 and 0034). The runtime connection
+Apply the complete ordered migration chain with the migration owner (including 0028, 0034 and 0047). The runtime connection
 must pass `openTenantDatabase`: non-owner, no bypass/superuser/role memberships,
 no schema creation, FORCE RLS with tenant guards, and no global security-audit
 access. Grant schema USAGE; SELECT/UPDATE on installations, repositories and
 repository_installation_bindings (UPDATE permits row locks); SELECT/INSERT/UPDATE
-on pull_requests, commit_snapshots and review_runs. Execution additionally needs
+on pull_requests, commit_snapshots and review_runs; SELECT/INSERT on
+review_run_change_areas. The classification grant adds no update, delete or truncate
+authority. Execution additionally needs
 SELECT/INSERT on review_execution_evidence. Runtime deletion of verified captures
 is forbidden even if a broad DELETE grant exists. Provisioning and migrations
 require separate authority.
@@ -90,6 +93,14 @@ versioned canonical capture document, SHA-256 hash, merge base, App namespace,
 numeric App identity and internal installation. Migration 0028 recomputes its hash
 and checks the stored document against row fields and the actual tenant binding.
 It does not retroactively verify legacy snapshots.
+
+After the capture transaction commits, the admission service records
+[changed areas](../architecture/changed-areas.md) in a separate checked tenant
+transaction using only the persisted run's snapshot paths. It returns no successful
+receipt and starts no downstream mock execution or new queue handoff until this
+step succeeds. A classification failure can leave a retained snapshot/run; retry
+reuses that identity and records or verifies the immutable classification. This is
+ordered, retryable composition, not an atomic transaction across both writes.
 
 The natural key remains tenant/repository/PR/head. The first verified capture
 wins: retry succeeds only for identical canonical bytes and installation/App
