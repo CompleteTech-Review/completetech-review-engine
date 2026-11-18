@@ -78,7 +78,27 @@ class DatabasePartitionTests(unittest.TestCase):
         self.assertIn('pnpm --filter @ctr/db^... -r build', owned)
         self.assertIn('pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification"', owned)
         self.assertNotIn('continue-on-error:', owned)
-        self.assertNotIn('if:', owned)
+        # Failure evidence is auxiliary. Every preceding setup/verification step
+        # and the job itself must still run without an added conditional.
+        diagnostic = '      - name: Retain failed owned database evidence\n'
+        self.assertEqual(owned.count(diagnostic), 1)
+        gate, archive = owned.split(diagnostic)
+        self.assertNotIn('if:', gate)
+        self.assertNotIn('      - name:', archive)
+        self.assertIn('if: ${{ failure() }}', archive)
+        self.assertIn('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9', archive)
+        self.assertIn('name: owned-database-failure-${{ github.run_id }}-${{ github.run_attempt }}', archive)
+        self.assertIn('path: ${{ runner.temp }}/owned-db-verification/', archive)
+        self.assertIn('if-no-files-found: warn', archive)
+        self.assertIn('retention-days: 1', archive)
+        self.assertEqual(archive.count('path:'), 1)
+        for condition in (
+            '    if: ${{ false }}\n',
+            '        if: ${{ false }}\n',
+        ):
+            with self.subTest(unauthorized_condition=condition):
+                with self.assertRaises(AssertionError):
+                    self.assertNotIn('if:', condition + gate)
 
 
 if __name__ == '__main__':

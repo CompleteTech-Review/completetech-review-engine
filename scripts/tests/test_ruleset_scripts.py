@@ -595,6 +595,37 @@ class RequiredChecksTests(unittest.TestCase):
                 self.assertEqual(code, 1, err)
         path.write_text(original, encoding="utf-8")
 
+    def test_owned_database_failure_archive_is_exact(self) -> None:
+        path = self.workflows / "ci.yml"
+        original = path.read_text(encoding="utf-8")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+        changes = [
+            ("        if: ${{ failure() }}", "        if: ${{ always() }}"),
+            ("        if: ${{ failure() }}", "        if: false"),
+            ("        if: ${{ failure() }}\n", ""),
+            ("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9", "actions/upload-artifact@main"),
+            ("name: owned-database-failure-${{ github.run_id }}-${{ github.run_attempt }}", "name: unrelated-evidence"),
+            ("path: ${{ runner.temp }}/owned-db-verification/", "path: ${{ github.workspace }}/"),
+            ("          if-no-files-found: warn", "          if-no-files-found: ignore"),
+            ("          retention-days: 1", "          retention-days: 90"),
+            ("          retention-days: 1", "          retention-days: 1\n          include-hidden-files: true"),
+            ("      - name: Retain failed owned database evidence\n", "      - name: Retain failed owned database evidence\n        continue-on-error: true\n"),
+            ("      - name: Retain failed owned database evidence\n", "      - name: Retain failed owned database evidence\n        run: 'true'\n"),
+            ("\n  database:\n", "\n      - name: After archive\n        run: 'true'\n\n  database:\n"),
+        ]
+        prefix, marker, suffix = original.partition('      - name: Retain failed owned database evidence\n')
+        self.assertTrue(marker)
+        subject = marker + suffix
+        for old, new in changes:
+            with self.subTest(change=new):
+                self.assertIn(old, subject)
+                path.write_text(prefix + subject.replace(old, new, 1), encoding="utf-8")
+                code, _, err = self.run_check()
+                self.assertEqual(code, 1, err)
+                self.assertIn("exact failure archive step", err)
+        path.write_text(original, encoding="utf-8")
+
     def test_renamed_job_fails_with_the_missing_context_named(self) -> None:
         self.edit_workflow("ci.yml", self.ci_verify_name(), "    name: Lint and test\n")
         code, _, err = self.run_check()
