@@ -62,10 +62,12 @@ async function httpFixture(
     responses: ServerResponse[],
   ) => Promise<void>,
   authorized = { ...binding },
+  configureResponse: (response: ServerResponse, index: number) => void = () => {},
 ): Promise<void> {
   const handler = createEvidenceDownloadHandler(runtime, authorized, origin);
   const responses: ServerResponse[] = [];
   const server = createServer((incoming, outgoing) => {
+    configureResponse(outgoing, responses.length);
     responses.push(outgoing);
     handler(incoming, outgoing);
   });
@@ -240,67 +242,117 @@ describe('fixed-profile evidence download handler over real loopback HTTP', () =
     });
   });
 
-  it('retains all four concurrency slots while paused clients still have queued response bytes', async () => {
-    let entered: (() => void) | undefined;
+  it('retains all four concurrency slots while controlled socket gates hold queued response bytes', async () => {
+    const expected = Buffer.from('{"handlerUnit":"gated response"}');
+    const outputs: Buffer[] = [];
     const download = vi.fn<EvidenceRuntime['download']>(async () => {
-      entered?.();
-      return Buffer.alloc(4 * 1024 * 1024, 97);
+      const output = Buffer.from(expected);
+      outputs.push(output);
+      return output;
     });
     const clients: Socket[] = [];
-    await httpFixture(stub(download), async (base, get, responses) => {
-      try {
-        for (let index = 0; index < 4; index++) {
-          const started = new Promise<void>((resolve) => {
-            entered = resolve;
-          });
-          const client = createConnection({ host: '127.0.0.1', port: Number(base.port) });
-          clients.push(client);
-          client.on('error', () => {});
-          // Pause before sending a complete HTTP request, so no response bytes are consumed.
-          client.pause();
-          await within(
-            new Promise<void>((resolve, reject) => {
-              client.once('connect', resolve);
-              client.once('error', reject);
-            }),
-            'paused reader connection',
-          );
-          client.write(
-            'GET /evidence/download?cap=paused-handler-unit HTTP/1.1\r\nHost: attacker.example\r\nConnection: close\r\n\r\n',
-          );
-          await within(started, 'paused reader download start');
-          await setImmediate();
-          expect(responses[index]!.writableFinished).toBe(false);
-          expect(responses[index]!.writableLength).toBeGreaterThan(0);
-        }
-        expect(download).toHaveBeenCalledTimes(4);
-        expect(
-          responses
-            .slice(0, 4)
-            .every((response) => !response.writableFinished && response.writableLength > 0),
-        ).toBe(true);
-        const fifth = await get();
-        expect(fifth.status).toBe(429);
-        expectPrivacyHeaders(fifth);
-        expect(download).toHaveBeenCalledTimes(4);
+    const deliveries: Promise<Buffer>[] = [];
+    const attempted: (() => void)[] = [];
+    const queued = Array.from(
+      { length: 4 },
+      () => new Promise<void>((resolve) => attempted.push(resolve)),
+    );
+    const releases: (() => void)[] = [];
+    await httpFixture(
+      stub(download),
+      async (base, get, responses) => {
+        try {
+          for (let index = 0; index < 4; index++) {
+            const client = createConnection({ host: '127.0.0.1', port: Number(base.port) });
+            clients.push(client);
+            client.on('error', () => {});
+            const chunks: Buffer[] = [];
+            client.on('data', (chunk: Buffer) => chunks.push(chunk));
+            deliveries.push(
+              new Promise<Buffer>((resolve) =>
+                client.once('close', () => resolve(Buffer.concat(chunks))),
+              ),
+            );
+            client.pause();
+            await within(
+              new Promise<void>((resolve, reject) => {
+                client.once('connect', resolve);
+                client.once('error', reject);
+              }),
+              'gated reader connection',
+            );
+            client.write(
+              'GET /evidence/download?cap=gated-handler-unit HTTP/1.1\r\nHost: attacker.example\r\nConnection: close\r\n\r\n',
+            );
+            await within(queued[index]!, 'response end attempting to flush the socket');
+            expect(responses[index]!.writableFinished).toBe(false);
+            expect(responses[index]!.writableLength).toBeGreaterThan(0);
+          }
+          expect(download).toHaveBeenCalledTimes(4);
+          expect(
+            responses
+              .slice(0, 4)
+              .every((response) => !response.writableFinished && response.writableLength > 0),
+          ).toBe(true);
+          const fifth = await get();
+          expect(fifth.status).toBe(429);
+          expect(fifth.body.byteLength).toBe(0);
+          expectPrivacyHeaders(fifth);
+          expect(download).toHaveBeenCalledTimes(4);
 
-        // A disconnected slow reader must release its slot, even without draining the body.
-        const firstClosed = new Promise<void>((resolve) => responses[0]!.once('close', resolve));
-        clients[0]!.destroy();
-        await within(firstClosed, 'paused reader server close');
-        expect((await get()).status).toBe(200);
-        expect(download).toHaveBeenCalledTimes(5);
-      } finally {
-        await Promise.all(
-          clients.map((client) => {
-            if (client.closed) return Promise.resolve();
-            const closed = new Promise<void>((resolve) => client.once('close', resolve));
-            client.destroy();
-            return closed;
-          }),
-        );
-      }
-    });
+          // Use a TCP reset: FIN can leave a half-close waiting on our gated writes.
+          // A real disconnect must release a slot even though its gate never opened.
+          const firstClosed = new Promise<void>((resolve) => responses[0]!.once('close', resolve));
+          clients[0]!.resetAndDestroy();
+          await within(firstClosed, 'gated reader server close');
+          expect(responses[0]!.writableFinished).toBe(false);
+          expect(download.mock.calls[0]![2]!.aborted).toBe(true);
+          const replacement = await get();
+          expect(replacement.status).toBe(200);
+          expect(replacement.body).toEqual(expected);
+          expect(download).toHaveBeenCalledTimes(5);
+
+          for (let index = 1; index < 4; index++) {
+            clients[index]!.resume();
+            releases[index]!();
+          }
+          const delivered = await within(
+            Promise.all(deliveries.slice(1)),
+            'released responses delivered over loopback HTTP',
+          );
+          for (const raw of delivered) {
+            const headersEnd = raw.indexOf('\r\n\r\n');
+            expect(headersEnd).toBeGreaterThan(0);
+            expect(raw.subarray(0, headersEnd).toString()).toContain('HTTP/1.1 200 OK');
+            expect(raw.subarray(headersEnd + 4)).toEqual(expected);
+          }
+          expect(responses.slice(1, 4).every((response) => response.writableFinished)).toBe(true);
+          expect(outputs.every((output) => output.every((byte) => byte === 0))).toBe(true);
+          expect((await get()).status).toBe(200);
+          expect(download).toHaveBeenCalledTimes(6);
+        } finally {
+          releases.forEach((release) => release());
+          clients.forEach((client) => client.destroy());
+          await Promise.all(deliveries);
+        }
+      },
+      binding,
+      (response, index) => {
+        if (index >= 4) return;
+        const socket = response.socket!;
+        // This is a controlled writable gate, not a claim about TCP receive-buffer size.
+        // end() itself uncorks sockets, so retain that flush until explicit release.
+        socket.cork();
+        const uncork = vi.spyOn(socket, 'uncork').mockImplementation(() => attempted[index]!());
+        let released = false;
+        releases.push(() => {
+          if (released) return;
+          released = true;
+          uncork.mockRestore();
+          while (socket.writableCorked > 0) socket.uncork();
+        });
+      },
+    );
   });
 
   it('aborts on actual client socket disconnect before a blocked download is released', async () => {

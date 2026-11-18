@@ -179,3 +179,5 @@ export {
   type AdmittedCaptureRequest,
   type AdmittedCaptureRead,
 } from './admitted-capture-reader.js';
+
+export { reviewRunProcessingKey, type ReviewRunProcessingIdentity } from './processing-keys.js';

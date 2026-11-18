@@ -10,7 +10,7 @@ import type {
   PlannerStore,
 } from '@ctr/db';
 import type { PlannerComment, PlannerCommentClient } from '@ctr/github-app/planner';
-import { parsePreviewText } from '../src/contract.js';
+import { parsePreviewText, PLANNER_HELP } from '../src/contract.js';
 import { createPlannerProcessor } from '../src/runtime.js';
 
 const tenantId = '11111111-1111-4111-8111-111111111111';
@@ -378,6 +378,60 @@ describe('actual planner processor with protocol doubles', () => {
       plannerWrites: false,
     });
     expect(h.comments[0]!.body).toContain('No answer or regenerated draft was recorded');
+    await h.processor.close();
+  });
+
+  it.each(['/answer5A6C', '/write1', '/approve-plan1', '/answer:'])(
+    'returns sanitized fixed help for malformed reserved prefix %s',
+    async (prefix) => {
+      const untrusted = 'synthetic-untrusted-argument-660';
+      const h = harness(`${prefix} ${untrusted}`);
+      expect(await h.processor.process(input)).toMatchObject({
+        kind: 'comment_receipt',
+        decision: 'help',
+        ackable: true,
+        plannerWrites: false,
+        remoteCommentId: 900,
+      });
+      expect(h.decisions).toHaveLength(1);
+      expect(h.decisions[0]).toMatchObject({
+        command: 'help',
+        permissionSource: 'github_live',
+        liveCommentHash: sha256(h.delivery.commentBody),
+      });
+      expect(h.comments).toHaveLength(1);
+      expect(h.comments[0]!.body).toBe(
+        PLANNER_HELP +
+          ' No issues, labels, milestones, Projects, fields or views were created.\n' +
+          `<!-- ctr-planner:${receiptId} -->`,
+      );
+      expect(h.comments[0]!.body).not.toContain(untrusted);
+      expect(h.events).not.toContain('ignore:non_command');
+      expect(h.events.indexOf('get:900')).toBeLessThan(h.events.indexOf('complete:committed'));
+      await h.processor.close();
+    },
+  );
+
+  it.each([
+    'Please /answer5A6C',
+    '> /answer5A6C',
+    '`/answer5A6C`',
+    '```text\n/answer5A6C\n```',
+    '    /answer5A6C',
+    '/answers 5A',
+    '/writer',
+    '/write-up',
+    '/unrelated',
+  ])('audits %j as discussion without a reply', async (source) => {
+    const h = harness(source);
+    expect(await h.processor.process(input)).toMatchObject({
+      kind: 'ignored_delivery',
+      reason: 'non_command',
+      ackable: true,
+    });
+    expect(h.events).toEqual(['load', 'ignore:non_command']);
+    expect(h.decisions).toEqual([]);
+    expect(h.comments).toEqual([]);
     await h.processor.close();
   });
 
