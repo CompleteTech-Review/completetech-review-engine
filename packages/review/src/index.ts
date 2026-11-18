@@ -104,6 +104,12 @@ export {
   createAggregateCheckLifecycle,
   dashboardRunUrl,
 } from './check-run.js';
+
+export {
+  FixtureRecorder,
+  FixtureRecorderError,
+  type FixtureRecorderOptions,
+} from './fixture-recorder.js';
 export type {
   AggregateCheckLifecycle,
   AggregateCheckOptions,
