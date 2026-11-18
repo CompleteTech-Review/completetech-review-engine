@@ -46,13 +46,19 @@ function githubId(value: unknown, reason: string): number {
 interface Actor {
   readonly id: number;
   readonly bot: boolean;
+  readonly unattributed: boolean;
 }
 
 function actor(value: unknown, reason: string): Actor {
   const user = object(value, reason);
   const type = user['type'];
   if (type !== 'User' && type !== 'Bot') throw new FeedbackPayloadError(reason);
-  return { id: githubId(user['id'], reason), bot: type === 'Bot' };
+  return {
+    id: githubId(user['id'], reason),
+    bot: type === 'Bot',
+    // GitHub's reserved ghost account does not identify the person behind an event.
+    unattributed: user['login'] === 'ghost',
+  };
 }
 
 function signal(
@@ -94,7 +100,7 @@ export interface GitHubFeedbackDelivery {
  *   inline comments -> `resolve` / `reopen`;
  * - `pull_request_review` dismissed on one of our reviews -> `override` for each finding
  *   the review carried (the developer set aside the review's verdict).
- * Bot senders, other events and objects we did not publish yield no signals.
+ * Bot or ghost senders, other events and objects we did not publish yield no signals.
  */
 export function mapGitHubFeedbackDelivery(
   delivery: GitHubFeedbackDelivery,
@@ -106,16 +112,18 @@ export function mapGitHubFeedbackDelivery(
   if (delivery.event === 'pull_request_review_thread') {
     if (action !== 'resolved' && action !== 'unresolved') return [];
     const sender = actor(payload['sender'], 'sender');
-    if (sender.bot) return [];
+    if (sender.bot || sender.unattributed) return [];
     const thread = object(payload['thread'], 'thread');
     const comments = thread['comments'];
     if (!Array.isArray(comments) || comments.length === 0) {
       throw new FeedbackPayloadError('thread_comments');
     }
-    const root = comments
+    const roots = comments
       .map((comment) => object(comment, 'thread_comment'))
-      .find((comment) => comment['in_reply_to_id'] === undefined);
-    if (root === undefined) throw new FeedbackPayloadError('thread_root');
+      .filter((comment) => comment['in_reply_to_id'] === undefined);
+    // Never attribute feedback by whichever ambiguous root happened to arrive first.
+    if (roots.length !== 1) throw new FeedbackPayloadError('thread_root');
+    const root = roots[0]!;
     const ref = index.comments.get(githubId(root['id'], 'thread_root_id'));
     if (ref === undefined) return [];
     const kind = action === 'resolved' ? 'resolve' : 'reopen';
@@ -133,7 +141,7 @@ export function mapGitHubFeedbackDelivery(
   if (delivery.event === 'pull_request_review') {
     if (action !== 'dismissed') return [];
     const sender = actor(payload['sender'], 'sender');
-    if (sender.bot) return [];
+    if (sender.bot || sender.unattributed) return [];
     const review = object(payload['review'], 'review');
     const refs = index.reviews.get(githubId(review['id'], 'review_id')) ?? [];
     return refs.map((ref) =>
@@ -162,12 +170,14 @@ const REACTION_KIND: Readonly<Record<string, CapturedFeedbackKind | undefined>> 
 /**
  * GitHub sends no webhook for reactions, so they are read from the REST listing
  * `GET /repos/{owner}/{repo}/pulls/comments/{comment_id}/reactions`. `laugh` and
- * `eyes` carry no verdict and bot reactions are ignored.
+ * `eyes` carry no verdict and bot or ghost reactions are ignored.
  *
  * The result is a snapshot of the reactions present now. A reaction removed since an
  * earlier poll is simply absent; this function cannot emit a withdrawal for it. The
- * runtime that polls must replace, not append to, a comment's stored reaction signals
- * (for example by deleting keys under `github:reaction:` that no longer appear).
+ * caller may replace a comment's in-memory observation/projection with this result.
+ * Persisted `feedback_signals` rows are append-only and cannot be replaced or deleted.
+ * Durable withdrawal events and their precision projection require a separate
+ * persistence contract; appending snapshots alone retains withdrawn verdicts.
  */
 export function mapCommentReactions(
   commentId: number,
@@ -186,7 +196,7 @@ export function mapCommentReactions(
       typeof content === 'string' && Object.hasOwn(REACTION_KIND, content)
         ? REACTION_KIND[content]
         : undefined;
-    if (who.bot || kind === undefined) continue;
+    if (who.bot || who.unattributed || kind === undefined) continue;
     const createdAt = reaction['created_at'];
     if (typeof createdAt !== 'string') throw new FeedbackPayloadError('reaction_created_at');
     const id = githubId(reaction['id'], 'reaction_id');
@@ -288,7 +298,11 @@ export function mapAppliedSuggestion(
       ref,
       'suggestion_applied',
       'github_suggestion',
-      { id: githubId(observation.commit.authorId, 'commit_author'), bot: false },
+      {
+        id: githubId(observation.commit.authorId, 'commit_author'),
+        bot: false,
+        unattributed: false,
+      },
       observation.commit.committedAt,
       `github:suggestion:${observation.commentId}:${observation.commit.sha}`,
     ),

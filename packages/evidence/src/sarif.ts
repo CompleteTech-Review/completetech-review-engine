@@ -37,7 +37,10 @@ export class NormalizationError extends Error {
       | 'depth_limit'
       | 'invalid_provenance'
       | 'unsupported_format'
-      | 'invalid_sarif',
+      | 'invalid_sarif'
+      | 'invalid_junit'
+      | 'invalid_coverage'
+      | 'invalid_changed_lines',
   ) {
     super(`Evidence normalization ${reason}`);
     this.name = 'NormalizationError';
@@ -56,7 +59,8 @@ function text(value: unknown, maximum: number): string {
   return value;
 }
 
-function unsafeCharacters(value: string): boolean {
+/** True for control characters and lone surrogates, which never belong in names or paths. */
+export function unsafeCharacters(value: string): boolean {
   for (const character of value) {
     const point = character.codePointAt(0)!;
     if (point < 0x20 || point === 0x7f || (point >= 0xd800 && point <= 0xdfff)) return true;
@@ -134,15 +138,8 @@ function positiveLine(value: unknown): number {
   return value as number;
 }
 
-/**
- * Accepts location-bearing fail results with literal messages and explicit levels.
- * It deliberately rejects other SARIF representations instead of losing semantics.
- * Normalization does not establish that a tool ran; the caller verifies provenance.
- */
-export function normalizeSarif(
-  input: Uint8Array,
-  provenance: TrustedToolProvenance,
-): NormalizedSarif {
+/** Validates the trusted provenance every normalizer copies into its record. */
+export function assertProvenance(provenance: TrustedToolProvenance): void {
   if (
     !provenance ||
     ![0, 1, 2].includes(provenance.tier) ||
@@ -156,6 +153,18 @@ export function normalizeSarif(
     !provenance.toolVersion.trim()
   )
     throw new NormalizationError('invalid_provenance');
+}
+
+/**
+ * Accepts location-bearing fail results with literal messages and explicit levels.
+ * It deliberately rejects other SARIF representations instead of losing semantics.
+ * Normalization does not establish that a tool ran; the caller verifies provenance.
+ */
+export function normalizeSarif(
+  input: Uint8Array,
+  provenance: TrustedToolProvenance,
+): NormalizedSarif {
+  assertProvenance(provenance);
   const document = record(boundedJson(input));
   if (document.version !== '2.1.0') throw new NormalizationError('unsupported_format');
   if (!Array.isArray(document.runs) || document.runs.length < 1 || document.runs.length > 10)

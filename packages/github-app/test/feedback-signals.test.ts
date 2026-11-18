@@ -57,11 +57,59 @@ describe('GitHub webhook feedback mapping', () => {
     expect(mapGitHubFeedbackDelivery(thread('unresolved'), index)[0]?.kind).toBe('reopen');
   });
 
+  it('rejects an unsupported null reply target instead of inferring a thread root', () => {
+    const delivery = thread('resolved');
+    const root = { id: 101, in_reply_to_id: null, body: 'finding' };
+    expect(() =>
+      mapGitHubFeedbackDelivery(
+        { ...delivery, payload: { ...delivery.payload, thread: { comments: [root] } } },
+        index,
+      ),
+    ).toThrow('thread_root');
+  });
+
+  it('rejects ambiguous thread roots regardless of order', () => {
+    const delivery = thread('resolved');
+    const roots = [{ id: 101 }, { id: 102 }];
+    for (const comments of [roots, [...roots].reverse()]) {
+      expect(() =>
+        mapGitHubFeedbackDelivery(
+          { ...delivery, payload: { ...delivery.payload, thread: { comments } } },
+          index,
+        ),
+      ).toThrow('thread_root');
+    }
+  });
+
   it('ignores bots, other actions, other events and threads we did not publish', () => {
     expect(mapGitHubFeedbackDelivery(thread('resolved', bot), index)).toEqual([]);
     expect(mapGitHubFeedbackDelivery(thread('created'), index)).toEqual([]);
     expect(mapGitHubFeedbackDelivery(thread('resolved', human, 999), index)).toEqual([]);
     expect(mapGitHubFeedbackDelivery({ ...thread('resolved'), event: 'push' }, index)).toEqual([]);
+  });
+
+  it('does not attribute thread feedback to the reserved ghost placeholder', () => {
+    expect(
+      mapGitHubFeedbackDelivery(thread('resolved', { ...human, login: 'ghost' }), index),
+    ).toEqual([]);
+  });
+
+  it('does not attribute review dismissal to the reserved ghost placeholder', () => {
+    expect(
+      mapGitHubFeedbackDelivery(
+        {
+          event: 'pull_request_review',
+          deliveryId: 'ghost-review',
+          receivedAt,
+          payload: {
+            action: 'dismissed',
+            sender: { ...human, login: 'ghost' },
+            review: { id: 900 },
+          },
+        },
+        index,
+      ),
+    ).toEqual([]);
   });
 
   it('maps a dismissed review to an override for each finding it carried', () => {
@@ -144,6 +192,26 @@ describe('reaction feedback mapping', () => {
       ['thumbs_down', 'github:9', 'github:reaction:2:finding-1'],
     ]);
     expect(mapCommentReactions(404, reactions, index)).toEqual([]);
+  });
+
+  it('returns only the current reaction observation without retracting previous signals', () => {
+    const previous = mapCommentReactions(101, reactions, index);
+    const current = mapCommentReactions(101, [], index);
+    expect(current).toEqual([]);
+    expect(previous.map((signal) => signal.idempotencyKey)).toEqual([
+      'github:reaction:1:finding-1',
+      'github:reaction:2:finding-1',
+    ]);
+  });
+
+  it('does not attribute a reaction to the reserved ghost placeholder', () => {
+    expect(
+      mapCommentReactions(
+        101,
+        [{ id: 1, content: '+1', user: { ...human, login: 'ghost' }, created_at: receivedAt }],
+        index,
+      ),
+    ).toEqual([]);
   });
 
   it.each(['unknown', 'constructor'])('skips unsupported reactions (%s)', (content) => {

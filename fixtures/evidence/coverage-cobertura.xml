@@ -1,0 +1,23 @@
+<?xml version="1.0" ?>
+<!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
+<!-- Synthetic Cobertura report; the DTD reference is never fetched. -->
+<coverage line-rate="0.75" branch-rate="0" version="7.0" timestamp="0">
+  <sources><source>/build/checkout</source></sources>
+  <packages>
+    <package name="src" line-rate="0.75">
+      <classes>
+        <class name="parser.py" filename="src/parser.py" line-rate="0.75">
+          <methods>
+            <method name="parse" signature="()"><lines><line number="1" hits="9"/></lines></method>
+          </methods>
+          <lines>
+            <line number="1" hits="3"/>
+            <line number="2" hits="3"/>
+            <line number="3" hits="0"/>
+            <line number="5" hits="1" branch="false"/>
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>
