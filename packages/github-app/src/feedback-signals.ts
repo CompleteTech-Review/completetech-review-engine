@@ -203,12 +203,19 @@ const REACTION_KIND: Readonly<Record<string, CapturedFeedbackKind | undefined>> 
  * Persisted `feedback_signals` rows are append-only and cannot be replaced or deleted.
  * Durable withdrawal events and their precision projection require a separate
  * persistence contract; appending snapshots alone retains withdrawn verdicts.
+ *
+ * Reactions need only read access, so on a public repository any signed-in user can
+ * react. `eligibleReactorIds` is the caller's trusted set of GitHub user ids whose
+ * reactions may score (for example the PR author and collaborators verified with a
+ * permission check); every other reactor is skipped. Deriving that set is #782 work.
  */
 export function mapCommentReactions(
   commentId: number,
   reactions: unknown,
   index: PublishedFindingIndex,
+  eligibleReactorIds: ReadonlySet<number>,
 ): CapturedFeedbackSignal[] {
+  if (!(eligibleReactorIds instanceof Set)) throw new FeedbackPayloadError('eligible_reactors');
   const ref = index.comments.get(githubId(commentId, 'comment_id'));
   if (ref === undefined) return [];
   if (!Array.isArray(reactions)) throw new FeedbackPayloadError('reactions');
@@ -222,6 +229,8 @@ export function mapCommentReactions(
         ? REACTION_KIND[content]
         : undefined;
     if (who === undefined || who.bot || who.unattributed || kind === undefined) continue;
+    // Anyone who can read the PR can react; only caller-vetted reactors may score.
+    if (!eligibleReactorIds.has(who.id)) continue;
     const createdAt = reaction['created_at'];
     if (typeof createdAt !== 'string') throw new FeedbackPayloadError('reaction_created_at');
     const id = githubId(reaction['id'], 'reaction_id');
@@ -385,7 +394,7 @@ export function mapAppliedSuggestion(
         unattributed: false,
       },
       observation.commit.committedAt,
-      `github:suggestion:${observation.commentId}:${observation.commit.sha}`,
+      `github:suggestion:${observation.commentId}:${observation.commit.sha}:${ref.findingId}`,
     ),
   ];
 }

@@ -19,6 +19,8 @@ const index: PublishedFindingIndex = {
   reviews: new Map([[900, [f1, f2]]]),
 };
 const human = { login: 'dev', id: 7, type: 'User' };
+// Caller-vetted reactors (for example PR author and collaborators); 9 is a second collaborator.
+const eligible: ReadonlySet<number> = new Set([7, 9]);
 const bot = { login: 'other[bot]', id: 8, type: 'Bot' };
 const receivedAt = '2026-11-03T12:00:00.000Z';
 
@@ -143,12 +145,38 @@ describe('GitHub webhook feedback mapping', () => {
     },
   );
 
+  it('ignores reactions from users outside the caller-vetted reactor set', () => {
+    const outsider = { login: 'drive-by', id: 4242, type: 'User' };
+    const signals = mapCommentReactions(
+      101,
+      [
+        { id: 1, content: '+1', user: human, created_at: '2026-11-03T12:00:00Z' },
+        { id: 2, content: 'confused', user: outsider, created_at: '2026-11-03T12:05:00Z' },
+      ],
+      index,
+      eligible,
+    );
+    expect(signals.map((s) => [s.kind, s.actorId])).toEqual([['thumbs_up', 'github:7']]);
+    expect(
+      mapCommentReactions(
+        101,
+        [{ id: 3, content: '-1', user: human, created_at: receivedAt }],
+        index,
+        new Set(),
+      ),
+    ).toEqual([]);
+    expect(() =>
+      mapCommentReactions(101, [], index, [7] as unknown as ReadonlySet<number>),
+    ).toThrow('eligible_reactors');
+  });
+
   it('reports an invalid signal timestamp as a FeedbackPayloadError, not a ZodError', () => {
     expect(() =>
       mapCommentReactions(
         101,
         [{ id: 1, content: '+1', user: human, created_at: '2026-11-03T12:01:00' }],
         index,
+        eligible,
       ),
     ).toThrow(FeedbackPayloadError);
     const delivery = thread('resolved');
@@ -174,7 +202,12 @@ describe('GitHub webhook feedback mapping', () => {
     'rejects a structurally malformed reaction user (%j)',
     (user) => {
       expect(() =>
-        mapCommentReactions(101, [{ id: 1, content: '+1', user, created_at: receivedAt }], index),
+        mapCommentReactions(
+          101,
+          [{ id: 1, content: '+1', user, created_at: receivedAt }],
+          index,
+          eligible,
+        ),
       ).toThrow('reaction_user');
     },
   );
@@ -220,17 +253,21 @@ describe('reaction feedback mapping', () => {
 
   it('maps verdict reactions from humans and skips neutral and bot reactions', () => {
     expect(
-      mapCommentReactions(101, reactions, index).map((s) => [s.kind, s.actorId, s.idempotencyKey]),
+      mapCommentReactions(101, reactions, index, eligible).map((s) => [
+        s.kind,
+        s.actorId,
+        s.idempotencyKey,
+      ]),
     ).toEqual([
       ['thumbs_up', 'github:7', 'github:reaction:1:finding-1'],
       ['thumbs_down', 'github:9', 'github:reaction:2:finding-1'],
     ]);
-    expect(mapCommentReactions(404, reactions, index)).toEqual([]);
+    expect(mapCommentReactions(404, reactions, index, eligible)).toEqual([]);
   });
 
   it('returns only the current reaction observation without retracting previous signals', () => {
-    const previous = mapCommentReactions(101, reactions, index);
-    const current = mapCommentReactions(101, [], index);
+    const previous = mapCommentReactions(101, reactions, index, eligible);
+    const current = mapCommentReactions(101, [], index, eligible);
     expect(current).toEqual([]);
     expect(previous.map((signal) => signal.idempotencyKey)).toEqual([
       'github:reaction:1:finding-1',
@@ -244,6 +281,7 @@ describe('reaction feedback mapping', () => {
         101,
         [{ id: 1, content: '+1', user: { ...human, login: 'ghost' }, created_at: receivedAt }],
         index,
+        eligible,
       ),
     ).toEqual([]);
   });
@@ -252,29 +290,30 @@ describe('reaction feedback mapping', () => {
     'skips an unattributable reaction user without discarding the listing (%j)',
     (user) => {
       const listing = [{ id: 6, content: '-1', user, created_at: receivedAt }, ...reactions];
-      expect(mapCommentReactions(101, listing, index)).toEqual(
-        mapCommentReactions(101, reactions, index),
+      expect(mapCommentReactions(101, listing, index, eligible)).toEqual(
+        mapCommentReactions(101, reactions, index, eligible),
       );
     },
   );
 
   it.each(['unknown', 'constructor'])('skips unsupported reactions (%s)', (content) => {
     const unsupported = { id: 5, content, user: human, created_at: receivedAt };
-    expect(mapCommentReactions(101, [unsupported], index)).toEqual([]);
+    expect(mapCommentReactions(101, [unsupported], index, eligible)).toEqual([]);
   });
 
   it('rejects malformed reaction listings', () => {
-    expect(() => mapCommentReactions(101, { items: [] }, index)).toThrow('reactions');
-    expect(() => mapCommentReactions(101, [{ id: 1, content: '+1', user: human }], index)).toThrow(
-      'reaction_created_at',
-    );
-    expect(() => mapCommentReactions(0, [], index)).toThrow('comment_id');
-    expect(() => mapCommentReactions(101, [null], index)).toThrow('reaction');
+    expect(() => mapCommentReactions(101, { items: [] }, index, eligible)).toThrow('reactions');
+    expect(() =>
+      mapCommentReactions(101, [{ id: 1, content: '+1', user: human }], index, eligible),
+    ).toThrow('reaction_created_at');
+    expect(() => mapCommentReactions(0, [], index, eligible)).toThrow('comment_id');
+    expect(() => mapCommentReactions(101, [null], index, eligible)).toThrow('reaction');
     expect(() =>
       mapCommentReactions(
         101,
         [{ id: 0, content: '+1', user: human, created_at: receivedAt }],
         index,
+        eligible,
       ),
     ).toThrow('reaction_id');
   });
@@ -385,7 +424,7 @@ describe('applied suggestion detection', () => {
         actorType: 'user',
         actorId: 'github:7',
         occurredAt: '2026-11-03T12:05:00Z',
-        idempotencyKey: `github:suggestion:102:${'a'.repeat(40)}`,
+        idempotencyKey: `github:suggestion:102:${'a'.repeat(40)}:finding-2`,
       },
     ]);
   });
