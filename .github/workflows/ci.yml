@@ -90,12 +90,43 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
 
+      - name: Create private ingress failure directory
+        run: |
+          failure_dir="$(mktemp -d "$RUNNER_TEMP/ingress-failure.XXXXXXXX")"
+          chmod 700 "$failure_dir"
+          echo "CTR_REFERENCE_FAILURE_FILE=$failure_dir/reference" >> "$GITHUB_ENV"
+
       - name: Joined durable ingress integration
+        id: joined-ingress
         run: pnpm --filter @ctr/api test:integration
         env:
           CTR_INGRESS_INTEGRATION: '1'
           CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
           CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+
+      - name: Validate sanitized ingress failure checkpoints
+        id: validate-ingress-failure
+        if: ${{ failure() && steps.joined-ingress.outcome == 'failure' }}
+        run: |
+          staging_dir="$(mktemp -d "$RUNNER_TEMP/ingress-validated.XXXXXXXX")"
+          for variant in direct finite-send-latency; do
+            checkpoint="${CTR_REFERENCE_FAILURE_FILE}.${variant}.json"
+            if [ -e "$checkpoint" ] || [ -L "$checkpoint" ]; then
+              node apps/api/test/support/validate-reference-checkpoint.mjs "$checkpoint" "$staging_dir/$variant.json"
+            fi
+          done
+          printf 'staging-dir=%s\n' "$staging_dir" >> "$GITHUB_OUTPUT"
+
+      - name: Retain sanitized ingress failure checkpoints
+        if: ${{ failure() && steps.validate-ingress-failure.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ingress-gating-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.validate-ingress-failure.outputs.staging-dir }}/direct.json
+            ${{ steps.validate-ingress-failure.outputs.staging-dir }}/finite-send-latency.json
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Build
         run: pnpm build
@@ -459,9 +490,49 @@ jobs:
           pnpm --filter @ctr/planner exec vitest run test/planner-service.integration.test.ts --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/planner-service.json"
           node -e 'const r = require(process.argv[1]); if (r.success !== true || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) { throw new Error("planner service test did not pass exactly once without skips"); }' "$RUNNER_TEMP/planner-service.json"
 
+  database-owned:
+    name: Owned database verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install disposable fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+
+      - name: Build database verification dependencies
+        run: pnpm --filter @ctr/db^... -r build
+
+      - name: Run all seven owned PostgreSQL verification phases
+        env:
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/owned-db-verification"
+          pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification"
+
   database:
     name: Database migrations
-    needs: [database-work, database-operators, planner-operator]
+    needs: [database-work, database-operators, planner-operator, database-owned]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -472,5 +543,6 @@ jobs:
           DATABASE_RESULT: ${{ needs.database-work.result }}
           OPERATORS_RESULT: ${{ needs.database-operators.result }}
           PLANNER_RESULT: ${{ needs.planner-operator.result }}
+          OWNED_RESULT: ${{ needs.database-owned.result }}
         run: |
-          test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success
+          test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success

@@ -49,7 +49,7 @@ export interface VerificationPhase {
 const tsx = ['--import', 'tsx'];
 const vitest = 'node_modules/vitest/vitest.mjs';
 
-/** The fixed gate, mirroring the CI database job. Run with packages/db as cwd. */
+/** The seven database phases. Build workspace dependencies first; run with packages/db as cwd. */
 export const DATABASE_VERIFICATION_PHASES: readonly VerificationPhase[] = [
   { name: 'inventory', args: [...tsx, 'test/support/catalog-baseline.ts', '--inventory'] },
   { name: 'tests', args: [vitest, 'run', '--maxWorkers=2'] },

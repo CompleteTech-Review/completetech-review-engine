@@ -247,6 +247,26 @@ applied this way, the next run fails with "changed after it was applied", exactl
 as for any other migration. A later foreign key follows the same flow, with the
 `NOT VALID` + `VALIDATE CONSTRAINT` pair as the manual step 2.
 
+## Change audit log
+
+`audit_events` (migration `0007`) is append-only: a trigger rejects every UPDATE,
+DELETE and TRUNCATE, including for the schema owner. Two writers append to it
+through the RLS-bound `TenantDatabase`:
+
+- `writeTenantAuthorization` records `authorization.<action>.<outcome>` decisions.
+- `writeChangeAudit` records sensitive changes as `<category>.<operation>`, where
+  the category is one of `configuration`, `model`, `connection`, `override`,
+  `plan_write` or `billing`. Each row carries the actor, the scope (`tenant`,
+  `installation` or `repository`), an optional resource, an optional 40-hex SHA
+  and a flat map of scalar details. Details must never contain credentials or
+  tokens; the writer rejects nested values and long strings. An equal retry with
+  the same event id converges; a different payload under that id fails closed.
+
+`listTenantAuditEvents(database, tenantId, query)` reads one tenant's trail newest
+first. It filters by category, exact action, actor id or SHA and pages with an
+opaque keyset cursor (`nextCursor`, limit 1 to 200). Row security binds the read
+to the verified tenant, and a foreign row in the result fails the call closed.
+
 ## Durable webhook ingress storage
 
 Migration `0023_durable_webhook_ingress.sql` separates trusted routing metadata from
@@ -432,13 +452,24 @@ a caller `DATABASE_URL`, and it removes inherited `PG*` settings. It needs Postg
 server binaries with `btree_gist` (set `CTR_TEST_PG_BINDIR` when `pg_config` is not on
 `PATH`), `setpriv` from util-linux, and Linux `/proc`.
 
-Build the database package dependencies first, as CI does. Rebuild them after changing their source.
+After a frozen-lockfile workspace install, build the database package dependencies first,
+as CI does. Tests import workspace packages such as `@ctr/queue` through their built
+outputs; an install alone does not create those outputs. Rebuild them after changing
+their source. This build is a prerequisite outside the seven database phases, not a
+replacement for any phase.
 
 ```bash
+# From the repository root; pnpm runs verify:owned with packages/db as its cwd.
 pnpm --filter @ctr/db^... -r build
-pnpm --filter @ctr/db verify:owned [--temp-root <abs dir>] [--archive-dir <abs dir>] [--keep-runs <n>] \
-  [--phase-timeout-minutes <1-240>]
+pnpm --filter @ctr/db verify:owned
 ```
+
+For example, to use the short `/var/tmp` root with the default retention count and
+phase deadline, run `pnpm --filter @ctr/db verify:owned --temp-root /var/tmp --keep-runs 10 --phase-timeout-minutes 15`.
+`--archive-dir` accepts an absolute private directory; otherwise the ignored repository
+archive below is used. `--temp-root` and `--archive-dir` select directories, not a database
+connection. The command provisions its own cluster and sets the required database flags;
+do not supply a caller database to satisfy the gate.
 
 The phases run in order, each with `DB_TESTS_REQUIRED=1` and `CTR_FIXTURE_TESTS=1`, and
 the first failure stops the run: migration inventory, the full `@ctr/db` test suite (two
@@ -449,6 +480,19 @@ deadline, 15 minutes by default, and a phase that reaches it fails as `timeout`.
 sized from CI: the whole CI database job is capped at 10 minutes, and its longest step, the full
 suite, took about 8 minutes on a hosted runner, so 15 minutes is roughly twice that. On a slower
 or busier host, raise it with `--phase-timeout-minutes`.
+
+A successful full-gate claim requires all seven phases, their unmodified suite and
+fixture assertions, and confirmed owned-cluster disposal in the same run's evidence.
+The `Owned database verification` CI job builds the declared dependencies and runs
+this complete command with PostgreSQL 16. It is a prerequisite of the required
+`Database migrations` check, so a setup, phase or cleanup failure cannot be hidden
+by the separate migration/operator jobs. The job supplies no external database URL.
+The deterministic launcher tests inject a fake cluster to exercise orchestration;
+the two optional real-PostgreSQL launcher tests exercise individual lifecycle cases.
+Neither is execution of this full gate. A custom diagnostic run that substitutes one
+test file for the full suite is also only a diagnostic control. If server binaries,
+extensions or runner capacity are unavailable, record the setup failure or missing
+execution explicitly and keep #1080's full-gate acceptance open.
 
 Ownership and cleanup:
 

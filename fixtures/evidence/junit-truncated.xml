@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="parser" file="src/parser.test.ts">
+    <testcase name="parses a header" line="12"/>
+    <testcase name="rejects bad input" line="30">
+      <failure message="expected 2

@@ -15,6 +15,20 @@ export {
   type TenantAuthorizationEvent,
 } from './authorization-audit.js';
 export {
+  CHANGE_AUDIT_CATEGORIES,
+  CHANGE_AUDIT_SCOPES,
+  ChangeAuditError,
+  listTenantAuditEvents,
+  writeChangeAudit,
+  type ChangeAuditCategory,
+  type ChangeAuditDetails,
+  type ChangeAuditEvent,
+  type ChangeAuditScope,
+  type TenantAuditPage,
+  type TenantAuditQuery,
+  type TenantAuditRecord,
+} from './change-audit.js';
+export {
   openTenantDatabase,
   TenantDatabaseError,
   type TenantDatabase,
@@ -165,3 +179,5 @@ export {
   type AdmittedCaptureRequest,
   type AdmittedCaptureRead,
 } from './admitted-capture-reader.js';
+
+export { reviewRunProcessingKey, type ReviewRunProcessingIdentity } from './processing-keys.js';
