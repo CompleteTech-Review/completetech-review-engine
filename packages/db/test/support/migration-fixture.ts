@@ -352,7 +352,7 @@ export async function withMigrationFixture<T>(
                  AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND a.attisdropped)
                  AND (SELECT jsonb_agg(jsonb_build_array(a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,
                      pg_get_expr(d.adbin, d.adrelid), a.attidentity, a.attgenerated, CASE WHEN a.atttypid = 'text'::regtype THEN a.attcollation = 'pg_catalog.default'::regcollation ELSE a.attcollation = 0 END, a.attacl, a.attndims,
-                     a.attstattarget, a.attstorage, a.attcompression, a.attoptions, a.attislocal, a.atthasmissing,
+                     a.attstattarget, a.attstorage, a.attcompression, NULLIF(ARRAY(SELECT o.option FROM unnest(a.attoptions) WITH ORDINALITY AS o(option, ord) WHERE o.option !~ '^pg_attver=[0-9]+$' ORDER BY o.ord), '{}'::text[]), a.attislocal, a.atthasmissing,
                      a.attmissingval::text, col_description(c.oid, a.attnum)) ORDER BY a.attnum)
                    FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
                    WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped) =
@@ -370,7 +370,7 @@ export async function withMigrationFixture<T>(
                    AND pg_get_indexdef(idx.oid) = format('CREATE UNIQUE INDEX schema_migrations_pkey ON %I.schema_migrations USING btree (version)', $1)
                    AND obj_description(idx.oid, 'pg_class') IS NULL AND i.indkey::text = '1'
                    AND NOT EXISTS (SELECT 1 FROM pg_attribute ia WHERE ia.attrelid = idx.oid AND ia.attnum > 0
-                     AND (ia.attstattarget <> -1 OR ia.attoptions IS NOT NULL OR col_description(idx.oid, ia.attnum) IS NOT NULL)))
+                     AND (ia.attstattarget <> -1 OR NULLIF(ARRAY(SELECT o.option FROM unnest(ia.attoptions) WITH ORDINALITY AS o(option, ord) WHERE o.option !~ '^pg_attver=[0-9]+$' ORDER BY o.ord), '{}'::text[]) IS NOT NULL OR col_description(idx.oid, ia.attnum) IS NOT NULL)))
                    FROM pg_index i JOIN pg_class idx ON idx.oid = i.indexrelid WHERE i.indrelid = c.oid)
                  AND NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND NOT t.tgisinternal)
                  AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid)
@@ -501,7 +501,7 @@ export async function withMigrationFixture<T>(
           WHERE n.nspname = $1 AND c.relkind IN ('r','p','v','m','S') AND c.relname <> 'schema_migrations'
           UNION ALL
           SELECT 'column', c.relname || '.' || a.attname,
-            json_build_array(row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum), ctr_catalog_helpers.format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END, a.attacl, a.attndims, a.attstattarget, a.attstorage, a.attcompression, a.attoptions, a.attislocal, a.atthasmissing, a.attmissingval::text, col_description(c.oid, a.attnum))::text
+            json_build_array(row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum), ctr_catalog_helpers.format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END, a.attacl, a.attndims, a.attstattarget, a.attstorage, a.attcompression, NULLIF(ARRAY(SELECT o.option FROM unnest(a.attoptions) WITH ORDINALITY AS o(option, ord) WHERE o.option !~ '^pg_attver=[0-9]+$' ORDER BY o.ord), '{}'::text[]), a.attislocal, a.atthasmissing, a.attmissingval::text, col_description(c.oid, a.attnum))::text
           FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
           JOIN pg_namespace n ON n.oid = c.relnamespace LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
           WHERE n.nspname = $1 AND c.relkind NOT IN ('i','I') AND c.relname <> 'schema_migrations' AND a.attnum > 0 AND NOT a.attisdropped
@@ -516,7 +516,7 @@ export async function withMigrationFixture<T>(
           WHERE n.nspname = $1 AND t.relname <> 'schema_migrations'
           UNION ALL
           SELECT 'index_column', c.relname || '.' || a.attnum::text,
-            json_build_array(a.attname, ctr_catalog_helpers.format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END, a.attacl, a.attndims, a.attstattarget, a.attstorage, a.attcompression, a.attoptions, a.attislocal, a.atthasmissing, a.attmissingval::text, a.atthasdef, col_description(c.oid, a.attnum))::text
+            json_build_array(a.attname, ctr_catalog_helpers.format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attidentity, a.attgenerated, CASE WHEN a.attcollation = 0 THEN NULL ELSE a.attcollation::regcollation::text END, a.attacl, a.attndims, a.attstattarget, a.attstorage, a.attcompression, NULLIF(ARRAY(SELECT o.option FROM unnest(a.attoptions) WITH ORDINALITY AS o(option, ord) WHERE o.option !~ '^pg_attver=[0-9]+$' ORDER BY o.ord), '{}'::text[]), a.attislocal, a.atthasmissing, a.attmissingval::text, a.atthasdef, col_description(c.oid, a.attnum))::text
           FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
           JOIN pg_index i ON i.indexrelid = c.oid JOIN pg_class t ON t.oid = i.indrelid
           JOIN pg_namespace n ON n.oid = c.relnamespace

@@ -584,6 +584,9 @@ describe.skipIf(!fixtureTestsEnabled)('disposable migration fixture', () => {
     'ALTER TABLE schema_migrations ALTER COLUMN name TYPE text COLLATE "C"',
     'CREATE INDEX history_extra ON schema_migrations (name)',
     'ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY',
+    // Column options remain guarded; only the server-assigned pg_attver marker is ignored.
+    'ALTER TABLE schema_migrations ALTER COLUMN name SET (n_distinct = 1)',
+    'ALTER TABLE schema_migrations ALTER COLUMN version SET (n_distinct_inherited = -1)',
   ])('refuses history metadata change: %s', async (statement) => {
     const directory = mkdtempSync(join(tmpdir(), 'ctr-history-metadata-'));
     writeFileSync(join(directory, '0001_item.sql'), 'CREATE TABLE item (id integer);');
