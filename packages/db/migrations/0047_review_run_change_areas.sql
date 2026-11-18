@@ -4,14 +4,15 @@
 CREATE TABLE review_run_change_areas (
   tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE RESTRICT,
   review_run_id uuid NOT NULL,
+  snapshot_id uuid NOT NULL,
   head_sha text NOT NULL CHECK (head_sha ~ '^[0-9a-f]{40}$'),
   taxonomy_version text NOT NULL CHECK (taxonomy_version ~ '^ctr-areas-v[1-9][0-9]*$'),
   classification jsonb NOT NULL CHECK (jsonb_typeof(classification) = 'object'),
   classification_digest text NOT NULL CHECK (classification_digest ~ '^[0-9a-f]{64}$'),
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, review_run_id),
-  FOREIGN KEY (review_run_id, head_sha, tenant_id)
-    REFERENCES review_runs (id, head_sha, tenant_id) ON DELETE RESTRICT,
+  FOREIGN KEY (review_run_id, snapshot_id, head_sha, tenant_id)
+    REFERENCES review_runs (id, commit_snapshot_id, head_sha, tenant_id) ON DELETE RESTRICT,
   CHECK (classification->>'taxonomyVersion' IS NOT NULL
     AND classification->>'taxonomyVersion' = taxonomy_version),
   CHECK (jsonb_typeof(classification->'files') = 'array'),

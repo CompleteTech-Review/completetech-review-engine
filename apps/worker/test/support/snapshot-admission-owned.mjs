@@ -12,6 +12,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { promisify } from 'node:util';
 import { startSnapshotAdmissionFixture } from '../../../../packages/db/test/support/snapshot-admission-fixture.ts';
 import { openInstallationControlDatabase } from '../../../../packages/db/src/installation-lifecycle.ts';
+import { openCommitSnapshotStore } from '../../../../packages/db/src/commit-snapshot-store.ts';
 import { createAdmissionCaptureClientInternal } from '../../../../packages/github-app/src/admission-capture.ts';
 import {
   createSnapshotAdmissionServiceInternal,
@@ -259,6 +260,26 @@ function service(seed, database = fixture.database) {
     createAdmissionCaptureClientInternal(binding, keys.get(binding.app).environment, transport),
   );
 }
+// Preserve the lower execution-boundary race regression for a directly admitted,
+// unclassified run. The supported worker service now pins classified runs first;
+// its stronger FK refusal is separately exercised by the PostgreSQL store suite.
+async function admitWithoutClassification(seed) {
+  return openCommitSnapshotStore(fixture.database).admit(
+    { ...input(seed), tenantId: seed.tenantId },
+    async (binding, signal) => {
+      const capture = createAdmissionCaptureClientInternal(
+        binding,
+        keys.get(binding.app).environment,
+        transport,
+      );
+      try {
+        return await capture.capture({ pullNumber: 7, expectedHeadSha: headSha }, signal);
+      } finally {
+        capture.close();
+      }
+    },
+  );
+}
 async function count(table, tenantId) {
   const result = await fixture.postgres.admin.query(
     `SELECT count(*)::int AS n FROM ${fixture.table(table)} WHERE tenant_id=$1`,
@@ -357,6 +378,7 @@ try {
     )
   ).rows[0];
   assert.equal(classified.head_sha, first.admission.headSha);
+  assert.equal(classified.snapshot_id, first.admission.snapshotId);
   assert.equal(classified.taxonomy_version, 'ctr-areas-v1');
   assert.deepEqual(classified.classification.files, [
     { path: 'src/safe.test.ts', areas: ['source', 'tests'] },
@@ -823,13 +845,23 @@ try {
     ])
       assert.equal(await count(table, reboundSeed.tenantId), 0);
 
-    // The execution hint is not authority either: retarget an admitted run to
-    // another valid snapshot after the hint, while retaining the requested name.
+    // The execution hint is not authority either: retain the older independent
+    // execution guard for an unclassified direct-store admission. Classified
+    // worker admissions now refuse this source change earlier via their FK.
     const sourceSeed = await fixture.seedBinding();
     const targetSeed = await fixture.seedBinding({ tenantId: sourceSeed.tenantId });
     register(sourceSeed);
     register(targetSeed);
-    const sourceAdmission = await service(sourceSeed).admit(input(sourceSeed));
+    const sourceAdmission = await admitWithoutClassification(sourceSeed);
+    assert.equal(
+      (
+        await fixture.postgres.admin.query(
+          `SELECT count(*)::int AS n FROM ${fixture.table('review_run_change_areas')} WHERE review_run_id=$1`,
+          [sourceAdmission.runId],
+        )
+      ).rows[0].n,
+      0,
+    );
     const targetAdmission = await service(targetSeed).admit(input(targetSeed));
     const targetRun = (
       await fixture.postgres.admin.query(

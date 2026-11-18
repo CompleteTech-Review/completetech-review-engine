@@ -741,6 +741,10 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0045_model_use_grants.down.sql', import.meta.url),
       'utf8',
     );
+    const configBindingInverse = readFileSync(
+      new URL('../migrations/0046_base_config_binding.down.sql', import.meta.url),
+      'utf8',
+    );
     const changeAreaInverse = readFileSync(
       new URL('../migrations/0047_review_run_change_areas.down.sql', import.meta.url),
       'utf8',
@@ -909,6 +913,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         // Reverse the full later chain in order. Each inverse retains its guard.
         // A rejected 0023 downgrade rolls every preceding inverse back atomically.
         await client.query(changeAreaInverse);
+        await client.query(configBindingInverse);
         await client.query(grantInverse);
         await client.query(baseRefInverse);
         await client.query(poolInverse);

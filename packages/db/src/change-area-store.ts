@@ -88,13 +88,28 @@ function validate(request: ChangeAreaRequest): void {
     throw new ChangeAreaStoreError('invalid_input');
 }
 
+function ownedRequest(value: ChangeAreaRequest): ChangeAreaRequest {
+  const { tenantId, runId, expectedHeadSha, signal } = value;
+  const request = Object.freeze({
+    tenantId,
+    runId,
+    expectedHeadSha,
+    ...(signal ? { signal } : {}),
+  });
+  validate(request);
+  return request;
+}
+
 interface StoredRow {
+  snapshot_id: string;
   head_sha: string;
   classification: unknown;
   classification_digest: string;
 }
 
 function receiptFrom(row: StoredRow, runId: string, replayed: boolean): ChangeAreaReceipt {
+  if (typeof row.snapshot_id !== 'string' || !UUID.test(row.snapshot_id))
+    throw new ChangeAreaStoreError('conflict');
   const parsed = ChangedAreaClassificationSchema.safeParse(row.classification);
   if (!parsed.success) throw new ChangeAreaStoreError('conflict');
   if (digest(encode(parsed.data)) !== row.classification_digest)
@@ -114,7 +129,7 @@ async function readStored(
   runId: string,
 ): Promise<StoredRow | undefined> {
   const result = await queries.query<StoredRow>(
-    `SELECT head_sha,classification,classification_digest FROM review_run_change_areas
+    `SELECT snapshot_id,head_sha,classification,classification_digest FROM review_run_change_areas
      WHERE tenant_id=$1 AND review_run_id=$2`,
     [tenantId, runId],
   );
@@ -161,16 +176,17 @@ export function openChangeAreaStore(database: TenantDatabase): {
   read(request: ChangeAreaRequest): Promise<ChangeAreaReceipt | undefined>;
 } {
   return {
-    async record(request) {
-      validate(request);
+    async record(value) {
+      const request = ownedRequest(value);
       return transact(database, request, async (queries) => {
         const selected = await queries.query<{
           head_sha: string;
+          snapshot_id: unknown;
           files: unknown;
           capture_document: unknown;
           capture_content_hash: unknown;
         }>(
-          `SELECT r.head_sha,s.files,s.capture_document,s.capture_content_hash FROM review_runs r
+          `SELECT r.head_sha,r.commit_snapshot_id AS snapshot_id,s.files,s.capture_document,s.capture_content_hash FROM review_runs r
              JOIN commit_snapshots s ON (s.id,s.tenant_id,s.head_sha)=(r.commit_snapshot_id,r.tenant_id,r.head_sha)
              WHERE r.id=$1 AND r.tenant_id=$2 AND r.head_sha=$3`,
           [request.runId, request.tenantId, request.expectedHeadSha],
@@ -181,6 +197,8 @@ export function openChangeAreaStore(database: TenantDatabase): {
         // snapshot fields, and its trigger forbids subsequent verified updates.
         // Legacy rows have neither guarantee and cannot receive this record.
         if (
+          typeof run.snapshot_id !== 'string' ||
+          !UUID.test(run.snapshot_id) ||
           typeof run.capture_document !== 'string' ||
           run.capture_document.length === 0 ||
           typeof run.capture_content_hash !== 'string' ||
@@ -192,8 +210,8 @@ export function openChangeAreaStore(database: TenantDatabase): {
         const classificationDigest = digest(encoded);
         const inserted = await queries.query(
           `INSERT INTO review_run_change_areas
-               (tenant_id,review_run_id,head_sha,taxonomy_version,classification,classification_digest)
-             VALUES ($1,$2,$3,$4,$5::jsonb,$6)
+               (tenant_id,review_run_id,head_sha,taxonomy_version,classification,classification_digest,snapshot_id)
+             VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)
              ON CONFLICT (tenant_id,review_run_id) DO NOTHING`,
           [
             request.tenantId,
@@ -202,6 +220,7 @@ export function openChangeAreaStore(database: TenantDatabase): {
             classification.taxonomyVersion,
             encoded,
             classificationDigest,
+            run.snapshot_id,
           ],
         );
         if (inserted.rowCount === 1)
@@ -215,6 +234,7 @@ export function openChangeAreaStore(database: TenantDatabase): {
         const stored = await readStored(queries, request.tenantId, request.runId);
         if (
           !stored ||
+          stored.snapshot_id !== run.snapshot_id ||
           stored.head_sha !== run.head_sha ||
           stored.classification_digest !== classificationDigest
         )
@@ -222,8 +242,8 @@ export function openChangeAreaStore(database: TenantDatabase): {
         return receiptFrom(stored, request.runId, true);
       });
     },
-    async read(request) {
-      validate(request);
+    async read(value) {
+      const request = ownedRequest(value);
       return transact(database, request, async (queries) => {
         const stored = await readStored(queries, request.tenantId, request.runId);
         if (!stored) return undefined;

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
+import type { QueryResultRow } from 'pg';
+import type { TenantDatabase } from '../src/tenant-database.js';
 import { openChangeAreaStore } from '../src/change-area-store.js';
 import { openCommitSnapshotStore } from '../src/commit-snapshot-store.js';
 import { startSnapshotAdmissionFixture } from './support/snapshot-admission-fixture.js';
@@ -29,7 +31,181 @@ function file(filename: string, content: string, previousFilename?: string) {
   };
 }
 
+type Fixture = Awaited<ReturnType<typeof startSnapshotAdmissionFixture>>;
+type Binding = Awaited<ReturnType<Fixture['seedBinding']>>;
+
+async function admitVerified(f: Fixture, binding: Binding, pullNumber: number, filename: string) {
+  const capture = {
+    schemaVersion: 1,
+    app: binding.app,
+    installationId: binding.githubInstallationId,
+    repositoryId: binding.githubRepositoryId,
+    owner: binding.owner,
+    repo: binding.repo,
+    pullNumber,
+    headSha: head,
+    baseSha: 'b'.repeat(40),
+    mergeBaseSha: 'c'.repeat(40),
+    files: [file(filename, 'export {};')],
+    diff: 'diff\n',
+  };
+  return openCommitSnapshotStore(f.database).admit(
+    {
+      tenantId: binding.tenantId,
+      repositoryId: binding.repositoryId,
+      app: binding.app,
+      pullNumber,
+      expectedHeadSha: head,
+    },
+    async () => ({
+      snapshot: { ...capture, contentHash: hash(JSON.stringify(capture)) },
+      pullRequest: {
+        title: 'Fixture',
+        authorLogin: 'author',
+        baseRef: 'main',
+        headRef: 'topic',
+        state: 'open',
+      },
+    }),
+  );
+}
+
 describe.runIf(enabled)('changed-area classification on PostgreSQL 16', () => {
+  it.each(['retained classification', 'source selection race'] as const)(
+    'binds the exact snapshot against run rebinding: %s',
+    async (scenario) => {
+      const f = await startSnapshotAdmissionFixture();
+      try {
+        const binding = await f.seedBinding();
+        const source = await admitVerified(f, binding, 11, 'src/auth/a.ts');
+        const replacement = await admitVerified(f, binding, 12, 'docs/b.md');
+        const request = { tenantId: binding.tenantId, runId: source.runId, expectedHeadSha: head };
+        const store = openChangeAreaStore(f.database);
+        const before = (
+          await f.postgres.admin.query(
+            `SELECT repository_config_snapshot_id,
+           EXISTS(SELECT 1 FROM ${f.table('review_workflow_handoffs')} h WHERE h.run_id=r.id) AS handed_off
+           FROM ${f.table('review_runs')} r WHERE r.id=$1`,
+            [source.runId],
+          )
+        ).rows;
+        expect(before).toEqual([{ repository_config_snapshot_id: null, handed_off: false }]);
+        let rebindError: unknown;
+        const rebind = () =>
+          f.database.transaction(binding.tenantId, async (queries) => {
+            try {
+              return await queries.query(
+                `UPDATE review_runs SET commit_snapshot_id=$1,
+               pull_request_id=(SELECT pull_request_id FROM commit_snapshots WHERE id=$1 AND tenant_id=$3)
+               WHERE id=$2 AND tenant_id=$3`,
+                [replacement.snapshotId, source.runId, binding.tenantId],
+              );
+            } catch (error) {
+              rebindError = error;
+              throw error;
+            }
+          });
+        if (scenario === 'retained classification') {
+          const first = await store.record(request);
+          await expect(rebind()).rejects.toMatchObject({ reason: 'unavailable' });
+          expect(rebindError).toMatchObject({ code: '23503' });
+          expect(await store.read(request)).toEqual({ ...first, replayed: true });
+          expect(
+            (
+              await f.postgres.admin.query(
+                `SELECT snapshot_id FROM ${f.table('review_run_change_areas')} WHERE review_run_id=$1`,
+                [source.runId],
+              )
+            ).rows,
+          ).toEqual([{ snapshot_id: source.snapshotId }]);
+        } else {
+          let selected!: () => void;
+          let release!: () => void;
+          const selection = new Promise<void>((resolve) => {
+            selected = resolve;
+          });
+          const released = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          let insertError: unknown;
+          // Only pause the response of an actual SELECT. INSERT and the FK check
+          // still execute against PostgreSQL under the checked runtime role.
+          const paused: TenantDatabase = {
+            transaction(tenant, operation, signal) {
+              return f.database.transaction(
+                tenant,
+                (queries) =>
+                  operation({
+                    async query<R extends QueryResultRow>(sql: string, values?: unknown[]) {
+                      try {
+                        const result = await queries.query<R>(sql, values);
+                        if (sql.includes('FROM review_runs r')) {
+                          selected();
+                          await released;
+                        }
+                        return result;
+                      } catch (error) {
+                        if (sql.includes('INSERT INTO review_run_change_areas'))
+                          insertError = error;
+                        throw error;
+                      }
+                    },
+                  }),
+                signal,
+              );
+            },
+            close: () => f.database.close(),
+          };
+          const pending = openChangeAreaStore(paused)
+            .record(request)
+            .then(
+              (value) => ({ value }),
+              (error: unknown) => ({ error }),
+            );
+          try {
+            await Promise.race([
+              selection,
+              pending.then(() => {
+                throw new Error('Classification settled before the source-selection barrier');
+              }),
+            ]);
+            expect((await rebind()).rowCount).toBe(1);
+          } finally {
+            release();
+            await pending;
+          }
+          expect(await pending).toMatchObject({ error: { reason: 'unavailable' } });
+          expect(insertError).toMatchObject({ code: '23503' });
+          expect(await store.read(request)).toBeUndefined();
+          expect(
+            (
+              await f.postgres.admin.query(
+                `SELECT count(*)::int AS n FROM ${f.table('review_run_change_areas')} WHERE review_run_id=$1`,
+                [source.runId],
+              )
+            ).rows,
+          ).toEqual([{ n: 0 }]);
+        }
+        expect(
+          (
+            await f.postgres.admin.query(
+              `SELECT commit_snapshot_id FROM ${f.table('review_runs')} WHERE id=$1`,
+              [source.runId],
+            )
+          ).rows,
+        ).toEqual([
+          {
+            commit_snapshot_id:
+              scenario === 'retained classification' ? source.snapshotId : replacement.snapshotId,
+          },
+        ]);
+      } finally {
+        await f.close();
+      }
+    },
+    120_000,
+  );
+
   it('refuses to classify a mutable legacy snapshot without retained capture provenance', async () => {
     const f = await startSnapshotAdmissionFixture();
     try {
@@ -193,12 +369,16 @@ describe.runIf(enabled)('changed-area classification on PostgreSQL 16', () => {
 
       const admin = f.postgres.admin;
       const row = await admin.query(
-        `SELECT taxonomy_version,classification_digest FROM ${f.table('review_run_change_areas')}
+        `SELECT snapshot_id,taxonomy_version,classification_digest FROM ${f.table('review_run_change_areas')}
          WHERE review_run_id=$1`,
         [admitted.runId],
       );
       expect(row.rows).toEqual([
-        { taxonomy_version: 'ctr-areas-v1', classification_digest: first.classificationDigest },
+        {
+          snapshot_id: admitted.snapshotId,
+          taxonomy_version: 'ctr-areas-v1',
+          classification_digest: first.classificationDigest,
+        },
       ]);
       await expect(
         admin.query(
@@ -215,14 +395,15 @@ describe.runIf(enabled)('changed-area classification on PostgreSQL 16', () => {
       await expect(
         admin.query(
           `INSERT INTO ${f.table('review_run_change_areas')}
-           (tenant_id,review_run_id,head_sha,taxonomy_version,classification,classification_digest)
-           VALUES ($1,$2,$3,'ctr-areas-v2',$4::jsonb,$5)`,
+           (tenant_id,review_run_id,head_sha,taxonomy_version,classification,classification_digest,snapshot_id)
+           VALUES ($1,$2,$3,'ctr-areas-v2',$4::jsonb,$5,$6)`,
           [
             a.tenantId,
             admitted.runId,
             head,
             '{"taxonomyVersion":"ctr-areas-v1","files":[],"areas":[]}',
             '0'.repeat(64),
+            admitted.snapshotId,
           ],
         ),
       ).rejects.toMatchObject({ code: '23514' });

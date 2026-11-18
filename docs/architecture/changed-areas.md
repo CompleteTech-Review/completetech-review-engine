@@ -56,11 +56,20 @@ classification of a legacy run without that provenance is refused as
 capture provenance is invented or backfilled. This check uses stored admission
 provenance; it does not perform another remote GitHub verification. A renamed or copied
 file contributes both its new and previous path. Migration 0047 stores one row per
-`(tenant_id, review_run_id)` with the taxonomy version, canonical JSON and its
-SHA-256 digest, bound to the run's head by foreign key, under forced RLS, and
+`(tenant_id, review_run_id)` with the exact source snapshot ID, taxonomy version,
+canonical JSON and its SHA-256 digest, bound to the run's snapshot/head/tenant
+tuple by foreign key, under forced RLS, and
 immutable (update, delete and truncate are rejected). A retry returns the stored
 record; a stored record whose digest differs from the snapshot's classification
-is a conflict. The down migration permits only an empty table. Under the actual
+or whose source snapshot differs is a conflict. A classified run cannot be
+rebound to another snapshot even at the same head and tenant. If the association
+changes after source selection but before classification insertion, the foreign
+key rejects the stale insertion. This protection also applies to runs without a
+configuration binding or workflow handoff. Both `record` and `read` copy request
+identity and the cancellation signal synchronously before validation and database
+work, so caller object reuse cannot relabel an in-flight operation.
+
+The down migration permits only an empty table. Under the actual
 table owner, it locks the table and temporarily removes FORCE RLS so retained rows
 in every tenant are visible to the guard. Any retained row raises SQLSTATE 23514.
 Run the inverse in one transaction: a refusal rolls back the temporary RLS change,

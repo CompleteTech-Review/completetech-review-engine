@@ -505,3 +505,45 @@ jobs:
           PLANNER_RESULT: ${{ needs.planner-operator.result }}
         run: |
           test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success
+
+  # Temporary qualification job. Remove after capturing the actual PostgreSQL
+  # catalog and before final review; existing required checks remain unchanged.
+  candidate-change-area-catalog:
+    name: Capture candidate changed-area catalog
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install disposable fixture PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+      - name: Build database dependencies
+        run: pnpm --filter @ctr/db^... -r build
+      - name: Capture actual catalog from owned PostgreSQL
+        env:
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+        run: |
+          pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --print > "$RUNNER_TEMP/changed-area-catalog.json"
+      - name: Retain candidate catalog
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: changed-area-catalog-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/changed-area-catalog.json
+          if-no-files-found: error
+          retention-days: 1
