@@ -4,8 +4,8 @@
 
 Assessment for [#706](https://github.com/CompleteTech-Review/completetech-review-engine/issues/706),
 CTR-REQ-018 and CTR-REQ-019. Source baseline: main commit
-`896b317300798dc31b3f1583c22659084c171449`, tree
-`a6edb9f32e2a36868891454e16e76bc069ce4bbb`, inspected 2026-11-18.
+`36ee69c1128460c6e1fd86756e9045beb61e5615`, tree
+`8c4c80ac24f2211881d20d0a36040c57ad8c8b91`, inspected 2026-11-18.
 This is a bounded repository assessment, not deployment approval or a penetration
 test. The [replacement engineering contract](../spec/replacement-contract-v1.md)
 supplies the authority boundary. Original Product Spec v1.2 §§30/31 and figures
@@ -482,6 +482,11 @@ alongside its existing database/operator/planner jobs. See the
 [launcher tests](../../packages/db/test/database-verification.test.ts).
 These are source controls and verification targets, not a new launcher execution
 by this assessment or production database assurance.
+On failure, CI retains only the bounded launcher archive for one day through a
+pinned action; database data remains outside the archive. The required-check guard
+permits only that exact final diagnostic step and keeps earlier verification
+unconditional. Successful runs skip the upload, so they do not prove the failure
+artifact transport executed.
 
 Verification targets: [publication policy tests](../../scripts/tests/test_image_publish_config.py),
 [attestation tests](../../scripts/tests/test_image_attestation.py),
