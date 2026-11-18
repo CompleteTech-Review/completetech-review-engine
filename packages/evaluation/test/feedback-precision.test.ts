@@ -32,7 +32,7 @@ describe('per-agent precision from feedback signals', () => {
       signal('f1', 'reopen', 2), // clears the earlier resolve
       signal('f2', 'thumbs_down', 3),
       signal('f2', 'suggestion_applied', 4), // later verdict wins
-      signal('f3', 'override', 5),
+      signal('f3', 'override', 5), // recorded but not scored
       signal('f4', 'false_positive', 1),
       signal('f5', 'thumbs_up', 1, { actorType: 'github_app' }), // not developer judgement
     ]);
@@ -49,9 +49,9 @@ describe('per-agent precision from feedback signals', () => {
         agentId: 'dataguard',
         findings: 3,
         accepted: 1,
-        rejected: 1,
-        undetermined: 1,
-        precision: 0.5,
+        rejected: 0,
+        undetermined: 2,
+        precision: 1,
       },
     ]);
   });
@@ -99,6 +99,90 @@ describe('per-agent precision from feedback signals', () => {
     expect(() => scoreFeedbackPrecision(findings, [first, conflict])).toThrow(
       'idempotency_conflict',
     );
+  });
+
+  it('keeps an earlier reaction verdict when a later reopen withdraws a thread resolution', () => {
+    const one = findings.slice(0, 1);
+    const thumbsDown = signal('f1', 'thumbs_down', 1, { source: 'github_reaction' });
+    const thread = { source: 'github_review_thread' };
+    // A: the resolve came from an app (not scored), then a human reopened the thread.
+    const appResolve = signal('f1', 'resolve', 2, { ...thread, actorType: 'github_app' });
+    const reopen = signal('f1', 'reopen', 3, thread);
+    expect(scoreFeedbackPrecision(one, [thumbsDown, appResolve, reopen])[0]).toMatchObject({
+      accepted: 0,
+      rejected: 1,
+      undetermined: 0,
+    });
+    expect(scoreFeedbackPrecision(one, [thumbsDown, reopen])[0]).toMatchObject({ rejected: 1 });
+    // B: a human resolve then reopen falls back to the earlier reaction.
+    const resolve = signal('f1', 'resolve', 2, thread);
+    expect(scoreFeedbackPrecision(one, [reopen, resolve, thumbsDown])[0]).toMatchObject({
+      accepted: 0,
+      rejected: 1,
+      undetermined: 0,
+    });
+    // A later resolve after the reopen is again the latest decisive signal.
+    const resolveAgain = signal('f1', 'resolve', 4, thread);
+    expect(
+      scoreFeedbackPrecision(one, [thumbsDown, resolve, reopen, resolveAgain])[0],
+    ).toMatchObject({ accepted: 1, rejected: 0 });
+    // A reaction after the resolution still wins; reopen does not withdraw it.
+    const thumbsUp = signal('f1', 'thumbs_up', 5, { source: 'github_reaction' });
+    const lateReopen = signal('f1', 'reopen', 6, thread);
+    expect(
+      scoreFeedbackPrecision(one, [resolve, thumbsDown, resolveAgain, thumbsUp, lateReopen])[0],
+    ).toMatchObject({ accepted: 1, rejected: 0 });
+    // Without any other decisive signal a reopen leaves the finding undetermined.
+    expect(scoreFeedbackPrecision(one, [resolve, reopen])[0]).toMatchObject({ undetermined: 1 });
+  });
+
+  it('does not score review-dismissal overrides as rejections', () => {
+    const one = findings.slice(0, 1);
+    const override = signal('f1', 'override', 2, { source: 'github_review' });
+    expect(scoreFeedbackPrecision(one, [override])[0]).toMatchObject({
+      accepted: 0,
+      rejected: 0,
+      undetermined: 1,
+      precision: null,
+    });
+    // An override neither replaces nor clears an earlier verdict.
+    expect(
+      scoreFeedbackPrecision(one, [signal('f1', 'suggestion_applied', 1), override])[0],
+    ).toMatchObject({ accepted: 1, rejected: 0 });
+  });
+
+  it('treats the same instant in different serializations as one signal', () => {
+    const one = findings.slice(0, 1);
+    for (const [source, kind] of [
+      ['github_reaction', 'thumbs_up'],
+      ['api', 'resolve'],
+      ['github_suggestion', 'suggestion_applied'],
+    ] as const) {
+      const first = signal('f1', kind, 1, { source, occurredAt: '2026-11-03T12:01:00Z' });
+      for (const occurredAt of [
+        '2026-11-03T12:01:00.000Z',
+        '2026-11-03T12:01:00.000000Z',
+        '2026-11-03T14:01:00+02:00',
+        '2026-11-03T07:01:00.0-05:00',
+      ]) {
+        expect(scoreFeedbackPrecision(one, [first, { ...first, occurredAt }])[0]).toMatchObject({
+          accepted: 1,
+        });
+      }
+    }
+  });
+
+  it('still distinguishes sub-millisecond instants and rejects invalid instants', () => {
+    const first = signal('f1', 'thumbs_up', 1, { occurredAt: '2026-11-03T12:01:00.0001Z' });
+    expect(() =>
+      scoreFeedbackPrecision(findings, [
+        first,
+        { ...first, occurredAt: '2026-11-03T12:01:00.0002Z' },
+      ]),
+    ).toThrow('idempotency_conflict');
+    expect(() =>
+      scoreFeedbackPrecision(findings, [{ ...first, occurredAt: '2026-02-30T12:00:00Z' }]),
+    ).toThrow(FeedbackPrecisionError);
   });
 
   it('fails closed on signals not linked to a known finding or with conflicting keys', () => {

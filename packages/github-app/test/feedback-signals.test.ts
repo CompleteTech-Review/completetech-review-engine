@@ -1,3 +1,4 @@
+import { sanitizePublishedText } from '@ctr/core';
 import { describe, expect, it } from 'vitest';
 import {
   FeedbackPayloadError,
@@ -129,8 +130,8 @@ describe('GitHub webhook feedback mapping', () => {
     expect(new Set(signals.map((s) => s.idempotencyKey)).size).toBe(2);
   });
 
-  it.each([{ id: 7 }, { id: 7, type: false }, { id: 7, type: 'Organization' }])(
-    'requires an explicit human or bot type on webhook and reaction actors (%j)',
+  it.each([{ id: 7 }, { id: 7, type: false }, { id: 7, type: 'Organization' }, null])(
+    'requires an explicit human or bot webhook sender (%j)',
     (user) => {
       const delivery = thread('resolved');
       expect(() =>
@@ -139,6 +140,12 @@ describe('GitHub webhook feedback mapping', () => {
           index,
         ),
       ).toThrow('sender');
+    },
+  );
+
+  it.each([{ id: 7 }, { id: 7, type: false }, { id: 'x', type: 'User' }, 'dev'])(
+    'rejects a structurally malformed reaction user (%j)',
+    (user) => {
       expect(() =>
         mapCommentReactions(101, [{ id: 1, content: '+1', user, created_at: receivedAt }], index),
       ).toThrow('reaction_user');
@@ -214,6 +221,16 @@ describe('reaction feedback mapping', () => {
     ).toEqual([]);
   });
 
+  it.each([null, { login: 'm', id: 3, type: 'Mannequin' }, { id: 4, type: 'Organization' }])(
+    'skips an unattributable reaction user without discarding the listing (%j)',
+    (user) => {
+      const listing = [{ id: 6, content: '-1', user, created_at: receivedAt }, ...reactions];
+      expect(mapCommentReactions(101, listing, index)).toEqual(
+        mapCommentReactions(101, reactions, index),
+      );
+    },
+  );
+
   it.each(['unknown', 'constructor'])('skips unsupported reactions (%s)', (content) => {
     const unsupported = { id: 5, content, user: human, created_at: receivedAt };
     expect(mapCommentReactions(101, [unsupported], index)).toEqual([]);
@@ -225,6 +242,14 @@ describe('reaction feedback mapping', () => {
       'reaction_created_at',
     );
     expect(() => mapCommentReactions(0, [], index)).toThrow('comment_id');
+    expect(() => mapCommentReactions(101, [null], index)).toThrow('reaction');
+    expect(() =>
+      mapCommentReactions(
+        101,
+        [{ id: 0, content: '+1', user: human, created_at: receivedAt }],
+        index,
+      ),
+    ).toThrow('reaction_id');
   });
 });
 
@@ -277,6 +302,22 @@ describe('applied suggestion detection', () => {
     expect(mapAppliedSuggestion({ ...observation, commentBody }, index)).toEqual(
       mapAppliedSuggestion(observation, index),
     );
+  });
+
+  it.each(['    ', '\t', '      \t '])(
+    'treats a whitespace-only line (%j) as a blank line, not indented code',
+    (blank) => {
+      const commentBody = body.replace('Use a constant.\n\n', `Use a constant.\n${blank}\n`);
+      expect(extractSuggestion(commentBody)).toBe('const limit = MAX;\nreturn limit;');
+      expect(extractSuggestion(`${body}${blank}\n`)).toBe('const limit = MAX;\nreturn limit;');
+      expect(mapAppliedSuggestion({ ...observation, commentBody }, index)).toEqual(
+        mapAppliedSuggestion(observation, index),
+      );
+    },
+  );
+
+  it('keeps whitespace-only lines inside the suggestion as replacement content', () => {
+    expect(extractSuggestion('```suggestion\nfirst\n    \nlast\n```\n')).toBe('first\n    \nlast');
   });
 
   it('keeps a shorter fence as literal replacement content', () => {
@@ -391,6 +432,11 @@ describe('applied suggestion detection', () => {
     expect(mapAppliedSuggestion(deletion, index)).toEqual([]);
   });
 
+  it('emits nothing for a commit author without a GitHub account', () => {
+    const commit = { ...observation.commit, authorId: null };
+    expect(mapAppliedSuggestion({ ...observation, commit }, index)).toEqual([]);
+  });
+
   it('rejects malformed observations', () => {
     expect(() =>
       mapAppliedSuggestion(
@@ -401,5 +447,29 @@ describe('applied suggestion detection', () => {
     expect(() => mapAppliedSuggestion({ ...observation, startLine: 0 }, index)).toThrow(
       'start_line',
     );
+    for (const authorId of [0, -1, 1.5, '7']) {
+      expect(() =>
+        mapAppliedSuggestion(
+          {
+            ...observation,
+            commit: { ...observation.commit, authorId: authorId as unknown as number },
+          },
+          index,
+        ),
+      ).toThrow('commit_author');
+    }
+  });
+
+  // The publisher (packages/review/src/publisher.ts) builds inline comment bodies from
+  // sanitizePublishedText, which escapes backticks. Until the composer can emit a
+  // suggestion block, comments this system publishes never carry one, so applied-suggestion
+  // capture is dormant. If this test fails, the composer contract changed: revisit #782.
+  it('pins that publisher-sanitized inline comments carry no extractable suggestion', () => {
+    const findingBody = `Use a constant.\n\n\`\`\`suggestion\nconst limit = MAX;\n\`\`\`\n`;
+    const title = '```suggestion';
+    const commentBody = `**HIGH · verified**\n\n${sanitizePublishedText(title, { maxLength: 500 })}\n\n${sanitizePublishedText(findingBody)}`;
+    expect(commentBody).not.toMatch(/(^|[^\\])```/);
+    expect(extractSuggestion(commentBody)).toBeUndefined();
+    expect(mapAppliedSuggestion({ ...observation, commentBody }, index)).toEqual([]);
   });
 });

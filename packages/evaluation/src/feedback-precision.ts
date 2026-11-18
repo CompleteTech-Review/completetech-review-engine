@@ -30,11 +30,54 @@ export interface AgentFeedbackPrecision {
 
 const LIMIT = 100_000;
 
+interface Instant {
+  /** Epoch milliseconds of the whole second. */
+  readonly seconds: number;
+  /** Fractional-second digits without trailing zeros; compares lexicographically. */
+  readonly fraction: string;
+}
+
+const RFC3339 = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/;
+
+/** One instant regardless of offset or fractional-second padding, at full precision. */
+function instant(value: string): Instant {
+  const match = RFC3339.exec(value);
+  const seconds = match === null ? Number.NaN : Date.parse(`${match[1]}${match[3]}`);
+  if (!Number.isFinite(seconds)) throw new FeedbackPrecisionError('occurred_at');
+  return { seconds, fraction: (match![2] ?? '').replace(/0+$/, '') };
+}
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function compareInstants(a: Instant, b: Instant): number {
+  return a.seconds - b.seconds || compareText(a.fraction, b.fraction);
+}
+
+function canonical(at: Instant): string {
+  const whole = new Date(at.seconds).toISOString().slice(0, 19);
+  return `${whole}${at.fraction ? `.${at.fraction}` : ''}Z`;
+}
+
+interface TimedSignal {
+  readonly signal: CapturedFeedbackSignal;
+  readonly at: Instant;
+}
+
+interface Verdict {
+  readonly polarity: 'accepted' | 'rejected';
+  readonly rank: number;
+}
+
 /**
- * Per-agent precision from developer feedback. Each finding's verdict is its latest
- * decisive signal (ordered by occurredAt, then idempotency key); `reopen` clears the
- * verdict. Only `user` signals count: app and system actors are recorded but are not
- * developer judgement. Signals must reference a known finding in the same review run.
+ * Per-agent precision from developer feedback. Signals are ordered by occurredAt (as an
+ * instant, whatever its serialization), then idempotency key. Each finding's verdict is
+ * its latest remaining decisive signal: `reopen` withdraws only the thread-resolution
+ * verdict (`resolve`), so an earlier reaction, applied suggestion or dismissal still
+ * counts. `override` (a dismissed review) is recorded but not scored. Only `user`
+ * signals count: app and system actors are recorded but are not developer judgement.
+ * Signals must reference a known finding in the same review run.
  */
 export function scoreFeedbackPrecision(
   findings: readonly FeedbackFinding[],
@@ -54,7 +97,7 @@ export function scoreFeedbackPrecision(
 
   // GitHub webhook redeliveries can change their receipt time. All other sources
   // carry an immutable event time as part of the signal identity.
-  const seen = new Map<string, { identity: string; signal: CapturedFeedbackSignal }>();
+  const seen = new Map<string, { identity: string; timed: TimedSignal }>();
   for (const input of signalInputs) {
     const parsed = CapturedFeedbackSignalSchema.safeParse(input);
     if (!parsed.success) throw new FeedbackPrecisionError('signal');
@@ -64,47 +107,57 @@ export function scoreFeedbackPrecision(
     if (finding.reviewRunId !== signal.reviewRunId) {
       throw new FeedbackPrecisionError('review_run_mismatch');
     }
+    const at = instant(signal.occurredAt);
     const usesReceiptTime =
       signal.source === 'github_review_thread' || signal.source === 'github_review';
-    const identity = JSON.stringify(
-      usesReceiptTime ? { ...signal, occurredAt: undefined } : signal,
-    );
+    const identity = JSON.stringify({
+      ...signal,
+      occurredAt: usesReceiptTime ? undefined : canonical(at),
+    });
     const previous = seen.get(signal.idempotencyKey);
     if (previous !== undefined) {
       if (previous.identity !== identity) throw new FeedbackPrecisionError('idempotency_conflict');
-      if (Date.parse(signal.occurredAt) < Date.parse(previous.signal.occurredAt)) {
-        previous.signal = signal;
-      }
+      if (compareInstants(at, previous.timed.at) < 0) previous.timed = { signal, at };
       continue;
     }
-    seen.set(signal.idempotencyKey, { identity, signal });
+    seen.set(signal.idempotencyKey, { identity, timed: { signal, at } });
   }
   const signals = [...seen.values()]
-    .map((entry) => entry.signal)
-    .filter((signal) => signal.actorType === 'user');
+    .map((entry) => entry.timed)
+    .filter(({ signal }) => signal.actorType === 'user');
 
   signals.sort(
     (a, b) =>
-      Date.parse(a.occurredAt) - Date.parse(b.occurredAt) ||
-      (a.idempotencyKey < b.idempotencyKey ? -1 : a.idempotencyKey > b.idempotencyKey ? 1 : 0),
+      compareInstants(a.at, b.at) || compareText(a.signal.idempotencyKey, b.signal.idempotencyKey),
   );
-  const verdicts = new Map<string, 'accepted' | 'rejected'>();
-  for (const signal of signals) {
+  // Thread resolution is a reversible chain; every other decisive signal stands.
+  const resolutions = new Map<string, Verdict>();
+  const others = new Map<string, Verdict>();
+  signals.forEach(({ signal }, rank) => {
     const polarity = FEEDBACK_POLARITY[signal.kind];
-    if (polarity === 'cleared') verdicts.delete(signal.findingId);
-    else verdicts.set(signal.findingId, polarity);
-  }
+    if (polarity === 'neutral') return;
+    if (polarity === 'cleared') resolutions.delete(signal.findingId);
+    else
+      (signal.kind === 'resolve' ? resolutions : others).set(signal.findingId, { polarity, rank });
+  });
+  const verdictFor = (findingId: string) => {
+    const resolution = resolutions.get(findingId);
+    const other = others.get(findingId);
+    if (resolution === undefined) return other?.polarity;
+    if (other === undefined) return resolution.polarity;
+    return (resolution.rank > other.rank ? resolution : other).polarity;
+  };
 
   const agents = new Map<string, { findings: number; accepted: number; rejected: number }>();
   for (const finding of byId.values()) {
     const totals = agents.get(finding.agentId) ?? { findings: 0, accepted: 0, rejected: 0 };
     totals.findings++;
-    const verdict = verdicts.get(finding.findingId);
+    const verdict = verdictFor(finding.findingId);
     if (verdict !== undefined) totals[verdict]++;
     agents.set(finding.agentId, totals);
   }
   return [...agents.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([a], [b]) => compareText(a, b))
     .map(([agentId, totals]) =>
       Object.freeze({
         agentId,

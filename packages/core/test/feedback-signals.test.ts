@@ -37,11 +37,16 @@ describe('captured feedback signals', () => {
 
   it('assigns a polarity to every kind', () => {
     for (const kind of CapturedFeedbackKindSchema.options) {
-      expect(['accepted', 'rejected', 'cleared']).toContain(FEEDBACK_POLARITY[kind]);
+      expect(['accepted', 'rejected', 'cleared', 'neutral']).toContain(FEEDBACK_POLARITY[kind]);
     }
     expect(FEEDBACK_POLARITY.suggestion_applied).toBe('accepted');
-    expect(FEEDBACK_POLARITY.override).toBe('rejected');
+    expect(FEEDBACK_POLARITY.thumbs_down).toBe('rejected');
     expect(FEEDBACK_POLARITY.reopen).toBe('cleared');
+  });
+
+  it('does not treat a review-dismissal override as a rejection', () => {
+    // A stale review dismissed after a fix is indistinguishable from a disagreement.
+    expect(FEEDBACK_POLARITY.override).toBe('neutral');
   });
 
   it('maps lifecycle-relevant kinds onto the finding lifecycle', () => {

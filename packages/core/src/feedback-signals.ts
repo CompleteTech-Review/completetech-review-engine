@@ -53,10 +53,14 @@ export const CapturedFeedbackSignalSchema = z
 export type CapturedFeedbackSignal = z.infer<typeof CapturedFeedbackSignalSchema>;
 
 /**
- * How each kind counts toward precision. `cleared` withdraws the previous verdict
- * (a reopened thread is no longer evidence that the finding was accepted).
+ * How each kind counts toward precision. `cleared` withdraws an earlier thread
+ * resolution (a reopened thread is no longer evidence that the finding was accepted);
+ * it does not withdraw verdicts from other signals. `neutral` is recorded but never
+ * scored: `override` comes from a dismissed review, and a review may be dismissed as
+ * stale after the code was fixed, so a dismissal does not show whether the finding
+ * was wrong. It stays neutral until that polarity can be resolved.
  */
-export type FeedbackPolarity = 'accepted' | 'rejected' | 'cleared';
+export type FeedbackPolarity = 'accepted' | 'rejected' | 'cleared' | 'neutral';
 export const FEEDBACK_POLARITY: Readonly<Record<CapturedFeedbackKind, FeedbackPolarity>> =
   Object.freeze({
     resolve: 'accepted',
@@ -66,7 +70,7 @@ export const FEEDBACK_POLARITY: Readonly<Record<CapturedFeedbackKind, FeedbackPo
     thumbs_down: 'rejected',
     dismiss: 'rejected',
     false_positive: 'rejected',
-    override: 'rejected',
+    override: 'neutral',
   });
 
 const LIFECYCLE_FEEDBACK: Readonly<

@@ -61,6 +61,20 @@ function actor(value: unknown, reason: string): Actor {
   };
 }
 
+/**
+ * A reaction's user, or undefined when GitHub cannot attribute it: the REST schema
+ * makes `user` nullable and lists account types other than User and Bot (for example
+ * Mannequin). Such entries are skipped; a structurally malformed user still fails.
+ */
+function reactionActor(value: unknown): Actor | undefined {
+  if (value === null) return undefined;
+  const user = object(value, 'reaction_user');
+  const type = user['type'];
+  if (typeof type !== 'string') throw new FeedbackPayloadError('reaction_user');
+  if (type !== 'User' && type !== 'Bot') return undefined;
+  return actor(user, 'reaction_user');
+}
+
 function signal(
   ref: PublishedFindingRef,
   kind: CapturedFeedbackKind,
@@ -170,7 +184,8 @@ const REACTION_KIND: Readonly<Record<string, CapturedFeedbackKind | undefined>> 
 /**
  * GitHub sends no webhook for reactions, so they are read from the REST listing
  * `GET /repos/{owner}/{repo}/pulls/comments/{comment_id}/reactions`. `laugh` and
- * `eyes` carry no verdict and bot or ghost reactions are ignored.
+ * `eyes` carry no verdict and bot, ghost and unattributable (null user or a
+ * non-User/Bot account type) reactions are ignored without discarding the listing.
  *
  * The result is a snapshot of the reactions present now. A reaction removed since an
  * earlier poll is simply absent; this function cannot emit a withdrawal for it. The
@@ -190,13 +205,13 @@ export function mapCommentReactions(
   const signals: CapturedFeedbackSignal[] = [];
   for (const value of reactions) {
     const reaction = object(value, 'reaction');
-    const who = actor(reaction['user'], 'reaction_user');
+    const who = reactionActor(reaction['user']);
     const content = reaction['content'];
     const kind =
       typeof content === 'string' && Object.hasOwn(REACTION_KIND, content)
         ? REACTION_KIND[content]
         : undefined;
-    if (who.bot || who.unattributed || kind === undefined) continue;
+    if (who === undefined || who.bot || who.unattributed || kind === undefined) continue;
     const createdAt = reaction['created_at'];
     if (typeof createdAt !== 'string') throw new FeedbackPayloadError('reaction_created_at');
     const id = githubId(reaction['id'], 'reaction_id');
@@ -250,6 +265,8 @@ export function extractSuggestion(body: string): string | undefined {
       fence = { marker: marks[0]!, length: marks.length, actionable, lines: [] };
       continue;
     }
+    // A whitespace-only line is a Markdown blank line, never indented code.
+    if (/^[ \t]*$/.test(line)) continue;
     // Containers, HTML and inline-code spans need a full Markdown parser. They are
     // outside this conservative subset, including before/after an actionable fence.
     if (/^(?: {4,}|\t| {0,3}(?:>|[-+*][ \t]|[0-9]+[.)][ \t]))/.test(line) || /[`<]/.test(line))
@@ -281,7 +298,8 @@ export interface SuggestionObservation {
   };
   readonly commit: {
     readonly sha: string;
-    readonly authorId: number;
+    /** GitHub user id of the commit author; null when the author has no GitHub account. */
+    readonly authorId: number | null;
     readonly authorIsBot: boolean;
     readonly committedAt: string;
   };
@@ -291,13 +309,24 @@ export interface SuggestionObservation {
  * GitHub sends no "suggestion applied" event. A suggestion counts as applied when a
  * human-authored commit replaces the reviewed lines at the anchor with the suggested
  * text, as shown by its parent diff and the resulting file.
+ *
+ * Dormant for comments this system publishes today: the review publisher escapes
+ * backticks in inline comment bodies, so they carry no suggestion block and this
+ * returns no signal until the composer can emit suggestions (#782).
  */
 export function mapAppliedSuggestion(
   observation: SuggestionObservation,
   index: PublishedFindingIndex,
 ): CapturedFeedbackSignal[] {
   const ref = index.comments.get(githubId(observation.commentId, 'comment_id'));
-  if (ref === undefined || observation.commit.authorIsBot !== false) return [];
+  // A commit author without a GitHub account cannot be attributed, like a bot or ghost.
+  if (
+    ref === undefined ||
+    observation.commit.authorIsBot !== false ||
+    observation.commit.authorId === null
+  ) {
+    return [];
+  }
   if (!/^[0-9a-f]{40}$/.test(observation.commit.sha)) throw new FeedbackPayloadError('commit_sha');
   if (!Number.isSafeInteger(observation.startLine) || observation.startLine < 1) {
     throw new FeedbackPayloadError('start_line');
