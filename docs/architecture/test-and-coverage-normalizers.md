@@ -154,6 +154,13 @@ predefined entities and bounded character references. XML names use ASCII letter
 or underscores to start, with ASCII letters, digits, underscores, hyphens, dots,
 and colons allowed thereafter. See the [XML 1.0 specification](https://www.w3.org/TR/xml/).
 
+Direct text retained for diagnostics is capped at 4,096 characters per element.
+A separate boolean records whether **any** direct decoded text or CDATA contains
+characters other than XML whitespace (space, tab, carriage return and line feed),
+including content beyond that retained prefix. Cobertura's structural validation
+uses this complete-text flag; diagnostic truncation never hides invalid content.
+JUnit outcome status continues to come from outcome elements, not diagnostic text.
+
 Limits are 8 MiB for JUnit and 16 MiB for coverage, with additional bounds on
 depth and element count.
 

@@ -207,7 +207,7 @@ const COBERTURA_SINGLETONS = new Set([
 
 function validateCoberturaStructure(element: XmlElement): void {
   const allowed = COBERTURA_CHILDREN[element.name];
-  if (!allowed || (element.name !== 'source' && element.text.trim()))
+  if (!allowed || (element.name !== 'source' && element.hasNonWhitespaceText))
     throw new NormalizationError('invalid_coverage');
   const seen = new Set<string>();
   for (const child of element.children) {

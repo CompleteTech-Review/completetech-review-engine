@@ -13,6 +13,8 @@ export interface XmlElement {
   readonly children: XmlElement[];
   /** Character data directly inside the element, kept only up to XML_MAX_TEXT characters. */
   text: string;
+  /** True if any direct decoded text or CDATA contains a non-XML-whitespace character. */
+  hasNonWhitespaceText: boolean;
 }
 
 export const XML_MAX_TEXT = 4096;
@@ -98,6 +100,8 @@ export function parseBoundedXml(input: Uint8Array, limits: XmlLimits): XmlElemen
   };
   const appendText = (value: string): void => {
     const current = stack.at(-1) ?? fail();
+    if (!current.hasNonWhitespaceText && /[^ \t\r\n]/u.test(value))
+      current.hasNonWhitespaceText = true;
     if (current.text.length < XML_MAX_TEXT)
       current.text = (current.text + value).slice(0, XML_MAX_TEXT);
   };
@@ -168,6 +172,7 @@ export function parseBoundedXml(input: Uint8Array, limits: XmlLimits): XmlElemen
         attributes: new Map<string, string>(),
         children: [],
         text: '',
+        hasNonWhitespaceText: false,
       };
       if (!root && doctypeName !== undefined && doctypeName !== element.name) fail();
       if (++elements > limits.maxElements) throw new NormalizationError('size_limit');

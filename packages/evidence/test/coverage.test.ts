@@ -338,6 +338,45 @@ describe('coverage report validation', () => {
     }
   });
 
+  it.each([
+    ['one text chunk', ' '.repeat(4096) + 'unexpected'],
+    ['decoded entity', ' '.repeat(4097) + '&#117;'],
+    ['one CDATA chunk', '<![CDATA[' + ' '.repeat(4096) + 'unexpected]]>'],
+    ['later CDATA chunk', ' '.repeat(4096) + '<![CDATA[unexpected]]>'],
+    ['mixed text and CDATA', ' '.repeat(2048) + '<![CDATA[' + ' '.repeat(2048) + ']]>unexpected'],
+    ['after comment and child', ' '.repeat(4096) + '<!--separator-->' + coveredLine + 'unexpected'],
+    ['non-XML whitespace', ' '.repeat(4096) + '&#160;'],
+  ])('rejects Cobertura structural text beyond the retained prefix: %s', (_label, text) => {
+    fails(
+      cobertura(coberturaClass(`<lines>${text}${coveredLine}</lines>`)),
+      'cobertura-xml',
+      'invalid_coverage',
+    );
+  });
+
+  it.each([
+    ['text', ' \t\r\n'.repeat(2048)],
+    ['CDATA', '<![CDATA[' + ' \t\r\n'.repeat(2048) + ']]>'],
+    [
+      'decoded and mixed chunks',
+      '&#32;'.repeat(4096) + '<!--separator--><![CDATA[ \t\n]]>&#13;&#10;',
+    ],
+  ])('accepts long Cobertura structural XML whitespace: %s', (_label, whitespace) => {
+    const result = normalizeCoverage(
+      cobertura(coberturaClass(`<lines>${whitespace}${coveredLine}${whitespace}</lines>`)),
+      provenance,
+      [{ path: 'src/a.ts', lines: [{ start: 1, end: 1 }] }],
+      { format: 'cobertura-xml' },
+    );
+    expect(result.summary.changedLinesCovered).toBe(1);
+  });
+
+  it('keeps long source text inert even when its non-whitespace lies beyond the prefix', () => {
+    const input = `<coverage><sources><source>${' '.repeat(4096)}ignored/source</source></sources><packages><package><classes>${coberturaClass(twoLines)}</classes></package></packages></coverage>`;
+    const result = normalizeCoverage(bytes(input), provenance, [], { format: 'cobertura-xml' });
+    expect(result.summary.reportedFiles).toBe(1);
+  });
+
   it('accepts optional zero, uncovered and covered Cobertura totals independently', () => {
     for (const [body, attributes] of [
       ['', 'lines-valid="0" lines-covered="0" line-rate="0"'],
