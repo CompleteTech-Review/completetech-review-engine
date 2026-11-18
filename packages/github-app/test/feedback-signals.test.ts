@@ -251,6 +251,63 @@ describe('applied suggestion detection', () => {
     expect(extractSuggestion(`${body}\n${body}`)).toBeUndefined();
   });
 
+  it.each([
+    ['four-backtick example', '````markdown', '````'],
+    ['tilde example', '~~~markdown', '~~~'],
+    ['longer outer closing fence', '````markdown', '`````'],
+    ['unclosed outer fence', '````markdown', ''],
+    ['outer closing fence too short', '`````markdown', '````'],
+  ])('does not count a literal suggestion in a %s', (_name, opening, closing) => {
+    const example = `Example syntax:\n\n${opening}\n${body}\n${closing}\n`;
+    expect(extractSuggestion(example)).toBeUndefined();
+    expect(mapAppliedSuggestion({ ...observation, commentBody: example }, index)).toEqual([]);
+  });
+
+  it('ignores a fenced example before extracting the one actionable suggestion', () => {
+    const commentBody = `\`\`\`\`markdown\n${body}\n\`\`\`\`\n\n${body}`;
+    expect(extractSuggestion(commentBody)).toBe('const limit = MAX;\nreturn limit;');
+    expect(mapAppliedSuggestion({ ...observation, commentBody }, index)).toEqual(
+      mapAppliedSuggestion(observation, index),
+    );
+  });
+
+  it('accepts a longer matching closing fence and normalizes CRLF', () => {
+    const commentBody = body.replace(/```\n$/, '````\n').replace(/\n/g, '\r\n');
+    expect(extractSuggestion(commentBody)).toBe('const limit = MAX;\nreturn limit;');
+    expect(mapAppliedSuggestion({ ...observation, commentBody }, index)).toEqual(
+      mapAppliedSuggestion(observation, index),
+    );
+  });
+
+  it('keeps a shorter fence as literal replacement content', () => {
+    expect(extractSuggestion('```suggestion\nfirst\n``\nlast\n```\n')).toBe('first\n``\nlast');
+  });
+
+  it.each([
+    ['unclosed actionable fence', '```suggestion\nconst limit = MAX;\nreturn limit;\n'],
+    ['unclosed following fence', `${body}\n~~~markdown\n`],
+    ['raw HTML container', `<pre>\n${body}\n</pre>\n`],
+    ['blockquote container', `> example\n${body}`],
+    ['list container', `- example\n${body}`],
+    ['indented code context', `    example\n${body}`],
+    ['inline backtick context', `A \`literal example\n${body}\n\`\n`],
+    ['unsupported indented suggestion', body.replace('```suggestion', ' ```suggestion')],
+    ['unsupported longer suggestion', body.replace(/```/g, '````')],
+    ['unsupported tilde suggestion', body.replace(/```/g, '~~~')],
+    ['unsupported spaced info string', body.replace('```suggestion', '``` suggestion')],
+    ['unsupported range modifier', body.replace('```suggestion', '```suggestion:-1+1')],
+    ['bare carriage return', `example\r${body}`],
+  ])('fails closed for unsupported Markdown: %s', (_name, commentBody) => {
+    expect(extractSuggestion(commentBody)).toBeUndefined();
+    expect(mapAppliedSuggestion({ ...observation, commentBody }, index)).toEqual([]);
+  });
+
+  it('does not inspect comments above the bounded extraction size', () => {
+    const commentBody = `${'x'.repeat(65_536)}\n${body}`;
+    expect(extractSuggestion(commentBody)).toBeUndefined();
+    expect(mapAppliedSuggestion({ ...observation, commentBody }, index)).toEqual([]);
+  });
+
   it('emits suggestion_applied when the commit makes the range equal the suggestion', () => {
     expect(mapAppliedSuggestion(observation, index)).toEqual([
       {

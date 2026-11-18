@@ -214,11 +214,48 @@ export function mapCommentReactions(
   return signals;
 }
 
-/** The replacement text of the single ```suggestion block in a comment body, if any. */
+const SUGGESTION_COMMENT_LIMIT = 65_536;
+
+/**
+ * Extract one unindented triple-backtick suggestion from bounded plain prose and
+ * top-level fenced code blocks. Track enclosing GFM fence type/length so literal
+ * examples cannot become acceptance evidence. Unsupported Markdown contexts fail closed.
+ */
 export function extractSuggestion(body: string): string | undefined {
-  const blocks = [...body.matchAll(/^```suggestion[^\S\r\n]*\r?\n([\s\S]*?)^```[^\S\r\n]*$/gm)];
-  if (blocks.length !== 1) return undefined;
-  return blocks[0]![1]!.replace(/\r?\n$/, '');
+  if (body.length > SUGGESTION_COMMENT_LIMIT) return undefined;
+  const normalized = body.replace(/\r\n/g, '\n');
+  if (normalized.includes('\r')) return undefined;
+  let fence: { marker: string; length: number; actionable: boolean; lines: string[] } | undefined;
+  let suggestion: string | undefined;
+  for (const line of normalized.split('\n')) {
+    if (fence !== undefined) {
+      const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1];
+      if (closing?.[0] === fence.marker && closing.length >= fence.length) {
+        if (fence.actionable) {
+          if (suggestion !== undefined) return undefined;
+          suggestion = fence.lines.join('\n');
+        }
+        fence = undefined;
+      } else if (fence.actionable) fence.lines.push(line);
+      continue;
+    }
+    const opening = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(line);
+    if (opening !== null) {
+      const indent = opening[1]!;
+      const marks = opening[2]!;
+      const info = opening[3]!;
+      if (marks[0] === '`' && info.includes('`')) return undefined;
+      const actionable = indent === '' && marks === '```' && /^suggestion[ \t]*$/.test(info);
+      if (info.trim().startsWith('suggestion') && !actionable) return undefined;
+      fence = { marker: marks[0]!, length: marks.length, actionable, lines: [] };
+      continue;
+    }
+    // Containers, HTML and inline-code spans need a full Markdown parser. They are
+    // outside this conservative subset, including before/after an actionable fence.
+    if (/^(?: {4,}|\t| {0,3}(?:>|[-+*][ \t]|[0-9]+[.)][ \t]))/.test(line) || /[`<]/.test(line))
+      return undefined;
+  }
+  return fence === undefined ? suggestion : undefined;
 }
 
 export interface SuggestionObservation {
