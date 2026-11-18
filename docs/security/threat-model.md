@@ -520,8 +520,10 @@ CI evidence on predecessor main `cfc2b8817fdbfa92df6836b19fd6fb6baa7f748f` is
 owned-PostgreSQL evidence, not a new execution by this assessment or live Grafana
 assurance, and does not certify the updated source baseline or new PR head.
 Prior author attestations do not establish independent review; this
-follow-up requires two fresh final-head reviews and protected merge before bounded
-source acceptance is closed. It does not retroactively certify an earlier review.
+follow-up requires two fresh final-head engineering reviews and permitted protected
+integration before bounded source acceptance is closed. Because this assessment
+also serves #706, its separate human security acceptance gate must be satisfied
+before this PR may merge. It does not retroactively certify an earlier review.
 
 Residual: [the runbook](../operations/review-telemetry-dashboard.md) requires
 approved secret delivery, verified TLS, tenant-authorized Grafana access, safe
@@ -541,21 +543,29 @@ Security reviewers must challenge missing boundaries and confirm the remaining
 activation blockers, particularly sandbox execution, live App permission
 separation, gateway spending/data transfer, and future planner/payment writes.
 
-| Acceptance item                    | Status / required evidence                                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Boundary inventory and mitigations | Documented B01–B16; gaps and evidence scope explicit                                                         |
-| Reviewed by security               | Pending independent security review of the final CI-green commit; authoring this file does not satisfy it    |
-| Final-head engineering reviews     | Two fresh independent zero-finding reviews required by the replacement contract; later edits invalidate them |
-| External penetration test          | Separate #707 scope and authorization; not performed by this assessment                                      |
-| Production activation              | Not granted; component/owned-service success does not waive the residual prerequisites                       |
+| Acceptance item                    | Status / required evidence                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Boundary inventory and mitigations | Documented B01–B16; gaps and evidence scope explicit                                                                                 |
+| Reviewed by security               | Pending independent **human** security acceptance of the final CI-green commit; authoring this file and AI reviews do not satisfy it |
+| Final-head engineering reviews     | Two fresh independent zero-finding reviews required by the replacement contract; later edits invalidate them                         |
+| External penetration test          | Separate #707 scope and authorization; not performed by this assessment                                                              |
+| Production activation              | Not granted; component/owned-service success does not waive the residual prerequisites                                               |
 
 Record reviewer identity, exact reviewed commit, scope, findings/disposition and
 CI run links in the PR/issue evidence. Review should trace each boundary to code
 and negative tests, examine at least one cross-tenant/replay/uncertain-outcome path,
 and verify that source-only claims are not presented as runtime assurance.
-No security-review approval is prefilled here. The
-[Definition of Done](../governance/definition-of-done.md) remains the merge gate.
-Repository/hosted CI and both independent reviews remain pending for the new PR head.
+No security-review approval is prefilled here. Issue #706's
+[human security acceptance requirement](https://github.com/CompleteTech-Review/completetech-review-engine/issues/706#issuecomment-6615782599)
+and [successor PR restrictions](https://github.com/CompleteTech-Review/completetech-review-engine/issues/706#issuecomment-6767326962)
+require this work to remain draft and prohibit merging or closing #706 until an
+independent human security reviewer records acceptance. The two independent AI
+engineering reviews are additional requirements, not substitutes for that human
+disposition. Record the reviewer, exact commit, scope and resolved findings in the
+PR/issue; later edits require renewed acceptance under the replacement contract.
+The [Definition of Done](../governance/definition-of-done.md) also remains in force.
+Repository/hosted CI, both final-head engineering reviews and independent human
+security acceptance remain pending for the new PR head.
 
 Revisit this model when a new caller/route, privilege, provider, payment channel,
 sandbox runner, store or external write is added. Updates must include changed
