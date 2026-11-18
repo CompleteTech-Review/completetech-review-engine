@@ -16,6 +16,7 @@ const head = 'a'.repeat(40),
 async function seedBaseConfigBinding(
   f: Awaited<ReturnType<typeof startSnapshotAdmissionFixture>>,
   captureBaseRef: string | null = 'main',
+  options: { createUnboundRun?: boolean } = {},
 ) {
   const binding = await f.seedBinding();
   const admin = f.postgres.admin;
@@ -76,7 +77,10 @@ async function seedBaseConfigBinding(
   const insertRun = `INSERT INTO ${f.table('review_runs')}
     (tenant_id,repository_id,pull_request_id,commit_snapshot_id,head_sha,repository_config_snapshot_id)
     VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,repository_config_snapshot_id`;
-  const run = (await admin.query(insertRun, [...runValues, null])).rows[0]!.id;
+  const run =
+    options.createUnboundRun === false
+      ? undefined
+      : (await admin.query(insertRun, [...runValues, null])).rows[0]!.id;
   return { binding, snapshot, config, capture, run, runValues, insertRun };
 }
 
@@ -425,7 +429,11 @@ describe.runIf(enabled)('base configuration binding on PostgreSQL 16', () => {
   it('checks bindings supplied on INSERT and freezes every bound run identity field', async () => {
     const f = await startSnapshotAdmissionFixture();
     try {
-      const { binding, config, runValues, insertRun } = await seedBaseConfigBinding(f);
+      // A snapshot/head has one derived processing key. Leave it unused so this
+      // test's positive INSERT exercises initial binding, not duplicate admission.
+      const { binding, config, runValues, insertRun } = await seedBaseConfigBinding(f, 'main', {
+        createUnboundRun: false,
+      });
       const admin = f.postgres.admin;
       const wrongBranch = (
         await admin.query(
