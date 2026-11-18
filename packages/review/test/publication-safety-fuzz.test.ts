@@ -686,3 +686,43 @@ describe('encoded escape publication regressions (#1186)', () => {
     }
   });
 });
+
+describe('compound cutoff publication regressions (#1186)', () => {
+  it.each([
+    ['&bsol;', '&bsol;_PayloadCanary'],
+    ['&bsol;&#9', '&bsol;&#95;PayloadCanary'],
+    ['&bsol;&ZeroWidthSpace;', '&bsol;&ZeroWidthSpace;_PayloadCanary'],
+    ['**', '**PayloadCanary**'],
+    ['````', '````PayloadCanary````'],
+    ['` ', '` PayloadCanary `'],
+  ])('withholds a title token cut after %s on every surface', (retainedTail, fullTail) => {
+    const evidence = 'Ordinary evidence END ';
+    const retained = `ghs_${'A'.repeat(18)}${retainedTail}`;
+    const comment = '<!--' + 'X'.repeat(1999 - evidence.length - retained.length - 7) + '-->';
+    const title = `${evidence}${comment}ghs_${'A'.repeat(18)}${fullTail}`;
+    const payload = composeConsolidatedReview({
+      ...baseline,
+      policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
+      findings: baseline.findings.map((finding) => ({
+        ...finding,
+        severity: 'high',
+        evidenceLevel: 'static_tool',
+        confidence: 1,
+        title,
+        body: evidence,
+      })),
+    });
+    expect(payload.review.comments).toHaveLength(1);
+    for (const text of [
+      payload.review.body,
+      payload.review.comments[0]!.body,
+      payload.check.output.text ?? '',
+    ]) {
+      const rendered = renderedText(text);
+      expect(rendered).not.toContain('ghs_');
+      expect(rendered).not.toContain('A'.repeat(18));
+      expect(rendered).not.toContain('PayloadCanary');
+      expect(rendered).toContain('Ordinary evidence END');
+    }
+  });
+});

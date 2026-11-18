@@ -39,6 +39,8 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   has been omitted or split, including cuts inside an entity or escape. A recognized
   token prefix intersecting a known input cut is withheld even if fewer than 20 body
   characters survive; an uncut short shape retains its existing minimum-length rule.
+  This includes cuts after an encoded escape introducer, within its escaped entity,
+  across removable controls, or immediately after a flat formatting opener.
   Inline code
   delimiters may have any matching run width within the input bound. Token characters
   before non-token punctuation or whitespace remain private when separated ordinary

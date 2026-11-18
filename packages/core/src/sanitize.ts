@@ -71,8 +71,15 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
     }
     return undefined;
   };
+  const partialEntityAtCut = (index: number): boolean =>
+    cutAt !== undefined &&
+    index < cutAt &&
+    /^&(?:#(?:[xX][0-9a-fA-F]{0,6}|[0-9]{0,7})?|[A-Za-z][A-Za-z0-9]{0,31})?$/.test(
+      text.slice(index, cutAt),
+    );
   const unitAt = (index: number): { value: string; length: number } | undefined => {
     const unit = rawUnitAt(index);
+    if (!unit && partialEntityAtCut(index)) return { value: '', length: cutAt! - index };
     if (unit?.value !== '\\') return unit;
     // Entity decoding can introduce the same escape that the next pass accepts.
     // Removed controls between the escape and punctuation are transparent there.
@@ -81,6 +88,11 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
     while (escaped?.value === '') {
       end += escaped.length;
       escaped = rawUnitAt(end);
+    }
+    // A proven cut can remove the escaped punctuation after a complete escape
+    // introducer (and controls), or split its entity. Retain this as one unit.
+    if (cutAt !== undefined && (end === cutAt || partialEntityAtCut(end))) {
+      return { value: '', length: cutAt - index };
     }
     return escaped && /^[_.-]$/.test(escaped.value)
       ? { value: escaped.value, length: end - index + escaped.length }
@@ -103,7 +115,11 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
       }
       formatting.lastIndex = end;
       const marker = formatting.exec(text)?.[0];
-      if (!marker) break;
+      if (!marker) {
+        // One tilde can be the retained prefix of the supported two-tilde marker.
+        if (cutAt !== undefined && text.slice(end, cutAt) === '~') end = cutAt;
+        break;
+      }
       let close = end + marker.length;
       let trimmedEnd: number | undefined;
       let codeClose: number | undefined;
@@ -127,7 +143,12 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
       }
       // A span containing only removable controls becomes transparent. Its raw
       // input still advances the scan, but it contributes no token characters.
-      if (close === contentStart) break;
+      if (close === contentStart) {
+        // The cut may retain an opening marker (and normalized code padding),
+        // while removing every body character that would follow it.
+        if (cutAt !== undefined && close === cutAt) end = cutAt;
+        break;
+      }
       // Extra closing ticks may belong to the enclosing presentation surface.
       const normalizedClose = trimmedEnd !== undefined && close === trimmedEnd;
       const closed = normalizedClose || text.startsWith(marker, close);
@@ -151,17 +172,8 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
             ? cutAt!
             : close;
     }
-    // A real input bound can split an escape/entity before even the minimum body
-    // length survives. Its missing suffix cannot establish an ordinary boundary.
-    if (cutAt !== undefined && end < cutAt) {
-      const partial = text.slice(end, cutAt);
-      if (
-        partial === '\\' ||
-        /^&(?:#(?:[xX][0-9a-fA-F]{0,6}|[0-9]{0,7})?|[A-Za-z][A-Za-z0-9]{0,31})?$/.test(partial)
-      ) {
-        end = cutAt;
-      }
-    }
+    // A real input bound may remove the minimum-length suffix. Partial units and
+    // opening markers above retain that provenance without inventing a boundary.
     if (characters < 20 && (cutAt === undefined || end < cutAt)) continue;
     result += text.slice(cursor, prefix.index) + REDACTED;
     cursor = end;

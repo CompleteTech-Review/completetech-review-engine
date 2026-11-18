@@ -549,3 +549,50 @@ describe('encoded escape associations and known token cuts (#1186)', () => {
     }
   });
 });
+
+describe('compound token units at known input cuts (#1186)', () => {
+  const tails = [
+    ['&bsol;', '&bsol;_PayloadCanary'],
+    ['&#92;', '&#92;_PayloadCanary'],
+    ['&#x5c;', '&#x5c;&#95;PayloadCanary'],
+    ['&bsol;&', '&bsol;&lowbar;PayloadCanary'],
+    ['&bsol;&#9', '&bsol;&#95;PayloadCanary'],
+    ['\\&#9', '\\&#95;PayloadCanary'],
+    ['&bsol;&ZeroWidthSpace;', '&bsol;&ZeroWidthSpace;_PayloadCanary'],
+    ['&bsol;&#x200b;&#9', '&bsol;&#x200b;&#95;PayloadCanary'],
+    ['*', '*PayloadCanary*'],
+    ['**', '**PayloadCanary**'],
+    ['***', '***PayloadCanary***'],
+    ['~', '~~PayloadCanary~~'],
+    ['~~', '~~PayloadCanary~~'],
+    ['`', '`PayloadCanary`'],
+    ['``', '``PayloadCanary``'],
+    ['````', '````PayloadCanary````'],
+    ['` ', '` PayloadCanary `'],
+    ['``\n', '``\nPayloadCanary\n``'],
+    ['**&bsol;', '**&bsol;_PayloadCanary**'],
+    ['``&bsol;&#9', '``&bsol;&#95;PayloadCanary``'],
+  ];
+
+  it.each(tails)(
+    'withholds a short token cut after compound suffix %s',
+    (retainedTail, fullTail) => {
+      const retained = `ghs_${'A'.repeat(18)}${retainedTail}`;
+      const comment = '<!--' + 'X'.repeat(999 - retained.length - 7) + '-->';
+      const input = `${comment}ghs_${'A'.repeat(18)}${fullTail}`;
+      const result = sanitizePublishedText(input, { maxLength: 100 });
+      expect(result, retainedTail).toContain('REDACTED');
+      expect(result, retainedTail).not.toContain('ghs');
+      expect(result, retainedTail).not.toContain('A'.repeat(18));
+      expect(result, retainedTail).not.toContain('PayloadCanary');
+      expect(Array.from(result).length).toBeLessThanOrEqual(100);
+    },
+  );
+
+  it('does not cross a proven visible or whitespace boundary to reach the cutoff', () => {
+    for (const boundary of [' ', ',', '&nbsp;', '&times;', '&bsol;word']) {
+      const input = `ghs_${'A'.repeat(18)}${boundary}${'ordinary'.repeat(1000)}`;
+      expect(sanitizePublishedText(input, { maxLength: 100 })).not.toContain('REDACTED');
+    }
+  });
+});

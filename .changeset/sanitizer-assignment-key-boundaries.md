@@ -43,3 +43,6 @@ when the outer quotes are literal, and recognize encoded escapes before removing
 installation-token prefixes. Keep Markdown-escaped credential-name punctuation in
 adjacent assignment headers. Redact retained token fragments at a known input cut
 even when the cut removes the minimum-length suffix; uncut short shapes stay intact.
+The same unit scanner carries cutoff provenance through complete encoded escape
+introducers, transparent controls, partial escaped entities and empty retained
+formatting openers, rather than interpreting each retained fragment independently.
