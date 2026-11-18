@@ -351,6 +351,35 @@ describe('owned database verification launcher', () => {
     },
   );
 
+  it('never publishes success when the completion marker cannot be written', async () => {
+    await expect(
+      runDatabaseVerification(
+        { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive },
+        {
+          phases: [],
+          capacity: ample,
+          start: async (temporary) => {
+            mkdirSync(join(onlyRun(), '.ctr-db-verification-finalized'));
+            return fakeStart()(temporary);
+          },
+        },
+      ),
+    ).rejects.toMatchObject({ category: 'archive-finalization-failed' });
+    expect(result(onlyRun())).toMatchObject({
+      passed: false,
+      archiveFinalizationFailed: true,
+    });
+  });
+
+  it('preserves an owned marker without an atomic result during pruning', async () => {
+    mkdirSync(archive, { mode: 0o700 });
+    const incomplete = join(archive, 'run-2000-01-01T00-00-00-000Z-AAAAAA');
+    mkdirSync(incomplete, { mode: 0o700 });
+    writeFileSync(join(incomplete, '.ctr-db-verification-finalized'), '', { mode: 0o600 });
+    expect(await pruneArchive(archive, 0)).toEqual([]);
+    expect(existsSync(incomplete)).toBe(true);
+  });
+
   it('distinguishes filesystem space from inode capacity before starting', async () => {
     for (const [capacity, category] of [
       [
@@ -378,7 +407,8 @@ describe('owned database verification launcher', () => {
   });
 
   it('retains a bounded number of marked runs and ignores unmarked directories', async () => {
-    mkdirSync(join(archive, 'run-2000-01-01T00-00-00-000Z-AAAAAA'), { recursive: true });
+    mkdirSync(archive, { mode: 0o700 });
+    mkdirSync(join(archive, 'run-2000-01-01T00-00-00-000Z-AAAAAA'));
     for (let i = 0; i < 3; i++) await run([], { keepRuns: 2 });
     const names = readdirSync(archive).sort();
     expect(names).toHaveLength(3);
@@ -387,8 +417,9 @@ describe('owned database verification launcher', () => {
   });
 
   it('preserves an active archive when another run finalizes and prunes', async () => {
+    mkdirSync(archive, { mode: 0o700 });
     const abandoned = join(archive, 'run-2000-01-01T00-00-00-000Z-AAAAAA');
-    mkdirSync(abandoned, { recursive: true });
+    mkdirSync(abandoned);
     writeFileSync(join(abandoned, '.ctr-db-verification-run'), '');
     let markEntered!: () => void;
     const entered = new Promise<void>((resolve) => {

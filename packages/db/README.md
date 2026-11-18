@@ -495,7 +495,8 @@ short directory on a larger filesystem you own, for example
 changes where test clusters live; production database behavior is unchanged.
 
 Retained evidence goes to `--archive-dir` (default `.artifacts/db-verification` at the
-repository root, which is ignored by git). Each run writes a private `run-*` directory with
+repository root, which is ignored by git). The archive directory must be owned by the current user
+and have no group or other permissions. Each run writes a private `run-*` directory with
 `capacity.json`, `owned.json` (owned directory and process IDs), one `.json` result and one
 `.log` per phase, and `result.json`. No cluster data is archived. Logs are redacted line by
 line (generated passwords, the connection URL, any `postgres://` URL, and values of inherited
@@ -504,8 +505,9 @@ each line of a multiline value), stripped
 of control characters, and bounded to the first 16 KiB and the last 48 KiB of each phase's
 output. Credential matching uses the same control-character normalization as the log. A single line longer than 16 KiB is replaced by `[overlong line dropped]` rather than
 cut, so no fragment of a credential that spans the cut is retained. Retention policy: the launcher keeps
-the newest `--keep-runs` finalized runs (default 10) by completion time. A marker appears
-after the atomic `result.json` write and only when temporary data disposal is confirmed.
+the newest `--keep-runs` finalized runs (default 10) by completion time. A run is eligible
+only with a private completion marker and an atomically written `result.json`. The launcher
+creates the marker after confirming temporary data disposal and commits `result.json` last.
 If writing that result fails, the command preserves the primary failure category and reports incomplete evidence. Concurrent completions
 can briefly exceed the retention count until the next finalization. Interrupted runs, legacy
 runs and runs with unresolved cleanup stay available for manual review. Remove those archives

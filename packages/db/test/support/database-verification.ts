@@ -479,12 +479,28 @@ function observedStartupCleanup(error: unknown) {
 
 /** Remove only finalized run directories, oldest first. Incomplete runs require manual review. */
 export async function pruneArchive(parent: string, keep: number): Promise<string[]> {
+  const uid = process.getuid?.();
+  const directory = await lstat(parent);
+  if (!directory.isDirectory() || directory.uid !== uid || (directory.mode & 0o077) !== 0)
+    throw new VerificationFailure('archive-directory-not-private');
   const runs: { name: string; finalizedAt: number }[] = [];
   for (const entry of await readdir(parent, { withFileTypes: true })) {
     if (!entry.isDirectory() || !/^run-[0-9TZ-]+-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
     try {
-      const marker = await lstat(join(parent, entry.name, FINALIZED_MARKER));
-      if (marker.isFile()) runs.push({ name: entry.name, finalizedAt: marker.mtimeMs });
+      const run = join(parent, entry.name);
+      const dir = await lstat(run);
+      if (!dir.isDirectory() || dir.uid !== uid || (dir.mode & 0o077) !== 0) continue;
+      const marker = await lstat(join(run, FINALIZED_MARKER));
+      const summary = await lstat(join(run, 'result.json'));
+      if (
+        marker.isFile() &&
+        marker.uid === uid &&
+        (marker.mode & 0o077) === 0 &&
+        summary.isFile() &&
+        summary.uid === uid &&
+        (summary.mode & 0o077) === 0
+      )
+        runs.push({ name: entry.name, finalizedAt: summary.mtimeMs });
     } catch (error) {
       // Another run may be pruning this archive, or the archive may not be finalized.
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -549,6 +565,9 @@ export async function runDatabaseVerification(
   );
   await mkdir(options.archiveParent, { recursive: true, mode: 0o700 });
   const archiveParent = await realpath(options.archiveParent);
+  const parentStats = await lstat(archiveParent);
+  if (parentStats.uid !== process.getuid?.() || (parentStats.mode & 0o077) !== 0)
+    throw new VerificationFailure('archive-directory-not-private');
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const archive = await mkdtemp(join(archiveParent, `run-${stamp}-`));
   const phaseResults: PhaseResult[] = [];
@@ -643,11 +662,13 @@ export async function runDatabaseVerification(
     }
     if (options.signal?.aborted) failure ??= new VerificationFailure('cancelled');
     if (cleanupFailureCategory) failure ??= new VerificationFailure(cleanupFailureCategory);
+    let archiveFinalizationFailed = false;
     const evidence = () => ({
       passed: failure === undefined,
       failureCategory: failure?.category,
       cleanupFailureCategory,
       startupCleanup,
+      ...(archiveFinalizationFailed ? { archiveFinalizationFailed } : {}),
       phases: phaseResults.map(({ name, passed, failureCategory }) => ({
         name,
         passed,
@@ -659,23 +680,18 @@ export async function runDatabaseVerification(
       completed: new Date().toISOString(),
     });
     try {
-      await writeResult(archive, evidence());
       if (!retainedTemporary) {
         try {
-          // Reserve a slot before publishing this run's marker. An overlapping finalization
-          // can temporarily exceed the target; the next run reconciles it.
           await pruneArchive(archiveParent, keepRuns - 1);
           await writeFile(join(archive, FINALIZED_MARKER), '', { mode: 0o600, flag: 'wx' });
         } catch {
+          archiveFinalizationFailed = true;
           failure ??= new VerificationFailure('archive-finalization-failed');
-          await writeResult(archive, { ...evidence(), archiveFinalizationFailed: true });
         }
       }
-      if (options.signal?.aborted && !failure) {
-        failure = new VerificationFailure('cancelled');
-        await rm(join(archive, FINALIZED_MARKER), { force: true });
-        await writeResult(archive, evidence());
-      }
+      // This is the commit boundary. A marker without an atomic result is incomplete.
+      if (options.signal?.aborted) failure ??= new VerificationFailure('cancelled');
+      await writeResult(archive, evidence());
     } catch {
       resultWriteFailed = true;
       failure ??= new VerificationFailure('archive-write-failed');
