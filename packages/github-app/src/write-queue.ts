@@ -30,6 +30,7 @@ export const GITHUB_SECONDARY_RATE_LIMITS = Object.freeze({
 
 const MINUTE = 60_000;
 const HOUR = 3_600_000;
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 /** A token bucket: `capacity` tokens, refilled continuously at `refillPerMs`. */
 export interface TokenBucketLimit {
@@ -125,6 +126,7 @@ export interface WriteQueue {
 
 export interface WriteQueueOptions {
   readonly limits?: WriteQueueLimits;
+  /** Monotonic time in milliseconds. Defaults to performance.now(). */
   readonly now?: () => number;
 }
 
@@ -166,7 +168,7 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
   const limits = options.limits ?? DEFAULT_WRITE_QUEUE_LIMITS;
   if (!validLimits(limits)) throw new WriteQueueError('configuration');
   const buckets = limits.buckets.map((bucket) => ({ ...bucket }));
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => performance.now());
   const installations = new Map<string, Installation>();
 
   function state(id: string): Installation {
@@ -176,7 +178,7 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
         queue: [],
         tokens: buckets.map((bucket) => bucket.capacity),
         refilledAt: now(),
-        nextAt: 0,
+        nextAt: -Infinity,
         running: false,
         timer: undefined,
       };
@@ -223,10 +225,15 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
 
   function arm(id: string, current: Installation, delay: number): void {
     if (current.timer) clearTimeout(current.timer);
-    current.timer = setTimeout(() => {
-      current.timer = undefined;
-      drain(id, current);
-    }, delay);
+    // Node falls back to a 1 ms timeout above this limit. Recheck the deadline
+    // when a capped timer fires and arm another timer if necessary.
+    current.timer = setTimeout(
+      () => {
+        current.timer = undefined;
+        drain(id, current);
+      },
+      Math.min(Math.ceil(delay), MAX_TIMER_DELAY_MS),
+    );
     // A timer that only waits for buckets to refill must not keep the process alive, but
     // one that dispatches waiting writes must, or a short-lived process would exit with
     // those writes unsettled. drain() re-arms whenever the queue changes, so the choice
@@ -312,8 +319,10 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
             const controller = new AbortController();
             const forward = () => controller.abort(signal?.reason);
             signal?.addEventListener('abort', forward, { once: true });
-            Promise.resolve()
-              .then(() => write(controller.signal))
+            // Invoke in this dispatch turn. The async wrapper captures synchronous
+            // throws without delaying the call or running cleanup inline.
+            const invoke = async () => write(controller.signal);
+            invoke()
               .then(resolve, reject)
               .finally(() => {
                 signal?.removeEventListener('abort', forward);

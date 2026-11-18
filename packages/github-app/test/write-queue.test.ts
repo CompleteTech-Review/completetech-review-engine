@@ -14,7 +14,10 @@ const MINUTE = 60_000;
 const HOUR = 3_600_000;
 
 beforeEach(() => {
-  vi.useFakeTimers({ now: 1_700_000_000_000 });
+  vi.useFakeTimers({
+    now: 1_700_000_000_000,
+    toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'],
+  });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -160,6 +163,88 @@ describe('createWriteQueue', () => {
     expect(times).toEqual([1_700_000_001_000]);
   });
 
+  it('paces writes and refills tokens across wall-clock jumps', async () => {
+    const limits: WriteQueueLimits = {
+      minIntervalMs: 1000,
+      buckets: [{ capacity: 1, refillPerMs: 1 / 2000 }],
+      maxQueuedPerInstallation: 10,
+    };
+    const queue = createWriteQueue({ limits });
+    const request = { installationId: '42', method: 'PATCH' };
+    const times: number[] = [];
+    const write = () => {
+      times.push(performance.now());
+      return Promise.resolve();
+    };
+    await queue.schedule(request, write);
+    queue.pause('42', 1500);
+    const next = queue.schedule(request, write);
+
+    vi.setSystemTime(Date.now() + HOUR);
+    queue.pause('42', 0);
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.setSystemTime(Date.now() - 2 * HOUR);
+    queue.pause('42', 0);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(times).toEqual([0]);
+    await vi.advanceTimersByTimeAsync(1);
+    await next;
+    expect(times).toEqual([0, 2000]);
+  });
+
+  it('re-arms a capped timer until a long pause expires', async () => {
+    const maxDelay = 2_147_483_647;
+    const remainder = 125;
+    const timer = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      const queue = createWriteQueue();
+      queue.pause('42', maxDelay + remainder);
+      const { times, done } = record(queue, 1);
+      expect(timer).toHaveBeenLastCalledWith(expect.any(Function), maxDelay);
+      await vi.advanceTimersByTimeAsync(maxDelay);
+      expect(times).toHaveLength(0);
+      expect(timer).toHaveBeenLastCalledWith(expect.any(Function), remainder);
+      await vi.advanceTimersByTimeAsync(remainder - 1);
+      expect(times).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      await Promise.all(done);
+      expect(times).toEqual([1_700_000_000_000 + maxDelay + remainder]);
+    } finally {
+      timer.mockRestore();
+    }
+  });
+
+  it('invokes a write in its dispatch turn and charges synchronous failures', async () => {
+    let time = -100;
+    const limits: WriteQueueLimits = {
+      minIntervalMs: 1000,
+      buckets: [{ capacity: 1, refillPerMs: 1 / 1000 }],
+      maxQueuedPerInstallation: 10,
+    };
+    const queue = createWriteQueue({ limits, now: () => time });
+    const request = { installationId: '42', method: 'PATCH' };
+    const error = new Error('synchronous failure');
+    const times: number[] = [];
+    const failed = queue.schedule(request, () => {
+      times.push(time);
+      throw error;
+    });
+    expect(times).toEqual([-100]);
+    await expect(failed).rejects.toBe(error);
+
+    const next = queue.schedule(request, () => {
+      times.push(time);
+      return Promise.resolve();
+    });
+    time = 899;
+    await vi.advanceTimersByTimeAsync(999);
+    expect(times).toEqual([-100]);
+    time = 900;
+    await vi.advanceTimersByTimeAsync(1);
+    await next;
+    expect(times).toEqual([-100, 900]);
+  });
+
   it('holds writes during a pause', async () => {
     const queue = createWriteQueue();
     queue.pause('42', 30_000);
@@ -286,14 +371,17 @@ describe('createWriteQueue', () => {
       buckets: [{ capacity: 1, refillPerMs: 1 / 1000 }],
       maxQueuedPerInstallation: 10,
     };
-    const queue = createWriteQueue({ limits });
+    let clockOffset = 0;
+    const queue = createWriteQueue({ limits, now: () => performance.now() + clockOffset });
     const first = record(queue, 1);
     await vi.advanceTimersByTimeAsync(0);
     await Promise.all(first.done);
     // A refill timer is now armed. Move the clock past its deadline without firing it,
     // then let pause(id, 0) find the buckets full and forget the installation.
-    vi.setSystemTime(Date.now() + 1000);
+    clockOffset = 1000;
+    expect(vi.getTimerCount()).toBe(1);
     queue.pause('42', 0);
+    expect(vi.getTimerCount()).toBe(0);
 
     let active = 0;
     let peak = 0;
