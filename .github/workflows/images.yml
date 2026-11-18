@@ -42,6 +42,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  publication_request:
+    name: Validate publication request
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      publish: ${{ steps.policy.outputs.publish }}
+    steps:
+      - name: Check event, protected ref, and explicit opt-in
+        id: policy
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE_REF: ${{ github.ref }}
+          REF_PROTECTED: ${{ github.ref_protected }}
+          PUBLISH_REQUESTED: ${{ inputs.publish }}
+        # Actions string equality ignores case. Check the exact ref in a job with
+        # no token permissions, before the publisher can receive write permissions.
+        run: |
+          set -euo pipefail
+          publish=false
+          if [ "$EVENT_NAME" = workflow_dispatch ] &&
+             [ "$SOURCE_REF" = refs/heads/main ] &&
+             [ "$REF_PROTECTED" = true ] &&
+             [ "$PUBLISH_REQUESTED" = true ]; then
+            publish=true
+          fi
+          printf 'publish=%s\n' "$publish" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.image }}
     runs-on: ubuntu-latest
@@ -113,8 +142,8 @@ jobs:
 
   publish:
     name: Build and push ${{ matrix.image }}
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected == true && inputs.publish == true
+    needs: [build, publication_request]
+    if: needs.publication_request.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # id-token + attestations sign the build provenance via actions/attest-build-provenance;

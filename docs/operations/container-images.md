@@ -16,7 +16,9 @@ The API, worker and web app are built as multi-stage container images by
 Pull requests, pushes to `main`, and manual runs build all three images without pushing
 and run the packaged API smoke test. Publication runs only after that build succeeds,
 on a manual `workflow_dispatch` for `main` with the boolean `publish` input set to
-`true`. The input defaults to `false`; ordinary merges and default manual runs cannot
+`true`. A prerequisite job with no token permissions checks the event, exact ref,
+protection flag and opt-in using case-sensitive shell comparisons. Case variants such
+as `MAIN` cannot authorize a publish. The input defaults to `false`; ordinary merges and default manual runs cannot
 publish images or attestations. Dispatches for another branch remain build-only even
 when `publish` is selected.
 

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -62,6 +64,7 @@ class ImagesWorkflowTests(unittest.TestCase):
         cls.data = load_yaml(IMAGES)
         cls.build = cls.data["jobs"]["build"]
         cls.publish = cls.data["jobs"]["publish"]
+        cls.request = cls.data["jobs"]["publication_request"]
 
     def test_triggers_are_unchanged_and_no_privileged_trigger_is_added(self) -> None:
         self.assertEqual(set(triggers(self.data)), {"pull_request", "push", "workflow_dispatch"})
@@ -92,42 +95,58 @@ class ImagesWorkflowTests(unittest.TestCase):
         self.assertIs(publish_input["required"], False)
 
     def test_publication_requires_successful_builds_and_explicit_protected_main_dispatch(self) -> None:
-        self.assertEqual(self.publish["needs"], "build")
+        self.assertEqual(self.publish["needs"], ["build", "publication_request"])
         self.assertEqual(
             self.publish["if"],
-            "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
-            " && github.ref_protected == true && inputs.publish == true",
+            "needs.publication_request.outputs.publish == 'true'",
         )
+        self.assertEqual(self.request["permissions"], {})
+        self.assertNotIn("if", self.request)
+        self.assertNotIn("continue-on-error", self.request)
+        self.assertEqual(self.request["outputs"], {"publish": "${{ steps.policy.outputs.publish }}"})
+        self.assertEqual(len(self.request["steps"]), 1)
+        policy = self.request["steps"][0]
+        self.assertEqual(policy["id"], "policy")
+        self.assertNotIn("if", policy)
+        self.assertNotIn("continue-on-error", policy)
+        self.assertEqual(policy["shell"], "bash")
+        self.assertEqual(policy["env"], {
+            "EVENT_NAME": "${{ github.event_name }}",
+            "SOURCE_REF": "${{ github.ref }}",
+            "REF_PROTECTED": "${{ github.ref_protected }}",
+            "PUBLISH_REQUESTED": "${{ inputs.publish }}",
+        })
 
     def test_publication_event_input_and_ref_matrix(self) -> None:
-        # Evaluate the actual conjunction's literal equality terms, without running a
-        # workflow or requesting any credentials. This is file-only policy evidence,
-        # not a claim that the remote Actions expression engine was executed.
-        terms = self.publish["if"].split(" && ")
-        predicates = []
-        for term in terms:
-            match = re.fullmatch(r"([a-z_.]+) == ('[^']*'|true)", term)
-            self.assertIsNotNone(match, f"unsupported publication predicate: {term}")
-            assert match is not None
-            key, value = match.groups()
-            predicates.append((key, True if value == "true" else value[1:-1]))
-
-        for event in ("pull_request", "push", "workflow_dispatch", "schedule"):
-            for ref in ("refs/heads/main", "refs/heads/feature", "refs/tags/main", ""):
-                for protected in (False, True):
-                    for publish in (None, False, True):
-                        context = {
-                            "github.event_name": event,
-                            "github.ref": ref,
-                            "github.ref_protected": protected,
-                            "inputs.publish": publish,
-                        }
-                        allowed = all(context[key] == value for key, value in predicates)
-                        expected = (event, ref, protected, publish) == (
-                            "workflow_dispatch", "refs/heads/main", True, True
-                        )
-                        with self.subTest(**context):
-                            self.assertEqual(allowed, expected)
+        # Execute the actual shell policy with synthetic contexts. No credentials,
+        # checkout, registry, or hosted Actions expression engine are involved.
+        script = self.request["steps"][0]["run"]
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "outputs"
+            for event in ("pull_request", "push", "workflow_dispatch", "schedule", "WORKFLOW_DISPATCH"):
+                for ref in ("refs/heads/main", "refs/heads/Main", "refs/heads/MAIN", "refs/heads/feature", "refs/tags/main", ""):
+                    for protected in ("false", "true", "TRUE", ""):
+                        for publish in ("", "false", "true", "TRUE", "1"):
+                            context = {
+                                "EVENT_NAME": event,
+                                "SOURCE_REF": ref,
+                                "REF_PROTECTED": protected,
+                                "PUBLISH_REQUESTED": publish,
+                            }
+                            output.write_text("", encoding="utf-8")
+                            result = subprocess.run(
+                                ["bash", "--noprofile", "--norc", "-c", script],
+                                env={"PATH": os.defpath, "GITHUB_OUTPUT": str(output), **context},
+                                capture_output=True, text=True, timeout=5, check=False,
+                            )
+                            expected = (event, ref, protected, publish) == (
+                                "workflow_dispatch", "refs/heads/main", "true", "true"
+                            )
+                            with self.subTest(**context):
+                                self.assertEqual(result.returncode, 0, result.stderr)
+                                self.assertEqual(result.stdout, "")
+                                self.assertEqual(output.read_text(encoding="utf-8"),
+                                                 f"publish={str(expected).lower()}\n")
 
     def test_publish_job_permissions_are_exact(self) -> None:
         self.assertEqual(
