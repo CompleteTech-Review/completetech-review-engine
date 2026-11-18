@@ -64,3 +64,7 @@ entity cannot discard its scalar or token association.
 Avoid impossible entity scans after the last semicolon, reuse up to 128 decoded
 entity spellings per recognition scan, and bypass per-character control replacement
 for printable ASCII while retaining all resource assertions and input bounds.
+
+Apply the markup parser's actual source cutoff before parsing; do not relocate it
+to a shortened display after whitespace or reference definitions are removed.
+Preserve complete short token shapes separated from those source cutoffs.

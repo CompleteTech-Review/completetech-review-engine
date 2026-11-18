@@ -922,7 +922,13 @@ function removeMarkup(input: string): string {
   if (!/[<[\]`*_!#~>\\&]/.test(input)) return input;
   const oversized = input.length > 4096;
   const bounded = oversized ? sliceCodeUnits(input, 4096) : input;
-  const tokens = markdown.parse(bounded, {});
+  // Apply the parser's actual source cutoff before Markdown can discard trailing
+  // whitespace or reference definitions. Relocating that cutoff to rendered text
+  // would falsely mark a separated, complete short token as an input fragment.
+  const tokens = markdown.parse(
+    oversized ? redactInstallationTokens(bounded, bounded.length) : bounded,
+    {},
+  );
   const output: string[] = [];
   // markdown-it silently drops blocks beyond maxNesting; signal that loss.
   if (
@@ -1039,14 +1045,9 @@ export function sanitizePublishedText(
   text = removeMarkup(text);
   text = text.replace(/\uE000CTRQK\d*\uE001/g, '');
   text = stripControlCharacters(text);
-  // Parsing can expose a prefix after either raw bound, and has its own bound.
-  const cutAt =
-    omitted || rawCut || prefixCut
-      ? !omitted && rawCut && text.endsWith('…')
-        ? text.length - 1
-        : text.length
-      : undefined;
-  text = redactCredentials(text, cutAt);
+  // Both source cutoffs were handled before lossy parsing. A new end produced by
+  // markup removal is not evidence that the preceding token was itself cut.
+  text = redactCredentials(text);
   text = text.replace(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, '$1 [link removed]');
   // The scheme URL pattern cannot match without this literal delimiter. Avoid
   // repeatedly scanning long runs of scheme characters when it is absent.

@@ -894,3 +894,35 @@ describe('normalized header and composed-cut publication regressions (#1186)', (
     }
   });
 });
+
+describe('short token preservation before removed publication tails (#1186)', () => {
+  it.each([' '.repeat(20000), '\n\n[x]: /' + 'x'.repeat(20000)])(
+    'retains a separated short token on all publication surfaces %#',
+    (tail) => {
+      const input = `ghs_ShortCanary${tail}`;
+      const payload = composeConsolidatedReview({
+        ...baseline,
+        repository: input,
+        policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
+        findings: baseline.findings.map((finding) => ({
+          ...finding,
+          severity: 'high',
+          evidenceLevel: 'static_tool',
+          confidence: 1,
+          title: input,
+          body: input,
+        })),
+      });
+      expect(payload.review.comments).toHaveLength(1);
+      for (const text of [
+        payload.review.body,
+        payload.review.comments[0]!.body,
+        payload.check.output.text ?? '',
+      ]) {
+        const rendered = renderedText(text);
+        expect(rendered).toContain('ghs_ShortCanary');
+        expect(rendered).not.toContain('REDACTED');
+      }
+    },
+  );
+});

@@ -59,9 +59,11 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   delimiters may have any matching run width within the input bound. Token characters
   before non-token punctuation or whitespace remain private when separated ordinary
   prose shares the same flat span. Recognition accounts for code-span edge spaces and
-  newline normalization, while retaining actual separating whitespace. Both raw input
-  cuts and the markup parser cut remain tracked after control stripping/entity decoding
-  shortens or changes the retained prefix. Literal and entity-encoded controls removed by the
+  newline normalization, while retaining actual separating whitespace. Token recognition
+  handles both raw input cuts and the markup parser cut before lossy parsing can remove
+  trailing whitespace or reference definitions. The second redaction pass uses the normal
+  minimum length instead of treating the shortened display's end as a new source cut.
+  Literal and entity-encoded controls removed by the
   publication policy remain associated with a token before its prefix is redacted,
   including flat spans that contain only removable controls. Those controls contribute
   zero token characters; visible decoded punctuation and actual whitespace still

@@ -795,3 +795,24 @@ describe('normalized header and composed-cut boundaries (#1186)', () => {
     }
   });
 });
+
+describe('source cutoff boundaries before Markdown removal (#1186)', () => {
+  it.each([' '.repeat(4100), '\n'.repeat(4100), '\n\n[x]: /' + 'x'.repeat(4100)])(
+    'preserves uncut short shapes before removed trailing material %#',
+    (tail) => {
+      for (const length of [0, 1, 18, 19]) {
+        for (const marker of ['', '`', '**']) {
+          const token = `ghs_${'A'.repeat(length)}`;
+          for (const maxLength of [100, 65535]) {
+            const output = sanitizePublishedText(`${marker}${token}${marker}${tail}`, {
+              maxLength,
+            });
+            expect(output, `${length}/${marker}/${maxLength}`).not.toContain('REDACTED');
+            expect(output).toContain('ghs');
+            expect(output).toContain('A'.repeat(length));
+          }
+        }
+      }
+    },
+  );
+});

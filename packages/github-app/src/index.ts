@@ -4,6 +4,11 @@ import {
   type AdmissionCaptureClient,
 } from './admission-capture.js';
 import { createBaseConfigClientInternal } from './base-config.js';
+import {
+  createCheckRunClientInternal,
+  type CheckRunBinding,
+  type CheckRunClient,
+} from './check-client.js';
 import { listInternal, type App, type Delivery } from './client.js';
 import { createSnapshotClientInternal } from './snapshot.js';
 import type { InstallationBinding } from './installation-client.js';
@@ -51,6 +56,23 @@ export type {
 } from './admission-capture.js';
 export function createAdmissionCaptureClient(binding: AdmissionBinding): AdmissionCaptureClient {
   return createAdmissionCaptureClientInternal(binding, process.env, fetch);
+}
+
+export { CheckRunError } from './check-client.js';
+export type {
+  CheckRunBinding,
+  CheckRunClient,
+  CheckRunCreate,
+  CheckRunMetadata,
+  CheckRunOutput,
+  CheckRunReason,
+  CheckRunStatus,
+  CheckRunUpdate,
+} from './check-client.js';
+
+/** Privileged caller supplies a trusted App, installation and repository binding. */
+export function createCheckRunClient(binding: CheckRunBinding): CheckRunClient {
+  return createCheckRunClientInternal(binding, process.env, fetch);
 }
 
 export {
