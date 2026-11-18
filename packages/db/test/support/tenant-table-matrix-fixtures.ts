@@ -133,6 +133,8 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
   });
   add('billing_accounts', {});
   add('billing_channels', {
+    // Migration 0019 cannot derive retry identity from default effective_from.
+    idempotency_key: id('billing-channel-key'),
     billing_account_id: id('billing_accounts'),
     channel: 'disabled',
     authoritative: true,

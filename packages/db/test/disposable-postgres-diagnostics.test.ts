@@ -1,9 +1,11 @@
+import { constants } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import {
   errorClass,
   fixedError,
   safeSend,
   startupDiagnostics,
+  storageDiagnosis,
   supervisorMessage,
   validatedDiagnostics,
   watchdogMessage,
@@ -92,6 +94,26 @@ describe('disposable PostgreSQL startup diagnostics', () => {
     expect(
       supervisorMessage({ type: 'error', error: 'disposable PostgreSQL exited during startup' }),
     ).toMatchObject({ kind: 'error', error: 'disposable PostgreSQL exited during startup' });
+  });
+  it('recognizes libuv storage errnos without depending on error text', () => {
+    expect(storageDiagnosis({ errno: -constants.errno.EDQUOT })).toBe('user-quota-exhausted');
+    expect(storageDiagnosis({ errno: -constants.errno.ENOSPC })).toBe('filesystem-space-exhausted');
+  });
+
+  it('validates storage diagnoses at both startup protocol boundaries', () => {
+    const records = startupDiagnostics();
+    const storage = 'user-quota-exhausted';
+    expect(watchdogMessage({ type: 'error', storage }, records)).toEqual({
+      kind: 'error',
+      storage,
+    });
+    expect(supervisorMessage({ type: 'error', storage })).toHaveProperty('storage', storage);
+    expect(watchdogMessage({ type: 'error', storage: '/synthetic/path' }, records)).toEqual({
+      kind: 'error',
+    });
+    expect(supervisorMessage({ type: 'error', storage: '/synthetic/path' })).not.toHaveProperty(
+      'storage',
+    );
   });
   it('does not let disconnected, throwing, async-error or backpressured sends interrupt the caller', async () => {
     let sends = 0;

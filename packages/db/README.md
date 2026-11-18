@@ -443,3 +443,123 @@ lock. The extension ownership test installs `hstore` only in its owned cluster.
 
 Up and down use different search paths, so inverse definitions using `SET search_path
 FROM CURRENT` must explicitly restore the original setting.
+
+## Owned local verification
+
+`pnpm --filter @ctr/db verify:owned` runs the database verification phases from the CI database job
+against a private PostgreSQL cluster that the command creates and disposes. It never accepts
+a caller `DATABASE_URL`, and it removes inherited `PG*` settings. It needs PostgreSQL 16
+server binaries with `btree_gist` (set `CTR_TEST_PG_BINDIR` when `pg_config` is not on
+`PATH`), `setpriv` from util-linux, and Linux `/proc`.
+
+After a frozen-lockfile workspace install, build the database package dependencies first,
+as CI does. Tests import workspace packages such as `@ctr/queue` through their built
+outputs; an install alone does not create those outputs. Rebuild them after changing
+their source. This build is a prerequisite outside the seven database phases, not a
+replacement for any phase.
+
+```bash
+# From the repository root; pnpm runs verify:owned with packages/db as its cwd.
+pnpm --filter @ctr/db^... -r build
+pnpm --filter @ctr/db verify:owned
+```
+
+For example, to use the short `/var/tmp` root with the default retention count and
+phase deadline, run `pnpm --filter @ctr/db verify:owned --temp-root /var/tmp --keep-runs 10 --phase-timeout-minutes 15`.
+`--archive-dir` accepts an absolute private directory; otherwise the ignored repository
+archive below is used. `--temp-root` and `--archive-dir` select directories, not a database
+connection. The command provisions its own cluster and sets the required database flags;
+do not supply a caller database to satisfy the gate.
+
+The phases run in order, each with `DB_TESTS_REQUIRED=1` and `CTR_FIXTURE_TESTS=1`, and
+the first failure stops the run: migration inventory, the full `@ctr/db` test suite (two
+workers), the committed catalog check, the idempotency audit, the migration CLI, and the first
+and repeated billing fixture loads (which must report inserted rows, then zero rows).
+Migrations are applied as committed; no deadline or test guard is relaxed. Each phase has a
+deadline, 15 minutes by default, and a phase that reaches it fails as `timeout`. The default is
+sized from CI: the whole CI database job is capped at 10 minutes, and its longest step, the full
+suite, took about 8 minutes on a hosted runner, so 15 minutes is roughly twice that. On a slower
+or busier host, raise it with `--phase-timeout-minutes`.
+
+A successful full-gate claim requires all seven phases, their unmodified suite and
+fixture assertions, and confirmed owned-cluster disposal in the same run's evidence.
+The `Owned database verification` CI job builds the declared dependencies and runs
+this complete command with PostgreSQL 16. It is a prerequisite of the required
+`Database migrations` check, so a setup, phase or cleanup failure cannot be hidden
+by the separate migration/operator jobs. The job supplies no external database URL.
+The deterministic launcher tests inject a fake cluster to exercise orchestration;
+the two optional real-PostgreSQL launcher tests exercise individual lifecycle cases.
+Neither is execution of this full gate. A custom diagnostic run that substitutes one
+test file for the full suite is also only a diagnostic control. If server binaries,
+extensions or runner capacity are unavailable, record the setup failure or missing
+execution explicitly and keep #1080's full-gate acceptance open.
+
+Ownership and cleanup:
+
+- The launcher creates `<temp-root>/ctrverify-XXXXXX` and sets it as `TMPDIR` for the cluster
+  and every phase, so nested fixture clusters live beneath it too. The temporary root defaults
+  to `CTR_DB_VERIFY_TMPDIR`, then the operating system temporary directory.
+- The cluster is the existing disposable fixture: its supervisor and watchdog stop the exact
+  postmaster they started and remove its `ctrpg-*` root. On success, failure or cancellation
+  the launcher closes the cluster, waits up to 15 seconds for every `ctrpg-*` entry at any
+  depth under its directory (including the gate's own `ctrvt-*/ctrverify-*/ctrpg-*` layout) to
+  disappear, and then removes the directory with its remaining scratch files
+  (compile caches). It never deletes a `ctrpg-*` root itself. If one remains, the run fails as
+  `cluster-data-not-disposed`, the directory is kept, and its path is recorded in
+  `result.json`. A subdirectory it cannot read is treated the same way, since it could hold a
+  cluster root.
+- Each phase runs as `setpriv --pdeathsig KILL node ...`. Once the signal is installed, the
+  kernel kills the direct child if the launcher dies. Before entering the phase, a Node
+  preload also checks its direct parent. If the launcher died before signal installation,
+  the reparented Node process exits without entering the phase. The launcher assumes a trusted
+  local environment, including any Node startup options. On cancellation (SIGINT, SIGTERM,
+  SIGHUP) or a deadline, the launcher
+  sends SIGTERM to that exact child, then SIGKILL after 10 seconds. It never signals a PID
+  number or a process group. If the launcher is killed, fixture supervisors lose their IPC
+  owner and their watchdogs dispose their clusters. The leftover `ctrverify-*` directory then
+  holds only scratch files after watchdog cleanup. Check that it has no `ctrpg-*` entry before
+  removing it. Descendant processes follow their own ownership contracts.
+  Cancellation can still change the result through cleanup and marker creation.
+  Once the launcher starts committing the result, later signals leave that outcome intact.
+
+Before starting, the launcher records `capacity.json` for the temporary root: filesystem free
+bytes, free inodes, and whether `/proc/self/mountinfo` reports a user quota. Group and project
+quota flags alone leave the user-quota state unknown. Node cannot read the quota itself, so an
+enforced user quota is reported as `enforced-not-measured`; free space is not proof of quota headroom. It
+refuses to start with less than 512 MiB or 10,000 inodes free (`filesystem-space-insufficient`,
+`filesystem-inodes-insufficient`). The launcher reports allowlisted storage diagnoses from fixture initialization and verification phases.
+A failure reported only by the postmaster can still be classified as a generic startup error. Output reporting `EDQUOT`/`Disk quota
+exceeded` fails as `user-quota-exhausted`; `ENOSPC`/`No space left on device` fails as
+`filesystem-space-exhausted`.
+
+PostgreSQL Unix socket paths are limited to 107 bytes, and the launcher keeps a margin below
+that (100 bytes). The deepest owned socket is
+`<temp-root>/ctrverify-XXXXXX/ctrvt-XXXXXX/ctrverify-XXXXXX/ctrpg-XXXXXX/socket/.s.PGSQL.5432`
+(the gate's own launcher tests create a `ctrvt-*` parent and a nested launcher root), which is
+the temporary root plus 81 bytes, so the resolved temporary root must be at most 19 bytes. The
+launcher checks this before starting anything. `/tmp` and `/var/tmp` qualify. When `/tmp` is a small or quota-limited tmpfs, choose a
+short directory on a larger filesystem you own, for example
+`--temp-root /var/tmp` or a private `mkdir -m 700` directory with a short path. This only
+changes where test clusters live; production database behavior is unchanged.
+
+Retained evidence goes to `--archive-dir` (default `.artifacts/db-verification` at the
+repository root, which is ignored by git). The archive directory must be owned by the current user
+and have no group or other permissions. Each run writes a private `run-*` directory with
+`capacity.json`, `owned.json` (owned directory and process IDs), one `.json` result and one
+`.log` per phase, and `result.json`. No cluster data is archived. Logs are redacted line by
+line (generated passwords, the connection URL, any `postgres://` URL, and values of inherited
+variables whose names look like secrets and whose values are at least 8 characters, including
+each line of a multiline value), stripped
+of control characters, and bounded to the first 16 KiB and the last 48 KiB of each phase's
+output. Credential matching uses the same control-character normalization as the log. A single line longer than 16 KiB is replaced by `[overlong line dropped]` rather than
+cut, so no fragment of a credential that spans the cut is retained. Retention policy: the launcher keeps
+the newest `--keep-runs` finalized runs (default 10) by completion time. A run is eligible
+only with a private completion marker and an atomically written `result.json`. The launcher
+creates the marker after confirming temporary data disposal, commits `result.json`, then prunes
+older archives. If the marker or result write fails, prior archives are preserved. A result write
+failure preserves the primary failure category and reports incomplete evidence. A pruning failure
+emits a warning without changing the committed result. Concurrent completions or timestamps that
+sort out of order can leave additional archives until the next finalization. Interrupted runs, legacy
+runs and runs with unresolved cleanup stay available for manual review. Remove those archives
+only after confirming that their owner has stopped and its retained data has been handled. Put the archive on
+a persistent filesystem rather than tmpfs when the evidence must survive a reboot.

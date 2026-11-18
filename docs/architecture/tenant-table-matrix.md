@@ -16,6 +16,10 @@ exception list. Adding, removing, or reclassifying a table therefore fails the
 inventory assertion until its fixture or justified exception changes. The current
 graph contains all 76 tenant tables. Neither policy presence nor an empty table
 counts as a runtime probe.
+Primary-key catalog identifiers are projected as `text[]` and checked for array
+shape and composite-key order before constructing canary predicates. Billing
+channel fixtures provide an explicit idempotency key as required by migration
+`0019`; their successful same-tenant INSERT control remains required.
 The graph includes migration `0047`'s immutable `review_run_change_areas`, bound
 to its run's snapshot, head SHA, and tenant with a matching `ctr-areas-v1`
 classification document and digest.

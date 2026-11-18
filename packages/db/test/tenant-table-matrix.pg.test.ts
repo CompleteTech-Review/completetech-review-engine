@@ -126,7 +126,7 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
       SELECT c.relname AS name, c.relname='tenants' OR EXISTS (
         SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname='tenant_id'
         AND a.attnum>0 AND NOT a.attisdropped) AS tenant,
-        ARRAY(SELECT a.attname FROM pg_index i CROSS JOIN LATERAL unnest(i.indkey) WITH ORDINALITY k(attnum,ord)
+        ARRAY(SELECT a.attname::text FROM pg_index i CROSS JOIN LATERAL unnest(i.indkey) WITH ORDINALITY k(attnum,ord)
           JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.attnum
           WHERE i.indrelid=c.oid AND i.indisprimary ORDER BY k.ord) AS keys
       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -198,7 +198,18 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
     expect(inventory.filter((t) => !t.tenant).map((t) => t.name)).toEqual(
       Object.keys(globalTables).sort(),
     );
+    // PostgreSQL name[] is not decoded as a string[] by the default pg parser.
+    // A nonempty wire-format string must not pass as an inventory of key names.
+    for (const table of inventory.filter((t) => t.tenant)) {
+      expect(Array.isArray(table.keys), `${table.name} primary-key array`).toBe(true);
+      expect(table.keys.every((key) => typeof key === 'string' && key.length > 0)).toBe(true);
+    }
     expect(inventory.filter((t) => t.tenant).every((t) => t.keys.length > 0)).toBe(true);
+    expect(inventory.find((t) => t.name === 'tenants')?.keys).toEqual(['id']);
+    expect(inventory.find((t) => t.name === 'review_run_change_areas')?.keys).toEqual([
+      'tenant_id',
+      'review_run_id',
+    ]);
   });
 
   it('uses a non-owner, non-bypass role with real PostgreSQL row security active', async () => {
