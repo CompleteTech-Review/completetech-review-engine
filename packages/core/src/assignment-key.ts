@@ -28,7 +28,8 @@ export function overlongAssignmentKeySpan(
 
 // Consume only the opening quote so a quote that ends one candidate can also
 // begin the next. Each scan stops at the next matching quote or line break.
-const QUOTED_ASSIGNMENT_KEY = /(?=(?:"([^"\r\n]*)"|'([^'\r\n]*)')\s*[:=])["']/g;
+const QUOTED_ASSIGNMENT_KEY =
+  /(?="([^"\r\n]*)"[^"\r\n:=]{0,500}\s*[:=]|'([^'\r\n]*)'[^'\r\n:=]{0,500}\s*[:=])["']/g;
 
 export function* overlongQuotedAssignmentKeySpans(input: string, marker: RegExp) {
   for (const match of input.matchAll(QUOTED_ASSIGNMENT_KEY)) {

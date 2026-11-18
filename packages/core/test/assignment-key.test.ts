@@ -43,6 +43,18 @@ describe('assignment key boundaries', () => {
     }
   });
 
+  it.each(['"', "'"])('retains the existing bounded post-quote grammar for %s', (quote) => {
+    const body = 'description / '.padEnd(501, '.') + marker;
+    const expected = [{ start: 1, end: body.length + 1 }];
+    const header = quote + body + quote;
+    expect([...overlongQuotedAssignmentKeySpans(header + ' suffix = ready', /field/i)]).toEqual(
+      expected,
+    );
+    expect([
+      ...overlongQuotedAssignmentKeySpans(header + '.'.repeat(501) + '= ready', /field/i),
+    ]).toEqual([]);
+  });
+
   it('requires a closing quote on the same line and an assignment delimiter', () => {
     const description = 'sample name / '.padEnd(501, '.') + marker;
     for (const input of [`"${description}" ready`, `"${description}\n": ready`]) {
