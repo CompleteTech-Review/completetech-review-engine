@@ -959,3 +959,55 @@ describe('literal punctuation within flat code token spans (#1186)', () => {
     expect(output).toContain('keep=evidence END');
   });
 });
+
+describe('mixed scalar boundaries before later ordinary quotes (#1186)', () => {
+  it.each([
+    [
+      'secret="ScalarHeadCanary ScalarTailCanary&quot; keep=public label="OrdinaryEvidence" END',
+      'keep=public',
+    ],
+    [
+      'secret="ScalarHeadCanary ScalarTailCanary&#34; keep=public label="OrdinaryEvidence" END',
+      'keep=public',
+    ],
+    [
+      'secret="ScalarHeadCanary ScalarTailCanary&quot; keep=public label=" OrdinaryEvidence " END',
+      'keep=public',
+    ],
+    [
+      'secret=&quot;ScalarHeadCanary ScalarTailCanary" keep=public label=&quot; OrdinaryEvidence &quot; END',
+      'keep=public',
+    ],
+    ['secret="ScalarHeadCanary ScalarTailCanary&quot; k&#101;ep="OrdinaryEvidence" END', 'keep='],
+    [
+      'secret="ScalarHeadCanary ScalarTailCanary&quot; keep=evidence END "OrdinaryEvidence prose"',
+      'keep=evidence',
+    ],
+    [
+      "secret='ScalarHeadCanary ScalarTailCanary&apos; keep=evidence END 'OrdinaryEvidence prose'",
+      'keep=evidence',
+    ],
+  ])('preserves following fields and quoted prose: %s', (input, field) => {
+    const output = sanitizePublishedText(input);
+    expect(output).not.toContain('ScalarHeadCanary');
+    expect(output).not.toContain('ScalarTailCanary');
+    expect(output).toContain(field);
+    expect(output).toContain('OrdinaryEvidence');
+    expect(output).toContain('END');
+  });
+
+  it('keeps field-like content inside complete scalar envelopes private', () => {
+    for (const input of [
+      'secret="ScalarHeadCanary &quot; keep=ScalarTailCanary" keep=evidence END',
+      'secret=&quot;ScalarHeadCanary " keep=ScalarTailCanary&quot; keep=evidence END',
+      'secret="ScalarHeadCanary &quot; keep=\'ScalarTailCanary\' end" keep=evidence END',
+      'secret="ScalarHeadCanary &quot; keep=ScalarTailCanary " keep=evidence "OrdinaryEvidence" END',
+    ]) {
+      const output = sanitizePublishedText(input);
+      expect(output, input).not.toContain('ScalarHeadCanary');
+      expect(output, input).not.toContain('ScalarTailCanary');
+      expect(output, input).toContain('keep=evidence');
+      expect(output, input).toContain('END');
+    }
+  });
+});

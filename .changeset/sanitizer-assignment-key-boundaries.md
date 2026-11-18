@@ -78,3 +78,9 @@ Preserve complete scalar quote envelopes around differently encoded inner quotes
 while keeping explicit following fields separate. Normalize encoded quote pairs
 before header aliases and honor exact backtick-run widths inside flat code spans so
 literal punctuation cannot consume ordinary evidence through a fictitious span.
+
+Recognize normalized ordinary field names and completed unquoted fields before
+later quoted values or prose, so a mixed scalar close cannot borrow their quote.
+Follow successive explicit fields, including quoted values with padded contents.
+Retain complete credential envelopes whose closing quote is attached to field-like
+private content, with recognition-only source positions and bounded scans.

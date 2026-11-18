@@ -543,9 +543,31 @@ function redactQuotedScalarValues(text: string): string {
   };
   const followingField =
     /(?:\s*[,;]\s*|\s+)(?:"[^"\r\n]{1,500}"|'[^'\r\n]{1,500}'|[A-Za-z0-9_.\-\uE000\uE001]{1,1100})\s*[:=]\s*/y;
+  const hasEntities = text.includes('&');
+  let fieldView: ReturnType<typeof decodedSourceView> | undefined;
   const fieldEnd = (after: number): number | undefined => {
-    followingField.lastIndex = after;
-    return followingField.test(text) ? followingField.lastIndex : undefined;
+    if (!hasEntities) {
+      followingField.lastIndex = after;
+      return followingField.test(text) ? followingField.lastIndex : undefined;
+    }
+    fieldView ??= decodedSourceView(text);
+    // Map an exact raw boundary into the recognition-only view without rescanning
+    // the prefix for every scalar. Ordinary encoded names are field names too.
+    let low = 0;
+    let high = fieldView.starts.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (fieldView.starts[middle]! < after) low = middle + 1;
+      else high = middle;
+    }
+    followingField.lastIndex = low;
+    if (!followingField.test(fieldView.text)) return undefined;
+    let delimiter = followingField.lastIndex - 1;
+    while (/\s/.test(fieldView.text.charAt(delimiter))) delimiter--;
+    // This contract recognizes literal assignment delimiters, even when the
+    // ordinary field's name or surrounding quotes need entity normalization.
+    if (!/[:=]/.test(text.charAt(fieldView.starts[delimiter]!))) return undefined;
+    return fieldView.starts[followingField.lastIndex] ?? text.length;
   };
   const quotedEnd = (start: number, quote: string): number | undefined => {
     let escaped = false;
@@ -558,6 +580,14 @@ function redactQuotedScalarValues(text: string): string {
       else if (unit.value === quote) return end;
     }
     return undefined;
+  };
+  const visibleUnitAt = (start: number): { value: string; length: number } => {
+    let unit = unitAt(start);
+    while (start < text.length && unit.value === '') {
+      start += unit.length;
+      unit = unitAt(start);
+    }
+    return unit;
   };
   let result = '';
   let cursor = 0;
@@ -598,13 +628,43 @@ function redactQuotedScalarValues(text: string): string {
       const matching = matchingQuoteEnd(valueStart);
       if (matching !== undefined && matching > end) {
         const matchingStart = matching - opener.length;
-        const next = fieldEnd(end);
+        let next = fieldEnd(end);
         let followingQuote = next !== undefined && matchingStart <= next;
-        if (next !== undefined && !followingQuote) {
+        while (next !== undefined && !followingQuote) {
           const fieldOpener = unitAt(next);
           if (fieldOpener.value === '"' || fieldOpener.value === "'") {
             const fieldClose = quotedEnd(next + fieldOpener.length, fieldOpener.value);
             followingQuote = fieldClose !== undefined && matchingStart < fieldClose;
+            if (followingQuote || fieldClose === undefined) break;
+            next = fieldEnd(fieldClose);
+            followingQuote = next !== undefined && matchingStart <= next;
+          } else {
+            let boundary = next;
+            while (boundary < matchingStart) {
+              const unit = unitAt(boundary);
+              if (/^[\s,;"']/.test(unit.value)) break;
+              boundary += unit.length;
+            }
+            // A quote attached to the unquoted value can still be the credential
+            // envelope's closer. Once that field has ended, a later complete
+            // quoted value/prose span belongs to the following ordinary material.
+            if (boundary > next && boundary < matchingStart) {
+              const subsequent = fieldEnd(boundary);
+              if (subsequent !== undefined) {
+                next = subsequent;
+                followingQuote = matchingStart <= subsequent;
+                continue;
+              }
+              const later = unitAt(matchingStart);
+              const content = visibleUnitAt(matchingStart + later.length);
+              const laterEnd = quotedEnd(matchingStart + later.length, later.value);
+              followingQuote =
+                content.value !== '' &&
+                !/^\s/.test(content.value) &&
+                laterEnd !== undefined &&
+                (laterEnd === text.length || /^[\s,;.)\]}!?]/.test(visibleUnitAt(laterEnd).value));
+            }
+            break;
           }
         }
         if (!followingQuote) end = matching;
