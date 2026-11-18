@@ -140,6 +140,19 @@ export {
   type ConsensusSignal,
   type FeedbackSignal,
 } from './lifecycle-signals.js';
+export {
+  CapturedFeedbackKindSchema,
+  CapturedFeedbackSignalSchema,
+  FeedbackActorTypeSchema,
+  FeedbackSourceSchema,
+  FEEDBACK_POLARITY,
+  lifecycleFeedbackFor,
+  type CapturedFeedbackKind,
+  type CapturedFeedbackSignal,
+  type FeedbackActorType,
+  type FeedbackPolarity,
+  type FeedbackSource,
+} from './feedback-signals.js';
 export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
 export { compareCodepoints } from './ordering.js';
 export {
