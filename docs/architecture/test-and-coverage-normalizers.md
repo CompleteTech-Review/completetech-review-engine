@@ -6,7 +6,11 @@ SARIF normalizer. Both take the report bytes, trusted tool provenance (the same
 frozen records with `source: 'test'` and `evidenceLevel: 'test_reproduced'`, the
 level the core source-to-level table assigns to test evidence. Normalization does
 not prove a tool ran; the caller attests execution. Neither normalizer is wired
-into the evidence store or a runtime yet.
+into the evidence store or a runtime yet. The trusted caller must bind the actual
+tool execution, report bytes and caller-computed changed ranges to the same tenant,
+repository and immutable head before ingestion or policy use. Tool names, versions,
+LCOV source identities and literal file/line matches alone do not establish that
+provenance or head binding.
 
 ## Changed lines
 
@@ -45,7 +49,10 @@ and [pytest's XML output examples](https://github.com/pytest-dev/pytest/blob/mai
 reads `lcov` or `cobertura-xml`; the trusted caller chooses the format, the report
 never selects its parser. For every changed file it returns changed lines that are
 covered, uncovered or not instrumented, as ranges, plus whether the report has a
-record for the file. The supported LCOV subset accepts blank lines, `#` comment
+record for the file. A missing line record is `notInstrumented`, including when an
+entire file is unreported; that classification does not prove the line is
+non-executable or covered. Only an explicit positive hit count establishes covered
+status within the supplied report. The supported LCOV subset accepts blank lines, `#` comment
 lines, and `TN` between source sections or before the first one. An `SF` record
 opens each section and preserves filename whitespace. A payload beginning with
 digits followed by a comma is reserved for indexed SF syntax and raises

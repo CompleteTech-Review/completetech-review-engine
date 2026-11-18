@@ -1,11 +1,13 @@
 import { Buffer } from 'node:buffer';
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const keys = (v, names) =>
-  object(v) && Object.keys(v).sort().join(',') === [...names].sort().join(',');
+  object(v) &&
+  Object.keys(v).length === names.length &&
+  names.every((name) => Object.hasOwn(v, name));
 const count = (v, max = 1000) => Number.isSafeInteger(v) && v >= 0 && v <= max;
 const nullableCount = (v, max) => v === null || count(v, max);
 const indexes = (v) =>
@@ -60,7 +62,7 @@ export function validCheckpoint(v) {
       'after-drain',
     ].includes(v.phase) ||
     v.incomplete !== true ||
-    typeof v.truncated !== 'boolean'
+    (v.truncated !== null && typeof v.truncated !== 'boolean')
   )
     return false;
   if (
@@ -108,7 +110,7 @@ export function validCheckpoint(v) {
     v.rowSnapshot === 'unknown' &&
     v.receiptProbe === 'unknown' &&
     v.probeTermination === null &&
-    !v.truncated;
+    v.truncated === false;
   const afterRows = v.rowSnapshot === 'available' && v.completedCount === 1000;
   switch (v.phase) {
     case 'initial':
@@ -124,7 +126,12 @@ export function validCheckpoint(v) {
       if (!beforeRows || v.completedCount !== 1000) return false;
       break;
     case 'before-drain':
-      if (!afterRows || v.receiptProbe !== 'unknown' || v.probeTermination !== null || v.truncated)
+      if (
+        !afterRows ||
+        v.receiptProbe !== 'unknown' ||
+        v.probeTermination !== null ||
+        v.truncated !== false
+      )
         return false;
       break;
     case 'drain-unavailable':
@@ -132,7 +139,7 @@ export function validCheckpoint(v) {
         !afterRows ||
         v.receiptProbe !== 'unavailable' ||
         v.probeTermination !== 'unavailable' ||
-        v.truncated
+        v.truncated !== false
       )
         return false;
       break;
@@ -140,8 +147,9 @@ export function validCheckpoint(v) {
       if (
         !afterRows ||
         v.receiptProbe !== 'partial' ||
-        !['three_empty', 'batch_bound'].includes(v.probeTermination) ||
-        v.truncated !== (v.probeTermination === 'batch_bound')
+        !['three_empty', 'batch_bound', 'unreported'].includes(v.probeTermination) ||
+        v.truncated !==
+          (v.probeTermination === 'unreported' ? null : v.probeTermination === 'batch_bound')
       )
         return false;
       break;
@@ -249,9 +257,15 @@ export function readValidatedCheckpoint(path) {
   }
 }
 
+export function stageValidatedCheckpoint(source, destination) {
+  const checkpoint = readValidatedCheckpoint(source);
+  writeFileSync(destination, JSON.stringify(checkpoint) + '\n', { mode: 0o600, flag: 'wx' });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    readValidatedCheckpoint(process.argv[2]);
+    if (process.argv[3]) stageValidatedCheckpoint(process.argv[2], process.argv[3]);
+    else readValidatedCheckpoint(process.argv[2]);
   } catch {
     process.stderr.write('Sanitized diagnostic checkpoint missing or invalid\n');
     process.exitCode = 1;

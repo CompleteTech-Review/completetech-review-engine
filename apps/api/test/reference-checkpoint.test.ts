@@ -137,8 +137,9 @@ describe('sanitized checkpoint schema', () => {
       receiptProbe: 'unavailable',
       probeTermination: 'unavailable',
     };
-    const { readValidatedCheckpoint } = (await import(url.href)) as {
+    const { readValidatedCheckpoint, stageValidatedCheckpoint } = (await import(url.href)) as {
       readValidatedCheckpoint(path: string): unknown;
+      stageValidatedCheckpoint(source: string, destination: string): void;
     };
     const dir = mkdtempSync(join(tmpdir(), 'ctr-validator-'));
     const path = join(dir, 'checkpoint.json');
@@ -148,6 +149,11 @@ describe('sanitized checkpoint schema', () => {
     try {
       writeFileSync(path, JSON.stringify(initial), { mode: 0o600 });
       expect(readValidatedCheckpoint(path)).toEqual(initial);
+      const staged = join(dir, 'staged.json');
+      stageValidatedCheckpoint(path, staged);
+      expect(readFileSync(staged, 'utf8')).toBe(JSON.stringify(initial) + '\n');
+      expect(readValidatedCheckpoint(staged)).toEqual(initial);
+      expect(() => stageValidatedCheckpoint(path, staged)).toThrow();
       symlinkSync(path, link);
       expect(() => readValidatedCheckpoint(link)).toThrow();
       expect(() => readValidatedCheckpoint(dir)).toThrow();
@@ -184,6 +190,23 @@ describe('sanitized checkpoint schema', () => {
       unavailable,
       after,
       { ...after, probeTermination: 'batch_bound', truncated: true },
+      {
+        ...after,
+        probeTermination: 'unreported',
+        truncated: null,
+        offers: [
+          { ...observedRows[0], receiptObserved: false },
+          { ...observedRows[1], status: 503, state: 'pending', receiptObserved: false },
+          { ...unknownOffers[2], status: 503, row: 'missing' },
+          ...observedRows.slice(3),
+        ],
+        intersections: {
+          missingRow: [2],
+          pendingMissing: [1],
+          acceptedMissing: [0],
+          unavailableMissing: [1],
+        },
+      },
     ])
       expect(validCheckpoint(value)).toBe(true);
     for (const value of [
@@ -195,6 +218,8 @@ describe('sanitized checkpoint schema', () => {
       { ...before, completedCount: 999, unknownOfferCount: 1, offers: rows.slice(0, 999) },
       { ...after, probeTermination: 'batch_bound', truncated: false },
       { ...after, probeTermination: 'three_empty', truncated: true },
+      { ...after, probeTermination: 'unreported', truncated: true },
+      { ...after, probeTermination: 'unreported', truncated: false },
       { ...unavailable, probeTermination: null },
       {
         ...after,

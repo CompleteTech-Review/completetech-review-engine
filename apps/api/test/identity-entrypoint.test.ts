@@ -19,6 +19,7 @@ describe('identity server entry point', () => {
       expect(() => identityBundleArgument(args)).toThrow('Identity server configuration required');
   });
 
+  // Give the cold child its full 10-second limit plus time for Vitest to report the result.
   it('fails before any service setup without reflecting secret-looking arguments', async () => {
     const script = fileURLToPath(new URL('../src/serve-identity.ts', import.meta.url));
     const error = await promisify(execFile)(
@@ -31,5 +32,5 @@ describe('identity server entry point', () => {
       },
     ).catch((failure: unknown) => failure);
     expect(error).toMatchObject({ code: 1, stdout: '', stderr: 'Identity server unavailable\n' });
-  });
+  }, 12_000);
 });

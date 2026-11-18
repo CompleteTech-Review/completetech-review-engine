@@ -1,10 +1,12 @@
 # Image verification
 
-Pushes to `main` (and manual `workflow_dispatch` runs) sign each pushed image with
+An explicitly authorized manual `workflow_dispatch` on protected `main`, with the
+boolean `publish` input enabled, signs each pushed image with
 GitHub's official [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance)
 action, in addition to the BuildKit-generated SBOM and provenance (see
-[container-images.md](container-images.md)). Pull requests build the images without
-pushing, so they produce no attestation. The attestation is a Sigstore-style, keyless
+[container-images.md](container-images.md)). The input defaults to `false`. Pull
+requests, pushes to `main`, and default manual runs build without pushing and produce
+no attestation. The attestation is a Sigstore-style, keyless
 signature: the workflow's OIDC identity token is exchanged for a short-lived certificate
 bound to this repository and its `images.yml` workflow, so an image can be proven to come
 from this repo's publish workflow, not from a laptop or a fork. Attestations are stored in
@@ -16,19 +18,20 @@ The publish job runs `scripts/verify-image-attestation.sh` after the attestation
 and before the digest is recorded. The job fails unless `gh attestation verify` accepts the
 attestation with all of these pinned values:
 
-| Check            | Expected value                                                                |
-| ---------------- | ----------------------------------------------------------------------------- |
-| Image and digest | `oci://ghcr.io/completetech-review/<image>@<digest pushed by this job>`       |
-| Repository       | `CompleteTech-Review/completetech-review-engine` (`--repo`)                   |
-| Signer workflow  | `CompleteTech-Review/completetech-review-engine/.github/workflows/images.yml` |
-| Source ref       | the run's `github.ref`, for example `refs/heads/main` on a push to `main`     |
-| Source commit    | the run's `github.sha`, the commit the image was built from                   |
-| OIDC issuer      | `https://token.actions.githubusercontent.com`                                 |
-| Predicate type   | `https://slsa.dev/provenance/v1`                                              |
+| Check            | Expected value                                                                    |
+| ---------------- | --------------------------------------------------------------------------------- |
+| Image and digest | `oci://ghcr.io/completetech-review/<image>@<digest pushed by this job>`           |
+| Repository       | `CompleteTech-Review/completetech-review-engine` (`--repo`)                       |
+| Signer workflow  | `CompleteTech-Review/completetech-review-engine/.github/workflows/images.yml`     |
+| Source ref       | the run's `github.ref`, restricted to protected `refs/heads/main` by the workflow |
+| Source commit    | the run's `github.sha`, the commit the image was built from                       |
+| OIDC issuer      | `https://token.actions.githubusercontent.com`                                     |
+| Predicate type   | `https://slsa.dev/provenance/v1`                                                  |
 
-The source ref is the ref of the run, not a fixed `main`. A `workflow_dispatch` started on a
-branch or on a tag records that branch or tag, and the check accepts it because the publish
-job passed it in. The ref must start with `refs/heads/` or `refs/tags/`, and the rest must
+The workflow permits new publication only from protected `main`; other branches and
+tags cannot enter its publish job. The verification helper still accepts a caller-supplied
+source ref so historical builds can be verified against their actual source. That ref
+must start with `refs/heads/` or `refs/tags/`, and the rest must
 be a valid name under Git's own rules, as checked by `git check-ref-format`. Names with `+`,
 `@`, `%`, `#` and non-ASCII characters are valid names. So are some shell metacharacters,
 such as `$`, `;`, `&`, `|`, quotes and backticks. Such a name is passed to `gh` as one
