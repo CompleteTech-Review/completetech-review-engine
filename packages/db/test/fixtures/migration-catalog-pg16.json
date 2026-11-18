@@ -184,7 +184,7 @@
     {
       "version": "0047",
       "name": "0047_review_run_change_areas.sql",
-      "checksum": "e592b473d614faaea69ef4f01e70796c8ee790a74d1d00970ef9c5d73194b957"
+      "checksum": "6783af98581bd8dd031aaf220b7494278d46f483eb545ee89112aadadda4d133"
     }
   ],
   "catalog": [
@@ -14545,7 +14545,7 @@
       "kind": "column",
       "name": "review_run_change_areas.classification",
       "definition": [
-        5,
+        6,
         "jsonb",
         true,
         null,
@@ -14568,7 +14568,7 @@
       "kind": "column",
       "name": "review_run_change_areas.classification_digest",
       "definition": [
-        6,
+        7,
         "text",
         true,
         null,
@@ -14591,7 +14591,7 @@
       "kind": "column",
       "name": "review_run_change_areas.created_at",
       "definition": [
-        7,
+        8,
         "timestamp with time zone",
         true,
         "now()",
@@ -14614,7 +14614,7 @@
       "kind": "column",
       "name": "review_run_change_areas.head_sha",
       "definition": [
-        3,
+        4,
         "text",
         true,
         null,
@@ -14658,9 +14658,32 @@
     },
     {
       "kind": "column",
+      "name": "review_run_change_areas.snapshot_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "review_run_change_areas.taxonomy_version",
       "definition": [
-        4,
+        5,
         "text",
         true,
         null,
@@ -24865,9 +24888,9 @@
     },
     {
       "kind": "constraint",
-      "name": "review_run_change_areas.review_run_change_areas_review_run_id_head_sha_tenant_id_fkey",
+      "name": "review_run_change_areas.review_run_change_areas_review_run_id_snapshot_id_head_sha_fkey",
       "definition": [
-        "FOREIGN KEY (review_run_id, head_sha, tenant_id) REFERENCES review_runs(id, head_sha, tenant_id) ON DELETE RESTRICT",
+        "FOREIGN KEY (review_run_id, snapshot_id, head_sha, tenant_id) REFERENCES review_runs(id, commit_snapshot_id, head_sha, tenant_id) ON DELETE RESTRICT",
         false,
         false,
         true,
@@ -48840,12 +48863,12 @@
     },
     {
       "kind": "internal_trigger",
-      "name": "[\"review_run_change_areas\", \"review_run_change_areas_review_run_id_head_sha_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "name": "[\"review_run_change_areas\", \"review_run_change_areas_review_run_id_snapshot_id_head_sha_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
     {
       "kind": "internal_trigger",
-      "name": "[\"review_run_change_areas\", \"review_run_change_areas_review_run_id_head_sha_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "name": "[\"review_run_change_areas\", \"review_run_change_areas_review_run_id_snapshot_id_head_sha_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -48960,12 +48983,12 @@
     },
     {
       "kind": "internal_trigger",
-      "name": "[\"review_runs\", \"review_run_change_areas_review_run_id_head_sha_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "name": "[\"review_runs\", \"review_run_change_areas_review_run_id_snapshot_id_head_sha_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
     {
       "kind": "internal_trigger",
-      "name": "[\"review_runs\", \"review_run_change_areas_review_run_id_head_sha_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "name": "[\"review_runs\", \"review_run_change_areas_review_run_id_snapshot_id_head_sha_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
