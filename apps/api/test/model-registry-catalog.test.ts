@@ -434,4 +434,33 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
       vi.useRealTimers();
     }
   });
+  it.each([9, 10])('checks the wall-clock deadline after resolve at %i ms', async (elapsed) => {
+    vi.useFakeTimers();
+    try {
+      const start = Date.now();
+      const { ports } = setup();
+      const catalog = createModelRegistryCatalog(ports, { timeoutMs: 10, maxConcurrency: 1 });
+      const value = fixture();
+      vi.mocked(ports.resolve).mockImplementation(async (signal) => {
+        // Model a delayed resolve continuation without running the cancellation timer.
+        vi.setSystemTime(start + elapsed);
+        expect(signal.aborted).toBe(false);
+        return value;
+      });
+      const result = catalog.list();
+      if (elapsed < 10) {
+        await expect(result).resolves.toEqual([
+          { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+        ]);
+        expect(ports.audit).toHaveBeenCalledOnce();
+      } else {
+        await expect(result).rejects.toThrow('Catalog unavailable');
+        // An expired decision is never audited as a successful catalog read.
+        expect(ports.audit).not.toHaveBeenCalled();
+      }
+      expect(ports.resolve).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
