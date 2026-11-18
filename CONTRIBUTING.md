@@ -105,6 +105,15 @@ when `python` is on your PATH).
 Run `pnpm verify` before opening a pull request. It runs format, lint, typecheck,
 tests, build and boundaries in the same order as CI.
 
+`pnpm test` and `pnpm typecheck` each limit Turbo to two concurrent package tasks,
+including dependency builds. Test runners can create multiple Vitest workers and
+owned parser or fixture children; typecheck tasks run separate compiler processes.
+Bounding outer scheduling avoids starting every package's work at once. Package
+commands, compiler flags, file-worker settings, assertions, optional integration
+flags and test/owned-worker deadlines are unchanged. These are scheduling limits,
+not guarantees of CPU or memory capacity or diagnoses of historical failures. The
+normal Turbo failure policy still stops the run on failure.
+
 `pnpm test` also checks that Turbo forwards the database test inputs in strict
 environment mode. Set `DB_TESTS_REQUIRED=1` to require the database suites; a missing
 `DATABASE_URL` then fails instead of skipping them. `CTR_FIXTURE_TESTS=1` enables
