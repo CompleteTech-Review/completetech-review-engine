@@ -82,7 +82,9 @@ serialized message bytes. Structured transformation is limited to 32 levels and
 4,000 nodes. Reads are bounded, reject noncanonical envelopes and validate the
 policy and redacted scalar vocabulary again.
 
-Publication writes only sanitized bytes to an exclusive temporary file, syncs it,
+Publication normalizes the exclusively opened descriptor to `0600` independently
+of the process umask and verifies its owner, type, mode, link count and exact size
+before linking it. It writes only sanitized bytes to that temporary file, syncs it,
 atomically links it without replacing a prior fixture, removes the temporary link,
 then syncs the directory. Success follows those syncs. A crash or filesystem error
 can leave a sanitized temporary file or an already published fixture with an

@@ -436,8 +436,19 @@ export class FixtureRecorder {
       0o600,
     );
     try {
+      // Creation mode is filtered by umask; normalize this exclusively owned descriptor.
+      await file.chmod(0o600);
       await file.writeFile(bytes);
       await file.sync();
+      const stat = await file.stat();
+      if (
+        !stat.isFile() ||
+        stat.uid !== process.getuid?.() ||
+        (stat.mode & 0o777) !== 0o600 ||
+        stat.nlink !== 1 ||
+        stat.size !== bytes.length
+      )
+        fail();
       current();
       try {
         await link(temporary, this.filename(envelope.key));

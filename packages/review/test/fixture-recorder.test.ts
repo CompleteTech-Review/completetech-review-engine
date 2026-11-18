@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, readFile, readdir, rm, writeFile, chmod, symlink } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile, chmod, symlink, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { z } from 'zod';
@@ -54,6 +54,27 @@ async function bytes(directory: string) {
 const reason = (value: string) => ({ name: 'FixtureRecorderError', reason: value });
 
 describe('explicit redacted fixture capture and disk replay', () => {
+  it.each([0o200, 0o400, 0o600])(
+    'round-trips under owner-bit restrictive umask %i',
+    async (mask) => {
+      const { directory, recorder } = await setup();
+      const live = adapter();
+      const previous = process.umask(mask);
+      try {
+        const key = await recorder.record(live.adapter, request);
+        const file = await stat(join(directory, `${key.slice(7)}.json`));
+        expect(file.mode & 0o777).toBe(0o600);
+        expect(file.isFile()).toBe(true);
+        expect(file.uid).toBe(process.getuid!());
+        const replay = await recorder.replay(request);
+        expect((await replay.invoke(request)).text).toBe('[redacted]');
+        expect(live.invoke).toHaveBeenCalledTimes(1);
+      } finally {
+        process.umask(previous);
+      }
+    },
+  );
+
   it('records a synthetic adapter invocation, reloads, and deterministically replays invoke/stream', async () => {
     const { directory, recorder } = await setup();
     const live = adapter();
