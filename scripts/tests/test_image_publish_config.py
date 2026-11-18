@@ -75,17 +75,65 @@ class ImagesWorkflowTests(unittest.TestCase):
         self.assertEqual(concurrency["group"], "images-${{ github.workflow }}-${{ github.ref }}")
         self.assertEqual(concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}")
 
-    def test_build_job_is_unchanged_and_pull_request_only(self) -> None:
-        self.assertEqual(self.build["if"], "github.event_name == 'pull_request'")
+    def test_build_job_runs_without_publishing_on_all_supported_events(self) -> None:
+        self.assertNotIn("if", self.build)
         self.assertNotIn("permissions", self.build)
         self.assertIs(steps_named(self.build)["Build"]["with"]["push"], False)
+        self.assertEqual(
+            {item["image"]: item["file"] for item in self.build["strategy"]["matrix"]["include"]},
+            DOCKERFILES,
+        )
+        self.assertIn("Smoke packaged API runtime", steps_named(self.build))
+
+    def test_manual_publication_is_a_typed_opt_in_and_defaults_to_false(self) -> None:
+        publish_input = triggers(self.data)["workflow_dispatch"]["inputs"]["publish"]
+        self.assertEqual(publish_input["type"], "boolean")
+        self.assertIs(publish_input["default"], False)
+        self.assertIs(publish_input["required"], False)
+
+    def test_publication_requires_successful_builds_and_explicit_protected_main_dispatch(self) -> None:
+        self.assertEqual(self.publish["needs"], "build")
+        self.assertEqual(
+            self.publish["if"],
+            "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+            " && github.ref_protected == true && inputs.publish == true",
+        )
+
+    def test_publication_event_input_and_ref_matrix(self) -> None:
+        # Evaluate the actual conjunction's literal equality terms, without running a
+        # workflow or requesting any credentials. This is file-only policy evidence,
+        # not a claim that the remote Actions expression engine was executed.
+        terms = self.publish["if"].split(" && ")
+        predicates = []
+        for term in terms:
+            match = re.fullmatch(r"([a-z_.]+) == ('[^']*'|true)", term)
+            self.assertIsNotNone(match, f"unsupported publication predicate: {term}")
+            assert match is not None
+            key, value = match.groups()
+            predicates.append((key, True if value == "true" else value[1:-1]))
+
+        for event in ("pull_request", "push", "workflow_dispatch", "schedule"):
+            for ref in ("refs/heads/main", "refs/heads/feature", "refs/tags/main", ""):
+                for protected in (False, True):
+                    for publish in (None, False, True):
+                        context = {
+                            "github.event_name": event,
+                            "github.ref": ref,
+                            "github.ref_protected": protected,
+                            "inputs.publish": publish,
+                        }
+                        allowed = all(context[key] == value for key, value in predicates)
+                        expected = (event, ref, protected, publish) == (
+                            "workflow_dispatch", "refs/heads/main", True, True
+                        )
+                        with self.subTest(**context):
+                            self.assertEqual(allowed, expected)
 
     def test_publish_job_permissions_are_exact(self) -> None:
         self.assertEqual(
             self.publish["permissions"],
             {"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"},
         )
-        self.assertEqual(self.publish["if"], "github.event_name != 'pull_request'")
 
     def test_publish_matrix_covers_exactly_the_three_images_and_their_dockerfiles(self) -> None:
         matrix = self.publish["strategy"]["matrix"]["include"]
@@ -357,6 +405,16 @@ class VerificationRunbookTests(unittest.TestCase):
         self.assertIn("superseded", self.images_doc)
         self.assertIn("superseded", self.branch_doc)
         self.assertNotIn("main publishes are never cancelled", self.branch_doc)
+
+    def test_publication_opt_in_and_nonpublishing_rollback_are_documented(self) -> None:
+        images_text = " ".join(self.images_doc.split())
+        branch_text = " ".join(self.branch_doc.split())
+        self.assertIn("input defaults to `false`", images_text)
+        self.assertIn("--ref main -F publish=true", images_text)
+        self.assertIn("Do not run it during a nonpublishing campaign", images_text)
+        self.assertIn("Reverting the guard itself", images_text)
+        self.assertIn("input defaults to `false`", branch_text)
+        self.assertIn("does not verify the new dispatch gate", branch_text)
 
     def test_workflow_comment_does_not_overclaim_publish_completion(self) -> None:
         text = IMAGES.read_text(encoding="utf-8")

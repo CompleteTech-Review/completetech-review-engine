@@ -23,6 +23,12 @@ on:
       - '.dockerignore'
       - '.github/workflows/images.yml'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish and attest the protected main commit (requires release authorization)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -38,7 +44,6 @@ concurrency:
 jobs:
   build:
     name: Build ${{ matrix.image }}
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -108,7 +113,8 @@ jobs:
 
   publish:
     name: Build and push ${{ matrix.image }}
-    if: github.event_name != 'pull_request'
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected == true && inputs.publish == true
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # id-token + attestations sign the build provenance via actions/attest-build-provenance;
