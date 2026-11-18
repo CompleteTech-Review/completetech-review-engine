@@ -29,6 +29,7 @@ const MIN_FREE_BYTES = 512 * 1024 * 1024;
 const MIN_FREE_INODES = 10_000;
 const DEFAULT_KEEP_RUNS = 10;
 const FINALIZED_MARKER = '.ctr-db-verification-finalized';
+const phaseOwnerGuard = new URL('./database-verification-phase-owner.mjs', import.meta.url).href;
 /** PostgreSQL's sun_path buffer is 108 bytes; keep a margin below it. */
 export const SOCKET_PATH_LIMIT = 100;
 /**
@@ -376,13 +377,16 @@ async function runPhase(
   const log = new BoundedLog(secrets, phase.expectedOutput);
   let stopReason: PhaseResult['stopReason'];
   let spawnFailed = false;
-  // setpriv makes the kernel deliver SIGTERM to the phase if this launcher dies.
-  // ChildProcess.kill targets only this exact child; never signal a PID or group.
-  const child = spawn('setpriv', ['--pdeathsig', 'TERM', process.execPath, ...phase.args], {
-    cwd: options.cwd,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  // The guard checks for reparenting before setpriv could arm the parent-death signal.
+  const child = spawn(
+    'setpriv',
+    ['--pdeathsig', 'KILL', process.execPath, '--import', phaseOwnerGuard, ...phase.args],
+    {
+      cwd: options.cwd,
+      env: { ...env, CTR_DB_VERIFY_OWNER_PID: String(process.pid) },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
   child.stdout.on('data', (chunk: Buffer) => log.write(chunk));
   child.stderr.on('data', (chunk: Buffer) => log.write(chunk, 'stderr'));
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((done) => {

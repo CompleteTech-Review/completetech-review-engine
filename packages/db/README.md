@@ -464,15 +464,17 @@ Ownership and cleanup:
   `cluster-data-not-disposed`, the directory is kept, and its path is recorded in
   `result.json`. A subdirectory it cannot read is treated the same way, since it could hold a
   cluster root.
-- Each phase runs as `setpriv --pdeathsig TERM node ...`. Once the signal is installed, the
-  kernel sends the direct child SIGTERM if the launcher dies. This does not cover loss before
-  signal installation or a phase that ignores SIGTERM after the launcher dies. On cancellation (SIGINT, SIGTERM, SIGHUP) or a deadline, the launcher
+- Each phase runs as `setpriv --pdeathsig KILL node ...`. Once the signal is installed, the
+  kernel kills the direct child if the launcher dies. Before entering the phase, a Node
+  preload also checks its direct parent. If the launcher died before signal installation,
+  the reparented Node process exits without entering the phase. The launcher assumes a trusted
+  local environment, including any Node startup options. On cancellation (SIGINT, SIGTERM,
+  SIGHUP) or a deadline, the launcher
   sends SIGTERM to that exact child, then SIGKILL after 10 seconds. It never signals a PID
   number or a process group. If the launcher is killed, fixture supervisors lose their IPC
   owner and their watchdogs dispose their clusters. The leftover `ctrverify-*` directory then
-  holds only scratch files; check that it has no `ctrpg-*` entry before removing it. A
-  process that deliberately escapes its parent (for example by daemonizing) is outside this
-  contract.
+  holds only scratch files after watchdog cleanup. Check that it has no `ctrpg-*` entry before
+  removing it. Descendant processes follow their own ownership contracts.
 
 Before starting, the launcher records `capacity.json` for the temporary root: filesystem free
 bytes, free inodes, and whether `/proc/self/mountinfo` reports a user quota. Group and project

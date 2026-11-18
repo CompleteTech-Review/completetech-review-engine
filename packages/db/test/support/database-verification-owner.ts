@@ -10,7 +10,7 @@ const phase = {
   name: 'hold',
   args: [
     '-e',
-    "require('node:fs').writeFileSync(process.env.CTR_OWNER_PID_FILE, String(process.pid)); setInterval(() => {}, 1000);",
+    "process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(process.env.CTR_OWNER_PID_FILE, String(process.pid)); setInterval(() => {}, 1000);",
   ],
 };
 await runDatabaseVerification(

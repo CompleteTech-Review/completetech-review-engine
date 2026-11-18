@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -534,10 +534,33 @@ describe('owned database verification launcher', () => {
     }
   });
 
+  it('checks the direct parent before entering the phase and clears the owner from its environment', () => {
+    const guard = new URL('./support/database-verification-phase-owner.mjs', import.meta.url);
+    const args = [
+      '--import',
+      guard.href,
+      '-e',
+      'console.log(process.env.CTR_DB_VERIFY_OWNER_PID === undefined ? "phase ran" : "owner leaked");',
+    ];
+    const run = (owner?: string) => {
+      const env = { ...process.env };
+      delete env.CTR_DB_VERIFY_OWNER_PID;
+      if (owner !== undefined) env.CTR_DB_VERIFY_OWNER_PID = owner;
+      return spawnSync(process.execPath, args, { env, encoding: 'utf8', timeout: 10_000 });
+    };
+    expect(run('0')).toMatchObject({
+      status: 1,
+      stdout: '',
+      stderr: 'Database verification phase lost its launcher.\n',
+    });
+    expect(run(String(process.pid))).toMatchObject({ status: 0, stdout: 'phase ran\n' });
+    expect(run()).toMatchObject({ status: 0, stdout: 'phase ran\n' });
+  });
+
   // Fake mode proves only that the phase dies with the launcher and that the launcher's
   // survivors never delete the owned root. Watchdog disposal of real cluster data is proved
   // by the real-PostgreSQL variant below, which runs in the CI database job.
-  it('kills its phase when the launcher dies and leaves the owned root to its owner', async () => {
+  it('kills its TERM-ignoring phase on launcher death and leaves the owned root to its owner', async () => {
     const pidFile = join(parent, 'owner-phase.pid');
     const owner = spawn(
       process.execPath,
