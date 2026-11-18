@@ -18,6 +18,10 @@
     "./planner": {
       "types": "./dist/planner.d.ts",
       "default": "./dist/planner.js"
+    },
+    "./feedback-signals": {
+      "types": "./dist/feedback-signals.d.ts",
+      "default": "./dist/feedback-signals.js"
     }
   },
   "scripts": {
@@ -25,6 +29,9 @@
     "lint": "eslint src test",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@ctr/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
