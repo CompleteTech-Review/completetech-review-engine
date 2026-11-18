@@ -40,6 +40,7 @@ export class NormalizationError extends Error {
       | 'invalid_sarif'
       | 'invalid_junit'
       | 'invalid_coverage'
+      | 'invalid_json'
       | 'invalid_changed_lines',
   ) {
     super(`Evidence normalization ${reason}`);
