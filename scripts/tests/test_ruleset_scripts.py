@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import io
+import itertools
 import json
 import os
 import shutil
@@ -541,16 +542,15 @@ class RequiredChecksTests(unittest.TestCase):
         workflow = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
         step = workflow["jobs"]["database"]["steps"][0]
         statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected")
-        for database in statuses:
-            for operators in statuses:
-                for planner in statuses:
-                    with self.subTest(database=database, operators=operators, planner=planner):
-                        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
-                        for key, value in (("DATABASE_RESULT", database), ("OPERATORS_RESULT", operators), ("PLANNER_RESULT", planner)):
-                            if value:
-                                env[key] = value
-                        result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False)
-                        self.assertEqual(result.returncode == 0, database == operators == planner == "success")
+        for database, operators, planner, owned in itertools.product(statuses, repeat=4):
+            with self.subTest(database=database, operators=operators, planner=planner, owned=owned):
+                env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+                for key, value in (("DATABASE_RESULT", database), ("OPERATORS_RESULT", operators),
+                                   ("PLANNER_RESULT", planner), ("OWNED_RESULT", owned)):
+                    if value:
+                        env[key] = value
+                result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False)
+                self.assertEqual(result.returncode == 0, database == operators == planner == owned == "success")
 
     def test_database_aggregate_rejects_relaxed_controls(self) -> None:
         path = self.workflows / "ci.yml"
@@ -558,11 +558,13 @@ class RequiredChecksTests(unittest.TestCase):
         changes = [
             ("    if: ${{ always() }}\n", ""),
             ("    if: ${{ always() }}", "    if: ${{ success() }}"),
-            ("    needs: [database-work, database-operators, planner-operator]", "    needs: [database-work]"),
-            ("    needs: [database-work, database-operators, planner-operator]", "    needs: [database-work, planner-operator]"),
-            ('test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success', 'test "$DATABASE_RESULT" = success || test "$PLANNER_RESULT" = success'),
+            ("    needs: [database-work, database-operators, planner-operator, database-owned]", "    needs: [database-work]"),
+            ("    needs: [database-work, database-operators, planner-operator, database-owned]", "    needs: [database-work, planner-operator]"),
+            ("    needs: [database-work, database-operators, planner-operator, database-owned]", "    needs: [database-work, database-operators, planner-operator]"),
+            ('test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success', 'test "$DATABASE_RESULT" = success || test "$PLANNER_RESULT" = success'),
             ("${{ needs.planner-operator.result }}", "success"),
             ("${{ needs.database-operators.result }}", "success"),
+            ("${{ needs.database-owned.result }}", "success"),
             ("  database-operators:\n", "  missing-operators:\n"),
             ("    name: Database operator integrations\n", "    name: Database operator integrations\n    if: false\n"),
             ("    name: Database operator integrations\n", "    name: Database operator integrations\n    continue-on-error: true\n"),
@@ -576,6 +578,14 @@ class RequiredChecksTests(unittest.TestCase):
             ("    name: Planner operator integration\n", "    name: Planner operator integration\n    if: false\n"),
             ("      - name: Planner comment HTTP and owned database contract\n", "      - name: Planner comment HTTP and owned database contract\n        continue-on-error: true\n"),
             ("      - name: Run migration tests\n", "      - name: Run migration tests\n        if: false\n"),
+            ("  database-owned:\n", "  missing-owned:\n"),
+            ("    name: Owned database verification\n", "    name: Owned database verification\n    if: false\n"),
+            ("    name: Owned database verification\n", "    name: Owned database verification\n    continue-on-error: true\n"),
+            ("    name: Owned database verification\n", "    name: Owned database verification\n    strategy: {matrix: {x: [1]}}\n"),
+            ("    name: Owned database verification\n", "    name: Owned database verification\n    uses: ./reusable.yml\n"),
+            ("    name: Owned database verification\n", "    name: Owned database verification\n    needs: [database-work]\n"),
+            ("      - name: Run all seven owned PostgreSQL verification phases\n", "      - name: Run all seven owned PostgreSQL verification phases\n        if: false\n"),
+            ("      - name: Run all seven owned PostgreSQL verification phases\n", "      - name: Run all seven owned PostgreSQL verification phases\n        continue-on-error: true\n"),
         ]
         for old, new in changes:
             with self.subTest(change=new):
