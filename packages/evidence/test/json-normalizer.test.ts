@@ -272,7 +272,35 @@ describe('bounded tool-specific JSON', () => {
     retry.failureMessages = [1] as unknown as string[];
     rejects(report, vitestOptions);
     retry.failureMessages = [''];
-    rejects(report, vitestOptions);
+    expect(normalize(report, vitestOptions).results[0]).toMatchObject({
+      status: 'passed',
+      severity: 'info',
+      message: null,
+    });
+  });
+  it.each(['failure', 'retry'])('accepts real Vitest empty %s diagnostics', (kind) => {
+    const result = normalizeToolJson(
+      fixture(`vitest-5.1.0-empty-${kind}.json`),
+      { toolName: 'vitest', toolVersion: '5.1.0', tier: 0 },
+      [],
+      { ...vitestOptions, repositoryRoot: ciRoot },
+    );
+    expect(result.reportedSuccess).toBe(kind === 'retry');
+    expect(result.results).toHaveLength(1);
+    expect(result.results[0]).toMatchObject({
+      status: kind === 'retry' ? 'passed' : 'failed',
+      severity: kind === 'retry' ? 'info' : 'high',
+      message: null,
+      path: `${kind}.test.ts`,
+    });
+  });
+  it.each(['', ' \t\n'])('retains failed status for a blank diagnostic %j', (message) => {
+    const report = vitest();
+    report.testResults[0]!.assertionResults[0]!.failureMessages = [message];
+    expect(normalize(report, vitestOptions)).toMatchObject({
+      reportedSuccess: false,
+      results: [{ status: 'failed', severity: 'high', message: null }],
+    });
   });
   it('keeps the existing Vitest location span separate from ESLint exclusive endpoints', () => {
     const report = vitest();

@@ -266,8 +266,9 @@ export function normalizeToolJson(
         counts[status]++;
         failed ||= status === 'failed';
         const messages = array(assertion.failureMessages, 100).map((value) =>
-          clip(text(value, TOOL_JSON_MAX_RAW_TEXT)),
+          clip(text(value, TOOL_JSON_MAX_RAW_TEXT, true)),
         );
+        const failureMessage = messages.join('\n');
         if (status !== 'failed' && status !== 'passed' && messages.length) invalid();
         const [startLine, endLine] =
           assertion.location === undefined || assertion.location === null
@@ -282,7 +283,7 @@ export function normalizeToolJson(
           name: name.trim() ? name : 'vitest test',
           // Passed retries can retain historical errors. Validate their bounds
           // above, but do not expose them as an active failure diagnostic.
-          message: status === 'failed' && messages.length ? clip(messages.join('\n')) : null,
+          message: status === 'failed' && failureMessage.trim() ? clip(failureMessage) : null,
           status,
           severity: status === 'failed' ? 'high' : 'info',
           path,

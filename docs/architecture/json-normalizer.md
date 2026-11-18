@@ -65,7 +65,10 @@ bounded supported subset, not validation of every upstream extension.
   Pending maps to skipped, never passed. Supplied assertion locations require a
   positive line. Passed retries may retain historical `failureMessages`; those
   messages are validated with the same bounds, then omitted from the active result
-  message. Skipped/pending/todo assertions cannot carry failure messages. Passing
+  message. Empty or whitespace-only failure strings are valid producer output
+  (for example, a test that throws an empty string); a failed assertion retains
+  failed status and high severity with a null diagnostic when all its messages
+  are blank. Skipped/pending/todo assertions cannot carry failure messages. Passing
   files cannot contain failed assertions or an error message. File error messages
   are retained as separate error results, including collection errors with no
   assertions. A failed file without a failed assertion also produces a file-level
@@ -126,11 +129,12 @@ Official sources inspected for this contract:
 and [Vitest JSON reporter](https://vitest.dev/guide/reporters.html#json-reporter).
 The pinned Vitest 5.1.0 installed reporter and type definitions additionally
 confirm skipped/pending/todo statuses and the flat assertion representation.
-Most focused regression fixtures are synthetic and tests are offline. Two
+Most focused regression fixtures are synthetic and tests are offline. Four
 committed fixtures are real producer output with only the local checkout root
 replaced by a CI-style root: a Vitest 5.1.0 `toEqual` failure whose single
 failure message exceeds 2,000 units, and an ESLint 10.15.0 report with
-directive-suppressed diagnostics. Local producer
+directive-suppressed diagnostics, plus Vitest 5.1.0 reports for `throw ''` in a
+failing test and in the first attempt of a subsequently passing retry. Local producer
 probes with Vitest 5.1.0 reproduced a nested `afterAll` hook failure omitted from
 the flat assertions and a passed retry retaining a historical error. A local
 ESLint 10.15.0 rule probe confirmed a later-line exclusive column-1 endpoint.
