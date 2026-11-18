@@ -2,11 +2,15 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 
-/** Reserved commands in the first nonblank Markdown paragraph, never code/quotes. */
+/** Reserved command starts, including malformed arguments; never code/quotes. */
 export function isPlannerCommandCandidate(text: string): boolean {
   if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > 262144) return false;
   const line = text.split(/\r?\n/u).find((value) => value.trim().length > 0);
-  return line !== undefined && /^ {0,3}\/(?:answer|write|approve-plan)(?=$|\s)/u.test(line);
+  // Digits/punctuation can be malformed arguments. Letters, marks, '_' and '-'
+  // continue another command name (for example /answers or /write-up).
+  return (
+    line !== undefined && /^ {0,3}\/(?:answer|write|approve-plan)(?=$|[^\p{L}\p{M}_-])/u.test(line)
+  );
 }
 
 export const PLANNER_OUTCOMES = [

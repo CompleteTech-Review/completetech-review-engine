@@ -71,3 +71,46 @@ digest. Use those readers for persisted keys.
 
 The prefix is part of the persisted key. A derivation change requires a coordinated
 migration and must not silently rewrite existing keys.
+
+## Webhook deduplication and processing keys
+
+<!-- ctr-key: CTR-E04-F02-T01 -->
+
+A redelivered GitHub event must never cause a second review. Two layers enforce that.
+
+### Delivery ID
+
+`webhook_deliveries` accepts each `X-GitHub-Delivery` once per app:
+`UNIQUE (app_slug, delivery_id)`, plus `UNIQUE (app_slug, delivery_guid)` on the
+case-normalized GUID so a redelivery spelled with different letter case also collides
+(migration 0023). `webhook_outbox` holds at most one row per delivery
+(`UNIQUE (delivery_id)`), and a verified delivery is bound by foreign key to the
+installation that sent it (`webhook_deliveries_installation_fk`).
+
+### Processing keys
+
+A delivery ID only deduplicates one transport event. The same work can also arrive
+under different delivery IDs (for example, a manual re-request or the open-PR sweep
+enqueuing a head SHA that a webhook already admitted), so the unit of work has its own
+processing key. Each processing identity is bound to one installation together with the
+head SHA (review) or the session (planner):
+
+| Work       | Processing key                                                                                                | Installation binding                                                                                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Review run | `db:review:<tenant>:<pull_request>:<commit_snapshot>:<head_sha>`                                              | The commit snapshot records `capture_installation_id` under `commit_snapshots_capture_installation_fk` and is immutable (0028). Admission rejects a snapshot captured by another installation.       |
+| Planner    | planner session `(tenant, repository, issue)`, then attempts keyed `(tenant, session, comment, command_hash)` | `planner_sessions.installation_id` and `github_installation_id` are frozen by `preserve_planner_session()`. The planner store rejects a session whose installation differs from the current binding. |
+
+The review key is derived in the database by `assign_idempotency_key()` (0019) and
+enforced by `UNIQUE (tenant_id, idempotency_key)`. `reviewRunProcessingKey()` in
+`@ctr/db` composes the same string; the snapshot store reads the run back with it, and
+`packages/db/test/processing-keys.test.ts` checks it against the committed catalog
+baseline so the two cannot drift.
+
+**Decision: installation is bound through the snapshot, not spelled into the key.**
+The snapshot ID determines one (installation, pull request, head SHA) capture, so adding
+the installation to the string would add no uniqueness. Rewriting the key would also
+split existing runs: persisted keys are immutable, and a retry of a run created under
+the old format would derive a new key and insert a second run. A different installation
+reaching the same head SHA gets a `conflict`, not a second run. If a future change ever
+needs one run per installation for the same head SHA, it needs a versioned key and a
+migration that keeps old and new formats mutually exclusive per snapshot.
