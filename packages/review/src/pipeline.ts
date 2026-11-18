@@ -275,7 +275,7 @@ async function executeMockReview(
     votes: parsed.votes,
     policy: policy.values,
   });
-  const workflowState = deriveWorkflowState({
+  let workflowState = deriveWorkflowState({
     decision,
     specialists: parsed.specialists,
     requiredSpecialists: policy.values.mandatoryAgents,
@@ -364,6 +364,24 @@ async function executeMockReview(
       reason: feedback.reason,
       occurredAt: feedback.occurredAt,
     });
+  }
+
+  // Explicit inconclusive consensus is a run-level nonapproval signal, independent
+  // of model votes and human-review requests. Like dissenting votes, it remains
+  // sticky if later consensus/feedback resolves the finding lifecycle. Only
+  // downgrade passing readiness so required-work and existing block precedence
+  // (and their original reasons) remain intact.
+  if (
+    parsed.consensusSignals?.some((signal) => signal.outcome === 'inconclusive') &&
+    (workflowState.state === 'approved' || workflowState.state === 'approved_with_notes')
+  ) {
+    workflowState = {
+      ...workflowState,
+      state: 'disputed',
+      blocking: true,
+      requiresHuman: true,
+      reasons: [...workflowState.reasons, 'explicit consensus was inconclusive'],
+    };
   }
 
   return {
