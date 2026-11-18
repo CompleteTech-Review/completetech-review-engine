@@ -23,7 +23,7 @@
     "seed": "bash scripts/dev/seed.sh",
     "seed:check": "bash scripts/dev/check.sh",
     "build": "turbo run build",
-    "test": "pnpm test:turbo-env && turbo run test",
+    "test": "pnpm test:turbo-env && turbo run test --concurrency=2",
     "test:turbo-env": "node --test scripts/turbo-environment.test.mjs",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
