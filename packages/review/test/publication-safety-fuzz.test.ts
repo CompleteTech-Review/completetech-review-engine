@@ -1007,6 +1007,51 @@ describe('unfinished inner token entity publication regressions (#1186)', () => 
   );
 });
 
+describe('normalized ordinary material after scalar publication (#1186)', () => {
+  it.each([
+    [
+      'se&#99;ret="PrivateHead PrivateTail&quot; keep=evidence END " OrdinaryEvidence prose "',
+      'keep=evidence',
+    ],
+    [
+      'secret=&quot;PrivateHead PrivateTail" keep=public END &quot; OrdinaryEvidence &quot;',
+      'keep=public',
+    ],
+    [
+      'se&#99;ret="PrivateHead PrivateTail&quot; keep\\_label="OrdinaryEvidence" END',
+      'keep_label=',
+    ],
+    ['secret="PrivateHead PrivateTail&quot; keep\\-label="OrdinaryEvidence" END', 'keep-label='],
+  ])('retains field identity on every public surface: %s', (input, field) => {
+    const payload = composeConsolidatedReview({
+      ...baseline,
+      repository: input,
+      policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
+      findings: baseline.findings.map((finding) => ({
+        ...finding,
+        severity: 'high',
+        evidenceLevel: 'static_tool',
+        confidence: 1,
+        title: input,
+        body: input,
+      })),
+    });
+    expect(payload.review.comments).toHaveLength(1);
+    for (const text of [
+      payload.review.body,
+      payload.review.comments[0]!.body,
+      payload.check.output.text ?? '',
+    ]) {
+      const rendered = renderedText(text);
+      expect(rendered).not.toContain('PrivateHead');
+      expect(rendered).not.toContain('PrivateTail');
+      expect(rendered).toContain(field);
+      expect(rendered).toContain('OrdinaryEvidence');
+      expect(rendered).toContain('END');
+    }
+  });
+});
+
 describe('ordinary fields after mixed quote publication boundaries (#1186)', () => {
   it.each([
     'secret="ScalarHeadCanary ScalarTailCanary&quot; keep=public label="OrdinaryEvidence" END',

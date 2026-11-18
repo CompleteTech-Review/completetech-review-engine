@@ -960,6 +960,26 @@ describe('literal punctuation within flat code token spans (#1186)', () => {
   });
 });
 
+describe('normalized ordinary headers and padded quoted prose (#1186)', () => {
+  it.each([
+    'se&#99;ret="PrivateHead PrivateTail&quot; keep=evidence END " OrdinaryEvidence prose "',
+    'secret="PrivateHead PrivateTail&quot; keep=public END " OrdinaryEvidence "',
+    'secret=&quot;PrivateHead PrivateTail" keep=public END &quot; OrdinaryEvidence &quot;',
+    "secret='PrivateHead PrivateTail&#39; keep=public END ' OrdinaryEvidence '",
+    'se&#99;ret="PrivateHead PrivateTail&quot; keep\\_label="OrdinaryEvidence" END',
+    'secret="PrivateHead PrivateTail&quot; keep\\-label="OrdinaryEvidence" END',
+    'secret="PrivateHead PrivateTail&quot; keep\\.label="OrdinaryEvidence" END',
+    'secret=&quot;PrivateHead PrivateTail" keep&#92;_label=&quot;OrdinaryEvidence&quot; END',
+  ])('preserves normalized following material: %s', (input) => {
+    const output = sanitizePublishedText(input);
+    expect(output).not.toContain('PrivateHead');
+    expect(output).not.toContain('PrivateTail');
+    expect(output).toContain('keep');
+    expect(output).toContain('OrdinaryEvidence');
+    expect(output).toContain('END');
+  });
+});
+
 describe('mixed scalar boundaries before later ordinary quotes (#1186)', () => {
   it.each([
     [

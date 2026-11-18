@@ -39,9 +39,11 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   A complete scalar keeps its matching source quote spelling when a differently
   encoded inner quote would otherwise shorten the value. Quote positions are indexed
   once, with escape state; a quote belonging to a following explicit field does not
-  become the preceding scalar's closer. Ordinary field headers use normalized names
-  with literal delimiters, including an unquoted field followed by another quoted
-  field or paired quoted prose. A quote attached to an unquoted value can still close
+  become the preceding scalar's closer. Ordinary field headers use entity-normalized
+  names and Markdown-escaped name punctuation with literal delimiters, including an
+  unquoted field followed by another quoted field or paired, optionally padded prose.
+  A new assignment directly after a quote distinguishes a credential closer from a
+  padded prose opener. A quote attached to an unquoted value can still close
   the credential envelope; field-like text inside that envelope remains private.
   Entity-bearing input is normalized before
   quoted-key alias matching, so mixed quote pairs cannot join neighboring values into

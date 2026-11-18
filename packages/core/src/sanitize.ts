@@ -542,7 +542,7 @@ function redactQuotedScalarValues(text: string): string {
     return matchingQuotes.get(opening);
   };
   const followingField =
-    /(?:\s*[,;]\s*|\s+)(?:"[^"\r\n]{1,500}"|'[^'\r\n]{1,500}'|[A-Za-z0-9_.\-\uE000\uE001]{1,1100})\s*[:=]\s*/y;
+    /(?:\s*[,;]\s*|\s+)(?:"[^"\r\n]{1,500}"|'[^'\r\n]{1,500}'|(?:[A-Za-z0-9_.\-\uE000\uE001]|\\[_.-]){1,1100})\s*[:=]\s*/y;
   const hasEntities = text.includes('&');
   let fieldView: ReturnType<typeof decodedSourceView> | undefined;
   const fieldEnd = (after: number): number | undefined => {
@@ -658,9 +658,11 @@ function redactQuotedScalarValues(text: string): string {
               const later = unitAt(matchingStart);
               const content = visibleUnitAt(matchingStart + later.length);
               const laterEnd = quotedEnd(matchingStart + later.length, later.value);
+              // Padded prose can open with whitespace. A new assignment after
+              // this quote instead identifies a complete credential closer.
               followingQuote =
                 content.value !== '' &&
-                !/^\s/.test(content.value) &&
+                fieldEnd(matching) === undefined &&
                 laterEnd !== undefined &&
                 (laterEnd === text.length || /^[\s,;.)\]}!?]/.test(visibleUnitAt(laterEnd).value));
             }

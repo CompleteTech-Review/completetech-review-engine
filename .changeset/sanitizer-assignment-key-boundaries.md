@@ -82,5 +82,7 @@ literal punctuation cannot consume ordinary evidence through a fictitious span.
 Recognize normalized ordinary field names and completed unquoted fields before
 later quoted values or prose, so a mixed scalar close cannot borrow their quote.
 Follow successive explicit fields, including quoted values with padded contents.
+Recognize escaped ordinary-name punctuation and padded paired prose without borrowing
+their quotes; retain a credential closer when the quote is followed by a new assignment.
 Retain complete credential envelopes whose closing quote is attached to field-like
 private content, with recognition-only source positions and bounded scans.
