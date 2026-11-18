@@ -7,6 +7,7 @@ import {
   type SnapshotAdmissionBinding,
   type SnapshotAdmissionRequest,
 } from '../src/commit-snapshot-store.js';
+import { reviewRunProcessingKey } from '../src/processing-keys.js';
 import type { TenantDatabase, TenantQueries } from '../src/tenant-database.js';
 import { startSnapshotAdmissionFixture } from './support/snapshot-admission-fixture.js';
 
@@ -152,6 +153,11 @@ function model() {
     legacy: () => {
       if (snapshot) snapshot.capture_base_ref = null;
     },
+    rebind: (installationId: string) => {
+      if (snapshot) snapshot.capture_installation_id = installationId;
+    },
+    pullRequestId,
+    snapshotId,
   };
 }
 
@@ -258,6 +264,38 @@ describe('snapshot admission source boundary', () => {
     const two = await store.admit(identity, async () => capture());
     expect(two).toEqual({ ...one, replayed: true });
     expect(fixture.statements.some((sql) => sql.startsWith('UPDATE review_runs'))).toBe(false);
+  });
+
+  it('reads the review run back by the installation-bound processing key', async () => {
+    const fixture = model();
+    await openCommitSnapshotStore(fixture.database).admit(identity, async () => capture());
+    const index = fixture.statements.findIndex((sql) => sql.includes('SELECT id FROM review_runs'));
+    expect(fixture.values[index]?.[5]).toBe(
+      reviewRunProcessingKey({
+        tenantId: identity.tenantId,
+        pullRequestId: fixture.pullRequestId,
+        commitSnapshotId: fixture.snapshotId,
+        headSha,
+      }),
+    );
+    const snapshot = fixture.statements.findIndex((sql) =>
+      sql.startsWith('INSERT INTO commit_snapshots'),
+    );
+    expect(fixture.values[snapshot]?.[10]).toBe(fixture.internalInstallationId);
+  });
+
+  it('never reuses a same-head snapshot captured by another installation for a review run', async () => {
+    const fixture = model();
+    const store = openCommitSnapshotStore(fixture.database);
+    await store.admit(identity, async () => capture());
+    fixture.rebind(randomUUID());
+    const before = fixture.statements.length;
+    await expect(store.admit(identity, async () => capture())).rejects.toMatchObject({
+      reason: 'conflict',
+    });
+    expect(
+      fixture.statements.slice(before).some((sql) => sql.startsWith('INSERT INTO review_runs')),
+    ).toBe(false);
   });
 
   it('rejects changed and unknown branch provenance while retaining the original capture', async () => {
@@ -508,6 +546,31 @@ describe.runIf(enabled)('real checked-role snapshot admission', () => {
         head_ref: 'topic',
       },
     ]);
+  });
+
+  it('persists the processing key and binds it to the admitting installation and head SHA', async () => {
+    const { row, request, trusted, store } = await seeded();
+    const first = await store.admit(request, async () => capture(trusted));
+    const redelivered = await store.admit(request, async () => capture(trusted));
+    expect(redelivered).toEqual({ ...first, replayed: true });
+    const stored = await fixture.postgres.admin.query(
+      `SELECT r.idempotency_key,r.pull_request_id,r.head_sha,s.capture_installation_id
+       FROM ${fixture.table('review_runs')} r
+       JOIN ${fixture.table('commit_snapshots')} s ON s.id=r.commit_snapshot_id AND s.tenant_id=r.tenant_id
+       WHERE r.tenant_id=$1`,
+      [row.tenantId],
+    );
+    expect(stored.rows).toHaveLength(1);
+    const run = stored.rows[0]!;
+    expect(run).toMatchObject({ head_sha: headSha, capture_installation_id: row.installationId });
+    expect(run.idempotency_key).toBe(
+      reviewRunProcessingKey({
+        tenantId: row.tenantId,
+        pullRequestId: run.pull_request_id,
+        commitSnapshotId: first.snapshotId,
+        headSha,
+      }),
+    );
   });
 
   it('persists branch independently, rejects changed replay, and rolls back PR updates', async () => {
