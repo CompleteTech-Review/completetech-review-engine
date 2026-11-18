@@ -14,7 +14,7 @@ for (const [signal, code] of [
   process.on(signal, () => {
     if (cancellation.signal.aborted) return;
     signalCode = code;
-    process.stderr.write(`Received ${signal}; stopping the owned database and its phase.\n`);
+    process.stderr.write(`Received ${signal}; cancellation requested.\n`);
     cancellation.abort();
   });
 try {
@@ -25,5 +25,6 @@ try {
   process.stderr.write(
     `${error instanceof VerificationFailure ? error.message : `database verification failed (launcher-error): ${error instanceof Error ? error.message : 'unknown'}`}\n`,
   );
-  process.exitCode = signalCode || 1;
+  process.exitCode =
+    error instanceof VerificationFailure && error.category === 'cancelled' ? signalCode || 1 : 1;
 }

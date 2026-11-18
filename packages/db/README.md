@@ -475,6 +475,8 @@ Ownership and cleanup:
   owner and their watchdogs dispose their clusters. The leftover `ctrverify-*` directory then
   holds only scratch files after watchdog cleanup. Check that it has no `ctrpg-*` entry before
   removing it. Descendant processes follow their own ownership contracts.
+  Cancellation can still change the result through cleanup and marker creation.
+  Once the launcher starts committing the result, later signals leave that outcome intact.
 
 Before starting, the launcher records `capacity.json` for the temporary root: filesystem free
 bytes, free inodes, and whether `/proc/self/mountinfo` reports a user quota. Group and project

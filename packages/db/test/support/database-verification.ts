@@ -698,7 +698,8 @@ export async function runDatabaseVerification(
       }
     }
     try {
-      // This is the commit boundary. A marker without an atomic result is incomplete.
+      // Honor cancellation through cleanup and marker creation, then commit one outcome.
+      // A marker without an atomic result is incomplete.
       if (options.signal?.aborted) failure ??= new VerificationFailure('cancelled');
       await writeResult(archive, evidence());
     } catch {
