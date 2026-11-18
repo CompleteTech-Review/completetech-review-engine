@@ -62,17 +62,18 @@ function actor(value: unknown, reason: string): Actor {
 }
 
 /**
- * A reaction's user, or undefined when GitHub cannot attribute it: the REST schema
- * makes `user` nullable and lists account types other than User and Bot (for example
- * Mannequin). Such entries are skipped; a structurally malformed user still fails.
+ * An event's user, or undefined when GitHub cannot attribute it: the REST and webhook
+ * schemas make users nullable and list account types other than User and Bot (for
+ * example Mannequin). Such events produce no signal; a structurally malformed user
+ * still fails with the given reason. Reactions and webhook senders share this rule.
  */
-function reactionActor(value: unknown): Actor | undefined {
+function attributableActor(value: unknown, reason: string): Actor | undefined {
   if (value === null) return undefined;
-  const user = object(value, 'reaction_user');
+  const user = object(value, reason);
   const type = user['type'];
-  if (typeof type !== 'string') throw new FeedbackPayloadError('reaction_user');
+  if (typeof type !== 'string') throw new FeedbackPayloadError(reason);
   if (type !== 'User' && type !== 'Bot') return undefined;
-  return actor(user, 'reaction_user');
+  return actor(user, reason);
 }
 
 function signal(
@@ -83,7 +84,7 @@ function signal(
   occurredAt: string,
   idempotencyKey: string,
 ): CapturedFeedbackSignal {
-  return CapturedFeedbackSignalSchema.parse({
+  const parsed = CapturedFeedbackSignalSchema.safeParse({
     findingId: ref.findingId,
     reviewRunId: ref.reviewRunId,
     kind,
@@ -93,6 +94,9 @@ function signal(
     occurredAt,
     idempotencyKey,
   });
+  // Callers classify malformed payloads by FeedbackPayloadError; never leak a ZodError.
+  if (!parsed.success) throw new FeedbackPayloadError('signal');
+  return parsed.data;
 }
 
 export interface GitHubFeedbackDelivery {
@@ -103,6 +107,12 @@ export interface GitHubFeedbackDelivery {
    * redelivery reuses the delivery GUID with a later receive time, so the mapped
    * signals share an idempotency key and differ only in `occurredAt`; precision
    * scoring treats those as one signal at the earliest time.
+   *
+   * This is receipt time, not event time. Reactions and applied suggestions carry
+   * GitHub's event time instead, so ordering across sources (and resolve/reopen
+   * ordering under delayed, manually redelivered or out-of-order deliveries) is
+   * approximate; "earliest time" only helps when the first delivery was captured.
+   * A trusted event time (for example from a thread query) remains #782 work.
    */
   readonly receivedAt: string;
   readonly payload: unknown;
@@ -125,8 +135,8 @@ export function mapGitHubFeedbackDelivery(
   const action = payload['action'];
   if (delivery.event === 'pull_request_review_thread') {
     if (action !== 'resolved' && action !== 'unresolved') return [];
-    const sender = actor(payload['sender'], 'sender');
-    if (sender.bot || sender.unattributed) return [];
+    const sender = attributableActor(payload['sender'], 'sender');
+    if (!sender || sender.bot || sender.unattributed) return [];
     const thread = object(payload['thread'], 'thread');
     const comments = thread['comments'];
     if (!Array.isArray(comments) || comments.length === 0) {
@@ -154,8 +164,8 @@ export function mapGitHubFeedbackDelivery(
   }
   if (delivery.event === 'pull_request_review') {
     if (action !== 'dismissed') return [];
-    const sender = actor(payload['sender'], 'sender');
-    if (sender.bot || sender.unattributed) return [];
+    const sender = attributableActor(payload['sender'], 'sender');
+    if (!sender || sender.bot || sender.unattributed) return [];
     const review = object(payload['review'], 'review');
     const refs = index.reviews.get(githubId(review['id'], 'review_id')) ?? [];
     return refs.map((ref) =>
@@ -205,7 +215,7 @@ export function mapCommentReactions(
   const signals: CapturedFeedbackSignal[] = [];
   for (const value of reactions) {
     const reaction = object(value, 'reaction');
-    const who = reactionActor(reaction['user']);
+    const who = attributableActor(reaction['user'], 'reaction_user');
     const content = reaction['content'];
     const kind =
       typeof content === 'string' && Object.hasOwn(REACTION_KIND, content)

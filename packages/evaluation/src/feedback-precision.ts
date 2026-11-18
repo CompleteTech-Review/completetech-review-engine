@@ -126,6 +126,8 @@ export function scoreFeedbackPrecision(
     .map((entry) => entry.timed)
     .filter(({ signal }) => signal.actorType === 'user');
 
+  // Equal instants fall back to the idempotency key: deterministic, but the order
+  // between sources at the same instant is arbitrary (e.g. reaction before delivery).
   signals.sort(
     (a, b) =>
       compareInstants(a.at, b.at) || compareText(a.signal.idempotencyKey, b.signal.idempotencyKey),

@@ -130,8 +130,35 @@ describe('GitHub webhook feedback mapping', () => {
     expect(new Set(signals.map((s) => s.idempotencyKey)).size).toBe(2);
   });
 
-  it.each([{ id: 7 }, { id: 7, type: false }, { id: 7, type: 'Organization' }, null])(
-    'requires an explicit human or bot webhook sender (%j)',
+  it.each([{ id: 7, type: 'Organization' }, { id: 7, type: 'Mannequin' }, null])(
+    'emits no signal for an unattributable webhook sender (%j), like reactions',
+    (user) => {
+      const delivery = thread('resolved');
+      expect(
+        mapGitHubFeedbackDelivery(
+          { ...delivery, payload: { ...delivery.payload, sender: user } },
+          index,
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it('reports an invalid signal timestamp as a FeedbackPayloadError, not a ZodError', () => {
+    expect(() =>
+      mapCommentReactions(
+        101,
+        [{ id: 1, content: '+1', user: human, created_at: '2026-11-03T12:01:00' }],
+        index,
+      ),
+    ).toThrow(FeedbackPayloadError);
+    const delivery = thread('resolved');
+    expect(() =>
+      mapGitHubFeedbackDelivery({ ...delivery, receivedAt: 'not-a-time' }, index),
+    ).toThrow(FeedbackPayloadError);
+  });
+
+  it.each([{ id: 7 }, { id: 7, type: false }])(
+    'requires a structurally valid webhook sender (%j)',
     (user) => {
       const delivery = thread('resolved');
       expect(() =>
