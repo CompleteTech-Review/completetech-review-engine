@@ -242,84 +242,112 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
   it.each(tableNames)(
     '%s rejects both directions of cross-tenant SELECT/INSERT/UPDATE/DELETE',
     async (table) => {
-      await transaction(async (client) => {
-        const tenants = [randomUUID(), randomUUID()];
-        const scenarios = tenants.map((tenant, index) => matrixSteps(tenant, index + 1));
-        const index = scenarios[0]!.findIndex((step) => step.table === table);
-        for (let i = 0; i < index; i++)
-          for (const scenario of scenarios) await seed(client, scenario[i]!);
-        const rows: Record<string, unknown>[] = [];
-        for (let direction = 0; direction < 2; direction++) {
-          const step = scenarios[direction]![index]!;
-          for (const statement of step.before ?? []) await client.query(statement);
-          const insert = insertStep(step);
-          const own = await probe(client, tenants[direction]!, insert.text, insert.values);
-          expect(own, `${table} same-tenant INSERT control`).toEqual(
-            operatorOnly.has(table)
-              ? { count: null, code: '42501' }
-              : { count: 1, code: undefined },
-          );
-          const foreign = await probe(client, tenants[1 - direction]!, insert.text, insert.values);
-          expect(foreign, `${table} foreign INSERT`).toEqual({
-            count: null,
-            code: parentHidden[table] ?? '42501',
-          });
-          // Actual operator insertion proves the candidate is valid even where
-          // ordinary tenant writes are deliberately prohibited.
-          rows.push(
-            (await seed(client, { table: step.table, row: step.row })).rows[0] as Record<
-              string,
-              unknown
-            >,
-          );
-        }
-        const keys = inventory.find((t) => t.name === table)!.keys;
-        const predicate = keys.map((key, i) => `${quote(key)}=$${i + 1}`).join(' AND ');
-        const tenantColumn = table === 'tenants' ? 'id' : 'tenant_id';
-        for (let direction = 0; direction < 2; direction++) {
-          const values = keys.map((key) => rows[direction]![key]);
-          const owner = tenants[direction]!;
-          const other = tenants[1 - direction]!;
-          const select = `SELECT * FROM ${quote(table)} WHERE ${predicate}`;
-          expect(await probe(client, owner, select, values)).toEqual({ count: 1, code: undefined });
-          expect(await probe(client, other, select, values)).toEqual({ count: 0, code: undefined });
-          for (const operation of ['UPDATE', 'DELETE'] as const) {
-            const statement =
-              operation === 'UPDATE'
-                ? `UPDATE ${quote(table)} SET ${quote(tenantColumn)}=${quote(tenantColumn)} WHERE ${predicate} RETURNING *`
-                : `DELETE FROM ${quote(table)} WHERE ${predicate} RETURNING *`;
-            const code = controlError(table, operation);
-            const expected = { count: code ? null : 1, code };
-            expect(
-              await probe(client, owner, statement, values),
-              `${table} same-tenant ${operation} control`,
-            ).toEqual(expected);
-            expect(
-              await probe(client, other, statement, values),
-              `${table} foreign ${operation} must not even reach a row trigger`,
-            ).toEqual({ count: 0, code: undefined });
-            // Mutation sensitivity: disable only this table's RLS inside an owned
-            // savepoint. A constraint/append-only rejection now differs from zero
-            // matching rows. Rollback restores every policy flag and data change.
-            await client.query('SAVEPOINT missing_rls');
-            try {
-              await client.query(`ALTER TABLE ${quote(table)} DISABLE ROW LEVEL SECURITY`);
+      const relation = `${quote(fixture.schema)}.${quote(table)}`;
+      const policyFlags = async () =>
+        (
+          await fixture.admin.query(
+            'SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid=$1::regclass',
+            [relation],
+          )
+        ).rows;
+      const originalPolicy = await policyFlags();
+      for (const missingRls of [false, true]) {
+        await transaction(async (client) => {
+          // Change the owned counterfactual before seeding rows: PostgreSQL rejects
+          // ALTER TABLE while their deferred constraint-trigger events are pending.
+          // Each mode uses the same graph and controls; rollback restores flags/data.
+          if (missingRls)
+            await client.query(`ALTER TABLE ${quote(table)} DISABLE ROW LEVEL SECURITY`);
+          const tenants = [randomUUID(), randomUUID()];
+          const scenarios = tenants.map((tenant, index) => matrixSteps(tenant, index + 1));
+          const index = scenarios[0]!.findIndex((step) => step.table === table);
+          for (let i = 0; i < index; i++)
+            for (const scenario of scenarios) await seed(client, scenario[i]!);
+          const rows: Record<string, unknown>[] = [];
+          for (let direction = 0; direction < 2; direction++) {
+            const step = scenarios[direction]![index]!;
+            for (const statement of step.before ?? []) await client.query(statement);
+            const insert = insertStep(step);
+            const own = await probe(client, tenants[direction]!, insert.text, insert.values);
+            expect(own, `${table} same-tenant INSERT control`).toEqual(
+              operatorOnly.has(table)
+                ? { count: null, code: '42501' }
+                : { count: 1, code: undefined },
+            );
+            if (!missingRls) {
+              const foreign = await probe(
+                client,
+                tenants[1 - direction]!,
+                insert.text,
+                insert.values,
+              );
+              expect(foreign, `${table} foreign INSERT`).toEqual({
+                count: null,
+                code: parentHidden[table] ?? '42501',
+              });
+            }
+            // Actual operator insertion proves the candidate is valid even where
+            // ordinary tenant writes are deliberately prohibited.
+            rows.push(
+              (await seed(client, { table: step.table, row: step.row })).rows[0] as Record<
+                string,
+                unknown
+              >,
+            );
+          }
+          const keys = inventory.find((t) => t.name === table)!.keys;
+          const predicate = keys.map((key, i) => `${quote(key)}=$${i + 1}`).join(' AND ');
+          const tenantColumn = table === 'tenants' ? 'id' : 'tenant_id';
+          for (let direction = 0; direction < 2; direction++) {
+            const values = keys.map((key) => rows[direction]![key]);
+            const owner = tenants[direction]!;
+            const other = tenants[1 - direction]!;
+            const select = `SELECT * FROM ${quote(table)} WHERE ${predicate}`;
+            expect(await probe(client, owner, select, values)).toEqual({
+              count: 1,
+              code: undefined,
+            });
+            if (!missingRls)
               expect(await probe(client, other, select, values)).toEqual({
-                count: 1,
+                count: 0,
                 code: undefined,
               });
+            for (const operation of ['UPDATE', 'DELETE'] as const) {
+              const statement =
+                operation === 'UPDATE'
+                  ? `UPDATE ${quote(table)} SET ${quote(tenantColumn)}=${quote(tenantColumn)} WHERE ${predicate} RETURNING *`
+                  : `DELETE FROM ${quote(table)} WHERE ${predicate} RETURNING *`;
+              const code = controlError(table, operation);
+              const expected = { count: code ? null : 1, code };
               expect(
-                await probe(client, other, statement, values),
-                `${table} ${operation} sensitivity to missing RLS`,
+                await probe(client, owner, statement, values),
+                `${table} same-tenant ${operation} control`,
               ).toEqual(expected);
-            } finally {
-              await client.query('ROLLBACK TO SAVEPOINT missing_rls');
-              await client.query('RELEASE SAVEPOINT missing_rls');
+              if (!missingRls) {
+                expect(
+                  await probe(client, other, statement, values),
+                  `${table} foreign ${operation} must not even reach a row trigger`,
+                ).toEqual({ count: 0, code: undefined });
+              } else {
+                // Mutation sensitivity: only this target's RLS is disabled. A
+                // constraint/append-only rejection differs from zero matching rows.
+                expect(await probe(client, other, select, values)).toEqual({
+                  count: 1,
+                  code: undefined,
+                });
+                expect(
+                  await probe(client, other, statement, values),
+                  `${table} ${operation} sensitivity to missing RLS`,
+                ).toEqual(expected);
+              }
             }
+            expect((await client.query(select, values)).rows).toEqual([rows[direction]]);
           }
-          expect((await client.query(select, values)).rows).toEqual([rows[direction]]);
-        }
-      });
+        });
+        expect(await policyFlags(), `${table} rollback restores both RLS flags`).toEqual(
+          originalPolicy,
+        );
+      }
     },
     30_000,
   );

@@ -62,13 +62,16 @@ validation.
 
 Same-tenant UPDATE/DELETE controls must either affect one row or raise the
 explicit table-specific immutable, transition, or operator guard SQLSTATE. The
-suite then disables **only the target table's RLS**, inside a savepoint on its
-owned disposable cluster, and repeats the foreign read and mutation. The read
+suite also runs an independent rollback transaction with **only the target table's
+RLS disabled before seeding the same synthetic graph**, then repeats the foreign
+read and mutation. This ordering avoids changing a table while deferred constraint
+trigger events are pending; it does not suppress or force those events. The read
 must expose the canary and the mutation must match the same-tenant control.
 An append-only error is consequently distinguishable from a correctly invisible
 foreign row: accepting arbitrary errors for the foreign mutation would fail this
-sensitivity check. Rollback restores RLS before the next probe; triggers and
-constraints are never disabled.
+sensitivity check. Each mode verifies that transaction rollback restored both RLS
+flags. Triggers and constraints are never disabled, and the complete-graph case
+still explicitly validates every deferred constraint.
 
 Some INSERT paths deliberately reject tenant callers regardless of tenant
 identity: routed installations, repository installation bindings, installation
