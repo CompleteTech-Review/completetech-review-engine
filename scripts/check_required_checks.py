@@ -279,6 +279,22 @@ DATABASE_AGGREGATE = {
 }
 
 
+
+# This auxiliary final step cannot turn a failed prerequisite into success. Match
+# its whole shape; no other conditional or tolerant verification step is allowed.
+OWNED_DATABASE_FAILURE_ARCHIVE = {
+    "name": "Retain failed owned database evidence",
+    "if": "${{ failure() }}",
+    "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+    "with": {
+        "name": "owned-database-failure-${{ github.run_id }}-${{ github.run_attempt }}",
+        "path": "${{ runner.temp }}/owned-db-verification/",
+        "if-no-files-found": "warn",
+        "retention-days": 1,
+    },
+}
+
+
 def database_aggregate_problems(path: Path, job_id: str, job: dict, jobs: dict) -> list[str]:
     """Recognize only the fixed fail-closed database aggregate and its direct jobs."""
     if path.name != "ci.yml" or job_id != "database" or job != DATABASE_AGGREGATE:
@@ -295,7 +311,12 @@ def database_aggregate_problems(path: Path, job_id: str, job: dict, jobs: dict) 
         if not isinstance(steps, list) or not steps:
             problems.append(f"aggregate prerequisite {need!r} has no steps")
             continue
-        for step in steps:
+        if need == "database-owned" and steps[-1] != OWNED_DATABASE_FAILURE_ARCHIVE:
+            problems.append("owned database prerequisite is missing its exact failure archive step")
+        for index, step in enumerate(steps):
+            if (need == "database-owned" and index == len(steps) - 1
+                    and step == OWNED_DATABASE_FAILURE_ARCHIVE):
+                continue
             if not isinstance(step, dict) or "if" in step or "continue-on-error" in step:
                 problems.append(f"aggregate prerequisite {need!r} has conditional or tolerant steps")
     return problems

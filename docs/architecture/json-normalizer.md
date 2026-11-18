@@ -57,14 +57,23 @@ bounded supported subset, not validation of every upstream extension.
   `passed` or `failed` and `assertionResults`. Assertions require `fullName`,
   `failureMessages` and status `passed`, `failed`, `skipped`, `pending` or `todo`.
   Pending maps to skipped, never passed. Supplied assertion locations require a
-  positive line. Passing files cannot contain failed assertions or an error
-  message. File error messages are retained as separate error results, including
-  collection errors with no assertions. Failed files without a failed assertion
-  or an error message reject. A claimed success contradicting failed files or
-  suites rejects. `reportedSuccess` preserves the producer claim; empty reports,
-  skipped tests and ignored snapshot/coverage metadata do not prove success.
+  positive line. Passed retries may retain historical `failureMessages`; those
+  messages are validated with the same bounds, then omitted from the active result
+  message. Skipped/pending/todo assertions cannot carry failure messages. Passing
+  files cannot contain failed assertions or an error message. File error messages
+  are retained as separate error results, including collection errors with no
+  assertions. A failed file without a failed assertion also produces a file-level
+  error; its message is null when the flat report omits the nested-suite error.
+  This preserves the reported failure without inventing an assertion or diagnostic.
+  A claimed success contradicting failed files or suites rejects. `reportedSuccess`
+  preserves the producer claim; empty reports, skipped tests and ignored
+  snapshot/coverage metadata do not prove success.
 
-Locations use positive safe integers, inclusive spans and coherent columns.
+Locations use positive safe integers, inclusive output spans and coherent columns.
+ESLint reports exclusive end columns: when a later end line has `endColumn: 1`,
+the inclusive span ends on the preceding line. Same-line point locations remain
+on their reported line; absent end columns retain the reported end line. This
+conversion applies only to ESLint.
 Missing locations stay at file granularity. Any overlap between a span and a
 changed range is `changed_line`; other matches follow the existing changed-file
 semantics. Paths use the existing literal POSIX filename rules: one leading
@@ -94,7 +103,12 @@ Official sources inspected for this contract:
 and [Vitest JSON reporter](https://vitest.dev/guide/reporters.html#json-reporter).
 The pinned Vitest 5.1.0 installed reporter and type definitions additionally
 confirm skipped/pending/todo statuses and the flat assertion representation.
-Fixtures are synthetic and tests are offline; they do not prove real tool execution.
+Focused regression fixtures are synthetic and tests are offline. Local producer
+probes with Vitest 5.1.0 reproduced a nested `afterAll` hook failure omitted from
+the flat assertions and a passed retry retaining a historical error. A local
+ESLint 10.15.0 rule probe confirmed a later-line exclusive column-1 endpoint.
+These probes establish these producer shapes on synthetic input only; they do
+not prove execution of caller-supplied reports or runtime ingestion.
 
 Lighthouse and Playwright traces are explicitly later formats in #777. Their
 audit, attachment, archive and trace semantics need separate bounded schemas and

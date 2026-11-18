@@ -111,7 +111,10 @@ function parse(input: Uint8Array): unknown {
 }
 
 /** A location is either absent or complete; columns never stand in for source lines. */
-function location(value: Record<string, unknown>): [number | null, number | null] {
+function location(
+  value: Record<string, unknown>,
+  exclusiveEnd = false,
+): [number | null, number | null] {
   const start = value.line === undefined ? null : integer(value.line, 1);
   const end = value.endLine === undefined ? start : integer(value.endLine, 1);
   const column = value.column === undefined ? null : integer(value.column, 1);
@@ -123,7 +126,14 @@ function location(value: Record<string, unknown>): [number | null, number | null
     (end === start && column !== null && endColumn !== null && endColumn < column)
   )
     invalid();
-  return [start, end];
+  // ESLint columns are one-based and its end is exclusive. A later-line
+  // column 1 covers no character on that line; keep same-line point locations.
+  return [
+    start,
+    exclusiveEnd && start !== null && end !== null && end > start && endColumn === 1
+      ? end - 1
+      : end,
+  ];
 }
 
 /**
@@ -187,7 +197,7 @@ export function normalizeToolJson(
         if (message.severity === 2) errors++;
         else warnings++;
         if (message.fatal === true) fatals++;
-        const [startLine, endLine] = location(message);
+        const [startLine, endLine] = location(message, true);
         add({
           name: message.ruleId === null ? 'eslint' : text(message.ruleId, 512),
           message: text(message.message),
@@ -222,7 +232,7 @@ export function normalizeToolJson(
         counts[status]++;
         failed ||= status === 'failed';
         const messages = array(assertion.failureMessages, 100).map((value) => text(value, 2000));
-        if (status !== 'failed' && messages.length) invalid();
+        if (status !== 'failed' && status !== 'passed' && messages.length) invalid();
         const [startLine, endLine] =
           assertion.location === undefined || assertion.location === null
             ? [null, null]
@@ -232,7 +242,10 @@ export function normalizeToolJson(
           invalid();
         add({
           name: text(assertion.fullName, 1024),
-          message: messages.length ? messages.join('\n').slice(0, 2000) : null,
+          // Passed retries can retain historical errors. Validate their bounds
+          // above, but do not expose them as an active failure diagnostic.
+          message:
+            status === 'failed' && messages.length ? messages.join('\n').slice(0, 2000) : null,
           status,
           severity: status === 'failed' ? 'high' : 'info',
           path,
@@ -243,12 +256,12 @@ export function normalizeToolJson(
       if (file.status === 'passed' && (failed || fileMessage.trim())) invalid();
       if (file.status === 'failed') {
         failedFiles++;
-        // Preserve collection/hook errors even without a failed assertion.
-        if (!failed && !fileMessage.trim()) invalid();
-        if (fileMessage.trim()) {
+        // Nested hook errors are absent from flat JSON. Preserve the failed
+        // file even when neither an assertion nor the file message explains it.
+        if (fileMessage.trim() || !failed) {
           add({
             name: 'vitest suite',
-            message: fileMessage,
+            message: fileMessage.trim() ? fileMessage : null,
             status: 'error',
             severity: 'high',
             path,

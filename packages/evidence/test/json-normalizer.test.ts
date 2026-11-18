@@ -93,6 +93,39 @@ describe('bounded tool-specific JSON', () => {
       ],
     });
   });
+  it('converts the exclusive ESLint end column before matching changed lines', () => {
+    const report = eslint();
+    Object.assign(report[0]!.messages[0]!, { line: 3, endLine: 5, endColumn: 1 });
+    const output = normalizeToolJson(
+      bytes(report),
+      provenance,
+      [{ path: 'src/a.ts', lines: [{ start: 5, end: 5 }] }],
+      options,
+    );
+    expect(output.results[0]).toMatchObject({
+      startLine: 3,
+      endLine: 4,
+      change: 'changed_file',
+    });
+  });
+  it.each([
+    { line: 7, endLine: 8, endColumn: 1, expectedEnd: 7, change: 'changed_file' },
+    { line: 7, endLine: 8, endColumn: 2, expectedEnd: 8, change: 'changed_line' },
+    { line: 7, endLine: 8, endColumn: undefined, expectedEnd: 8, change: 'changed_line' },
+    { line: 8, endLine: 8, endColumn: 1, expectedEnd: 8, change: 'changed_line' },
+    { line: 1, endLine: 2, endColumn: 1, expectedEnd: 1, change: 'changed_file' },
+    {
+      line: 1,
+      endLine: Number.MAX_SAFE_INTEGER,
+      endColumn: 1,
+      expectedEnd: Number.MAX_SAFE_INTEGER - 1,
+      change: 'changed_line',
+    },
+  ])('safely maps ESLint endpoint edge case %s', ({ expectedEnd, change, ...fields }) => {
+    const report = eslint();
+    Object.assign(report[0]!.messages[0]!, fields);
+    expect(normalize(report).results[0]).toMatchObject({ endLine: expectedEnd, change });
+  });
   it('preserves file-only diagnostics, warnings, null rule IDs and unchanged locations', () => {
     const file = eslint()[0]!;
     Object.assign(file.messages[0]!, {
@@ -173,6 +206,98 @@ describe('bounded tool-specific JSON', () => {
       );
     },
   );
+  it('preserves a failed file when nested hook errors are absent from flat Vitest JSON', () => {
+    // Vitest 5.1.0: nested describe afterAll throws after its only assertion passes.
+    const report = vitest();
+    Object.assign(report, {
+      numTotalTestSuites: 2,
+      numFailedTestSuites: 2,
+      numPassedTests: 1,
+      numFailedTests: 0,
+    });
+    report.testResults[0]!.assertionResults = [assertion('passed')];
+    expect(normalize(report, vitestOptions)).toMatchObject({
+      reportedSuccess: false,
+      results: [
+        { status: 'passed', severity: 'info', message: null },
+        {
+          name: 'vitest suite',
+          status: 'error',
+          severity: 'high',
+          path: 'src/a.ts',
+          startLine: null,
+          endLine: null,
+          change: 'changed_file',
+          message: null,
+        },
+      ],
+    });
+    rejects({ ...report, success: true }, vitestOptions);
+  });
+  it('preserves final passed retry status while validating historical failure messages', () => {
+    const report = vitest();
+    Object.assign(report, {
+      success: true,
+      numFailedTestSuites: 0,
+      numPassedTestSuites: 1,
+      numFailedTests: 0,
+      numPassedTests: 1,
+    });
+    report.testResults[0]!.status = 'passed';
+    const retry = assertion('passed');
+    retry.failureMessages = ['Error: synthetic retry failure'];
+    report.testResults[0]!.assertionResults = [retry];
+    expect(normalize(report, vitestOptions)).toMatchObject({
+      reportedSuccess: true,
+      results: [{ status: 'passed', severity: 'info', message: null }],
+    });
+    retry.failureMessages = ['x'.repeat(2000)];
+    expect(normalize(report, vitestOptions).results[0]).toMatchObject({
+      status: 'passed',
+      message: null,
+    });
+    retry.failureMessages = Array.from({ length: 100 }, () => 'bounded historical error');
+    expect(normalize(report, vitestOptions).results).toHaveLength(1);
+    retry.failureMessages.push('too many');
+    rejects(report, vitestOptions, 'size_limit');
+    retry.failureMessages = ['x'.repeat(2001)];
+    rejects(report, vitestOptions);
+    retry.failureMessages = [1] as unknown as string[];
+    rejects(report, vitestOptions);
+    retry.failureMessages = [''];
+    rejects(report, vitestOptions);
+  });
+  it('keeps the existing Vitest location span separate from ESLint exclusive endpoints', () => {
+    const report = vitest();
+    Object.assign(report.testResults[0]!.assertionResults[0]!.location, {
+      line: 7,
+      column: 1,
+      endLine: 8,
+      endColumn: 1,
+    });
+    expect(normalize(report, vitestOptions).results[0]).toMatchObject({
+      startLine: 7,
+      endLine: 8,
+      change: 'changed_line',
+    });
+  });
+  it('preserves an unexplained failed empty Vitest file as a file error', () => {
+    const report = vitest();
+    report.numTotalTests = report.numFailedTests = 0;
+    report.testResults[0]!.assertionResults = [];
+    expect(normalize(report, vitestOptions).results).toEqual([
+      {
+        name: 'vitest suite',
+        status: 'error',
+        severity: 'high',
+        path: 'src/a.ts',
+        startLine: null,
+        endLine: null,
+        change: 'changed_file',
+        message: null,
+      },
+    ]);
+  });
   it('preserves suite collection errors with no assertions', () => {
     const report = vitest();
     report.numTotalTests = report.numFailedTests = 0;
