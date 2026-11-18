@@ -90,8 +90,52 @@ and `BRH`. Other keys, including the upstream `KF` marker, raise
 `invalid_coverage`.
 See the [LCOV tracefile format in geninfo(1)](https://github.com/linux-test-project/lcov/blob/master/docs/man/geninfo.rst#tracefile-format).
 
-Cobertura uses class `filename` and class-level `line`
-records; `<sources>` paths are machine paths and are ignored.
+Cobertura accepts the bounded element hierarchy
+`coverage/packages/package/classes/class/lines/line`. The root may also contain
+`sources/source`, a class may contain `methods/method/lines/line`, and any line
+may contain `conditions/condition`. Each container (`packages`, `sources`,
+`classes`, `methods`, `lines`, `conditions`) occurs at most once per parent.
+Containers may be empty or absent, but the report must contain at least one
+class with a valid `filename`. Other elements, misplaced known elements,
+non-whitespace text outside `source`, and nested markup in `source` or
+`condition` raise `invalid_coverage`. This validates the entire bounded tree,
+including subtrees whose values are ignored; an extension cannot hide an
+uncovered line.
+
+Class `filename` and class-level line records supply coverage evidence.
+`<sources>` text is an inert machine path and never resolves a filename. Every
+line, including a method line, must have a valid positive `number` and canonical
+nonnegative `hits`. Method line numbers must also exist in their containing
+class's line records. Method hits may differ from class hits and are deliberately
+ignored, so duplicate method data cannot add coverage. Branch attributes,
+condition attributes and method aggregate attributes are ignored; this normalizer
+only establishes class-level line coverage.
+
+Optional root `lines-valid` and `lines-covered` must be canonical nonnegative
+decimal integers (zero or at most 15 digits without leading zeros). Each must
+exactly match the accepted evidence for the entire report, independently of the
+other attribute's presence and of the caller's changed-line selection. For each
+scope, `valid` counts distinct canonical `(filename, line number)` pairs and
+`covered` counts those with any positive class-level hit. Repeated records and
+overlapping classes or packages are merged within that scope, never counted
+again; files without lines add zero to both counters. A producer that sums
+class totals despite overlapping source lines must adapt its aggregates to this
+contract before normalization. The normalizer rejects that ambiguous aggregate
+convention rather than silently choosing a different denominator.
+
+Optional `line-rate` on every class, package and the root is checked against
+that scope's distinct line pairs. A rate is `0` or `1`, optionally followed by
+one to 15 decimal places (only zeros after `1`); exponents, leading zeros,
+whitespace and other forms are unsupported. A value of zero or one is an exact
+assertion, and an empty scope must use zero. Interior rates may differ from the
+exact covered/valid ratio by **less than one unit of the last supplied decimal
+place**, accommodating rounding and truncation without floating-point comparison
+error. For example, two of three lines permits `0.6666`, `0.6667` or `0.67`;
+one of two rejects `0.4`, `0.6`, `0` and `1`. Producers that round a nonzero or
+non-full ratio all the way to an endpoint must supply more precision. These are
+explicit supported accounting and precision rules, not a promise to accept every
+Cobertura producer or to validate every attribute in a Cobertura DTD. No schema
+or external source is fetched during normalization.
 
 ## Paths
 

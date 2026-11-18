@@ -9,7 +9,7 @@ import {
   type LineRange,
 } from './changed-lines.js';
 import { assertProvenance, NormalizationError, type TrustedToolProvenance } from './sarif.js';
-import { childElements, parseBoundedXml } from './xml.js';
+import { childElements, parseBoundedXml, type XmlElement } from './xml.js';
 
 export const COVERAGE_MAX_BYTES = 16 * 1024 * 1024;
 export const COVERAGE_MAX_FILES = 20_000;
@@ -180,11 +180,103 @@ function parseLcov(input: Uint8Array, root: string | undefined): HitTable {
   return table;
 }
 
+/** Supported Cobertura tree; unknown elements cannot hide line evidence. */
+const COBERTURA_CHILDREN: Readonly<Record<string, readonly string[]>> = {
+  coverage: ['sources', 'packages'],
+  sources: ['source'],
+  source: [],
+  packages: ['package'],
+  package: ['classes'],
+  classes: ['class'],
+  class: ['methods', 'lines'],
+  methods: ['method'],
+  method: ['lines'],
+  lines: ['line'],
+  line: ['conditions'],
+  conditions: ['condition'],
+  condition: [],
+};
+const COBERTURA_SINGLETONS = new Set([
+  'sources',
+  'packages',
+  'classes',
+  'methods',
+  'lines',
+  'conditions',
+]);
+
+function validateCoberturaStructure(element: XmlElement): void {
+  const allowed = COBERTURA_CHILDREN[element.name];
+  if (!allowed || (element.name !== 'source' && element.text.trim()))
+    throw new NormalizationError('invalid_coverage');
+  const seen = new Set<string>();
+  for (const child of element.children) {
+    if (
+      !allowed.includes(child.name) ||
+      (COBERTURA_SINGLETONS.has(child.name) && seen.has(child.name))
+    )
+      throw new NormalizationError('invalid_coverage');
+    seen.add(child.name);
+    validateCoberturaStructure(child);
+  }
+  // Method records do not contribute hits, but must still be valid line records.
+  if (element.name === 'line') {
+    positiveInteger(element.attributes.get('number'), 'invalid_coverage');
+    hitCount(element.attributes.get('hits'));
+  }
+}
+
+function lineTotals(files: Hits): { valid: number; covered: number } {
+  let valid = 0;
+  let covered = 0;
+  for (const lines of files.values())
+    for (const hits of lines.values()) {
+      valid++;
+      if (hits > 0) covered++;
+    }
+  return { valid, covered };
+}
+
+/** Verify exact counters and bounded decimal rates against deduplicated evidence. */
+function validateCoberturaTotals(element: XmlElement, files: Hits): void {
+  const { valid, covered } = lineTotals(files);
+  if (element.name === 'coverage') {
+    for (const [attribute, expected] of [
+      ['lines-valid', valid],
+      ['lines-covered', covered],
+    ] as const) {
+      const value = element.attributes.get(attribute);
+      if (value !== undefined && hitCount(value) !== expected)
+        throw new NormalizationError('invalid_coverage');
+    }
+  }
+  const rate = element.attributes.get('line-rate');
+  if (rate === undefined) return;
+  // Accept 0..1 with up to 15 fractional digits, not exponents or whitespace.
+  if (!/^(?:0(?:\.[0-9]{1,15})?|1(?:\.0{1,15})?)$/u.test(rate))
+    throw new NormalizationError('invalid_coverage');
+  const scale = 10n ** BigInt(rate.split('.')[1]?.length ?? 0);
+  const declared = BigInt(rate.replace('.', ''));
+  // Endpoint rates are exact assertions, including the empty-report rate of zero.
+  if (declared === 0n || declared === scale || valid === 0) {
+    if (
+      (declared === 0n && covered === 0) ||
+      (declared === scale && valid > 0 && covered === valid)
+    )
+      return;
+    throw new NormalizationError('invalid_coverage');
+  }
+  // Less than one last-place decimal unit permits rounding and truncation.
+  // Integer arithmetic avoids floating-point tolerance accidentally accepting a
+  // discrepancy of exactly one unit (e.g. 0.4 versus 1/2).
+  const difference = declared * BigInt(valid) - BigInt(covered) * scale;
+  if ((difference < 0n ? -difference : difference) >= BigInt(valid))
+    throw new NormalizationError('invalid_coverage');
+}
+
 /**
- * Parses Cobertura XML class line records. Class `filename` attributes must already be
- * repository-relative (or under the trusted root); `<sources>` entries are machine
- * paths and are never used to resolve them. Method-level line records repeat class
- * lines and are ignored.
+ * Parses the bounded Cobertura class/lines/line subset. Source paths are inert;
+ * valid method records repeat class line numbers and never contribute hits.
  */
 function parseCobertura(input: Uint8Array, root: string | undefined): HitTable {
   const document = parseBoundedXml(input, {
@@ -193,24 +285,40 @@ function parseCobertura(input: Uint8Array, root: string | undefined): HitTable {
     maxElements: COVERAGE_MAX_LINE_RECORDS + COVERAGE_MAX_FILES * 4,
   });
   if (document.name !== 'coverage') throw new NormalizationError('unsupported_format');
+  validateCoberturaStructure(document);
   const table = new HitTable();
   for (const packages of childElements(document, 'packages'))
-    for (const pkg of childElements(packages, 'package'))
+    for (const pkg of childElements(packages, 'package')) {
+      const packageTable = new HitTable();
       for (const classes of childElements(pkg, 'classes'))
         for (const entry of childElements(classes, 'class')) {
           const filename = entry.attributes.get('filename');
           if (filename === undefined) throw new NormalizationError('invalid_coverage');
           const path = repositoryRelativePath(filename, 'invalid_coverage', root);
+          const classTable = new HitTable();
           table.touch(path);
           for (const lines of childElements(entry, 'lines'))
-            for (const line of childElements(lines, 'line'))
-              table.add(
-                path,
-                positiveInteger(line.attributes.get('number'), 'invalid_coverage'),
-                hitCount(line.attributes.get('hits')),
-              );
+            for (const line of childElements(lines, 'line')) {
+              const number = positiveInteger(line.attributes.get('number'), 'invalid_coverage');
+              const hits = hitCount(line.attributes.get('hits'));
+              table.add(path, number, hits);
+              packageTable.add(path, number, hits);
+              classTable.add(path, number, hits);
+            }
+          for (const methods of childElements(entry, 'methods'))
+            for (const method of childElements(methods, 'method'))
+              for (const lines of childElements(method, 'lines'))
+                for (const line of childElements(lines, 'line')) {
+                  const number = positiveInteger(line.attributes.get('number'), 'invalid_coverage');
+                  if (!classTable.files.get(path)?.has(number))
+                    throw new NormalizationError('invalid_coverage');
+                }
+          validateCoberturaTotals(entry, classTable.files);
         }
+      validateCoberturaTotals(pkg, packageTable.files);
+    }
   if (table.files.size === 0) throw new NormalizationError('invalid_coverage');
+  validateCoberturaTotals(document, table.files);
   return table;
 }
 

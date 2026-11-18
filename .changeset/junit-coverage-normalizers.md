@@ -8,3 +8,8 @@ reports with a typed `NormalizationError` reason.
 
 Reject contradictory optional JUnit aggregate counters and unsupported result
 placement so omitted or misplaced failure content cannot normalize as passing.
+
+Validate the complete supported Cobertura tree, including ignored method line
+records, and reject misplaced coverage content. Check optional root line totals
+and class/package/root decimal line rates against unique class-level evidence,
+with explicit duplicate-line accounting and bounded rounding semantics.

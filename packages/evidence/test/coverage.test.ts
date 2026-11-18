@@ -232,6 +232,224 @@ describe('coverage report validation', () => {
     fails(bytes(value), 'cobertura-xml', 'invalid_coverage');
   });
 
+  const cobertura = (classes: string, attributes = '', packageAttributes = '') =>
+    bytes(
+      `<coverage ${attributes}><packages><package ${packageAttributes}><classes>${classes}</classes></package></packages></coverage>`,
+    );
+  const coberturaClass = (body: string, attributes = '', filename = 'src/a.ts') =>
+    `<class filename="${filename}" ${attributes}>${body}</class>`;
+  const coveredLine = '<line number="1" hits="1"/>';
+  const uncoveredLine = '<line number="2" hits="0"/>';
+  const twoLines = `<lines>${coveredLine}${uncoveredLine}</lines>`;
+
+  it.each([
+    ['directly under class', `${twoLines}${uncoveredLine}`],
+    ['inside an extension', `<lines>${coveredLine}<extension>${uncoveredLine}</extension></lines>`],
+    ['inside sources', `${twoLines}<sources><source>${uncoveredLine}</source></sources>`],
+    [
+      'inside a method extension',
+      `${twoLines}<methods><method><extension>${uncoveredLine}</extension></method></methods>`,
+    ],
+    [
+      'inside branch metadata',
+      `<lines>${coveredLine}<line number="2" hits="0"><conditions><condition>${coveredLine}</condition></conditions></line></lines>`,
+    ],
+    ['in a duplicate lines container', `${twoLines}<lines>${coveredLine}</lines>`],
+    ['with unsupported text', `<lines>unexpected${coveredLine}</lines>`],
+    [
+      'with malformed ignored method hits',
+      `${twoLines}<methods><method><lines><line number="1" hits="bogus"/></lines></method></methods>`,
+    ],
+    [
+      'with malformed ignored method number',
+      `${twoLines}<methods><method><lines><line number="0" hits="1"/></lines></method></methods>`,
+    ],
+    [
+      'with method-only evidence',
+      `${twoLines}<methods><method><lines><line number="3" hits="1"/></lines></method></methods>`,
+    ],
+  ])('rejects misplaced or malformed Cobertura line evidence: %s', (_label, body) => {
+    fails(cobertura(coberturaClass(body)), 'cobertura-xml', 'invalid_coverage');
+  });
+
+  it.each([
+    ['lines-valid="3"'],
+    ['lines-covered="0"'],
+    ['lines-covered="3"'],
+    ['lines-valid="02"'],
+    ['lines-covered="+1"'],
+    ['lines-covered="1.0"'],
+    ['lines-valid="-1"'],
+    ['lines-valid="1000000000000000"'],
+    ['lines-valid=""'],
+  ])('rejects contradictory or malformed Cobertura root counters: %s', (attributes) => {
+    fails(cobertura(coberturaClass(twoLines), attributes), 'cobertura-xml', 'invalid_coverage');
+  });
+
+  it.each([
+    '0',
+    '1',
+    '0.4',
+    '0.6',
+    '0.4999',
+    '0.500000000000001',
+    'NaN',
+    '-0.5',
+    '1.1',
+    '5e-1',
+    ' 0.5',
+    '.5',
+    '0.5000000000000000',
+  ])(
+    'rejects contradictory or unsupported Cobertura line-rate %s at every aggregate scope',
+    (rate) => {
+      fails(
+        cobertura(coberturaClass(twoLines), `line-rate="${rate}"`),
+        'cobertura-xml',
+        'invalid_coverage',
+      );
+      fails(
+        cobertura(coberturaClass(twoLines), '', `line-rate="${rate}"`),
+        'cobertura-xml',
+        'invalid_coverage',
+      );
+      fails(
+        cobertura(coberturaClass(twoLines, `line-rate="${rate}"`)),
+        'cobertura-xml',
+        'invalid_coverage',
+      );
+    },
+  );
+
+  it('rejects result-bearing elements outside the supported coverage hierarchy', () => {
+    const valid =
+      '<packages><package><classes>' + coberturaClass(twoLines) + '</classes></package></packages>';
+    for (const misplaced of [
+      uncoveredLine,
+      `<extension>${uncoveredLine}</extension>`,
+      `<sources><source>${uncoveredLine}</source></sources>`,
+      valid,
+    ]) {
+      fails(
+        bytes(`<coverage>${valid}${misplaced}</coverage>`),
+        'cobertura-xml',
+        'invalid_coverage',
+      );
+    }
+  });
+
+  it('accepts optional zero, uncovered and covered Cobertura totals independently', () => {
+    for (const [body, attributes] of [
+      ['', 'lines-valid="0" lines-covered="0" line-rate="0"'],
+      ['<lines>' + uncoveredLine + '</lines>', 'lines-valid="1" lines-covered="0" line-rate="0.0"'],
+      ['<lines>' + coveredLine + '</lines>', 'lines-valid="1" lines-covered="1" line-rate="1.0"'],
+      [twoLines, 'lines-valid="2"'],
+      [twoLines, 'lines-covered="1"'],
+    ] as const) {
+      const result = normalizeCoverage(
+        cobertura(coberturaClass(body), attributes),
+        provenance,
+        [],
+        { format: 'cobertura-xml' },
+      );
+      expect(result.summary.reportedFiles).toBe(1);
+    }
+  });
+
+  it('ignores valid method duplicates and source paths while validating class evidence', () => {
+    const result = normalizeCoverage(
+      bytes(
+        `<coverage lines-valid="2" lines-covered="1" line-rate="0.5"><sources><source>../../ignored</source><source>/also/ignored</source></sources><packages><package line-rate="0.5"><classes>${coberturaClass(`${twoLines}<methods><method><lines><line number="1" hits="99"/><line number="2" hits="88"/></lines></method></methods>`, 'line-rate="0.5"')}</classes></package></packages></coverage>`,
+      ),
+      provenance,
+      [{ path: 'src/a.ts', lines: [{ start: 1, end: 2 }] }],
+      { format: 'cobertura-xml' },
+    );
+    expect(result.files[0]).toMatchObject({
+      covered: [{ start: 1, end: 1 }],
+      uncovered: [{ start: 2, end: 2 }],
+    });
+  });
+
+  it('accepts supported condition metadata without interpreting branch coverage', () => {
+    const body =
+      '<lines><line number="1" hits="1" branch="true" condition-coverage="50% (1/2)"><conditions><condition number="0" type="jump" coverage="50%"/></conditions></line></lines>';
+    const result = normalizeCoverage(
+      cobertura(coberturaClass(body), 'lines-valid="1" lines-covered="1"'),
+      provenance,
+      [{ path: 'src/a.ts', lines: [{ start: 1, end: 1 }] }],
+      { format: 'cobertura-xml' },
+    );
+    expect(result.summary.changedLinesCovered).toBe(1);
+  });
+
+  it.each(['1', '0.5'])('rejects nonzero rates for empty Cobertura scopes: %s', (rate) => {
+    fails(
+      cobertura(coberturaClass(''), `line-rate="${rate}"`),
+      'cobertura-xml',
+      'invalid_coverage',
+    );
+    fails(
+      cobertura(coberturaClass(''), '', `line-rate="${rate}"`),
+      'cobertura-xml',
+      'invalid_coverage',
+    );
+    fails(
+      cobertura(coberturaClass('', `line-rate="${rate}"`)),
+      'cobertura-xml',
+      'invalid_coverage',
+    );
+  });
+
+  it.each(['0.6666', '0.6667', '0.67'])(
+    'accepts bounded rounding or truncation of Cobertura rates: %s',
+    (rate) => {
+      const body = `<lines>${coveredLine}${uncoveredLine}<line number="3" hits="1"/></lines>`;
+      const result = normalizeCoverage(
+        cobertura(
+          coberturaClass(body, `line-rate="${rate}"`),
+          `lines-valid="3" lines-covered="2" line-rate="${rate}"`,
+          `line-rate="${rate}"`,
+        ),
+        provenance,
+        [],
+        { format: 'cobertura-xml' },
+      );
+      expect(result.summary.reportedFiles).toBe(1);
+    },
+  );
+
+  it('accounts unique canonical file/line pairs across overlapping classes and packages', () => {
+    const first = coberturaClass(
+      `<lines>${coveredLine}${coveredLine}${uncoveredLine}</lines>`,
+      'line-rate="0.5"',
+    );
+    const second = coberturaClass(
+      '<lines><line number="2" hits="1"/></lines>',
+      'line-rate="1"',
+      './src/a.ts',
+    );
+    const third = coberturaClass(
+      '<lines><line number="1" hits="0"/></lines>',
+      'line-rate="0"',
+      'src/b.ts',
+    );
+    const result = normalizeCoverage(
+      bytes(
+        `<coverage lines-valid="3" lines-covered="2" line-rate="0.6667"><packages><package line-rate="1"><classes>${first}${second}</classes></package><package line-rate="0.5"><classes>${second}${third}</classes></package></packages></coverage>`,
+      ),
+      provenance,
+      [{ path: 'src/a.ts', lines: [{ start: 1, end: 2 }] }],
+      { format: 'cobertura-xml' },
+    );
+    expect(result.files[0]?.covered).toEqual([{ start: 1, end: 2 }]);
+    fails(
+      cobertura(first + second, 'lines-valid="3" lines-covered="2"'),
+      'cobertura-xml',
+      'invalid_coverage',
+    );
+  });
+
   it('rejects malformed XML, wrong roots and DTD internal subsets with typed reasons', () => {
     fails(bytes('<coverage><packages></coverage>'), 'cobertura-xml', 'invalid_input');
     fails(bytes('<testsuites/>'), 'cobertura-xml', 'unsupported_format');
