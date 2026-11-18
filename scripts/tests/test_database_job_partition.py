@@ -20,10 +20,10 @@ class DatabasePartitionTests(unittest.TestCase):
     def test_aggregate_results(self):
         aggregate = job('database')
         self.assertIn('name: Database migrations', aggregate)
-        self.assertIn('needs: [database-work, database-operators, planner-operator]', aggregate)
+        self.assertIn('needs: [database-work, database-operators, planner-operator, database-owned]', aggregate)
         self.assertIn('if: ${{ always() }}', aggregate)
         dependencies = {'DATABASE_RESULT': 'database-work', 'OPERATORS_RESULT': 'database-operators',
-                        'PLANNER_RESULT': 'planner-operator'}
+                        'PLANNER_RESULT': 'planner-operator', 'OWNED_RESULT': 'database-owned'}
         for var, dep in dependencies.items():
             self.assertIn(f'{var}: ${{{{ needs.{dep}.result }}}}', aggregate)
         script = re.search(r'        run: \|\n((?:          .*\n)+)', aggregate).group(1)
@@ -69,6 +69,16 @@ class DatabasePartitionTests(unittest.TestCase):
             self.assertIn(flag, operators)
         self.assertEqual(migration.count('pnpm db:fixtures --target ci'), 2)
         self.assertIn("DB_TESTS_REQUIRED: '1'", migration)
+
+    def test_owned_gate_is_an_unconditional_prerequisite(self):
+        owned = job('database-owned')
+        self.assertIn('timeout-minutes: 20', owned)
+        self.assertIn('sudo apt-get install -y postgresql-16 postgresql-contrib util-linux', owned)
+        self.assertIn('CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin', owned)
+        self.assertIn('pnpm --filter @ctr/db^... -r build', owned)
+        self.assertIn('pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification"', owned)
+        self.assertNotIn('continue-on-error:', owned)
+        self.assertNotIn('if:', owned)
 
 
 if __name__ == '__main__':
