@@ -32,6 +32,28 @@ never inferred from `classname`. Each case gets a `change` of `changed_line`,
 `changed_file`, `unchanged_file` or `unmapped`. A report without test cases is
 rejected.
 
+The supported structure has `testsuite` children under `testsuites`, nested
+`testsuite` children under a suite, and `testcase` children directly under a suite.
+`error`, `failure` and `skipped` must be direct children of a test case. The only
+other direct children accepted on these containers are `properties`, `system-out`
+and `system-err`. These metadata/output elements and outcome bodies may contain
+extension markup, but no result-bearing `testsuites`, `testsuite`, `testcase`,
+`error`, `failure` or `skipped` node may appear in an unsupported position, even
+inside ignored metadata. Unsupported structures raise `invalid_junit`; outcomes
+are never inferred from arbitrary descendants.
+
+The optional `tests`, `failures`, `errors` and `skipped` attributes on every suite
+and on a `testsuites` root must be canonical nonnegative decimal integers (zero or
+up to nine digits without leading zeros). Each supplied value must equal the
+normalized counts for all test cases in that container's complete descendant-suite
+subtree, counting each test case once. A parent suite includes its own cases plus
+all nested suites; a `testsuites` root includes all its suites. Status counters
+use the same error/failure/skipped precedence as the returned cases. Missing
+counters remain supported independently, and an empty nested suite may declare
+zero counters. Contradictory, malformed or direct-cases-only counters on a parent
+that also contains nested cases raise `invalid_junit`. This is a bounded accounting
+contract, not a claim to support every producer's aggregate convention.
+
 The `line` attribute must be a positive, 1-based source line. The Vitest JUnit
 reporter and `jest-junit` omit `file` by default. Their `addFileAttribute` options
 emit the file path and leave the line unset, so these reports map at file

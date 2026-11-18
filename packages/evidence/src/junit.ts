@@ -45,6 +45,45 @@ export interface JunitOptions {
 
 const MESSAGE_MAX = 2000;
 
+const CONTAINERS = new Set(['testsuites', 'testsuite', 'testcase']);
+const OUTCOMES = new Set(['error', 'failure', 'skipped']);
+const METADATA = new Set(['properties', 'system-out', 'system-err']);
+type Counts = Record<TestStatus | 'tests', number>;
+const COUNTERS = [
+  ['tests', 'tests'],
+  ['failures', 'failed'],
+  ['errors', 'error'],
+  ['skipped', 'skipped'],
+] as const;
+
+/** Validate known result nodes in context, including inside ignored metadata. */
+function validateStructure(element: XmlElement, parent?: string): void {
+  const valid =
+    element.name === 'testsuites'
+      ? parent === undefined
+      : element.name === 'testsuite'
+        ? parent === undefined || parent === 'testsuites' || parent === 'testsuite'
+        : element.name === 'testcase'
+          ? parent === 'testsuite'
+          : OUTCOMES.has(element.name)
+            ? parent === 'testcase'
+            : parent === undefined || !CONTAINERS.has(parent) || METADATA.has(element.name);
+  if (!valid) throw new NormalizationError('invalid_junit');
+  for (const child of element.children) validateStructure(child, element.name);
+}
+
+/** Supplied counters account for the container's entire descendant-suite subtree. */
+function validateCounters(element: XmlElement, counts: Counts): void {
+  for (const [attribute, key] of COUNTERS) {
+    const value = element.attributes.get(attribute);
+    if (
+      value !== undefined &&
+      (!/^(?:0|[1-9][0-9]{0,8})$/u.test(value) || Number(value) !== counts[key])
+    )
+      throw new NormalizationError('invalid_junit');
+  }
+}
+
 function name(value: string | undefined, maximum: number): string {
   if (value === undefined || !value.trim() || value.length > maximum)
     throw new NormalizationError('invalid_junit');
@@ -91,12 +130,18 @@ export function normalizeJunit(
   if (document.name !== 'testsuites' && document.name !== 'testsuite')
     throw new NormalizationError('unsupported_format');
 
+  validateStructure(document);
   const testCases: NormalizedTestCase[] = [];
-  const visit = (suite: XmlElement, inheritedFile: string | undefined): void => {
-    const suiteFile = suite.attributes.get('file') ?? inheritedFile;
+  const visit = (suite: XmlElement, inheritedFile: string | undefined): Counts => {
+    const counts: Counts = { tests: 0, passed: 0, failed: 0, error: 0, skipped: 0 };
+    const suiteFile =
+      suite.name === 'testsuite' ? (suite.attributes.get('file') ?? inheritedFile) : undefined;
     for (const child of suite.children) {
-      if (child.name === 'testsuite') visit(child, suiteFile);
-      else if (child.name === 'testcase') {
+      if (child.name === 'testsuite') {
+        const nested = visit(child, suiteFile);
+        for (const key of ['tests', 'passed', 'failed', 'error', 'skipped'] as const)
+          counts[key] += nested[key];
+      } else if (child.name === 'testcase') {
         if (testCases.length >= JUNIT_MAX_TEST_CASES) throw new NormalizationError('size_limit');
         const file = child.attributes.get('file') ?? suiteFile;
         const path =
@@ -105,6 +150,8 @@ export function normalizeJunit(
         const line = rawLine === undefined ? null : positiveInteger(rawLine, 'invalid_junit');
         const classname = child.attributes.get('classname');
         const { status, message } = outcome(child);
+        counts.tests += 1;
+        counts[status] += 1;
         testCases.push(
           Object.freeze({
             name: name(child.attributes.get('name'), 1024),
@@ -118,15 +165,12 @@ export function normalizeJunit(
         );
       }
     }
+    validateCounters(suite, counts);
+    return counts;
   };
-  if (document.name === 'testsuite') visit(document, undefined);
-  else
-    for (const suite of childElements(document, 'testsuite')) {
-      visit(suite, undefined);
-    }
+  const counts = visit(document, undefined);
   if (testCases.length === 0) throw new NormalizationError('invalid_junit');
 
-  const count = (status: TestStatus) => testCases.filter((test) => test.status === status).length;
   return Object.freeze({
     format: 'junit-xml',
     source: 'test',
@@ -134,11 +178,7 @@ export function normalizeJunit(
     tier: provenance.tier,
     tool: Object.freeze({ name: provenance.toolName, version: provenance.toolVersion }),
     summary: Object.freeze({
-      tests: testCases.length,
-      passed: count('passed'),
-      failed: count('failed'),
-      error: count('error'),
-      skipped: count('skipped'),
+      ...counts,
       failingOnChangedLines: testCases.filter(
         (test) =>
           (test.status === 'failed' || test.status === 'error') && test.change === 'changed_line',

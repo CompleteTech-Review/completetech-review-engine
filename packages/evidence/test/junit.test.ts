@@ -222,3 +222,121 @@ describe('JUnit normalization', () => {
     ]);
   });
 });
+
+describe('JUnit aggregate and structure validation', () => {
+  it.each(['testsuite', 'testsuites'])('rejects contradictory optional counters on %s', (root) => {
+    const body = '<testcase name="t"/>';
+    const children = root === 'testsuite' ? body : `<testsuite>${body}</testsuite>`;
+    for (const attribute of ['tests="2"', 'failures="1"', 'errors="1"', 'skipped="1"'])
+      fails(xml(`<${root} ${attribute}>${children}</${root}>`), 'invalid_junit');
+  });
+
+  it.each(['-1', '1.5', '01', 'x', '', '9007199254740992'])(
+    'rejects malformed aggregate counter %s',
+    (value) => {
+      for (const attribute of ['tests', 'failures', 'errors', 'skipped'])
+        fails(
+          xml(`<testsuite ${attribute}="${value}"><testcase name="t"/></testsuite>`),
+          'invalid_junit',
+        );
+    },
+  );
+
+  it('validates optional counters over each complete nested-suite subtree exactly once', () => {
+    const result = normalizeJunit(
+      xml(
+        '<testsuites tests="5" failures="1" errors="1" skipped="1">' +
+          '<testsuite tests="4" failures="1" errors="1" skipped="1">' +
+          '<testcase name="parent pass"/>' +
+          '<testsuite tests="3" failures="1" errors="1" skipped="1">' +
+          '<testcase name="fail"><failure/></testcase>' +
+          '<testcase name="error"><error/></testcase>' +
+          '<testsuite tests="1" failures="0" errors="0" skipped="1">' +
+          '<testcase name="skip"><skipped/></testcase>' +
+          '</testsuite></testsuite></testsuite>' +
+          '<testsuite tests="1"><testcase name="sibling pass"/></testsuite>' +
+          '</testsuites>',
+      ),
+      provenance,
+      changes,
+    );
+    expect(result.summary).toEqual({
+      tests: 5,
+      passed: 2,
+      failed: 1,
+      error: 1,
+      skipped: 1,
+      failingOnChangedLines: 0,
+    });
+  });
+
+  it.each([
+    [
+      'ancestor omits nested cases',
+      '<testsuite tests="1"><testcase name="parent"/><testsuite><testcase name="nested"/></testsuite></testsuite>',
+    ],
+    [
+      'nested suite contradicts root',
+      '<testsuites tests="1" failures="1"><testsuite failures="0"><testcase name="t"><failure/></testcase></testsuite></testsuites>',
+    ],
+    ['zero tests hides a case', '<testsuite tests="0"><testcase name="t"/></testsuite>'],
+  ])('rejects nested aggregate inconsistency: %s', (_label, report) => {
+    fails(xml(report), 'invalid_junit');
+  });
+
+  it('accepts absent counters and individually supplied zero counters', () => {
+    const report =
+      '<testsuite failures="0" errors="0" skipped="0">' +
+      '<testsuite tests="0" failures="0" errors="0" skipped="0"/>' +
+      '<testsuite><testcase name="t"/></testsuite></testsuite>';
+    expect(normalizeJunit(xml(report), provenance, changes).summary.passed).toBe(1);
+  });
+
+  it.each([
+    [
+      'nested testcase',
+      '<testcase name="outer"><testcase name="nested"><failure/></testcase></testcase>',
+    ],
+    ['suite outcome', '<error message="setup failed"/><testcase name="t"/>'],
+    ['wrapped outcome', '<testcase name="t"><properties><failure/></properties></testcase>'],
+    ['result in output', '<testcase name="t"><system-out><error/></system-out></testcase>'],
+    ['nested outcome', '<testcase name="t"><failure><error/></failure></testcase>'],
+    [
+      'suite inside case',
+      '<testcase name="t"><testsuite><testcase name="nested"/></testsuite></testcase>',
+    ],
+    [
+      'nested root',
+      '<testsuites><testsuite><testcase name="nested"/></testsuite></testsuites><testcase name="t"/>',
+    ],
+    [
+      'unknown wrapper',
+      '<extension><testcase name="hidden"><failure/></testcase></extension><testcase name="t"/>',
+    ],
+  ])('rejects unsupported result-bearing structure: %s', (_label, body) => {
+    fails(xml(`<testsuite>${body}</testsuite>`), 'invalid_junit');
+  });
+
+  it('rejects testcases and outcomes directly under a testsuites root', () => {
+    for (const misplaced of ['<testcase name="hidden"><failure/></testcase>', '<failure/>'])
+      fails(
+        xml(`<testsuites>${misplaced}<testsuite><testcase name="t"/></testsuite></testsuites>`),
+        'invalid_junit',
+      );
+  });
+
+  it('allows benign properties and output markup without interpreting it as results', () => {
+    const result = normalizeJunit(
+      xml(
+        '<testsuites><properties><property name="seed" value="1"/></properties><testsuite>' +
+          '<system-out><log>setup output</log></system-out><testcase name="t">' +
+          '<properties><property name="tag"><value>unit</value></property></properties>' +
+          '<system-err>diagnostic</system-err><failure><detail>stack trace</detail></failure>' +
+          '</testcase></testsuite></testsuites>',
+      ),
+      provenance,
+      changes,
+    );
+    expect(result.summary).toMatchObject({ tests: 1, failed: 1, passed: 0 });
+  });
+});
