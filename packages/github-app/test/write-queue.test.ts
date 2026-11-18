@@ -256,7 +256,7 @@ describe('createWriteQueue', () => {
     expect(times).toEqual([1_700_000_030_000]);
   });
 
-  it('removes an aborted queued write without charging it', async () => {
+  it('removes an aborted queued write without charging it when abort propagation stops', async () => {
     const limits: WriteQueueLimits = {
       minIntervalMs: 0,
       buckets: [{ capacity: 1, refillPerMs: 1 / 1000 }],
@@ -265,6 +265,7 @@ describe('createWriteQueue', () => {
     const queue = createWriteQueue({ limits });
     const first = record(queue, 1);
     const controller = new AbortController();
+    controller.signal.addEventListener('abort', (event) => event.stopImmediatePropagation());
     const write = vi.fn(() => Promise.resolve('never'));
     const aborted = queue.schedule(
       { installationId: '42', method: 'PATCH' },
@@ -280,9 +281,30 @@ describe('createWriteQueue', () => {
     expect(third.times).toEqual([1_700_000_001_000]);
   });
 
-  it('forwards abort to a dispatched write', async () => {
+  it('rechecks cancellation before dispatching and charging a write', async () => {
+    const controller = new AbortController();
+    const queue = createWriteQueue({
+      now: () => {
+        controller.abort();
+        return performance.now();
+      },
+    });
+    const request = { installationId: '42', method: 'PATCH' };
+    const cancelledWrite = vi.fn(() => Promise.resolve());
+    const nextWrite = vi.fn(() => Promise.resolve());
+    await expect(queue.schedule(request, cancelledWrite, controller.signal)).rejects.toMatchObject({
+      reason: 'cancelled',
+    });
+    const next = queue.schedule(request, nextWrite);
+    expect(cancelledWrite).not.toHaveBeenCalled();
+    expect(nextWrite).toHaveBeenCalledOnce();
+    await next;
+  });
+
+  it('forwards abort to a dispatched write when abort propagation stops', async () => {
     const queue = createWriteQueue();
     const controller = new AbortController();
+    controller.signal.addEventListener('abort', (event) => event.stopImmediatePropagation());
     let seen: AbortSignal | undefined;
     const running = queue.schedule(
       { installationId: '42', method: 'PATCH' },
@@ -296,9 +318,10 @@ describe('createWriteQueue', () => {
     );
     const assertion = expect(running).rejects.toThrow('aborted');
     await vi.advanceTimersByTimeAsync(0);
-    controller.abort();
+    const reason = new Error('caller cancelled');
+    controller.abort(reason);
     await assertion;
-    expect(seen?.aborted).toBe(true);
+    expect(seen?.reason).toBe(reason);
   });
 
   it('refuses invalid, read, pre-aborted and overflowing requests', async () => {

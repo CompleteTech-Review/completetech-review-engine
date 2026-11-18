@@ -18,6 +18,8 @@
  * are "content-generating", so every write is charged against the content budget.
  */
 
+import { addAbortListener } from 'node:events';
+
 export const GITHUB_SECONDARY_RATE_LIMITS = Object.freeze({
   maxConcurrentRequests: 100,
   restPointsPerMinute: 900,
@@ -133,7 +135,8 @@ export interface WriteQueueOptions {
 interface Entry {
   readonly run: () => void;
   readonly signal: AbortSignal | undefined;
-  readonly onAbort: () => void;
+  readonly cancel: () => void;
+  abortSubscription: ReturnType<typeof addAbortListener> | undefined;
 }
 
 interface Installation {
@@ -266,7 +269,12 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
       current.timer = undefined;
     }
     const entry = current.queue.shift()!;
-    entry.signal?.removeEventListener('abort', entry.onAbort);
+    entry.abortSubscription?.[Symbol.dispose]();
+    if (entry.signal?.aborted) {
+      entry.cancel();
+      drain(id, current);
+      return;
+    }
     buckets.forEach((_, index) => {
       current.tokens[index]! -= 1;
     });
@@ -308,29 +316,34 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
       return new Promise<T>((resolve, reject) => {
         const entry: Entry = {
           signal,
-          onAbort: () => {
-            const index = current.queue.indexOf(entry);
-            if (index < 0) return;
-            current.queue.splice(index, 1);
-            reject(new WriteQueueError('cancelled'));
-            drain(id, current);
-          },
+          cancel: () => reject(new WriteQueueError('cancelled')),
+          abortSubscription: undefined,
           run: () => {
             const controller = new AbortController();
-            const forward = () => controller.abort(signal?.reason);
-            signal?.addEventListener('abort', forward, { once: true });
+            const inFlightAbort = signal
+              ? addAbortListener(signal, () => controller.abort(signal.reason))
+              : undefined;
             // Invoke in this dispatch turn. The async wrapper captures synchronous
             // throws without delaying the call or running cleanup inline.
             const invoke = async () => write(controller.signal);
             invoke()
               .then(resolve, reject)
               .finally(() => {
-                signal?.removeEventListener('abort', forward);
+                inFlightAbort?.[Symbol.dispose]();
                 finished(id, current);
               });
           },
         };
-        signal?.addEventListener('abort', entry.onAbort, { once: true });
+        if (signal) {
+          entry.abortSubscription = addAbortListener(signal, () => {
+            const index = current.queue.indexOf(entry);
+            if (index < 0) return;
+            current.queue.splice(index, 1);
+            entry.abortSubscription?.[Symbol.dispose]();
+            entry.cancel();
+            drain(id, current);
+          });
+        }
         current.queue.push(entry);
         drain(id, current);
       });
