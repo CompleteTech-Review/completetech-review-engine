@@ -487,11 +487,11 @@ describe('applied suggestion detection', () => {
     }
   });
 
-  // The publisher (packages/review/src/publisher.ts) builds inline comment bodies from
-  // sanitizePublishedText, which escapes backticks. Until the composer can emit a
-  // suggestion block, comments this system publishes never carry one, so applied-suggestion
-  // capture is dormant. If this test fails, the composer contract changed: revisit #782.
-  it('pins that publisher-sanitized inline comments carry no extractable suggestion', () => {
+  // Pins the sanitizer half of the dormancy contract: a body built in the publisher's
+  // current inline format (packages/review/src/publisher.ts) through sanitizePublishedText
+  // carries no extractable suggestion. It does not execute the publisher, so a publisher
+  // change that bypasses sanitization is not detected here; revisit #782 before enabling.
+  it('pins that sanitized bodies in the publisher format carry no extractable suggestion', () => {
     const findingBody = `Use a constant.\n\n\`\`\`suggestion\nconst limit = MAX;\n\`\`\`\n`;
     const title = '```suggestion';
     const commentBody = `**HIGH · verified**\n\n${sanitizePublishedText(title, { maxLength: 500 })}\n\n${sanitizePublishedText(findingBody)}`;

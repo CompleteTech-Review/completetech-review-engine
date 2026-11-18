@@ -311,6 +311,11 @@ export interface SuggestionObservation {
     /** GitHub user id of the commit author; null when the author has no GitHub account. */
     readonly authorId: number | null;
     readonly authorIsBot: boolean;
+    /**
+     * Git committer time. This is committer-supplied metadata, not a GitHub-recorded
+     * time: callers must clamp it to a trusted observation time (for example push or
+     * webhook receipt time) before relying on cross-source ordering (#782).
+     */
     readonly committedAt: string;
   };
 }
