@@ -247,6 +247,26 @@ applied this way, the next run fails with "changed after it was applied", exactl
 as for any other migration. A later foreign key follows the same flow, with the
 `NOT VALID` + `VALIDATE CONSTRAINT` pair as the manual step 2.
 
+## Change audit log
+
+`audit_events` (migration `0007`) is append-only: a trigger rejects every UPDATE,
+DELETE and TRUNCATE, including for the schema owner. Two writers append to it
+through the RLS-bound `TenantDatabase`:
+
+- `writeTenantAuthorization` records `authorization.<action>.<outcome>` decisions.
+- `writeChangeAudit` records sensitive changes as `<category>.<operation>`, where
+  the category is one of `configuration`, `model`, `connection`, `override`,
+  `plan_write` or `billing`. Each row carries the actor, the scope (`tenant`,
+  `installation` or `repository`), an optional resource, an optional 40-hex SHA
+  and a flat map of scalar details. Details must never contain credentials or
+  tokens; the writer rejects nested values and long strings. An equal retry with
+  the same event id converges; a different payload under that id fails closed.
+
+`listTenantAuditEvents(database, tenantId, query)` reads one tenant's trail newest
+first. It filters by category, exact action, actor id or SHA and pages with an
+opaque keyset cursor (`nextCursor`, limit 1 to 200). Row security binds the read
+to the verified tenant, and a foreign row in the result fails the call closed.
+
 ## Durable webhook ingress storage
 
 Migration `0023_durable_webhook_ingress.sql` separates trusted routing metadata from
