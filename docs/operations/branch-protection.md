@@ -163,8 +163,8 @@ Required criteria:
   predicate, and requires gh 2.102.0 or later. Record-digest reads its values from the environment,
   and a running non-PR publish is never cancelled. A queued publish can still be superseded by a newer
   queued run, so a superseded commit may have no `sha-` tag or attestation.
-- **Runbook corrections:** the image runbooks describe the publish job as running on pushes to
-  `main` and on `workflow_dispatch`, never on pull requests, and do not describe a tag trigger. They
+- **Runbook corrections at #914:** the image runbooks then described the publish job as running
+  on pushes to `main` and on `workflow_dispatch`, never on pull requests, with no tag trigger. They
   state that local verification needs the `read:packages` scope, that the certificate SAN is the
   workflow identity while the OIDC issuer is in extension `1.3.6.1.4.1.57264.1.8`, and that the source
   ref is the run's ref.
@@ -191,6 +191,14 @@ same-tag refresh is not a stated requirement, so it is not a completion gate.
 
 The image runbooks are [image-verification.md](image-verification.md) and
 [container-images.md](container-images.md).
+
+Current publication policy (#1182) restricts publication to an explicitly authorized
+manual `workflow_dispatch` on `main` with the boolean `publish` input enabled. That
+input defaults to `false`. Pull requests, main pushes and default manual runs build
+without publishing; all three image builds and the packaged API smoke test must pass
+before a requested publish starts. This scheduling restriction leaves the required
+checks, protected merge rules, publisher permissions and attestation verification
+intact. The historical publish evidence above does not verify the new dispatch gate.
 
 Additional source hardening (delivered in this PR; optional in the readiness comment
 [6756617014](https://github.com/CompleteTech-Review/completetech-review-engine/issues/914#issuecomment-6756617014),
