@@ -343,6 +343,14 @@ and it does not close #320.
   Anthropic. Durable per-invocation costing/reconciliation remains
   `CTR-E06-F04-T02`.
 
+## Recording sanitized replay fixtures
+
+The [fixture recorder](fixture-recorder.md) explicitly captures an authorized
+adapter invocation into a bounded, redacted local fixture store for deterministic
+mock replay. Its static public-token policy is trusted source configuration;
+schema validation alone does not establish privacy. The recorded content is
+sanitized and is not an exact copy of the private response.
+
 ## Known limitations
 
 - `ProviderError` is matched by `instanceof`. A second copy of `@ctr/core` in one process
