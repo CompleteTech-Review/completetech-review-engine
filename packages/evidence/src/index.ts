@@ -35,3 +35,11 @@ export {
   type CoverageOptions,
 } from './coverage.js';
 export { type ChangedFile, type ChangeMatch, type LineRange } from './changed-lines.js';
+export {
+  normalizeToolJson,
+  type ToolJsonFormat,
+  type ToolJsonOptions,
+  type JsonEvidenceOrigin,
+  type NormalizedToolJson,
+  type NormalizedJsonResult,
+} from './json-normalizer.js';

@@ -4,8 +4,8 @@
 
 Assessment for [#706](https://github.com/CompleteTech-Review/completetech-review-engine/issues/706),
 CTR-REQ-018 and CTR-REQ-019. Source baseline: main commit
-`36ee69c1128460c6e1fd86756e9045beb61e5615`, tree
-`8c4c80ac24f2211881d20d0a36040c57ad8c8b91`, inspected 2026-11-18.
+`3a50164d8c49ad617404ca2044ae15e21e90e24d`, tree
+`9db1589a029d455878d6fe284713b8a2d7dea653`, inspected 2026-11-18.
 This is a bounded repository assessment, not deployment approval or a penetration
 test. The [replacement engineering contract](../spec/replacement-contract-v1.md)
 supplies the authority boundary. Original Product Spec v1.2 §§30/31 and figures
@@ -48,17 +48,19 @@ queue message is never independently sufficient authority.
 
 ## Assets, principals and data flows
 
-| Asset                                                                 | Allowed principal/purpose                                            | Security consequence of loss                                             |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| App signing keys, installation tokens, OAuth tokens, session keys     | Distinct App adapters, identity server and authorized operators      | Impersonation, repository writes, tenant access                          |
-| Repository captures, base policy, custom instructions and findings    | Authorized tenant/run services; untrusted as executable instructions | Source disclosure, policy bypass, false review result                    |
-| Model credentials, activation reviews and model-use grants            | Tenant-bound registry and trusted provider adapter                   | Cross-tenant inference, secret disclosure, unapproved cost/data transfer |
-| Inbox/outbox, workflow identities, execution and publication receipts | Restricted ingress, queue, worker and publication services           | Replay, lost work, duplicate effects, fabricated completion              |
-| Tenant records, membership and scoped audit history                   | Checked tenant sessions; separately provisioned administration       | Cross-tenant disclosure or elevation                                     |
-| Unknown-tenant denial log and routing projections                     | Separate narrowly checked global capabilities                        | Identity leakage, forged authority, denial of service                    |
-| Evidence plaintext, ciphertext, keys and bearer download URLs         | Authorized binding, evidence operator and key/object stores          | Evidence substitution or cross-tenant source disclosure                  |
-| Billing channel, entitlements, reservations, usage and settlements    | Future authenticated billing callers and restricted ledger writers   | Double charge, overspend, altered balances or payment data leakage       |
-| Build inputs, images, attestations and release authority              | Maintainers, restricted CI jobs and authorized publishers            | Persistent compromise of every runtime boundary                          |
+| Asset                                                                 | Allowed principal/purpose                                            | Security consequence of loss                                              |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| App signing keys, installation tokens, OAuth tokens, session keys     | Distinct App adapters, identity server and authorized operators      | Impersonation, repository writes, tenant access                           |
+| Repository captures, base policy, custom instructions and findings    | Authorized tenant/run services; untrusted as executable instructions | Source disclosure, policy bypass, false review result                     |
+| Model credentials, activation reviews and model-use grants            | Tenant-bound registry and trusted provider adapter                   | Cross-tenant inference, secret disclosure, unapproved cost/data transfer  |
+| Inbox/outbox, workflow identities, execution and publication receipts | Restricted ingress, queue, worker and publication services           | Replay, lost work, duplicate effects, fabricated completion               |
+| Tenant records, membership and scoped audit history                   | Checked tenant sessions; separately provisioned administration       | Cross-tenant disclosure or elevation                                      |
+| Unknown-tenant denial log and routing projections                     | Separate narrowly checked global capabilities                        | Identity leakage, forged authority, denial of service                     |
+| Evidence plaintext, ciphertext, keys and bearer download URLs         | Authorized binding, evidence operator and key/object stores          | Evidence substitution or cross-tenant source disclosure                   |
+| Billing channel, entitlements, reservations, usage and settlements    | Future authenticated billing callers and restricted ledger writers   | Double charge, overspend, altered balances or payment data leakage        |
+| Build inputs, images, attestations and release authority              | Maintainers, restricted CI jobs and authorized publishers            | Persistent compromise of every runtime boundary                           |
+| Redacted response fixtures and retained request/shape metadata        | Caller-authorized tenant capture/replay with private local storage   | Private prompt inference, cross-tenant replay or unapproved provider cost |
+| Developer feedback and per-agent precision observations               | Verified publication bindings and caller-authorized feedback actors  | Forged verdicts, cross-run attribution or misleading evaluation gates     |
 
 Attacker principals include anonymous HTTP clients, a member of another tenant,
 a contributor controlling a PR or comment, a compromised provider/tool output,
@@ -84,6 +86,8 @@ principals whose messages still require authentication, bounds and scope checks.
 | B14      | Runtime data → logs/traces/metrics                                 | Redacted configuration, fixed errors and projected telemetry                       |
 | B15      | Contributor/dependency → CI → image/release/deployment             | Repository gates and explicit image-publication policy                             |
 | B16      | Grafana/direct SQL → tenant-pinned dashboard reader                | Administrator-provisioned per-tenant datasource; separate from application factory |
+| B17      | Provider response → private fixture file → mock replay             | Explicit recorder library; no automatic runtime or operator recording              |
+| B18      | Developer observations → finding feedback → precision scoring      | Pure mapping/scoring libraries; authenticated ingestion and persistence unwired    |
 
 STRIDE notation: **S** spoofing, **T** tampering, **R** repudiation, **I** information
 disclosure, **D** denial of service, **E** elevation of privilege. Threats below
@@ -398,6 +402,16 @@ are short-lived bearer capabilities bound to metadata/ciphertext; the
 [HTTP handler](../../packages/evidence/src/download-http.ts) fixes the authorized
 profile, applies no-store/no-referrer and bounds concurrent responses/deadline.
 
+The [JSON adapters](../architecture/json-normalizer.md) separately bound ESLint
+and Vitest report structure, counters, paths, diagnostics and decoded duplicate
+keys. Their `executed` origin is an independent trusted-caller attestation, never
+authority acquired from successfully parsing report bytes or an uploader's
+claim. Unverified origins stay advisory. These pure adapters return normalized
+payloads; `EvidenceRuntime.ingest` remains SARIF-only. They do not authenticate
+tool execution, create encrypted receipts or bind JSON reports to a tenant and
+immutable head. Future callers must supply those controls before treating parsed
+output as execution evidence; see the [JSON regression suite](../../packages/evidence/test/json-normalizer.test.ts).
+
 Verification targets: [runtime](../../packages/evidence/test/runtime.test.ts),
 [envelope](../../packages/evidence/test/envelope.test.ts),
 [HTTP](../../packages/evidence/test/download-http.test.ts),
@@ -541,6 +555,75 @@ explicitly outside #1084's bounded source acceptance. Later administrative grant
 or policy drift can invalidate the provisioning-time checks. Rollback revokes the
 dedicated capability and removes its datasource while retaining tenant RLS.
 
+### B17 — Response recording, private fixtures and replay (S/T/I/D/E; high)
+
+The [fixture recorder](../../packages/review/src/fixture-recorder.ts) crosses a
+separate provider-response → local-file → replay boundary. Its files are not the
+encrypted EvidenceArtifacts of B12 and are not protected by B14's observability
+projections. A caller must authorize both capture and replay, supply an already
+authorized adapter, and isolate the trusted private directory per tenant/trust
+domain. A request digest is neither tenant identity nor an access grant. No
+automatic gateway/operator integration or recording is enabled by this library.
+
+The [recorder contract](../architecture/fixture-recorder.md) keeps requests in
+memory, replaces free text and private scalar values, validates structured output
+before and after transformation, and pins a copied redaction policy. The bounded
+`publicStrings` list and schema property names must be source-owned public policy,
+never derived from tenant input, prompts, private output or credentials. A schema
+proves shape, not privacy; declaring a private value public defeats this policy.
+Unsalted request digests reveal equality and permit low-entropy guessing. Array
+cardinality, optional-field presence, schema names, usage and finish reason remain
+sensitive metadata. Do not record when those residual facts cannot be retained.
+
+The directory and files require the current UID and exact `0700`/`0600` modes.
+Bounded, canonical reads reject final symlinks, nonregular files, incorrect policy
+digests and unsafe scalar vocabulary. Publication writes only sanitized bytes,
+checks the opened descriptor, syncs, links without replacing an existing fixture,
+removes the temporary link and syncs the directory. These controls trust ancestors
+and other processes with the same UID; they are not a hostile same-UID filesystem
+sandbox. A crash/cancellation can leave a sanitized temporary file or published
+fixture with uncertain acknowledgement; inspect/replay rather than overwrite.
+
+Verification targets: the [recorder tests](../../packages/review/test/fixture-recorder.test.ts)
+cover schema-incompatible redaction, mutable/accessor inputs, malformed usage,
+identity mismatch, unsafe paths/modes/envelopes, duplicate races and cancellation.
+The caller's deadline bounds waiting, not remote execution; the busy slot remains
+held until work settles. Separate recorder instances can both invoke before only
+one publishes, so duplicate checks are not once-only paid dispatch. Trusted
+composition must enforce actor/tenant, terms, endpoint, credentials and budget
+admission before every network operation. Replay creates a mock adapter and never
+falls back to a real provider; synthetic stream chunks do not reproduce vendor
+stream boundaries or private finding semantics. Tests use synthetic providers;
+live recording, legal permission and deployed confidentiality are unverified.
+Retain existing fixtures under their access/retention policy during rollback.
+
+### B18 — Developer feedback and precision attribution (S/T/R/I; moderate)
+
+Forged actors, unrelated publication IDs, withdrawn reactions or untrusted times
+can manufacture acceptance/rejection or corrupt evaluation metrics. The
+[feedback mapper](../../packages/github-app/src/feedback-signals.ts) uses a supplied
+published-finding index, rejects malformed attributable records, ignores bot/ghost
+or unattributable actors, and requires a trusted eligible-reactor set. The caller
+must authenticate deliveries and scope the index and eligible actors to the same
+installation/repository/run; these pure functions establish none of that authority.
+[Scoring](../../packages/evaluation/src/feedback-precision.ts) validates finding/run
+links, deduplicates signals, retains neutral overrides and treats reopen as
+withdrawal of thread resolution rather than all previous feedback.
+
+Verification targets: [mapping](../../packages/github-app/test/feedback-signals.test.ts),
+[entrypoint](../../packages/github-app/test/feedback-entry.test.ts),
+[domain](../../packages/core/test/feedback-signals.test.ts) and
+[precision](../../packages/evaluation/test/feedback-precision.test.ts) tests.
+Residual: receipt-time ordering is approximate; a commit timestamp is untrusted
+without caller normalization. Current reaction snapshots cannot withdraw appended
+history, and immutable feedback rows must not be replaced/deleted to simulate it.
+The current sanitized publisher emits no extractable suggestion; activating that
+capture requires a reviewed publisher/trust contract. The
+[component limitations](../../packages/github-app/README.md) keep webhook/polling
+composition, live actor eligibility, durable withdrawal/persistence semantics and
+evaluation-gate integration open under #782. Synthetic mapping does not prove
+authenticated feedback capture or production precision.
+
 ## Review and acceptance record
 
 The boundary inventory and source-backed mitigations above provide the reviewable
@@ -553,7 +636,7 @@ separation, gateway spending/data transfer, and future planner/payment writes.
 
 | Acceptance item                    | Status / required evidence                                                                                                           |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Boundary inventory and mitigations | Documented B01–B16; gaps and evidence scope explicit                                                                                 |
+| Boundary inventory and mitigations | Documented B01–B18; gaps and evidence scope explicit                                                                                 |
 | Reviewed by security               | Pending independent **human** security acceptance of the final CI-green commit; authoring this file and AI reviews do not satisfy it |
 | Final-head engineering reviews     | Two fresh independent zero-finding reviews required by the replacement contract; later edits invalidate them                         |
 | External penetration test          | Separate #707 scope and authorization; not performed by this assessment                                                              |
