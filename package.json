@@ -26,7 +26,7 @@
     "test": "pnpm test:turbo-env && turbo run test --concurrency=2",
     "test:turbo-env": "node --test scripts/turbo-environment.test.mjs",
     "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "turbo run typecheck --concurrency=2",
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
     "planning:validate": "python3 scripts/ctr_plan.py validate",
     "planning:test": "python3 -m unittest discover -s scripts/tests",
