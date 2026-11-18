@@ -1,6 +1,6 @@
 # 0003 — APPROVE capability in v1
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-02
 - **Owner:** CompleteTech LLC
 - **Supersedes:** none
@@ -37,8 +37,17 @@ check (§16, CTR-REQ-055).
 ## Decision
 
 Ship **no APPROVE capability in v1**. Publish COMMENT reviews and one aggregate
-check. If a tenant enables approval later, it must follow §16: explicit organization
-opt-in, path scoping, dismissal on new pushes, and an audit record.
+check, which teams must configure as required. Tenant configuration alone cannot
+enable APPROVE in v1. A later capability requires a new ADR and security review,
+then explicit organization opt-in, path scoping, dismissal or supersession on new
+pushes, and an audit record. This retains CTR-REQ-029's safeguards; the unavailable
+original §16 text has not been verified here.
+
+Accepted on 2026-11-18 as the current campaign engineering decision under the
+owner's explicit delegation to the engineering agent. This confirms the existing
+conservative default; it is not a historical human signature, publisher test result
+or authorization to activate approvals. Runtime enforcement and the publisher
+acceptance tests remain separate work.
 
 ## Consequences
 
@@ -52,11 +61,15 @@ opt-in, path scoping, dismissal on new pushes, and an audit record.
 
 ## Evidence
 
-- `planning/requirements.md` CTR-REQ-055 and CTR-REQ-029.
+- [Requirements](../../planning/requirements.md): CTR-REQ-055 and CTR-REQ-029.
+- [Replacement engineering contract](../spec/replacement-contract-v1.md), policy
+  and publication boundary: default COMMENT, failure cannot become approval, and
+  approval governance does not prove implementation or recover §16.
 - Publisher test requirement: the default configuration never approves (#785).
 
 ## Approval
 
-| Date       | Actor             | Action                            |
-| ---------- | ----------------- | --------------------------------- |
-| 2026-11-02 | Goal orchestrator | Proposed with recommended default |
+| Date       | Actor                                              | Action                                                                                                    |
+| ---------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 2026-11-02 | Goal orchestrator                                  | Proposed with recommended default                                                                         |
+| 2026-11-18 | Engineering agent, under explicit owner delegation | Accepted no APPROVE capability in v1; COMMENT plus required aggregate check; later approval remains gated |

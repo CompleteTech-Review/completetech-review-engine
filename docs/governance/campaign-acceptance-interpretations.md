@@ -1,8 +1,8 @@
 # Campaign acceptance interpretations
 
-Refs #1160, #419, #877 and #236.
+Refs #1160, #419, #877, #441 and #236.
 
-This record makes two scope decisions explicit under the repository owner's
+This record makes three scope decisions explicit under the repository owner's
 delegation to finish the campaign and the committed
 [replacement engineering contract](../spec/replacement-contract-v1.md).
 That contract authorizes identified component derivations when the original
@@ -17,10 +17,10 @@ and subsequent comparison remain open under #236. Neither the implemented schema
 nor passing policy tests proves equivalence to unknown original sections.
 
 The original issue wording and approved planning manifest remain unchanged as
-historical evidence. For the current engineering contract, the two literal
+historical evidence. For the current engineering contract, the three literal
 original-section conformance criteria below are superseded by the explicit
 component mappings. After independent review, protected integration and green
-main, close #419 and #877 as **superseded / not planned under the original
+main, close #419, #877 and #441 as **superseded / not planned under the original
 wording**, rather than asserting that their unavailable-source criteria were
 completed. Record the bounded implementation evidence in each closure comment.
 This is an explicit scope decision, not a claim to have imported or verified the
@@ -81,7 +81,41 @@ The existing `fail_open` and `fail_closed_for_mandatory` policies resolve
 identically for required-work safety. Recording that fact introduces no new
 customer-visible distinction. Authorized overrides and their audit records,
 general durable DAG execution/recovery, live GitHub publication and integrated
-parent outcomes remain separate work. Proposed ADR0003 remains unchanged.
+parent outcomes remain separate work. This mapping does not grant approval capability; ADR0003 governs that separate decision.
+
+## #441 — workflow document schema and examples
+
+Trace: `CTR-E13-F02-T02`; CTR-REQ-004 and CTR-REQ-045.
+
+Original criteria retained for audit:
+
+- “Schema covers every §14 node type”
+- “Published with examples”
+
+The [workflow document component contract](../architecture/workflow-document.md)
+replaces the unverifiable original-section completeness claim with the existing
+versioned contract derived from the fourteen kinds retained in migration 0018:
+`trigger`, `routing`, `shared_scanner`, `specialist_agent`, `model_turn`,
+`context_transform`, `parallel_branch`, `consensus`, `arbitrator`, `budget`,
+`human`, `publisher`, `re_review` and `finish`. Acceptance requires:
+
+- the runtime V1 validator, [published JSON Schema](../schemas/workflow-document-v1.schema.json)
+  and [complete example](../examples/workflow-document-v1.json) to agree;
+- every retained kind to be exercised by the example and conformance tests;
+- strict field, bound, reference, acyclicity, connected-completion and
+  continued-context rejection tests to remain intact.
+
+JSON and YAML share the data contract. Safe YAML loading remains a caller
+responsibility; the parser accepts already parsed data. The generated JSON
+Schema checks structure, while the runtime validator also checks graph
+relationships. Neither representation authorizes execution.
+
+This disposition covers schema publication and validation only. It does not
+connect parsing to storage writes or establish interpreter scheduling, model
+reference resolution, tenant authorization, budget enforcement, recovery or
+publication semantics. Those capabilities remain separate implementation work.
+Original-source import and comparison remain open under #236. Closing the
+superseded original wording must not assert recovery or verification of §14.
 
 ## Evidence and review limits
 

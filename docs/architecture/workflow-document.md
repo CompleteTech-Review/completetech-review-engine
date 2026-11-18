@@ -119,6 +119,9 @@ existing persisted versions must retain the interpreter contract they were pinne
 to. The library does not mutate its input or persist a document.
 
 Publication and validation of this replacement are independently testable. The
-claim “covers every §14 node type” remains unverified while the original is absent;
-#441 therefore remains open. Source reconciliation under #236 can explicitly adopt
-or amend this replacement without pretending the original was recovered.
+claim “covers every §14 node type” remains unverified while the original is absent.
+The [campaign acceptance disposition](../governance/campaign-acceptance-interpretations.md#441--workflow-document-schema-and-examples)
+adopts the bounded component criteria above and supersedes #441's unverifiable
+original wording after independent review, protected integration and green main.
+Source reconciliation remains open under #236 and may amend this replacement
+without pretending the original was recovered.
