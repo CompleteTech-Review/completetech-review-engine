@@ -4,8 +4,8 @@
 
 Assessment for [#706](https://github.com/CompleteTech-Review/completetech-review-engine/issues/706),
 CTR-REQ-018 and CTR-REQ-019. Source baseline: main commit
-`cfc2b8817fdbfa92df6836b19fd6fb6baa7f748f`, tree
-`e5929cd7cbe4b81d7e1f0f2a7d7c02964cdcf591`, inspected 2026-11-18.
+`e06be4c2a52fa7c651bac766173f32071c52a8e8`, tree
+`ecdb12ac8fd0c8c1f0329a4cae6a6556e5eac136`, inspected 2026-11-18.
 This is a bounded repository assessment, not deployment approval or a penetration
 test. The [replacement engineering contract](../spec/replacement-contract-v1.md)
 supplies the authority boundary. Original Product Spec v1.2 §§30/31 and figures
@@ -213,6 +213,19 @@ fetch or canonicalization. [Custom-instruction assessment](../../packages/core/s
 is a bounded pattern detector, not an injection firewall. The
 [fixture gateway](../../packages/review/src/fixture-gateway.ts) schema-validates
 findings and treats provider claims as `model_inferred`, without tool authority.
+
+The [changed-area store](../../packages/db/src/change-area-store.ts) derives paths
+from the run's own retained-provenance snapshot, rejecting legacy captures without
+that provenance. [Migration 0047](../../packages/db/migrations/0047_review_run_change_areas.sql)
+binds the immutable classification to the exact run/snapshot/head/tenant tuple
+under forced RLS, preventing snapshot rebinding and conflicting replay.
+[Supported admission](../../apps/worker/src/admit-snapshot.ts) returns only after
+classification commits; failure leaves recoverable durable admission state without
+handoff through that service. [Store tests](../../packages/db/test/change-area-store.pg.test.ts)
+and [admission tests](../../apps/worker/test/admit-snapshot.test.ts) target those
+boundaries. The [path taxonomy](../architecture/changed-areas.md) does not prove
+remote source authenticity, content-sensitive routing or sandbox safety; callers
+bypassing the supported service need their own admission gate.
 
 Verification targets: [base reader](../../packages/github-app/test/base-config.test.ts),
 [run binding](../../packages/db/test/base-config-binding.pg.test.ts),
@@ -483,12 +496,13 @@ rejecting unsafe provisioning atomically. The only global exception is manifest
 [Dashboard queries](../../infra/observability/dashboards/review-operations.json)
 and the [restricted-login suite](../../packages/db/test/review-telemetry-dashboard.test.ts)
 cover aggregates, changed dropdowns/predicates/`set_config`, reconnects, mutation,
-sensitive columns, global-column limits and provisioning drift. Recorded baseline
-CI evidence on the assessed main commit is
+sensitive columns, global-column limits and provisioning drift. Recorded historical
+CI evidence on predecessor main `cfc2b8817fdbfa92df6836b19fd6fb6baa7f748f` is
 [run 44263152193, job 134661163326](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/44263152193/job/134661163326):
 16/16 telemetry tests with the matching migration catalog. This is historical
 owned-PostgreSQL evidence, not a new execution by this assessment or live Grafana
-assurance. Prior author attestations do not establish independent review; this
+assurance, and does not certify the updated source baseline or new PR head.
+Prior author attestations do not establish independent review; this
 follow-up requires two fresh final-head reviews and protected merge before bounded
 source acceptance is closed. It does not retroactively certify an earlier review.
 
@@ -524,6 +538,7 @@ and negative tests, examine at least one cross-tenant/replay/uncertain-outcome p
 and verify that source-only claims are not presented as runtime assurance.
 No security-review approval is prefilled here. The
 [Definition of Done](../governance/definition-of-done.md) remains the merge gate.
+Repository/hosted CI and both independent reviews remain pending for the new PR head.
 
 Revisit this model when a new caller/route, privilege, provider, payment channel,
 sandbox runner, store or external write is added. Updates must include changed

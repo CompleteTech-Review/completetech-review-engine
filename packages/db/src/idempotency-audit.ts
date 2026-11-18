@@ -76,6 +76,12 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'One immutable receipt per run; replay requires the same exact head, input and configuration digests.',
   },
   {
+    table: 'review_run_change_areas',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One immutable changed-area classification per run; replay must reproduce the same digest from the snapshot.',
+  },
+  {
     table: 'installation_control_grants',
     mechanism: 'natural_key',
     keyColumns: ['role_oid'],

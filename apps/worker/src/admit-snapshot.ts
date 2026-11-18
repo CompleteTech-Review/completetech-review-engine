@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  openChangeAreaStore,
   openCommitSnapshotStore,
   openTenantDatabase,
   type SnapshotAdmissionBinding,
@@ -90,6 +91,7 @@ export function createSnapshotAdmissionServiceInternal(
   const schema = configuration.schema;
   if (!UUID.test(tenantId)) throw new SnapshotAdmissionRuntimeError('configuration');
   const store = openCommitSnapshotStore(database);
+  const changeAreas = openChangeAreaStore(database);
 
   async function admit(value: SnapshotAdmissionInput, signal?: AbortSignal) {
     const request = input(value);
@@ -109,6 +111,16 @@ export function createSnapshotAdmissionServiceInternal(
           }
         },
       );
+      checkSignal(signal);
+      // Admission and classification commit separately. Never hand off the run
+      // until its own persisted snapshot has a valid immutable classification;
+      // retrying admission recovers the same run and records it idempotently.
+      await changeAreas.record({
+        tenantId,
+        runId: receipt.runId,
+        expectedHeadSha: request.expectedHeadSha,
+        ...(signal ? { signal } : {}),
+      });
       checkSignal(signal);
       return receipt;
     } catch {
