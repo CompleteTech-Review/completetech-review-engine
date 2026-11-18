@@ -519,11 +519,19 @@ CI evidence on predecessor main `cfc2b8817fdbfa92df6836b19fd6fb6baa7f748f` is
 16/16 telemetry tests with the matching migration catalog. This is historical
 owned-PostgreSQL evidence, not a new execution by this assessment or live Grafana
 assurance, and does not certify the updated source baseline or new PR head.
-Prior author attestations do not establish independent review; this
-follow-up requires two fresh final-head engineering reviews and permitted protected
-integration before bounded source acceptance is closed. Because this assessment
-also serves #706, its separate human security acceptance gate must be satisfied
-before this PR may merge. It does not retroactively certify an earlier review.
+Current-source acceptance for #1084 was separately recorded on main
+`e1725aaa12887223cad5be08b191d17c581f0b46`: two fresh independent correctness and
+security audits found no blocking source defect, and
+[CI 44405301224](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/44405301224)
+passed all 16 telemetry tests on PostgreSQL 16.16, the full owned database verifier
+and the required general gates; the matching CodeQL run also passed. The
+[closure record](https://github.com/CompleteTech-Review/completetech-review-engine/issues/1084#issuecomment-6993124836)
+distinguishes this current-source evidence from historical premerge review timing
+and deferred live rollout. That bounded repair does not require this threat-model
+report to be merged. This report serves #706 and still requires its separate
+independent human security acceptance, fresh final-head engineering reviews and
+protected integration before it can merge. Neither record certifies an earlier
+review retroactively.
 
 Residual: [the runbook](../operations/review-telemetry-dashboard.md) requires
 approved secret delivery, verified TLS, tenant-authorized Grafana access, safe
