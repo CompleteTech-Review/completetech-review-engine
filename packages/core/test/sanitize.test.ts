@@ -908,3 +908,45 @@ describe('published text sanitizer', () => {
     expect(() => sanitizePublishedText('x', { maxLength: 1.5 })).toThrow();
   });
 });
+
+describe('legacy credential shapes adjacent to underscore emphasis (#1216)', () => {
+  const body = 'A1b2C3d4E5f6G7h8I9j0K1l2M3';
+  const shapes = [
+    `ghp_${body}`,
+    `gho_${body}`,
+    `ghu_${body}`,
+    `ghr_${body}`,
+    `github_pat_${body}`,
+    'AKIAABCDEFGHIJKLMNOP',
+    `xoxb-${body}`,
+  ];
+  const secret = (shape: string) => (shape.startsWith('AKIA') ? 'ABCDEFGHIJKLMNOP' : body);
+  const wrappers = [
+    (s: string) => `_${s}_ tail`,
+    (s: string) => `__${s}__ tail`,
+    (s: string) => String.raw`\_` + s + String.raw`\_ tail`,
+    (s: string) => `x_${s} tail`,
+    (s: string) => `**_${s}_** tail`,
+  ];
+  it.each(shapes.flatMap((shape) => wrappers.map((wrap) => [shape, wrap(shape)] as const)))(
+    'redacts %s in %s',
+    (shape, input) => {
+      const output = sanitizePublishedText(input);
+      expect(output).toContain('REDACTED');
+      expect(output).not.toContain(secret(shape).slice(0, 8));
+      expect(output).not.toContain(secret(shape).slice(-8));
+      expect(output).toContain('tail');
+    },
+  );
+
+  it('keeps short shapes, alphanumeric-attached prefixes and snake_case prose readable', () => {
+    for (const input of [
+      '_ghp_short_ ok',
+      `aghp_${body} ok`,
+      `${body}AKIAABCDEFGHIJKLMNOP ok`,
+      'foo_bar_baz ok',
+    ]) {
+      expect(sanitizePublishedText(input)).not.toContain('REDACTED');
+    }
+  });
+});
