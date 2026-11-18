@@ -344,7 +344,9 @@ jobs:
         run: pnpm --filter @ctr/db^... -r build
 
       - name: Run migration tests
-        run: pnpm --filter @ctr/db test
+        # Match the owned verification gate's bounded PostgreSQL concurrency.
+        # Keep the complete suite and time for the following migration smoke steps.
+        run: pnpm --filter @ctr/db test --maxWorkers=2
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
