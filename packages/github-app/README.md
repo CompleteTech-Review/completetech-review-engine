@@ -41,3 +41,35 @@ A reaction listing is a current observation: a removed reaction is absent from t
 Webhook redeliveries reuse the delivery GUID, so their signals share an idempotency key with a later `occurredAt`; precision scoring counts them once at the earliest time. Empty (deletion-only) suggestion blocks are not detected. Review dismissal maps to `override` for the review's findings under this bounded policy; that observation does not distinguish a false positive from a stale review dismissed after a fix. Revisit that interpretation before it drives a precision gate. The domain contract also accepts finding-linked `dismiss` and `false_positive` signals, but command/API capture is future integration work.
 
 These are pure functions that make no GitHub requests and are tested with synthetic fixture payloads only. They do not subscribe to deliveries, poll reactions, read publications or persist signals. The caller must provide the verified delivery and a trusted `PublishedFindingIndex` scoped to the same installation/repository/run. Persistence must require the finding link and extend the stored signal vocabulary for `suggestion_applied` and `override`; webhook/runtime wiring, reaction withdrawal semantics and evaluation-gate/series integration remain open under #782.
+
+## Write queue
+
+`createWriteQueue()` paces GitHub writes per installation. Spec §4A is not in this
+repository, so the limits come from GitHub's public
+[secondary rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#about-secondary-rate-limits):
+100 concurrent requests, 900 REST points per minute (most reads cost 1, most writes 5), 80
+content-generating requests per minute and 500 per hour, and at least one second between
+mutative requests.
+
+Every POST, PATCH, PUT and DELETE counts as a write and as content-generating, including
+check-run creates and updates, because GitHub does not list which endpoints generate
+content. Each installation has its own FIFO queue. Writes run one at a time, at least one
+second apart, and each takes a token from two buckets: 20 tokens refilled at 60 per
+minute, and 100 tokens refilled at 400 per hour. Even from full buckets that allows at
+most 80 writes in any minute and 500 in any hour. The one-second spacing estimates
+300 points per minute for ordinary 5-point writes. GitHub also has endpoints with
+undisclosed different costs and potentially lower limits, so neither this calculation
+nor `requestPoints(method)` guarantees spare read capacity or admission by GitHub.
+A write is charged when dispatched, whether it succeeds or
+fails. Aborting before dispatch removes it without charge. `pause(installationId, ms)`
+holds an installation's writes, for example after a `Retry-After`. More than 1,000 waiting
+writes per installation are refused with `busy`.
+
+The queue is in-process. It does not coordinate several workers that share an
+installation, coordinate the global REST/GraphQL concurrency budget, or retry. Callers
+must account for other clients and respond to actual rate-limit/retry headers; the
+exported 100-request concurrency value is documentation, not a global semaphore.
+While writes are waiting, its timer keeps the process
+alive so they are not dropped on exit; a timer that only waits for buckets to refill does
+not. Writes still queued when a process is killed are lost and were never sent. Retry-After handling and annotation batching are
+separate work.
