@@ -409,12 +409,15 @@ class VerificationRunbookTests(unittest.TestCase):
     def test_publication_opt_in_and_nonpublishing_rollback_are_documented(self) -> None:
         images_text = " ".join(self.images_doc.split())
         branch_text = " ".join(self.branch_doc.split())
+        verify_text = " ".join(self.verify_doc.split())
         self.assertIn("input defaults to `false`", images_text)
         self.assertIn("--ref main -F publish=true", images_text)
         self.assertIn("Do not run it during a nonpublishing campaign", images_text)
         self.assertIn("Reverting the guard itself", images_text)
         self.assertIn("input defaults to `false`", branch_text)
         self.assertIn("does not verify the new dispatch gate", branch_text)
+        self.assertIn("input defaults to `false`", verify_text)
+        self.assertIn("other branches and tags cannot enter its publish job", verify_text)
 
     def test_workflow_comment_does_not_overclaim_publish_completion(self) -> None:
         text = IMAGES.read_text(encoding="utf-8")
