@@ -407,60 +407,72 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
       vi.useRealTimers();
     }
   });
-  it.each([9, 10])('checks the wall-clock deadline after audit at %i ms', async (elapsed) => {
-    vi.useFakeTimers();
-    try {
-      const start = Date.now();
-      const { ports } = setup();
-      const catalog = createModelRegistryCatalog(ports, { timeoutMs: 10, maxConcurrency: 1 });
-      vi.mocked(ports.audit).mockImplementation(async (_input, signal) => {
-        // Model a delayed continuation without running the cancellation timer.
-        vi.setSystemTime(start + elapsed);
-        expect(signal.aborted).toBe(false);
-        return { committed: true };
-      });
-      const result = catalog.list();
-      if (elapsed < 10) {
-        await expect(result).resolves.toEqual([
-          { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
-        ]);
-      } else {
-        await expect(result).rejects.toThrow('Catalog unavailable');
-      }
-      expect(ports.resolve).toHaveBeenCalledOnce();
-      expect(ports.audit).toHaveBeenCalledOnce();
-      expect(vi.mocked(ports.resolve).mock.calls[0]![0].aborted).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-  it.each([9, 10])('checks the wall-clock deadline after resolve at %i ms', async (elapsed) => {
-    vi.useFakeTimers();
-    try {
-      const start = Date.now();
-      const { ports } = setup();
-      const catalog = createModelRegistryCatalog(ports, { timeoutMs: 10, maxConcurrency: 1 });
-      const value = fixture();
-      vi.mocked(ports.resolve).mockImplementation(async (signal) => {
-        // Model a delayed resolve continuation without running the cancellation timer.
-        vi.setSystemTime(start + elapsed);
-        expect(signal.aborted).toBe(false);
-        return value;
-      });
-      const result = catalog.list();
-      if (elapsed < 10) {
-        await expect(result).resolves.toEqual([
-          { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
-        ]);
+  it.each([9, 10])(
+    'checks the synthetic Date.now deadline after audit at %i ms',
+    async (elapsed) => {
+      vi.useFakeTimers();
+      try {
+        const start = Date.now();
+        const { ports } = setup();
+        const catalog = createModelRegistryCatalog(ports, { timeoutMs: 10, maxConcurrency: 1 });
+        let abortedDuringAudit: boolean | undefined;
+        vi.mocked(ports.audit).mockImplementation(async (_input, signal) => {
+          // Model a delayed continuation without running the cancellation timer.
+          vi.setSystemTime(start + elapsed);
+          abortedDuringAudit = signal.aborted;
+          return { committed: true };
+        });
+        const result = catalog.list();
+        if (elapsed < 10) {
+          await expect(result).resolves.toEqual([
+            { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+          ]);
+        } else {
+          await expect(result).rejects.toThrow('Catalog unavailable');
+        }
+        expect(ports.resolve).toHaveBeenCalledOnce();
         expect(ports.audit).toHaveBeenCalledOnce();
-      } else {
-        await expect(result).rejects.toThrow('Catalog unavailable');
-        // An expired decision is never audited as a successful catalog read.
-        expect(ports.audit).not.toHaveBeenCalled();
+        // Asserted outside the port: the catalog sanitizes errors thrown inside ports.
+        expect(abortedDuringAudit).toBe(false);
+        expect(vi.mocked(ports.resolve).mock.calls[0]![0].aborted).toBe(false);
+      } finally {
+        vi.useRealTimers();
       }
-      expect(ports.resolve).toHaveBeenCalledOnce();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+    },
+  );
+  it.each([9, 10])(
+    'checks the synthetic Date.now deadline after resolve at %i ms',
+    async (elapsed) => {
+      vi.useFakeTimers();
+      try {
+        const start = Date.now();
+        const { ports } = setup();
+        const catalog = createModelRegistryCatalog(ports, { timeoutMs: 10, maxConcurrency: 1 });
+        const value = fixture();
+        let abortedDuringResolve: boolean | undefined;
+        vi.mocked(ports.resolve).mockImplementation(async (signal) => {
+          // Model a delayed resolve continuation without running the cancellation timer.
+          vi.setSystemTime(start + elapsed);
+          abortedDuringResolve = signal.aborted;
+          return value;
+        });
+        const result = catalog.list();
+        if (elapsed < 10) {
+          await expect(result).resolves.toEqual([
+            { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+          ]);
+          expect(ports.audit).toHaveBeenCalledOnce();
+        } else {
+          await expect(result).rejects.toThrow('Catalog unavailable');
+          // An expired decision is never audited as a successful catalog read.
+          expect(ports.audit).not.toHaveBeenCalled();
+        }
+        // Asserted outside the port: the catalog sanitizes errors thrown inside ports.
+        expect(abortedDuringResolve).toBe(false);
+        expect(ports.resolve).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });
