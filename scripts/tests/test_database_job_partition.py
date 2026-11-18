@@ -5,6 +5,8 @@ import re
 import subprocess
 import unittest
 
+import yaml
+
 WORKFLOW = Path(__file__).resolve().parents[2] / '.github/workflows/ci.yml'
 TEXT = WORKFLOW.read_text(encoding='utf-8')
 
@@ -20,9 +22,10 @@ class DatabasePartitionTests(unittest.TestCase):
     def test_aggregate_results(self):
         aggregate = job('database')
         self.assertIn('name: Database migrations', aggregate)
-        self.assertIn('needs: [database-work, database-operators, planner-operator, database-owned]', aggregate)
+        self.assertIn('needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]', aggregate)
         self.assertIn('if: ${{ always() }}', aggregate)
-        dependencies = {'DATABASE_RESULT': 'database-work', 'OPERATORS_RESULT': 'database-operators',
+        dependencies = {'DATABASE_RESULT': 'database-work', 'DATABASE_SHARD_2_RESULT': 'database-work-2',
+                        'OPERATORS_RESULT': 'database-operators',
                         'PLANNER_RESULT': 'planner-operator', 'OWNED_RESULT': 'database-owned'}
         for var, dep in dependencies.items():
             self.assertIn(f'{var}: ${{{{ needs.{dep}.result }}}}', aggregate)
@@ -34,22 +37,41 @@ class DatabasePartitionTests(unittest.TestCase):
         success = dict.fromkeys(dependencies, 'success')
         self.assertEqual(run(success), 0)
         for var in dependencies:
-            for result in ('failure', 'cancelled', 'skipped', ''):
-                with self.subTest(variable=var, result=result or 'missing'):
+            for result in ('failure', 'cancelled', 'skipped', '', 'unexpected', None):
+                with self.subTest(variable=var, result='missing' if result is None else result):
                     values = success.copy()
-                    if result:
+                    if result is not None:
                         values[var] = result
                     else:
                         del values[var]
                     self.assertNotEqual(run(values), 0)
 
     def test_partition_commands_and_setup(self):
-        migration, operators = job('database-work'), job('database-operators')
-        for part in (migration, operators):
+        migration, second, operators = (job('database-work'), job('database-work-2'),
+                                        job('database-operators'))
+        for part in (migration, second, operators):
             self.assertIn('timeout-minutes: 10', part)
             self.assertIn('sudo apt-get install -y postgresql-16 postgresql-contrib util-linux', part)
             self.assertIn('CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin', part)
             self.assertNotIn('continue-on-error:', part)
+        parsed = yaml.safe_load(TEXT)['jobs']
+        first_job, second_job = parsed['database-work'], parsed['database-work-2']
+        self.assertEqual(first_job['services'], second_job['services'])
+        first_steps, second_steps = first_job['steps'], second_job['steps']
+        self.assertEqual(first_steps[:-6], second_steps[:-1])
+        for index, steps in enumerate((first_steps, second_steps), 1):
+            suites = [step for step in steps if step['name'] == 'Run migration tests']
+            self.assertEqual(len(suites), 1)
+            self.assertEqual(suites[0]['run'],
+                             f'pnpm --filter @ctr/db test --maxWorkers=2 --shard={index}/2')
+            self.assertEqual(suites[0]['env'], {
+                'DATABASE_URL': 'postgres://ctr:ctr@localhost:5432/ctr', 'DB_TESTS_REQUIRED': '1'})
+            self.assertEqual(steps[8]['run'], 'node --test scripts/database-shards.test.mjs')
+            self.assertNotIn('if', first_job if index == 1 else second_job)
+            for step in steps:
+                self.assertNotIn('if', step)
+                self.assertNotIn('continue-on-error', step)
+        self.assertEqual(second_steps[-1]['name'], 'Run migration tests')
         self.assertIn('image: postgres:16-alpine', migration)
         self.assertIn('CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public', migration)
         migration_commands = ['tsx test/support/catalog-baseline.ts --inventory', 'pnpm --filter @ctr/db test',

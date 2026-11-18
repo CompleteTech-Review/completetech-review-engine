@@ -28,6 +28,8 @@ from pathlib import Path
 
 import yaml
 
+from database_shards import database_shard_problems
+
 DEFAULT_EXPORT = ".github/rulesets/main-protection.json"
 DEFAULT_WORKFLOWS = ".github/workflows"
 PROTECTED_BRANCH = "main"
@@ -261,7 +263,7 @@ def pull_request_filter_problems(pr_filter: object) -> list[str]:
 # to prove that skipped, cancelled, missing or failed prerequisites fail the gate.
 DATABASE_AGGREGATE = {
     "name": "Database migrations",
-    "needs": ["database-work", "database-operators", "planner-operator", "database-owned"],
+    "needs": ["database-work", "database-work-2", "database-operators", "planner-operator", "database-owned"],
     "if": "${{ always() }}",
     "runs-on": "ubuntu-24.04",
     "timeout-minutes": 10,
@@ -270,11 +272,12 @@ DATABASE_AGGREGATE = {
         "shell": "bash",
         "env": {
             "DATABASE_RESULT": "${{ needs.database-work.result }}",
+            "DATABASE_SHARD_2_RESULT": "${{ needs.database-work-2.result }}",
             "OPERATORS_RESULT": "${{ needs.database-operators.result }}",
             "PLANNER_RESULT": "${{ needs.planner-operator.result }}",
             "OWNED_RESULT": "${{ needs.database-owned.result }}",
         },
-        "run": 'test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success\n',
+        "run": 'test "$DATABASE_RESULT" = success && test "$DATABASE_SHARD_2_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success\n',
     }],
 }
 
@@ -295,11 +298,11 @@ OWNED_DATABASE_FAILURE_ARCHIVE = {
 }
 
 
-def database_aggregate_problems(path: Path, job_id: str, job: dict, jobs: dict) -> list[str]:
+def database_aggregate_problems(path: Path, job_id: str, job: dict, jobs: dict, workflow: dict) -> list[str]:
     """Recognize only the fixed fail-closed database aggregate and its direct jobs."""
     if path.name != "ci.yml" or job_id != "database" or job != DATABASE_AGGREGATE:
         return [f"job {job_id!r} has an `if:` condition"]
-    problems = []
+    problems = database_shard_problems(jobs, workflow)
     for need in DATABASE_AGGREGATE["needs"]:
         dependency = jobs.get(need)
         if not isinstance(dependency, dict):
@@ -378,7 +381,7 @@ def pull_request_producers(workflows_dir: Path) -> tuple[dict[str, list[Producer
                 names = job_check_names(job_id, job)
                 problems = list(workflow_problems)
                 if isinstance(job, dict) and ("if" in job or (path.name == "ci.yml" and job_id == "database")):
-                    problems += database_aggregate_problems(path, job_id, job, jobs)
+                    problems += database_aggregate_problems(path, job_id, job, jobs, doc)
                 problems += needs_problems(job_id, jobs, frozenset({job_id}))
             except (CheckError, TypeError, AttributeError, KeyError) as exc:
                 unresolved.append(f"{path.name}: job {job_id!r}: {exc}")

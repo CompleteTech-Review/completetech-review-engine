@@ -542,15 +542,15 @@ class RequiredChecksTests(unittest.TestCase):
         workflow = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
         step = workflow["jobs"]["database"]["steps"][0]
         statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected")
-        for database, operators, planner, owned in itertools.product(statuses, repeat=4):
-            with self.subTest(database=database, operators=operators, planner=planner, owned=owned):
+        for database, shard2, operators, planner, owned in itertools.product(statuses, repeat=5):
+            with self.subTest(database=database, shard2=shard2, operators=operators, planner=planner, owned=owned):
                 env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
-                for key, value in (("DATABASE_RESULT", database), ("OPERATORS_RESULT", operators),
+                for key, value in (("DATABASE_RESULT", database), ("DATABASE_SHARD_2_RESULT", shard2),
+                                   ("OPERATORS_RESULT", operators),
                                    ("PLANNER_RESULT", planner), ("OWNED_RESULT", owned)):
-                    if value:
-                        env[key] = value
+                    env[key] = value
                 result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False)
-                self.assertEqual(result.returncode == 0, database == operators == planner == owned == "success")
+                self.assertEqual(result.returncode == 0, database == shard2 == operators == planner == owned == "success")
 
     def test_database_aggregate_rejects_relaxed_controls(self) -> None:
         path = self.workflows / "ci.yml"
@@ -558,10 +558,10 @@ class RequiredChecksTests(unittest.TestCase):
         changes = [
             ("    if: ${{ always() }}\n", ""),
             ("    if: ${{ always() }}", "    if: ${{ success() }}"),
-            ("    needs: [database-work, database-operators, planner-operator, database-owned]", "    needs: [database-work]"),
-            ("    needs: [database-work, database-operators, planner-operator, database-owned]", "    needs: [database-work, planner-operator]"),
-            ("    needs: [database-work, database-operators, planner-operator, database-owned]", "    needs: [database-work, database-operators, planner-operator]"),
-            ('test "$DATABASE_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success', 'test "$DATABASE_RESULT" = success || test "$PLANNER_RESULT" = success'),
+            ("    needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]", "    needs: [database-work]"),
+            ("    needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]", "    needs: [database-work, planner-operator]"),
+            ("    needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]", "    needs: [database-work, database-operators, planner-operator]"),
+            ('test "$DATABASE_RESULT" = success && test "$DATABASE_SHARD_2_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success', 'test "$DATABASE_RESULT" = success || test "$PLANNER_RESULT" = success'),
             ("${{ needs.planner-operator.result }}", "success"),
             ("${{ needs.database-operators.result }}", "success"),
             ("${{ needs.database-owned.result }}", "success"),
@@ -594,6 +594,95 @@ class RequiredChecksTests(unittest.TestCase):
                 code, _, err = self.run_check()
                 self.assertEqual(code, 1, err)
         path.write_text(original, encoding="utf-8")
+
+    def assert_workflow_rejected(self, workflow: dict) -> None:
+        # Exercise the real CLI entrypoint and compare against temporary workflow files.
+        (self.workflows / "ci.yml").write_text(
+            check_required_checks.yaml.safe_dump(workflow, sort_keys=False), encoding="utf-8")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1, err)
+        self.assertIn("Database migrations", err)
+
+    def test_database_shards_reject_command_and_setup_mutations(self) -> None:
+        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        for job_id in ("database-work", "database-work-2"):
+            def change(edit):
+                workflow = copy.deepcopy(original)
+                edit(workflow["jobs"][job_id])
+                self.assert_workflow_rejected(workflow)
+
+            with self.subTest(job=job_id, mutation="missing job"):
+                workflow = copy.deepcopy(original)
+                del workflow["jobs"][job_id]
+                self.assert_workflow_rejected(workflow)
+            for key, value in (("if", "${{ always() }}"), ("continue-on-error", True),
+                               ("strategy", {"matrix": {"shard": [1, 2]}}),
+                               ("needs", []), ("uses", "./reusable.yml"),
+                               ("env", {"CTR_FIXTURE_TESTS": "1"}), ("defaults", {}),
+                               ("container", "postgres:16-alpine"), ("timeout-minutes", 11),
+                               ("runs-on", "ubuntu-latest"), ("services", {})):
+                with self.subTest(job=job_id, key=key):
+                    change(lambda job: job.update({key: value}))
+            for command in (
+                "pnpm --filter @ctr/db test --maxWorkers=2",
+                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/2",
+                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=2/2",
+                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/3",
+                "pnpm --filter @ctr/db test --maxWorkers=3 --shard=1/2",
+                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/2 --passWithNoTests",
+                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/2 test/one.test.ts",
+                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/2 || true",
+            ):
+                if command == original["jobs"][job_id]["steps"][9]["run"]:
+                    continue  # The unchanged command is covered by the passing repository check.
+                with self.subTest(job=job_id, command=command):
+                    change(lambda job: job["steps"][9].update(run=command))
+            for env in ({}, {"DB_TESTS_REQUIRED": "0"},
+                        {"DATABASE_URL": "postgres://ctr:ctr@localhost:5432/ctr", "DB_TESTS_REQUIRED": "1",
+                         "CTR_FIXTURE_TESTS": "1"}):
+                with self.subTest(job=job_id, env=env):
+                    change(lambda job: job["steps"][9].update(env=env))
+            # Every step is mandatory, ordered, unconditional, and strictly shaped,
+            # including setup, discovery, the suite, and every original smoke step.
+            for index, step in enumerate(original["jobs"][job_id]["steps"]):
+                edits = [lambda job: job["steps"].pop(index),
+                         lambda job: job["steps"].insert(index, copy.deepcopy(step)),
+                         lambda job: job["steps"][index].update({"if": "${{ always() }}"}),
+                         lambda job: job["steps"][index].update({"continue-on-error": True}),
+                         lambda job: job["steps"][index].update(shell="bash")]
+                if "run" in step:
+                    edits.append(lambda job: job["steps"][index].update(run=step["run"] + " || true"))
+                for mutation, edit in enumerate(edits):
+                    with self.subTest(job=job_id, step=step["name"], mutation=mutation):
+                        change(edit)
+            change(lambda job: job["services"]["postgres"]["env"].update(POSTGRES_DB="other"))
+            change(lambda job: job["services"]["postgres"].update(image="postgres:17-alpine"))
+            change(lambda job: job["steps"][0]["with"].update({"persist-credentials": True}))
+            change(lambda job: job["steps"][1]["with"].update(version="latest"))
+            change(lambda job: job["steps"][2]["with"].update({"package-manager-cache": True}))
+        for key, value in (("defaults", {}), ("env", {}),
+                           ("env", {"NEXT_TELEMETRY_DISABLED": "1", "TURBO_TELEMETRY_DISABLED": "1",
+                                    "CTR_FIXTURE_TESTS": "1"})):
+            with self.subTest(workflow_key=key, value=value):
+                workflow = copy.deepcopy(original)
+                workflow[key] = value
+                self.assert_workflow_rejected(workflow)
+
+    def test_database_aggregate_rejects_each_missing_duplicate_or_masked_need(self) -> None:
+        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        aggregate = original["jobs"]["database"]
+        for need in aggregate["needs"]:
+            for duplicate in (False, True):
+                with self.subTest(need=need, duplicate=duplicate):
+                    workflow = copy.deepcopy(original)
+                    needs = workflow["jobs"]["database"]["needs"]
+                    needs.append(need) if duplicate else needs.remove(need)
+                    self.assert_workflow_rejected(workflow)
+        for variable in aggregate["steps"][0]["env"]:
+            with self.subTest(masked_result=variable):
+                workflow = copy.deepcopy(original)
+                workflow["jobs"]["database"]["steps"][0]["env"][variable] = "success"
+                self.assert_workflow_rejected(workflow)
 
     def test_owned_database_failure_archive_is_exact(self) -> None:
         path = self.workflows / "ci.yml"
