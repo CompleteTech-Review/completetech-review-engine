@@ -1,13 +1,5 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadEnvFile, parseConfig } from '@ctr/config';
-import {
-  parseObservabilityConfiguration,
-  startRuntimeTelemetry,
-  type RuntimeTelemetry,
-} from '@ctr/observability';
-import { buildIdentityApplication } from './identity-application.js';
-import { loadIdentityConfiguration } from './identity-config.js';
-import { createDurableIngress, durableIngressOptionsFromEnv } from './durable-ingress.js';
+import type { RuntimeTelemetry } from '@ctr/observability';
 
 /** Accept a mounted bundle path only; secret values never belong in command arguments. */
 export function identityBundleArgument(args: readonly string[]): string {
@@ -18,6 +10,19 @@ export function identityBundleArgument(args: readonly string[]): string {
 
 async function serve(): Promise<void> {
   const bundlePath = identityBundleArgument(process.argv.slice(2));
+  const [
+    { loadEnvFile, parseConfig },
+    { parseObservabilityConfiguration, startRuntimeTelemetry },
+    { buildIdentityApplication },
+    { loadIdentityConfiguration },
+    { createDurableIngress, durableIngressOptionsFromEnv },
+  ] = await Promise.all([
+    import('@ctr/config'),
+    import('@ctr/observability'),
+    import('./identity-application.js'),
+    import('./identity-config.js'),
+    import('./durable-ingress.js'),
+  ]);
   loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
   const configuration = parseConfig();
   const identity = await loadIdentityConfiguration(bundlePath);

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 import { lockSnapshotPullRequest } from './snapshot-lock.js';
 import { snapshotFor } from './review-execution-store.js';
+import { reviewRunProcessingKey } from './processing-keys.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
@@ -490,7 +491,12 @@ export function openCommitSnapshotStore(database: TenantDatabase) {
                   pullRequestId,
                   row.id,
                   checked.headSha,
-                  `db:review:${request.tenantId}:${pullRequestId}:${row.id}:${checked.headSha}`,
+                  reviewRunProcessingKey({
+                    tenantId: request.tenantId,
+                    pullRequestId,
+                    commitSnapshotId: row.id,
+                    headSha: checked.headSha,
+                  }),
                 ],
               );
               const runId = existing.rows[0]?.id;

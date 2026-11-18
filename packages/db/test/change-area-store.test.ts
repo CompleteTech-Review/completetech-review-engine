@@ -22,7 +22,13 @@ interface StoredRow {
 }
 
 /** In-memory stand-in for the tenant transaction; not PostgreSQL evidence. */
-function fakeDatabase(files: unknown, options: { runHead?: string } = {}) {
+function fakeDatabase(
+  files: unknown,
+  options: {
+    runHead?: string;
+    provenance?: { capture_document: unknown; capture_content_hash: unknown };
+  } = {},
+) {
   const stored = new Map<string, StoredRow>();
   const calls: string[] = [];
   function result<R extends QueryResultRow>(rows: R[], rowCount = rows.length): QueryResult<R> {
@@ -33,7 +39,22 @@ function fakeDatabase(files: unknown, options: { runHead?: string } = {}) {
       calls.push(sql.trim().split(/\s+/)[0]!);
       if (sql.includes('FROM review_runs r')) {
         const exists = values[0] === runId && values[2] === (options.runHead ?? head);
-        return result((exists ? [{ head_sha: head, files }] : []) as unknown as R[]);
+        return result(
+          (exists
+            ? [
+                {
+                  head_sha: head,
+                  files,
+                  // Synthetic stand-in: database capture constraints are covered
+                  // separately by owned PostgreSQL tests, not reproduced here.
+                  ...(options.provenance ?? {
+                    capture_document: '{"synthetic":"retained capture"}',
+                    capture_content_hash: 'b'.repeat(64),
+                  }),
+                },
+              ]
+            : []) as unknown as R[],
+        );
       }
       if (sql.includes('INSERT INTO review_run_change_areas')) {
         const key = `${String(values[0])}:${String(values[1])}`;
@@ -101,6 +122,24 @@ describe('change-area store', () => {
     await expect(store.record({ ...request, expectedHeadSha: 'b'.repeat(40) })).rejects.toThrow(
       new ChangeAreaStoreError('missing_run'),
     );
+  });
+
+  it.each([
+    ['legacy snapshot', null, null],
+    ['missing document', undefined, 'b'.repeat(64)],
+    ['empty document', '', 'b'.repeat(64)],
+    ['non-text document', {}, 'b'.repeat(64)],
+    ['missing hash', '{"synthetic":"capture"}', null],
+    ['malformed hash', '{"synthetic":"capture"}', 'invalid'],
+  ])('refuses %s provenance before recording any classification', async (_name, document, hash) => {
+    const fake = fakeDatabase([{ filename: 'src/a.ts' }], {
+      provenance: { capture_document: document, capture_content_hash: hash },
+    });
+    await expect(openChangeAreaStore(fake.database).record(request)).rejects.toMatchObject({
+      reason: 'invalid_snapshot',
+    });
+    expect(fake.stored.size).toBe(0);
+    expect(fake.calls).toEqual(['SELECT']);
   });
 
   it('rejects malformed requests before opening a transaction', async () => {

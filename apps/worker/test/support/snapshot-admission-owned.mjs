@@ -350,6 +350,19 @@ try {
   assert.equal(first.execution.decision, 'non_blocking');
   assert.equal(first.execution.persistedRunId, first.admission.runId);
   assert.equal(first.execution.replayed, false);
+  const classified = (
+    await fixture.postgres.admin.query(
+      `SELECT * FROM ${fixture.table('review_run_change_areas')} WHERE tenant_id=$1 AND review_run_id=$2`,
+      [seed.tenantId, first.admission.runId],
+    )
+  ).rows[0];
+  assert.equal(classified.head_sha, first.admission.headSha);
+  assert.equal(classified.taxonomy_version, 'ctr-areas-v1');
+  assert.deepEqual(classified.classification.files, [
+    { path: 'src/safe.test.ts', areas: ['source', 'tests'] },
+    { path: 'src/safe.ts', areas: ['source'] },
+  ]);
+  assert.match(classified.classification_digest, /^[0-9a-f]{64}$/);
   const saved = (
     await fixture.postgres.admin.query(
       `SELECT s.*,p.title,p.author_login,p.base_ref,p.head_ref FROM ${fixture.table('commit_snapshots')} s JOIN ${fixture.table('pull_requests')} p ON p.id=s.pull_request_id AND p.tenant_id=s.tenant_id WHERE s.id=$1`,
@@ -405,6 +418,16 @@ try {
   assert.equal(again.execution.replayed, true);
   assert.equal(again.execution.evidenceDigest, first.execution.evidenceDigest);
   assert.equal(await count('review_runs', seed.tenantId), 1);
+  assert.equal(await count('review_run_change_areas', seed.tenantId), 1);
+  assert.deepEqual(
+    (
+      await fixture.postgres.admin.query(
+        `SELECT * FROM ${fixture.table('review_run_change_areas')} WHERE review_run_id=$1`,
+        [first.admission.runId],
+      )
+    ).rows,
+    [classified],
+  );
   assert.equal(await count('review_execution_evidence', seed.tenantId), 1);
 
   // Admission takes the PR row before inspecting an existing run. Execution

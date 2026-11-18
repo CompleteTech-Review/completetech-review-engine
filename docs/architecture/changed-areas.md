@@ -3,9 +3,9 @@
 <!-- ctr-key: CTR-E07-F04-T01 -->
 
 Every changed file in a review run maps to one or more changed areas, and the
-classification is recorded on the run. Routing (CTR-E07-F05-T01), risk scoring
-(CTR-E07-F04-T02) and the large-PR policy consume it; this component does not route
-agents by itself.
+classification is recorded on the run. It is the intended input for routing
+(CTR-E07-F05-T01), risk scoring (CTR-E07-F04-T02) and the large-PR policy; this
+component does not implement those downstream stages.
 
 ## Derivation and limits
 
@@ -48,11 +48,41 @@ its sorted areas and an area-to-files index; the schema rejects a record whose
 index or ordering disagrees with its files.
 
 `openChangeAreaStore(database).record` reads the paths from the run's own commit
-snapshot under the verified tenant, never from the caller. A renamed or copied
+snapshot under the verified tenant, never from the caller. It requires retained
+capture document/hash provenance: database constraints bind that document to the
+snapshot fields and migration 0028 forbids updates to verified snapshots. Direct
+classification of a legacy run without that provenance is refused as
+`invalid_snapshot`, even when its file paths are well formed. No historical
+capture provenance is invented or backfilled. This check uses stored admission
+provenance; it does not perform another remote GitHub verification. A renamed or copied
 file contributes both its new and previous path. Migration 0047 stores one row per
 `(tenant_id, review_run_id)` with the taxonomy version, canonical JSON and its
 SHA-256 digest, bound to the run's head by foreign key, under forced RLS, and
 immutable (update, delete and truncate are rejected). A retry returns the stored
 record; a stored record whose digest differs from the snapshot's classification
-is a conflict. The down migration drops recorded classifications; archive them
-first.
+is a conflict. The down migration permits only an empty table. Under the actual
+table owner, it locks the table and temporarily removes FORCE RLS so retained rows
+in every tenant are visible to the guard. Any retained row raises SQLSTATE 23514.
+Run the inverse in one transaction: a refusal rolls back the temporary RLS change,
+preserving both the classification history and FORCE RLS.
+
+## Admission boundary
+
+The supported worker snapshot-admission service calls `record` after the snapshot
+and run commit, using its fixed verified tenant, the admitted run ID and the
+captured request's expected head. Classification reads that run's own snapshot;
+caller-supplied paths or tenant claims cannot replace it. The service returns its
+existing admission receipt only after classification commits. Optional mock
+execution starts after that return boundary. Missing runs, malformed paths,
+conflicts, database failure and cancellation fail admission without handoff or
+execution through this service.
+
+Snapshot admission and classification use separate transactions. A failed second
+transaction can leave a durable admitted run without a classification; this is
+retained recovery state, not a completed admission or authorization to route it.
+A retry of the same trusted repository and head recovers the existing run and
+records the classification idempotently before returning. Cancellation after
+classification commits may leave both records durable; retry returns that same
+immutable record. The service does not enqueue work, implement specialist routing,
+risk scoring or size policy, or prove production execution. Consumers that bypass
+this service require their own admission gate before downstream execution.

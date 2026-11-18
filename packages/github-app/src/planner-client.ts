@@ -1,4 +1,5 @@
 import { createAppJwt } from './app-auth.js';
+import { cachedToken, invalidateToken, storeToken, type TokenScope } from './token-cache.js';
 
 export interface PlannerBinding {
   readonly app: 'planner';
@@ -145,7 +146,19 @@ export function createPlannerCommentClientInternal(
     CTR_PLANNER_APP_PRIVATE_KEY_PATH: environment.CTR_PLANNER_APP_PRIVATE_KEY_PATH,
   };
   const base = `/repos/${binding.owner}/${binding.repo}`;
-  let token: { value: string; expires: number } | undefined;
+  // Fixed least-privilege scope for the planner comment path, shared through the
+  // process-wide installation cache only with identically scoped planner clients.
+  const scope: TokenScope = {
+    app: 'planner',
+    clientId: env.CTR_PLANNER_APP_CLIENT_ID,
+    keyPath: env.CTR_PLANNER_APP_PRIVATE_KEY_PATH,
+    installationId: binding.installationId,
+    // Minting verifies /app against this ID, so a cached token is only reused by a
+    // binding that names the same verified App.
+    appId: binding.appId,
+    repositories: [binding.repositoryId],
+    permissions: { issues: 'write', metadata: 'read' },
+  };
   const lifetime = new AbortController();
   let active = 0;
 
@@ -199,7 +212,7 @@ export function createPlannerCommentClientInternal(
       if (response.status !== (data ? 201 : 200)) {
         const wait = retryAfter(response.headers);
         await response.body?.cancel().catch(() => {});
-        if (response.status === 401) token = undefined;
+        if (response.status === 401) invalidateToken(transport, scope, credential);
         // Unexpected success, redirect and server statuses cannot establish that a
         // POST had no effect. Only explicit request rejection permits rescheduling.
         const retryHeader = response.headers.get('retry-after');
@@ -243,54 +256,54 @@ export function createPlannerCommentClientInternal(
 
   async function credential(op: Operation): Promise<string> {
     check(op);
-    if (!token || token.expires - 60_000 <= Date.now()) {
-      let jwt: string;
-      try {
-        jwt = await createAppJwt('planner', env);
-      } catch {
-        return fail('configuration');
-      }
-      check(op);
-      const app = object((await exchange('/app', jwt, op)).value);
-      if (app.id !== binding.appId) return fail('response');
-      const minted = object(
-        (
-          await exchange(`/app/installations/${binding.installationId}/access_tokens`, jwt, op, {
-            repository_ids: [binding.repositoryId],
-            permissions: { issues: 'write', metadata: 'read' },
-          })
-        ).value,
-      );
-      const expires = typeof minted.expires_at === 'string' ? Date.parse(minted.expires_at) : NaN;
-      const permissions = object(minted.permissions);
-      if (
-        typeof minted.token !== 'string' ||
-        !/^[\x21-\x7e]{1,4096}$/.test(minted.token) ||
-        !Number.isFinite(expires) ||
-        typeof minted.expires_at !== 'string' ||
-        !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(minted.expires_at) ||
-        new Date(expires).toISOString() !==
-          (minted.expires_at.includes('.')
-            ? minted.expires_at
-            : minted.expires_at.replace('Z', '.000Z')) ||
-        expires <= Date.now() + 60_000 ||
-        expires > Date.now() + 65 * 60_000 ||
-        permissions.issues !== 'write' ||
-        Object.entries(permissions).some(
-          ([name, level]) =>
-            !['issues', 'metadata'].includes(name) ||
-            level !== (name === 'issues' ? 'write' : 'read'),
-        ) ||
-        (minted.repositories !== undefined &&
-          (!Array.isArray(minted.repositories) ||
-            minted.repositories.length !== 1 ||
-            object(minted.repositories[0]).id !== binding.repositoryId))
-      )
-        return fail('response');
-      check(op);
-      token = { value: minted.token, expires };
+    const cached = cachedToken(transport, scope);
+    if (cached) return cached;
+    let jwt: string;
+    try {
+      jwt = await createAppJwt('planner', env);
+    } catch {
+      return fail('configuration');
     }
-    return token.value;
+    check(op);
+    const app = object((await exchange('/app', jwt, op)).value);
+    if (app.id !== binding.appId) return fail('response');
+    const minted = object(
+      (
+        await exchange(`/app/installations/${binding.installationId}/access_tokens`, jwt, op, {
+          repository_ids: [binding.repositoryId],
+          permissions: { ...scope.permissions },
+        })
+      ).value,
+    );
+    const expires = typeof minted.expires_at === 'string' ? Date.parse(minted.expires_at) : NaN;
+    const permissions = object(minted.permissions);
+    if (
+      typeof minted.token !== 'string' ||
+      !/^[\x21-\x7e]{1,4096}$/.test(minted.token) ||
+      !Number.isFinite(expires) ||
+      typeof minted.expires_at !== 'string' ||
+      !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(minted.expires_at) ||
+      new Date(expires).toISOString() !==
+        (minted.expires_at.includes('.')
+          ? minted.expires_at
+          : minted.expires_at.replace('Z', '.000Z')) ||
+      expires <= Date.now() + 60_000 ||
+      expires > Date.now() + 65 * 60_000 ||
+      permissions.issues !== 'write' ||
+      Object.entries(permissions).some(
+        ([name, level]) =>
+          !['issues', 'metadata'].includes(name) ||
+          level !== (name === 'issues' ? 'write' : 'read'),
+      ) ||
+      (minted.repositories !== undefined &&
+        (!Array.isArray(minted.repositories) ||
+          minted.repositories.length !== 1 ||
+          object(minted.repositories[0]).id !== binding.repositoryId))
+    )
+      return fail('response');
+    check(op);
+    storeToken(transport, scope, { value: minted.token, expires });
+    return minted.token;
   }
 
   async function authorized(op: Operation): Promise<string> {
@@ -531,7 +544,6 @@ export function createPlannerCommentClientInternal(
       }, signal);
     },
     close(): void {
-      token = undefined;
       lifetime.abort();
     },
   };

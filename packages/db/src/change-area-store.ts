@@ -151,8 +151,9 @@ async function transact<T>(
 
 /**
  * Record the changed-area classification on a review run. The paths come from the
- * run's own commit snapshot, never from the caller, so the record cannot disagree
- * with what was admitted. Recording is idempotent: a retry over the same run
+ * run's own immutable verified commit snapshot, never from the caller. Legacy
+ * snapshots without retained capture provenance are refused, not backfilled.
+ * Recording is idempotent: a retry over the same run
  * returns the stored record; a stored record that differs is a conflict.
  */
 export function openChangeAreaStore(database: TenantDatabase): {
@@ -163,14 +164,29 @@ export function openChangeAreaStore(database: TenantDatabase): {
     async record(request) {
       validate(request);
       return transact(database, request, async (queries) => {
-        const selected = await queries.query<{ head_sha: string; files: unknown }>(
-          `SELECT r.head_sha,s.files FROM review_runs r
+        const selected = await queries.query<{
+          head_sha: string;
+          files: unknown;
+          capture_document: unknown;
+          capture_content_hash: unknown;
+        }>(
+          `SELECT r.head_sha,s.files,s.capture_document,s.capture_content_hash FROM review_runs r
              JOIN commit_snapshots s ON (s.id,s.tenant_id,s.head_sha)=(r.commit_snapshot_id,r.tenant_id,r.head_sha)
              WHERE r.id=$1 AND r.tenant_id=$2 AND r.head_sha=$3`,
           [request.runId, request.tenantId, request.expectedHeadSha],
         );
         const run = selected.rows[0];
         if (!run) throw new ChangeAreaStoreError('missing_run');
+        // Database capture constraints bind the retained document/hash to the
+        // snapshot fields, and its trigger forbids subsequent verified updates.
+        // Legacy rows have neither guarantee and cannot receive this record.
+        if (
+          typeof run.capture_document !== 'string' ||
+          run.capture_document.length === 0 ||
+          typeof run.capture_content_hash !== 'string' ||
+          !/^[0-9a-f]{64}$/.test(run.capture_content_hash)
+        )
+          throw new ChangeAreaStoreError('invalid_snapshot');
         const classification = classify(run.files);
         const encoded = encode(classification);
         const classificationDigest = digest(encoded);
