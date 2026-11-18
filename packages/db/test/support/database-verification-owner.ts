@@ -3,15 +3,13 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runDatabaseVerification } from './database-verification.js';
+import { ownerPhaseScript } from './database-verification-owner-phase.js';
 
 const [temporaryParent, archiveParent, mode] = process.argv.slice(2);
 if (!temporaryParent || !archiveParent) throw new Error('usage: owner <temp> <archive> [real]');
 const phase = {
   name: 'hold',
-  args: [
-    '-e',
-    "process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(process.env.CTR_OWNER_PID_FILE, String(process.pid)); setInterval(() => {}, 1000);",
-  ],
+  args: ['-e', ownerPhaseScript],
 };
 await runDatabaseVerification(
   { cwd: process.cwd(), temporaryParent, archiveParent },

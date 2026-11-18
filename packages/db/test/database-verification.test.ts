@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { ProcessEvidence } from './support/disposable-postgres.js';
+import { ownerPhaseScript } from './support/database-verification-owner-phase.js';
 import { tmpdir } from 'node:os';
 import { basename, join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -557,6 +558,48 @@ describe('owned database verification launcher', () => {
     expect(run()).toMatchObject({ status: 0, stdout: 'phase ran\n' });
   });
 
+  it('publishes phase readiness only after the complete PID is written', async () => {
+    const pidFile = join(parent, 'publication.pid');
+    const openedFile = join(parent, 'publication-opened');
+    const releaseFile = join(parent, 'publication-release');
+    // Hold the actual fixture between file creation and its first write. The previous
+    // existsSync/readFileSync handshake could read an empty file and mistake it for PID 0.
+    const interruptedWrite = `
+      const fs = require('node:fs');
+      const write = fs.writeFileSync;
+      fs.writeFileSync = (path, data) => {
+        fs.closeSync(fs.openSync(path, 'wx'));
+        write(process.env.CTR_PUBLICATION_OPENED, 'ready');
+        const deadline = Date.now() + 20000;
+        while (!fs.existsSync(process.env.CTR_PUBLICATION_RELEASE)) {
+          if (Date.now() > deadline) throw new Error('publication was not released');
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+        }
+        write(path, data);
+      };
+    `;
+    const phase = spawn(process.execPath, node(interruptedWrite + ownerPhaseScript), {
+      stdio: 'ignore',
+      env: {
+        ...process.env,
+        CTR_OWNER_PID_FILE: pidFile,
+        CTR_PUBLICATION_OPENED: openedFile,
+        CTR_PUBLICATION_RELEASE: releaseFile,
+      },
+    });
+    try {
+      await waitFor(() => existsSync(openedFile));
+      expect(existsSync(pidFile)).toBe(false);
+      writeFileSync(releaseFile, 'continue');
+      await waitFor(() => existsSync(pidFile));
+      expect(readFileSync(pidFile, 'utf8')).toBe(String(phase.pid));
+      expect(alive(phase.pid ?? 0)).toBe(true);
+    } finally {
+      phase.kill('SIGKILL');
+      await waitFor(() => phase.exitCode !== null || phase.signalCode !== null);
+    }
+  });
+
   // Fake mode proves only that the phase dies with the launcher and that the launcher's
   // survivors never delete the owned root. Watchdog disposal of real cluster data is proved
   // by the real-PostgreSQL variant below, which runs in the CI database job.
@@ -567,16 +610,21 @@ describe('owned database verification launcher', () => {
       ['--import', 'tsx', 'test/support/database-verification-owner.ts', parent, archive],
       { stdio: 'ignore', env: { ...process.env, CTR_OWNER_PID_FILE: pidFile } },
     );
-    await waitFor(() => existsSync(pidFile));
-    const pid = Number(readFileSync(pidFile, 'utf8'));
-    expect(alive(pid)).toBe(true);
-    owner.kill('SIGKILL');
-    await waitFor(() => !alive(pid));
-    // The fake cluster has no independent watchdog, so its root is still retained
-    // and visible rather than removed by the launcher's survivors.
-    const owned = readdirSync(parent).filter((name) => name.startsWith('ctrverify-'));
-    expect(owned).toHaveLength(1);
-    expect(existsSync(join(parent, owned[0] ?? '', 'ctrpg-owner', 'data'))).toBe(true);
+    try {
+      await waitFor(() => existsSync(pidFile));
+      const pid = Number(readFileSync(pidFile, 'utf8'));
+      expect(alive(pid)).toBe(true);
+      owner.kill('SIGKILL');
+      await waitFor(() => !alive(pid));
+      // The fake cluster has no independent watchdog, so its root is still retained
+      // and visible rather than removed by the launcher's survivors.
+      const owned = readdirSync(parent).filter((name) => name.startsWith('ctrverify-'));
+      expect(owned).toHaveLength(1);
+      expect(existsSync(join(parent, owned[0] ?? '', 'ctrpg-owner', 'data'))).toBe(true);
+    } finally {
+      owner.kill('SIGKILL');
+      await waitFor(() => owner.exitCode !== null || owner.signalCode !== null);
+    }
   });
 
   it('nests launcher tests exactly as the gate socket bound assumes', async () => {
@@ -869,13 +917,18 @@ describe.skipIf(!realEnabled)('owned database verification with real PostgreSQL'
       ['--import', 'tsx', 'test/support/database-verification-owner.ts', parent, archive, 'real'],
       { stdio: 'ignore', env: { ...process.env, CTR_OWNER_PID_FILE: pidFile } },
     );
-    await waitFor(() => existsSync(pidFile), 45_000);
-    const pid = Number(readFileSync(pidFile, 'utf8'));
-    const temporary = readdirSync(parent).find((name) => name.startsWith('ctrverify-')) ?? '';
-    const ownedRoots = () =>
-      readdirSync(join(parent, temporary)).filter((name) => name.startsWith('ctrpg-'));
-    expect(ownedRoots()).toHaveLength(1);
-    owner.kill('SIGKILL');
-    await waitFor(() => !alive(pid) && ownedRoots().length === 0, 30_000);
+    try {
+      await waitFor(() => existsSync(pidFile), 45_000);
+      const pid = Number(readFileSync(pidFile, 'utf8'));
+      const temporary = readdirSync(parent).find((name) => name.startsWith('ctrverify-')) ?? '';
+      const ownedRoots = () =>
+        readdirSync(join(parent, temporary)).filter((name) => name.startsWith('ctrpg-'));
+      expect(ownedRoots()).toHaveLength(1);
+      owner.kill('SIGKILL');
+      await waitFor(() => !alive(pid) && ownedRoots().length === 0, 30_000);
+    } finally {
+      owner.kill('SIGKILL');
+      await waitFor(() => owner.exitCode !== null || owner.signalCode !== null);
+    }
   }, 90_000);
 });
