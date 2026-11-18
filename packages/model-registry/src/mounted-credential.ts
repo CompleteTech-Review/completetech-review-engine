@@ -2,7 +2,7 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import process from 'node:process';
-import { RegistryRuntimeError } from './runtime.js';
+import { RegistryRuntimeError } from './runtime-error.js';
 
 /** A trusted deployment maps one opaque reference to one secret injection file. */
 export function mountedCredentialResolver(configuration: {
