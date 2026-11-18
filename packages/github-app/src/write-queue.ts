@@ -6,8 +6,9 @@
  * (https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api):
  *
  * - at most 100 concurrent requests, shared between REST and GraphQL;
- * - at most 900 points per minute for REST endpoints, where GET, HEAD and OPTIONS cost
- *   1 point and POST, PATCH, PUT and DELETE cost 5 points;
+ * - at most 900 points per minute for REST endpoints; most GET, HEAD and OPTIONS cost
+ *   1 point and most POST, PATCH, PUT and DELETE cost 5 points, with undisclosed
+ *   endpoint-specific exceptions;
  * - at most 80 content-generating requests per minute and 500 per hour;
  * - best practice: make mutative requests serially and wait at least one second between
  *   them.
@@ -62,8 +63,9 @@ export interface WriteQueueLimits {
  * Defaults sized so that in any sliding window the queue stays within the documented
  * limits even from a full bucket: at most 20 + 60 = 80 writes in any minute, and at most
  * 100 + 400 = 500 writes in any hour (sustained 400 per hour). Serial dispatch with a
- * one-second spacing also caps a minute at 60 writes, i.e. 300 of the 900 REST points,
- * leaving the rest for reads.
+ * one-second spacing also caps a minute at 60 writes. Assuming ordinary 5-point
+ * writes, that uses 300 of the 900 REST points; this is an estimate, not guaranteed
+ * read headroom for endpoints with different costs or other concurrent clients.
  */
 export const DEFAULT_WRITE_QUEUE_LIMITS: WriteQueueLimits = Object.freeze({
   minIntervalMs: GITHUB_SECONDARY_RATE_LIMITS.minWriteIntervalMs,
@@ -87,7 +89,7 @@ export function classifyGitHubRequest(method: string): GitHubRequestKind {
   throw new WriteQueueError('configuration');
 }
 
-/** Secondary-limit points GitHub charges for a REST request. */
+/** Usual secondary-limit point estimate; method alone cannot identify endpoint exceptions. */
 export function requestPoints(method: string): number {
   return classifyGitHubRequest(method) === 'write'
     ? GITHUB_SECONDARY_RATE_LIMITS.writePoints
