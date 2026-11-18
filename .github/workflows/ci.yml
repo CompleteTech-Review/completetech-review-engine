@@ -90,12 +90,43 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
 
+      - name: Create private ingress failure directory
+        run: |
+          failure_dir="$(mktemp -d "$RUNNER_TEMP/ingress-failure.XXXXXXXX")"
+          chmod 700 "$failure_dir"
+          echo "CTR_REFERENCE_FAILURE_FILE=$failure_dir/reference" >> "$GITHUB_ENV"
+
       - name: Joined durable ingress integration
+        id: joined-ingress
         run: pnpm --filter @ctr/api test:integration
         env:
           CTR_INGRESS_INTEGRATION: '1'
           CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
           CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+
+      - name: Validate sanitized ingress failure checkpoints
+        id: validate-ingress-failure
+        if: ${{ failure() && steps.joined-ingress.outcome == 'failure' }}
+        run: |
+          staging_dir="$(mktemp -d "$RUNNER_TEMP/ingress-validated.XXXXXXXX")"
+          for variant in direct finite-send-latency; do
+            checkpoint="${CTR_REFERENCE_FAILURE_FILE}.${variant}.json"
+            if [ -e "$checkpoint" ] || [ -L "$checkpoint" ]; then
+              node apps/api/test/support/validate-reference-checkpoint.mjs "$checkpoint" "$staging_dir/$variant.json"
+            fi
+          done
+          printf 'staging-dir=%s\n' "$staging_dir" >> "$GITHUB_OUTPUT"
+
+      - name: Retain sanitized ingress failure checkpoints
+        if: ${{ failure() && steps.validate-ingress-failure.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ingress-gating-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.validate-ingress-failure.outputs.staging-dir }}/direct.json
+            ${{ steps.validate-ingress-failure.outputs.staging-dir }}/finite-send-latency.json
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Build
         run: pnpm build
