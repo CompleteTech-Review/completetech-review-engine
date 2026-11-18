@@ -1,5 +1,9 @@
 import MarkdownIt from 'markdown-it';
-import { overlongAssignmentKeySpan, QUOTED_ASSIGNMENT_VALUE } from './assignment-key.js';
+import {
+  overlongAssignmentKeySpan,
+  overlongQuotedAssignmentKeySpans,
+  QUOTED_ASSIGNMENT_VALUE,
+} from './assignment-key.js';
 import { mappedPublicationParser, type PublicationSourceRange } from './publication-source.js';
 
 export const DEFAULT_PUBLISHED_TEXT_LIMIT = 4000;
@@ -1176,7 +1180,7 @@ function redactCredentials(
 function overlongCredentialKeys(input: string): RedactionSpan[] {
   if (input.length <= 500 || !CREDENTIAL_KEY_PRESENT.test(input)) return [];
   if (!/["']/.test(input) && !/[A-Za-z0-9_.-]{501}/.test(input)) return [];
-  const spans: RedactionSpan[] = [];
+  const spans = [...overlongQuotedAssignmentKeySpans(input, CREDENTIAL_KEY_PRESENT)];
   for (const match of input.matchAll(/[A-Za-z0-9_.-]+/g)) {
     const key = match[0];
     const credential = CREDENTIAL_KEY_PRESENT.exec(key);
@@ -1191,7 +1195,15 @@ function overlongCredentialKeys(input: string): RedactionSpan[] {
     );
     if (span) spans.push(span);
   }
-  return spans;
+  // The word scan can rediscover a quoted key or find a word inside it.
+  // Prefer the earlier span, or the longer one at the same start.
+  spans.sort((left, right) => left.start - right.start || right.end - left.end);
+  let end = 0;
+  return spans.filter((span) => {
+    if (span.start < end) return false;
+    end = span.end;
+    return true;
+  });
 }
 
 /** Shorten only overlong keys in a private recognition string. */

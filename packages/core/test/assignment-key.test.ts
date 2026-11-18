@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { overlongAssignmentKeySpan, QUOTED_ASSIGNMENT_VALUE } from '../src/assignment-key.js';
+import {
+  overlongAssignmentKeySpan,
+  overlongQuotedAssignmentKeySpans,
+  QUOTED_ASSIGNMENT_VALUE,
+} from '../src/assignment-key.js';
 
 describe('assignment key boundaries', () => {
   const marker = 'field';
@@ -24,6 +28,26 @@ describe('assignment key boundaries', () => {
   it('keeps separator padding outside the key span', () => {
     const input = 'field' + ' '.repeat(501) + '= example';
     expect(overlongAssignmentKeySpan(input, 0, marker.length, 0, marker.length)).toBeUndefined();
+  });
+
+  it.each(['"', "'"])('counts words and punctuation inside %s quotes', (quote) => {
+    for (const width of [500, 501]) {
+      const description = 'sample name / '.padEnd(width, '.');
+      for (const body of [description + marker, marker + description]) {
+        const input = `tag="example", ${quote}${body}${quote}\t: ready`;
+        const start = input.indexOf(body);
+        expect([...overlongQuotedAssignmentKeySpans(input, /field/i)]).toEqual(
+          width === 500 ? [] : [{ start, end: start + body.length }],
+        );
+      }
+    }
+  });
+
+  it('requires a closing quote on the same line and an assignment delimiter', () => {
+    const description = 'sample name / '.padEnd(501, '.') + marker;
+    for (const input of [`"${description}" ready`, `"${description}\n": ready`]) {
+      expect([...overlongQuotedAssignmentKeySpans(input, /field/i)]).toEqual([]);
+    }
   });
 });
 
