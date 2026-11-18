@@ -530,6 +530,15 @@ jobs:
           install -d -m 700 "$RUNNER_TEMP/owned-db-verification"
           pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification"
 
+      - name: Retain failed owned database evidence
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: owned-database-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/owned-db-verification/
+          if-no-files-found: warn
+          retention-days: 1
+
   database:
     name: Database migrations
     needs: [database-work, database-operators, planner-operator, database-owned]
