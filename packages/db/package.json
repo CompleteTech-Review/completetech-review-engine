@@ -21,6 +21,7 @@
     "lint": "eslint src test",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "verify:owned": "tsx test/run-database-verification.ts",
     "audit:idempotency": "vitest run test/idempotency-audit.test.ts"
   },
   "dependencies": {
