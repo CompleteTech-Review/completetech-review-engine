@@ -48,14 +48,20 @@ bounded supported subset, not validation of every upstream extension.
   `errorCount` and `warningCount`. Messages require `ruleId` (string or null),
   `message` and severity 1 (medium) or 2 (high). Optional boolean `fatal` is only
   valid at severity 2 and produces an error. Optional `fatalErrorCount` and the
-  required counts must agree with messages. Nonempty `suppressedMessages` reject
-  the report so suppressed diagnostics cannot become active findings.
+  required counts must agree with active messages. Optional `suppressedMessages`
+  (emitted for every `eslint-disable` of a real violation or bulk suppression)
+  is a bounded array whose entries pass the same message validation, are never
+  fatal and carry a nonempty `suppressions` list of `{ kind, justification }`.
+  Suppressed diagnostics stay inert: they never become results, never satisfy
+  the active counters and are not counted in the output.
 - **Vitest JSON:** object with boolean `success`, `testResults`, all five test
   counters and all four suite counters. Test counters exactly account for the
   assertions; suite counters must sum consistently, but nested suites cannot be
   reconstructed from this flat format. Files require `name`, `message`, status
   `passed` or `failed` and `assertionResults`. Assertions require `fullName`,
   `failureMessages` and status `passed`, `failed`, `skipped`, `pending` or `todo`.
+  `fullName` is a string; an empty name (Vitest's output for an unnamed test) is
+  labelled `vitest test`, and long names are truncated rather than rejected.
   Pending maps to skipped, never passed. Supplied assertion locations require a
   positive line. Passed retries may retain historical `failureMessages`; those
   messages are validated with the same bounds, then omitted from the active result
@@ -64,6 +70,8 @@ bounded supported subset, not validation of every upstream extension.
   are retained as separate error results, including collection errors with no
   assertions. A failed file without a failed assertion also produces a file-level
   error; its message is null when the flat report omits the nested-suite error.
+  A failed file that has a failed assertion and an empty file message emits no
+  separate file-level error result; the failed assertion represents it.
   This preserves the reported failure without inventing an assertion or diagnostic.
   A claimed success contradicting failed files or suites rejects. `reportedSuccess`
   preserves the producer claim; empty reports, skipped tests and ignored
@@ -85,12 +93,27 @@ canonical file records reject instead of double counting evidence.
 ## Limits and rejection
 
 Limits are 4 MiB of fatal UTF-8, depth 24, 100,000 structural items (containers,
-commas and colons), 2,000 files and 2,000 results across the report, 100 failure messages
-per assertion, 2,000 characters per diagnostic, 1,024 per test name, and 4,096
-per path. Joined failure messages retain at most 2,000 characters. Bounds apply
-to ignored metadata too. Before allocating the JSON graph a string-aware scan
-checks depth, structural count and duplicate decoded object keys. JSON.parse
-then validates grammar. No tool, external schema, filesystem or network is used.
+commas and colons), 2,000 files and 2,000 results across the report, 2,000
+suppressed messages per ESLint file, 100 failure messages per assertion and 100
+suppressions per suppressed message. Text bounds count UTF-16 code units
+(JavaScript string length), not bytes or code points. ESLint messages and
+justifications allow 2,000, rule IDs and suppression kinds 512, and paths 4,096.
+Vitest failure messages, file messages and test names allow 65,536 raw units
+each (`TOOL_JSON_MAX_RAW_TEXT`), because real stack traces routinely exceed the
+output bound; they are then truncated to 2,000 per message (joined failure
+messages too) and 1,024 per test name, never splitting a surrogate pair. Bounds
+apply to ignored metadata too.
+
+The file and structural caps reject whole reports, with practical consequences:
+ESLint lists every linted file, including clean ones, so a run over more than
+2,000 files rejects with `size_limit` and callers should lint changed files or
+split the run. Vitest's optional `coverageMap` is ignored but still counted
+against the byte and structural caps; a coverage-enabled JSON report can easily
+exceed 100,000 items, so produce the test JSON without coverage and submit
+coverage separately as lcov or Cobertura through the coverage normalizer.
+
+Before allocating the JSON graph a string-aware scan checks depth, structural
+count and duplicate decoded object keys. JSON.parse then validates grammar. No tool, external schema, filesystem or network is used.
 All output records and arrays are frozen; failures expose fixed
 `NormalizationError` diagnostics: `invalid_input`, `size_limit`, `depth_limit`,
 `invalid_json`, `invalid_provenance`, `invalid_changed_lines`, `unsupported_format`.
@@ -103,7 +126,11 @@ Official sources inspected for this contract:
 and [Vitest JSON reporter](https://vitest.dev/guide/reporters.html#json-reporter).
 The pinned Vitest 5.1.0 installed reporter and type definitions additionally
 confirm skipped/pending/todo statuses and the flat assertion representation.
-Focused regression fixtures are synthetic and tests are offline. Local producer
+Most focused regression fixtures are synthetic and tests are offline. Two
+committed fixtures are real producer output with only the local checkout root
+replaced by a CI-style root: a Vitest 5.1.0 `toEqual` failure whose single
+failure message exceeds 2,000 units, and an ESLint 10.15.0 report with
+directive-suppressed diagnostics. Local producer
 probes with Vitest 5.1.0 reproduced a nested `afterAll` hook failure omitted from
 the flat assertions and a passed retry retaining a historical error. A local
 ESLint 10.15.0 rule probe confirmed a later-line exclusive column-1 endpoint.

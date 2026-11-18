@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   normalizeToolJson,
   TOOL_JSON_MAX_BYTES,
   TOOL_JSON_MAX_DEPTH,
   TOOL_JSON_MAX_ITEMS,
+  TOOL_JSON_MAX_RAW_TEXT,
   TOOL_JSON_MAX_RESULTS,
   type ToolJsonOptions,
 } from '../src/json-normalizer.js';
@@ -17,6 +19,9 @@ const options: ToolJsonOptions = {
 const provenance = { toolName: 'eslint', toolVersion: '10.15.0', tier: 0 as const };
 const changes = [{ path: 'src/a.ts', lines: [{ start: 8, end: 10 }] }];
 const bytes = (value: unknown) => Buffer.from(JSON.stringify(value));
+/** Real producer output; only the local checkout root was replaced with a CI-style root. */
+const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
+const ciRoot = '/home/runner/work/completetech-review-engine/completetech-review-engine';
 const diagnostic = () => ({
   ruleId: 'no-eval',
   severity: 2,
@@ -260,7 +265,9 @@ describe('bounded tool-specific JSON', () => {
     expect(normalize(report, vitestOptions).results).toHaveLength(1);
     retry.failureMessages.push('too many');
     rejects(report, vitestOptions, 'size_limit');
-    retry.failureMessages = ['x'.repeat(2001)];
+    retry.failureMessages = ['x'.repeat(TOOL_JSON_MAX_RAW_TEXT)];
+    expect(normalize(report, vitestOptions).results[0]!.message).toBeNull();
+    retry.failureMessages = ['x'.repeat(TOOL_JSON_MAX_RAW_TEXT + 1)];
     rejects(report, vitestOptions);
     retry.failureMessages = [1] as unknown as string[];
     rejects(report, vitestOptions);
@@ -379,17 +386,14 @@ describe('bounded tool-specific JSON', () => {
     Object.assign(report[0]!.messages[0]!, fields);
     rejects(report);
   });
-  it.each([
-    { errorCount: 0 },
-    { warningCount: 1 },
-    { fatalErrorCount: 1 },
-    { suppressedMessages: [{}] },
-    { messages: null },
-  ])('rejects inconsistent/unsupported ESLint semantics %s', (fields) => {
-    const report = eslint();
-    Object.assign(report[0]!, fields);
-    rejects(report);
-  });
+  it.each([{ errorCount: 0 }, { warningCount: 1 }, { fatalErrorCount: 1 }, { messages: null }])(
+    'rejects inconsistent/unsupported ESLint semantics %s',
+    (fields) => {
+      const report = eslint();
+      Object.assign(report[0]!, fields);
+      rejects(report);
+    },
+  );
   it.each([
     'success',
     'numTotalTests',
@@ -418,6 +422,141 @@ describe('bounded tool-specific JSON', () => {
   ])('schema-validates Vitest assertion %s', (fields) => {
     const report = vitest();
     Object.assign(report.testResults[0]!.assertionResults[0]!, fields);
+    rejects(report, vitestOptions);
+  });
+  it('normalizes a real ESLint 10.15.0 report while keeping suppressed diagnostics inert', () => {
+    const output = normalizeToolJson(
+      fixture('eslint-10.15.0-suppressed.json'),
+      provenance,
+      // Every suppressed and active diagnostic line is changed.
+      [{ path: 'lint/b.js', lines: [{ start: 1, end: 7 }] }],
+      { ...options, repositoryRoot: ciRoot },
+    );
+    expect(output.results).toEqual([
+      {
+        name: 'no-unused-vars',
+        message: "'other' is assigned a value but never used.",
+        status: 'diagnostic',
+        severity: 'medium',
+        path: 'lint/b.js',
+        startLine: 7,
+        endLine: 7,
+        change: 'changed_line',
+      },
+    ]);
+  });
+  it('never turns suppressed ESLint diagnostics into results or counts', () => {
+    const report = eslint();
+    const suppressed = {
+      ...diagnostic(),
+      line: 9,
+      endLine: 9,
+      suppressions: [{ kind: 'directive', justification: '' }],
+    };
+    Object.assign(report[0]!, {
+      messages: [],
+      errorCount: 0,
+      suppressedMessages: [suppressed, { ...suppressed, severity: 1, ruleId: null }],
+    });
+    expect(normalize(report).results).toEqual([]);
+    // Suppressed diagnostics do not satisfy the active counters either.
+    rejects([{ ...report[0], errorCount: 1 }]);
+    const many: unknown[] = Array.from({ length: TOOL_JSON_MAX_RESULTS }, () => suppressed);
+    Object.assign(report[0]!, { suppressedMessages: many });
+    expect(normalize(report).results).toEqual([]);
+    many.push(suppressed);
+    rejects(report, options, 'size_limit');
+  });
+  it.each<[string, unknown]>([
+    ['non-array', null],
+    ['empty record', [{}]],
+    ['severity', [{ severity: 0 }]],
+    ['empty message', [{ message: '' }]],
+    ['empty rule', [{ ruleId: '' }]],
+    ['line', [{ line: 0 }]],
+    ['reversed span', [{ endLine: 6 }]],
+    ['fatal', [{ fatal: true }]],
+    ['missing suppressions', [{ suppressions: undefined }]],
+    ['empty suppressions', [{ suppressions: [] }]],
+    ['empty kind', [{ suppressions: [{ kind: '', justification: '' }] }]],
+    ['missing justification', [{ suppressions: [{ kind: 'directive' }] }]],
+    ['justification type', [{ suppressions: [{ kind: 'directive', justification: 1 }] }]],
+  ])('schema-validates suppressed ESLint diagnostics: %s', (_, fields) => {
+    const report = eslint();
+    const valid = { ...diagnostic(), suppressions: [{ kind: 'directive', justification: '' }] };
+    Object.assign(report[0]!, {
+      suppressedMessages: Array.isArray(fields)
+        ? fields.map((field: Record<string, unknown>) =>
+            Object.keys(field).length ? { ...valid, ...field } : field,
+          )
+        : fields,
+    });
+    rejects(report);
+  });
+  it('normalizes a real Vitest 5.1.0 failure whose message exceeds the output bound', () => {
+    const input = fixture('vitest-5.1.0-failed-deep-equal.json');
+    const raw = (
+      JSON.parse(input.toString()) as {
+        testResults: Array<{ assertionResults: Array<{ failureMessages: string[] }> }>;
+      }
+    ).testResults[0]!.assertionResults[0]!.failureMessages[0]!;
+    expect(raw.length).toBeGreaterThan(2000);
+    const output = normalizeToolJson(
+      input,
+      { ...provenance, toolName: 'vitest', toolVersion: '5.1.0' },
+      [{ path: 'src/a.test.js', lines: [{ start: 3, end: 3 }] }],
+      { ...vitestOptions, repositoryRoot: ciRoot },
+    );
+    expect(output).toMatchObject({
+      reportedSuccess: false,
+      results: [
+        {
+          name: 'deep equality',
+          status: 'failed',
+          severity: 'high',
+          path: 'src/a.test.js',
+          startLine: null,
+          change: 'changed_file',
+          message: raw.slice(0, 2000),
+        },
+      ],
+    });
+    expect(output.results[0]!.message).toMatch(/^AssertionError: expected \{ a: 1/);
+  });
+  it('bounds raw Vitest messages separately from the truncated output messages', () => {
+    const report = vitest();
+    const failure = report.testResults[0]!.assertionResults[0]!;
+    failure.failureMessages = ['a'.repeat(TOOL_JSON_MAX_RAW_TEXT), 'b'.repeat(3000)];
+    report.testResults[0]!.message = 'c'.repeat(TOOL_JSON_MAX_RAW_TEXT);
+    expect(normalize(report, vitestOptions).results.map((result) => result.message)).toEqual([
+      'a'.repeat(2000),
+      'c'.repeat(2000),
+    ]);
+    failure.failureMessages = ['short', 'b'.repeat(3000)];
+    expect(normalize(report, vitestOptions).results[0]!.message).toBe(`short\n${'b'.repeat(1994)}`);
+    // Truncation never splits a UTF-16 surrogate pair.
+    failure.failureMessages = [`${'x'.repeat(1999)}\u{1f600}`];
+    expect(normalize(report, vitestOptions).results[0]!.message).toBe('x'.repeat(1999));
+    failure.failureMessages = ['x'.repeat(TOOL_JSON_MAX_RAW_TEXT + 1)];
+    rejects(report, vitestOptions);
+    failure.failureMessages = ['ok'];
+    report.testResults[0]!.message = 'c'.repeat(TOOL_JSON_MAX_RAW_TEXT + 1);
+    rejects(report, vitestOptions);
+  });
+  it('truncates long Vitest test names and labels empty real-producer names', () => {
+    const report = vitest();
+    const failure = report.testResults[0]!.assertionResults[0]!;
+    failure.fullName = '';
+    expect(normalize(report, vitestOptions).results[0]!.name).toBe('vitest test');
+    failure.fullName = ' ';
+    expect(normalize(report, vitestOptions).results[0]!.name).toBe('vitest test');
+    failure.fullName = 'n'.repeat(5000);
+    expect(normalize(report, vitestOptions).results[0]!.name).toBe('n'.repeat(1024));
+    failure.fullName = 'n'.repeat(TOOL_JSON_MAX_RAW_TEXT + 1);
+    rejects(report, vitestOptions);
+    failure.fullName = 1 as unknown as string;
+    rejects(report, vitestOptions);
+    Reflect.deleteProperty(failure, 'fullName');
     rejects(report, vitestOptions);
   });
   it('rejects duplicate canonical file paths across report records', () => {

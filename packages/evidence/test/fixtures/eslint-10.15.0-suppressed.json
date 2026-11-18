@@ -1,0 +1,111 @@
+[
+  {
+    "filePath": "/home/runner/work/completetech-review-engine/completetech-review-engine/lint/b.js",
+    "messages": [
+      {
+        "ruleId": "no-unused-vars",
+        "severity": 1,
+        "message": "'other' is assigned a value but never used.",
+        "line": 7,
+        "column": 7,
+        "messageId": "unusedVar",
+        "endLine": 7,
+        "endColumn": 12,
+        "suggestions": [
+          {
+            "messageId": "removeVar",
+            "data": {
+              "varName": "other"
+            },
+            "fix": {
+              "range": [190, 206],
+              "text": ""
+            },
+            "desc": "Remove unused variable 'other'."
+          }
+        ]
+      }
+    ],
+    "suppressedMessages": [
+      {
+        "ruleId": "no-eval",
+        "severity": 2,
+        "message": "`eval` can be harmful.",
+        "line": 2,
+        "column": 1,
+        "messageId": "unexpected",
+        "endLine": 2,
+        "endColumn": 5,
+        "suppressions": [
+          {
+            "kind": "directive",
+            "justification": ""
+          }
+        ]
+      },
+      {
+        "ruleId": "no-eval",
+        "severity": 2,
+        "message": "`eval` can be harmful.",
+        "line": 3,
+        "column": 1,
+        "messageId": "unexpected",
+        "endLine": 3,
+        "endColumn": 5,
+        "suppressions": [
+          {
+            "kind": "directive",
+            "justification": "reviewed"
+          }
+        ]
+      },
+      {
+        "ruleId": "no-unused-vars",
+        "severity": 1,
+        "message": "'unused' is assigned a value but never used.",
+        "line": 5,
+        "column": 7,
+        "messageId": "unusedVar",
+        "endLine": 5,
+        "endColumn": 13,
+        "suggestions": [
+          {
+            "messageId": "removeVar",
+            "data": {
+              "varName": "unused"
+            },
+            "fix": {
+              "range": [137, 154],
+              "text": ""
+            },
+            "desc": "Remove unused variable 'unused'."
+          }
+        ],
+        "suppressions": [
+          {
+            "kind": "directive",
+            "justification": ""
+          }
+        ]
+      }
+    ],
+    "errorCount": 0,
+    "fatalErrorCount": 0,
+    "warningCount": 1,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "source": "// eslint-disable-next-line no-eval\neval('1');\neval('2'); // eslint-disable-line no-eval -- reviewed\n/* eslint-disable no-unused-vars */\nconst unused = 1;\n/* eslint-enable no-unused-vars */\nconst other = 2;\n",
+    "usedDeprecatedRules": []
+  },
+  {
+    "filePath": "/home/runner/work/completetech-review-engine/completetech-review-engine/lint/c.js",
+    "messages": [],
+    "suppressedMessages": [],
+    "errorCount": 0,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "usedDeprecatedRules": []
+  }
+]

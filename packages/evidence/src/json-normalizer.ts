@@ -13,6 +13,10 @@ export const TOOL_JSON_MAX_BYTES = 4 * 1024 * 1024;
 export const TOOL_JSON_MAX_DEPTH = 24;
 export const TOOL_JSON_MAX_ITEMS = 100_000;
 export const TOOL_JSON_MAX_RESULTS = 2000;
+/** Raw producer text bound (UTF-16 code units) for fields truncated before output. */
+export const TOOL_JSON_MAX_RAW_TEXT = 64 * 1024;
+const MAX_OUTPUT_TEXT = 2000;
+const MAX_TEST_NAME = 1024;
 export type ToolJsonFormat = 'eslint-json' | 'vitest-json';
 export type JsonEvidenceOrigin = 'caller_claimed' | 'model_inferred' | 'executed';
 
@@ -61,9 +65,16 @@ function array(value: unknown, max = TOOL_JSON_MAX_RESULTS): unknown[] {
   return value;
 }
 
-function text(value: unknown, max = 2000, empty = false): string {
+function text(value: unknown, max = MAX_OUTPUT_TEXT, empty = false): string {
   if (typeof value !== 'string' || value.length > max || (!empty && !value.trim())) invalid();
   return value;
+}
+
+/** Truncate to at most `max` UTF-16 code units without splitting a surrogate pair. */
+function clip(value: string, max = MAX_OUTPUT_TEXT): string {
+  if (value.length <= max) return value;
+  const code = value.charCodeAt(max - 1);
+  return value.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
 }
 
 function integer(value: unknown, minimum = 0): number {
@@ -108,6 +119,18 @@ function parse(input: Uint8Array): unknown {
     if (error instanceof NormalizationError) throw error;
     throw new NormalizationError('invalid_input');
   }
+}
+
+/** Shared active/suppressed ESLint message schema. */
+function eslintMessage(value: unknown): Record<string, unknown> {
+  const message = record(value);
+  if (message.severity !== 1 && message.severity !== 2) invalid();
+  if (message.fatal !== undefined && typeof message.fatal !== 'boolean') invalid();
+  if (message.fatal === true && message.severity !== 2) invalid();
+  if (message.ruleId !== null) text(message.ruleId, 512);
+  text(message.message);
+  location(message, true);
+  return message;
 }
 
 /** A location is either absent or complete; columns never stand in for source lines. */
@@ -187,13 +210,24 @@ export function normalizeToolJson(
       let errors = 0;
       let warnings = 0;
       let fatals = 0;
-      // Suppressed diagnostics cannot silently acquire active finding authority.
-      if (file.suppressedMessages !== undefined && array(file.suppressedMessages).length) invalid();
+      // Suppressed diagnostics are validated, then kept inert: they never become
+      // results and never satisfy the active error/warning counters.
+      if (file.suppressedMessages !== undefined) {
+        for (const item of array(file.suppressedMessages)) {
+          const message = eslintMessage(item);
+          // ESLint cannot suppress fatal parse errors.
+          if (message.fatal === true) invalid();
+          const suppressions = array(message.suppressions, 100);
+          if (!suppressions.length) invalid();
+          for (const suppression of suppressions) {
+            const { kind, justification } = record(suppression);
+            text(kind, 512);
+            text(justification, MAX_OUTPUT_TEXT, true);
+          }
+        }
+      }
       for (const item of array(file.messages)) {
-        const message = record(item);
-        if (message.severity !== 1 && message.severity !== 2) invalid();
-        if (message.fatal !== undefined && typeof message.fatal !== 'boolean') invalid();
-        if (message.fatal === true && message.severity !== 2) invalid();
+        const message = eslintMessage(item);
         if (message.severity === 2) errors++;
         else warnings++;
         if (message.fatal === true) fatals++;
@@ -221,7 +255,7 @@ export function normalizeToolJson(
       const file = record(value);
       const path = pathFor(file.name);
       if (file.status !== 'passed' && file.status !== 'failed') invalid();
-      const fileMessage = text(file.message, 2000, true);
+      const fileMessage = text(file.message, TOOL_JSON_MAX_RAW_TEXT, true);
       const assertions = array(file.assertionResults);
       let failed = false;
       for (const item of assertions) {
@@ -231,7 +265,9 @@ export function normalizeToolJson(
           invalid();
         counts[status]++;
         failed ||= status === 'failed';
-        const messages = array(assertion.failureMessages, 100).map((value) => text(value, 2000));
+        const messages = array(assertion.failureMessages, 100).map((value) =>
+          clip(text(value, TOOL_JSON_MAX_RAW_TEXT)),
+        );
         if (status !== 'failed' && status !== 'passed' && messages.length) invalid();
         const [startLine, endLine] =
           assertion.location === undefined || assertion.location === null
@@ -240,12 +276,13 @@ export function normalizeToolJson(
         // A supplied Vitest location always carries a source line.
         if (assertion.location !== undefined && assertion.location !== null && startLine === null)
           invalid();
+        // Vitest emits an empty fullName for unnamed tests; label it, never reject.
+        const name = clip(text(assertion.fullName, TOOL_JSON_MAX_RAW_TEXT, true), MAX_TEST_NAME);
         add({
-          name: text(assertion.fullName, 1024),
+          name: name.trim() ? name : 'vitest test',
           // Passed retries can retain historical errors. Validate their bounds
           // above, but do not expose them as an active failure diagnostic.
-          message:
-            status === 'failed' && messages.length ? messages.join('\n').slice(0, 2000) : null,
+          message: status === 'failed' && messages.length ? clip(messages.join('\n')) : null,
           status,
           severity: status === 'failed' ? 'high' : 'info',
           path,
@@ -261,7 +298,7 @@ export function normalizeToolJson(
         if (fileMessage.trim() || !failed) {
           add({
             name: 'vitest suite',
-            message: fileMessage.trim() ? fileMessage : null,
+            message: fileMessage.trim() ? clip(fileMessage) : null,
             status: 'error',
             severity: 'high',
             path,
