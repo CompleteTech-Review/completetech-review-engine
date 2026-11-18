@@ -188,6 +188,11 @@ describe.skipIf(!fixtureTestsEnabled)('disposable migration fixture', () => {
             'COMMENT ON FUNCTION touch_item() IS NULL',
           ],
           ['ALTER TABLE item SET (fillfactor = 80)', 'ALTER TABLE item RESET (fillfactor)'],
+          // Column options stay visible beside the PostgreSQL 16.16 pg_attver marker.
+          [
+            'ALTER TABLE item ALTER COLUMN value SET (n_distinct = 1)',
+            'ALTER TABLE item ALTER COLUMN value RESET (n_distinct)',
+          ],
           [
             'ALTER FUNCTION touch_item() SET search_path TO pg_catalog',
             'ALTER FUNCTION touch_item() RESET search_path',
