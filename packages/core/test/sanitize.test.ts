@@ -916,9 +916,14 @@ describe('legacy credential shapes adjacent to underscore emphasis (#1216)', () 
     `gho_${body}`,
     `ghu_${body}`,
     `ghr_${body}`,
+    `ghs_${body}`,
     `github_pat_${body}`,
     'AKIAABCDEFGHIJKLMNOP',
     `xoxb-${body}`,
+    `xoxa-${body}`,
+    `xoxp-${body}`,
+    `xoxr-${body}`,
+    `xoxs-${body}`,
   ];
   const secret = (shape: string) => (shape.startsWith('AKIA') ? 'ABCDEFGHIJKLMNOP' : body);
   const wrappers = [
