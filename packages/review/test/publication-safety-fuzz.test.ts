@@ -610,3 +610,79 @@ describe('removable control entity publication boundaries (#1186)', () => {
     },
   );
 });
+
+describe('encoded escape publication regressions (#1186)', () => {
+  it.each([
+    'secret=&quot;ScalarHeadCanary &bsol;&quot;quoted ScalarTailCanary&quot; keep=evidence END',
+    'secret="ScalarHeadCanary &#92;"quoted ScalarTailCanary" keep=evidence END',
+    'secret=&quot;ScalarHeadCanary &bsol;&#x200b;&quot;quoted ScalarTailCanary&quot; keep=evidence END',
+    `ghs_${'A'.repeat(20)}&bsol;_EscapedTokenCanary, keep=evidence END`,
+    `ghs_${'A'.repeat(36)}&#92;&ZeroWidthSpace;&#95;EscapedTokenCanary, keep=evidence END`,
+    'password=EarlierValueCanary,api\\_key = "EscapedNameCanary NameTailCanary", keep=evidence END',
+    'password=EarlierValueCanary;"database\\_url" : "EscapedNameCanary NameTailCanary", keep=evidence END',
+  ])('withholds encoded escape content on every publication surface: %s', (input) => {
+    const payload = composeConsolidatedReview({
+      ...baseline,
+      repository: input,
+      policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
+      findings: baseline.findings.map((finding) => ({
+        ...finding,
+        severity: 'high',
+        evidenceLevel: 'static_tool',
+        confidence: 1,
+        title: input,
+        body: input,
+      })),
+    });
+    expect(payload.review.comments).toHaveLength(1);
+    for (const text of [
+      payload.review.body,
+      payload.review.comments[0]!.body,
+      payload.check.output.text ?? '',
+    ]) {
+      const rendered = renderedText(text);
+      for (const canary of [
+        'ScalarHeadCanary',
+        'ScalarTailCanary',
+        'EscapedTokenCanary',
+        'EarlierValueCanary',
+        'EscapedNameCanary',
+        'NameTailCanary',
+      ])
+        expect(rendered, input).not.toContain(canary);
+      expect(rendered, input).toContain('keep=evidence END');
+    }
+  });
+
+  it('withholds a token fragment cut inside a finding title', () => {
+    const evidence = 'Ordinary evidence END ';
+    const title =
+      evidence +
+      '<!--' +
+      'X'.repeat(1970 - evidence.length) +
+      '-->ghs_ABCDEFGHIJKLMNOPQRSTUVXYZabcdef';
+    const payload = composeConsolidatedReview({
+      ...baseline,
+      policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
+      findings: baseline.findings.map((finding) => ({
+        ...finding,
+        severity: 'high',
+        evidenceLevel: 'static_tool',
+        confidence: 1,
+        title,
+        body: 'Ordinary evidence END',
+      })),
+    });
+    expect(payload.review.comments).toHaveLength(1);
+    for (const text of [
+      payload.review.body,
+      payload.review.comments[0]!.body,
+      payload.check.output.text ?? '',
+    ]) {
+      const rendered = renderedText(text);
+      expect(rendered).not.toContain('ghs_');
+      expect(rendered).not.toContain('ABCDEFGHIJKLMNOPQR');
+      expect(rendered).toContain('Ordinary evidence END');
+    }
+  });
+});

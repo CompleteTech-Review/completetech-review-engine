@@ -53,12 +53,10 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
     }
     return codeClosers.get(opening);
   };
-  const unitAt = (index: number): { value: string; length: number } | undefined => {
+  const rawUnitAt = (index: number): { value: string; length: number } | undefined => {
     const character = text.charAt(index);
     if (/[A-Za-z0-9_.-]/.test(character)) return { value: character, length: 1 };
-    if (character === '\\' && /^[_.-]$/.test(text.charAt(index + 1))) {
-      return { value: text.charAt(index + 1), length: 2 };
-    }
+    if (character === '\\') return { value: character, length: 1 };
     if (character === '&') {
       entity.lastIndex = index;
       const match = entity.exec(text);
@@ -66,12 +64,27 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
         // Later publication normalization removes these controls. Keep their raw
         // spans attached to the token without counting them as body characters.
         const value = stripControlCharacters(markdown.utils.unescapeAll(match[0]));
-        if (value === '' || /^[A-Za-z0-9_.-]$/.test(value)) {
+        if (value === '' || value === '\\' || /^[A-Za-z0-9_.-]$/.test(value)) {
           return { value, length: match[0].length };
         }
       }
     }
     return undefined;
+  };
+  const unitAt = (index: number): { value: string; length: number } | undefined => {
+    const unit = rawUnitAt(index);
+    if (unit?.value !== '\\') return unit;
+    // Entity decoding can introduce the same escape that the next pass accepts.
+    // Removed controls between the escape and punctuation are transparent there.
+    let end = index + unit.length;
+    let escaped = rawUnitAt(end);
+    while (escaped?.value === '') {
+      end += escaped.length;
+      escaped = rawUnitAt(end);
+    }
+    return escaped && /^[_.-]$/.test(escaped.value)
+      ? { value: escaped.value, length: end - index + escaped.length }
+      : undefined;
   };
   let result = '';
   let cursor = 0;
@@ -138,7 +151,18 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
             ? cutAt!
             : close;
     }
-    if (characters < 20) continue;
+    // A real input bound can split an escape/entity before even the minimum body
+    // length survives. Its missing suffix cannot establish an ordinary boundary.
+    if (cutAt !== undefined && end < cutAt) {
+      const partial = text.slice(end, cutAt);
+      if (
+        partial === '\\' ||
+        /^&(?:#(?:[xX][0-9a-fA-F]{0,6}|[0-9]{0,7})?|[A-Za-z][A-Za-z0-9]{0,31})?$/.test(partial)
+      ) {
+        end = cutAt;
+      }
+    }
+    if (characters < 20 && (cutAt === undefined || end < cutAt)) continue;
     result += text.slice(cursor, prefix.index) + REDACTED;
     cursor = end;
     prefixes.lastIndex = end;
@@ -164,7 +188,7 @@ function aliasOverlongCredentialKeys(text: string): {
 } {
   const names: string[] = [];
   const candidate = (name: string): boolean => {
-    if (name.length <= 500 && !name.includes('&')) return false;
+    if (name.length <= 500 && !/[&\\]/.test(name)) return false;
     if (!/[&\\]/.test(name)) return CREDENTIAL_KEY_PATTERN.test(name);
     const decoded = stripControlCharacters(markdown.utils.unescapeAll(name));
     return (name.length > 500 || decoded !== name) && CREDENTIAL_KEY_PATTERN.test(decoded);
@@ -207,7 +231,7 @@ function aliasOverlongCredentialKeys(text: string): {
       : name;
   });
   const result = quoted.replace(
-    /(?:[A-Za-z0-9_.-]|&(?:#x[0-9a-f]+|#[0-9]+|[a-z]+);)+/gi,
+    /(?:[A-Za-z0-9_.-]|\\[_.-]|&(?:#x[0-9a-f]+|#[0-9]+|[a-z]+);)+/gi,
     (name, offset: number) =>
       candidate(name) && assignmentTail(quoted, offset + name.length) ? alias(name) : name,
   );
@@ -241,14 +265,14 @@ const COMPOSITE_ASSIGNMENT_PATTERN = new RegExp(
 function redactEntityQuotedValues(text: string): string {
   if (!text.includes('&')) return text;
   const assignments = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
-  const entity = /&(?:quot|QUOT|apos|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/y;
+  const entity = /&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/y;
   const unitAt = (index: number): { value: string; length: number } => {
     if (text.charAt(index) === '&') {
       entity.lastIndex = index;
       const match = entity.exec(text);
       if (match) {
-        const decoded = markdown.utils.unescapeAll(match[0]);
-        if (decoded === '"' || decoded === "'" || decoded === '\\') {
+        const decoded = stripControlCharacters(markdown.utils.unescapeAll(match[0]));
+        if (decoded === '' || decoded === '"' || decoded === "'" || decoded === '\\') {
           return { value: decoded, length: match[0].length };
         }
       }
@@ -263,19 +287,20 @@ function redactEntityQuotedValues(text: string): string {
     if (opener.value !== '"' && opener.value !== "'") continue;
     let end = start + opener.length;
     let escaped = false;
-    let encodedClose = false;
+    let encoded = opener.length > 1;
     while (end < text.length) {
       const unit = unitAt(end);
       end += unit.length;
+      encoded ||= unit.length > 1;
+      if (unit.value === '') continue;
       if (escaped) escaped = false;
       else if (unit.value === '\\') escaped = true;
       else if (unit.value === opener.value) {
-        encodedClose = unit.length > 1;
         break;
       }
     }
     // Literal-only values keep their existing grammar, including malformed ones.
-    if (opener.length === 1 && !encodedClose) continue;
+    if (!encoded) continue;
     result += text.slice(cursor, start) + `"${REDACTED}"`;
     cursor = end;
     assignments.lastIndex = end;

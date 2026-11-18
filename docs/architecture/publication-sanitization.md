@@ -17,10 +17,13 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   without raising regex repetition limits. Safe original names are restored afterward;
   a name with credential-bearing text before an embedded assignment delimiter is
   withheld so restoring it cannot reintroduce a credential value.
-  Entity-encoded names and possible encoded assignment delimiters keep neighboring
+  Entity-encoded names, Markdown-escaped name punctuation and possible encoded
+  assignment delimiters keep neighboring
   assignment headers intact until markup decoding and the second redaction pass. Single- and
   double-quoted scalar values whose opening or closing quote uses a named, decimal or
   hexadecimal entity are redacted before raw scalar matching can discard their key.
+  Named and numeric backslash entities retain quote-escape state, including between
+  literal outer quotes and across controls removed during publication normalization.
   This scan uses recognized credential headers with literal assignment delimiters;
   ordinary code/prose entities keep their existing presentation behavior. An encoded
   opening quote without a closing quote is redacted through the bounded input tail.
@@ -29,10 +32,14 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   underscores, periods and hyphens, including trailing allowed characters. This is
   shape recognition, without JWT parsing or verification. Raw matching retains
   encoded/escaped token characters and complete flat inline-formatting spans so an
-  early redaction cannot leave a decoded suffix. Whitespace and ordinary field
+  early redaction cannot leave a decoded suffix. Encoded backslashes followed by
+  allowed escaped token punctuation remain part of that same shape. Whitespace and ordinary field
   delimiters stop the scan; unrelated JWT-shaped text remains readable. A known raw
   input cut also bounds a contiguous formatted token tail when its closing marker
-  has been omitted or split, including cuts inside an entity or escape. Inline code
+  has been omitted or split, including cuts inside an entity or escape. A recognized
+  token prefix intersecting a known input cut is withheld even if fewer than 20 body
+  characters survive; an uncut short shape retains its existing minimum-length rule.
+  Inline code
   delimiters may have any matching run width within the input bound. Token characters
   before non-token punctuation or whitespace remain private when separated ordinary
   prose shares the same flat span. Recognition accounts for code-span edge spaces and

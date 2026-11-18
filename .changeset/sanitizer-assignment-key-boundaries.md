@@ -37,3 +37,9 @@ Keep entity-encoded removable controls associated with an installation-token bod
 including complete flat spans containing only those controls. They contribute zero
 body characters, so they cannot satisfy the minimum token length; visible entities
 and real whitespace remain boundaries.
+
+Preserve named/numeric backslash escape state inside encoded quoted scalars even
+when the outer quotes are literal, and recognize encoded escapes before removing
+installation-token prefixes. Keep Markdown-escaped credential-name punctuation in
+adjacent assignment headers. Redact retained token fragments at a known input cut
+even when the cut removes the minimum-length suffix; uncut short shapes stay intact.

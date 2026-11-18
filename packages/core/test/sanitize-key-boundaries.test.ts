@@ -439,3 +439,113 @@ describe('installation-token removable control entities (#1186)', () => {
     expect(output).toContain('keep=evidence END');
   });
 });
+
+describe('encoded escape associations and known token cuts (#1186)', () => {
+  const slashes = ['&bsol;', '&#92;', '&#x5c;', '&#X05C;'];
+  const controls = ['', '&#x200b;', '&ZeroWidthSpace;', '&#173;'];
+
+  it.each(slashes)('keeps scalar escape state through %s and removed controls', (slash) => {
+    for (const [literal, encoded] of [
+      ['"', '&quot;'],
+      ["'", '&apos;'],
+    ]) {
+      for (const opener of [literal, encoded]) {
+        for (const closer of [literal, encoded]) {
+          for (const innerQuote of [literal, encoded]) {
+            for (const control of controls) {
+              const input = `secret=${opener}ScalarHeadCanary ${slash}${control}${innerQuote}quoted ScalarTailCanary${closer} keep=evidence END`;
+              const result = sanitizePublishedText(input);
+              expect(result, input).not.toContain('ScalarHeadCanary');
+              expect(result, input).not.toContain('ScalarTailCanary');
+              expect(result, input).toContain('keep=evidence END');
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it.each(slashes)('keeps an encoded token escape %s attached to the prefix', (slash) => {
+    for (const length of [19, 20, 36]) {
+      for (const punctuation of ['_', '-', '.', '&#95;', '&lowbar;', '&#45;', '&period;']) {
+        for (const control of controls) {
+          const token = `ghs_${'A'.repeat(length)}${slash}${control}${punctuation}EscapedTokenCanary`;
+          for (const input of [token, `**${token}**`, '`'.repeat(4) + token + '`'.repeat(4)]) {
+            const result = sanitizePublishedText(`${input}, keep=evidence END`);
+            expect(result, input).not.toContain('EscapedTokenCanary');
+            expect(result, input).toContain('REDACTED');
+            expect(result, input).toContain('keep=evidence END');
+          }
+        }
+      }
+    }
+  });
+
+  it('does not use escape encoding length to satisfy the token minimum or bridge whitespace', () => {
+    for (const slash of slashes) {
+      const short = `ghs_${'A'.repeat(18)}${slash}_`;
+      expect(sanitizePublishedText(`${short}, keep=evidence END`)).not.toContain('REDACTED');
+      const separated = `ghs_${'A'.repeat(20)}${slash} ordinary evidence END`;
+      expect(sanitizePublishedText(separated)).toContain('ordinary evidence END');
+    }
+  });
+
+  it('preserves escaped credential-name punctuation across adjacent assignments', () => {
+    for (const name of [
+      'api\\_key',
+      'api\\-key',
+      'access\\_key',
+      'private\\_key',
+      'database\\_url',
+    ]) {
+      for (const key of [name, `"${name}"`, `'${name}'`]) {
+        for (const separator of [',', ';', ', ']) {
+          for (const delimiter of [' = ', ': ']) {
+            const input = `password=EarlierValueCanary${separator}${key}${delimiter}"EscapedNameCanary NameTailCanary", keep=evidence END`;
+            const result = sanitizePublishedText(input);
+            for (const canary of ['EarlierValueCanary', 'EscapedNameCanary', 'NameTailCanary']) {
+              expect(result, input).not.toContain(canary);
+            }
+            expect(result, input).not.toContain('CTRNAME');
+            expect(result, input).toContain('keep=evidence END');
+          }
+        }
+      }
+    }
+    expect(sanitizePublishedText('ordinary\\_field = "ordinary evidence" END')).toContain(
+      'ordinary evidence',
+    );
+  });
+
+  it('redacts short retained token fragments only when they intersect a known raw cut', () => {
+    for (const maxLength of [31, 100, 500, 1000]) {
+      const rawLimit = Math.min(Math.max(maxLength * 4, 1000), 200_000);
+      for (const retained of [0, 1, 18, 19]) {
+        const prefix = '<!--' + 'X'.repeat(rawLimit - 12 - retained) + '-->';
+        const result = sanitizePublishedText(`${prefix}ghs_${'A'.repeat(36)}UnseenTokenCanary`, {
+          maxLength,
+        });
+        expect(result).toContain('REDACTED');
+        expect(result).not.toContain('ghs');
+        expect(Array.from(result).length).toBeLessThanOrEqual(maxLength);
+      }
+    }
+    const short = `ghs_${'A'.repeat(19)}`;
+    expect(sanitizePublishedText(short)).not.toContain('REDACTED');
+    expect(
+      sanitizePublishedText(`${short} ordinary evidence ${'x'.repeat(2000)}`, { maxLength: 100 }),
+    ).not.toContain('REDACTED');
+  });
+
+  it('keeps a partial encoded escape private at the known raw cut', () => {
+    for (const partial of ['&', '&bso', '&#9', '&#x5', '\\']) {
+      const prefix = '<!--' + 'X'.repeat(1000 - 12 - 18 - partial.length) + '-->';
+      const result = sanitizePublishedText(
+        `${prefix}ghs_${'A'.repeat(18)}${partial}TailTokenCanary`,
+        { maxLength: 100 },
+      );
+      expect(result, partial).toContain('REDACTED');
+      expect(result, partial).not.toContain('ghs');
+    }
+  });
+});
