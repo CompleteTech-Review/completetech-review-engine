@@ -356,29 +356,82 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
     }
   });
   it('times out an unresolved port and forwards cancellation', async () => {
-    let finish!: (value: Awaited<ReturnType<CatalogPorts['resolve']>>) => void;
-    const ports: CatalogPorts = {
-      resolve: vi
-        .fn()
-        .mockImplementationOnce(
-          () =>
-            new Promise<Awaited<ReturnType<CatalogPorts['resolve']>>>((resolve) => {
-              finish = resolve;
-            }),
-        )
-        .mockResolvedValue(fixture()),
-      audit: vi.fn().mockResolvedValue({ committed: true }),
-    };
-    const catalog = createModelRegistryCatalog(ports, { timeoutMs: 10, maxConcurrency: 1 });
-    await expect(catalog.list()).rejects.toThrow('Catalog unavailable');
-    expect(vi.mocked(ports.resolve).mock.calls[0]![0].aborted).toBe(true);
-    await expect(catalog.list()).rejects.toThrow('Catalog unavailable');
-    expect(ports.resolve).toHaveBeenCalledOnce();
-    finish(fixture());
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await expect(catalog.list()).resolves.toEqual([
-      { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
-    ]);
-    expect(ports.resolve).toHaveBeenCalledTimes(2);
+    vi.useFakeTimers();
+    try {
+      let finish!: (value: Awaited<ReturnType<CatalogPorts['resolve']>>) => void;
+      const ports: CatalogPorts = {
+        resolve: vi
+          .fn()
+          .mockImplementationOnce(
+            () =>
+              new Promise<Awaited<ReturnType<CatalogPorts['resolve']>>>((resolve) => {
+                finish = resolve;
+              }),
+          )
+          .mockResolvedValue(fixture()),
+        audit: vi.fn().mockResolvedValue({ committed: true }),
+      };
+      const catalog = createModelRegistryCatalog(ports, { timeoutMs: 10, maxConcurrency: 1 });
+      const pending = catalog.list();
+      const rejected = expect(pending).rejects.toThrow('Catalog unavailable');
+      const settled = vi.fn();
+      void pending.then(settled, settled);
+      const signal = vi.mocked(ports.resolve).mock.calls[0]![0];
+      expect(signal).toBeInstanceOf(AbortSignal);
+      await vi.advanceTimersByTimeAsync(9);
+      expect(signal.aborted).toBe(false);
+      expect(settled).not.toHaveBeenCalled();
+      await expect(catalog.list()).rejects.toThrow('Catalog unavailable');
+      expect(ports.resolve).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      await rejected;
+      expect(signal.aborted).toBe(true);
+      expect(settled).toHaveBeenCalledOnce();
+      await expect(catalog.list()).rejects.toThrow('Catalog unavailable');
+      expect(ports.resolve).toHaveBeenCalledOnce();
+      expect(ports.audit).not.toHaveBeenCalled();
+      finish(fixture());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ports.audit).not.toHaveBeenCalled();
+      // Slot reuse is independent of the wall-clock scheduling of the test runner.
+      await expect(catalog.list()).resolves.toEqual([
+        { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+      ]);
+      expect(ports.resolve).toHaveBeenCalledTimes(2);
+      expect(ports.audit).toHaveBeenCalledOnce();
+      const nextSignal = vi.mocked(ports.resolve).mock.calls[1]![0];
+      expect(nextSignal).not.toBe(signal);
+      expect(nextSignal.aborted).toBe(false);
+      expect(vi.mocked(ports.audit).mock.calls[0]![1]).toBe(nextSignal);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it.each([9, 10])('checks the wall-clock deadline after audit at %i ms', async (elapsed) => {
+    vi.useFakeTimers();
+    try {
+      const start = Date.now();
+      const { ports } = setup();
+      const catalog = createModelRegistryCatalog(ports, { timeoutMs: 10, maxConcurrency: 1 });
+      vi.mocked(ports.audit).mockImplementation(async (_input, signal) => {
+        // Model a delayed continuation without running the cancellation timer.
+        vi.setSystemTime(start + elapsed);
+        expect(signal.aborted).toBe(false);
+        return { committed: true };
+      });
+      const result = catalog.list();
+      if (elapsed < 10) {
+        await expect(result).resolves.toEqual([
+          { modelId: 'model-a', modelVersion: 1, capabilities: ['streaming'] },
+        ]);
+      } else {
+        await expect(result).rejects.toThrow('Catalog unavailable');
+      }
+      expect(ports.resolve).toHaveBeenCalledOnce();
+      expect(ports.audit).toHaveBeenCalledOnce();
+      expect(vi.mocked(ports.resolve).mock.calls[0]![0].aborted).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
