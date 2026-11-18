@@ -507,9 +507,11 @@ output. Credential matching uses the same control-character normalization as the
 cut, so no fragment of a credential that spans the cut is retained. Retention policy: the launcher keeps
 the newest `--keep-runs` finalized runs (default 10) by completion time. A run is eligible
 only with a private completion marker and an atomically written `result.json`. The launcher
-creates the marker after confirming temporary data disposal and commits `result.json` last.
-If writing that result fails, the command preserves the primary failure category and reports incomplete evidence. Concurrent completions
-can briefly exceed the retention count until the next finalization. Interrupted runs, legacy
+creates the marker after confirming temporary data disposal, commits `result.json`, then prunes
+older archives. If the marker or result write fails, prior archives are preserved. A result write
+failure preserves the primary failure category and reports incomplete evidence. A pruning failure
+emits a warning without changing the committed result. Concurrent completions or timestamps that
+sort out of order can leave additional archives until the next finalization. Interrupted runs, legacy
 runs and runs with unresolved cleanup stay available for manual review. Remove those archives
 only after confirming that their owner has stopped and its retained data has been handled. Put the archive on
 a persistent filesystem rather than tmpfs when the evidence must survive a reboot.

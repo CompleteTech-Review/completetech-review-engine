@@ -8,6 +8,7 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
@@ -106,8 +107,10 @@ function result(path: string) {
   };
 }
 
-function onlyRun(): string {
-  const runs = readdirSync(archive).filter((name) => name.startsWith('run-'));
+function onlyRun(previous?: string): string {
+  const runs = readdirSync(archive).filter(
+    (name) => name.startsWith('run-') && join(archive, name) !== previous,
+  );
   expect(runs).toHaveLength(1);
   return join(archive, runs[0] ?? '');
 }
@@ -301,14 +304,15 @@ describe('owned database verification launcher', () => {
   });
 
   it('keeps a phase failure if result evidence cannot be written', async () => {
+    const previous = await run([]);
     await expect(
       runDatabaseVerification(
-        { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive },
+        { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive, keepRuns: 1 },
         {
           phases: [{ name: 'probe', args: node('process.exit(3)') }],
           capacity: ample,
           start: async (temporary) => {
-            mkdirSync(join(onlyRun(), 'result.json'));
+            mkdirSync(join(onlyRun(previous), 'result.json'));
             return fakeStart()(temporary);
           },
         },
@@ -317,6 +321,7 @@ describe('owned database verification launcher', () => {
       category: 'phase-failed',
       message: expect.stringContaining('bounded evidence incomplete'),
     });
+    expect(result(previous).passed).toBe(true);
   });
 
   it.each([
@@ -352,23 +357,48 @@ describe('owned database verification launcher', () => {
   );
 
   it('never publishes success when the completion marker cannot be written', async () => {
+    const previous = await run([]);
     await expect(
       runDatabaseVerification(
-        { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive },
+        { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive, keepRuns: 1 },
         {
           phases: [],
           capacity: ample,
           start: async (temporary) => {
-            mkdirSync(join(onlyRun(), '.ctr-db-verification-finalized'));
+            mkdirSync(join(onlyRun(previous), '.ctr-db-verification-finalized'));
             return fakeStart()(temporary);
           },
         },
       ),
     ).rejects.toMatchObject({ category: 'archive-finalization-failed' });
-    expect(result(onlyRun())).toMatchObject({
+    expect(result(previous).passed).toBe(true);
+    expect(result(onlyRun(previous))).toMatchObject({
       passed: false,
       archiveFinalizationFailed: true,
     });
+  });
+
+  it('reports a retention failure separately from the committed result', async () => {
+    const warning = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      const completed = await runDatabaseVerification(
+        { cwd: process.cwd(), temporaryParent: parent, archiveParent: archive, keepRuns: 1 },
+        {
+          phases: [],
+          capacity: ample,
+          start: async (temporary) => {
+            chmodSync(archive, 0o755);
+            return fakeStart()(temporary);
+          },
+        },
+      );
+      expect(result(completed).passed).toBe(true);
+      expect(warning).toHaveBeenCalledExactlyOnceWith(
+        'Warning: owned database verification archive retention failed.\n',
+      );
+    } finally {
+      warning.mockRestore();
+    }
   });
 
   it('preserves an owned marker without an atomic result during pruning', async () => {
@@ -409,11 +439,24 @@ describe('owned database verification launcher', () => {
   it('retains a bounded number of marked runs and ignores unmarked directories', async () => {
     mkdirSync(archive, { mode: 0o700 });
     mkdirSync(join(archive, 'run-2000-01-01T00-00-00-000Z-AAAAAA'));
-    for (let i = 0; i < 3; i++) await run([], { keepRuns: 2 });
+    const oldest = await run([], { keepRuns: 2 });
+    utimesSync(join(oldest, 'result.json'), 1, 1);
+    const previous = await run([], { keepRuns: 2 });
+    const completed = await run([], { keepRuns: 2 });
     const names = readdirSync(archive).sort();
     expect(names).toHaveLength(3);
     expect(names[0]).toBe('run-2000-01-01T00-00-00-000Z-AAAAAA');
+    expect(names.slice(1).sort()).toEqual([basename(previous), basename(completed)].sort());
     expect(await pruneArchive(archive, 1)).toHaveLength(1);
+  });
+
+  it('preserves the current archive when another finalized result sorts newer', async () => {
+    const previous = await run([]);
+    const future = Date.now() / 1000 + 3600;
+    utimesSync(join(previous, 'result.json'), future, future);
+    const completed = await run([], { keepRuns: 1 });
+    expect(result(completed).passed).toBe(true);
+    expect(result(previous).passed).toBe(true);
   });
 
   it('preserves an active archive when another run finalizes and prunes', async () => {

@@ -12,7 +12,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import {
   classifyStorageFailure,
@@ -478,7 +478,11 @@ function observedStartupCleanup(error: unknown) {
 }
 
 /** Remove only finalized run directories, oldest first. Incomplete runs require manual review. */
-export async function pruneArchive(parent: string, keep: number): Promise<string[]> {
+export async function pruneArchive(
+  parent: string,
+  keep: number,
+  currentRun?: string,
+): Promise<string[]> {
   const uid = process.getuid?.();
   const directory = await lstat(parent);
   if (!directory.isDirectory() || directory.uid !== uid || (directory.mode & 0o077) !== 0)
@@ -506,10 +510,12 @@ export async function pruneArchive(parent: string, keep: number): Promise<string
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
-  const removed = runs
-    .sort((a, b) => a.finalizedAt - b.finalizedAt || a.name.localeCompare(b.name))
-    .slice(0, Math.max(0, runs.length - keep))
-    .map(({ name }) => name);
+  runs.sort((a, b) => a.finalizedAt - b.finalizedAt || a.name.localeCompare(b.name));
+  const excess = Math.max(0, runs.length - keep);
+  // Concurrent invocations must only delete in one direction, including when mtimes tie.
+  const olderRuns =
+    currentRun === undefined ? excess : runs.findIndex(({ name }) => name === currentRun);
+  const removed = runs.slice(0, Math.max(0, Math.min(excess, olderRuns))).map(({ name }) => name);
   for (const name of removed) await rm(join(parent, name), { recursive: true, force: true });
   return removed;
 }
@@ -679,22 +685,28 @@ export async function runDatabaseVerification(
       ...(retainedTemporary ? { retainedTemporary } : {}),
       completed: new Date().toISOString(),
     });
-    try {
-      if (!retainedTemporary) {
-        try {
-          await pruneArchive(archiveParent, keepRuns - 1);
-          await writeFile(join(archive, FINALIZED_MARKER), '', { mode: 0o600, flag: 'wx' });
-        } catch {
-          archiveFinalizationFailed = true;
-          failure ??= new VerificationFailure('archive-finalization-failed');
-        }
+    if (!retainedTemporary) {
+      try {
+        await writeFile(join(archive, FINALIZED_MARKER), '', { mode: 0o600, flag: 'wx' });
+      } catch {
+        archiveFinalizationFailed = true;
+        failure ??= new VerificationFailure('archive-finalization-failed');
       }
+    }
+    try {
       // This is the commit boundary. A marker without an atomic result is incomplete.
       if (options.signal?.aborted) failure ??= new VerificationFailure('cancelled');
       await writeResult(archive, evidence());
     } catch {
       resultWriteFailed = true;
       failure ??= new VerificationFailure('archive-write-failed');
+    }
+    if (!retainedTemporary && !archiveFinalizationFailed && !resultWriteFailed) {
+      try {
+        await pruneArchive(archiveParent, keepRuns, basename(archive));
+      } catch {
+        process.stderr.write('Warning: owned database verification archive retention failed.\n');
+      }
     }
   }
   if (failure)
