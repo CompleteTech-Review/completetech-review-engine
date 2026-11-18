@@ -85,6 +85,30 @@ const parentHidden: Record<string, string> = {
   planner_send_resolutions: 'P0001',
   eval_results: '23514',
 };
+// AFTER INSERT guards are reached only after the target's own WITH CHECK.
+// Disabling that target alone leaves these child/parent policies enforced.
+const afterInsertGuards: Record<string, string> = {
+  tenants: '42501',
+  model_invocations: '23503',
+};
+function assertAfterInsertGuard(error: unknown, table: string, step: MatrixStep) {
+  const failure = error as { code?: string; message?: string; where?: string };
+  if (table === 'tenants') {
+    expect({ code: failure.code, message: failure.message }).toEqual({
+      code: '42501',
+      message: 'new row violates row-level security policy for table "roles"',
+    });
+    expect(failure.where).toContain('seed_tenant_roles()');
+  } else {
+    expect(table).toBe('model_invocations');
+    expect({ code: failure.code, message: failure.message }).toEqual({
+      code: '23503',
+      message: `usage event reservation ${String(step.row['reservation_id'])} does not exist for tenant ${String(step.row['tenant_id'])}`,
+    });
+    expect(failure.where).toContain('reserve_ledger_usage_open()');
+    expect(failure.where).toContain('record_model_invocation_usage()');
+  }
+}
 function controlError(table: string, operation: 'UPDATE' | 'DELETE'): string | undefined {
   if (operatorOnly.has(table) && (table !== 'installations' || operation === 'DELETE'))
     return '42501';
@@ -178,7 +202,13 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
     await client.query('RESET ROLE');
     return result;
   }
-  async function probe(client: PoolClient, tenant: string, text: string, values: unknown[] = []) {
+  async function probe(
+    client: PoolClient,
+    tenant: string,
+    text: string,
+    values: unknown[] = [],
+    inspectError?: (error: unknown) => void,
+  ) {
     await client.query('SAVEPOINT probe');
     try {
       await client.query(`SET LOCAL ROLE ${role}`);
@@ -186,6 +216,7 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
       const result = await client.query(text, values);
       return { count: result.rowCount, code: undefined };
     } catch (error) {
+      inspectError?.(error);
       return { count: null, code: (error as { code?: string }).code };
     } finally {
       await client.query('ROLLBACK TO SAVEPOINT probe');
@@ -281,8 +312,13 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
               tenants[1 - direction]!,
               insert.text,
               insert.values,
+              missingRls && afterInsertGuards[table]
+                ? (error) => assertAfterInsertGuard(error, table, step)
+                : undefined,
             );
-            const insertGuard = operatorOnly.has(table) ? '42501' : parentHidden[table];
+            const insertGuard = operatorOnly.has(table)
+              ? '42501'
+              : (parentHidden[table] ?? afterInsertGuards[table]);
             const foreignCode = missingRls ? insertGuard : (parentHidden[table] ?? '42501');
             expect(foreign, `${table} foreign INSERT, missing RLS=${missingRls}`).toEqual({
               count: foreignCode ? null : 1,
@@ -363,21 +399,126 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
     });
   }, 30_000);
 
+  it.each(['tenants', 'model_invocations'])(
+    '%s AFTER INSERT sensitivity identifies the remaining child guards',
+    async (table) => {
+      const guardedTables =
+        table === 'tenants'
+          ? ['tenants', 'roles']
+          : ['model_invocations', 'usage_reservations', 'usage_events'];
+      const flags = async () =>
+        (
+          await fixture.admin.query(
+            `SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity
+             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+             WHERE n.nspname=$1 AND c.relname=ANY($2::text[]) ORDER BY c.relname`,
+            [fixture.schema, guardedTables],
+          )
+        ).rows;
+      const original = await flags();
+      expect(original).toHaveLength(guardedTables.length);
+      for (let disabled = 1; disabled <= guardedTables.length; disabled++) {
+        await transaction(async (client) => {
+          for (const relation of guardedTables.slice(0, disabled))
+            await client.query(`ALTER TABLE ${quote(relation)} DISABLE ROW LEVEL SECURITY`);
+          const owner = randomUUID();
+          const foreign = randomUUID();
+          const steps = matrixSteps(owner, 1);
+          const target = steps.findIndex((step) => step.table === table);
+          await seed(client, matrixSteps(foreign, 2)[0]!);
+          for (const step of steps.slice(0, target)) await seed(client, step);
+          const candidate = steps[target]!;
+          const insert = insertStep(candidate);
+          if (disabled < guardedTables.length) {
+            const code = disabled === 1 ? afterInsertGuards[table] : '42501';
+            expect(
+              await probe(client, foreign, insert.text, insert.values, (error) => {
+                if (disabled === 1) assertAfterInsertGuard(error, table, candidate);
+                else {
+                  const failure = error as { message?: string; where?: string };
+                  expect(failure.message).toBe(
+                    'new row violates row-level security policy for table "usage_events"',
+                  );
+                  expect(failure.where).toContain('record_model_invocation_usage()');
+                }
+              }),
+            ).toEqual({ count: null, code });
+          } else {
+            // All named RLS dependencies are now absent, but every trigger and
+            // constraint remains active. The same foreign plain INSERT succeeds.
+            await client.query(`SET LOCAL ROLE ${role}`);
+            await client.query("SELECT set_config('app.tenant_id',$1,true)", [foreign]);
+            expect((await client.query(insert)).rowCount).toBe(1);
+            await client.query('RESET ROLE');
+            if (table === 'tenants') {
+              expect(
+                (
+                  await client.query('SELECT key FROM roles WHERE tenant_id=$1 ORDER BY key', [
+                    owner,
+                  ])
+                ).rows,
+              ).toEqual(
+                [
+                  'billing_admin',
+                  'contributor_reviewer',
+                  'org_owner_admin',
+                  'plan_approver',
+                  'platform_operator',
+                  'read_only_observer',
+                  'repo_admin',
+                ].map((key) => ({ key })),
+              );
+            } else {
+              expect(
+                (
+                  await client.query(
+                    `SELECT tenant_id,reservation_id,details->>'invocation_id' AS invocation_id
+                     FROM usage_events WHERE idempotency_key=$1`,
+                    [`model-invocation:${String(candidate.row['id'])}`],
+                  )
+                ).rows,
+              ).toEqual([
+                {
+                  tenant_id: owner,
+                  reservation_id: candidate.row['reservation_id'],
+                  invocation_id: candidate.row['id'],
+                },
+              ]);
+            }
+          }
+        });
+        expect(await flags(), `${table} rollback restores every dependent RLS flag`).toEqual(
+          original,
+        );
+      }
+    },
+    30_000,
+  );
+
   it.each(['payment_provider_events', 'reconciliation_records'])(
     '%s INSERT probes detect permissive write checks even when SELECT remains isolated',
     async (table) => {
-      const definitions = async () =>
+      const definitions = async (client?: PoolClient) =>
         (
-          await fixture.admin.query<{
+          await (client ?? fixture.admin).query<{
             policyname: string;
-            permissive: string;
+            permissive: boolean;
             roles: string;
             cmd: string;
-            qual: string;
-            with_check: string;
+            qual: string | null;
+            with_check: string | null;
+            unrestricted: boolean;
           }>(
-            `SELECT policyname,permissive,roles::text,cmd,qual,with_check
-             FROM pg_policies WHERE schemaname=$1 AND tablename=$2 ORDER BY policyname`,
+            // Raw expression trees retain referenced OIDs and do not change
+            // merely because a session search_path changes pretty-printing.
+            `SELECT p.polname AS policyname,p.polpermissive AS permissive,
+                    p.polroles::text AS roles,p.polcmd AS cmd,p.polqual::text AS qual,
+                    p.polwithcheck::text AS with_check,
+                    pg_catalog.pg_get_expr(p.polwithcheck,p.polrelid)='true' AS unrestricted
+             FROM pg_catalog.pg_policy p
+             JOIN pg_catalog.pg_class c ON c.oid=p.polrelid
+             JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+             WHERE n.nspname=$1 AND c.relname=$2 ORDER BY p.polname`,
             [fixture.schema, table],
           )
         ).rows;
@@ -393,14 +534,17 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
               await client.query(
                 `ALTER POLICY ${quote(policy.policyname)} ON ${quote(table)} WITH CHECK (true)`,
               );
-            const changed = (
-              await client.query(
-                `SELECT policyname,permissive,roles::text,cmd,qual,with_check
-                 FROM pg_policies WHERE schemaname=$1 AND tablename=$2 ORDER BY policyname`,
-                [fixture.schema, table],
-              )
-            ).rows;
-            expect(changed).toEqual(original.map((policy) => ({ ...policy, with_check: 'true' })));
+            const changed = await definitions(client);
+            expect(changed).toHaveLength(original.length);
+            for (const [index, policy] of changed.entries()) {
+              expect(policy.unrestricted).toBe(true);
+              expect(policy.with_check).not.toBe(original[index]!.with_check);
+              expect({ ...policy, with_check: null, unrestricted: false }).toEqual({
+                ...original[index],
+                with_check: null,
+                unrestricted: false,
+              });
+            }
           }
           const tenants = [randomUUID(), randomUUID()];
           for (const [index, tenant] of tenants.entries())

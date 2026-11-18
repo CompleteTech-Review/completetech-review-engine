@@ -68,7 +68,7 @@ explicit table-specific immutable, transition, or operator guard SQLSTATE. The
 suite also runs an independent rollback transaction with **only the target table's
 RLS disabled before seeding the same synthetic graph**, then repeats the foreign
 INSERT, read, and mutation. Plain INSERT must succeed unless an explicitly named
-operator or parent-visibility guard still denies it. This ordering avoids changing a table while deferred constraint
+operator, parent-visibility, or AFTER-trigger child guard still denies it. This ordering avoids changing a table while deferred constraint
 trigger events are pending; it does not suppress or force those events. The read
 must expose the canary and the mutation must match the same-tenant control.
 An append-only error is consequently distinguishable from a correctly invisible
@@ -89,6 +89,18 @@ the composed database controls; they are not misreported as isolated proof of th
 target table's INSERT `WITH CHECK` policy. Each such table still receives the
 populated SELECT/UPDATE/DELETE sensitivity probes above.
 
+Two AFTER INSERT paths have additional guards after the target's own write check.
+Inserting a tenant seeds seven `roles`; inserting a model invocation emits a
+`usage_events` row whose BEFORE trigger reads `usage_reservations`. With target
+RLS intact, a foreign INSERT must still fail with `42501`. With only the target
+disabled, the matrix requires the exact synthetic child-policy/hidden-reservation
+error and trigger context. Separate rollback controls disable the named RLS
+dependencies one at a time: tenant creation succeeds only after `roles` is also
+visible; invocation insertion progresses from hidden reservation to child-policy
+denial, then succeeds after all three named policies are disabled. The successful
+controls verify the seven generated roles or the exact generated ledger event.
+All triggers and constraints remain active, and rollback restores every flag.
+
 The two nullable ingestion tables also receive a check-only counterfactual. Within
 an owned rollback transaction, both policy `WITH CHECK` clauses become permissive,
 while their SELECT `USING` predicates and all other policy fields remain intact.
@@ -97,6 +109,10 @@ Plain foreign and unassigned INSERTs then succeed, whereas the old INSERT with
 probes reject under the unchanged policies, and rollback must restore both complete
 policy definitions. This demonstrates the INSERT probe's sensitivity separately
 from SELECT visibility; it does not change any deployed policy.
+Policy comparisons use catalog expression trees and metadata, retaining referenced
+function identities without depending on search-path-sensitive pretty-printing.
+Only the write-check expression may change in the counterfactual; both policy
+definitions must be restored exactly after rollback.
 
 Every probe rolls back. A separate complete-graph test forces deferred constraints
 immediate, including billing-channel completeness and model-pool membership.
