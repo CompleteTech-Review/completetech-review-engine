@@ -896,3 +896,66 @@ describe('cutoffs inside unfinished inner entity units (#1186)', () => {
     }
   });
 });
+
+describe('complete scalar quote envelopes (#1186)', () => {
+  it.each([
+    ['"', '&quot;'],
+    ['"', '&#34;'],
+    ['"', '&#x22;'],
+    ["'", '&apos;'],
+    ["'", '&#39;'],
+    ["'", '&#x27;'],
+    ['&quot;', '"'],
+    ['&#34;', '&quot;'],
+    ['&apos;', "'"],
+  ])('keeps a complete %s scalar intact around an inner %s quote', (outer, inner) => {
+    for (const key of ['secret', '"secret"', 'se&#99;ret', `${'A'.repeat(501)}secret`]) {
+      const input = `password="EarlierValueCanary",${key}=${outer}ScalarHeadCanary ${inner} ScalarTailCanary${outer} keep=evidence END`;
+      const output = sanitizePublishedText(input, { maxLength: 65535 });
+      for (const canary of ['EarlierValueCanary', 'ScalarHeadCanary', 'ScalarTailCanary']) {
+        expect(output, input).not.toContain(canary);
+      }
+      expect(output, input).toContain('keep=evidence END');
+    }
+  });
+
+  it('preserves following quoted fields and adjacent credentials after mixed quote pairs', () => {
+    for (const [open, close] of [
+      ['"', '&quot;'],
+      ['&quot;', '"'],
+      ['&#34;', '&quot;'],
+      ["'", '&#39;'],
+    ]) {
+      for (const separator of [' ', ', ', ';']) {
+        for (const key of ['keep', '"keep"', "'keep'"]) {
+          const input = `secret=${open}ScalarHeadCanary ScalarTailCanary${close}${separator}${key}=${open}ordinary evidence${open} END`;
+          const output = sanitizePublishedText(input);
+          expect(output, input).not.toContain('ScalarHeadCanary');
+          expect(output, input).not.toContain('ScalarTailCanary');
+          expect(output, input).toContain('keep');
+          expect(output, input).toContain('ordinary evidence');
+          expect(output, input).toContain('END');
+        }
+        const input = `password=${open}EarlierValueCanary${close}${separator}secret=${open}ScalarHeadCanary ScalarTailCanary${close} keep=evidence END`;
+        const output = sanitizePublishedText(input);
+        for (const canary of ['EarlierValueCanary', 'ScalarHeadCanary', 'ScalarTailCanary']) {
+          expect(output, input).not.toContain(canary);
+        }
+        expect(output, input).toContain('keep=evidence END');
+      }
+    }
+  });
+});
+
+describe('literal punctuation within flat code token spans (#1186)', () => {
+  it.each([1, 2, 4])('preserves ordinary text after a longer inner backtick run (%i)', (width) => {
+    const outer = '`'.repeat(width);
+    const inner = '`'.repeat(width + 1);
+    const input = `ghs_${'A'.repeat(36)}${outer}PayloadCanary${inner}ordinary evidence${outer} keep=evidence END`;
+    const output = sanitizePublishedText(input);
+    expect(output).not.toContain('PayloadCanary');
+    expect(output).not.toContain('A'.repeat(36));
+    expect(output).toContain('ordinary evidence');
+    expect(output).toContain('keep=evidence END');
+  });
+});

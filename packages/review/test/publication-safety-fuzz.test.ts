@@ -1006,3 +1006,72 @@ describe('unfinished inner token entity publication regressions (#1186)', () => 
     },
   );
 });
+
+describe('complete scalar and flat code publication boundaries (#1186)', () => {
+  it.each([
+    'secret="ScalarHeadCanary &quot; ScalarTailCanary" keep=evidence END',
+    'secret="ScalarHeadCanary &#34; ScalarTailCanary" keep=evidence END',
+    'secret="ScalarHeadCanary &#x22; ScalarTailCanary" keep=evidence END',
+    "secret='ScalarHeadCanary &apos; ScalarTailCanary' keep=evidence END",
+    'secret=&quot;ScalarHeadCanary " ScalarTailCanary&quot; keep=evidence END',
+    'secret=&#34;ScalarHeadCanary &quot; ScalarTailCanary&#34; keep=evidence END',
+  ])('withholds the entire quote envelope on all public surfaces: %s', (input) => {
+    const payload = composeConsolidatedReview({
+      ...baseline,
+      repository: input,
+      policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
+      findings: baseline.findings.map((finding) => ({
+        ...finding,
+        severity: 'high',
+        evidenceLevel: 'static_tool',
+        confidence: 1,
+        title: input,
+        body: input,
+      })),
+    });
+    expect(payload.review.comments).toHaveLength(1);
+    for (const text of [
+      payload.review.body,
+      payload.review.comments[0]!.body,
+      payload.check.output.text ?? '',
+    ]) {
+      const rendered = renderedText(text);
+      expect(rendered, input).not.toContain('ScalarHeadCanary');
+      expect(rendered, input).not.toContain('ScalarTailCanary');
+      expect(rendered, input).toContain('keep=evidence END');
+    }
+  });
+
+  it.each([1, 2, 4])(
+    'preserves flat code text after literal backtick punctuation (%i)',
+    (width) => {
+      const outer = '`'.repeat(width);
+      const input = `ghs_${'A'.repeat(36)}${outer}PayloadCanary${'`'.repeat(width + 1)}ordinary evidence${outer} keep=evidence END`;
+      const payload = composeConsolidatedReview({
+        ...baseline,
+        repository: input,
+        policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
+        findings: baseline.findings.map((finding) => ({
+          ...finding,
+          severity: 'high',
+          evidenceLevel: 'static_tool',
+          confidence: 1,
+          title: input,
+          body: input,
+        })),
+      });
+      expect(payload.review.comments).toHaveLength(1);
+      for (const text of [
+        payload.review.body,
+        payload.review.comments[0]!.body,
+        payload.check.output.text ?? '',
+      ]) {
+        const rendered = renderedText(text);
+        expect(rendered).not.toContain('PayloadCanary');
+        expect(rendered).not.toContain('A'.repeat(36));
+        expect(rendered).toContain('ordinary evidence');
+        expect(rendered).toContain('keep=evidence END');
+      }
+    },
+  );
+});

@@ -36,10 +36,18 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   when removing an inner control exposes the rest of an outer entity.
   Scalar quotes and installation-token units use that same bounded entity decoding
   so composed encodings cannot discard a credential prefix before a later pass.
+  A complete scalar keeps its matching source quote spelling when a differently
+  encoded inner quote would otherwise shorten the value. Quote positions are indexed
+  once, with escape state; a quote belonging to a following explicit field does not
+  become the preceding scalar's closer. Entity-bearing input is normalized before
+  quoted-key alias matching, so mixed quote pairs cannot join neighboring values into
+  an invented credential name.
   This scan uses recognized credential headers with literal assignment delimiters;
   ordinary code/prose entities keep their existing presentation behavior. An encoded
   opening quote without a closing quote is redacted through the bounded input tail.
-  Existing rules for text after a complete scalar remain unchanged.
+  Explicit following assignment headers remain outside a complete scalar, including
+  after a comma or semicolon without a space. Suffix text without an assignment header
+  retains its existing redaction rules.
 - Recognizes installation-token bodies after `ghs_` using letters, digits,
   underscores, periods and hyphens, including trailing allowed characters. This is
   shape recognition, without JWT parsing or verification. Raw matching retains
@@ -59,9 +67,10 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   complete inner units, including a trailing stack of unfinished inner prefixes;
   their raw semicolons do not become token boundaries. Actual separating whitespace
   or punctuation still ends that association.
-  Inline code
-  delimiters may have any matching run width within the input bound. Token characters
-  before non-token punctuation or whitespace remain private when separated ordinary
+  Inline code delimiters may have any matching run width within the input bound.
+  Literal backtick runs of a different width inside a flat code span do not close it
+  or create another token-associated span. Token characters before non-token
+  punctuation or whitespace remain private when separated ordinary
   prose shares the same flat span. Recognition accounts for code-span edge spaces and
   newline normalization, while retaining actual separating whitespace. Token recognition
   handles both raw input cuts and the markup parser cut before lossy parsing can remove

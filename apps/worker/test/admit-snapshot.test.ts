@@ -10,6 +10,7 @@ import { readMockWorkerConfiguration } from '../src/mock-execution.js';
 
 const seam = vi.hoisted(() => ({
   admit: vi.fn(),
+  recordAreas: vi.fn(),
   capture: vi.fn(),
   captureClose: vi.fn(),
   captureFactory: vi.fn(),
@@ -17,6 +18,7 @@ const seam = vi.hoisted(() => ({
   execute: vi.fn(),
 }));
 vi.mock('@ctr/db', () => ({
+  openChangeAreaStore: () => ({ record: seam.recordAreas }),
   openCommitSnapshotStore: () => ({ admit: seam.admit }),
   openTenantDatabase: seam.openDatabase,
   openReviewExecutionStore: () => ({ run: seam.execute }),
@@ -90,6 +92,7 @@ beforeEach(() => {
     await operation(binding, input.signal ?? new AbortController().signal);
     return receipt;
   });
+  seam.recordAreas.mockResolvedValue({ runId, headSha: expectedHeadSha, replayed: false });
   seam.execute.mockResolvedValue({
     runId,
     headSha: expectedHeadSha,
@@ -146,6 +149,11 @@ describe('supported capture to durable admission caller', () => {
     expect(seam.captureFactory).toHaveBeenCalledWith(binding);
     expect(seam.capture).toHaveBeenCalledWith({ pullNumber: 7, expectedHeadSha }, acquired.signal);
     expect(seam.captureClose).toHaveBeenCalledTimes(1);
+    expect(seam.recordAreas).toHaveBeenCalledWith({
+      tenantId,
+      runId,
+      expectedHeadSha,
+    });
   });
 
   it('snapshots fixed tenant and request before acquisition yields', async () => {
@@ -159,13 +167,16 @@ describe('supported capture to durable admission caller', () => {
     await operation;
     expect(seam.admit.mock.calls[0]?.[0]).toMatchObject({ ...request, tenantId });
     expect(seam.capture.mock.calls[0]?.[0]).toEqual({ pullNumber: 7, expectedHeadSha });
+    expect(seam.recordAreas).toHaveBeenCalledWith({ tenantId, runId, expectedHeadSha });
   });
 
-  it.each(['capture', 'commit'] as const)(
+  it.each(['capture', 'commit', 'classification'] as const)(
     'rejects %s failure without mock execution or private error output',
     async (stage) => {
       if (stage === 'capture') seam.capture.mockRejectedValue(new Error('SYNTHETIC_SECRET'));
-      else seam.admit.mockRejectedValue(new Error('postgres://SYNTHETIC_SECRET'));
+      else if (stage === 'commit')
+        seam.admit.mockRejectedValue(new Error('postgres://SYNTHETIC_SECRET'));
+      else seam.recordAreas.mockRejectedValue(new Error('SYNTHETIC_PRIVATE_SOURCE'));
       const service = createSnapshotAdmissionService(configuration(), database);
       await expect(
         service.admitAndExecuteMock(
@@ -175,7 +186,7 @@ describe('supported capture to durable admission caller', () => {
         ),
       ).rejects.toMatchObject({ message: 'Snapshot admission admission_failed' });
       expect(seam.execute).not.toHaveBeenCalled();
-      expect(seam.captureClose).toHaveBeenCalledTimes(stage === 'capture' ? 1 : 0);
+      expect(seam.captureClose).toHaveBeenCalledTimes(stage === 'commit' ? 0 : 1);
     },
   );
 
@@ -186,7 +197,67 @@ describe('supported capture to durable admission caller', () => {
     });
     expect(seam.admit).not.toHaveBeenCalled();
     expect(seam.captureFactory).not.toHaveBeenCalled();
+    expect(seam.recordAreas).not.toHaveBeenCalled();
     expect(seam.execute).not.toHaveBeenCalled();
+  });
+
+  it('waits for classification commit before handing off an admitted run', async () => {
+    let completeClassification!: () => void;
+    const classificationCommitted = new Promise<void>((resolve) => {
+      completeClassification = resolve;
+    });
+    seam.recordAreas.mockImplementation(async () => {
+      expect(seam.execute).not.toHaveBeenCalled();
+      await classificationCommitted;
+      return { runId, headSha: expectedHeadSha, replayed: false };
+    });
+    const pending = createSnapshotAdmissionService(configuration(), database).admitAndExecuteMock(
+      request,
+      readMockWorkerConfiguration(mockEnvironment)!,
+      database,
+    );
+    await vi.waitFor(() => expect(seam.recordAreas).toHaveBeenCalledTimes(1));
+    expect(seam.execute).not.toHaveBeenCalled();
+    completeClassification();
+    await pending;
+    expect(seam.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries the persisted run after classification fails without executing it early', async () => {
+    seam.recordAreas
+      .mockRejectedValueOnce(new Error('classification unavailable'))
+      .mockResolvedValueOnce({ runId, headSha: expectedHeadSha, replayed: true });
+    const service = createSnapshotAdmissionService(configuration(), database);
+    const mock = readMockWorkerConfiguration(mockEnvironment)!;
+    await expect(service.admitAndExecuteMock(request, mock, database)).rejects.toMatchObject({
+      reason: 'admission_failed',
+    });
+    expect(seam.execute).not.toHaveBeenCalled();
+    seam.admit.mockResolvedValueOnce({ ...receipt, replayed: true });
+    const result = await service.admitAndExecuteMock(request, mock, database);
+    expect(result.admission).toEqual({ ...receipt, replayed: true });
+    expect(seam.recordAreas).toHaveBeenCalledTimes(2);
+    expect(seam.recordAreas.mock.calls[0]).toEqual(seam.recordAreas.mock.calls[1]);
+    expect(seam.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('forwards cancellation and refuses handoff when it races classification commit', async () => {
+    const controller = new AbortController();
+    seam.recordAreas.mockImplementation(async (value) => {
+      expect(value.signal).toBe(controller.signal);
+      controller.abort();
+      return { runId, headSha: expectedHeadSha, replayed: false };
+    });
+    await expect(
+      createSnapshotAdmissionService(configuration(), database).admitAndExecuteMock(
+        request,
+        readMockWorkerConfiguration(mockEnvironment)!,
+        database,
+        controller.signal,
+      ),
+    ).rejects.toMatchObject({ reason: 'cancelled' });
+    expect(seam.execute).not.toHaveBeenCalled();
+    expect(seam.recordAreas).toHaveBeenCalledTimes(1);
   });
 
   it('does not start execution if cancellation races the admission commit result', async () => {
@@ -205,6 +276,7 @@ describe('supported capture to durable admission caller', () => {
       ),
     ).rejects.toMatchObject({ reason: 'cancelled' });
     expect(seam.execute).not.toHaveBeenCalled();
+    expect(seam.recordAreas).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -333,6 +405,18 @@ describe('actual operator command function', () => {
     ).rejects.toMatchObject({ reason: 'execution_failed' });
     expect(output).not.toHaveBeenCalled();
     for (const pool of pools) expect(pool.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes admission and emits no success when classification cannot commit', async () => {
+    const output = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    seam.recordAreas.mockRejectedValue(new Error('SYNTHETIC_PRIVATE_SOURCE'));
+    await expect(runSnapshotAdmission([...args, 'admit'], environment)).rejects.toMatchObject({
+      message: 'Snapshot admission admission_failed',
+    });
+    expect(output).not.toHaveBeenCalled();
+    expect(seam.execute).not.toHaveBeenCalled();
+    expect(pools).toHaveLength(1);
+    expect(pools[0]?.close).toHaveBeenCalledTimes(1);
   });
 
   it('still closes admission when mock-pool shutdown fails and hides native diagnostics', async () => {

@@ -163,9 +163,11 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
       }
       let close = end + marker.length;
       let trimmedEnd: number | undefined;
-      let codeClose: number | undefined;
-      if (marker.charAt(0) === '`' && /[ \n]/.test(text.charAt(close))) {
-        codeClose = codeCloseAt(end);
+      const code = marker.charAt(0) === '`';
+      const codeClose = code ? codeCloseAt(end) : undefined;
+      const closesAt = (position: number): boolean =>
+        code ? position === codeClose : text.startsWith(marker, position);
+      if (code && /[ \n]/.test(text.charAt(close))) {
         const padded = codeClose !== undefined && /[ \n]/.test(text.charAt(codeClose - 1));
         // CommonMark turns newlines into spaces and trims one space at each edge.
         // A known cut may have removed the closer and its trailing padding.
@@ -176,7 +178,7 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
       }
       const contentStart = close;
       let formattedCharacters = 0;
-      while (close < text.length && close !== trimmedEnd && !text.startsWith(marker, close)) {
+      while (close < text.length && close !== trimmedEnd && !closesAt(close)) {
         const inner = unitAt(close);
         if (!inner) break;
         formattedCharacters += inner.value.length;
@@ -190,9 +192,8 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
         if (cutAt !== undefined && close === cutAt) end = cutAt;
         break;
       }
-      // Extra closing ticks may belong to the enclosing presentation surface.
       const normalizedClose = trimmedEnd !== undefined && close === trimmedEnd;
-      const closed = normalizedClose || text.startsWith(marker, close);
+      const closed = normalizedClose || closesAt(close);
       // A known raw-input cut can remove the closing formatting marker. Keep its
       // contiguous token characters private; do not extend past whitespace/prose.
       const partial = cutAt === undefined ? undefined : text.slice(close, cutAt);
@@ -212,6 +213,9 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
           : cut
             ? cutAt!
             : close;
+      // Punctuation inside a still-open span is a real token boundary. Do not
+      // reinterpret a literal inner marker run as the start of a second span.
+      if (!closed && !cut) break;
     }
     // A real input bound may remove the minimum-length suffix. Partial units and
     // opening markers above retain that provenance without inventing a boundary.
@@ -404,14 +408,18 @@ function aliasOverlongCredentialKeys(text: string): {
   };
   // Only alias assignment candidates. A long keyword-bearing value continuation
   // without a delimiter must remain part of the preceding value and be redacted.
-  const quoted = text.replace(/"[^"\r\n]*"|'[^'\r\n]*'/g, (name, offset: number) => {
-    const quote = name.charAt(0) as '"' | "'";
-    return !opensScalar(text, offset) &&
-      candidate(name.slice(1, -1)) &&
-      assignmentTail(text, offset + name.length, quote)
-      ? `${quote}${alias(name.slice(1, -1))}${quote}`
-      : name;
-  });
+  // With encoded quotes, raw quote pairs can join one scalar's closing quote to
+  // the next scalar and misclassify both as a key. Normalize that path first.
+  const quoted = text.includes('&')
+    ? text
+    : text.replace(/"[^"\r\n]*"|'[^'\r\n]*'/g, (name, offset: number) => {
+        const quote = name.charAt(0) as '"' | "'";
+        return !opensScalar(text, offset) &&
+          candidate(name.slice(1, -1)) &&
+          assignmentTail(text, offset + name.length, quote)
+          ? `${quote}${alias(name.slice(1, -1))}${quote}`
+          : name;
+      });
   let result: string;
   const namesPattern = /(?:[A-Za-z0-9_.-]|\\+[_.-])+/g;
   if (!quoted.includes('&')) {
@@ -429,7 +437,9 @@ function aliasOverlongCredentialKeys(text: string): {
       if (
         quote !== undefined &&
         (opensScalar(view.text, start) ||
-          !CREDENTIAL_KEY_PATTERN.test(view.text.slice(start + 1, end - 1)))
+          !CREDENTIAL_KEY_PATTERN.test(
+            view.text.slice(start + 1, end - 1).replace(/\\+([_.-])/g, '$1'),
+          ))
       ) {
         return undefined;
       }
@@ -507,6 +517,48 @@ const COMPOSITE_ASSIGNMENT_PATTERN = new RegExp(
 function redactQuotedScalarValues(text: string): string {
   const assignments = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
   const unitAt = decodedUnitReader(text);
+  let matchingQuotes: Map<number, number> | undefined;
+  const matchingQuoteEnd = (opening: number): number | undefined => {
+    if (!matchingQuotes) {
+      matchingQuotes = new Map();
+      const previous = new Map<string, number>();
+      let escaped = false;
+      for (let index = 0; index < text.length;) {
+        const unit = unitAt(index);
+        const end = index + unit.length;
+        if (unit.value !== '') {
+          if (escaped) escaped = false;
+          else if (unit.value === '\\') escaped = true;
+          else if (unit.value === '"' || unit.value === "'") {
+            const spelling = text.slice(index, end);
+            const prior = previous.get(spelling);
+            if (prior !== undefined) matchingQuotes.set(prior, end);
+            previous.set(spelling, index);
+          }
+        }
+        index = end;
+      }
+    }
+    return matchingQuotes.get(opening);
+  };
+  const followingField =
+    /(?:\s*[,;]\s*|\s+)(?:"[^"\r\n]{1,500}"|'[^'\r\n]{1,500}'|[A-Za-z0-9_.\-\uE000\uE001]{1,1100})\s*[:=]\s*/y;
+  const fieldEnd = (after: number): number | undefined => {
+    followingField.lastIndex = after;
+    return followingField.test(text) ? followingField.lastIndex : undefined;
+  };
+  const quotedEnd = (start: number, quote: string): number | undefined => {
+    let escaped = false;
+    for (let end = start; end < text.length;) {
+      const unit = unitAt(end);
+      end += unit.length;
+      if (unit.value === '') continue;
+      if (escaped) escaped = false;
+      else if (unit.value === '\\') escaped = true;
+      else if (unit.value === quote) return end;
+    }
+    return undefined;
+  };
   let result = '';
   let cursor = 0;
   while (assignments.exec(text) !== null) {
@@ -521,6 +573,7 @@ function redactQuotedScalarValues(text: string): string {
     let end = valueStart + opener.length;
     let escaped = false;
     let closed = false;
+    let closingStart: number | undefined;
     let encoded = valueStart !== start || opener.length > 1;
     while (end < text.length) {
       const unit = unitAt(end);
@@ -531,13 +584,40 @@ function redactQuotedScalarValues(text: string): string {
       else if (unit.value === '\\') escaped = true;
       else if (unit.value === opener.value) {
         closed = true;
+        closingStart = end - unit.length;
         break;
+      }
+    }
+    if (
+      closed &&
+      text.slice(valueStart, valueStart + opener.length) !== text.slice(closingStart, end)
+    ) {
+      // A different inner quote spelling cannot shorten an already complete
+      // source envelope. Prefer its matching delimiter, except when that quote
+      // belongs to a following well-formed field after a mixed-quote close.
+      const matching = matchingQuoteEnd(valueStart);
+      if (matching !== undefined && matching > end) {
+        const matchingStart = matching - opener.length;
+        const next = fieldEnd(end);
+        let followingQuote = next !== undefined && matchingStart <= next;
+        if (next !== undefined && !followingQuote) {
+          const fieldOpener = unitAt(next);
+          if (fieldOpener.value === '"' || fieldOpener.value === "'") {
+            const fieldClose = quotedEnd(next + fieldOpener.length, fieldOpener.value);
+            followingQuote = fieldClose !== undefined && matchingStart < fieldClose;
+          }
+        }
+        if (!followingQuote) end = matching;
       }
     }
     // Malformed literal-only values keep their existing grammar. Complete values
     // are replaced as units before either later assignment matcher sees the text.
     if (!closed && !encoded) continue;
-    result += text.slice(cursor, start) + `"${REDACTED}"`;
+    // Keep an explicit next assignment outside the scalar even without a space
+    // after its comma/semicolon; suffixes without a header retain existing rules.
+    const boundary =
+      /^[,;]\S/.test(text.slice(end, end + 2)) && fieldEnd(end) !== undefined ? ' ' : '';
+    result += text.slice(cursor, start) + `"${REDACTED}"${boundary}`;
     cursor = end;
     // The completed scalar's closing quote cannot become the next key opener.
     assignments.lastIndex = end;

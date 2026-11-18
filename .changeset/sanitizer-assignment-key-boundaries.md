@@ -73,3 +73,8 @@ Keep preceding quoted scalars separate from following encoded credential headers
 Consume complete literal and encoded scalars before later key matching, and retain
 cutoff provenance through unfinished inner entity prefixes without crossing real
 whitespace or punctuation boundaries.
+
+Preserve complete scalar quote envelopes around differently encoded inner quotes,
+while keeping explicit following fields separate. Normalize encoded quote pairs
+before header aliases and honor exact backtick-run widths inside flat code spans so
+literal punctuation cannot consume ordinary evidence through a fictitious span.
