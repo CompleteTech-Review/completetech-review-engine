@@ -2,7 +2,8 @@ import type { CheckConclusion } from '@ctr/core';
 
 /**
  * The stable aggregate check name. Branch protection and rulesets match this string,
- * so changing it silently drops the merge gate; see #392 for the naming decision.
+ * so preserve the current publisher contract. #392's older Multi-Agent wording
+ * predates this established name and must not rename existing merge gates.
  */
 export const AGGREGATE_CHECK_NAME = 'CompleteTech Review' as const;
 

@@ -1,11 +1,6 @@
 ---
-'@ctr/review': minor
 '@ctr/github-app': minor
+'@ctr/review': minor
 ---
 
-Add the aggregate check-run lifecycle. `createAggregateCheckLifecycle` drives the one
-`CompleteTech Review` check for a run strictly through queued, in_progress and
-completed (with the composer's conclusion and output), and attaches the dashboard run
-URL (`/dashboard/runs/<runId>`) as `details_url`. `createCheckRunClient` is the
-GitHub transport: it mints a `checks: write` installation token scoped to one
-repository and sends the check-run POST and PATCH requests, validating each response.
+Add a scoped check-run client and aggregate lifecycle using the stable CompleteTech Review name. Pace check writes through a shared installation queue, honour Retry-After, and share only exact-scope installation tokens. Uncertain writes require caller reconciliation; durable worker intent and dashboard authorization remain integration work.

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic JUnit report: one suite per outcome shape. -->
+<testsuites name="synthetic" tests="5" failures="1" errors="1" skipped="1">
+  <testsuite name="parser" file="src/parser.test.ts" tests="3">
+    <properties><property name="seed" value="42"/></properties>
+    <testcase name="parses a header" classname="parser" line="12" time="0.01"/>
+    <testcase name="rejects &lt;bad&gt; input" classname="parser" line="30">
+      <failure message="expected 2 &amp; got 3" type="AssertionError"><![CDATA[at src/parser.test.ts:30
+  <stack> & more]]></failure>
+    </testcase>
+    <testcase name="handles unicode" classname="parser" line="44">
+      <skipped message="pending fixture"/>
+    </testcase>
+  </testsuite>
+  <testsuite name="nested">
+    <testsuite name="inner" file="./src/inner.test.ts">
+      <testcase name="throws" file="src/other.test.ts" line="7">
+        <error message="TypeError: boom"/>
+      </testcase>
+    </testsuite>
+    <testcase name="no location" classname="legacy.Suite"/>
+    <system-out>ignored output</system-out>
+  </testsuite>
+</testsuites>

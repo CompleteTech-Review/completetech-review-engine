@@ -59,7 +59,12 @@ function boundaries(pendingQuery?: number) {
     client = new options.Client();
     return pool;
   });
-  const fork = vi.fn(() => watchdog);
+  const watchdogForked = deferred<void>();
+  const fork = vi.fn(() => {
+    // The supervisor registers watchdog listeners synchronously before this promise resumes.
+    watchdogForked.resolve();
+    return watchdog;
+  });
   const fs = { readFile: vi.fn(), rm: vi.fn() };
   vi.resetModules();
   vi.doMock('node:process', () => ({ default: proc }));
@@ -84,6 +89,7 @@ function boundaries(pendingQuery?: number) {
     pool,
     Pool,
     fork,
+    watchdogForked,
     fs,
     admin,
     start,
@@ -110,10 +116,12 @@ describe('actual supervisor initialization', () => {
   it('settles a failed fork without inventing a watchdog exit or owned root', async () => {
     const f = boundaries();
     const importing = import('./support/disposable-postgres-supervisor.mjs');
-    await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+    await f.watchdogForked.promise;
+    expect(f.fork).toHaveBeenCalledOnce();
     f.watchdog.pid = undefined;
     f.watchdog.emit('error', new Error('private spawn error'));
     await importing;
+    expect(f.fork).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(f.proc.disconnect).toHaveBeenCalledOnce(), { timeout: 500 });
     expect(f.proc.send).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'error' }),
@@ -132,9 +140,11 @@ describe('actual supervisor initialization', () => {
   it('keeps a watchdog with a PID owned after errors until its actual exit', async () => {
     const f = boundaries();
     const importing = import('./support/disposable-postgres-supervisor.mjs');
-    await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+    await f.watchdogForked.promise;
+    expect(f.fork).toHaveBeenCalledOnce();
     f.watchdog.emit('error', new Error('private watchdog error'));
     await importing;
+    expect(f.fork).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(f.watchdog.disconnect).toHaveBeenCalledOnce());
     expect(f.proc.disconnect).not.toHaveBeenCalled();
     expect(f.stderr.write).not.toHaveBeenCalledWith('CTR_FIXTURE_PHASE supervisor watchdog-exit\n');
@@ -154,7 +164,8 @@ describe('actual supervisor initialization', () => {
       it(`stops during ${pending === 1 ? 'readiness' : 'setup'} on ${trigger}`, async () => {
         const f = boundaries(pending);
         const importing = import('./support/disposable-postgres-supervisor.mjs');
-        await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+        await f.watchdogForked.promise;
+        expect(f.fork).toHaveBeenCalledOnce();
         f.start();
         await f.queryEntered.promise;
         expect(f.Pool).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(f.admin));
@@ -169,6 +180,7 @@ describe('actual supervisor initialization', () => {
         expect(f.watchdog.disconnect).not.toHaveBeenCalled();
         f.queryGate.resolve();
         await importing;
+        expect(f.fork).toHaveBeenCalledOnce();
         await vi.waitFor(() => expect(f.pool.end).toHaveBeenCalledOnce());
         expect(f.pool.query).toHaveBeenCalledTimes(pending);
         expect(f.proc.send.mock.calls.some(([message]) => message.type === 'startup')).toBe(false);
@@ -195,9 +207,11 @@ describe('actual supervisor initialization', () => {
   it('starts with the expected SQL and shuts down in order', async () => {
     const f = boundaries();
     const importing = import('./support/disposable-postgres-supervisor.mjs');
-    await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+    await f.watchdogForked.promise;
+    expect(f.fork).toHaveBeenCalledOnce();
     f.start();
     await importing;
+    expect(f.fork).toHaveBeenCalledOnce();
     expect(f.Pool).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(f.admin));
     const sql = f.pool.query.mock.calls.map(([query]) => query);
     expect(sql).toHaveLength(6);
@@ -240,9 +254,11 @@ describe('actual supervisor initialization', () => {
     vi.useFakeTimers();
     const f = boundaries();
     const importing = import('./support/disposable-postgres-supervisor.mjs');
-    await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+    await f.watchdogForked.promise;
+    expect(f.fork).toHaveBeenCalledOnce();
     f.start();
     await importing;
+    expect(f.fork).toHaveBeenCalledOnce();
     f.proc.emit('SIGTERM');
     await vi.waitFor(() => expect(f.pool.end).toHaveBeenCalledOnce());
     await vi.advanceTimersByTimeAsync(1000);
@@ -265,9 +281,11 @@ describe('actual supervisor initialization', () => {
 it('waits for the actual client end after pool.end and records a late client error', async () => {
   const f = boundaries();
   const importing = import('./support/disposable-postgres-supervisor.mjs');
-  await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+  await f.watchdogForked.promise;
+  expect(f.fork).toHaveBeenCalledOnce();
   f.start();
   await importing;
+  expect(f.fork).toHaveBeenCalledOnce();
   f.proc.emit('SIGTERM');
   await vi.waitFor(() => expect(f.pool.end).toHaveBeenCalledOnce());
   f.endGate.resolve();
@@ -291,9 +309,11 @@ it('waits for the actual client end after pool.end and records a late client err
 it('records a nonzero watchdog exit after setup clients end', async () => {
   const f = boundaries();
   const importing = import('./support/disposable-postgres-supervisor.mjs');
-  await vi.waitFor(() => expect(f.fork).toHaveBeenCalledOnce());
+  await f.watchdogForked.promise;
+  expect(f.fork).toHaveBeenCalledOnce();
   f.start();
   await importing;
+  expect(f.fork).toHaveBeenCalledOnce();
   f.proc.emit('SIGTERM');
   await vi.waitFor(() => expect(f.pool.end).toHaveBeenCalledOnce());
   f.endGate.resolve();

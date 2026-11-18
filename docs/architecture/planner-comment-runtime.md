@@ -22,6 +22,17 @@ explicit unavailable-regeneration reply. Malformed commands receive fixed help.
 The future write saga must consume a genuinely verified draft and separately
 approved write authority; neither is inferred from this preview.
 
+Command routing examines the first nonblank line, with at most three leading
+spaces. A lowercase reserved name (`/answer`, `/write`, `/approve-plan`) followed
+by the end of the line or a character other than a Unicode letter, combining mark,
+underscore or hyphen reaches the fixed parser. Thus missing-space arguments such
+as `/answer5A6C` and punctuation such as `/answer:` receive the same sanitized help
+as other malformed commands. The help never reflects the supplied arguments.
+Extended command names such as `/answers`, `/writer`, `/write-up` and `/answeré`
+remain unrelated slash commands. Ordinary discussion, quoted commands, fenced
+examples and Markdown-indented code remain ignored. Routing does not grant
+authorization or enable answer regeneration or non-comment writes.
+
 ## Supported operator command
 
 Build the declared dependencies and command with `pnpm --filter @ctr/planner... build`.

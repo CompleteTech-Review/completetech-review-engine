@@ -1,4 +1,6 @@
 import { createAppJwt } from './app-auth.js';
+import { cachedToken, invalidateToken, storeToken, type TokenScope } from './token-cache.js';
+import { createWriteQueue, WriteQueueError, type WriteQueue } from './write-queue.js';
 import type { InstallationBinding } from './installation-client.js';
 
 export type CheckRunBinding = Readonly<InstallationBinding & { appId: number }>;
@@ -43,7 +45,8 @@ export type CheckRunReason =
   | 'cancelled'
   | 'http'
   | 'response'
-  | 'closed';
+  | 'closed'
+  | 'busy';
 
 export class CheckRunError extends Error {
   constructor(
@@ -68,6 +71,8 @@ const TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/;
 const CONCLUSIONS = new Set(['success', 'failure', 'neutral', 'action_required']);
 const MAX_BODY = 1024 * 1024;
 const MAX_OUTPUT = 65535;
+// Every production client shares this budget, even with distinct transport wrappers.
+const processWriteQueue = createWriteQueue();
 
 const codePoints = (value: string) => Array.from(value).length;
 const httpsUrl = (value: unknown): value is string => {
@@ -129,11 +134,19 @@ function tokenResponse(value: unknown, repositoryId: number): { value: string; e
   )
     return fail('response');
   const expires = Date.parse(v.expires_at);
-  if (!Number.isFinite(expires) || expires <= Date.now() + 60000) return fail('response');
+  if (
+    !Number.isFinite(expires) ||
+    new Date(expires).toISOString() !==
+      (v.expires_at.includes('.') ? v.expires_at : v.expires_at.replace('Z', '.000Z')) ||
+    expires <= Date.now() + 60000 ||
+    expires > Date.now() + 65 * 60000
+  )
+    return fail('response');
   const permissions = v.permissions as Record<string, unknown> | undefined;
   if (
     !permissions ||
     typeof permissions !== 'object' ||
+    Array.isArray(permissions) ||
     permissions.checks !== 'write' ||
     Object.entries(permissions).some(
       ([key, level]) => !(key === 'checks' && level === 'write') && key !== 'metadata',
@@ -156,10 +169,15 @@ async function readJson(response: Response, signal: AbortSignal): Promise<unknow
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
+  const abort = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal.addEventListener('abort', abort, { once: true });
   try {
     for (;;) {
       if (signal.aborted) return fail('cancelled');
       const item = await reader.read();
+      if (signal.aborted) return fail('cancelled');
       if (item.done) break;
       size += item.value.length;
       if (size > MAX_BODY) return fail('response');
@@ -174,6 +192,7 @@ async function readJson(response: Response, signal: AbortSignal): Promise<unknow
     if (error instanceof CheckRunError) throw error;
     return signal.aborted ? fail('cancelled') : fail('response');
   } finally {
+    signal.removeEventListener('abort', abort);
     await reader.cancel().catch(() => {});
   }
 }
@@ -192,6 +211,7 @@ export function createCheckRunClientInternal(
   input: CheckRunBinding,
   environment: NodeJS.ProcessEnv,
   transport: typeof fetch = fetch,
+  queue: WriteQueue = processWriteQueue,
 ): CheckRunClient {
   const binding = { ...input };
   if (
@@ -213,7 +233,16 @@ export function createCheckRunClientInternal(
     [`${prefix}_PRIVATE_KEY_PATH`]: environment[`${prefix}_PRIVATE_KEY_PATH`],
   };
   const base = `/repos/${binding.owner}/${binding.repo}/check-runs`;
-  let token: { value: string; expires: number } | undefined;
+  const scope: TokenScope = {
+    app: binding.app,
+    appId: binding.appId,
+    clientId: env[`${prefix}_CLIENT_ID`],
+    keyPath: env[`${prefix}_PRIVATE_KEY_PATH`],
+    installationId: binding.installationId,
+    repositories: [binding.repositoryId],
+    permissions: { checks: 'write' },
+  };
+  const installationId = String(binding.installationId);
   let closed = false;
   const lifetime = new AbortController();
 
@@ -250,9 +279,15 @@ export function createCheckRunClientInternal(
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
+      if (controller.signal.aborted) {
+        await response.body?.cancel().catch(() => {});
+        return fail('cancelled');
+      }
+      const retry = retryAfter(response.headers);
+      if (method !== 'GET' && retry !== undefined) queue.pause(installationId, retry * 1000);
       if (response.status !== expected) {
         await response.body?.cancel().catch(() => {});
-        if (response.status === 401) token = undefined;
+        if (response.status === 401) invalidateToken(transport, scope, credential);
         return fail('http', response.status, retryAfter(response.headers));
       }
       return await readJson(response, controller.signal);
@@ -269,8 +304,25 @@ export function createCheckRunClientInternal(
     }
   }
 
-  async function credential(signal: AbortSignal | undefined): Promise<string> {
-    if (token && Date.now() < token.expires - 60000) return token.value;
+  async function scheduled<T>(
+    method: string,
+    work: (signal: AbortSignal) => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    if (closed) return fail('closed');
+    const combined = signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal;
+    try {
+      return await queue.schedule({ installationId, method }, work, combined);
+    } catch (error) {
+      if (closed) return fail('closed');
+      if (combined.aborted) return fail('cancelled');
+      if (error instanceof WriteQueueError)
+        return fail(error.reason === 'busy' ? 'busy' : 'configuration');
+      throw error;
+    }
+  }
+
+  async function mint(signal: AbortSignal): Promise<string> {
     let jwt: string;
     try {
       jwt = await createAppJwt(binding.app, env);
@@ -289,8 +341,47 @@ export function createCheckRunClientInternal(
       binding.repositoryId,
     );
     if (closed) return fail('closed');
-    token = minted;
+    if (signal.aborted) return fail('cancelled');
+    storeToken(transport, scope, minted);
     return minted.value;
+  }
+
+  async function credential(signal: AbortSignal | undefined): Promise<string> {
+    if (closed) return fail('closed');
+    if (signal?.aborted) return fail('cancelled');
+    const existing = cachedToken(transport, scope);
+    if (existing) return existing;
+    return scheduled('POST', (dispatchSignal) => mint(dispatchSignal), signal);
+  }
+
+  async function write(
+    method: 'POST' | 'PATCH',
+    path: string,
+    body: object,
+    expected: number,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    for (;;) {
+      const result = await scheduled(
+        method,
+        async (dispatchSignal) => {
+          // A queue wait may outlive the token. Each dispatched callback performs
+          // exactly one HTTP write: mint when needed, otherwise send the check.
+          // The next write reacquires the queue, avoiding nested scheduling deadlocks.
+          const current = cachedToken(transport, scope);
+          if (!current) {
+            await mint(dispatchSignal);
+            return { minted: true as const };
+          }
+          return {
+            minted: false as const,
+            value: await exchange(method, path, current, body, expected, dispatchSignal),
+          };
+        },
+        signal,
+      );
+      if (!result.minted) return result.value;
+    }
   }
 
   function metadata(value: unknown, headSha: string | undefined, id?: number): CheckRunMetadata {
@@ -336,10 +427,7 @@ export function createCheckRunClientInternal(
         external_id: request.external_id,
         details_url: request.details_url,
       };
-      const record = metadata(
-        await exchange('POST', base, await credential(signal), body, 201, signal),
-        request.head_sha,
-      );
+      const record = metadata(await write('POST', base, body, 201, signal), request.head_sha);
       if (
         record.name !== request.name ||
         record.externalId !== request.external_id ||
@@ -385,7 +473,7 @@ export function createCheckRunClientInternal(
             };
       // The lifecycle checks the identity against its run before and after PATCH.
       const record = metadata(
-        await exchange('PATCH', `${base}/${id}`, await credential(signal), body, 200, signal),
+        await write('PATCH', `${base}/${id}`, body, 200, signal),
         undefined,
         id,
       );
@@ -399,7 +487,6 @@ export function createCheckRunClientInternal(
     },
     close(): void {
       closed = true;
-      token = undefined;
       lifetime.abort();
     },
   });

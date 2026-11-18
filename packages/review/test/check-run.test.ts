@@ -10,7 +10,8 @@ import {
   type CheckRunUpdateRequest,
   type CheckRunWriter,
 } from '../src/check-run.js';
-import { renderDryRunPayload, runMockReview, type DryRunPayload } from '../src/index.js';
+import { renderDryRunPayload, type DryRunPayload } from '../src/publisher.js';
+import { runMockReview } from '../src/pipeline.js';
 
 const headSha = 'a'.repeat(40);
 const origin = 'https://app.example.test';

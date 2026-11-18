@@ -12,6 +12,8 @@ import {
   type CheckRunUpdate,
 } from '../src/check-client.js';
 
+import { createWriteQueue } from '../src/write-queue.js';
+
 // Loopback only: the test transport rewrites the origin to a local server. Native fetch,
 // HTTP framing and status handling are real; no product credential or GitHub host is used.
 const head = 'a'.repeat(40);
@@ -103,7 +105,21 @@ async function loopback(override?: Handler) {
     expect(url.origin).toBe('https://api.github.com');
     return fetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, init);
   };
-  return { requests, client: createCheckRunClientInternal(binding, env, transport) };
+  return {
+    requests,
+    client: createCheckRunClientInternal(
+      binding,
+      env,
+      transport,
+      createWriteQueue({
+        limits: {
+          minIntervalMs: 0,
+          buckets: [{ capacity: 1000, refillPerMs: 1 }],
+          maxQueuedPerInstallation: 1000,
+        },
+      }),
+    ),
+  };
 }
 
 const create: CheckRunCreate = {

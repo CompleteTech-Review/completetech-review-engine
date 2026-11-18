@@ -1,14 +1,14 @@
 import {
-  createCheckRunClientInternal,
-  type CheckRunBinding,
-  type CheckRunClient,
-} from './check-client.js';
-import {
   createAdmissionCaptureClientInternal,
   type AdmissionBinding,
   type AdmissionCaptureClient,
 } from './admission-capture.js';
 import { createBaseConfigClientInternal } from './base-config.js';
+import {
+  createCheckRunClientInternal,
+  type CheckRunBinding,
+  type CheckRunClient,
+} from './check-client.js';
 import { listInternal, type App, type Delivery } from './client.js';
 import { createSnapshotClientInternal } from './snapshot.js';
 import type { InstallationBinding } from './installation-client.js';
@@ -69,7 +69,27 @@ export type {
   CheckRunStatus,
   CheckRunUpdate,
 } from './check-client.js';
-/** Privileged caller supplies a trusted installation binding and the App's numeric ID. */
+
+/** Privileged caller supplies a trusted App, installation and repository binding. */
 export function createCheckRunClient(binding: CheckRunBinding): CheckRunClient {
   return createCheckRunClientInternal(binding, process.env, fetch);
 }
+
+export {
+  classifyGitHubRequest,
+  createWriteQueue,
+  DEFAULT_WRITE_QUEUE_LIMITS,
+  GITHUB_SECONDARY_RATE_LIMITS,
+  maxWritesInWindow,
+  requestPoints,
+  WriteQueueError,
+} from './write-queue.js';
+export type {
+  GitHubRequestKind,
+  TokenBucketLimit,
+  WriteQueue,
+  WriteQueueLimits,
+  WriteQueueOptions,
+  WriteQueueReason,
+  WriteRequest,
+} from './write-queue.js';

@@ -23,28 +23,40 @@ The proof generates its own key and replaces fetch in the child process. It make
 
 The modulus-boundary unit test simulates a parser reporting a low modulus on a generated 2048-bit key. It does not generate or exercise an actual weak RSA key; separate synthetic tests verify strong RSA signing and reject EC keys.
 
+## Write queue
+
+`createWriteQueue()` paces GitHub writes per installation. Spec §4A is not in this
+repository, so the limits come from GitHub's public
+[secondary rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#about-secondary-rate-limits):
+100 concurrent requests, 900 REST points per minute (most reads cost 1, most writes 5), 80
+content-generating requests per minute and 500 per hour, and at least one second between
+mutative requests.
+
+Every POST, PATCH, PUT and DELETE counts as a write and as content-generating, including
+check-run creates and updates, because GitHub does not list which endpoints generate
+content. Each installation has its own FIFO queue. Writes run one at a time, at least one
+second apart, and each takes a token from two buckets: 20 tokens refilled at 60 per
+minute, and 100 tokens refilled at 400 per hour. Even from full buckets that allows at
+most 80 writes in any minute and 500 in any hour. The one-second spacing estimates
+300 points per minute for ordinary 5-point writes. GitHub also has endpoints with
+undisclosed different costs and potentially lower limits, so neither this calculation
+nor `requestPoints(method)` guarantees spare read capacity or admission by GitHub.
+A write is charged when dispatched, whether it succeeds or
+fails. Aborting before dispatch removes it without charge. `pause(installationId, ms)`
+holds an installation's writes, for example after a `Retry-After`. More than 1,000 waiting
+writes per installation are refused with `busy`.
+
+The queue is in-process. It does not coordinate several workers that share an
+installation, coordinate the global REST/GraphQL concurrency budget, or retry. Callers
+must account for other clients and respond to actual rate-limit/retry headers; the
+exported 100-request concurrency value is documentation, not a global semaphore.
+While writes are waiting, its timer keeps the process
+alive so they are not dropped on exit; a timer that only waits for buckets to refill does
+not. Writes still queued when a process is killed are lost and were never sent. Retry-After handling and annotation batching are
+separate work.
+
 ## Aggregate check runs
 
-`createCheckRunClient(binding)` writes check runs for one repository. The trusted
-binding names the App, its numeric App ID, the installation and the repository. Each
-client mints an installation token that requests only `checks: write` for that one
-repository and rejects a token response that grants anything else (other than
-`metadata: read`). `create` sends `POST /repos/{owner}/{repo}/check-runs` (expects 201)
-and `get` and `update` send `GET` and `PATCH` to
-`/repos/{owner}/{repo}/check-runs/{id}` (expect 200). Responses must belong to the
-bound App, include a run marker (`external_id`), carry a full head SHA and a known
-status, and have a conclusion only when completed. Writes must echo the status and
-details URL sent. Create must also echo the name and marker. A completing update
-must echo the exact conclusion. The lifecycle uses a GET to verify the run's
-identity and prior status before every update. Callers of the transport's
-`update` method directly are responsible for that preflight. Redirects are blocked, bodies are capped at 1 MiB, and
-each request has a ten-second deadline. A rejected write reports its HTTP
-status and any integer `Retry-After` seconds; the client never retries on its own.
+`createCheckRunClient(binding)` requires a trusted App identity, installation and repository binding. It requests exactly `checks: write` for one repository; only identical signing identity, App ID, installation, repository and permission scopes share cached credentials. It does not authorize tenant claims. Every token-mint POST and check POST/PATCH uses one process-shared installation write queue. Writes for an installation serialize and respect spacing and validated integer Retry-After seconds; installations retain independent budgets. GET requests remain unqueued. Credentials are checked at dispatch, and expiry triggers a separately queued mint before the check write. Cancellation or close removes waiting work. A 401 invalidates only the rejected exact-scope credential. HTTP failures and uncertain responses are never automatically retried. Responses are bounded to 1 MiB, redirects are refused, and each dispatched request has a ten-second deadline.
 
-The sequencing (queued, then in_progress, then completed with a conclusion) and the
-dashboard `details_url` live in `@ctr/review` (`createAggregateCheckLifecycle`), which
-accepts this client as its writer. Completion takes the composed check and its
-run ID together. Once the lifecycle hands off a write to the transport, a failure
-blocks further writes in that instance and requires reconciliation before resuming.
-The caller owns durable send intent and reconciliation across restarts. Tests exercise the
-transport against a loopback HTTP server with synthetic App credentials.
+`createAggregateCheckLifecycle` in `@ctr/review` provides queued → in_progress → completed sequencing with the stable literal name `CompleteTech Review` and an HTTPS `/dashboard/runs/<runId>` details URL. This preserves the current publisher contract; issue #392's earlier Multi-Agent Code Review wording is superseded. Identity and prior status are verified before updates. Failed or invalid write responses block further writes until the caller reconciles state. Durable send intent, leases, restart reconciliation, application wiring and authorized dashboard serving remain separate integration work. Loopback HTTP and fake-clock tests use synthetic credentials and do not establish live GitHub acceptance.

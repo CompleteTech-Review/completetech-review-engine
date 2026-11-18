@@ -13,11 +13,27 @@ The API, worker and web app are built as multi-stage container images by
 | `ghcr.io/completetech-review/ctr-worker` | `apps/worker/Dockerfile` | Node 24, Temporal worker                 |
 | `ghcr.io/completetech-review/ctr-web`    | `apps/web/Dockerfile`    | Node 24, Next.js standalone on port 3001 |
 
-Pull requests build all three images without pushing. A push to `main` (or a manual
-`workflow_dispatch`) pushes them with two tags:
+Pull requests, pushes to `main`, and manual runs build all three images without pushing
+and run the packaged API smoke test. Publication runs only after that build succeeds,
+on a manual `workflow_dispatch` for `main` with the boolean `publish` input set to
+`true`. A prerequisite job with no token permissions checks the event, exact ref,
+protection flag and opt-in using case-sensitive shell comparisons. Case variants such
+as `MAIN` cannot authorize a publish. The input defaults to `false`; ordinary merges and default manual runs cannot
+publish images or attestations. Dispatches for another branch remain build-only even
+when `publish` is selected.
+
+After obtaining release authorization, a maintainer can select **Run workflow**, choose
+`main`, and enable **publish**, or run:
+
+```bash
+gh workflow run images.yml --repo CompleteTech-Review/completetech-review-engine --ref main -F publish=true
+```
+
+This command publishes real artifacts. Do not run it during a nonpublishing campaign.
+An explicitly authorized publish pushes two tags:
 
 - `sha-<full commit SHA>` — immutable provenance for that commit, present only for commits
-  whose publish ran. A publish that was still queued when a newer main push arrived can be
+  whose publish ran. A publish that was still queued when a newer run for main arrived can be
   superseded by that newer run, so that commit gets no `sha-` tag and no attestation. A
   running publish is never cancelled;
 - `main` — the current main build.
@@ -44,7 +60,7 @@ It supersedes the originally proposed 24.22.2 update and includes HTTP/2 and TLS
 
 ## SBOM and provenance
 
-On a push, BuildKit is asked for:
+On an explicitly authorized publish, BuildKit is asked for:
 
 - `provenance: mode=max` — SLSA build provenance describing the build;
 - `sbom: true` — an SPDX SBOM attached to the image manifest.
@@ -80,6 +96,9 @@ them. Publishing uses the workflow's `GITHUB_TOKEN` with `packages: write`; no
 long-lived registry credential is stored.
 
 ## Rollback
+
+Keep the manual opt-in guard when reverting an unrelated image change. Reverting the
+guard itself would restore automatic publication and requires explicit authorization.
 
 Deployments should reference a digest. To roll back, redeploy the previous digest;
 to remove a bad build, delete that package version by digest in the organization's
