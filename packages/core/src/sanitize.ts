@@ -10,6 +10,7 @@ export interface SanitizePublishedTextOptions {
 }
 
 const REDACTED = '[REDACTED]';
+// `_` is a regex word character, so `\b` would miss shapes inside `_`/`__` emphasis.
 const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [
     /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/gi,
@@ -19,10 +20,10 @@ const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
     /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?|mssql|sqlserver|cockroachdb)(?:\+[a-z0-9]+)?(?:\+srv)?:\/\/[^\s]+/gi,
     REDACTED,
   ],
-  [/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, REDACTED],
-  [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, REDACTED],
-  [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
-  [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
+  [/(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9]{20,}(?![A-Za-z0-9])/g, REDACTED],
+  [/(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{20,}(?![A-Za-z0-9_])/g, REDACTED],
+  [/(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])/g, REDACTED],
+  [/(?<![A-Za-z0-9])xox[baprs]-[A-Za-z0-9-]{10,}(?![A-Za-z0-9])/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
 ];
 
