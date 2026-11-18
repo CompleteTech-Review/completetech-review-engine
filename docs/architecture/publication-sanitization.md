@@ -12,8 +12,39 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   `password`/`secret`/`token`/`api_key` assignments. Names may be prefixed or suffixed
   (for example `DB_PASSWORD`, `AWS_SECRET_ACCESS_KEY`, `PASSWORD_HASH_VALUE`) up to 500
   characters on either side of the keyword, and JSON-quoted keys such as
-  `{"password": "..."}` are covered. Names beyond the 500-character bound are outside the
-  redaction contract; the bound keeps the matcher linear.
+  `{"password": "..."}` are covered. Longer ASCII credential-shaped names and quoted
+  names receive private aliases during matching so adjacent values remain protected
+  without raising regex repetition limits. Safe original names are restored afterward;
+  a name with credential-bearing text before an embedded assignment delimiter is
+  withheld so restoring it cannot reintroduce a credential value.
+  Entity-encoded names and possible encoded assignment delimiters keep neighboring
+  assignment headers intact until markup decoding and the second redaction pass. Single- and
+  double-quoted scalar values whose opening or closing quote uses a named, decimal or
+  hexadecimal entity are redacted before raw scalar matching can discard their key.
+  This scan uses recognized credential headers with literal assignment delimiters;
+  ordinary code/prose entities keep their existing presentation behavior. An encoded
+  opening quote without a closing quote is redacted through the bounded input tail.
+  Existing rules for text after a complete scalar remain unchanged.
+- Recognizes installation-token bodies after `ghs_` using letters, digits,
+  underscores, periods and hyphens, including trailing allowed characters. This is
+  shape recognition, without JWT parsing or verification. Raw matching retains
+  encoded/escaped token characters and complete flat inline-formatting spans so an
+  early redaction cannot leave a decoded suffix. Whitespace and ordinary field
+  delimiters stop the scan; unrelated JWT-shaped text remains readable. A known raw
+  input cut also bounds a contiguous formatted token tail when its closing marker
+  has been omitted or split, including cuts inside an entity or escape. Inline code
+  delimiters may have any matching run width within the input bound. Token characters
+  before non-token punctuation or whitespace remain private when separated ordinary
+  prose shares the same flat span. Recognition accounts for code-span edge spaces and
+  newline normalization, while retaining actual separating whitespace. Both raw input
+  cuts and the markup parser cut remain tracked after control stripping/entity decoding
+  shortens or changes the retained prefix. Entity-encoded controls removed by the
+  publication policy remain associated with a token before its prefix is redacted,
+  including flat spans that contain only removable controls. Those controls contribute
+  zero token characters; visible decoded punctuation and actual whitespace still
+  separate ordinary evidence. Arbitrarily
+  nested or link/HTML-interrupted token fragments are
+  outside this recognizer's coverage.
 - Redacts nested object and array values after a credential key as a unit, so
   `{"password": {"secret": "..."}}` and `{"password": ["..."]}` do not leave the inner
   value readable. Malformed suffix text between a quoted key and its delimiter is

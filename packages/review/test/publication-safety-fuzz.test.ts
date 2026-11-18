@@ -208,6 +208,214 @@ describe('deterministic publication adversaries', () => {
     },
   );
 
+  it('redacts overlong adjacent credential keys in actual composed publication fields', () => {
+    for (const length of [0, 500, 501, 502, 1101]) {
+      for (const quoted of [false, true]) {
+        const name = `${'A'.repeat(length)}secret`;
+        const key = quoted ? `"${name}"` : name;
+        for (const quote of ['"', "'", '&quot;', '&apos;', '&#34;', '&#39;', '&#x22;', '&#x27;']) {
+          const input = `password=syntheticfirstvalue,${key} = ${quote}syntheticsecondvalue synthetictailvalue${quote}`;
+          const result: MockReviewResult = {
+            ...baseline,
+            repository: input,
+            execution: {
+              ...baseline.execution,
+              agent: { ...baseline.execution.agent, key: input },
+            },
+            policy: {
+              ...baseline.policy,
+              values: { ...baseline.policy.values, maxInlineComments: 1 },
+              layers: [{ scope: 'request', version: input }],
+            },
+            findings: baseline.findings.map((finding) => ({
+              ...finding,
+              severity: 'high',
+              evidenceLevel: 'static_tool',
+              confidence: 1,
+              title: input,
+              body: input,
+              file: `src/${input}`,
+            })),
+          };
+          const payload = composeConsolidatedReview(result);
+          expect(payload.review.comments).toHaveLength(1);
+          for (const text of [
+            payload.review.body,
+            ...payload.review.comments.map((comment) => comment.body),
+            payload.check.output.title,
+            payload.check.output.summary,
+            payload.check.output.text ?? '',
+          ]) {
+            const rendered = renderedText(text);
+            expect(rendered).not.toContain('syntheticfirstvalue');
+            expect(rendered).not.toContain('syntheticsecondvalue');
+            expect(rendered).not.toContain('synthetictailvalue');
+            expect(rendered).not.toContain('CTRNAME');
+          }
+        }
+      }
+    }
+  });
+
+  it('retains token association across mixed encoding and internal formatting in publication', () => {
+    const prefix = `ghs_${'A'.repeat(36)}`;
+    for (const suffix of [
+      '&#46;PublicationTailCanary',
+      String.raw`\_PublicationTailCanary`,
+      '**PublicationTailCanary**',
+    ]) {
+      const input = `${prefix}${suffix}, keep=evidence END`;
+      const payload = composeConsolidatedReview({
+        ...baseline,
+        repository: input,
+        policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
+        findings: baseline.findings.map((finding) => ({
+          ...finding,
+          severity: 'high',
+          evidenceLevel: 'static_tool',
+          confidence: 1,
+          title: input,
+          body: input,
+        })),
+      });
+      expect(payload.review.comments).toHaveLength(1);
+      for (const text of [
+        payload.review.body,
+        payload.review.comments[0]!.body,
+        payload.check.output.summary,
+        payload.check.output.text ?? '',
+      ]) {
+        const rendered = renderedText(text);
+        expect(rendered).not.toContain('PublicationTailCanary');
+        expect(rendered).not.toContain('AAAA');
+        if (text !== payload.check.output.summary) {
+          expect(rendered).toContain('keep=evidence END');
+        }
+      }
+    }
+  });
+
+  it.each(['cutoffs', 'aliases', 'code', 'proseEmphasis', 'proseCode', 'proseLongCode'] as const)(
+    'protects %s through public composition',
+    (kind) => {
+      const cutoffs: string[] = [];
+      for (const marker of ['**', '~~', '`'.repeat(4)]) {
+        for (const unit of [marker, '&#46;', '&period;']) {
+          for (let split = 0; split < unit.length; split++) {
+            const start = `ghs_${'A'.repeat(36)}${marker}PayloadCanary`;
+            cutoffs.push(
+              start + 'X'.repeat(15999 - split - start.length) + unit + `Tail${marker} END`,
+            );
+          }
+        }
+      }
+      const prose = (marker: string) =>
+        [' ', '&#32;'].map(
+          (separator) =>
+            `ghs_${'A'.repeat(36)}${marker}PayloadCanary${separator}ordinary evidence${marker} keep=evidence`,
+        );
+      const inputs = {
+        cutoffs,
+        proseEmphasis: prose('**'),
+        proseCode: prose('`'.repeat(4)),
+        proseLongCode: prose('`'.repeat(20)),
+        aliases: [
+          `"${'A'.repeat(501)}secret password=CanaryEmbedded"=value keep=evidence`,
+          `"secret password=CanaryEmbedded ${'A'.repeat(501)}"=value keep=evidence`,
+        ],
+        code: [4, 5, 20].map(
+          (width) =>
+            `ghs_${'A'.repeat(36)}${'`'.repeat(width)}PayloadCanary${'`'.repeat(width)}, keep=evidence`,
+        ),
+      };
+      for (const input of inputs[kind]) {
+        const payload = composeConsolidatedReview({
+          ...baseline,
+          repository: input,
+          policy: {
+            ...baseline.policy,
+            values: { ...baseline.policy.values, maxInlineComments: 1 },
+          },
+          findings: baseline.findings.map((finding) => ({
+            ...finding,
+            severity: 'high',
+            evidenceLevel: 'static_tool',
+            confidence: 1,
+            title: input,
+            body: input,
+          })),
+        });
+        expect(payload.review.comments).toHaveLength(1);
+        for (const text of [
+          payload.review.body,
+          payload.review.comments[0]!.body,
+          payload.check.output.text ?? '',
+        ]) {
+          const rendered = renderedText(text);
+          expect(rendered).not.toContain('CanaryEmbedded');
+          expect(rendered).not.toContain('PayloadCanary');
+          if (input.includes('ordinary evidence')) expect(rendered).toContain('ordinary evidence');
+          if (input.endsWith('keep=evidence')) expect(rendered).toContain('keep=evidence');
+        }
+      }
+    },
+  );
+
+  it.each(['zeroWidthCut', 'privateCut', 'markupCut', 'paddedCode', 'punctuation'] as const)(
+    'protects %s normalization through public composition',
+    (kind) => {
+      const prefix = `ghs_${'A'.repeat(36)}`;
+      const cases = {
+        zeroWidthCut: [
+          `${prefix}**PayloadCanary${'X\u200b\u200b'.repeat(16000)}** END`,
+          `${prefix}\`\`\`\` PayloadCanary${'X\u200b\u200b'.repeat(16000)} \`\`\`\` END`,
+        ],
+        privateCut: [`${prefix}**PayloadCanary${'X\ue000\ue000'.repeat(16000)}** END`],
+        markupCut: [`g&#104;s_${'A'.repeat(36)}**PayloadCanary${'X'.repeat(5000)}** END`],
+        paddedCode: [1, 2, 4, 20].flatMap((width) =>
+          [' ', '\n'].map(
+            (pad) =>
+              `${prefix}${'`'.repeat(width)}${pad}PayloadCanary${pad}${'`'.repeat(width)}TrailingCanary, keep=evidence`,
+          ),
+        ),
+        punctuation: ['!', '?', '/', '(', ')', '@'].map(
+          (punctuation) =>
+            `${prefix}**PayloadCanary${punctuation} ordinary evidence**, keep=evidence`,
+        ),
+      };
+      for (const input of cases[kind]) {
+        const payload = composeConsolidatedReview({
+          ...baseline,
+          repository: input,
+          policy: {
+            ...baseline.policy,
+            values: { ...baseline.policy.values, maxInlineComments: 1 },
+          },
+          findings: baseline.findings.map((finding) => ({
+            ...finding,
+            severity: 'high',
+            evidenceLevel: 'static_tool',
+            confidence: 1,
+            title: input,
+            body: input,
+          })),
+        });
+        expect(payload.review.comments).toHaveLength(1);
+        for (const text of [
+          payload.review.body,
+          payload.review.comments[0]!.body,
+          payload.check.output.text ?? '',
+        ]) {
+          const rendered = renderedText(text);
+          expect(rendered).not.toContain('PayloadCanary');
+          expect(rendered).not.toContain('TrailingCanary');
+          if (input.endsWith('keep=evidence')) expect(rendered).toContain('keep=evidence');
+          if (input.includes('ordinary evidence')) expect(rendered).toContain('ordinary evidence');
+        }
+      }
+    },
+  );
+
   it('rejects comments attached to another selected occurrence path', () => {
     const result: MockReviewResult = {
       ...baseline,
@@ -354,4 +562,51 @@ describe('deterministic publication adversaries', () => {
       rmSync(directory, { recursive: true, force: true });
     }
   }, 30_000);
+});
+
+describe('removable control entity publication boundaries (#1186)', () => {
+  it.each(['&#x200b;', '&#8203;', '&ZeroWidthSpace;', '&#xE000;', '&#173;', '&#xFE0F;'])(
+    'does not publish token fragments after removable control %s',
+    (entity) => {
+      const prefix = `ghs_${'A'.repeat(36)}`;
+      const tail = 'EntityPayloadCanary_EntitySignatureCanary';
+      const ticks = '`'.repeat(4);
+      for (const token of [
+        `${prefix}${entity}${tail}`,
+        `${prefix}**${entity}${tail}**`,
+        `${prefix}${ticks}${entity}${tail}${ticks}`,
+        `${prefix}**${entity}**${tail}`,
+        `${prefix}${ticks}${entity}${ticks}${tail}`,
+      ]) {
+        const input = `${token}, keep=evidence END`;
+        const payload = composeConsolidatedReview({
+          ...baseline,
+          repository: input,
+          policy: {
+            ...baseline.policy,
+            values: { ...baseline.policy.values, maxInlineComments: 1 },
+          },
+          findings: baseline.findings.map((finding) => ({
+            ...finding,
+            severity: 'high',
+            evidenceLevel: 'static_tool',
+            confidence: 1,
+            title: input,
+            body: input,
+          })),
+        });
+        expect(payload.review.comments).toHaveLength(1);
+        for (const text of [
+          payload.review.body,
+          payload.review.comments[0]!.body,
+          payload.check.output.text ?? '',
+        ]) {
+          const rendered = renderedText(text);
+          expect(rendered, input).not.toContain('EntityPayloadCanary');
+          expect(rendered, input).not.toContain('EntitySignatureCanary');
+          expect(rendered, input).toContain('keep=evidence END');
+        }
+      }
+    },
+  );
 });

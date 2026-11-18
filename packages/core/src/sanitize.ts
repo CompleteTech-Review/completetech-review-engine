@@ -19,15 +19,207 @@ const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
     /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?|mssql|sqlserver|cockroachdb)(?:\+[a-z0-9]+)?(?:\+srv)?:\/\/[^\s]+/gi,
     REDACTED,
   ],
-  [/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, REDACTED],
+  [/\bgh[pour]_[A-Za-z0-9]{20,}\b/g, REDACTED],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, REDACTED],
   [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
   [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
 ];
 
+/**
+ * Read a complete installation-token shape before either raw redaction or Markdown
+ * decoding can erase its prefix and leave a suffix. This is character recognition,
+ * not JWT parsing. Encoded/escaped token characters and complete inline formatting
+ * spans remain associated with that prefix; whitespace and unrelated fields stop it.
+ */
+function redactInstallationTokens(text: string, cutAt?: number): string {
+  const prefixes = /\bghs(?=_|\\_|&)/g;
+  const entity = /&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/y;
+  const formatting = /(?:\*{1,3}|~{2}|`+)/y;
+  // Index runs once so padded code spans find their exact-width closer without
+  // rescanning the remaining input for each token candidate.
+  let codeClosers: Map<number, number> | undefined;
+  const codeCloseAt = (opening: number): number | undefined => {
+    if (!codeClosers) {
+      codeClosers = new Map();
+      const previous = new Map<number, number>();
+      const runs = /`+/g;
+      let run: RegExpExecArray | null;
+      while ((run = runs.exec(text)) !== null) {
+        const prior = previous.get(run[0].length);
+        if (prior !== undefined) codeClosers.set(prior, run.index);
+        previous.set(run[0].length, run.index);
+      }
+    }
+    return codeClosers.get(opening);
+  };
+  const unitAt = (index: number): { value: string; length: number } | undefined => {
+    const character = text.charAt(index);
+    if (/[A-Za-z0-9_.-]/.test(character)) return { value: character, length: 1 };
+    if (character === '\\' && /^[_.-]$/.test(text.charAt(index + 1))) {
+      return { value: text.charAt(index + 1), length: 2 };
+    }
+    if (character === '&') {
+      entity.lastIndex = index;
+      const match = entity.exec(text);
+      if (match) {
+        // Later publication normalization removes these controls. Keep their raw
+        // spans attached to the token without counting them as body characters.
+        const value = stripControlCharacters(markdown.utils.unescapeAll(match[0]));
+        if (value === '' || /^[A-Za-z0-9_.-]$/.test(value)) {
+          return { value, length: match[0].length };
+        }
+      }
+    }
+    return undefined;
+  };
+  let result = '';
+  let cursor = 0;
+  let prefix: RegExpExecArray | null;
+  while ((prefix = prefixes.exec(text)) !== null) {
+    const separator = unitAt(prefixes.lastIndex);
+    if (separator?.value !== '_') continue;
+    let end = prefixes.lastIndex + separator.length;
+    let characters = 0;
+    while (end < text.length) {
+      const unit = unitAt(end);
+      if (unit) {
+        characters += unit.value.length;
+        end += unit.length;
+        continue;
+      }
+      formatting.lastIndex = end;
+      const marker = formatting.exec(text)?.[0];
+      if (!marker) break;
+      let close = end + marker.length;
+      let trimmedEnd: number | undefined;
+      let codeClose: number | undefined;
+      if (marker.charAt(0) === '`' && /[ \n]/.test(text.charAt(close))) {
+        codeClose = codeCloseAt(end);
+        const padded = codeClose !== undefined && /[ \n]/.test(text.charAt(codeClose - 1));
+        // CommonMark turns newlines into spaces and trims one space at each edge.
+        // A known cut may have removed the closer and its trailing padding.
+        if (padded || (codeClose === undefined && cutAt !== undefined)) {
+          close++;
+          if (padded) trimmedEnd = codeClose! - 1;
+        }
+      }
+      const contentStart = close;
+      let formattedCharacters = 0;
+      while (close < text.length && close !== trimmedEnd && !text.startsWith(marker, close)) {
+        const inner = unitAt(close);
+        if (!inner) break;
+        formattedCharacters += inner.value.length;
+        close += inner.length;
+      }
+      // A span containing only removable controls becomes transparent. Its raw
+      // input still advances the scan, but it contributes no token characters.
+      if (close === contentStart) break;
+      // Extra closing ticks may belong to the enclosing presentation surface.
+      const normalizedClose = trimmedEnd !== undefined && close === trimmedEnd;
+      const closed = normalizedClose || text.startsWith(marker, close);
+      // A known raw-input cut can remove the closing formatting marker. Keep its
+      // contiguous token characters private; do not extend past whitespace/prose.
+      const partial = cutAt === undefined ? undefined : text.slice(close, cutAt);
+      const cut =
+        partial !== undefined &&
+        (marker.startsWith(partial) ||
+          partial === '\\' ||
+          /^&(?:#(?:[xX][0-9a-fA-F]{0,6}|[0-9]{0,7})?|[A-Za-z][A-Za-z0-9]{0,31})?$/.test(partial));
+      const boundary = markdown.utils.unescapeAll(text.slice(close, close + 34)).charAt(0);
+      const separated = boundary !== '' && !/^[A-Za-z0-9_.-]$/.test(boundary);
+      if (!closed && !cut && !separated) break;
+      characters += formattedCharacters;
+      end = normalizedClose
+        ? codeClose! + marker.length
+        : closed
+          ? close + marker.length
+          : cut
+            ? cutAt!
+            : close;
+    }
+    if (characters < 20) continue;
+    result += text.slice(cursor, prefix.index) + REDACTED;
+    cursor = end;
+    prefixes.lastIndex = end;
+  }
+  return result + text.slice(cursor);
+}
+
 const CREDENTIAL_KEY_SOURCE =
   'password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url';
+
+const CREDENTIAL_KEY_PATTERN = new RegExp(CREDENTIAL_KEY_SOURCE, 'i');
+
+/**
+ * Give overlong credential names a short, private alias before the bounded grammar
+ * runs. Otherwise the preceding scalar can consume their name while leaving a
+ * whitespace-separated value visible. Scan whole names once; do not enlarge regex
+ * repetition limits. Restore the original names after all assignment passes.
+ * Input private-use characters have already been removed before either invocation.
+ */
+function aliasOverlongCredentialKeys(text: string): {
+  readonly text: string;
+  readonly restore: (value: string) => string;
+} {
+  const names: string[] = [];
+  const candidate = (name: string): boolean => {
+    if (name.length <= 500 && !name.includes('&')) return false;
+    if (!/[&\\]/.test(name)) return CREDENTIAL_KEY_PATTERN.test(name);
+    const decoded = stripControlCharacters(markdown.utils.unescapeAll(name));
+    return (name.length > 500 || decoded !== name) && CREDENTIAL_KEY_PATTERN.test(decoded);
+  };
+  const alias = (name: string): string => {
+    // Raw key text must not reintroduce assignments after the redaction passes.
+    // Names without delimiter syntax remain intact; unsafe names are withheld.
+    const decoded = /[&\\]/.test(name)
+      ? stripControlCharacters(markdown.utils.unescapeAll(name))
+      : name;
+    const delimiter = Math.max(decoded.lastIndexOf(':'), decoded.lastIndexOf('='));
+    const unsafe = delimiter >= 0 && CREDENTIAL_KEY_PATTERN.test(decoded.slice(0, delimiter));
+    names.push(unsafe ? REDACTED : name);
+    return `\uE000CTRNAME${names.length - 1}\uE001secret`;
+  };
+  const delimiter = /(?:[:=]|\\[:=]|&(?:#(?:0*58|0*61|x0*3[ad])|colon|equals);)/iy;
+  const assignmentTail = (source: string, start: number, quote?: string): boolean => {
+    let whitespaceOnly = quote === undefined;
+    for (let index = start; index < source.length; index += 1) {
+      const character = source.charAt(index);
+      if (character === ':' || character === '=' || character === '&' || character === '\\') {
+        delimiter.lastIndex = index;
+        if (delimiter.test(source)) return true;
+      }
+      if (character === quote) return false;
+      if (character === '\r' || character === '\n') whitespaceOnly = true;
+      // The quoted-key grammar permits at most 500 suffix characters followed
+      // by arbitrary whitespace. Scan that whitespace once instead of retrying
+      // a greedy prefix at every possible split point.
+      if (!/\s/.test(character) && (whitespaceOnly || index - start >= 500)) return false;
+    }
+    return false;
+  };
+  // Only alias assignment candidates. A long keyword-bearing value continuation
+  // without a delimiter must remain part of the preceding value and be redacted.
+  const quoted = text.replace(/"[^"\r\n]*"|'[^'\r\n]*'/g, (name, offset: number) => {
+    const quote = name.charAt(0) as '"' | "'";
+    return candidate(name.slice(1, -1)) && assignmentTail(text, offset + name.length, quote)
+      ? `${quote}${alias(name.slice(1, -1))}${quote}`
+      : name;
+  });
+  const result = quoted.replace(
+    /(?:[A-Za-z0-9_.-]|&(?:#x[0-9a-f]+|#[0-9]+|[a-z]+);)+/gi,
+    (name, offset: number) =>
+      candidate(name) && assignmentTail(quoted, offset + name.length) ? alias(name) : name,
+  );
+  return {
+    text: result,
+    restore: (value) =>
+      value.replace(
+        /\uE000CTRNAME(\d+)\uE001secret/g,
+        (marker, index: string) => names[Number(index)] ?? marker,
+      ),
+  };
+}
 
 /**
  * Match a credential key and its delimiter without consuming the value. Used to find
@@ -38,8 +230,61 @@ const COMPOSITE_ASSIGNMENT_PATTERN = new RegExp(
   'gi',
 );
 
+/**
+ * The raw scalar grammar must not consume only the first word of an entity-quoted
+ * value: that would erase its key before Markdown decodes the remaining words.
+ * Read quote/backslash entities only inside an already recognized assignment value.
+ * Keep the existing scalar suffix/next-assignment rules by replacing just the quoted
+ * value with a literal quoted marker before those rules run. Do not decode prose or
+ * code globally. An opening encoded quote without a close consumes the bounded tail.
+ */
+function redactEntityQuotedValues(text: string): string {
+  if (!text.includes('&')) return text;
+  const assignments = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
+  const entity = /&(?:quot|QUOT|apos|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/y;
+  const unitAt = (index: number): { value: string; length: number } => {
+    if (text.charAt(index) === '&') {
+      entity.lastIndex = index;
+      const match = entity.exec(text);
+      if (match) {
+        const decoded = markdown.utils.unescapeAll(match[0]);
+        if (decoded === '"' || decoded === "'" || decoded === '\\') {
+          return { value: decoded, length: match[0].length };
+        }
+      }
+    }
+    return { value: text.charAt(index), length: 1 };
+  };
+  let result = '';
+  let cursor = 0;
+  while (assignments.exec(text) !== null) {
+    const start = assignments.lastIndex;
+    const opener = unitAt(start);
+    if (opener.value !== '"' && opener.value !== "'") continue;
+    let end = start + opener.length;
+    let escaped = false;
+    let encodedClose = false;
+    while (end < text.length) {
+      const unit = unitAt(end);
+      end += unit.length;
+      if (escaped) escaped = false;
+      else if (unit.value === '\\') escaped = true;
+      else if (unit.value === opener.value) {
+        encodedClose = unit.length > 1;
+        break;
+      }
+    }
+    // Literal-only values keep their existing grammar, including malformed ones.
+    if (opener.length === 1 && !encodedClose) continue;
+    result += text.slice(cursor, start) + `"${REDACTED}"`;
+    cursor = end;
+    assignments.lastIndex = end;
+  }
+  return result + text.slice(cursor);
+}
+
 const ASSIGNMENT_PATTERN: readonly [RegExp, string] = [
-  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|(?=[^\s:=]{0,1100}\s*[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=]))[^\s])*|'(?:[^'\\]|\\.)*'(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|(?=[^\s:=]{0,1100}\s*[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=]))[^\s])*|\S+?(?=\s|$|[,;]\s*(?:\uE000CTRQK\d+\uE001|(?=[^\s:=]{0,1100}\s*[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=])|["'](?=\s|$|[,;}])))/gi,
+  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|["']?\uE000CTRNAME\d+\uE001secret|(?=[^\s:=]{0,1100}\s*[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=]))[^\s])*|'(?:[^'\\]|\\.)*'(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|["']?\uE000CTRNAME\d+\uE001secret|(?=[^\s:=]{0,1100}\s*[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=]))[^\s])*|\S+?(?=\s|$|[,;]\s*(?:\uE000CTRQK\d+\uE001|["']?\uE000CTRNAME\d+\uE001secret|(?=[^\s:=]{0,1100}\s*[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=])|["'](?=\s|$|[,;}])))/gi,
   `$1=${REDACTED}`,
 ];
 
@@ -205,11 +450,11 @@ function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
   };
 
   let result = text.replace(
-    /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
+    /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"(?:(?!;["']?\uE000CTRNAME\d+\uE001secret)[^,\s}])*|'(?:[^'\\]|\\.)*'(?:(?!;["']?\uE000CTRNAME\d+\uE001secret)[^,\s}])*|(?:(?!;["']?\uE000CTRNAME\d+\uE001secret)[^,\s}])+)/gi,
     replacer,
   );
   result = result.replace(
-    /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
+    /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"(?:(?!;["']?\uE000CTRNAME\d+\uE001secret)[^,\s}])*|'(?:[^'\\]|\\.)*'(?:(?!;["']?\uE000CTRNAME\d+\uE001secret)[^,\s}])*|(?:(?!;["']?\uE000CTRNAME\d+\uE001secret)[^,\s}])+)/gi,
     replacer,
   );
 
@@ -224,6 +469,9 @@ function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
 }
 
 function stripControlCharacters(text: string): string {
+  // Most publication input is clean ASCII. Avoid rebuilding every character in
+  // that case; the Unicode/control path below remains authoritative otherwise.
+  if (/^[\x20-\x7e\t\n]*$/.test(text)) return text;
   let result = '';
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0;
@@ -270,6 +518,8 @@ export function sliceCodeUnits(text: string, limit: number): string {
 }
 
 function truncate(text: string, maxLength: number): string {
+  // UTF-16 length is an upper bound on code points, so this requires no allocation.
+  if (text.length <= maxLength) return text;
   const characters = Array.from(text);
   if (characters.length <= maxLength) {
     return text;
@@ -293,16 +543,18 @@ function escapeHtml(text: string): string {
   });
 }
 
-function redactCredentials(input: string): string {
-  let text = input;
+function redactCredentials(input: string, cutAt?: number): string {
+  let text = redactInstallationTokens(input, cutAt);
   for (const [pattern, replacement] of PRE_PATTERNS) text = text.replace(pattern, replacement);
-  text = redactCompositeValues(text);
+  if (!CREDENTIAL_KEY_PATTERN.test(text) && !text.includes('&')) return text;
+  const names = aliasOverlongCredentialKeys(text);
+  text = redactCompositeValues(redactEntityQuotedValues(names.text));
   const quoted = redactQuotedKeyAssignments(text);
   const firstDelimiter = quoted.text.search(/[:=]/);
   const singleDelimiter =
     firstDelimiter >= 0 && !/[:=]/.test(quoted.text.slice(firstDelimiter + 1));
   const pattern = singleDelimiter ? ASSIGNMENT_SINGLE_DELIMITER : ASSIGNMENT_PATTERN[0];
-  return quoted.restore(quoted.text.replace(pattern, ASSIGNMENT_PATTERN[1]));
+  return names.restore(quoted.restore(quoted.text.replace(pattern, ASSIGNMENT_PATTERN[1])));
 }
 
 // Parse only bounded, already-redacted text. Never render parser output as HTML.
@@ -521,16 +773,29 @@ export function sanitizePublishedText(
   }
 
   const rawLimit = Math.min(Math.max(maxLength * 4, 1000), 200_000);
-  let text = sliceCodeUnits(input, rawLimit * 2).replace(/\uE000CTRQK\d*\uE001/g, '');
+  const prefix = sliceCodeUnits(input, rawLimit * 2);
+  const prefixCut = prefix.length < input.length;
+  let text = prefix.replace(/\uE000CTRQK\d*\uE001/g, '');
   text = stripControlCharacters(text.replace(/\r\n?/g, '\n'));
-  text = truncate(text, rawLimit);
-
-  text = redactCredentials(text);
+  const bounded = truncate(text, rawLimit);
+  const rawCut = bounded !== text;
+  text = redactCredentials(
+    bounded,
+    rawCut ? bounded.length - 1 : prefixCut ? bounded.length : undefined,
+  );
   // Markdown parsing decodes entities and escapes, which can reveal credential shapes.
   const omitted = text.length > 4096 && /[<[\]`*_!#~>\\&]/.test(text);
   text = removeMarkup(text);
   text = text.replace(/\uE000CTRQK\d*\uE001/g, '');
-  text = redactCredentials(stripControlCharacters(text));
+  text = stripControlCharacters(text);
+  // Parsing can expose a prefix after either raw bound, and has its own bound.
+  const cutAt =
+    omitted || rawCut || prefixCut
+      ? !omitted && rawCut && text.endsWith('…')
+        ? text.length - 1
+        : text.length
+      : undefined;
+  text = redactCredentials(text, cutAt);
   text = text.replace(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, '$1 [link removed]');
   // The scheme URL pattern cannot match without this literal delimiter. Avoid
   // repeatedly scanning long runs of scheme characters when it is absent.
