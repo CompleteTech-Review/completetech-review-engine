@@ -20,3 +20,18 @@ export {
   type EnvelopeContext,
   type KeyService,
 } from './envelope.js';
+export {
+  normalizeJunit,
+  type NormalizedJunit,
+  type NormalizedTestCase,
+  type JunitOptions,
+  type TestStatus,
+} from './junit.js';
+export {
+  normalizeCoverage,
+  type NormalizedCoverage,
+  type ChangedFileCoverage,
+  type CoverageFormat,
+  type CoverageOptions,
+} from './coverage.js';
+export { type ChangedFile, type ChangeMatch, type LineRange } from './changed-lines.js';

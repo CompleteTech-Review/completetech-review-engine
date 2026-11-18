@@ -596,3 +596,202 @@ describe('compound token units at known input cuts (#1186)', () => {
     }
   });
 });
+
+describe('normalization associations before credential redaction (#1186)', () => {
+  it.each(['&#x200b;', '&ZeroWidthSpace;', '&#173;', '&#xE000;', '&#32;', '&Tab;', '&nbsp;'])(
+    'retains a complete quoted scalar after leading %s',
+    (padding) => {
+      for (const key of ['secret', '"secret"', `${'A'.repeat(501)}secret`, 'se&#99;ret']) {
+        for (const quote of ['"', "'", '&quot;', '&#39;', '&#x22;']) {
+          for (const earlier of ['', 'password=EarlierValueCanary,']) {
+            const input = `${earlier}${key}=${padding}${quote}PaddingHeadCanary PaddingTailCanary${quote} keep=evidence END`;
+            const output = sanitizePublishedText(input, { maxLength: 65535 });
+            for (const canary of ['EarlierValueCanary', 'PaddingHeadCanary', 'PaddingTailCanary']) {
+              expect(output, input).not.toContain(canary);
+            }
+            expect(output, input).toContain('keep=evidence END');
+          }
+        }
+      }
+    },
+  );
+
+  it.each([
+    'api&bsol;_key',
+    'api&#92;_key',
+    'api\\&#95;key',
+    'api\\&#x200b;_key',
+    'api&bsol;&#95;key',
+    'api&bsol;&ZeroWidthSpace;&lowbar;key',
+    'api&amp;bsol;_key',
+    'api\\&amp;lowbar;key',
+    'api&am&#112;;bsol;_key',
+    'api&bsol;&bsol;_key',
+  ])('retains adjacent scalar boundaries through combined key encoding %s', (name) => {
+    for (const key of [name, `"${name}"`, `'${name}'`]) {
+      for (const separator of [',', ';', ', ']) {
+        const input = `password=EarlierValueCanary${separator}${key} = "NameHeadCanary NameTailCanary", keep=evidence END`;
+        const output = sanitizePublishedText(input);
+        for (const canary of ['EarlierValueCanary', 'NameHeadCanary', 'NameTailCanary']) {
+          expect(output, input).not.toContain(canary);
+        }
+        expect(output, input).not.toContain('CTRNAME');
+        expect(output, input).toContain('keep=evidence END');
+      }
+    }
+  });
+
+  it.each(['\u200b', '\u00ad', '\u034f', '\ue000', '\u{f0000}'])(
+    'keeps literal removable control %j inside a transparent token span',
+    (control) => {
+      for (const marker of ['*', '**', '***', '~~', '`', '`'.repeat(4)]) {
+        for (const prefix of [
+          `ghs_${'A'.repeat(36)}`,
+          `g${control}hs_${'A'.repeat(36)}`,
+          `g&#104;s_${'A'.repeat(36)}`,
+          `&#103;hs_${'A'.repeat(36)}`,
+          `&#103;&#104;&#115;&#95;${'A'.repeat(36)}`,
+        ]) {
+          const input = `${prefix}${marker}${control.repeat(3)}${marker}LiteralPayloadCanary, keep=evidence END`;
+          const output = sanitizePublishedText(input);
+          expect(output, input).not.toContain('LiteralPayloadCanary');
+          expect(output, input).toContain('REDACTED');
+          expect(output, input).toContain('keep=evidence END');
+        }
+      }
+    },
+  );
+
+  it('preserves ordinary evidence and uncut short token lengths with literal controls', () => {
+    for (const marker of ['*', '**', '***', '~~', '`', '`'.repeat(4)]) {
+      const ordinary = `ordinary${marker}\u200b${marker}evidence END`;
+      expect(sanitizePublishedText(ordinary)).toBe(
+        sanitizePublishedText(ordinary.replaceAll('\u200b', '')),
+      );
+      const short = `ghs_${'A'.repeat(19)}${marker}\u200b${marker}`;
+      expect(sanitizePublishedText(`${short}, keep=evidence END`)).not.toContain('REDACTED');
+      expect(sanitizePublishedText(`${short}, keep=evidence END`)).toContain('keep=evidence END');
+    }
+  });
+
+  it('bounds deeply encoded credential-name normalization without losing adjacent values', () => {
+    const name = 'api&' + 'amp;'.repeat(20000) + 'bsol;_key';
+    const input = `password=EarlierValueCanary,${name} = "NameHeadCanary NameTailCanary", keep=evidence END`;
+    const started = performance.now();
+    const output = sanitizePublishedText(input, { maxLength: 65535 });
+    expect(performance.now() - started).toBeLessThan(1000);
+    for (const canary of ['EarlierValueCanary', 'NameHeadCanary', 'NameTailCanary']) {
+      expect(output).not.toContain(canary);
+    }
+  });
+});
+
+describe('composed entity and escape token units (#1186)', () => {
+  it.each(['\\\\_', '&bsol;&bsol;_', '&amp;bsol;_', '&am&#112;;bsol;_', '&fjlig;', '&amp;#x200b;'])(
+    'keeps the full token body associated through %s',
+    (unit) => {
+      const prefix = `ghs_${'A'.repeat(36)}`;
+      for (const token of [
+        `${prefix}${unit}ComposedPayloadCanary`,
+        `${prefix}**${unit}ComposedPayloadCanary**`,
+        `${prefix}\`\`${unit}ComposedPayloadCanary\`\``,
+      ]) {
+        const output = sanitizePublishedText(`${token}, keep=evidence END`);
+        expect(output, token).not.toContain('ComposedPayloadCanary');
+        expect(output, token).toContain('REDACTED');
+        expect(output, token).toContain('keep=evidence END');
+      }
+    },
+  );
+
+  it('counts decoded characters rather than escape or entity units at the minimum', () => {
+    for (const unit of ['\\\\_', '&bsol;&bsol;_', '&amp;bsol;_']) {
+      expect(
+        sanitizePublishedText(`ghs_${'A'.repeat(18)}${unit}, keep=evidence END`),
+      ).not.toContain('REDACTED');
+      expect(sanitizePublishedText(`ghs_${'A'.repeat(19)}${unit}, keep=evidence END`)).toContain(
+        'REDACTED',
+      );
+    }
+    expect(sanitizePublishedText(`ghs_${'A'.repeat(18)}&fjlig;, keep=evidence END`)).toContain(
+      'REDACTED',
+    );
+    expect(
+      sanitizePublishedText(`ghs_${'A'.repeat(19)}&amp;#x200b;, keep=evidence END`),
+    ).not.toContain('REDACTED');
+  });
+
+  it('retains visible and whitespace boundaries after repeated token escapes', () => {
+    for (const boundary of [' ', '&nbsp;', '&amp;nbsp;', '&times;', '&amp;times;']) {
+      const result = sanitizePublishedText(
+        `ghs_${'A'.repeat(36)}&bsol;&bsol;${boundary}ordinary evidence END`,
+      );
+      expect(result).toContain('ordinary evidence END');
+    }
+  });
+});
+
+describe('composed scalar entities (#1186)', () => {
+  it.each(['&amp;quot;', '&am&#112;;quot;', '&amp;#34;'])(
+    'retains a multiword scalar through composed quote %s',
+    (quote) => {
+      const input = `password=EarlierValueCanary,secret=&amp;#x200b;${quote}ComposedHeadCanary ComposedTailCanary${quote} keep=evidence END`;
+      const output = sanitizePublishedText(input);
+      for (const canary of ['EarlierValueCanary', 'ComposedHeadCanary', 'ComposedTailCanary'])
+        expect(output, input).not.toContain(canary);
+      expect(output, input).toContain('keep=evidence END');
+    },
+  );
+});
+
+describe('normalized header and composed-cut boundaries (#1186)', () => {
+  it.each([
+    'api&lowbar;key&#x200b;',
+    'api&lowbar;key&Tab;',
+    '&quot;se&#99;ret&quot;',
+    '&quot;db/se&#99;ret&quot;&#x200b;',
+    '"se&#99;ret"&#x200b;',
+    'api&#9&#x200b;5;key',
+  ])('retains the complete normalized credential header %s', (key) => {
+    const input = `password=FirstCanary,${key} = "HeaderHeadCanary HeaderTailCanary", keep=evidence END`;
+    const output = sanitizePublishedText(input);
+    for (const canary of ['FirstCanary', 'HeaderHeadCanary', 'HeaderTailCanary'])
+      expect(output, input).not.toContain(canary);
+    expect(output, input).toContain('keep=evidence END');
+  });
+
+  it.each([
+    ['&amp;', '&amp;bsol;_PayloadCanary'],
+    ['&amp;bso', '&amp;bsol;_PayloadCanary'],
+    ['&amp;#9', '&amp;#95;PayloadCanary'],
+    ['&am&#112;', '&am&#112;;bsol;_PayloadCanary'],
+    ['&am&#112;;bso', '&am&#112;;bsol;_PayloadCanary'],
+    ['&bsol;&amp;#9', '&bsol;&amp;#95;PayloadCanary'],
+    ['**&amp;bso', '**&amp;bsol;_PayloadCanary**'],
+  ])('retains actual cutoff association inside composed unit %s', (partial, whole) => {
+    const retained = `ghs_${'A'.repeat(18)}${partial}`;
+    const comment = '<!--' + 'X'.repeat(999 - retained.length - 7) + '-->';
+    const output = sanitizePublishedText(`${comment}ghs_${'A'.repeat(18)}${whole}`, {
+      maxLength: 100,
+    });
+    expect(output, partial).toContain('REDACTED');
+    expect(output, partial).not.toContain('ghs');
+    expect(output, partial).not.toContain('A'.repeat(18));
+    expect(output, partial).not.toContain('PayloadCanary');
+    expect(Array.from(output).length).toBeLessThanOrEqual(100);
+  });
+
+  it('recognizes entity syntax exposed by removable controls and multi-character padding', () => {
+    for (const input of [
+      'secret=&ThickSpace;&quot;HeaderHeadCanary HeaderTailCanary&quot; keep=evidence END',
+      'secret=&quo&#x200b;t;HeaderHeadCanary HeaderTailCanary&quo&#x200b;t; keep=evidence END',
+      `ghs_${'A'.repeat(36)}&am&#x200b;p;bsol;_HeaderTailCanary, keep=evidence END`,
+      `ghs_${'A'.repeat(36)}&am&#x200b;p;#x200b;HeaderTailCanary, keep=evidence END`,
+    ]) {
+      const output = sanitizePublishedText(input);
+      expect(output, input).not.toContain('HeaderHeadCanary');
+      expect(output, input).not.toContain('HeaderTailCanary');
+      expect(output, input).toContain('keep=evidence END');
+    }
+  });
+});

@@ -24,6 +24,16 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   hexadecimal entity are redacted before raw scalar matching can discard their key.
   Named and numeric backslash entities retain quote-escape state, including between
   literal outer quotes and across controls removed during publication normalization.
+  Encoded whitespace and removable controls before the opening scalar quote retain
+  the complete value's association with its header. Credential-name recognition
+  combines entity decoding, removable-control normalization and escaped punctuation.
+  A bounded stack handles repeatedly encoded names without repeated full-input passes;
+  source positions preserve each original header and its semicolon boundaries.
+  Header aliases include encoded outer quotes and trailing normalized padding through
+  the literal delimiter. Control removal occurs during entity recognition, including
+  when removing an inner control exposes the rest of an outer entity.
+  Scalar quotes and installation-token units use that same bounded entity decoding
+  so composed encodings cannot discard a credential prefix before a later pass.
   This scan uses recognized credential headers with literal assignment delimiters;
   ordinary code/prose entities keep their existing presentation behavior. An encoded
   opening quote without a closing quote is redacted through the bounded input tail.
@@ -33,7 +43,9 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   shape recognition, without JWT parsing or verification. Raw matching retains
   encoded/escaped token characters and complete flat inline-formatting spans so an
   early redaction cannot leave a decoded suffix. Encoded backslashes followed by
-  allowed escaped token punctuation remain part of that same shape. Whitespace and ordinary field
+  allowed escaped token punctuation, including repeated escape introducers, remain
+  part of that same shape. Multi-character entities count their decoded characters;
+  removable-control entities still count zero. Whitespace and ordinary field
   delimiters stop the scan; unrelated JWT-shaped text remains readable. A known raw
   input cut also bounds a contiguous formatted token tail when its closing marker
   has been omitted or split, including cuts inside an entity or escape. A recognized
@@ -41,13 +53,15 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   characters survive; an uncut short shape retains its existing minimum-length rule.
   This includes cuts after an encoded escape introducer, within its escaped entity,
   across removable controls, or immediately after a flat formatting opener.
+  Composed entity prefixes retain the same cutoff association after decoding their
+  complete inner units; their raw semicolons do not become token boundaries.
   Inline code
   delimiters may have any matching run width within the input bound. Token characters
   before non-token punctuation or whitespace remain private when separated ordinary
   prose shares the same flat span. Recognition accounts for code-span edge spaces and
   newline normalization, while retaining actual separating whitespace. Both raw input
   cuts and the markup parser cut remain tracked after control stripping/entity decoding
-  shortens or changes the retained prefix. Entity-encoded controls removed by the
+  shortens or changes the retained prefix. Literal and entity-encoded controls removed by the
   publication policy remain associated with a token before its prefix is redacted,
   including flat spans that contain only removable controls. Those controls contribute
   zero token characters; visible decoded punctuation and actual whitespace still
@@ -71,8 +85,11 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   (including U+061C, U+200B/U+200C/U+200D, U+200E/U+200F, U+202A-U+202E,
   U+2060-U+206F, U+180B-U+180E, U+034F, U+3164, U+FE00-U+FE0F, U+2028/U+2029,
   U+FEFF, U+00AD, U+E000-U+F8FF, U+F0000-U+FFFFD and U+100000-U+10FFFD). Existing zero-width
-  characters are removed before pattern matching; U+200B is inserted only after
-  redaction to neutralize mentions and GitHub shorthand references.
+  characters are removed before assignment matching. A complete flat span containing
+  only removable controls temporarily retains one control for installation-token
+  recognition, then discards it before subsequent matching or rendering. This keeps
+  ordinary empty-span presentation unchanged. U+200B is inserted into the final
+  output only after redaction to neutralize mentions and GitHub shorthand references.
 - Removes Markdown images, link destinations, reference definitions and raw HTML;
   safe link labels and code text are retained where possible, with removal markers.
   There is no link allowlist, and link and image contents are never fetched. Plain

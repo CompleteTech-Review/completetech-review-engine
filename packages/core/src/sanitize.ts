@@ -33,8 +33,8 @@ const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
  * spans remain associated with that prefix; whitespace and unrelated fields stop it.
  */
 function redactInstallationTokens(text: string, cutAt?: number): string {
-  const prefixes = /\bghs(?=_|\\_|&)/g;
-  const entity = /&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/y;
+  const prefixes = /\bg|&/g;
+  const decodedUnitAt = decodedUnitReader(text);
   const formatting = /(?:\*{1,3}|~{2}|`+)/y;
   // Index runs once so padded code spans find their exact-width closer without
   // rescanning the remaining input for each token candidate.
@@ -57,26 +57,38 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
     const character = text.charAt(index);
     if (/[A-Za-z0-9_.-]/.test(character)) return { value: character, length: 1 };
     if (character === '\\') return { value: character, length: 1 };
+    if (character !== '' && stripControlCharacters(character) === '') {
+      return { value: '', length: 1 };
+    }
     if (character === '&') {
-      entity.lastIndex = index;
-      const match = entity.exec(text);
-      if (match) {
-        // Later publication normalization removes these controls. Keep their raw
-        // spans attached to the token without counting them as body characters.
-        const value = stripControlCharacters(markdown.utils.unescapeAll(match[0]));
-        if (value === '' || value === '\\' || /^[A-Za-z0-9_.-]$/.test(value)) {
-          return { value, length: match[0].length };
-        }
+      // Keep complete raw spans, including controls that contribute no body characters.
+      const unit = decodedUnitAt(index);
+      if (unit.value === '' || unit.value === '\\' || /^[A-Za-z0-9_.-]+$/.test(unit.value)) {
+        return unit;
       }
     }
     return undefined;
   };
-  const partialEntityAtCut = (index: number): boolean =>
-    cutAt !== undefined &&
-    index < cutAt &&
-    /^&(?:#(?:[xX][0-9a-fA-F]{0,6}|[0-9]{0,7})?|[A-Za-z][A-Za-z0-9]{0,31})?$/.test(
-      text.slice(index, cutAt),
+  let cutView: ReturnType<typeof decodedSourceView> | undefined;
+  let cutPositions: Map<number, number> | undefined;
+  const partialEntityAtCut = (index: number): boolean => {
+    if (cutAt === undefined || index >= cutAt || text.charAt(index) !== '&') return false;
+    if (!cutView) {
+      cutView = decodedSourceView(text.slice(0, cutAt));
+      cutPositions = new Map();
+      cutView.starts.forEach((start, position) => {
+        if (!cutPositions!.has(start)) cutPositions!.set(start, position);
+      });
+    }
+    const position = cutPositions!.get(index);
+    return (
+      position !== undefined &&
+      cutView.text.length - position <= 34 &&
+      /^&(?:#(?:[xX][0-9a-fA-F]{0,6}|[0-9]{0,7})?|[A-Za-z][A-Za-z0-9]{0,31})?$/.test(
+        cutView.text.slice(position),
+      )
     );
+  };
   const unitAt = (index: number): { value: string; length: number } | undefined => {
     const unit = rawUnitAt(index);
     if (!unit && partialEntityAtCut(index)) return { value: '', length: cutAt! - index };
@@ -85,7 +97,7 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
     // Removed controls between the escape and punctuation are transparent there.
     let end = index + unit.length;
     let escaped = rawUnitAt(end);
-    while (escaped?.value === '') {
+    while (escaped?.value === '' || escaped?.value === '\\') {
       end += escaped.length;
       escaped = rawUnitAt(end);
     }
@@ -102,9 +114,24 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
   let cursor = 0;
   let prefix: RegExpExecArray | null;
   while ((prefix = prefixes.exec(text)) !== null) {
-    const separator = unitAt(prefixes.lastIndex);
-    if (separator?.value !== '_') continue;
-    let end = prefixes.lastIndex + separator.length;
+    if (prefix[0] === '&' && /[A-Za-z0-9_]/.test(text.charAt(prefix.index - 1))) continue;
+    const first = unitAt(prefix.index);
+    if (first?.value !== 'g') continue;
+    let end = prefix.index + first.length;
+    let matched = true;
+    for (const expected of ['h', 's', '_']) {
+      let unit = unitAt(end);
+      while (unit?.value === '' && end < text.length) {
+        end += unit.length;
+        unit = unitAt(end);
+      }
+      if (unit?.value !== expected) {
+        matched = false;
+        break;
+      }
+      end += unit.length;
+    }
+    if (!matched) continue;
     let characters = 0;
     while (end < text.length) {
       const unit = unitAt(end);
@@ -188,6 +215,104 @@ const CREDENTIAL_KEY_SOURCE =
 const CREDENTIAL_KEY_PATTERN = new RegExp(CREDENTIAL_KEY_SOURCE, 'i');
 
 /**
+ * A recognition-only view of entity-bearing text, with raw source positions.
+ * A small stack decodes newly exposed entities without rescanning the whole name:
+ * each successful reduction consumes input and inspects at most 34 characters.
+ * This view is never published; aliases restore safe original spellings.
+ */
+function decodedSourceView(text: string): {
+  readonly text: string;
+  readonly starts: readonly number[];
+  readonly ends: readonly number[];
+  readonly removed: readonly { start: number; end: number }[];
+} {
+  const characters: string[] = [];
+  const starts: number[] = [];
+  const ends: number[] = [];
+  const ampersands: number[] = [];
+  const removed: { start: number; end: number }[] = [];
+  const entity = /^&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});$/;
+  const append = (value: string, start: number, end: number): void => {
+    value = stripControlCharacters(value);
+    if (value === '') removed.push({ start, end });
+    for (let index = 0; index < value.length; index++) {
+      if (value.charAt(index) === '&') ampersands.push(characters.length);
+      characters.push(value.charAt(index));
+      starts.push(start);
+      ends.push(end);
+    }
+  };
+  for (let index = 0; index < text.length; index++) {
+    const character = String.fromCodePoint(text.codePointAt(index)!);
+    append(character, index, index + character.length);
+    index += character.length - 1;
+    while (characters.at(-1) === ';' && ampersands.length > 0) {
+      const opening = ampersands.pop()!;
+      if (characters.length - opening > 34) break;
+      const candidate = characters.slice(opening).join('');
+      if (!entity.test(candidate)) break;
+      const decoded = markdown.utils.unescapeAll(candidate);
+      if (decoded === candidate) break;
+      const start = starts[opening]!;
+      const end = ends.at(-1)!;
+      characters.length = opening;
+      starts.length = opening;
+      ends.length = opening;
+      append(decoded, start, end);
+    }
+  }
+  return { text: characters.join(''), starts, ends, removed };
+}
+
+/** Decode one entity unit without losing its complete raw span or decoding display text. */
+function decodedUnitReader(text: string): (index: number) => { value: string; length: number } {
+  const entity = /&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/y;
+  let composed: Map<number, { value: string; length: number }> | undefined;
+  return (index) => {
+    if (text.charAt(index) === '&') {
+      entity.lastIndex = index;
+      const match = entity.exec(text);
+      if (match) {
+        const value = stripControlCharacters(markdown.utils.unescapeAll(match[0]));
+        if (value !== '&') return { value, length: match[0].length };
+      }
+      if (match || text.slice(index + 1, index + 35).includes('&')) {
+        if (!composed) {
+          composed = new Map();
+          const view = decodedSourceView(text);
+          for (const range of view.removed) {
+            if (text.charAt(range.start) === '&') {
+              composed.set(range.start, { value: '', length: range.end - range.start });
+            }
+          }
+          for (let position = 0; position < view.text.length;) {
+            const start = view.starts[position]!;
+            const end = view.ends[position]!;
+            let next = position + 1;
+            while (view.starts[next] === start && view.ends[next] === end) next++;
+            if (text.charAt(start) === '&' && end > start + 1) {
+              composed.set(start, {
+                value: stripControlCharacters(view.text.slice(position, next)),
+                length: end - start,
+              });
+            }
+            position = next;
+          }
+        }
+        const unit = composed.get(index);
+        if (unit) return unit;
+      }
+    }
+    return { value: text.charAt(index), length: 1 };
+  };
+}
+
+function normalizedCredentialName(name: string): string {
+  const decoded = name.includes('&') ? decodedSourceView(name).text : name;
+  return stripControlCharacters(decoded).replace(/\\+([_.-])/g, '$1');
+}
+
+/**
  * Give overlong credential names a short, private alias before the bounded grammar
  * runs. Otherwise the preceding scalar can consume their name while leaving a
  * whitespace-separated value visible. Scan whole names once; do not enlarge regex
@@ -199,41 +324,41 @@ function aliasOverlongCredentialKeys(text: string): {
   readonly restore: (value: string) => string;
 } {
   const names: string[] = [];
-  const candidate = (name: string): boolean => {
+  const candidate = (name: string, decodedName?: string): boolean => {
     if (name.length <= 500 && !/[&\\]/.test(name)) return false;
     if (!/[&\\]/.test(name)) return CREDENTIAL_KEY_PATTERN.test(name);
-    const decoded = stripControlCharacters(markdown.utils.unescapeAll(name));
+    const decoded = decodedName ?? normalizedCredentialName(name);
     return (name.length > 500 || decoded !== name) && CREDENTIAL_KEY_PATTERN.test(decoded);
   };
-  const alias = (name: string): string => {
+  const alias = (name: string, decodedName?: string): string => {
     // Raw key text must not reintroduce assignments after the redaction passes.
     // Names without delimiter syntax remain intact; unsafe names are withheld.
-    const decoded = /[&\\]/.test(name)
-      ? stripControlCharacters(markdown.utils.unescapeAll(name))
-      : name;
+    const decoded = /[&\\]/.test(name) ? (decodedName ?? normalizedCredentialName(name)) : name;
     const delimiter = Math.max(decoded.lastIndexOf(':'), decoded.lastIndexOf('='));
     const unsafe = delimiter >= 0 && CREDENTIAL_KEY_PATTERN.test(decoded.slice(0, delimiter));
     names.push(unsafe ? REDACTED : name);
     return `\uE000CTRNAME${names.length - 1}\uE001secret`;
   };
   const delimiter = /(?:[:=]|\\[:=]|&(?:#(?:0*58|0*61|x0*3[ad])|colon|equals);)/iy;
-  const assignmentTail = (source: string, start: number, quote?: string): boolean => {
+  const assignmentEnd = (source: string, start: number, quote?: string): number | undefined => {
     let whitespaceOnly = quote === undefined;
     for (let index = start; index < source.length; index += 1) {
       const character = source.charAt(index);
       if (character === ':' || character === '=' || character === '&' || character === '\\') {
         delimiter.lastIndex = index;
-        if (delimiter.test(source)) return true;
+        if (delimiter.test(source)) return index;
       }
-      if (character === quote) return false;
+      if (character === quote) return undefined;
       if (character === '\r' || character === '\n') whitespaceOnly = true;
       // The quoted-key grammar permits at most 500 suffix characters followed
       // by arbitrary whitespace. Scan that whitespace once instead of retrying
       // a greedy prefix at every possible split point.
-      if (!/\s/.test(character) && (whitespaceOnly || index - start >= 500)) return false;
+      if (!/\s/.test(character) && (whitespaceOnly || index - start >= 500)) return undefined;
     }
-    return false;
+    return undefined;
   };
+  const assignmentTail = (source: string, start: number, quote?: string): boolean =>
+    assignmentEnd(source, start, quote) !== undefined;
   // Only alias assignment candidates. A long keyword-bearing value continuation
   // without a delimiter must remain part of the preceding value and be redacted.
   const quoted = text.replace(/"[^"\r\n]*"|'[^'\r\n]*'/g, (name, offset: number) => {
@@ -242,11 +367,60 @@ function aliasOverlongCredentialKeys(text: string): {
       ? `${quote}${alias(name.slice(1, -1))}${quote}`
       : name;
   });
-  const result = quoted.replace(
-    /(?:[A-Za-z0-9_.-]|\\[_.-]|&(?:#x[0-9a-f]+|#[0-9]+|[a-z]+);)+/gi,
-    (name, offset: number) =>
+  let result: string;
+  const namesPattern = /(?:[A-Za-z0-9_.-]|\\+[_.-])+/g;
+  if (!quoted.includes('&')) {
+    result = quoted.replace(namesPattern, (name, offset: number) =>
       candidate(name) && assignmentTail(quoted, offset + name.length) ? alias(name) : name,
-  );
+    );
+  } else {
+    // Locate names in the normalized view but replace their complete raw spans.
+    // In particular, an entity's semicolon is never mistaken for a field boundary.
+    const view = decodedSourceView(quoted);
+    type Replacement = { start: number; end: number; value: string };
+    const replacement = (start: number, end: number, quote?: string): Replacement | undefined => {
+      const delimiterAt = assignmentEnd(view.text, end, quote);
+      if (delimiterAt === undefined) return undefined;
+      const rawStart = view.starts[start]!;
+      const rawEnd = view.starts[delimiterAt]!;
+      const header = quoted.slice(rawStart, rawEnd).trimEnd();
+      const decoded = view.text
+        .slice(start, delimiterAt)
+        .trimEnd()
+        .replace(/\\+([_.-])/g, '$1');
+      if (!candidate(header, decoded)) return undefined;
+      return { start: rawStart, end: rawEnd, value: alias(header, decoded) };
+    };
+    // Include encoded outer quotes and every normalized header-tail unit, rather
+    // than leaving a raw entity between the temporary name and its delimiter.
+    const quotedReplacements: Replacement[] = [];
+    const quotedPattern = /"[^"\r\n]*"|'[^'\r\n]*'/g;
+    let match: RegExpExecArray | null;
+    while ((match = quotedPattern.exec(view.text)) !== null) {
+      const entry = replacement(match.index, quotedPattern.lastIndex, match[0].charAt(0));
+      if (entry) quotedReplacements.push(entry);
+    }
+    let cursor = 0;
+    result = '';
+    let quotedIndex = 0;
+    const apply = (entry: Replacement): void => {
+      result += quoted.slice(cursor, entry.start) + entry.value;
+      cursor = entry.end;
+    };
+    while ((match = namesPattern.exec(view.text)) !== null) {
+      const start = view.starts[match.index]!;
+      while (quotedReplacements[quotedIndex] && quotedReplacements[quotedIndex]!.end <= start) {
+        apply(quotedReplacements[quotedIndex++]!);
+      }
+      if (start < cursor) continue;
+      const nextQuoted = quotedReplacements[quotedIndex];
+      if (nextQuoted && start >= nextQuoted.start && start < nextQuoted.end) continue;
+      const entry = replacement(match.index, namesPattern.lastIndex);
+      if (entry) apply(entry);
+    }
+    while (quotedReplacements[quotedIndex]) apply(quotedReplacements[quotedIndex++]!);
+    result += quoted.slice(cursor);
+  }
   return {
     text: result,
     restore: (value) =>
@@ -277,29 +451,21 @@ const COMPOSITE_ASSIGNMENT_PATTERN = new RegExp(
 function redactEntityQuotedValues(text: string): string {
   if (!text.includes('&')) return text;
   const assignments = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
-  const entity = /&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/y;
-  const unitAt = (index: number): { value: string; length: number } => {
-    if (text.charAt(index) === '&') {
-      entity.lastIndex = index;
-      const match = entity.exec(text);
-      if (match) {
-        const decoded = stripControlCharacters(markdown.utils.unescapeAll(match[0]));
-        if (decoded === '' || decoded === '"' || decoded === "'" || decoded === '\\') {
-          return { value: decoded, length: match[0].length };
-        }
-      }
-    }
-    return { value: text.charAt(index), length: 1 };
-  };
+  const unitAt = decodedUnitReader(text);
   let result = '';
   let cursor = 0;
   while (assignments.exec(text) !== null) {
     const start = assignments.lastIndex;
-    const opener = unitAt(start);
+    let valueStart = start;
+    let opener = unitAt(valueStart);
+    while (valueStart < text.length && (opener.value === '' || /^\s+$/.test(opener.value))) {
+      valueStart += opener.length;
+      opener = unitAt(valueStart);
+    }
     if (opener.value !== '"' && opener.value !== "'") continue;
-    let end = start + opener.length;
+    let end = valueStart + opener.length;
     let escaped = false;
-    let encoded = opener.length > 1;
+    let encoded = valueStart !== start || opener.length > 1;
     while (end < text.length) {
       const unit = unitAt(end);
       end += unit.length;
@@ -544,6 +710,33 @@ function stripControlCharacters(text: string): string {
   return result;
 }
 
+/** Keep a witness inside complete control-only flat spans until token recognition. */
+function stripControlsForTokenScan(text: string): string {
+  const normalized = stripControlCharacters(text);
+  if (normalized === text) return text;
+  const markers = /\*+|~+|`+/g;
+  let marker: RegExpExecArray | null;
+  let cursor = 0;
+  let result = '';
+  while ((marker = markers.exec(text)) !== null) {
+    const opening = marker[0];
+    if (opening.charAt(0) === '*' && opening.length > 3) continue;
+    if (opening.charAt(0) === '~' && opening.length !== 2) continue;
+    let end = markers.lastIndex;
+    const start = end;
+    while (end < text.length) {
+      const character = String.fromCodePoint(text.codePointAt(end)!);
+      if (stripControlCharacters(character) !== '') break;
+      end += character.length;
+    }
+    if (end === start || !text.startsWith(opening, end)) continue;
+    result += stripControlCharacters(text.slice(cursor, start)) + '\u200b' + opening;
+    cursor = end + opening.length;
+    markers.lastIndex = cursor;
+  }
+  return cursor === 0 ? normalized : result + stripControlCharacters(text.slice(cursor));
+}
+
 /** @internal Exported for the pre-bound surrogate regression test. */
 export function sliceCodeUnits(text: string, limit: number): string {
   if (text.length <= limit) {
@@ -581,7 +774,7 @@ function escapeHtml(text: string): string {
 }
 
 function redactCredentials(input: string, cutAt?: number): string {
-  let text = redactInstallationTokens(input, cutAt);
+  let text = stripControlCharacters(redactInstallationTokens(input, cutAt));
   for (const [pattern, replacement] of PRE_PATTERNS) text = text.replace(pattern, replacement);
   if (!CREDENTIAL_KEY_PATTERN.test(text) && !text.includes('&')) return text;
   const names = aliasOverlongCredentialKeys(text);
@@ -813,7 +1006,7 @@ export function sanitizePublishedText(
   const prefix = sliceCodeUnits(input, rawLimit * 2);
   const prefixCut = prefix.length < input.length;
   let text = prefix.replace(/\uE000CTRQK\d*\uE001/g, '');
-  text = stripControlCharacters(text.replace(/\r\n?/g, '\n'));
+  text = stripControlsForTokenScan(text.replace(/\r\n?/g, '\n'));
   const bounded = truncate(text, rawLimit);
   const rawCut = bounded !== text;
   text = redactCredentials(

@@ -46,3 +46,17 @@ even when the cut removes the minimum-length suffix; uncut short shapes stay int
 The same unit scanner carries cutoff provenance through complete encoded escape
 introducers, transparent controls, partial escaped entities and empty retained
 formatting openers, rather than interpreting each retained fragment independently.
+
+Keep encoded padding attached to complete quoted scalar values. Recognize combined
+entity/escape spellings of credential names in a bounded source-mapped view, without
+changing ordinary code/prose presentation. Preserve literal control-only flat spans
+until installation-token recognition so initial normalization cannot expose a suffix.
+
+Use one source-mapped entity reader for scalar quotes and installation-token units.
+Keep composed encodings, repeated escapes and multi-character entities attached to
+their prefix while preserving actual whitespace and visible non-token boundaries.
+
+Include encoded outer quotes and normalized header tails in private credential
+aliases, and retain actual cutoff association inside incomplete composed entities.
+Normalize removable controls during entity recognition so a newly exposed outer
+entity cannot discard its scalar or token association.

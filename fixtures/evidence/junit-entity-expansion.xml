@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<!DOCTYPE testsuites [
+  <!ENTITY a "aaaaaaaaaa">
+  <!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">
+]>
+<testsuites><testsuite name="x"><testcase name="&b;"/></testsuite></testsuites>
