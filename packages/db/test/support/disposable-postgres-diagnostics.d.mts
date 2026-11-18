@@ -1,4 +1,7 @@
 import type { PoolConfig } from 'pg';
+export type StorageFailure = 'user-quota-exhausted' | 'filesystem-space-exhausted';
+export function classifyStorageFailure(text: string): StorageFailure | undefined;
+export function storageDiagnosis(error: unknown): StorageFailure | undefined;
 export function data(object: unknown, key: string): unknown;
 export function fixedError(error: unknown): string;
 export function safeSend(channel: unknown, message: unknown): void;
@@ -14,7 +17,11 @@ export function startupDiagnostics(): {
 export function watchdogMessage(
   message: unknown,
   diagnostics: ReturnType<typeof startupDiagnostics>,
-): { kind: string };
+):
+  | { kind: 'startup'; admin: PoolConfig; serverPid: number }
+  | { kind: 'error'; storage?: StorageFailure }
+  | { kind: 'telemetry' }
+  | { kind: 'invalid' };
 export function supervisorMessage(message: unknown):
   | {
       kind: 'startup';
@@ -25,5 +32,5 @@ export function supervisorMessage(message: unknown):
       watchdogPid: number;
       serverPid: number;
     }
-  | { kind: 'error'; error: string; diagnostics: Record<string, unknown> }
+  | { kind: 'error'; error: string; diagnostics: Record<string, unknown>; storage?: StorageFailure }
   | { kind: 'invalid' };

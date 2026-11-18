@@ -4,8 +4,8 @@
 
 Assessment for [#706](https://github.com/CompleteTech-Review/completetech-review-engine/issues/706),
 CTR-REQ-018 and CTR-REQ-019. Source baseline: main commit
-`e06be4c2a52fa7c651bac766173f32071c52a8e8`, tree
-`ecdb12ac8fd0c8c1f0329a4cae6a6556e5eac136`, inspected 2026-11-18.
+`896b317300798dc31b3f1583c22659084c171449`, tree
+`a6edb9f32e2a36868891454e16e76bc069ce4bbb`, inspected 2026-11-18.
 This is a bounded repository assessment, not deployment approval or a penetration
 test. The [replacement engineering contract](../spec/replacement-contract-v1.md)
 supplies the authority boundary. Original Product Spec v1.2 §§30/31 and figures
@@ -470,6 +470,18 @@ analysis. [Image workflow](../../.github/workflows/images.yml) separates ordinar
 nonpublishing builds from explicit protected-main publication and attestation.
 [Attestation verification](../../scripts/verify-image-attestation.sh) and
 [package boundaries](../../.dependency-cruiser.cjs) provide additional checks.
+
+The [owned database launcher](../../packages/db/test/support/database-verification.ts)
+runs seven required phases: inventory, tests, catalog, idempotency, migrations,
+initial fixtures and repeat fixtures. Its success requires all phases and confirmed
+owned-cluster disposal; deadlines, bounded redacted evidence and cleanup ownership
+prevent a failed or abandoned local verification from reporting success. The CI
+`Database migrations` aggregate requires the `Owned database verification` job
+alongside its existing database/operator/planner jobs. See the
+[launcher contract](../../packages/db/README.md) and
+[launcher tests](../../packages/db/test/database-verification.test.ts).
+These are source controls and verification targets, not a new launcher execution
+by this assessment or production database assurance.
 
 Verification targets: [publication policy tests](../../scripts/tests/test_image_publish_config.py),
 [attestation tests](../../scripts/tests/test_image_attestation.py),
