@@ -1,3 +1,5 @@
+![Royal blue microchip icon with pins on every side and a gold square core](docs/images/banner.png)
+
 # completetech-review
 
 CompleteTech Review: multi-agent GitHub code review (program repository).
