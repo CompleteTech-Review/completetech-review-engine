@@ -1,70 +1,50 @@
 {
- "config_sha256": "06c33ba1e49aafdf8cd56813a9b1ac3c193bba6dc7d026f9adc9e6a12b142214",
- "fingerprint": "12d3d8b9f4687400d5c3b5ded7b29d199995aeebf7457c439609abe5d3f2a2bc",
- "inputs": {
-  "description": "CompleteTech Review: multi-agent GitHub code review (program repository)",
-  "icon_sha256": "eb485bc555176f0fa3afb69daa7554a501101eddc102c309763a2dd25026573c",
-  "language": "TypeScript",
-  "license": null,
-  "override_sha256": null,
-  "owner": "CompleteTech-Review",
-  "repo": "completetech-review-engine",
-  "topics": [
-   "completetech"
-  ],
-  "type": "workspace",
-  "visibility": "private"
- },
- "outputs": {
-  "banner.png": {
-   "bytes": 140422,
-   "chips": [
-    {
-     "box": [
-      520,
-      238.6,
-      113.4,
-      38
-     ],
-     "kind": "key",
-     "source": "cli",
-     "text": "Software"
-    },
-    {
-     "box": [
-      645.4,
-      238.6,
-      125.9,
-      38
-     ],
-     "kind": "attr",
-     "source": "cli",
-     "text": "Codebase"
-    },
-    {
-     "box": [
-      783.4,
-      238.6,
-      104.7,
-      38
-     ],
-     "kind": "attr",
-     "source": "cli",
-     "text": "README"
+  "config_sha256": "06c33ba1e49aafdf8cd56813a9b1ac3c193bba6dc7d026f9adc9e6a12b142214",
+  "fingerprint": "12d3d8b9f4687400d5c3b5ded7b29d199995aeebf7457c439609abe5d3f2a2bc",
+  "inputs": {
+    "description": "CompleteTech Review: multi-agent GitHub code review (program repository)",
+    "icon_sha256": "eb485bc555176f0fa3afb69daa7554a501101eddc102c309763a2dd25026573c",
+    "language": "TypeScript",
+    "license": null,
+    "override_sha256": null,
+    "owner": "CompleteTech-Review",
+    "repo": "completetech-review-engine",
+    "topics": ["completetech"],
+    "type": "workspace",
+    "visibility": "private"
+  },
+  "outputs": {
+    "banner.png": {
+      "bytes": 140422,
+      "chips": [
+        {
+          "box": [520, 238.6, 113.4, 38],
+          "kind": "key",
+          "source": "cli",
+          "text": "Software"
+        },
+        {
+          "box": [645.4, 238.6, 125.9, 38],
+          "kind": "attr",
+          "source": "cli",
+          "text": "Codebase"
+        },
+        {
+          "box": [783.4, 238.6, 104.7, 38],
+          "kind": "attr",
+          "source": "cli",
+          "text": "README"
+        }
+      ],
+      "fingerprint": "12d3d8b9f4687400d5c3b5ded7b29d199995aeebf7457c439609abe5d3f2a2bc",
+      "icon_source": "cli",
+      "px": [2560, 720],
+      "repository_id": 1442827480,
+      "scale": 2,
+      "sha256": "cb6b30b3ee01dc51bcf3abd341c91090c38efbb02d5a9b7d0db885cb56a0b9fd"
     }
-   ],
-   "fingerprint": "12d3d8b9f4687400d5c3b5ded7b29d199995aeebf7457c439609abe5d3f2a2bc",
-   "icon_source": "cli",
-   "px": [
-    2560,
-    720
-   ],
-   "repository_id": 1442827480,
-   "scale": 2,
-   "sha256": "cb6b30b3ee01dc51bcf3abd341c91090c38efbb02d5a9b7d0db885cb56a0b9fd"
-  }
- },
- "schema": 1,
- "skill_version": "1.0.0",
- "standard": "ct-std-v1"
+  },
+  "schema": 1,
+  "skill_version": "1.0.0",
+  "standard": "ct-std-v1"
 }
