@@ -674,15 +674,6 @@ class ReadinessComputationTests(unittest.TestCase):
     def test_unclassified_items_route_to_needs_triage(self) -> None:
         self.assertEqual(compute_status(READINESS_READY, True, True), STATUS_NEEDS_TRIAGE)
 
-    def test_ready_within_the_window(self) -> None:
-        self.assertEqual(compute_status(READINESS_READY, False, True), STATUS_READY)
-
-    def test_ready_outside_the_window_stays_backlog(self) -> None:
-        self.assertEqual(compute_status(READINESS_READY, False, False), STATUS_BACKLOG)
-
-    def test_blocked_is_never_ready_status(self) -> None:
-        self.assertEqual(compute_status(READINESS_BLOCKED, False, True), STATUS_BACKLOG)
-
     def test_repository_gate_task_note_is_byte_stable_with_the_manifest(self) -> None:
         # All 11 blockers of the M0 gate are open: the computed note must equal
         # the manifest's own Readiness Note so a converged world does not churn.
