@@ -51,7 +51,7 @@ export async function probeProviderCapabilities(
 ): Promise<ProviderCapabilityProbe> {
   if (
     !adapter ||
-    !['mock', 'anthropic'].includes(adapter.provider) ||
+    !['mock', 'anthropic', 'openai'].includes(adapter.provider) ||
     !adapter.capabilities.streaming ||
     !adapter.capabilities.structuredOutput ||
     typeof model !== 'string' ||
