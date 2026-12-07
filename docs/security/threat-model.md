@@ -99,7 +99,7 @@ these are engineering priorities, not measured probabilities or CVSS scores.
 
 ## Boundary analysis
 
-### B01 — Browser, web/API and human identity (S/T/I/D/E; high)
+### B01 — Browser, web/API and human identity (S/T/R/I/D/E; high)
 
 A forged role header, OAuth callback replay, stolen cookie or repository selector
 could turn a public request into another tenant's read or a privileged action.
@@ -151,7 +151,7 @@ restricts activation to a local reference; AWS deployment/alerts and restart
 durability remain #895. Fixed synthetic load is not production capacity or proof
 against simultaneous maximum-size adversarial JSON amplification.
 
-### B03 — Separate Apps and installation authority (S/T/I/E; high)
+### B03 — Separate Apps and installation authority (S/T/R/I/D/E; high)
 
 Confusing the review App with the planner App, reusing a broader cached token, or
 trusting a renamed/transferred repository can escalate a review into planning or
@@ -242,10 +242,17 @@ remains separate #346/#619 work at this baseline. The detector misses obfuscatio
 and can flag benign quotations. Keep untrusted text out of credential/tool and
 policy authority; absence of a finding is no assurance of safe instructions.
 
-### B06 — Untrusted execution and sandbox host (T/I/D/E; high, activation blocker)
+### B06 — Untrusted execution and sandbox host (S/T/R/I/D/E; high, activation blocker)
 
 Repository tests, installers and tools can escape a guest, read credentials,
-contact metadata services, exhaust CPU/disk/memory or attack other tenants.
+contact metadata services, exhaust CPU/disk/memory or attack other tenants. A
+compromised guest or untrusted tool can also **spoof** tool results or
+impersonate control-plane/host attestations (claiming `executed` provenance
+without genuine host-controlled isolation), and without cryptographic binding of
+sandbox outputs to exact `run_id`, host identity, immutable guest-image digest
+and repository snapshot SHA, operators and tenants cannot refute **repudiation**
+of which isolated guest image produced a reported tool result (directly
+underpinning B12's operator-attestation gap).
 [ADR 0008](../adr/0008-hosting-platform-and-iac.md) selects separate bare-metal
 hosts, Firecracker/KVM with jailer/seccomp, restricted egress, no application
 secrets in guests and bounded resources. These are design requirements, **not
@@ -257,16 +264,21 @@ caller-supplied command. A worker thread is not an untrusted-code sandbox.
 Containment now: do not enable repository-controlled execution through these mock
 paths. Verification before activation must run the selected isolation technology
 on disposable owned hosts: host/guest filesystem and secret probes, cross-guest
-access, metadata/network egress, fork/resource exhaustion, timeout teardown and
-host patch/recovery checks. No existing repository test is claimed to prove this.
+access, metadata/network egress, fork/resource exhaustion, timeout teardown,
+host patch/recovery checks, and **pre-activation** host-side authentication plus
+signed/immutable binding of guest outputs to run, host, snapshot and guest-image
+identity so spoofed or unattributable tool outputs are rejected. No existing
+repository test is claimed to prove this.
 Residual ownership: sandbox/operations under #271; credential separation and
 no-sandbox-mount outcomes under #339/#852. The independent external assessment
 #707 is additional assurance, not a substitute for implementing the runner.
 
-### B07 — Gateway, registry and external provider (S/T/I/D/E; high)
+### B07 — Gateway, registry and external provider (S/T/R/I/D/E; high)
 
 A tenant may substitute another credential, point inference at an attacker,
-reuse revoked approval, lie about independence/capability or spend without limits.
+reuse revoked approval, lie about independence/capability, spend without limits
+or **repudiate** which model, approval version or token/cost expenditure occurred
+on a disputed external dispatch.
 [Registry runtime](../../packages/model-registry/src/runtime.ts) checks exact
 tenant/model/connection versions, enablement, health, fingerprint, capabilities
 and current activation review before credential resolution and again before
@@ -282,7 +294,11 @@ Verification targets: [registry runtime](../../packages/model-registry/test/runt
 [transport](../../packages/provider-runtime/test/transport.test.ts) and
 [protocol](../../packages/provider-runtime/test/anthropic-protocol.test.ts).
 Residual: an approved row is not legal approval, live conformance, correct vault
-policy, token-cost accounting or provider retention assurance. The provider port
+policy, token-cost accounting or provider retention assurance. There is currently
+no durable, tenant-attributed dispatch receipt binding each external provider
+call to its exact model, connection/approval version, request time and token/cost
+usage; that repudiation gap remains an explicit residual alongside B13's unproven
+reservation-before-spend control. The provider port
 has no tool-call representation; model output must never create one implicitly.
 Default review inference remains mock; live product routing and financial
 admission require composition. Keep #320, #325/#326/#856 and #339/#852 scoped to
@@ -323,30 +339,44 @@ per process, so restart/multiple writers and planner writes are not a shared
 durable rate-limit guarantee (#400). Failed/uncertain POSTs cannot be retried as
 new effects merely because a local request timed out (#341/#256).
 
-### B09 — Planner comments, approvals and future object writes (S/T/R/D/E; high)
+### B09 — Planner comments, approvals and future object writes (S/T/R/I/D/E; high)
 
 A stale comment, forged author permission, edited draft or replay could authorize
-unapproved issues/Projects or duplicate a reply. [Planner runtime](../../packages/planner/src/runtime.ts)
+unapproved issues/Projects or duplicate a reply; planner replies, previews or
+dry-run receipts could also **disclose** private or cross-repository content,
+secrets or sensitive draft text into public issue threads.
+[Planner runtime](../../packages/planner/src/runtime.ts)
 reparses stored signed delivery bytes, checks current binding, reads the live
 comment/issue and current repository permission, and binds preview authorization
 to exact version/hash. [Planner store](../../packages/db/src/planner-store.ts)
 uses observation fences, session locks, freshness checks, immutable decisions and
 durable send intent. The comment client checks App-owned marker/body read-back;
 uncertain sends are reconciled, not blindly repeated. Configuration supports only
-`plannerWrites:false`: manual previews are explicitly unverified and `/write`
-produces a dry-run receipt, never plan-object creation.
+`plannerWrites:false`: manual previews are explicitly unverified, `/write`
+produces a dry-run receipt (never plan-object creation), and current reply bodies
+are fixed templates carrying only draft version, SHA-256 digest and
+item/requirement counts without echoing raw draft body text.
 
 Verification targets: [runtime](../../packages/planner/test/runtime.test.ts),
 [store](../../packages/db/test/planner-store.test.ts),
 [command candidates](../../packages/db/test/planner-command-candidate.test.ts) and
 [owned service integration](../../packages/planner/test/planner-service.integration.test.ts).
 Residual: the approved preview is not a generated, independently verified draft.
-Future write saga must separately authorize the exact verified version and read
-back every created object; #844 remains a trace for that broader authority
-boundary. Shared-queue planner composition, interview regeneration and actual
-object writes remain distinct from comment-only runtime acceptance. A revocation
-after the final check may race an already dispatched comment POST. Preserve
-uncertain receipts even if they block later edits; never erase them to force retry.
+**Sanitizer gap:** `packages/planner` does **not** invoke B08's
+`sanitizePublishedText` (comment bodies rely solely on fixed templates today).
+Before activating non-template planner replies, interview summaries, preview
+excerpts or issue/Project object creation, callers must compose B08 publication
+sanitization and strict tenant/repository scope isolation so private or
+cross-repo content and credentials cannot echo into public comments or receipts.
+Even under fixed templates, draft version/hash and item counts posted on public
+issues remain bounded metadata disclosures that depend on repository-binding
+checks. Future write saga must separately authorize the exact verified version
+and read back every created object; #844 remains a trace for that broader
+authority boundary. Shared-queue planner composition, interview regeneration and
+actual object writes remain distinct from comment-only runtime acceptance. A
+revocation after the final check may race an already dispatched comment POST.
+Preserve uncertain receipts even if they block later edits; never erase them to
+force retry.
 
 ### B10 — Tenant database and administrative authority (S/T/I/D/E; high)
 
@@ -533,8 +563,8 @@ CI evidence on predecessor main `cfc2b8817fdbfa92df6836b19fd6fb6baa7f748f` is
 16/16 telemetry tests with the matching migration catalog. This is historical
 owned-PostgreSQL evidence, not a new execution by this assessment or live Grafana
 assurance, and does not certify the updated source baseline or new PR head.
-Current-source acceptance for #1084 was separately recorded on main
-`e1725aaa12887223cad5be08b191d17c581f0b46`: two fresh independent correctness and
+Current-source acceptance for #1084 was separately recorded on ancestor main commit
+`e1725aaa12887223cad5be08b191d17c581f0b46` (between `cfc2b881` and the `3a50164d` baseline above): two fresh independent correctness and
 security audits found no blocking source defect, and
 [CI 44405301224](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/44405301224)
 passed all 16 telemetry tests on PostgreSQL 16.16, the full owned database verifier
