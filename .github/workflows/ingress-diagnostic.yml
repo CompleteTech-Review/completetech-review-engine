@@ -1,0 +1,115 @@
+name: Instrumented ingress diagnostics
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly Sunday 07:17 UTC diagnostic sweep; gating durable ingress coverage runs on every PR/push in ci.yml.
+    - cron: '17 7 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingress-diagnostic-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  ingress-diagnostic:
+    name: Instrumented ingress diagnostics (non-gating)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
+    services:
+      localstack:
+        image: localstack/localstack:4.2.0
+        env:
+          SERVICES: sqs
+        ports:
+          - 4566:4566
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Wait for LocalStack
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
+              exit 0
+            fi
+            echo "Waiting for LocalStack ($attempt/60)"
+            sleep 1
+          done
+          exit 1
+
+      - name: Install ingress fixture PostgreSQL binaries
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
+
+      - name: Create private diagnostic directory
+        run: |
+          diagnostic_dir="$(mktemp -d "$RUNNER_TEMP/ingress-diagnostic.XXXXXXXX")"
+          chmod 700 "$diagnostic_dir"
+          echo "CTR_REFERENCE_DIAGNOSTIC_FILE=$diagnostic_dir/reference" >> "$GITHUB_ENV"
+
+      - name: Build ingress integration dependencies
+        run: pnpm --filter @ctr/api^... build
+
+      - name: Instrumented joined durable ingress integration
+        run: pnpm --filter @ctr/api test:integration
+        env:
+          CTR_INGRESS_INTEGRATION: '1'
+          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+
+      - name: Validate direct sanitized checkpoint
+        id: validate_direct
+        if: always()
+        run: node apps/api/test/support/validate-reference-checkpoint.mjs "${CTR_REFERENCE_DIAGNOSTIC_FILE}.direct.json"
+
+      - name: Retain direct sanitized checkpoint
+        if: ${{ always() && steps.validate_direct.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ingress-direct-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.CTR_REFERENCE_DIAGNOSTIC_FILE }}.direct.json
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Validate finite latency sanitized checkpoint
+        id: validate_finite
+        if: always()
+        run: node apps/api/test/support/validate-reference-checkpoint.mjs "${CTR_REFERENCE_DIAGNOSTIC_FILE}.finite-send-latency.json"
+
+      - name: Retain finite latency sanitized checkpoint
+        if: ${{ always() && steps.validate_finite.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ingress-finite-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.CTR_REFERENCE_DIAGNOSTIC_FILE }}.finite-send-latency.json
+          if-no-files-found: error
+          retention-days: 3
