@@ -22,6 +22,8 @@ jobs:
     # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
     services:
       localstack:
         image: localstack/localstack:4.2.0
@@ -56,6 +58,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Restore Turborepo cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-verify-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'turbo.json', 'tsconfig.base.json', 'eslint.config.mjs') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-verify-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'turbo.json', 'tsconfig.base.json', 'eslint.config.mjs') }}-
 
       - name: Check formatting
         run: pnpm format:check
@@ -140,6 +150,8 @@ jobs:
     name: Instrumented ingress diagnostics (non-gating)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
     services:
       localstack:
         image: localstack/localstack:4.2.0
@@ -467,6 +479,8 @@ jobs:
     name: Database operator integrations
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -527,6 +541,8 @@ jobs:
     name: Planner operator integration
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -570,6 +586,8 @@ jobs:
     name: Owned database verification
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

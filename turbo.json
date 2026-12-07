@@ -1,7 +1,9 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "stream",
+  "globalDependencies": [".node-version", "tsconfig.base.json", "eslint.config.mjs", "patches/**"],
   "globalEnv": ["CI", "NODE_ENV", "DATABASE_URL"],
+  "globalPassThroughEnv": ["NODE_COMPILE_CACHE"],
   "tasks": {
     "dev": {
       "dependsOn": ["^build"],
@@ -19,8 +21,10 @@
       "dependsOn": ["^build"],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/schemas/agent-manifest.v1.schema.json",
-        "$TURBO_ROOT$/schemas/examples/**"
+        "$TURBO_ROOT$/schemas/**",
+        "$TURBO_ROOT$/docs/examples/workflow-document-v1.json",
+        "$TURBO_ROOT$/docs/schemas/workflow-document-v1.schema.json",
+        "$TURBO_ROOT$/packages/db/migrations/0018_workflow_schema.sql"
       ]
     },
     "@ctr/model-registry#test": {
@@ -29,12 +33,24 @@
     },
     "@ctr/db#test": {
       "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.dependency-cruiser.cjs",
+        "$TURBO_ROOT$/schemas/examples/**",
+        "$TURBO_ROOT$/docs/operations/**",
+        "$TURBO_ROOT$/infra/observability/**",
+        "$TURBO_ROOT$/packages/queue/src/**"
+      ],
       "env": [
         "DB_TESTS_REQUIRED",
         "CTR_FIXTURE_TESTS",
         "CTR_TEST_PG_BINDIR",
         "CTR_REFERENCE_EXPERIMENTS"
       ]
+    },
+    "@ctr/review#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/fixtures/mock-pr.json"]
     },
     "@ctr/queue#test": {
       "dependsOn": ["^build"],
@@ -52,6 +68,7 @@
     },
     "@ctr/evidence#test": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/fixtures/evidence/**"],
       "env": [
         "EVIDENCE_SERVICE_TESTS_REQUIRED",
         "EVIDENCE_LOCALSTACK_ENDPOINT",

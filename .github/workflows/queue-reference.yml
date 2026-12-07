@@ -17,6 +17,8 @@ jobs:
     name: Real local queue and Temporal handoff
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
     services:
       localstack:
         image: localstack/localstack:4.2.0
@@ -65,7 +67,7 @@ jobs:
           echo "6968c86c97d91d4b49e19c0c9b0842bfb5eb2d356f22b989006d1e09164eab5b  $TEMPORAL_DIRECTORY/temporal" | sha256sum --check -
 
       - name: Build the actual API and worker dependency graphs
-        run: pnpm exec turbo run build --filter=@ctr/worker... --filter=@ctr/api... --force --concurrency=1
+        run: pnpm exec turbo run build --filter=@ctr/worker... --filter=@ctr/api... --force --concurrency=2
         env:
           TURBO_TELEMETRY_DISABLED: '1'
           NEXT_TELEMETRY_DISABLED: '1'

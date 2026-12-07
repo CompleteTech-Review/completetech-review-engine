@@ -17,6 +17,8 @@ jobs:
     name: Evidence restricted role and service roundtrip
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
     services:
       localstack:
         image: localstack/localstack:4.2.0
