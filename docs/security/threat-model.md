@@ -155,12 +155,16 @@ against simultaneous maximum-size adversarial JSON amplification.
 
 Confusing the review App with the planner App, reusing a broader cached token, or
 trusting a renamed/transferred repository can escalate a review into planning or
-code writes. [App authentication](../../packages/github-app/src/app-auth.ts),
+code writes; unattributed token minting or installation changes also create
+**repudiation** disputes over which App initiated a repository action, and
+unbounded token-minting or reconciliation loops can exhaust GitHub API rate
+limits (**denial of service**). [App authentication](../../packages/github-app/src/app-auth.ts),
 [installation client](../../packages/github-app/src/installation-client.ts),
 [token cache](../../packages/github-app/src/token-cache.ts),
 [check client](../../packages/github-app/src/check-client.ts) and
 [planner client](../../packages/github-app/src/planner-client.ts) implement fixed
-GitHub destinations, App identity and repository-scoped capability checks.
+GitHub destinations, App identity and repository-scoped capability checks, while
+scoped token caching bounds repeated token minting.
 The check client requests checks write; the planner comment client requests issues
 write/metadata read. Their limited source surfaces do not establish the complete
 registered App grants. [Installation reconciliation](../../packages/installations/src/runtime.ts)
@@ -174,7 +178,9 @@ Verification targets: [token cache](../../packages/github-app/test/token-cache.t
 Residual: review must have no issue/milestone/Project writes, and planner must have
 no code/review/check writes. Actual forbidden-write tests against registered Apps
 are separate #756/#278 obligations. Current-binding reconciliation does not
-forcibly cancel already dispatched remote work. Protect App keys, independently
+forcibly cancel already dispatched remote work, and live cross-process GitHub
+rate-limit exhaustion plus durable per-App token-mint/action audit attribution
+remain operational residuals. Protect App keys, independently
 provision roles and complete lifecycle producers per
 [installation lifecycle](../architecture/installation-lifecycle.md).
 
