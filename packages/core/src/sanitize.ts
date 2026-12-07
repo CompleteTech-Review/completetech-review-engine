@@ -20,24 +20,89 @@ const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
     /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?|mssql|sqlserver|cockroachdb)(?:\+[a-z0-9]+)?(?:\+srv)?:\/\/[^\s]+/gi,
     REDACTED,
   ],
-  // `ghs_` is handled earlier by redactInstallationTokens, which redactCredentials runs first.
+  // `ghs_` and flat-span legacy shapes are handled earlier by redactTokenShapes; keep
+  // the raw legacy patterns as a fast safety net after normalization as well.
   [/(?<![A-Za-z0-9])gh[pour]_[A-Za-z0-9]{20,}(?![A-Za-z0-9])/g, REDACTED],
   [/(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{20,}(?![A-Za-z0-9_])/g, REDACTED],
   [/(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])/g, REDACTED],
   [/(?<![A-Za-z0-9])xox[baprs]-[A-Za-z0-9-]{10,}(?![A-Za-z0-9])/g, REDACTED],
-  [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`],
+  [/\bBearer\s+(?!-->)(?:(?!-->)[A-Za-z0-9._~+/-])+=*/gi, `Bearer ${REDACTED}`],
 ];
 
+interface TokenShapeSpec {
+  readonly prefix: string;
+  readonly bodyChar: RegExp;
+  readonly literalBody: RegExp;
+  readonly minLength: number;
+  readonly maxLength: number;
+  readonly cutAware: boolean;
+  readonly trailingForbidden?: RegExp;
+}
+
+const TOKEN_SHAPES: readonly TokenShapeSpec[] = [
+  {
+    prefix: 'ghs_',
+    bodyChar: /^[A-Za-z0-9_.-]$/,
+    literalBody: /[A-Za-z0-9_.-]+/y,
+    minLength: 20,
+    maxLength: Infinity,
+    cutAware: true,
+  },
+  ...(['ghp_', 'gho_', 'ghu_', 'ghr_'] as const).map((prefix) => ({
+    prefix,
+    bodyChar: /^[A-Za-z0-9]$/,
+    literalBody: /[A-Za-z0-9]+/y,
+    minLength: 20,
+    maxLength: Infinity,
+    cutAware: false,
+    trailingForbidden: /[A-Za-z0-9]/,
+  })),
+  {
+    prefix: 'github_pat_',
+    bodyChar: /^[A-Za-z0-9_]$/,
+    literalBody: /[A-Za-z0-9_]+/y,
+    minLength: 20,
+    maxLength: Infinity,
+    cutAware: false,
+    trailingForbidden: /[A-Za-z0-9_]/,
+  },
+  {
+    prefix: 'AKIA',
+    bodyChar: /^[0-9A-Z]$/,
+    literalBody: /[0-9A-Z]+/y,
+    minLength: 16,
+    maxLength: 16,
+    cutAware: false,
+    trailingForbidden: /[A-Za-z0-9]/,
+  },
+  ...(['xoxb-', 'xoxa-', 'xoxp-', 'xoxr-', 'xoxs-'] as const).map((prefix) => ({
+    prefix,
+    bodyChar: /^[A-Za-z0-9-]$/,
+    literalBody: /[A-Za-z0-9-]+/y,
+    minLength: 10,
+    maxLength: Infinity,
+    cutAware: false,
+    trailingForbidden: /[A-Za-z0-9]/,
+  })),
+];
+
+const TOKEN_SHAPES_BY_FIRST = new Map<string, readonly TokenShapeSpec[]>([
+  ['g', TOKEN_SHAPES.filter((shape) => shape.prefix.startsWith('g'))],
+  ['A', TOKEN_SHAPES.filter((shape) => shape.prefix.startsWith('A'))],
+  ['x', TOKEN_SHAPES.filter((shape) => shape.prefix.startsWith('x'))],
+]);
+
 /**
- * Read a complete installation-token shape before either raw redaction or Markdown
- * decoding can erase its prefix and leave a suffix. This is character recognition,
- * not JWT parsing. Encoded/escaped token characters and complete inline formatting
- * spans remain associated with that prefix; whitespace and unrelated fields stop it.
+ * Read complete installation-token (`ghs_`) and legacy (`gh[pour]_`, `github_pat_`,
+ * `AKIA`, `xox[baprs]-`) shapes before raw redaction or Markdown decoding can erase a
+ * prefix and leave a suffix (#1202, #1218). This is character recognition, not JWT
+ * parsing. Encoded/escaped token characters and complete flat inline formatting spans
+ * (both inside the prefix and across the body) remain associated with that prefix;
+ * whitespace and unrelated fields stop it.
  */
-function redactInstallationTokens(text: string, cutAt?: number, points?: EnvelopePoint[]): string {
+function redactTokenShapes(text: string, cutAt?: number, points?: EnvelopePoint[]): string {
   // `_` is a word character, so `\b` would miss `_ghs_…_` emphasis and `__ghs_` runs.
-  const prefixes = /(?<![A-Za-z0-9])g|&/g;
-  const literalBody = /[A-Za-z0-9_.-]+/y;
+  const prefixes = /(?<![A-Za-z0-9])[gAx]|&/g;
   const decodedUnitAt = decodedUnitReader(text);
   const formatting = /(?:\*{1,3}|~{2}|`+)/y;
   // Pair code runs once, in order, as CommonMark does: a run opens a span only if it
@@ -362,9 +427,13 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
     const position = cutPositions!.get(index);
     return position !== undefined && position >= cutEntityStart;
   };
-  const unitAt = (index: number): { value: string; length: number } | undefined => {
+  const unitAt = (
+    index: number,
+    allowCut: boolean,
+  ): { value: string; length: number } | undefined => {
     const unit = rawUnitAt(index);
-    if (!unit && partialEntityAtCut(index)) return { value: '', length: cutAt! - index };
+    if (!unit && allowCut && partialEntityAtCut(index))
+      return { value: '', length: cutAt! - index };
     if (unit?.value !== '\\') return unit;
     // Entity decoding can introduce the same escape that the next pass accepts.
     // Removed controls between the escape and punctuation are transparent there.
@@ -376,12 +445,26 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
     }
     // A proven cut can remove the escaped punctuation after a complete escape
     // introducer (and controls), or split its entity. Retain this as one unit.
-    if (cutAt !== undefined && (end === cutAt || partialEntityAtCut(end))) {
+    if (allowCut && cutAt !== undefined && (end === cutAt || partialEntityAtCut(end))) {
       return { value: '', length: cutAt - index };
     }
     return escaped && /^[_.-]$/.test(escaped.value)
       ? { value: escaped.value, length: end - index + escaped.length }
       : undefined;
+  };
+  const isAllowedBody = (value: string, allowed: RegExp): boolean => {
+    for (let i = 0; i < value.length; i++) {
+      if (!allowed.test(value.charAt(i))) return false;
+    }
+    return true;
+  };
+  const bodyUnitAt = (
+    index: number,
+    spec: TokenShapeSpec,
+  ): { value: string; length: number } | undefined => {
+    const unit = unitAt(index, spec.cutAware);
+    if (!unit) return undefined;
+    return unit.value === '' || isAllowedBody(unit.value, spec.bodyChar) ? unit : undefined;
   };
   let result = '';
   let cursor = 0;
@@ -398,73 +481,211 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
     }
     return low < redactions.length / 2 && redactions[2 * low]! <= index;
   };
+  interface OpenPrefixSpan {
+    readonly marker: string;
+    readonly start: number;
+    readonly codeClose?: number;
+    readonly fromBeforePrefix: boolean;
+  }
+  const leadingPrefixSpan = (index: number): OpenPrefixSpan | undefined => {
+    if (index <= cursor) return undefined;
+    const prev = text.charAt(index - 1);
+    if (prev !== '*' && prev !== '~' && prev !== '`') return undefined;
+    let openStart = index - 1;
+    while (openStart > cursor && text.charAt(openStart - 1) === prev) openStart--;
+    let backslashes = 0;
+    while (openStart - 1 - backslashes >= 0 && text.charAt(openStart - 1 - backslashes) === '\\') {
+      backslashes++;
+    }
+    if (backslashes % 2 === 1) openStart++;
+    const length = index - openStart;
+    if (length === 0) return undefined;
+    if (prev === '*') {
+      if (length > 3) return undefined;
+      return { marker: '*'.repeat(length), start: openStart, fromBeforePrefix: true };
+    }
+    if (prev === '~') {
+      if (length !== 2) return undefined;
+      return { marker: '~~', start: openStart, fromBeforePrefix: true };
+    }
+    const codeClose = codeSpanPairs().closers.get(openStart);
+    if (codeClose === undefined) return undefined;
+    return { marker: '`'.repeat(length), start: openStart, codeClose, fromBeforePrefix: true };
+  };
+  const closesPrefixSpan = (span: OpenPrefixSpan, position: number): boolean =>
+    span.codeClose !== undefined
+      ? position === span.codeClose
+      : text.startsWith(span.marker, position);
   let prefix: RegExpExecArray | null;
   while ((prefix = prefixes.exec(text)) !== null) {
-    if (prefix[0] === '&' && /[A-Za-z0-9]/.test(text.charAt(prefix.index - 1))) continue;
-    const first = unitAt(prefix.index);
-    if (first?.value !== 'g') continue;
-    let end = prefix.index + first.length;
-    let matched = true;
-    for (const expected of ['h', 's', '_']) {
-      let unit = unitAt(end);
-      while (unit?.value === '' && end < text.length) {
-        end += unit.length;
-        unit = unitAt(end);
+    if (prefix[0] === '&') {
+      if (/[A-Za-z0-9]/.test(text.charAt(prefix.index - 1))) continue;
+    } else {
+      // Fast 1-character rejection for ordinary prose words starting with g/A/x.
+      const next = text.charCodeAt(prefix.index + 1);
+      if (
+        (prefix[0] === 'g' &&
+          next !== 0x68 &&
+          next !== 0x69 &&
+          next !== 0x26 &&
+          next !== 0x5c &&
+          next !== 0x2a &&
+          next !== 0x7e &&
+          next !== 0x60 &&
+          next < 0x80 &&
+          next >= 0x20) ||
+        (prefix[0] === 'A' &&
+          next !== 0x4b &&
+          next !== 0x26 &&
+          next !== 0x5c &&
+          next !== 0x2a &&
+          next !== 0x7e &&
+          next !== 0x60 &&
+          next < 0x80 &&
+          next >= 0x20) ||
+        (prefix[0] === 'x' &&
+          next !== 0x6f &&
+          next !== 0x26 &&
+          next !== 0x5c &&
+          next !== 0x2a &&
+          next !== 0x7e &&
+          next !== 0x60 &&
+          next < 0x80 &&
+          next >= 0x20)
+      ) {
+        continue;
       }
-      if (unit?.value !== expected) {
-        matched = false;
+    }
+    const first = unitAt(prefix.index, false);
+    const candidates = first ? TOKEN_SHAPES_BY_FIRST.get(first.value) : undefined;
+    if (!candidates) continue;
+    let end = prefix.index + first!.length;
+    let openSpan = leadingPrefixSpan(prefix.index);
+    let absorbedLeadingStart: number | undefined;
+    let active: readonly TokenShapeSpec[] = candidates;
+    let matchedSpec: TokenShapeSpec | undefined;
+    let posInPrefix = 1;
+    while (active.length > 0) {
+      const done = active.find((spec) => spec.prefix.length === posInPrefix);
+      if (done) {
+        matchedSpec = done;
         break;
       }
-      end += unit.length;
+      while (end < text.length) {
+        if (openSpan !== undefined && closesPrefixSpan(openSpan, end)) {
+          end += openSpan.marker.length;
+          if (openSpan.fromBeforePrefix) absorbedLeadingStart = openSpan.start;
+          openSpan = undefined;
+          continue;
+        }
+        if (openSpan === undefined) {
+          formatting.lastIndex = end;
+          const fm = formatting.exec(text)?.[0];
+          if (fm) {
+            if (fm.charAt(0) === '`') {
+              const codeClose = codeSpanPairs().closers.get(end);
+              if (codeClose !== undefined) {
+                openSpan = { marker: fm, start: end, codeClose, fromBeforePrefix: false };
+                end += fm.length;
+                continue;
+              }
+            } else {
+              openSpan = { marker: fm, start: end, fromBeforePrefix: false };
+              end += fm.length;
+              continue;
+            }
+          }
+        }
+        const control = unitAt(end, false);
+        if (control?.value === '') {
+          end += control.length;
+          continue;
+        }
+        break;
+      }
+      const nextUnit = unitAt(end, false);
+      if (!nextUnit || nextUnit.value.length !== 1) break;
+      const ch = nextUnit.value;
+      active = active.filter((spec) => spec.prefix.charAt(posInPrefix) === ch);
+      if (active.length === 0) break;
+      end += nextUnit.length;
+      posInPrefix++;
     }
-    if (!matched) continue;
+    if (!matchedSpec) continue;
+    // Consume an immediate closer of a prefix formatting span (e.g. `ghs*_*BODY`, `**AKIA**BODY`),
+    // keeping outer emphasis (`**token**`) intact if no body characters follow it.
+    while (end < text.length && openSpan !== undefined && closesPrefixSpan(openSpan, end)) {
+      end += openSpan.marker.length;
+      if (openSpan.fromBeforePrefix) absorbedLeadingStart = openSpan.start;
+      openSpan = undefined;
+    }
+    const spec = matchedSpec;
+    const specCutAt = spec.cutAware ? cutAt : undefined;
     let characters = 0;
     // The code span enclosing the prefix, once the token reaches and consumes its closer.
     let enclosing: { opening: number; width: number; padded?: boolean } | undefined;
     // Re-emit a code opener absorbed with only the first word of the following span.
     let reopen = '';
     while (end < text.length) {
-      literalBody.lastIndex = end;
-      const literal = literalBody.exec(text);
-      if (literal) {
-        characters += literal[0].length;
-        end = literalBody.lastIndex;
+      if (openSpan !== undefined && closesPrefixSpan(openSpan, end)) {
+        if (openSpan.fromBeforePrefix && openSpan.codeClose === undefined) {
+          // Only absorb leading emphasis (`**ghs_AB**CDEF`) if more token characters
+          // continue after the closer; keep whole-token emphasis (`**ghs_BODY**`) intact.
+          const afterClose = end + openSpan.marker.length;
+          if (!bodyUnitAt(afterClose, spec)) {
+            break;
+          }
+        }
+        end += openSpan.marker.length;
+        if (openSpan.fromBeforePrefix && openSpan.codeClose !== undefined) {
+          absorbedLeadingStart = openSpan.start;
+        }
+        openSpan = undefined;
         continue;
       }
-      const unit = unitAt(end);
+      spec.literalBody.lastIndex = end;
+      const literal = spec.literalBody.exec(text);
+      if (literal) {
+        characters += literal[0].length;
+        end = spec.literalBody.lastIndex;
+        continue;
+      }
+      const unit = bodyUnitAt(end, spec);
       if (unit) {
         characters += unit.value.length;
         end += unit.length;
         continue;
       }
-      const paddingEnd = codePaddingEnd(end);
-      if (
-        cutAt !== undefined &&
-        paddingEnd !== undefined &&
-        paddingEnd <= cutAt &&
-        /^`*$/.test(text.slice(paddingEnd, cutAt))
-      ) {
-        // A real cut can retain only closing padding or part of a wider closer.
-        // Only an unmatched padded opener in this inline block can make that single
-        // space/newline transparent; actual separators and uncut short shapes stay.
-        const retainedWidth = cutAt - paddingEnd;
-        if (unfinishedCodeAtCut(prefix.index, retainedWidth)) {
-          end = cutAt;
-          break;
+      if (spec.cutAware) {
+        const paddingEnd = codePaddingEnd(end);
+        if (
+          specCutAt !== undefined &&
+          paddingEnd !== undefined &&
+          paddingEnd <= specCutAt &&
+          /^`*$/.test(text.slice(paddingEnd, specCutAt))
+        ) {
+          // A real cut can retain only closing padding or part of a wider closer.
+          // Only an unmatched padded opener in this inline block can make that single
+          // space/newline transparent; actual separators and uncut short shapes stay.
+          const retainedWidth = specCutAt - paddingEnd;
+          if (unfinishedCodeAtCut(prefix.index, retainedWidth)) {
+            end = specCutAt;
+            break;
+          }
         }
-      }
-      // A single edge space/newline disappears only when this token's enclosing
-      // code span also starts with padding. Consume it with the proven closer so
-      // its adjacent body tail stays associated before the prefix is redacted.
-      if (paddingEnd !== undefined && text.charAt(paddingEnd) === '`') {
-        const opening = codeSpanPairs().openers.get(paddingEnd);
-        if (opening !== undefined && opening < prefix.index) {
-          formatting.lastIndex = paddingEnd;
-          const width = formatting.exec(text)![0].length;
-          if (/[ \n]/.test(text.charAt(opening + width))) {
-            enclosing = { opening, width, padded: true };
-            end = paddingEnd + width;
-            continue;
+        // A single edge space/newline disappears only when this token's enclosing
+        // code span also starts with padding. Consume it with the proven closer so
+        // its adjacent body tail stays associated before the prefix is redacted.
+        if (paddingEnd !== undefined && text.charAt(paddingEnd) === '`') {
+          const opening = codeSpanPairs().openers.get(paddingEnd);
+          if (opening !== undefined && opening < prefix.index) {
+            formatting.lastIndex = paddingEnd;
+            const width = formatting.exec(text)![0].length;
+            if (/[ \n]/.test(text.charAt(opening + width))) {
+              enclosing = { opening, width, padded: true };
+              end = paddingEnd + width;
+              continue;
+            }
           }
         }
       }
@@ -472,7 +693,7 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
       const marker = formatting.exec(text)?.[0];
       if (!marker) {
         // One tilde can be the retained prefix of the supported two-tilde marker.
-        if (cutAt !== undefined && text.slice(end, cutAt) === '~') end = cutAt;
+        if (specCutAt !== undefined && text.slice(end, specCutAt) === '~') end = specCutAt;
         break;
       }
       const code = marker.charAt(0) === '`';
@@ -497,7 +718,7 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
         const padded = closingPaddingStart !== undefined;
         // CommonMark turns newlines into spaces and trims one space at each edge.
         // A known cut may have removed the closer and its trailing padding.
-        if (padded || (codeClose === undefined && cutAt !== undefined)) {
+        if (padded || (codeClose === undefined && specCutAt !== undefined)) {
           close = openingPaddingEnd;
           if (padded) trimmedEnd = closingPaddingStart;
         }
@@ -507,14 +728,14 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
       while (close < text.length && close !== trimmedEnd && !closesAt(close)) {
         // Supported formatting markers and trimmed code padding cannot occur
         // inside this exact ASCII class; their boundaries remain authoritative.
-        literalBody.lastIndex = close;
-        const literal = literalBody.exec(text);
+        spec.literalBody.lastIndex = close;
+        const literal = spec.literalBody.exec(text);
         if (literal) {
           formattedCharacters += literal[0].length;
-          close = literalBody.lastIndex;
+          close = spec.literalBody.lastIndex;
           continue;
         }
-        const inner = unitAt(close);
+        const inner = bodyUnitAt(close, spec);
         if (!inner) break;
         formattedCharacters += inner.value.length;
         close += inner.length;
@@ -524,7 +745,7 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
       if (close === contentStart) {
         // The cut may retain an opening marker (and normalized code padding),
         // while removing every body character that would follow it.
-        if (cutAt !== undefined && close === cutAt) end = cutAt;
+        if (specCutAt !== undefined && close === specCutAt) end = specCutAt;
         break;
       }
       // How a flat span after token characters ends (first matching row wins):
@@ -540,11 +761,11 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
       const closed = normalizedClose || closesAt(close);
       // A known raw-input cut can remove the closing formatting marker. Keep its
       // contiguous token characters private; do not extend past whitespace/prose.
-      const partial = cutAt === undefined ? undefined : text.slice(close, cutAt);
+      const partial = specCutAt === undefined ? undefined : text.slice(close, specCutAt);
       const partialPaddingEnd = code ? codePaddingEnd(close) : undefined;
       const codePartial =
-        cutAt !== undefined && partialPaddingEnd !== undefined && partialPaddingEnd <= cutAt
-          ? text.slice(partialPaddingEnd, cutAt)
+        specCutAt !== undefined && partialPaddingEnd !== undefined && partialPaddingEnd <= specCutAt
+          ? text.slice(partialPaddingEnd, specCutAt)
           : partial;
       // A code closer may follow one padding character. A cut after that pad, or
       // inside a shorter retained backtick run, has still removed the real closer.
@@ -561,7 +782,7 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
           /^&(?:#(?:[xX][0-9a-fA-F]{0,6}|[0-9]{0,7})?|[A-Za-z][A-Za-z0-9]{0,31})?$/.test(partial));
       const boundary = markdown.utils.unescapeAll(text.slice(close, close + 34)).charAt(0);
       // The real end of input separates like whitespace; actual cuts are handled above.
-      const separated = !/^[A-Za-z0-9_.-]$/.test(boundary);
+      const separated = boundary === '' || !spec.bodyChar.test(boundary);
       if (!closed && !cut && !separated) break;
       characters += formattedCharacters;
       end = normalizedClose
@@ -569,7 +790,7 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
         : closed
           ? close + marker.length
           : cut
-            ? cutAt!
+            ? specCutAt!
             : close;
       // Punctuation inside a still-open span is a real token boundary. Do not
       // reinterpret a literal inner marker run as the start of a second span.
@@ -588,10 +809,32 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
         break;
       }
     }
+    // A formatting span opened strictly inside a prefix must close (or reach a cut).
+    if (
+      openSpan !== undefined &&
+      !openSpan.fromBeforePrefix &&
+      (specCutAt === undefined || end < specCutAt)
+    ) {
+      continue;
+    }
     // A real input bound may remove the minimum-length suffix. Partial units and
     // opening markers above retain that provenance without inventing a boundary.
-    if (characters < 20 && (cutAt === undefined || end < cutAt)) continue;
-    let start = prefix.index;
+    if (characters < spec.minLength && (specCutAt === undefined || end < specCutAt)) continue;
+    if (characters > spec.maxLength) continue;
+    if (spec.trailingForbidden !== undefined && end < text.length) {
+      let peek = end;
+      let trailing = unitAt(peek, false);
+      while (trailing?.value === '' && peek < text.length) {
+        peek += trailing.length;
+        trailing = unitAt(peek, false);
+      }
+      const nextChar = trailing ? trailing.value.charAt(0) : text.charAt(peek);
+      if (nextChar !== '' && spec.trailingForbidden.test(nextChar)) continue;
+    }
+    let start =
+      absorbedLeadingStart !== undefined && absorbedLeadingStart >= cursor
+        ? absorbedLeadingStart
+        : prefix.index;
     let kept = text.slice(cursor, start);
     let insertedTrimPadAt: number | undefined;
     if (enclosing) {
@@ -625,9 +868,9 @@ function redactInstallationTokens(text: string, cutAt?: number, points?: Envelop
       if (insertedTrimPadAt !== undefined) {
         edits.push([insertedTrimPadAt, insertedTrimPadAt, 1]);
         edits.push([
-          start,
+          prefix.index,
           end,
-          kept.length - (start - cursor) - 1 + REDACTED.length + reopen.length,
+          kept.length - (prefix.index - cursor) - 1 + REDACTED.length + reopen.length,
         ]);
       } else {
         edits.push([start, end, kept.length - (start - cursor) + REDACTED.length + reopen.length]);
@@ -759,6 +1002,288 @@ function decodedUnitReader(text: string): (index: number) => { value: string; le
   };
 }
 
+const CREDENTIAL_KEY_PATTERN = new RegExp(CREDENTIAL_KEY_SOURCE, 'i');
+const ENCODED_ASSIGNMENT_DELIMITER_SOURCE = String.raw`(?:[:=]|\\[:=]|&(?:(?:amp|AMP|#0{0,5}38|#[xX]0{0,4}26);){0,4}(?:#(?:0*58|0*61|[xX]0*3[aAdD])|colon|equals);)`;
+const ENCODED_ASSIGNMENT_DELIMITER = new RegExp(ENCODED_ASSIGNMENT_DELIMITER_SOURCE, 'iy');
+
+function normalizedCredentialName(name: string): string {
+  const decoded = name.includes('&') ? decodedSourceView(name).text : name;
+  return stripControlCharacters(decoded).replace(/\\+([_.-])/g, '$1');
+}
+
+interface AliasedKeys {
+  readonly text: string;
+  readonly restore: (value: string, points?: EnvelopePoint[]) => string;
+}
+
+/**
+ * Give overlong (>500-char flank), entity-encoded, backslash-escaped, or inline-formatted
+ * credential keys (and encoded assignment delimiters) a short private alias before the
+ * bounded assignment passes run (#1117, #1186). Preserves adjacent boundaries without
+ * enlarging regex bounds or using global quote parity. Restores safe key spellings after
+ * assignment redaction; zero `\uE000`/`\uE001` markers survive restoration (#1241).
+ */
+function aliasOverlongCredentialKeys(
+  text: string,
+  points?: EnvelopePoint[],
+  aliasStandaloneFormatted = false,
+): AliasedKeys {
+  const noop: AliasedKeys = { text, restore: (value) => value };
+  const hasAmp = text.includes('&');
+  if (!hasAmp && !text.includes(':') && !text.includes('=')) return noop;
+  if (!hasAmp && !CREDENTIAL_KEY_PATTERN.test(text)) return noop;
+
+  const names: string[] = [];
+  const makeAlias = (name: string, decodedName?: string, suffix = ''): string => {
+    const decoded = /[&\\]/.test(name) ? (decodedName ?? normalizedCredentialName(name)) : name;
+    const delim = Math.max(decoded.lastIndexOf(':'), decoded.lastIndexOf('='));
+    const unsafe = delim >= 0 && CREDENTIAL_KEY_PATTERN.test(decoded.slice(0, delim));
+    names.push(unsafe ? REDACTED : name);
+    return `\uE000CTRNAME${names.length - 1}\uE001secret${suffix}`;
+  };
+  const assignmentDelimiterAt = (
+    source: string,
+    start: number,
+    quote?: string,
+  ): { start: number; end: number; normalized: ':' | '=' } | undefined => {
+    let whitespaceOnly = quote === undefined;
+    for (let index = start; index < source.length; index += 1) {
+      const character = source.charAt(index);
+      if (character === ':' || character === '=' || character === '&' || character === '\\') {
+        ENCODED_ASSIGNMENT_DELIMITER.lastIndex = index;
+        const match = ENCODED_ASSIGNMENT_DELIMITER.exec(source);
+        if (match) {
+          const rawDelim = match[0];
+          const norm =
+            rawDelim === ':' || rawDelim === '\\:' || /58|3[aA]|colon/i.test(rawDelim) ? ':' : '=';
+          return { start: index, end: index + rawDelim.length, normalized: norm };
+        }
+      }
+      if (character === quote) return undefined;
+      if (character === '\r' || character === '\n') whitespaceOnly = true;
+      if (!/\s/.test(character) && (whitespaceOnly || index - start >= 500)) return undefined;
+    }
+    return undefined;
+  };
+  const opensScalar = (source: string, start: number): boolean => {
+    for (let index = start - 1; index >= 0; index--) {
+      const character = source.charAt(index);
+      if (/\s/.test(character)) continue;
+      return character === ':' || character === '=';
+    }
+    return false;
+  };
+  const precededByFieldSeparator = (source: string, index: number): boolean => {
+    for (let i = index - 1; i >= 0; i--) {
+      const ch = source.charAt(i);
+      if (ch === ' ' || ch === '\t') continue;
+      return ch === ',' || ch === ';';
+    }
+    return false;
+  };
+  const needsKeyAlias = (
+    raw: string,
+    decoded: string,
+    encodedDelim: boolean,
+    adjacentField: boolean,
+  ): boolean => {
+    if (!CREDENTIAL_KEY_PATTERN.test(decoded)) return false;
+    if (raw.length > 500) return true;
+    // Only alias short (<=500) encoded/escaped/formatted keys or encoded delimiters in
+    // pass 1 when a preceding `,`/`;` field could otherwise swallow the key before
+    // Markdown decoding exposes it; pass 2 (`aliasStandaloneFormatted`) catches any
+    // remaining standalone encoded/escaped/formatted keys (including on `html_block` lines).
+    return (adjacentField || aliasStandaloneFormatted) && (encodedDelim || decoded !== raw);
+  };
+
+  type Replacement = { start: number; end: number; value: string };
+  const replacements: Replacement[] = [];
+  const makeOverlapChecker = (quotedCount: number): ((start: number, end: number) => boolean) => {
+    let idx = 0;
+    return (start: number, end: number): boolean => {
+      while (idx < quotedCount && replacements[idx]!.end <= start) idx++;
+      return idx < quotedCount && replacements[idx]!.start < end;
+    };
+  };
+
+  if (!hasAmp) {
+    // Pass 1: quoted overlong/escaped keys.
+    const quotedPattern = /"[^"\r\n]*"|'[^'\r\n]*'/g;
+    let match: RegExpExecArray | null;
+    while ((match = quotedPattern.exec(text)) !== null) {
+      const quote = match[0].charAt(0) as '"' | "'";
+      if (opensScalar(text, match.index)) continue;
+      const delim = assignmentDelimiterAt(text, quotedPattern.lastIndex, quote);
+      if (!delim) continue;
+      const body = match[0].slice(1, -1);
+      const decoded = body.replace(/\\+([_.-])/g, '$1');
+      const encodedDelim = delim.end - delim.start > 1;
+      const adjacent = precededByFieldSeparator(text, match.index);
+      if (!needsKeyAlias(body, decoded, encodedDelim, adjacent)) continue;
+      if (encodedDelim) {
+        const header = text.slice(match.index, delim.start);
+        replacements.push({
+          start: match.index,
+          end: delim.end,
+          value: makeAlias(header, decoded, delim.normalized),
+        });
+      } else {
+        replacements.push({
+          start: match.index + 1,
+          end: quotedPattern.lastIndex - 1,
+          value: makeAlias(body, decoded),
+        });
+      }
+    }
+    // Pass 2: bare overlong/escaped or inline-formatted keys (`**secret** =`, `api\_key =`, `A{501}secret =`).
+    const overlapsQuoted = makeOverlapChecker(replacements.length);
+    const bareOrFormatted =
+      /(\*{1,3}|~{2}|`+)((?:[A-Za-z0-9_.-]|\\+[_.-])+)\1|(?:[A-Za-z0-9_.-]|\\+[_.-])+/g;
+    while ((match = bareOrFormatted.exec(text)) !== null) {
+      const start = match.index;
+      const end = bareOrFormatted.lastIndex;
+      if (overlapsQuoted(start, end)) continue;
+      const isFormatted = match[1] !== undefined;
+      const inner = isFormatted ? match[2]! : match[0];
+      const decoded = inner.replace(/\\+([_.-])/g, '$1');
+      const delim = assignmentDelimiterAt(text, end);
+      if (!delim) continue;
+      const encodedDelim = delim.end - delim.start > 1;
+      const adjacent = precededByFieldSeparator(text, start);
+      if (
+        !(isFormatted && (adjacent || aliasStandaloneFormatted)) &&
+        !needsKeyAlias(match[0], decoded, encodedDelim, adjacent)
+      ) {
+        continue;
+      }
+      if (!CREDENTIAL_KEY_PATTERN.test(decoded)) continue;
+      if (encodedDelim) {
+        replacements.push({
+          start,
+          end: delim.end,
+          value: makeAlias(match[0], decoded, delim.normalized),
+        });
+      } else {
+        replacements.push({
+          start,
+          end,
+          value: makeAlias(match[0], decoded),
+        });
+      }
+    }
+  } else {
+    const view = decodedSourceView(text);
+    const bareOrFormatted =
+      /(\*{1,3}|~{2}|`+)((?:[A-Za-z0-9_.-]|\\+[_.-])+)\1|(?:[A-Za-z0-9_.-]|\\+[_.-])+/g;
+    const quotedPattern = /"[^"\r\n]*"|'[^'\r\n]*'/g;
+    let match: RegExpExecArray | null;
+    while ((match = quotedPattern.exec(view.text)) !== null) {
+      const quote = match[0].charAt(0);
+      if (opensScalar(view.text, match.index)) continue;
+      const body = match[0].slice(1, -1);
+      const decodedBody = body.replace(/\\+([_.-])/g, '$1');
+      if (!CREDENTIAL_KEY_PATTERN.test(decodedBody)) continue;
+      const delim = assignmentDelimiterAt(view.text, quotedPattern.lastIndex, quote);
+      if (!delim) continue;
+      const rawStart = view.starts[match.index]!;
+      const rawDelimStart = view.starts[delim.start]!;
+      const rawDelimEnd = view.ends[delim.end - 1]!;
+      const rawHeader = text.slice(rawStart, rawDelimStart).trimEnd();
+      const encodedDelim =
+        rawDelimEnd - rawDelimStart > 1 ||
+        text.slice(rawDelimStart, rawDelimEnd) !== delim.normalized;
+      const adjacent = precededByFieldSeparator(view.text, match.index);
+      if (!needsKeyAlias(rawHeader, decodedBody, encodedDelim, adjacent)) continue;
+      if (encodedDelim) {
+        replacements.push({
+          start: rawStart,
+          end: rawDelimEnd,
+          value: makeAlias(rawHeader, decodedBody, delim.normalized),
+        });
+      } else {
+        const rawInnerStart = view.starts[match.index + 1]!;
+        const rawInnerEnd = view.ends[quotedPattern.lastIndex - 2]!;
+        const rawQuote = text.slice(rawStart, rawInnerStart);
+        if (rawQuote === '"' || rawQuote === "'") {
+          replacements.push({
+            start: rawInnerStart,
+            end: rawInnerEnd,
+            value: makeAlias(text.slice(rawInnerStart, rawInnerEnd), decodedBody),
+          });
+        } else {
+          replacements.push({
+            start: rawStart,
+            end: rawDelimStart,
+            value: makeAlias(rawHeader, decodedBody),
+          });
+        }
+      }
+    }
+    const overlapsQuoted = makeOverlapChecker(replacements.length);
+    while ((match = bareOrFormatted.exec(view.text)) !== null) {
+      const isFormatted = match[1] !== undefined;
+      const inner = isFormatted ? match[2]! : match[0];
+      const decoded = inner.replace(/\\+([_.-])/g, '$1');
+      if (!CREDENTIAL_KEY_PATTERN.test(decoded)) continue;
+      const delim = assignmentDelimiterAt(view.text, bareOrFormatted.lastIndex);
+      if (!delim) continue;
+      const rawStart = view.starts[match.index]!;
+      const rawEnd = view.ends[bareOrFormatted.lastIndex - 1]!;
+      const rawDelimStart = view.starts[delim.start]!;
+      const rawDelimEnd = view.ends[delim.end - 1]!;
+      if (overlapsQuoted(rawStart, rawDelimEnd)) continue;
+      const rawKey = text.slice(rawStart, rawEnd);
+      const encodedDelim =
+        rawDelimEnd - rawDelimStart > 1 ||
+        text.slice(rawDelimStart, rawDelimEnd) !== delim.normalized;
+      const adjacent = precededByFieldSeparator(view.text, match.index);
+      if (
+        !(isFormatted && (adjacent || aliasStandaloneFormatted)) &&
+        !needsKeyAlias(rawKey, decoded, encodedDelim, adjacent)
+      ) {
+        continue;
+      }
+      if (encodedDelim) {
+        replacements.push({
+          start: rawStart,
+          end: rawDelimEnd,
+          value: makeAlias(rawKey, decoded, delim.normalized),
+        });
+      } else {
+        replacements.push({
+          start: rawStart,
+          end: rawEnd,
+          value: makeAlias(rawKey, decoded),
+        });
+      }
+    }
+  }
+
+  if (replacements.length === 0) return noop;
+  replacements.sort((a, b) => a.start - b.start);
+  let result = '';
+  let cursor = 0;
+  const edits: [number, number, number][] = [];
+  for (const entry of replacements) {
+    if (entry.start < cursor) continue;
+    result += text.slice(cursor, entry.start) + entry.value;
+    edits.push([entry.start, entry.end, entry.value.length]);
+    cursor = entry.end;
+  }
+  result += text.slice(cursor);
+  if (points !== undefined && edits.length > 0) moveEnvelopePoints(points, edits);
+  return {
+    text: result,
+    restore: (value, restorePoints) =>
+      replaceTracked(
+        value,
+        /\uE000CTRNAME(\d+)\uE001(?:secret)?/g,
+        (marker, index) => names[Number(index)] ?? marker,
+        restorePoints,
+      ),
+  };
+}
+
 /**
  * Match a credential key and its delimiter without consuming the value. Used to find
  * composite object/array values that the bounded scalar patterns cannot match safely.
@@ -768,18 +1293,252 @@ const COMPOSITE_ASSIGNMENT_PATTERN = new RegExp(
   'gi',
 );
 
-const ASSIGNMENT_PATTERN: readonly [RegExp, string] = [
-  /\b([A-Za-z0-9_.-]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[A-Za-z0-9_.-]{0,500})\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|(?=[^\s:=]{0,1100}\s*[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=]))[^\s])*|'(?:[^'\\]|\\.)*'(?:(?!\s*[;,]\s*(?:\uE000CTRQK\d+\uE001|(?=[^\s:=]{0,1100}\s*[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=]))[^\s])*|\S+?(?=\s|$|[,;]\s*(?:\uE000CTRQK\d+\uE001|(?=[^\s:=]{0,1100}\s*[:=])[^\s:=]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^\s:=]{0,500}\s*[:=])|["'](?=\s|$|[,;}])))/gi,
-  `$1=${REDACTED}`,
-];
-
-// A next-key match needs an assignment delimiter after the current one. With
-// only one delimiter in the text, that alternative cannot match; retain the
-// placeholder alternative and the rest of the assignment grammar unchanged.
-const ASSIGNMENT_SINGLE_DELIMITER = new RegExp(
-  ASSIGNMENT_PATTERN[0].source.replaceAll(String.raw`(?=[^\s:=]{0,1100}\s*[:=])`, '(?!)'),
+const BARE_ASSIGNMENT_HEADER = new RegExp(
+  String.raw`\b([A-Za-z0-9_.-]{0,500}(?:${CREDENTIAL_KEY_SOURCE})[A-Za-z0-9_.-]{0,500})\s*[:=]\s*`,
   'gi',
 );
+const NEXT_CRED_KEY_AT = new RegExp(
+  String.raw`[^\s:=]{0,500}(?:${CREDENTIAL_KEY_SOURCE})[^\s:=]{0,500}\s*[:=]`,
+  'iy',
+);
+const QUOTED_PLACEHOLDER_AT = /\uE000CTRQK\d+\uE001/y;
+const LITERAL_DOUBLE_QUOTED_AT = /"(?:[^"\\]|\\.)*"/y;
+const LITERAL_SINGLE_QUOTED_AT = /'(?:[^'\\]|\\.)*'/y;
+
+/**
+ * Linear-time bare credential assignment redactor replacing the multi-delimiter lookahead
+ * regex (#1108). Maintains monotonic pointers to the next credential keyword and next
+ * delimiter so multi-delimiter inputs with dense commas/semicolons stay strictly O(N),
+ * while preserving HTML comment terminators (`-->`) for removed-owner tracking (#1088).
+ */
+function redactBareAssignments(text: string, points?: EnvelopePoint[], postMarkup = false): string {
+  if ((!text.includes(':') && !text.includes('=')) || !CREDENTIAL_KEY_PATTERN.test(text)) {
+    return text;
+  }
+  const header = new RegExp(BARE_ASSIGNMENT_HEADER.source, 'gi');
+  const kwScan = new RegExp(CREDENTIAL_KEY_SOURCE, 'gi');
+  const wsOrDelimScan = /[\s:=]/g;
+  let kwPos = -1;
+  let kwSearchedTo = -1;
+  const nextKeywordFrom = (pos: number): number => {
+    if (kwSearchedTo >= pos) return kwPos;
+    kwScan.lastIndex = pos;
+    const match = kwScan.exec(text);
+    kwPos = match ? match.index : -1;
+    kwSearchedTo = match ? match.index : text.length;
+    return kwPos;
+  };
+  let wsDelimPos = -1;
+  let wsDelimSearchedTo = -1;
+  let wsDelimEndsWithDelim = false;
+  const nextWsDelimFrom = (pos: number): { pos: number; followedByDelim: boolean } => {
+    if (wsDelimSearchedTo < pos) {
+      wsOrDelimScan.lastIndex = pos;
+      const match = wsOrDelimScan.exec(text);
+      if (!match) {
+        wsDelimPos = -1;
+        wsDelimSearchedTo = text.length;
+        wsDelimEndsWithDelim = false;
+      } else {
+        wsDelimPos = match.index;
+        wsDelimSearchedTo = match.index;
+        let p = match.index;
+        while (p < text.length && /\s/.test(text.charAt(p))) p++;
+        const ch = text.charAt(p);
+        wsDelimEndsWithDelim = ch === ':' || ch === '=';
+      }
+    }
+    return { pos: wsDelimPos, followedByDelim: wsDelimEndsWithDelim };
+  };
+  const isNextKeyAt = (pos: number): boolean => {
+    QUOTED_PLACEHOLDER_AT.lastIndex = pos;
+    if (QUOTED_PLACEHOLDER_AT.test(text)) return true;
+    const nextKw = nextKeywordFrom(pos);
+    if (nextKw < 0 || nextKw > pos + 500) return false;
+    const { pos: wd, followedByDelim } = nextWsDelimFrom(pos);
+    if (wd < 0 || !followedByDelim || wd - pos > 1100) return false;
+    NEXT_CRED_KEY_AT.lastIndex = pos;
+    return NEXT_CRED_KEY_AT.test(text);
+  };
+  const stopsAtSeparator = (pos: number): boolean => {
+    let p = pos;
+    while (p < text.length && /\s/.test(text.charAt(p))) p++;
+    const sep = text.charAt(p);
+    if (sep !== ',' && sep !== ';') return false;
+    p++;
+    while (p < text.length && /\s/.test(text.charAt(p))) p++;
+    return isNextKeyAt(p);
+  };
+
+  const hasComment = !postMarkup && text.includes('<!--');
+  const hasTag = !postMarkup && text.includes('<');
+  const hasImage = !postMarkup && text.includes('![');
+  const hasHref = text.includes('\\href') || text.includes('\\HREF') || /\\href/i.test(text);
+  // Monotonic HTML comment span tracker so checking `insideHtmlComment` stays O(1) amortized.
+  let commentStart = -1;
+  let commentEnd = -1;
+  let commentSearchedTo = -1;
+  const insideHtmlComment = (index: number): boolean => {
+    if (!hasComment) return false;
+    while (commentSearchedTo <= index) {
+      if (commentStart >= 0 && index < commentEnd) return true;
+      const nextOpen = text.indexOf('<!--', Math.max(commentSearchedTo, 0));
+      if (nextOpen < 0) {
+        commentStart = -1;
+        commentEnd = -1;
+        commentSearchedTo = text.length + 1;
+        return false;
+      }
+      commentStart = nextOpen;
+      const nextClose = text.indexOf('-->', nextOpen + 4);
+      commentEnd = nextClose < 0 ? text.length : nextClose + 3;
+      commentSearchedTo = commentEnd;
+      if (index < commentStart) return false;
+      if (index < commentEnd) return true;
+    }
+    return commentStart >= 0 && index >= commentStart && index < commentEnd;
+  };
+  // Each helper below is invoked only at its matching closer (`>`, `]`, `}`) and scans
+  // backward stopping at that same closer, so scans across the loop are disjoint: O(N) total.
+  const insideHtmlTag = (index: number): boolean => {
+    if (!hasTag) return false;
+    for (let i = index - 1; i >= 0; i--) {
+      const ch = text.charAt(i);
+      if (ch === '>') return false;
+      if (ch === '<') return /^<[A-Za-z]/.test(text.slice(i, i + 2));
+    }
+    return false;
+  };
+  let nextCloseParen = -2;
+  let nextNewline = -2;
+  const hasCloseParenOnLine = (from: number): boolean => {
+    if (nextCloseParen === -2 || (nextCloseParen >= 0 && nextCloseParen < from)) {
+      nextCloseParen = text.indexOf(')', from);
+    }
+    if (nextCloseParen < 0) return false;
+    if (nextNewline === -2 || (nextNewline >= 0 && nextNewline < from)) {
+      nextNewline = text.indexOf('\n', from);
+    }
+    return nextNewline < 0 || nextCloseParen < nextNewline;
+  };
+  const insideImageAlt = (index: number, valueStart: number): boolean => {
+    if (!hasImage || !text.startsWith('](', valueStart)) return false;
+    let found = false;
+    for (let i = index - 1; i >= 0; i--) {
+      const ch = text.charAt(i);
+      if (ch === ']' || ch === '\n') return false;
+      if (ch === '[' && i > 0 && text.charAt(i - 1) === '!') {
+        found = true;
+        break;
+      }
+    }
+    return found && hasCloseParenOnLine(valueStart + 2);
+  };
+  const insideHrefDestination = (index: number, valueStart: number): boolean => {
+    if (!hasHref || text.charAt(valueStart) !== '}') return false;
+    let openBrace = -1;
+    for (let i = index - 1; i >= 0; i--) {
+      const ch = text.charAt(i);
+      if (ch === '}' || ch === '\n') return false;
+      if (ch === '{') {
+        openBrace = i;
+        break;
+      }
+    }
+    if (openBrace < 5) return false;
+    let p = openBrace - 1;
+    while (p >= 0 && (text.charAt(p) === ' ' || text.charAt(p) === '\t')) p--;
+    if (p < 4 || text.slice(p - 4, p + 1).toLowerCase() !== '\\href') return false;
+    let q = valueStart + 1;
+    while (q < text.length && (text.charAt(q) === ' ' || text.charAt(q) === '\t')) q++;
+    if (text.charAt(q) !== '{') return false;
+    for (let i = q + 1; i < text.length; i++) {
+      const ch = text.charAt(i);
+      if (ch === '{' || ch === '\n') return false;
+      if (ch === '}') return true;
+    }
+    return false;
+  };
+  let result = '';
+  let cursor = 0;
+  const edits: [number, number, number][] = [];
+  let match: RegExpExecArray | null;
+  while ((match = header.exec(text)) !== null) {
+    const key = match[1]!;
+    const valueStart = header.lastIndex;
+    if (valueStart >= text.length) break;
+    const inComment = !postMarkup && insideHtmlComment(match.index);
+    // Preserve parser-owned pending assignment headers inside HTML comments, HTML tag
+    // attributes, Markdown image alt text, and `\href` destinations so owner removal and
+    // continuation redaction handle them cleanly (#1088, ADR 0011).
+    if (inComment && text.startsWith('-->', valueStart)) continue;
+    let valueEnd = valueStart;
+    const firstChar = text.charAt(valueStart);
+    if (
+      !postMarkup &&
+      (firstChar === '"' || firstChar === "'") &&
+      match.index > 0 &&
+      text.charAt(match.index - 1) === firstChar &&
+      text.charAt(valueStart + 1) === '>' &&
+      insideHtmlTag(match.index)
+    ) {
+      continue;
+    }
+    if (!postMarkup && insideImageAlt(match.index, valueStart)) continue;
+    if (insideHrefDestination(match.index, valueStart)) continue;
+    let matchedQuoted = false;
+    if (firstChar === '"' || firstChar === "'") {
+      const qPattern = firstChar === '"' ? LITERAL_DOUBLE_QUOTED_AT : LITERAL_SINGLE_QUOTED_AT;
+      qPattern.lastIndex = valueStart;
+      const qMatch = qPattern.exec(text);
+      if (qMatch) {
+        matchedQuoted = true;
+        valueEnd = qPattern.lastIndex;
+        while (valueEnd < text.length && !/\s/.test(text.charAt(valueEnd))) {
+          if (inComment && text.startsWith('-->', valueEnd)) break;
+          if (stopsAtSeparator(valueEnd)) break;
+          valueEnd++;
+        }
+      }
+    }
+    if (!matchedQuoted) {
+      let pos = valueStart;
+      while (pos < text.length && !/\s/.test(text.charAt(pos))) {
+        if (inComment && pos > valueStart && text.startsWith('-->', pos)) break;
+        const ch = text.charAt(pos);
+        if (pos > valueStart) {
+          if (ch === ',' || ch === ';') {
+            let afterSep = pos + 1;
+            while (afterSep < text.length && /\s/.test(text.charAt(afterSep))) afterSep++;
+            if (isNextKeyAt(afterSep)) break;
+          } else if (ch === '"' || ch === "'") {
+            const afterQuote = text.charAt(pos + 1);
+            if (
+              afterQuote === '' ||
+              /\s/.test(afterQuote) ||
+              afterQuote === ',' ||
+              afterQuote === ';' ||
+              afterQuote === '}' ||
+              afterQuote === '>'
+            ) {
+              break;
+            }
+          }
+        }
+        pos++;
+      }
+      valueEnd = pos;
+    }
+    if (valueEnd <= valueStart) continue;
+    const replacement = `${key}=${REDACTED}`;
+    result += text.slice(cursor, match.index) + replacement;
+    if (points !== undefined) edits.push([match.index, valueEnd, replacement.length]);
+    cursor = valueEnd;
+    header.lastIndex = valueEnd;
+  }
+  if (points !== undefined && edits.length > 0) moveEnvelopePoints(points, edits);
+  return cursor === 0 ? text : result + text.slice(cursor);
+}
 
 /**
  * Exact encoded scalar envelopes (#1203). An encoded quote opener after an already
@@ -866,13 +1625,18 @@ function findEncodedScalarEnvelopes(text: string): EnvelopePoint[] | undefined {
     }
     return { spelling, value };
   };
-  const assignments = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
+  // Recognize standard headers as well as overlong/encoded credential headers and
+  // encoded assignment delimiters (`&#61;`, `&equals;`, `&#58;`, etc.) (#1117, #1203).
+  const headerPattern = new RegExp(
+    String.raw`(?:\b[A-Za-z0-9_.-]*(?:${CREDENTIAL_KEY_SOURCE})[A-Za-z0-9_.-]*\s*${ENCODED_ASSIGNMENT_DELIMITER_SOURCE}\s*|"[^"\r\n]*(?:${CREDENTIAL_KEY_SOURCE})[^"\r\n]*"[^"\r\n:=]{0,500}\s*${ENCODED_ASSIGNMENT_DELIMITER_SOURCE}\s*|'[^'\r\n]*(?:${CREDENTIAL_KEY_SOURCE})[^'\r\n]*'[^'\r\n:=]{0,500}\s*${ENCODED_ASSIGNMENT_DELIMITER_SOURCE}\s*)`,
+    'gi',
+  );
   const points: EnvelopePoint[] = [];
-  while (assignments.exec(text) !== null) {
-    const start = assignments.lastIndex;
+  while (headerPattern.exec(text) !== null) {
+    const start = headerPattern.lastIndex;
     const literalEnd = closedLiteralQuoteEnd(text, start);
     if (literalEnd !== undefined) {
-      assignments.lastIndex = literalEnd;
+      headerPattern.lastIndex = literalEnd;
       continue;
     }
     const opener = unitAt(start);
@@ -897,7 +1661,7 @@ function findEncodedScalarEnvelopes(text: string): EnvelopePoint[] | undefined {
     points.push({ at: start, open: true });
     if (end === undefined) break;
     points.push({ at: end, open: false });
-    assignments.lastIndex = end;
+    headerPattern.lastIndex = end;
   }
   return points.length === 0 ? undefined : points;
 }
@@ -1103,6 +1867,13 @@ function quotedRegionEnd(text: string, mask: Uint8Array, start: number): number 
  * to the end of the text so truncation cannot leave its contents readable.
  */
 function redactCompositeValues(text: string, points?: EnvelopePoint[]): string {
+  if (
+    (!text.includes('{') && !text.includes('[')) ||
+    (!text.includes(':') && !text.includes('=')) ||
+    !CREDENTIAL_KEY_PATTERN.test(text)
+  ) {
+    return text;
+  }
   const edits: [number, number, number][] = [];
   const pattern = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
   const stringMask = quotedStringMask(text);
@@ -1141,10 +1912,25 @@ interface QuotedKeyRedaction {
 }
 
 function redactQuotedKeyAssignments(text: string, points?: EnvelopePoint[]): QuotedKeyRedaction {
+  if (
+    (!text.includes('"') && !text.includes("'")) ||
+    (!text.includes(':') && !text.includes('=')) ||
+    !CREDENTIAL_KEY_PATTERN.test(text)
+  ) {
+    return { text, restore: (value) => value };
+  }
   const saved: string[] = [];
   const replacer = (_match: string, prefix: string, _key: string, delimiter: string): string => {
     const index = saved.length;
-    saved.push(`${prefix}${delimiter} [REDACTED]`);
+    // Pre-expand any pass-1 placeholder captured inside a pass-2 single-quoted prefix
+    // so restored text can never retain an internal `\uE000CTRQK<n>\uE001` sentinel (#1241).
+    const expandedPrefix = prefix.includes('\uE000')
+      ? prefix.replace(
+          /\uE000CTRQK(\d+)\uE001/g,
+          (token, savedIndex: string) => saved[Number(savedIndex)] ?? token,
+        )
+      : prefix;
+    saved.push(`${expandedPrefix}${delimiter} [REDACTED]`);
     return `\uE000CTRQK${index}\uE001`;
   };
 
@@ -1190,11 +1976,19 @@ function stripControlCharacters(text: string, points?: TrackedPoint[]): string {
     const bidi =
       (code >= 0x202a && code <= 0x202e) ||
       (code >= 0x2060 && code <= 0x206f) ||
-      (code >= 0x180b && code <= 0x180e) ||
+      (code >= 0x180b && code <= 0x180f) ||
       (code >= 0xfe00 && code <= 0xfe0f) ||
       (code >= 0xe000 && code <= 0xf8ff) ||
       (code >= 0xf0000 && code <= 0xffffd) ||
       (code >= 0x100000 && code <= 0x10fffd) ||
+      // Remaining Unicode Default_Ignorable_Code_Point ranges (#1224): Hangul fillers,
+      // Khmer inherent vowels, shorthand/musical format controls, tag block, and VS supplement.
+      (code >= 0x115f && code <= 0x1160) ||
+      (code >= 0x17b4 && code <= 0x17b5) ||
+      (code >= 0x1bca0 && code <= 0x1bca3) ||
+      (code >= 0x1d173 && code <= 0x1d17a) ||
+      (code >= 0xe0000 && code <= 0xe007f) ||
+      (code >= 0xe0100 && code <= 0xe01ef) ||
       code === 0x034f ||
       code === 0x061c ||
       code === 0x200b ||
@@ -1206,6 +2000,7 @@ function stripControlCharacters(text: string, points?: TrackedPoint[]): string {
       code === 0x2029 ||
       code === 0x3164 ||
       code === 0xfeff ||
+      code === 0xffa0 ||
       code === 0x00ad;
     const control = code <= 0x1f || (code >= 0x7f && code <= 0x9f);
     if (character === '\n' || character === '\t') {
@@ -1338,25 +2133,24 @@ function escapeHtml(text: string): string {
 }
 
 /** Redact credentials; when given, envelope points are moved through every replacement. */
-function redactCredentials(input: string, cutAt?: number, points?: EnvelopePoint[]): string {
-  let text = stripControlCharacters(redactInstallationTokens(input, cutAt, points), points);
+function redactCredentials(
+  input: string,
+  cutAt?: number,
+  points?: EnvelopePoint[],
+  postMarkup = false,
+): string {
+  let text = stripControlCharacters(redactTokenShapes(input, cutAt, points), points);
   for (const [pattern, replacement] of PRE_PATTERNS) {
     text = points
       ? replaceTracked(text, pattern, () => replacement, points)
       : text.replace(pattern, replacement);
   }
-  text = redactCompositeValues(text, points);
+  const aliased = aliasOverlongCredentialKeys(text, points, postMarkup);
+  text = redactCompositeValues(aliased.text, points);
   const quoted = redactQuotedKeyAssignments(text, points);
-  const firstDelimiter = quoted.text.search(/[:=]/);
-  const singleDelimiter =
-    firstDelimiter >= 0 && !/[:=]/.test(quoted.text.slice(firstDelimiter + 1));
-  const pattern = singleDelimiter ? ASSIGNMENT_SINGLE_DELIMITER : ASSIGNMENT_PATTERN[0];
-  return quoted.restore(
-    points
-      ? replaceTracked(quoted.text, pattern, (_match, key) => `${key}=${REDACTED}`, points)
-      : quoted.text.replace(pattern, ASSIGNMENT_PATTERN[1]),
-    points,
-  );
+  text = redactBareAssignments(quoted.text, points, postMarkup);
+  text = quoted.restore(text, points);
+  return aliased.restore(text, points);
 }
 
 /**
@@ -1430,18 +2224,210 @@ function sliceVisibleCodeUnits(text: string, limit: number): string {
 // above inspects bounded source positions only. Never render parser output as HTML.
 const markdown = new MarkdownIt({ html: true, linkify: false, typographer: false, maxNesting: 20 });
 
-// HTML block input is already bounded. Scan once, respecting quotes inside tags.
-function removeBlockHtml(input: string): string {
+type RemovedOwnerKind = 'pending-assignment' | 'pending-bearer' | 'token-body' | 'neutral-removal';
+
+interface RemovedOwnerSpan {
+  start: number;
+  end: number;
+  readonly kind: RemovedOwnerKind;
+  readonly hiddenChars: number;
+}
+
+const PENDING_BEARER_TAIL = /(?:^|[\s,{([;"'])Bearer[ \t]*$/i;
+const PENDING_ASSIGNMENT_TAIL = new RegExp(
+  String.raw`(?:^|[\s,{([;"'?&/])(?:[A-Za-z0-9_.-]*(?:${CREDENTIAL_KEY_SOURCE})[A-Za-z0-9_.-]*)\s*[:=]\s*["']?$`,
+  'i',
+);
+
+/**
+ * Classify removed markup (HTML comments/tags, Markdown images, `\href` destinations)
+ * to preserve pending credential headers (ADR 0011, #1117) and hidden installation-token
+ * body fragments (#1088) without publishing the removed syntax.
+ */
+function classifyRemovedPayload(
+  raw: string,
+  source: 'comment' | 'tag' | 'image' | 'href',
+): { kind: RemovedOwnerKind; hiddenChars: number } {
+  let inner = raw;
+  if (source === 'comment') {
+    inner = raw.replace(/^<!--/, '').replace(/-->$/, '');
+  } else if (source === 'tag') {
+    // Inspect attribute values inside `<tag attr="value">`; complete empty or closed
+    // credential attributes (e.g. `data-password=""`) are not open pending headers.
+    const attrs: string[] = [];
+    const attrPattern = /\s+[a-z_:][\w:.-]*\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi;
+    let match: RegExpExecArray | null;
+    while ((match = attrPattern.exec(raw)) !== null) {
+      attrs.push(match[1] ?? match[2] ?? match[3] ?? '');
+    }
+    if (attrs.length === 0) return { kind: 'neutral-removal', hiddenChars: 0 };
+    inner = attrs.at(-1)!;
+  }
+  const decoded = inner.includes('&')
+    ? decodedSourceView(inner).text
+    : stripControlCharacters(inner);
+  if (decoded === '') return { kind: 'neutral-removal', hiddenChars: 0 };
+  if (PENDING_BEARER_TAIL.test(decoded)) return { kind: 'pending-bearer', hiddenChars: 0 };
+  if (PENDING_ASSIGNMENT_TAIL.test(decoded)) return { kind: 'pending-assignment', hiddenChars: 0 };
+  if (/^[A-Za-z0-9_.-]+$/.test(decoded)) {
+    return { kind: 'token-body', hiddenChars: Math.min(20, decoded.length) };
+  }
+  return { kind: 'neutral-removal', hiddenChars: 0 };
+}
+
+/**
+ * Apply parser-owned pending credential continuations (ADR 0011) and hidden `ghs_`
+ * installation-token body associations (#1088) across removed markup placeholders.
+ */
+function applyRemovedOwnerContinuations(
+  text: string,
+  removals: readonly RemovedOwnerSpan[],
+  points?: EnvelopePoint[],
+): string {
+  if (removals.length === 0) return text;
+  const spans: { start: number; end: number }[] = [];
+  const removalByStart = new Map<number, RemovedOwnerSpan>();
+  for (const removal of removals) {
+    if (removal.start < removal.end) removalByStart.set(removal.start, removal);
+  }
+
+  // 1. Combine visible `ghs_` token runs with adjacent hidden token-body removals.
+  if (removals.some((removal) => removal.kind === 'token-body')) {
+    const ghsPattern = /(?<![A-Za-z0-9])ghs_/g;
+    let match: RegExpExecArray | null;
+    while ((match = ghsPattern.exec(text)) !== null) {
+      let pos = ghsPattern.lastIndex;
+      let bodyChars = 0;
+      let usedRemoval = false;
+      while (pos < text.length) {
+        const removal = removalByStart.get(pos);
+        if (removal && removal.kind === 'token-body') {
+          bodyChars += removal.hiddenChars;
+          usedRemoval = true;
+          pos = removal.end;
+          continue;
+        }
+        const ch = text.charAt(pos);
+        if (/[A-Za-z0-9_.-]/.test(ch)) {
+          bodyChars++;
+          pos++;
+          continue;
+        }
+        break;
+      }
+      if (usedRemoval && bodyChars >= 20) {
+        spans.push({ start: match.index, end: pos });
+        ghsPattern.lastIndex = pos;
+      }
+    }
+  }
+
+  // 2. Resolve pending Bearer and pending assignment headers (bridging neutral removals per ADR 0011).
+  const bearerToken = /[A-Za-z0-9._~+/-]+=*/y;
+  for (const removal of removals) {
+    if (removal.kind !== 'pending-bearer' && removal.kind !== 'pending-assignment') continue;
+    let pos = removal.end;
+    const allowNewline = removal.kind === 'pending-bearer';
+    while (pos < text.length) {
+      const ch = text.charAt(pos);
+      if (ch === ' ' || ch === '\t' || (allowNewline && ch === '\n')) {
+        pos++;
+        continue;
+      }
+      const nextRemoval = removalByStart.get(pos);
+      if (
+        nextRemoval &&
+        (nextRemoval.kind === 'neutral-removal' || nextRemoval.kind === 'token-body')
+      ) {
+        pos = nextRemoval.end;
+        continue;
+      }
+      break;
+    }
+    if (pos >= text.length) continue;
+    if (removal.kind === 'pending-bearer') {
+      if (text.charAt(pos) === '&') {
+        const view = decodedSourceView(text.slice(pos, pos + 1024));
+        bearerToken.lastIndex = 0;
+        const match = bearerToken.exec(view.text);
+        if (match && match[0].length > 0) {
+          const rawEnd = pos + view.ends[bearerToken.lastIndex - 1]!;
+          spans.push({ start: pos, end: rawEnd });
+        }
+      } else {
+        bearerToken.lastIndex = pos;
+        const match = bearerToken.exec(text);
+        if (match && match[0].length > 0) {
+          spans.push({ start: pos, end: bearerToken.lastIndex });
+        }
+      }
+    } else {
+      const first = text.charAt(pos);
+      let valEnd = pos;
+      if (first === '"' || first === "'") {
+        const closed = closedLiteralQuoteEnd(text, pos);
+        if (closed !== undefined) {
+          valEnd = closed;
+        }
+      } else if (first === '{' || first === '[') {
+        valEnd = balancedValueEnd(text, pos) ?? text.length;
+      }
+      if (valEnd === pos) {
+        while (valEnd < text.length && !/[\s,}\n]/.test(text.charAt(valEnd))) {
+          if (valEnd > pos && removalByStart.has(valEnd)) break;
+          valEnd++;
+        }
+      }
+      if (valEnd > pos) {
+        spans.push({ start: pos, end: valEnd });
+      }
+    }
+  }
+
+  if (spans.length === 0) return text;
+  spans.sort((a, b) => a.start - b.start || b.end - a.end);
+  const merged: { start: number; end: number }[] = [];
+  for (const span of spans) {
+    const last = merged.at(-1);
+    if (last && span.start <= last.end) {
+      if (span.end > last.end) last.end = span.end;
+    } else {
+      merged.push({ ...span });
+    }
+  }
   let result = '';
   let cursor = 0;
+  const edits: [number, number, number][] = [];
+  for (const span of merged) {
+    result += text.slice(cursor, span.start) + REDACTED;
+    if (points !== undefined) edits.push([span.start, span.end, REDACTED.length]);
+    cursor = span.end;
+  }
+  if (points !== undefined && edits.length > 0) moveEnvelopePoints(points, edits);
+  return result + text.slice(cursor);
+}
+
+// HTML block input is already bounded. Scan once, respecting quotes inside tags.
+function removeBlockHtml(input: string, removals?: RemovedOwnerSpan[], baseOffset = 0): string {
+  let result = '';
+  let cursor = 0;
+  const pushRemoved = (raw: string, source: 'comment' | 'tag'): void => {
+    const start = baseOffset + result.length;
+    result += '[html removed]';
+    if (removals !== undefined) {
+      const info = classifyRemovedPayload(raw, source);
+      removals.push({ start, end: baseOffset + result.length, ...info });
+    }
+  };
   while (cursor < input.length) {
     const start = input.indexOf('<', cursor);
     if (start < 0) return result + input.slice(cursor);
     result += input.slice(cursor, start);
     if (input.startsWith('<!--', start)) {
       const end = input.indexOf('-->', start + 2);
-      result += '[html removed]';
-      cursor = end < 0 ? input.length : end + 3;
+      const nextCursor = end < 0 ? input.length : end + 3;
+      pushRemoved(input.slice(start, nextCursor), 'comment');
+      cursor = nextCursor;
       continue;
     }
     const terminator = input.startsWith('<![CDATA[', start)
@@ -1453,8 +2439,9 @@ function removeBlockHtml(input: string): string {
           : '';
     if (terminator) {
       const end = input.indexOf(terminator, start + 2);
-      result += '[html removed]';
-      cursor = end < 0 ? input.length : end + terminator.length;
+      const nextCursor = end < 0 ? input.length : end + terminator.length;
+      pushRemoved(input.slice(start, nextCursor), 'tag');
+      cursor = nextCursor;
       continue;
     }
     if (!/^<\/?[A-Za-z]/.test(input.slice(start, start + 3))) {
@@ -1478,11 +2465,12 @@ function removeBlockHtml(input: string): string {
       if (!/\s/.test(c)) previous = c;
     }
     if (end === input.length) {
-      result += '[html removed]';
-      cursor = quotedDelimiter < 0 ? input.length : quotedDelimiter + 1;
+      const nextCursor = quotedDelimiter < 0 ? input.length : quotedDelimiter + 1;
+      pushRemoved(input.slice(start, nextCursor), 'tag');
+      cursor = nextCursor;
       continue;
     }
-    result += '[html removed]';
+    pushRemoved(input.slice(start, end + 1), 'tag');
     cursor = end + 1;
   }
   return result;
@@ -1490,7 +2478,13 @@ function removeBlockHtml(input: string): string {
 
 // Inspect prose without formatting delimiters, but keep their original positions
 // so removal can span emphasis while unrelated text retains its formatting.
-function removeInlineUnfinished(plain: string, raw: string, positions: number[]): string {
+function removeInlineUnfinished(
+  plain: string,
+  raw: string,
+  positions: number[],
+  removals?: RemovedOwnerSpan[],
+  baseOffset = 0,
+): string {
   const opener = /<(?:[a-z][\w:-]*|\?[a-z][\w:-]*|![a-z][\w:-]*|!\[CDATA\[)/gi;
   let output = '';
   let consumed = 0;
@@ -1528,7 +2522,13 @@ function removeInlineUnfinished(plain: string, raw: string, positions: number[])
     if (!recognized) continue;
     const rawStart = positions[start]!;
     const rawEnd = end < plain.length ? positions[end]! : raw.length;
-    output += raw.slice(consumed, rawStart) + '[html removed]';
+    output += raw.slice(consumed, rawStart);
+    const removedStart = baseOffset + output.length;
+    output += '[html removed]';
+    if (removals !== undefined) {
+      const info = classifyRemovedPayload(raw.slice(rawStart, rawEnd), 'tag');
+      removals.push({ start: removedStart, end: baseOffset + output.length, ...info });
+    }
     consumed = rawEnd;
     opener.lastIndex = end;
   }
@@ -1537,7 +2537,7 @@ function removeInlineUnfinished(plain: string, raw: string, positions: number[])
 
 // Plain text bypasses the parser, preserving long Unicode while bounding parser work.
 // Complex oversized markup is explicitly omitted rather than parsed without a bound.
-function removeMarkup(input: string, marked = false): string {
+function removeMarkup(input: string, marked = false, removals?: RemovedOwnerSpan[]): string {
   if (!/[<[\]`*_!#~>\\&]/.test(input)) return input;
   // In-band envelope markers do not move the parser bound.
   const visible = marked ? input.replace(ENVELOPE_MARKERS, '').length : input.length;
@@ -1549,10 +2549,17 @@ function removeMarkup(input: string, marked = false): string {
     : input;
   // Preserve the actual parser source cut before lossy Markdown normalization.
   const tokens = markdown.parse(
-    oversized ? redactInstallationTokens(bounded, bounded.length) : bounded,
+    oversized ? redactTokenShapes(bounded, bounded.length) : bounded,
     {},
   );
   const output: string[] = [];
+  let outputLength = 0;
+  const push = (...parts: string[]): void => {
+    for (const part of parts) {
+      output.push(part);
+      outputLength += part.length;
+    }
+  };
   // markdown-it silently drops blocks beyond maxNesting; signal that loss.
   if (
     tokens.some(
@@ -1560,28 +2567,42 @@ function removeMarkup(input: string, marked = false): string {
         (token.type === 'blockquote_open' || token.type === 'list_item_open') && token.level >= 19,
     )
   ) {
-    output.push('[content omitted]\n');
+    push('[content omitted]\n');
   }
   const lists: Array<number | null> = [];
   for (const block of tokens) {
     if (block.type === 'html_block') {
-      output.push(removeBlockHtml(block.content));
+      push(removeBlockHtml(block.content, removals, outputLength));
     } else if (block.type === 'inline' && block.children) {
       for (let i = 0; i < block.children.length; i++) {
         const token = block.children[i]!;
         if (token.type === 'link_open') continue;
         if (token.type === 'link_close') {
-          output.push(' [link removed]');
+          push(' [link removed]');
           continue;
         }
-        if (token.type === 'image') output.push('[image removed]');
-        else if (token.type === 'html_inline') {
+        if (token.type === 'image') {
+          const start = outputLength;
+          push('[image removed]');
+          if (removals !== undefined) {
+            const info = classifyRemovedPayload(token.content, 'image');
+            removals.push({ start, end: outputLength, ...info });
+          }
+        } else if (token.type === 'html_inline') {
           if (
             /^<(?:void|string|number|boolean|unknown|never|any)>$/.test(token.content) &&
             /\bPromise$/.test(output.at(-1) ?? '')
           )
-            output.push(token.content);
-          else output.push('[html removed]');
+            push(token.content);
+          else {
+            const start = outputLength;
+            push('[html removed]');
+            if (removals !== undefined) {
+              const source = token.content.startsWith('<!--') ? 'comment' : 'tag';
+              const info = classifyRemovedPayload(token.content, source);
+              removals.push({ start, end: outputLength, ...info });
+            }
+          }
         } else if (token.type === 'text') {
           let prose = '';
           let plain = '';
@@ -1600,30 +2621,32 @@ function removeMarkup(input: string, marked = false): string {
             else break;
             i++;
           }
-          prose = removeInlineUnfinished(plain, prose, positions);
-          output.push(
-            prose.replace(
-              /(!?)\[([^\]\n]*)\]\(\s*(?:[a-z][a-z0-9+.-]{0,63}:|\/\/)[^\n)]*(?:\)|$)/gi,
-              (_match, image: string, label: string) =>
-                image ? '[image removed]' : `${label} [link removed]`,
-            ),
+          const inlineRemovals: RemovedOwnerSpan[] | undefined = removals ? [] : undefined;
+          prose = removeInlineUnfinished(plain, prose, positions, inlineRemovals, outputLength);
+          const replaced = prose.replace(
+            /(!?)\[([^\]\n]*)\]\(\s*(?:[a-z][a-z0-9+.-]{0,63}:|\/\/)[^\n)]*(?:\)|$)/gi,
+            (_match, image: string, label: string) =>
+              image ? '[image removed]' : `${label} [link removed]`,
           );
-        } else if (token.type === 'code_inline') output.push(token.content);
-        else if (token.type === 'softbreak' || token.type === 'hardbreak') output.push('\n');
-        else if (token.markup) output.push(token.markup);
+          if (inlineRemovals && inlineRemovals.length > 0 && replaced === prose) {
+            removals!.push(...inlineRemovals);
+          }
+          push(replaced);
+        } else if (token.type === 'code_inline') push(token.content);
+        else if (token.type === 'softbreak' || token.type === 'hardbreak') push('\n');
+        else if (token.markup) push(token.markup);
       }
-      output.push('\n');
-    } else if (block.type === 'fence' || block.type === 'code_block')
-      output.push(block.content, '\n');
+      push('\n');
+    } else if (block.type === 'fence' || block.type === 'code_block') push(block.content, '\n');
     else if (block.type === 'ordered_list_open') lists.push(Number(block.attrGet('start') ?? '1'));
     else if (block.type === 'bullet_list_open') lists.push(null);
     else if (block.type === 'ordered_list_close' || block.type === 'bullet_list_close') lists.pop();
     else if (block.type === 'list_item_open') {
       const index = lists.length - 1;
       const number = lists[index];
-      if (number === null || number === undefined) output.push('- ');
+      if (number === null || number === undefined) push('- ');
       else {
-        output.push(`${number}. `);
+        push(`${number}. `);
         lists[index] = number + 1;
       }
     }
@@ -1655,7 +2678,7 @@ export function sanitizePublishedText(
   const rawLimit = Math.min(Math.max(maxLength * 4, 1000), 200_000);
   const prefix = sliceCodeUnits(input, rawLimit * 2);
   const prefixCut = prefix.length < input.length;
-  let text = prefix.replace(/\uE000CTRQK\d*\uE001/g, '');
+  let text = prefix.replace(/\uE000CTR(?:QK|NAME)\d*\uE001/g, '');
   text = stripControlsForTokenScan(text.replace(/\r\n?/g, '\n'));
   const bounded = truncateTokenScan(text, rawLimit);
   const rawCut = bounded !== text;
@@ -1669,22 +2692,69 @@ export function sanitizePublishedText(
   );
   // Markdown parsing decodes entities and escapes, which can reveal credential shapes.
   const omitted = text.length > 4096 && /[<[\]`*_!#~>\\&]/.test(text);
+  const removals: RemovedOwnerSpan[] = [];
   if (envelopes === undefined) {
-    text = stripControlCharacters(removeMarkup(text, false).replace(/\uE000CTRQK\d*\uE001/g, ''));
+    text = removeMarkup(text, false, removals);
   } else {
-    ({ text, points: envelopes } = transformTracked(text, envelopes, removeMarkup));
-    text = replaceTracked(text, /\uE000CTRQK\d*\uE001/g, () => '', envelopes);
+    ({ text, points: envelopes } = transformTracked(text, envelopes, (value, marked) =>
+      removeMarkup(value, marked, marked ? undefined : removals),
+    ));
+  }
+  if (removals.length > 0) {
+    const removalPoints: TrackedPoint[] = [];
+    for (const r of removals) {
+      removalPoints.push({ at: r.start }, { at: r.end });
+    }
+    const afterCtrqk = replaceTracked(
+      text,
+      /\uE000CTR(?:QK|NAME)\d*\uE001/g,
+      () => '',
+      removalPoints,
+    );
+    if (envelopes !== undefined) {
+      replaceTracked(text, /\uE000CTR(?:QK|NAME)\d*\uE001/g, () => '', envelopes);
+    }
+    text = stripControlCharacters(afterCtrqk, removalPoints);
+    if (envelopes !== undefined) {
+      stripControlCharacters(afterCtrqk, envelopes);
+    }
+    for (let i = 0; i < removals.length; i++) {
+      removals[i]!.start = removalPoints[2 * i]!.at;
+      removals[i]!.end = removalPoints[2 * i + 1]!.at;
+    }
+    text = applyRemovedOwnerContinuations(text, removals, envelopes);
+  } else if (envelopes === undefined) {
+    text = stripControlCharacters(text.replace(/\uE000CTR(?:QK|NAME)\d*\uE001/g, ''));
+  } else {
+    text = replaceTracked(text, /\uE000CTR(?:QK|NAME)\d*\uE001/g, () => '', envelopes);
     text = stripControlCharacters(text, envelopes);
   }
   // Both source cutoffs were handled before lossy parsing. A new end produced by
   // markup removal is not evidence that the preceding token was itself cut.
-  text = redactCredentials(text, undefined, envelopes);
-  text = replaceTracked(
-    text,
-    /\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi,
-    (_match, label) => `${label} [link removed]`,
-    envelopes,
-  );
+  text = redactCredentials(text, undefined, envelopes, true);
+  const hrefRemovals: RemovedOwnerSpan[] = [];
+  if (text.includes('\\href') || text.includes('\\HREF') || /\\href/i.test(text)) {
+    let hrefDelta = 0;
+    const hrefEdits: [number, number, number][] = [];
+    text = text.replace(
+      /\\href\s*\{([^{}\n]*)\}\s*\{([^{}\n]*)\}/gi,
+      (match, destination: string, label: string, offset: number) => {
+        const replacement = `${label} [link removed]`;
+        const outStart = offset + hrefDelta;
+        const outEnd = outStart + replacement.length;
+        const info = classifyRemovedPayload(destination, 'href');
+        hrefRemovals.push({ start: outStart, end: outEnd, ...info });
+        if (envelopes !== undefined)
+          hrefEdits.push([offset, offset + match.length, replacement.length]);
+        hrefDelta += replacement.length - match.length;
+        return replacement;
+      },
+    );
+    if (envelopes !== undefined && hrefEdits.length > 0) moveEnvelopePoints(envelopes, hrefEdits);
+    if (hrefRemovals.length > 0) {
+      text = applyRemovedOwnerContinuations(text, hrefRemovals, envelopes);
+    }
+  }
   const linkRemoved = (): string => '[link removed]';
   // The scheme URL pattern cannot match without this literal delimiter. Avoid
   // repeatedly scanning long runs of scheme characters when it is absent.

@@ -9,11 +9,16 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
 - Redacts common credential shapes: private-key blocks (including PGP, OpenSSH,
   encrypted and lowercase forms), GitHub/AWS/Slack tokens, bearer tokens, database URLs
   (including driver-suffixed forms such as `postgresql+psycopg://`), and
-  `password`/`secret`/`token`/`api_key` assignments. Names may be prefixed or suffixed
-  (for example `DB_PASSWORD`, `AWS_SECRET_ACCESS_KEY`, `PASSWORD_HASH_VALUE`) up to 500
-  characters on either side of the keyword, and JSON-quoted keys such as
-  `{"password": "..."}` are covered. Names beyond the 500-character bound are outside the
-  redaction contract; the bound keeps the matcher linear.
+  `password`/`secret`/`token`/`api_key` assignments. Standard names may be prefixed or
+  suffixed (for example `DB_PASSWORD`, `AWS_SECRET_ACCESS_KEY`, `PASSWORD_HASH_VALUE`) up
+  to 500 characters on either side of the keyword, and JSON-quoted keys such as
+  `{"password": "..."}` are covered. Overlong (>500-character), entity-encoded
+  (`se&#99;ret`, `api&lowbar;key`), backslash-escaped (`api\_key`), and inline-formatted
+  (`**secret** =`) credential keys, as well as encoded assignment delimiters (`&#61;`,
+  `&equals;`, `&#58;`, `&colon;`, `\=`, `\:`), are aliased before the bounded assignment
+  passes so adjacent field boundaries stay intact without enlarging regex bounds or
+  relying on global quote parity (#1117, #1186). Bare-assignment scanning uses monotonic
+  keyword/delimiter pointers so multi-delimiter inputs stay strictly linear (#1108).
 - Recognizes installation-token bodies after `ghs_` using letters, digits,
   underscores, periods and hyphens, including trailing allowed characters. This is
   shape recognition, without JWT parsing or verification. Raw matching retains
@@ -97,11 +102,17 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   When a token absorbs only the first word
   of a following multi-word code span, the rest of that span keeps its own opener and
   padding. Emphasis markers
-  are not re-emitted in that case because their role is not known. Arbitrarily nested or link/HTML-interrupted token fragments are
-  outside this recognizer's coverage, and so is formatting inside the `ghs_` prefix
-  itself (`**ghs**_…`, `gh*s*_…`, `ghs*_*…`): the prefix must be contiguous apart from
-  removable controls, entity and escape units. That case behaves as on main and, with
-  the same split for legacy shapes, is tracked in #1218.
+  are not re-emitted in that case because their role is not known. The same flat-span
+  recognizer covers formatting splits inside the `ghs_` prefix itself (`**ghs**_…`,
+  `gh*s*_…`, `*g*hs_…`, `ghs*_*…`, `` `ghs`_… ``, `~~ghs~~_…`) as well as legacy token
+  shapes (`gh[pour]_`, `github_pat_`, `AKIA`, `xox[baprs]-`) across both prefix and body
+  while preserving each shape's exact character alphabet, length rules (`AKIA` exact 16
+  uppercase/digit body with no trailing alphanumeric), and prose controls (#1218).
+  Hidden `ghs_` token-body fragments carried inside removed markup owners (HTML comments,
+  HTML tag attributes, Markdown images, and `\href` destinations) are also tracked across
+  owner removal so splitting a 20+ character `ghs_` body across removed markup cannot
+  publish its visible fragments (#1088). Arbitrarily nested formatting remains outside the
+  flat-span recognizer.
 - Redacts nested object and array values after a credential key as a unit, so
   `{"password": {"secret": "..."}}` and `{"password": ["..."]}` do not leave the inner
   value readable. Malformed suffix text between a quoted key and its delimiter is
@@ -137,18 +148,32 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   difference is withheld; a closer whose opener was removed with markup withholds the
   preceding text. A closed literal quoted value immediately after a credential header is
   left to the literal matchers, while unclosed stray quotes and non-credential strings do
-  not suppress later encoded envelopes. Unrestricted mixed-quote preservation (#1186),
-  overlong or encoded keys and encoded assignment delimiters (#1117) are not claimed.
+  not suppress later encoded envelopes. Overlong/encoded credential headers and encoded
+  assignment delimiters (#1117) are also recognized as envelope openers, without using
+  global quote parity (#1186).
 - Keeps a following assignment separate: `password="x",secret="y"` redacts both values
   instead of swallowing the second key, and a quoted assignment string preserves its
-  enclosing quotes.
+  enclosing quotes. Nested single/double-quoted key passes pre-expand pass-1 placeholders
+  so internal `\uE000CTRQK…\uE001` and `\uE000CTRNAME…\uE001` markers can never survive
+  restoration into published output (#1241).
 - Removes canonical internal markers even when the numeric index is missing.
-- Strips C0/C1 control characters and bidi/line-separator/word-joiner characters
-  (including U+061C, U+200B/U+200C/U+200D, U+200E/U+200F, U+202A-U+202E,
-  U+2060-U+206F, U+180B-U+180E, U+034F, U+3164, U+FE00-U+FE0F, U+2028/U+2029,
-  U+FEFF, U+00AD, U+E000-U+F8FF, U+F0000-U+FFFFD and U+100000-U+10FFFD). Existing zero-width
-  characters are removed before pattern matching; U+200B is inserted only after
-  redaction to neutralize mentions and GitHub shorthand references.
+- Strips C0/C1 control characters and all assigned Unicode `Default_Ignorable_Code_Point`
+  characters (including U+00AD, U+034F, U+061C, U+115F-U+1160, U+17B4-U+17B5,
+  U+180B-U+180F, U+200B-U+200F, U+2028-U+202E, U+2060-U+206F, U+3164, U+FE00-U+FE0F,
+  U+FEFF, U+FFA0, U+1BCA0-U+1BCA3, U+1D173-U+1D17A, U+E0000-U+E007F, U+E0100-U+E01EF,
+  plus BMP/supplementary Private Use Areas U+E000-U+F8FF, U+F0000-U+FFFFD and
+  U+100000-U+10FFFD) in both literal and entity-encoded forms (#1224). Existing invisible
+  characters are removed before pattern matching; U+200B is inserted only after redaction
+  to neutralize mentions and GitHub shorthand references.
+- Applies parser-owned continuation tracking for removed markup owners (HTML comments,
+  HTML tags, Markdown images, and `\href` destinations) per
+  [ADR 0011](../adr/0011-ambiguous-publication-credential-continuations.md) (#1088): a
+  pending credential assignment or `Bearer ` header inside removed markup conservatively
+  redacts its following continuation value across removed neutral formatting nodes (for
+  example `<!--password=--><span title="private"> "ordinary evidence" SENTINEL` withholds
+  `"ordinary evidence"` and retains `SENTINEL`), while closed/empty credential attributes
+  (`data-password=""`) and separately established whole removed URL/email values preserve
+  following unrelated evidence.
 - Removes Markdown images, link destinations, reference definitions and raw HTML;
   safe link labels and code text are retained where possible, with removal markers.
   There is no link allowlist, and link and image contents are never fetched. Plain
@@ -195,19 +220,17 @@ Its maintainer [advisory GHSA-vfgh-jcmw-g37q](https://github.com/markdown-it/mar
 identifies 15.0.3 as patched for the HTML parsing resource issue. The sanitizer never
 renders parser HTML and additionally limits parser input and nesting.
 
-## Remaining scalar work
+## Security hardening summary and bounds
 
-Issue #1202 isolates installation-token recognition. The existing credential
-assignment/key/literal-scalar matchers are not modified. A seeded differential probe
-against the default-branch sanitizer (60,000 calls without a `ghs_` letter
-sequence, including control-only flat spans, entities, quotes, assignments and
-padding around the raw bound at `maxLength` 100, 500 and the default) found no
-output differences; this is probe evidence, not a proof for all inputs. Encoded scalar envelopes after a credential
-header are tracked separately in #1203 and are not changed here.
-
-Issue #1186 retains the proposed
-overlong/encoded-key and mixed-quote scalar changes; its combined candidate is not
-merged because quote-role heuristics introduced a known privacy regression. The
-scalar candidate and its tests remain preserved separately. No completion of its
-broader scalar acceptance is claimed here. Parent #1117 retains encoded delimiters and #1088 retains nested
-formatting and link/HTML-interrupted token presentations. ADR0011 remains Proposed.
+This contract integrates the publication-sanitizer hardening series (#1202, #1203, #1241,
+#1224, #1218, #1117, #1186, #1108, and #1088 with accepted
+[ADR 0011](../adr/0011-ambiguous-publication-credential-continuations.md)). Global
+quote-parity heuristics are intentionally not used because unmatched quotes elsewhere in a
+body can invert quote roles and leak later secrets (#1186); instead, key aliasing, exact
+encoded scalar envelopes, parser-owned removed-owner continuations, and linear
+bare-assignment scanning keep redaction fail-closed and strictly O(N) within the 200,000-unit
+input bound. Seeded differential probes (40,000 adversarial inputs, 20,000 ordinary inputs
+without new `Default_Ignorable_Code_Point` or hardening triggers, and 20,000 multi-delimiter
+bare-assignment inputs) verify zero leaked internal markers, zero length-bound violations,
+and exact compatibility on ordinary inputs; these are probe evidence rather than a formal
+proof for all inputs.
