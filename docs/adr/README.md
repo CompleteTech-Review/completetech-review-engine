@@ -52,17 +52,18 @@ marks `needs:adr`/`needs:decision` as though it were settled.
 
 ## Index
 
-| ADR                                                   | Decision                                    | Status     |
-| ----------------------------------------------------- | ------------------------------------------- | ---------- |
-| [0001](0001-launch-market.md)                         | Launch market                               | Accepted   |
-| [0002](0002-managed-inference-providers.md)           | Launch providers for managed inference      | Proposed   |
-| [0003](0003-approve-capability.md)                    | APPROVE capability in v1                    | Accepted   |
-| [0004](0004-product-name.md)                          | Product and organization name               | Accepted   |
-| [0005](0005-tech-writer-delivery.md)                  | Tech Writer delivery                        | Accepted   |
-| [0006](0006-tech-writer-pricing.md)                   | Tech Writer pricing                         | Proposed   |
-| [0007](0007-row-level-security.md)                    | Row Level Security for tenant isolation     | Superseded |
-| [0008](0008-hosting-platform-and-iac.md)              | Hosting platform and infrastructure-as-code | Accepted   |
-| [0009](0009-temporal-deployment.md)                   | Temporal deployment: Temporal Cloud         | Accepted   |
-| [0010](0010-enforced-tenant-database-sessions.md)     | Enforced tenant database sessions           | Accepted   |
-| [0012](0012-provider-source-activation-boundary.md)   | Provider source and activation boundary     | Accepted   |
-| [0014](0014-parallel-durable-ingress-verification.md) | Parallel durable ingress verification gate  | Accepted   |
+| ADR                                                   | Decision                                       | Status     |
+| ----------------------------------------------------- | ---------------------------------------------- | ---------- |
+| [0001](0001-launch-market.md)                         | Launch market                                  | Accepted   |
+| [0002](0002-managed-inference-providers.md)           | Launch providers for managed inference         | Accepted   |
+| [0003](0003-approve-capability.md)                    | APPROVE capability in v1                       | Accepted   |
+| [0004](0004-product-name.md)                          | Product and organization name                  | Accepted   |
+| [0005](0005-tech-writer-delivery.md)                  | Tech Writer delivery                           | Accepted   |
+| [0006](0006-tech-writer-pricing.md)                   | Tech Writer pricing                            | Accepted   |
+| [0007](0007-row-level-security.md)                    | Row Level Security for tenant isolation        | Superseded |
+| [0008](0008-hosting-platform-and-iac.md)              | Hosting platform and infrastructure-as-code    | Accepted   |
+| [0009](0009-temporal-deployment.md)                   | Temporal deployment: Temporal Cloud            | Accepted   |
+| [0010](0010-enforced-tenant-database-sessions.md)     | Enforced tenant database sessions              | Accepted   |
+| [0012](0012-provider-source-activation-boundary.md)   | Provider source and activation boundary        | Accepted   |
+| [0013](0013-history-table-retention-and-purge.md)     | History table retention, holds, and purge path | Accepted   |
+| [0014](0014-parallel-durable-ingress-verification.md) | Parallel durable ingress verification gate     | Accepted   |
