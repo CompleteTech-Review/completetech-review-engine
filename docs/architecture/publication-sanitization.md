@@ -111,6 +111,34 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   text is not treated as a reliable string boundary in malformed JSON: an unclosed
   credential composite is redacted to the end rather than risk an unlabeled secret in
   its tail.
+- Withholds a complete exact-spelling encoded scalar envelope (#1203): when a credential
+  key already recognized by the assignment matchers is followed by a literal `=`/`:` and an
+  encoded quote opener (`&quot;`, `&#34;`, `&#x22;`, `&apos;`, `&#39;`, `&#x27;`, or one of
+  these behind `&amp;` layers), the value is withheld through the next unescaped occurrence
+  of the same source spelling. Literal quotes, other spellings, later prose, field names and
+  quote parity never close it. A literal or encoded backslash escapes the following unit,
+  including across removable controls. A header inside an existing JSON-like literal quoted
+  string is left to the literal matchers, and literal openers are not affected.
+  Every existing pass still runs on exactly the text it would otherwise see; the envelope
+  endpoints are carried alongside (by replacement offsets, and through Markdown parsing as
+  in-band Private Use Area markers that are stripped before detection and again after
+  parsing, so they cannot survive normalization and any entity decoding to a marker fails
+  marker-free equality before control stripping). The envelope is withheld only after all
+  existing redaction and link removal, so the result never shows text the existing passes
+  remove; withheld width is tracked out-of-band through presentation and truncation rather
+  than via invisible filler, preserving both line-start Markdown escapes and the final
+  truncation point.
+  This is deliberately conservative. Without an exact closer (including mixed-spelling
+  input such as a `&quot;` opener closed only by `"` or `&#34;`), everything from the
+  opener to the end of the bounded input is withheld, including ordinary prose such as
+  `token=&quot;abc and later evidence`. Encoded backslashes before controls are treated as
+  escapes even where Markdown would not decode them, which can extend the envelope. If
+  the marked Markdown result differs from the unmarked one, everything from the first
+  difference is withheld; a closer whose opener was removed with markup withholds the
+  preceding text. A closed literal quoted value immediately after a credential header is
+  left to the literal matchers, while unclosed stray quotes and non-credential strings do
+  not suppress later encoded envelopes. Unrestricted mixed-quote preservation (#1186),
+  overlong or encoded keys and encoded assignment delimiters (#1117) are not claimed.
 - Keeps a following assignment separate: `password="x",secret="y"` redacts both values
   instead of swallowing the second key, and a quoted assignment string preserves its
   enclosing quotes.
