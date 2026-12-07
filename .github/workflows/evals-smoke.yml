@@ -1,0 +1,62 @@
+name: Evaluation smoke (opt-in)
+
+# Non-required opt-in smoke slot (#750, #273).
+# Deliberately workflow_dispatch-only so PRs never fail without CROSS_REPO_TOKEN
+# and main ruleset 26424543 remains unchanged until E11 gate promotion.
+on:
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: 'Run the evals harness Vitest suite in addition to corpus validation'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals-smoke:
+    name: Evaluation smoke slot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout engine
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned evals repository (read-only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CompleteTech-Review/completetech-review-evals
+          ref: a2f5e55d70964093d6cf8aca17f2fc3464da25fb
+          path: _evals
+          token: ${{ secrets.CROSS_REPO_TOKEN }}
+          persist-credentials: false
+
+      - name: Set up Node.js (evals pinned version)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: _evals/.node-version
+          cache: npm
+          cache-dependency-path: _evals/harness/package-lock.json
+
+      - name: Install evals harness dependencies
+        if: ${{ inputs.run_tests }}
+        working-directory: _evals/harness
+        run: npm ci
+
+      - name: Run pinned evaluation smoke consumer
+        env:
+          RUN_EVALS_TESTS: ${{ inputs.run_tests }}
+        run: |
+          if [ "$RUN_EVALS_TESTS" = "true" ]; then
+            node scripts/evals-smoke.mjs --evals-dir _evals --run-tests
+          else
+            node scripts/evals-smoke.mjs --evals-dir _evals
+          fi
