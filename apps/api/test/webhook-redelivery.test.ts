@@ -1,6 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { parseConfig } from '@ctr/config';
@@ -8,6 +7,7 @@ import { deriveIdempotencyKey } from '@ctr/core';
 import {
   OutboxDispatcher,
   QueueError,
+  type OutboxDispatchEvent,
   type OutboxLease,
   type OutboxStore,
   type Reference,
@@ -21,15 +21,20 @@ import {
 } from '../src/webhook-acceptance.js';
 
 /**
- * End-to-end HTTP webhook redelivery idempotency regressions for #760 (CTR-E04-F02-T02).
+ * Deterministic CI regression suite for HTTP webhook redelivery idempotency (#760,
+ * CTR-E04-F02-T02) across the `apps/api` + `@ctr/queue` ingress boundary.
  *
- * Exercises the real Fastify app (`buildApp`), raw-body HMAC-SHA256 verification,
- * post-signature acceptance (`createWebhookAcceptance`), and fenced outbox dispatch
- * (`OutboxDispatcher`) with an in-memory transactional inbox/outbox store that enforces
- * the same `(tenant, app, deliveryId)` immutable-replay and leased-CAS contracts as
- * `packages/db/src/webhook-inbox.ts`, plus a downstream review/comment/debit processor
- * keyed by `(tenant, installation, repository, pullNumber, headSha)` and
- * `deriveIdempotencyKey`. Runs unconditionally in CI with zero skipped cases.
+ * Scope (explicit):
+ * - Exercises real `buildApp` Fastify routing, raw-body HMAC-SHA256 verification
+ *   (`current` and `previous` secrets), `createWebhookAcceptance` normalization and
+ *   short-circuiting, `OutboxDispatcher` lease claim/confirm/defer/stale fencing, and
+ *   `@ctr/core`'s `deriveIdempotencyKey` on real delivery IDs.
+ * - Uses an in-memory store with an injectable deterministic clock (no wall-clock sleeps
+ *   and no external DB/SQS dependencies, so every case executes unconditionally in CI).
+ * - PostgreSQL `ON CONFLICT` / `FOR UPDATE SKIP LOCKED` / tenant RLS persistence and
+ *   downstream worker review-run deduplication are verified separately by
+ *   `packages/db/test/webhook-inbox.test.ts` and
+ *   `apps/api/test/durable-ingress.integration.test.ts`.
  */
 
 const REVIEW_SECRET_CURRENT = 'review-redelivery-current-secret-01';
@@ -44,7 +49,6 @@ const HEAD_SHA_B = 'b'.repeat(40);
 
 interface StoredDelivery {
   readonly referenceId: string;
-  readonly tenantId: string;
   readonly record: WebhookAcceptanceRecord;
   readonly action: string | null;
 }
@@ -60,17 +64,30 @@ interface OutboxRow {
   attempts: number;
 }
 
+function createDeferred<T = void>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 /**
- * Faithful in-memory transactional model of `webhook_deliveries` + `webhook_outbox`
- * matching `packages/db/src/webhook-inbox.ts` deduplication and lease fencing.
+ * Deterministic in-memory `WebhookAcceptanceStore` + `OutboxStore` double driven by an
+ * injectable clock so backoff and lease-expiry fencing are tested without wall-clock sleeps.
  */
-class InMemoryWebhookInbox implements WebhookAcceptanceStore, OutboxStore {
+class DeterministicOutboxStore implements WebhookAcceptanceStore, OutboxStore {
+  readonly acceptedRecords: WebhookAcceptanceRecord[] = [];
   readonly deliveries = new Map<string, StoredDelivery>();
   readonly outboxByRef = new Map<string, OutboxRow>();
-  readonly deliveryByRef = new Map<string, StoredDelivery>();
+
+  constructor(private readonly now: () => number) {}
 
   async accept(record: WebhookAcceptanceRecord): Promise<WebhookStoredAcceptance> {
-    const key = `${TENANT_ID}:${record.app}:${record.deliveryId}`;
+    this.acceptedRecords.push(record);
+    const key = `${record.app}:${record.appId}:${record.deliveryId}`;
     const action = typeof record.payload['action'] === 'string' ? record.payload['action'] : null;
     const existing = this.deliveries.get(key);
     if (existing) {
@@ -94,9 +111,7 @@ class InMemoryWebhookInbox implements WebhookAcceptanceStore, OutboxStore {
     }
 
     const referenceId = randomUUID();
-    const stored: StoredDelivery = { referenceId, tenantId: TENANT_ID, record, action };
-    this.deliveries.set(key, stored);
-    this.deliveryByRef.set(referenceId, stored);
+    this.deliveries.set(key, { referenceId, record, action });
     this.outboxByRef.set(referenceId, {
       referenceId,
       tenantId: TENANT_ID,
@@ -116,7 +131,7 @@ class InMemoryWebhookInbox implements WebhookAcceptanceStore, OutboxStore {
     leaseMs: number;
     reference?: Reference;
   }): Promise<OutboxLease[]> {
-    const now = Date.now();
+    const nowMs = this.now();
     const candidates = options.reference
       ? [this.outboxByRef.get(options.reference.id)].filter((row): row is OutboxRow => !!row)
       : [...this.outboxByRef.values()];
@@ -124,11 +139,11 @@ class InMemoryWebhookInbox implements WebhookAcceptanceStore, OutboxStore {
     const leases: OutboxLease[] = [];
     for (const row of candidates) {
       if (leases.length >= options.limit) break;
-      const leaseExpired = row.leaseUntil === null || row.leaseUntil <= now;
-      if (row.state === 'pending' && row.nextAttemptAt <= now && leaseExpired) {
+      const leaseExpired = row.leaseUntil === null || row.leaseUntil <= nowMs;
+      if (row.state === 'pending' && row.nextAttemptAt <= nowMs && leaseExpired) {
         row.leaseOwner = options.owner;
         row.leaseEpoch += 1n;
-        row.leaseUntil = now + options.leaseMs;
+        row.leaseUntil = nowMs + options.leaseMs;
         row.attempts += 1;
         leases.push({
           reference: { version: 1, id: row.referenceId },
@@ -150,7 +165,7 @@ class InMemoryWebhookInbox implements WebhookAcceptanceStore, OutboxStore {
       row.leaseOwner !== lease.owner ||
       row.leaseEpoch.toString() !== lease.epoch ||
       row.leaseUntil === null ||
-      row.leaseUntil <= Date.now()
+      row.leaseUntil <= this.now()
     ) {
       return false;
     }
@@ -171,77 +186,14 @@ class InMemoryWebhookInbox implements WebhookAcceptanceStore, OutboxStore {
       row.leaseOwner !== lease.owner ||
       row.leaseEpoch.toString() !== lease.epoch ||
       row.leaseUntil === null ||
-      row.leaseUntil <= Date.now()
+      row.leaseUntil <= this.now()
     ) {
       return false;
     }
     row.leaseOwner = null;
     row.leaseUntil = null;
-    row.nextAttemptAt = Date.now() + retry.delayMs;
+    row.nextAttemptAt = this.now() + retry.delayMs;
     return true;
-  }
-}
-
-/**
- * Downstream review consumer enforcing idempotent run, comment and debit effects
- * keyed by `(tenant, installation, repository, pullNumber, headSha)` plus
- * `deriveIdempotencyKey` (mirroring 0019 `review_runs` + publication/ledger keys).
- */
-class DownstreamEffectLedger {
-  readonly queuedReferences: Reference[] = [];
-  readonly runs = new Map<string, { readonly runId: string; readonly deliveryId: string }>();
-  readonly comments = new Map<string, { readonly runId: string; readonly headSha: string }>();
-  readonly debits = new Map<string, { readonly runId: string; readonly units: number }>();
-
-  process(reference: Reference, inbox: InMemoryWebhookInbox): void {
-    this.queuedReferences.push(reference);
-    const stored = inbox.deliveryByRef.get(reference.id);
-    if (!stored || stored.record.app !== 'review') {
-      return;
-    }
-    const payload = stored.record.payload;
-    const pr = payload['pull_request'] as { number?: number; head?: { sha?: string } } | undefined;
-    const pullNumber = pr?.number;
-    const headSha = pr?.head?.sha;
-    if (typeof pullNumber !== 'number' || typeof headSha !== 'string') {
-      return;
-    }
-
-    // Natural work key: tenant + installation + repository + pull request + head SHA.
-    const workKey = [
-      stored.tenantId,
-      stored.record.installationId,
-      stored.record.repositoryId ?? 'none',
-      String(pullNumber),
-      headSha,
-    ].join(':');
-
-    if (this.runs.has(workKey)) {
-      return;
-    }
-
-    const runId = `run-${this.runs.size + 1}`;
-    this.runs.set(workKey, { runId, deliveryId: stored.record.deliveryId });
-
-    const commentKey = deriveIdempotencyKey({
-      tenantId: stored.tenantId,
-      runId,
-      deliveryId: workKey,
-      sourceSha: headSha,
-    });
-    if (!this.comments.has(commentKey)) {
-      this.comments.set(commentKey, { runId, headSha });
-    }
-
-    const debitKey = deriveIdempotencyKey({
-      tenantId: stored.tenantId,
-      runId: `${runId}:debit`,
-      deliveryId: workKey,
-      sourceSha: headSha,
-    });
-    if (!this.debits.has(debitKey)) {
-      this.debits.set(debitKey, { runId, units: 1 });
-    }
   }
 }
 
@@ -250,42 +202,53 @@ afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.close()));
 });
 
-function createRedeliveryHarness(options?: {
+function createHarness(options?: {
+  readonly leaseMs?: number;
+  readonly initialRetryMs?: number;
   readonly sendHook?: (reference: Reference, attempt: number) => Promise<void>;
 }) {
-  const inbox = new InMemoryWebhookInbox();
-  const effects = new DownstreamEffectLedger();
-  let sendAttempts = 0;
+  let clockMs = 1_700_000_000_000;
+  const store = new DeterministicOutboxStore(() => clockMs);
+  const events: OutboxDispatchEvent[] = [];
+  const sentReferences: Reference[] = [];
+  let dispatchCalls = 0;
 
   const queue = {
     async send(reference: Reference): Promise<void> {
-      sendAttempts += 1;
+      const attempt = sentReferences.length + 1;
       if (options?.sendHook) {
-        await options.sendHook(reference, sendAttempts);
+        await options.sendHook(reference, attempt);
       }
-      effects.process(reference, inbox);
+      sentReferences.push(reference);
     },
   };
 
-  const dispatcher = new OutboxDispatcher(inbox, queue, {
+  const dispatcher = new OutboxDispatcher(store, queue, {
     batchSize: 8,
     concurrency: 8,
-    leaseMs: 30_000,
+    leaseMs: options?.leaseMs ?? 30_000,
     deadlineMs: 5_000,
-    initialRetryMs: 10,
-    maxRetryMs: 50,
+    initialRetryMs: options?.initialRetryMs ?? 1_000,
+    maxRetryMs: 60_000,
+    onEvent: (event) => {
+      events.push(event);
+    },
   });
 
   const acceptance = createWebhookAcceptance({
     appIds: APP_IDS,
-    store: inbox,
-    dispatch: async (referenceId, signal) =>
-      (
-        await dispatcher.dispatchOnce({
-          reference: { version: 1, id: referenceId },
-          ...(signal ? { signal } : {}),
-        })
-      ).queued === 1,
+    store,
+    dispatch: async (referenceId, signal) => {
+      dispatchCalls += 1;
+      return (
+        (
+          await dispatcher.dispatchOnce({
+            reference: { version: 1, id: referenceId },
+            ...(signal ? { signal } : {}),
+          })
+        ).queued === 1
+      );
+    },
   });
 
   const config = parseConfig({
@@ -304,19 +267,29 @@ function createRedeliveryHarness(options?: {
     },
   });
   apps.push(app);
-  return { app, inbox, effects, dispatcher, getSendAttempts: () => sendAttempts };
+
+  return {
+    app,
+    store,
+    dispatcher,
+    events,
+    sentReferences,
+    getDispatchCalls: () => dispatchCalls,
+    advanceClockMs: (deltaMs: number) => {
+      clockMs += deltaMs;
+    },
+  };
 }
 
 function makePullRequestBody(overrides?: {
   readonly action?: string;
   readonly pullNumber?: number;
   readonly headSha?: string;
-  readonly installationId?: number;
 }): Buffer {
   return Buffer.from(
     JSON.stringify({
       action: overrides?.action ?? 'synchronize',
-      installation: { id: overrides?.installationId ?? INSTALLATION_ID },
+      installation: { id: INSTALLATION_ID },
       repository: { id: REPOSITORY_ID, full_name: 'CompleteTech-Review/sandbox' },
       pull_request: {
         number: overrides?.pullNumber ?? 17,
@@ -356,26 +329,20 @@ function postSignedWebhook(
   });
 }
 
-describe('webhook redelivery idempotency (#760, CTR-E04-F02-T02)', () => {
-  it('processes a replayed signed delivery exactly once across uppercase GUID and rotated secret', async () => {
-    const { app, effects, getSendAttempts } = createRedeliveryHarness();
+describe('webhook redelivery idempotency across ingress and outbox dispatch (#760, CTR-E04-F02-T02)', () => {
+  it('short-circuits replayed signed deliveries (uppercase GUID and rotated secret) with zero extra dispatches', async () => {
+    const { app, sentReferences, getDispatchCalls } = createHarness();
     const deliveryId = 'd1bc270b-298a-4d86-9715-a67209eacde7';
     const body = makePullRequestBody();
 
-    const started = performance.now();
     const first = await postSignedWebhook(app, { deliveryId, body });
-    const elapsedMs = performance.now() - started;
-
     expect(first.statusCode).toBe(202);
     expect(first.json()).toEqual({ status: 'queued' });
-    expect(elapsedMs).toBeLessThan(10_000);
-    expect(getSendAttempts()).toBe(1);
-    expect(effects.queuedReferences).toHaveLength(1);
-    expect(effects.runs.size).toBe(1);
-    expect(effects.comments.size).toBe(1);
-    expect(effects.debits.size).toBe(1);
+    expect(getDispatchCalls()).toBe(1);
+    expect(sentReferences).toHaveLength(1);
 
-    // Identical redelivery with uppercase GUID and previous rotation secret must not re-enqueue.
+    // Uppercase GUID and previous rotation secret both normalize to the same delivery ID
+    // and short-circuit in createWebhookAcceptance without invoking dispatch again.
     const second = await postSignedWebhook(app, {
       deliveryId: deliveryId.toUpperCase(),
       secret: REVIEW_SECRET_PREVIOUS,
@@ -387,51 +354,61 @@ describe('webhook redelivery idempotency (#760, CTR-E04-F02-T02)', () => {
     expect(second.json()).toEqual({ status: 'queued' });
     expect(third.statusCode).toBe(202);
     expect(third.json()).toEqual({ status: 'queued' });
-    expect(getSendAttempts()).toBe(1);
-    expect(effects.queuedReferences).toHaveLength(1);
-    expect(effects.runs.size).toBe(1);
-    expect(effects.comments.size).toBe(1);
-    expect(effects.debits.size).toBe(1);
+    expect(getDispatchCalls()).toBe(1);
+    expect(sentReferences).toHaveLength(1);
   });
 
-  it('prevents duplicate queue sends and side effects under concurrent redeliveries', async () => {
-    const { app, effects, getSendAttempts } = createRedeliveryHarness({
+  it('prevents duplicate queue sends under genuine in-flight concurrent redeliveries (barrier-synchronized)', async () => {
+    const sendStarted = createDeferred();
+    const releaseSend = createDeferred();
+    let sendCalls = 0;
+
+    const { app, sentReferences } = createHarness({
       sendHook: async () => {
-        // Hold the outbox lease briefly so all concurrent replays overlap in flight.
-        await sleep(25);
+        sendCalls += 1;
+        sendStarted.resolve();
+        await releaseSend.promise;
       },
     });
     const deliveryId = '2b4f21c3-8053-4271-a145-93310fa7a201';
     const body = makePullRequestBody();
 
-    const responses = await Promise.all(
-      Array.from({ length: 5 }, () => postSignedWebhook(app, { deliveryId, body })),
+    // Start Request 1 and wait until it genuinely holds the outbox lease inside queue.send.
+    const firstPromise = postSignedWebhook(app, { deliveryId, body });
+    await sendStarted.promise;
+    expect(sendCalls).toBe(1);
+
+    // While Request 1 is still mid-flight in queue.send, fire 4 simultaneous identical redeliveries.
+    // Because the outbox row is leased (still pending, not queued), all 4 MUST fail closed with 503
+    // and MUST NOT invoke queue.send a second time.
+    const overlapping = await Promise.all(
+      Array.from({ length: 4 }, () => postSignedWebhook(app, { deliveryId, body })),
     );
+    expect(overlapping.map((res) => res.statusCode)).toEqual([503, 503, 503, 503]);
+    expect(sendCalls).toBe(1);
+    expect(sentReferences).toHaveLength(0);
 
-    // Exactly one in-flight request claims the fenced lease and dispatches to the queue;
-    // overlapping replays fail closed (503) or observe queued (202), never double-sending.
-    const statusCodes = responses.map((res) => res.statusCode);
-    expect(statusCodes.filter((code) => code === 202).length).toBeGreaterThanOrEqual(1);
-    expect(statusCodes.every((code) => code === 202 || code === 503)).toBe(true);
-    expect(getSendAttempts()).toBe(1);
-    expect(effects.queuedReferences).toHaveLength(1);
-    expect(effects.runs.size).toBe(1);
-    expect(effects.comments.size).toBe(1);
-    expect(effects.debits.size).toBe(1);
+    // Release Request 1 so it confirms the outbox row and acknowledges with 202.
+    releaseSend.resolve();
+    const first = await firstPromise;
+    expect(first.statusCode).toBe(202);
+    expect(sendCalls).toBe(1);
+    expect(sentReferences).toHaveLength(1);
 
-    // Subsequent redelivery after commit acknowledges cleanly with zero extra sends.
-    const followUp = await postSignedWebhook(app, { deliveryId, body });
-    expect(followUp.statusCode).toBe(202);
-    expect(getSendAttempts()).toBe(1);
-    expect(effects.runs.size).toBe(1);
-    expect(effects.comments.size).toBe(1);
-    expect(effects.debits.size).toBe(1);
+    // Subsequent replay after confirmation returns 202 with zero extra queue sends.
+    const afterConfirm = await postSignedWebhook(app, { deliveryId, body });
+    expect(afterConfirm.statusCode).toBe(202);
+    expect(sendCalls).toBe(1);
+    expect(sentReferences).toHaveLength(1);
   });
 
-  it('recovers from a transient queue failure on redelivery without producing duplicate effects', async () => {
-    const { app, inbox, effects, getSendAttempts } = createRedeliveryHarness({
-      sendHook: async (_reference, attempt) => {
-        if (attempt === 1) {
+  it('respects deterministic backoff after transient queue failure and delivers once on redelivery', async () => {
+    let sendAttempts = 0;
+    const { app, store, sentReferences, advanceClockMs } = createHarness({
+      initialRetryMs: 1_000,
+      sendHook: async () => {
+        sendAttempts += 1;
+        if (sendAttempts === 1) {
           throw new QueueError('send', 'failed', 'transport');
         }
       },
@@ -439,41 +416,132 @@ describe('webhook redelivery idempotency (#760, CTR-E04-F02-T02)', () => {
     const deliveryId = '6d8b9f12-4321-4a5b-9c8d-7e6f5a4b3c2d';
     const body = makePullRequestBody();
 
-    // 1st attempt: durable inbox accepts, queue fails -> 503 (never falsely acknowledged).
+    // 1st attempt: inbox commits pending row, queue fails -> 503 and deferred by 1000ms.
     const failed = await postSignedWebhook(app, { deliveryId, body });
     expect(failed.statusCode).toBe(503);
-    expect(getSendAttempts()).toBe(1);
-    expect(effects.queuedReferences).toHaveLength(0);
-    expect(effects.runs.size).toBe(0);
-    expect(effects.comments.size).toBe(0);
-    expect(effects.debits.size).toBe(0);
-    expect(inbox.deliveries.size).toBe(1);
+    expect(sendAttempts).toBe(1);
+    expect(sentReferences).toHaveLength(0);
+    expect(store.deliveries.size).toBe(1);
 
-    // Wait past the 10ms initialRetryMs backoff before GitHub redelivers.
-    await sleep(25);
+    // Immediate redelivery before backoff expires must not re-claim or re-send.
+    const tooEarly = await postSignedWebhook(app, { deliveryId, body });
+    expect(tooEarly.statusCode).toBe(503);
+    expect(sendAttempts).toBe(1);
+    expect(sentReferences).toHaveLength(0);
 
-    // 2nd attempt (redelivery): reuses same persisted outbox row, dispatches once, returns 202.
+    // Advance deterministic clock past initialRetryMs; redelivery re-claims the SAME reference
+    // and confirms queued on the single successful queue send.
+    advanceClockMs(1_000);
     const recovered = await postSignedWebhook(app, { deliveryId, body });
     expect(recovered.statusCode).toBe(202);
-    expect(getSendAttempts()).toBe(2);
-    expect(inbox.deliveries.size).toBe(1);
-    expect(effects.queuedReferences).toHaveLength(1);
-    expect(effects.runs.size).toBe(1);
-    expect(effects.comments.size).toBe(1);
-    expect(effects.debits.size).toBe(1);
+    expect(sendAttempts).toBe(2);
+    expect(store.deliveries.size).toBe(1);
+    expect(sentReferences).toHaveLength(1);
 
-    // 3rd attempt (duplicate redelivery): short-circuits on queued state, zero extra sends.
-    const duplicate = await postSignedWebhook(app, { deliveryId, body });
-    expect(duplicate.statusCode).toBe(202);
-    expect(getSendAttempts()).toBe(2);
-    expect(effects.queuedReferences).toHaveLength(1);
-    expect(effects.runs.size).toBe(1);
-    expect(effects.comments.size).toBe(1);
-    expect(effects.debits.size).toBe(1);
+    // Subsequent duplicate redelivery returns 202 without invoking queue.send again.
+    const replay = await postSignedWebhook(app, { deliveryId, body });
+    expect(replay.statusCode).toBe(202);
+    expect(sendAttempts).toBe(2);
+    expect(sentReferences).toHaveLength(1);
   });
 
-  it('rejects a conflicting payload or event header on a replayed delivery ID with 409', async () => {
-    const { app, effects, getSendAttempts } = createRedeliveryHarness();
+  it('rejects stale-epoch confirm and stale-epoch defer in OutboxDispatcher after lease expiry', async () => {
+    // Sub-case A: Worker 1 pauses in queue.send past leaseMs; Worker 2 reclaims with epoch 2
+    // and confirms; Worker 1 resumes and its stale confirm is fenced (HTTP 503, outcome: stale).
+    const firstSendStarted = createDeferred();
+    const releaseFirstSend = createDeferred();
+    let sendCalls = 0;
+
+    const harnessA = createHarness({
+      leaseMs: 10_000,
+      sendHook: async () => {
+        sendCalls += 1;
+        if (sendCalls === 1) {
+          firstSendStarted.resolve();
+          await releaseFirstSend.promise;
+        }
+      },
+    });
+    const deliveryIdA = '33333333-3333-4333-8333-333333333333';
+    const bodyA = makePullRequestBody();
+
+    const staleRequestPromise = postSignedWebhook(harnessA.app, {
+      deliveryId: deliveryIdA,
+      body: bodyA,
+    });
+    await firstSendStarted.promise;
+
+    // Expire Worker 1's lease deterministically and let a redelivery reclaim with epoch 2.
+    harnessA.advanceClockMs(10_001);
+    const reclaiming = await postSignedWebhook(harnessA.app, {
+      deliveryId: deliveryIdA,
+      body: bodyA,
+    });
+    expect(reclaiming.statusCode).toBe(202);
+
+    // Resume Worker 1: its confirm(epoch=1) must fail fencing -> stale event + HTTP 503.
+    releaseFirstSend.resolve();
+    const staleResponse = await staleRequestPromise;
+    expect(staleResponse.statusCode).toBe(503);
+    expect(
+      harnessA.events.some((event) => event.phase === 'confirm' && event.outcome === 'stale'),
+    ).toBe(true);
+
+    // Further redelivery observes committed queued state with zero additional sends.
+    const afterRecovery = await postSignedWebhook(harnessA.app, {
+      deliveryId: deliveryIdA,
+      body: bodyA,
+    });
+    expect(afterRecovery.statusCode).toBe(202);
+    expect(sendCalls).toBe(2);
+
+    // Sub-case B: Worker 1 fails after its lease was reclaimed by Worker 2 -> stale defer must
+    // NOT clear Worker 2's active lease.
+    const failSendStarted = createDeferred();
+    const releaseFailSend = createDeferred();
+    const secondSendStarted = createDeferred();
+    const releaseSecondSend = createDeferred();
+    let callsB = 0;
+
+    const harnessB = createHarness({
+      leaseMs: 10_000,
+      sendHook: async () => {
+        callsB += 1;
+        if (callsB === 1) {
+          failSendStarted.resolve();
+          await releaseFailSend.promise;
+          throw new QueueError('send', 'failed', 'transport');
+        }
+        secondSendStarted.resolve();
+        await releaseSecondSend.promise;
+      },
+    });
+    const deliveryIdB = '44444444-4444-4444-8444-444444444444';
+    const bodyB = makePullRequestBody();
+
+    const firstB = postSignedWebhook(harnessB.app, { deliveryId: deliveryIdB, body: bodyB });
+    await failSendStarted.promise;
+
+    // Lease expires; Worker 2 reclaims epoch 2 and enters queue.send.
+    harnessB.advanceClockMs(10_001);
+    const secondB = postSignedWebhook(harnessB.app, { deliveryId: deliveryIdB, body: bodyB });
+    await secondSendStarted.promise;
+
+    // Worker 1 now fails and tries to defer epoch 1 -> fenced as stale without harming epoch 2.
+    releaseFailSend.resolve();
+    expect((await firstB).statusCode).toBe(503);
+    expect(
+      harnessB.events.some((event) => event.phase === 'defer' && event.outcome === 'stale'),
+    ).toBe(true);
+
+    // Worker 2's lease is intact and confirms cleanly -> HTTP 202.
+    releaseSecondSend.resolve();
+    expect((await secondB).statusCode).toBe(202);
+    expect(harnessB.sentReferences).toHaveLength(1);
+  });
+
+  it('rejects a conflicting payload or event header on a replayed delivery ID with 409 and zero dispatch', async () => {
+    const { app, sentReferences, getDispatchCalls } = createHarness();
     const deliveryId = '9c1e5b20-1122-4334-8556-778899aabbcc';
     const originalBody = makePullRequestBody({ action: 'opened' });
     const mutatedBody = makePullRequestBody({ action: 'synchronize' });
@@ -495,46 +563,12 @@ describe('webhook redelivery idempotency (#760, CTR-E04-F02-T02)', () => {
     });
     expect(conflictingEvent.statusCode).toBe(409);
 
-    expect(getSendAttempts()).toBe(1);
-    expect(effects.runs.size).toBe(1);
-    expect(effects.comments.size).toBe(1);
-    expect(effects.debits.size).toBe(1);
+    expect(getDispatchCalls()).toBe(1);
+    expect(sentReferences).toHaveLength(1);
   });
 
-  it('deduplicates distinct delivery IDs for the same installation, PR and head SHA while running new head SHAs', async () => {
-    const { app, effects } = createRedeliveryHarness();
-    const bodyShaA = makePullRequestBody({ headSha: HEAD_SHA_A });
-    const bodyShaB = makePullRequestBody({ headSha: HEAD_SHA_B });
-
-    const first = await postSignedWebhook(app, {
-      deliveryId: '10000000-0000-4000-8000-000000000001',
-      body: bodyShaA,
-    });
-    const secondDifferentDeliverySameHead = await postSignedWebhook(app, {
-      deliveryId: '10000000-0000-4000-8000-000000000002',
-      body: bodyShaA,
-    });
-
-    expect(first.statusCode).toBe(202);
-    expect(secondDifferentDeliverySameHead.statusCode).toBe(202);
-    // Downstream (installation + repo + pull + headSha) idempotency suppresses a second run/comment/debit.
-    expect(effects.runs.size).toBe(1);
-    expect(effects.comments.size).toBe(1);
-    expect(effects.debits.size).toBe(1);
-
-    // A new commit SHA on the same PR legitimately produces a second run/comment/debit.
-    const newCommit = await postSignedWebhook(app, {
-      deliveryId: '10000000-0000-4000-8000-000000000003',
-      body: bodyShaB,
-    });
-    expect(newCommit.statusCode).toBe(202);
-    expect(effects.runs.size).toBe(2);
-    expect(effects.comments.size).toBe(2);
-    expect(effects.debits.size).toBe(2);
-  });
-
-  it('scopes delivery deduplication per GitHub App namespace (review vs planner)', async () => {
-    const { app, getSendAttempts } = createRedeliveryHarness();
+  it('propagates distinct app/appId credentials per route and rejects cross-app signatures before acceptance', async () => {
+    const { app, store, sentReferences, getDispatchCalls } = createHarness();
     const sharedGuid = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
     const reviewBody = makePullRequestBody();
     const plannerBody = Buffer.from(
@@ -546,6 +580,18 @@ describe('webhook redelivery idempotency (#760, CTR-E04-F02-T02)', () => {
       }),
     );
 
+    // Cross-app secret must fail signature verification (401) before store.accept is called.
+    const crossAppSigned = await postSignedWebhook(app, {
+      appName: 'planner',
+      secret: REVIEW_SECRET_CURRENT,
+      deliveryId: sharedGuid,
+      event: 'issue_comment',
+      body: plannerBody,
+    });
+    expect(crossAppSigned.statusCode).toBe(401);
+    expect(store.acceptedRecords).toHaveLength(0);
+
+    // Review and planner routes each attach their configured server app & appId to the record.
     const reviewFirst = await postSignedWebhook(app, {
       appName: 'review',
       deliveryId: sharedGuid,
@@ -567,7 +613,52 @@ describe('webhook redelivery idempotency (#760, CTR-E04-F02-T02)', () => {
     expect(reviewFirst.statusCode).toBe(202);
     expect(plannerFirst.statusCode).toBe(202);
     expect(plannerReplay.statusCode).toBe(202);
-    // 1 dispatch for review + 1 dispatch for planner; planner replay emits 0 extra sends.
-    expect(getSendAttempts()).toBe(2);
+    expect(store.acceptedRecords[0]).toMatchObject({
+      app: 'review',
+      appId: APP_IDS.review,
+      deliveryId: sharedGuid,
+    });
+    expect(store.acceptedRecords[1]).toMatchObject({
+      app: 'planner',
+      appId: APP_IDS.planner,
+      deliveryId: sharedGuid,
+    });
+    // Planner replay short-circuits dispatch cleanly; total queue sends = 1 review + 1 planner.
+    expect(getDispatchCalls()).toBe(2);
+    expect(sentReferences).toHaveLength(2);
+  });
+
+  it('derives stable tenant/run/delivery/headSha idempotency keys via @ctr/core on real delivery IDs', () => {
+    const deliveryA = '10000000-0000-4000-8000-000000000001';
+    const deliveryB = '10000000-0000-4000-8000-000000000002';
+
+    const firstKey = deriveIdempotencyKey({
+      tenantId: TENANT_ID,
+      runId: 'run-17',
+      deliveryId: deliveryA,
+      sourceSha: HEAD_SHA_A,
+    });
+    const replayKey = deriveIdempotencyKey({
+      tenantId: TENANT_ID,
+      runId: 'run-17',
+      deliveryId: deliveryA,
+      sourceSha: HEAD_SHA_A,
+    });
+    const differentDeliveryKey = deriveIdempotencyKey({
+      tenantId: TENANT_ID,
+      runId: 'run-17',
+      deliveryId: deliveryB,
+      sourceSha: HEAD_SHA_A,
+    });
+    const differentHeadShaKey = deriveIdempotencyKey({
+      tenantId: TENANT_ID,
+      runId: 'run-17',
+      deliveryId: deliveryA,
+      sourceSha: HEAD_SHA_B,
+    });
+
+    expect(replayKey).toBe(firstKey);
+    expect(differentDeliveryKey).not.toBe(firstKey);
+    expect(differentHeadShaKey).not.toBe(firstKey);
   });
 });
