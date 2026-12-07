@@ -6,8 +6,9 @@ Harden `sanitizePublishedText` across the publication sanitizer security bundle:
 
 - Prevent internal `\uE000CTRQK…\uE001` / `\uE000CTRNAME…\uE001` placeholder leaks across
   nested single- and double-quoted credential assignments (#1241).
-- Strip all assigned Unicode `Default_Ignorable_Code_Point` ranges (literal and
-  entity-encoded) before credential and token matching (#1224).
+- Strip all Unicode `Default_Ignorable_Code_Point` ranges (including unassigned/reserved
+  ranges `U+FFF0-U+FFF8` and `U+E0000-U+E0FFF`, literal and entity-encoded) before
+  credential and token matching (#1224).
 - Share one flat-span recognizer for `ghs_` prefix/body formatting splits and legacy token
   shapes (`gh[pour]_`, `github_pat_`, `AKIA`, `xox[baprs]-`) (#1218).
 - Alias overlong (>500-char), entity-encoded, backslash-escaped, and inline-formatted

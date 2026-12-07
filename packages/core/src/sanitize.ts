@@ -1011,6 +1011,109 @@ function normalizedCredentialName(name: string): string {
   return stripControlCharacters(decoded).replace(/\\+([_.-])/g, '$1');
 }
 
+function isCredentialKeyChar(code: number): boolean {
+  return (
+    (code >= 0x30 && code <= 0x39) ||
+    (code >= 0x41 && code <= 0x5a) ||
+    (code >= 0x61 && code <= 0x7a) ||
+    code === 0x5f ||
+    code === 0x2e ||
+    code === 0x2d
+  );
+}
+
+/**
+ * Scan a key run matching `(?:[A-Za-z0-9_.-]|\\+[_.-])+` starting at `start` in linear
+ * time without regex backtracking (#1108).
+ */
+function scanKeyRunEnd(source: string, start: number): number {
+  let pos = start;
+  while (pos < source.length) {
+    const code = source.charCodeAt(pos);
+    if (isCredentialKeyChar(code)) {
+      pos++;
+      continue;
+    }
+    if (code === 0x5c) {
+      let bsEnd = pos + 1;
+      while (bsEnd < source.length && source.charCodeAt(bsEnd) === 0x5c) bsEnd++;
+      if (bsEnd < source.length) {
+        const next = source.charCodeAt(bsEnd);
+        if (next === 0x5f || next === 0x2e || next === 0x2d) {
+          pos = bsEnd + 1;
+          continue;
+        }
+      }
+    }
+    break;
+  }
+  return pos;
+}
+
+interface ScannedKeyToken {
+  readonly start: number;
+  readonly end: number;
+  readonly inner: string;
+  readonly isFormatted: boolean;
+}
+
+/**
+ * Strictly O(N) scanner for bare or inline-formatted (`*`, `**`, `***`, `~~`, `` `+ ``)
+ * credential keys, avoiding unbounded backtick-run or backslash-run backtracking (#1108).
+ */
+function scanBareOrFormattedKeys(source: string): ScannedKeyToken[] {
+  const tokens: ScannedKeyToken[] = [];
+  let i = 0;
+  while (i < source.length) {
+    const code = source.charCodeAt(i);
+    if (code === 0x2a || code === 0x7e || code === 0x60) {
+      let runEnd = i + 1;
+      while (runEnd < source.length && source.charCodeAt(runEnd) === code) runEnd++;
+      const width = runEnd - i;
+      const validOpener =
+        (code === 0x2a && width <= 3) || (code === 0x7e && width === 2) || code === 0x60;
+      if (validOpener) {
+        const innerEnd = scanKeyRunEnd(source, runEnd);
+        if (innerEnd > runEnd) {
+          let closeEnd = innerEnd;
+          while (closeEnd < source.length && source.charCodeAt(closeEnd) === code) closeEnd++;
+          const closeWidth = closeEnd - innerEnd;
+          if ((code === 0x60 && closeWidth === width) || (code !== 0x60 && closeWidth >= width)) {
+            const tokenEnd = innerEnd + width;
+            tokens.push({
+              start: i,
+              end: tokenEnd,
+              inner: source.slice(runEnd, innerEnd),
+              isFormatted: true,
+            });
+            i = tokenEnd;
+            continue;
+          }
+        }
+      }
+      i = runEnd;
+      continue;
+    }
+    const keyEnd = scanKeyRunEnd(source, i);
+    if (keyEnd > i) {
+      tokens.push({
+        start: i,
+        end: keyEnd,
+        inner: source.slice(i, keyEnd),
+        isFormatted: false,
+      });
+      i = keyEnd;
+      continue;
+    }
+    if (code === 0x5c) {
+      while (i < source.length && source.charCodeAt(i) === 0x5c) i++;
+      continue;
+    }
+    i++;
+  }
+  return tokens;
+}
+
 interface AliasedKeys {
   readonly text: string;
   readonly restore: (value: string, points?: EnvelopePoint[]) => string;
@@ -1137,22 +1240,18 @@ function aliasOverlongCredentialKeys(
     }
     // Pass 2: bare overlong/escaped or inline-formatted keys (`**secret** =`, `api\_key =`, `A{501}secret =`).
     const overlapsQuoted = makeOverlapChecker(replacements.length);
-    const bareOrFormatted =
-      /(\*{1,3}|~{2}|`+)((?:[A-Za-z0-9_.-]|\\+[_.-])+)\1|(?:[A-Za-z0-9_.-]|\\+[_.-])+/g;
-    while ((match = bareOrFormatted.exec(text)) !== null) {
-      const start = match.index;
-      const end = bareOrFormatted.lastIndex;
+    for (const token of scanBareOrFormattedKeys(text)) {
+      const { start, end, inner, isFormatted } = token;
       if (overlapsQuoted(start, end)) continue;
-      const isFormatted = match[1] !== undefined;
-      const inner = isFormatted ? match[2]! : match[0];
       const decoded = inner.replace(/\\+([_.-])/g, '$1');
       const delim = assignmentDelimiterAt(text, end);
       if (!delim) continue;
       const encodedDelim = delim.end - delim.start > 1;
       const adjacent = precededByFieldSeparator(text, start);
+      const rawToken = text.slice(start, end);
       if (
         !(isFormatted && (adjacent || aliasStandaloneFormatted)) &&
-        !needsKeyAlias(match[0], decoded, encodedDelim, adjacent)
+        !needsKeyAlias(rawToken, decoded, encodedDelim, adjacent)
       ) {
         continue;
       }
@@ -1161,20 +1260,18 @@ function aliasOverlongCredentialKeys(
         replacements.push({
           start,
           end: delim.end,
-          value: makeAlias(match[0], decoded, delim.normalized),
+          value: makeAlias(rawToken, decoded, delim.normalized),
         });
       } else {
         replacements.push({
           start,
           end,
-          value: makeAlias(match[0], decoded),
+          value: makeAlias(rawToken, decoded),
         });
       }
     }
   } else {
     const view = decodedSourceView(text);
-    const bareOrFormatted =
-      /(\*{1,3}|~{2}|`+)((?:[A-Za-z0-9_.-]|\\+[_.-])+)\1|(?:[A-Za-z0-9_.-]|\\+[_.-])+/g;
     const quotedPattern = /"[^"\r\n]*"|'[^'\r\n]*'/g;
     let match: RegExpExecArray | null;
     while ((match = quotedPattern.exec(view.text)) !== null) {
@@ -1220,15 +1317,14 @@ function aliasOverlongCredentialKeys(
       }
     }
     const overlapsQuoted = makeOverlapChecker(replacements.length);
-    while ((match = bareOrFormatted.exec(view.text)) !== null) {
-      const isFormatted = match[1] !== undefined;
-      const inner = isFormatted ? match[2]! : match[0];
+    for (const token of scanBareOrFormattedKeys(view.text)) {
+      const { start, end, inner, isFormatted } = token;
       const decoded = inner.replace(/\\+([_.-])/g, '$1');
       if (!CREDENTIAL_KEY_PATTERN.test(decoded)) continue;
-      const delim = assignmentDelimiterAt(view.text, bareOrFormatted.lastIndex);
+      const delim = assignmentDelimiterAt(view.text, end);
       if (!delim) continue;
-      const rawStart = view.starts[match.index]!;
-      const rawEnd = view.ends[bareOrFormatted.lastIndex - 1]!;
+      const rawStart = view.starts[start]!;
+      const rawEnd = view.ends[end - 1]!;
       const rawDelimStart = view.starts[delim.start]!;
       const rawDelimEnd = view.ends[delim.end - 1]!;
       if (overlapsQuoted(rawStart, rawDelimEnd)) continue;
@@ -1236,7 +1332,7 @@ function aliasOverlongCredentialKeys(
       const encodedDelim =
         rawDelimEnd - rawDelimStart > 1 ||
         text.slice(rawDelimStart, rawDelimEnd) !== delim.normalized;
-      const adjacent = precededByFieldSeparator(view.text, match.index);
+      const adjacent = precededByFieldSeparator(view.text, start);
       if (
         !(isFormatted && (adjacent || aliasStandaloneFormatted)) &&
         !needsKeyAlias(rawKey, decoded, encodedDelim, adjacent)
@@ -1278,7 +1374,7 @@ function aliasOverlongCredentialKeys(
       replaceTracked(
         value,
         /\uE000CTRNAME(\d+)\uE001(?:secret)?/g,
-        (marker, index) => names[Number(index)] ?? marker,
+        (_marker, index) => names[Number(index)] ?? REDACTED,
         restorePoints,
       ),
   };
@@ -1953,7 +2049,7 @@ function redactQuotedKeyAssignments(text: string, points?: EnvelopePoint[]): Quo
       replaceTracked(
         value,
         /\uE000CTRQK(\d+)\uE001/g,
-        (_match, index) => saved[Number(index)] ?? _match,
+        (_match, index) => saved[Number(index)] ?? REDACTED,
         restorePoints,
       ),
   };
@@ -1982,13 +2078,14 @@ function stripControlCharacters(text: string, points?: TrackedPoint[]): string {
       (code >= 0xf0000 && code <= 0xffffd) ||
       (code >= 0x100000 && code <= 0x10fffd) ||
       // Remaining Unicode Default_Ignorable_Code_Point ranges (#1224): Hangul fillers,
-      // Khmer inherent vowels, shorthand/musical format controls, tag block, and VS supplement.
+      // Khmer inherent vowels, unassigned ignorable specials, shorthand/musical format
+      // controls, and the full Plane 14 tag/variation-selector ignorable block.
       (code >= 0x115f && code <= 0x1160) ||
       (code >= 0x17b4 && code <= 0x17b5) ||
+      (code >= 0xfff0 && code <= 0xfff8) ||
       (code >= 0x1bca0 && code <= 0x1bca3) ||
       (code >= 0x1d173 && code <= 0x1d17a) ||
-      (code >= 0xe0000 && code <= 0xe007f) ||
-      (code >= 0xe0100 && code <= 0xe01ef) ||
+      (code >= 0xe0000 && code <= 0xe0fff) ||
       code === 0x034f ||
       code === 0x061c ||
       code === 0x200b ||
@@ -2250,7 +2347,9 @@ function classifyRemovedPayload(
 ): { kind: RemovedOwnerKind; hiddenChars: number } {
   let inner = raw;
   if (source === 'comment') {
-    inner = raw.replace(/^<!--/, '').replace(/-->$/, '');
+    if (inner.startsWith('<!--')) inner = inner.slice(4);
+    if (inner.endsWith('--!>')) inner = inner.slice(0, -4);
+    else if (inner.endsWith('-->')) inner = inner.slice(0, -3);
   } else if (source === 'tag') {
     // Inspect attribute values inside `<tag attr="value">`; complete empty or closed
     // credential attributes (e.g. `data-password=""`) are not open pending headers.
@@ -2317,14 +2416,18 @@ function applyRemovedOwnerContinuations(
       }
       if (usedRemoval && bodyChars >= 20) {
         spans.push({ start: match.index, end: pos });
-        ghsPattern.lastIndex = pos;
       }
+      ghsPattern.lastIndex = pos;
     }
   }
 
   // 2. Resolve pending Bearer and pending assignment headers (bridging neutral removals per ADR 0011).
   const bearerToken = /[A-Za-z0-9._~+/-]+=*/y;
+  let stringMask: Uint8Array | undefined;
+  let maxBalancedEnd = 0;
+  let coveredToEof = false;
   for (const removal of removals) {
+    if (coveredToEof) break;
     if (removal.kind !== 'pending-bearer' && removal.kind !== 'pending-assignment') continue;
     let pos = removal.end;
     const allowNewline = removal.kind === 'pending-bearer';
@@ -2370,7 +2473,22 @@ function applyRemovedOwnerContinuations(
           valEnd = closed;
         }
       } else if (first === '{' || first === '[') {
-        valEnd = balancedValueEnd(text, pos) ?? text.length;
+        stringMask ??= quotedStringMask(text);
+        if (stringMask[pos] === 1) {
+          valEnd = quotedRegionEnd(text, stringMask, pos);
+        } else if (pos < maxBalancedEnd) {
+          // Already strictly enclosed by a previously matched balanced composite span.
+          continue;
+        } else {
+          const balanced = balancedValueEnd(text, pos);
+          if (balanced === undefined) {
+            valEnd = text.length;
+            coveredToEof = true;
+          } else {
+            valEnd = balanced;
+            if (balanced > maxBalancedEnd) maxBalancedEnd = balanced;
+          }
+        }
       }
       if (valEnd === pos) {
         while (valEnd < text.length && !/[\s,}\n]/.test(text.charAt(valEnd))) {
@@ -2623,13 +2741,59 @@ function removeMarkup(input: string, marked = false, removals?: RemovedOwnerSpan
           }
           const inlineRemovals: RemovedOwnerSpan[] | undefined = removals ? [] : undefined;
           prose = removeInlineUnfinished(plain, prose, positions, inlineRemovals, outputLength);
+          const linkEdits: [number, number, number][] = [];
+          const linkImageRemovals: RemovedOwnerSpan[] = [];
+          let linkDelta = 0;
           const replaced = prose.replace(
             /(!?)\[([^\]\n]*)\]\(\s*(?:[a-z][a-z0-9+.-]{0,63}:|\/\/)[^\n)]*(?:\)|$)/gi,
-            (_match, image: string, label: string) =>
-              image ? '[image removed]' : `${label} [link removed]`,
+            (match, image: string, label: string, offset: number) => {
+              const absStart = outputLength + offset;
+              const absEnd = absStart + match.length;
+              if (image) {
+                const rep = '[image removed]';
+                if (removals !== undefined) {
+                  linkEdits.push([absStart, absEnd, rep.length]);
+                  const info = classifyRemovedPayload(label, 'image');
+                  linkImageRemovals.push({
+                    start: absStart + linkDelta,
+                    end: absStart + linkDelta + rep.length,
+                    ...info,
+                  });
+                }
+                linkDelta += rep.length - match.length;
+                return rep;
+              }
+              const rep = `${label} [link removed]`;
+              if (removals !== undefined) {
+                // Track removal of `[` and replacement of `](url)` separately so any
+                // inline HTML removal inside `label` keeps its exact mapped position.
+                linkEdits.push([absStart, absStart + 1, 0]);
+                linkEdits.push([absStart + 1 + label.length, absEnd, ' [link removed]'.length]);
+              }
+              linkDelta += rep.length - match.length;
+              return rep;
+            },
           );
-          if (inlineRemovals && inlineRemovals.length > 0 && replaced === prose) {
-            removals!.push(...inlineRemovals);
+          if (removals !== undefined) {
+            if (inlineRemovals && inlineRemovals.length > 0) {
+              if (linkEdits.length > 0) {
+                const pts: TrackedPoint[] = [];
+                for (const r of inlineRemovals) {
+                  pts.push({ at: r.start }, { at: r.end });
+                }
+                moveEnvelopePoints(pts, linkEdits);
+                for (let idx = 0; idx < inlineRemovals.length; idx++) {
+                  inlineRemovals[idx]!.start = pts[2 * idx]!.at;
+                  inlineRemovals[idx]!.end = pts[2 * idx + 1]!.at;
+                }
+              }
+              for (const r of inlineRemovals) {
+                if (r.start < r.end) removals.push(r);
+              }
+            }
+            if (linkImageRemovals.length > 0) {
+              removals.push(...linkImageRemovals);
+            }
           }
           push(replaced);
         } else if (token.type === 'code_inline') push(token.content);
@@ -2701,6 +2865,7 @@ export function sanitizePublishedText(
     ));
   }
   if (removals.length > 0) {
+    removals.sort((a, b) => a.start - b.start);
     const removalPoints: TrackedPoint[] = [];
     for (const r of removals) {
       removalPoints.push({ at: r.start }, { at: r.end });

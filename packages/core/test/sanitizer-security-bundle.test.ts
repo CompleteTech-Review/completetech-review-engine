@@ -72,6 +72,8 @@ describe('sanitizer security bundle (#1241, #1224, #1218, #1117, #1186, #1088, #
       ['Khmer Vowel Inherent Aa', 0x17b5],
       ['Mongolian Free Variation Selector Four', 0x180f],
       ['Halfwidth Hangul Filler', 0xffa0],
+      ['Unassigned Default Ignorable Specials Start', 0xfff0],
+      ['Unassigned Default Ignorable Specials End', 0xfff8],
       ['Shorthand Format Letter Overlap', 0x1bca0],
       ['Shorthand Format Up Step', 0x1bca3],
       ['Musical Symbol Begin Beam', 0x1d173],
@@ -79,8 +81,11 @@ describe('sanitizer security bundle (#1241, #1224, #1218, #1117, #1186, #1088, #
       ['Language Tag', 0xe0001],
       ['Tag Latin Small Letter A', 0xe0061],
       ['Cancel Tag', 0xe007f],
+      ['Unassigned Plane 14 Ignorable Start', 0xe0080],
       ['Variation Selector-17', 0xe0100],
       ['Variation Selector-256', 0xe01ef],
+      ['Unassigned Plane 14 Ignorable Supplement Start', 0xe01f0],
+      ['Unassigned Plane 14 Ignorable Supplement End', 0xe0fff],
     ];
 
     it.each(ignorableSamples)(
@@ -114,14 +119,13 @@ describe('sanitizer security bundle (#1241, #1224, #1218, #1117, #1186, #1088, #
       },
     );
 
-    it('covers every assigned Unicode Default_Ignorable_Code_Point known to the runtime', () => {
-      const assignedIgnorable = /^(?=\p{Default_Ignorable_Code_Point})(?!\p{Cn}).$/u;
+    it('covers every Unicode Default_Ignorable_Code_Point (assigned and unassigned) known to the runtime', () => {
+      const anyIgnorable = /^\p{Default_Ignorable_Code_Point}$/u;
       const missing: string[] = [];
       for (let cp = 0; cp <= 0x10ffff; cp++) {
         if (cp >= 0xd800 && cp <= 0xdfff) continue;
         const ch = String.fromCodePoint(cp);
-        if (!assignedIgnorable.test(ch)) continue;
-        // Skip U+200B which presentText only injects after @/#, never for `a<ch>b`.
+        if (!anyIgnorable.test(ch)) continue;
         const out = sanitizePublishedText(`a${ch}b`);
         if (out !== 'ab') {
           missing.push(`U+${cp.toString(16).toUpperCase().padStart(4, '0')}`);
@@ -291,6 +295,7 @@ describe('sanitizer security bundle (#1241, #1224, #1218, #1117, #1186, #1088, #
     it.each([
       '<!--password=-->SECRET_CONT SENTINEL',
       '<i a="password=">SECRET_CONT SENTINEL',
+      '[lead <b title="password=" SECRET_CONT](https://a.test) SENTINEL',
       '![password=](https://example.com/a.png)SECRET_CONT SENTINEL',
       '![password=](https://example.com/a.png) SECRET_CONT SENTINEL',
       '\\href{https://example.com/a?password=}{}SECRET_CONT SENTINEL',
@@ -327,8 +332,64 @@ describe('sanitizer security bundle (#1241, #1224, #1218, #1117, #1186, #1088, #
       },
     );
 
+    it('retains inline unfinished-tag pending-assignment removals alongside co-located links (ADR 0011)', () => {
+      const trailingUnclosedLink = sanitizePublishedText(
+        '<b title="password=" SECRETVALUE999 [x](https://a.test',
+      );
+      expect(trailingUnclosedLink).not.toContain('SECRETVALUE999');
+      expect(trailingUnclosedLink).toContain('\\[html removed\\]');
+      expect(trailingUnclosedLink).toContain('\\[REDACTED\\]');
+      expect(trailingUnclosedLink).toContain('\\[link removed\\]');
+
+      const trailingClosedLink = sanitizePublishedText(
+        '<b title="password=" SECRETVALUE999 [x](https://a.test)\nSENTINEL',
+      );
+      expect(trailingClosedLink).not.toContain('SECRETVALUE999');
+      expect(trailingClosedLink).toContain('\\[html removed\\]');
+      expect(trailingClosedLink).toContain('\\[REDACTED\\]');
+      expect(trailingClosedLink).toContain('SENTINEL');
+
+      const leadingClosedLink = sanitizePublishedText(
+        '[x](https://a.test) <b title="password=" SECRETVALUE999',
+      );
+      expect(leadingClosedLink).not.toContain('SECRETVALUE999');
+      expect(leadingClosedLink).toContain('\\[html removed\\]');
+      expect(leadingClosedLink).toContain('\\[link removed\\]');
+
+      const leadingUnclosedLink = sanitizePublishedText(
+        '[x](https://a.test <b title="password=" SECRETVALUE999',
+      );
+      expect(leadingUnclosedLink).not.toContain('SECRETVALUE999');
+      expect(leadingUnclosedLink).toContain('\\[link removed\\]');
+    });
+
     it('preserves short ghs_ prose control without hidden body fragments', () => {
       expect(sanitizePublishedText('ghs_123_short SENTINEL')).toBe('ghs\\_123\\_short SENTINEL');
+    });
+
+    it('keeps encoded scalar envelopes aligned with removed-owner continuations and code-wrapped tokens', () => {
+      const preceding = sanitizePublishedText(
+        'secret=&quot;ENV_HEAD " keep=ENV_TAIL&quot; <!--password=-->CONT_SECRET SENTINEL',
+      );
+      expect(preceding).not.toContain('ENV_HEAD');
+      expect(preceding).not.toContain('ENV_TAIL');
+      expect(preceding).not.toContain('CONT_SECRET');
+      expect(preceding).toContain('SENTINEL');
+
+      const enclosing = sanitizePublishedText(
+        'secret=&quot;ENV_HEAD <!--password=--> ENV_TAIL&quot; SENTINEL',
+      );
+      expect(enclosing).not.toContain('ENV_HEAD');
+      expect(enclosing).not.toContain('ENV_TAIL');
+      expect(enclosing).toContain('SENTINEL');
+
+      const sharedCodeAndEmphasis = sanitizePublishedText(
+        `\` secret=&quot;ENV_HEAD " keep=ENV_TAIL&quot; public **ghs**_${SYNTHETIC_GHS_BODY}\``,
+      );
+      expect(sharedCodeAndEmphasis).not.toContain('ENV_HEAD');
+      expect(sharedCodeAndEmphasis).not.toContain('ENV_TAIL');
+      expect(sharedCodeAndEmphasis).not.toContain('9876543210');
+      expect(sharedCodeAndEmphasis).toContain('public');
     });
   });
 
@@ -341,6 +402,21 @@ describe('sanitizer security bundle (#1241, #1224, #1218, #1117, #1186, #1088, #
       ['dense HTML tag quote closers', `<${'a="secret=">'.repeat(15_000)}`],
       ['dense image alt closers', `![${'secret=]('.repeat(15_000)})`],
       ['dense href closers', `\\href{${'secret=}{}'.repeat(15_000)}`],
+      [
+        'long backtick run before long word (12 KB)',
+        `${'`'.repeat(6000)}${'a'.repeat(6000)} token:x`,
+      ],
+      [
+        'very long backtick run before long word (100 KB)',
+        `${'`'.repeat(50_000)}${'a'.repeat(50_000)} token:x`,
+      ],
+      ['long backslash run before assignment', `${'\\'.repeat(100_000)}x token:y`],
+      [
+        'nested balanced href pending-assignment objects',
+        `${'\\href{password=}{}{'.repeat(4000)}${'}'.repeat(4000)}`,
+      ],
+      ['unclosed href pending-assignment objects', '\\href{password=}{}{'.repeat(4000)],
+      ['repeated ghs_ prefixes with hidden comments', 'ghs_123<!--45-->'.repeat(250)],
     ])('completes %s well under 1000ms', (_label, input) => {
       const start = performance.now();
       const output = sanitizePublishedText(input, { maxLength: 65535 });

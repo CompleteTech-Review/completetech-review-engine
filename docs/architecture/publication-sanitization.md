@@ -157,14 +157,15 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   so internal `\uE000CTRQK…\uE001` and `\uE000CTRNAME…\uE001` markers can never survive
   restoration into published output (#1241).
 - Removes canonical internal markers even when the numeric index is missing.
-- Strips C0/C1 control characters and all assigned Unicode `Default_Ignorable_Code_Point`
-  characters (including U+00AD, U+034F, U+061C, U+115F-U+1160, U+17B4-U+17B5,
-  U+180B-U+180F, U+200B-U+200F, U+2028-U+202E, U+2060-U+206F, U+3164, U+FE00-U+FE0F,
-  U+FEFF, U+FFA0, U+1BCA0-U+1BCA3, U+1D173-U+1D17A, U+E0000-U+E007F, U+E0100-U+E01EF,
-  plus BMP/supplementary Private Use Areas U+E000-U+F8FF, U+F0000-U+FFFFD and
-  U+100000-U+10FFFD) in both literal and entity-encoded forms (#1224). Existing invisible
-  characters are removed before pattern matching; U+200B is inserted only after redaction
-  to neutralize mentions and GitHub shorthand references.
+- Strips C0/C1 control characters and all Unicode `Default_Ignorable_Code_Point`
+  characters — including unassigned/reserved ignorable code points (U+00AD, U+034F,
+  U+061C, U+115F-U+1160, U+17B4-U+17B5, U+180B-U+180F, U+200B-U+200F, U+2028-U+202E,
+  U+2060-U+206F, U+3164, U+FE00-U+FE0F, U+FEFF, U+FFA0, U+FFF0-U+FFF8, U+1BCA0-U+1BCA3,
+  U+1D173-U+1D17A, U+E0000-U+E0FFF, plus BMP/supplementary Private Use Areas
+  U+E000-U+F8FF, U+F0000-U+FFFFD and U+100000-U+10FFFD) in both literal and
+  entity-encoded forms (#1224). Existing invisible characters are removed before pattern
+  matching; U+200B is inserted only after redaction to neutralize mentions and GitHub
+  shorthand references.
 - Applies parser-owned continuation tracking for removed markup owners (HTML comments,
   HTML tags, Markdown images, and `\href` destinations) per
   [ADR 0011](../adr/0011-ambiguous-publication-credential-continuations.md) (#1088): a
