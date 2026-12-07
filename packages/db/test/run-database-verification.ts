@@ -1,8 +1,47 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   parseVerificationArguments,
   runDatabaseVerification,
   VerificationFailure,
 } from './support/database-verification.js';
+
+interface VerificationSummary {
+  shard?: { index: number; count: number };
+  phases?: { name: string; durationMs?: number }[];
+  timings?: {
+    clusterStartMs?: number;
+    clusterCloseMs?: number;
+    disposalWaitMs?: number;
+    totalMs?: number;
+  };
+}
+
+function seconds(ms: number | undefined): string {
+  return ms === undefined ? 'n/a' : `${(ms / 1000).toFixed(2)}s`;
+}
+
+async function formatTimingSummary(archive: string): Promise<string> {
+  try {
+    const parsed = JSON.parse(
+      await readFile(join(archive, 'result.json'), 'utf8'),
+    ) as VerificationSummary;
+    const parts: string[] = [];
+    if (parsed.shard) parts.push(`shard=${parsed.shard.index}/${parsed.shard.count}`);
+    if (parsed.timings?.totalMs !== undefined)
+      parts.push(`total=${seconds(parsed.timings.totalMs)}`);
+    if (parsed.timings?.clusterStartMs !== undefined)
+      parts.push(`clusterStart=${seconds(parsed.timings.clusterStartMs)}`);
+    for (const phase of parsed.phases ?? []) {
+      if (phase.durationMs !== undefined) parts.push(`${phase.name}=${seconds(phase.durationMs)}`);
+    }
+    if (parsed.timings?.clusterCloseMs !== undefined)
+      parts.push(`clusterClose=${seconds(parsed.timings.clusterCloseMs)}`);
+    return parts.length > 0 ? ` (${parts.join(' ')})` : '';
+  } catch {
+    return '';
+  }
+}
 
 const cancellation = new AbortController();
 let signalCode = 0;
@@ -20,7 +59,10 @@ for (const [signal, code] of [
 try {
   const options = parseVerificationArguments(process.argv.slice(2), process.cwd());
   const archive = await runDatabaseVerification({ ...options, signal: cancellation.signal });
-  process.stdout.write(`Owned database verification passed. Bounded evidence: ${archive}\n`);
+  const summary = await formatTimingSummary(archive);
+  process.stdout.write(
+    `Owned database verification passed${summary}. Bounded evidence: ${archive}\n`,
+  );
 } catch (error) {
   process.stderr.write(
     `${error instanceof VerificationFailure ? error.message : `database verification failed (launcher-error): ${error instanceof Error ? error.message : 'unknown'}`}\n`,

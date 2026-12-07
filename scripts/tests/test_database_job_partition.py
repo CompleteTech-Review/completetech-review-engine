@@ -21,12 +21,24 @@ def job(name):
 class DatabasePartitionTests(unittest.TestCase):
     def test_aggregate_results(self):
         aggregate = job('database')
+        parsed_database = yaml.safe_load(TEXT)['jobs']['database']
         self.assertIn('name: Database migrations', aggregate)
-        self.assertIn('needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]', aggregate)
+        self.assertEqual(
+            parsed_database['needs'],
+            [
+                'database-work',
+                'database-work-2',
+                'database-operators',
+                'planner-operator',
+                'database-owned',
+                'database-owned-2',
+            ],
+        )
         self.assertIn('if: ${{ always() }}', aggregate)
         dependencies = {'DATABASE_RESULT': 'database-work', 'DATABASE_SHARD_2_RESULT': 'database-work-2',
                         'OPERATORS_RESULT': 'database-operators',
-                        'PLANNER_RESULT': 'planner-operator', 'OWNED_RESULT': 'database-owned'}
+                        'PLANNER_RESULT': 'planner-operator', 'OWNED_RESULT': 'database-owned',
+                        'OWNED_SHARD_2_RESULT': 'database-owned-2'}
         for var, dep in dependencies.items():
             self.assertIn(f'{var}: ${{{{ needs.{dep}.result }}}}', aggregate)
         script = re.search(r'        run: \|\n((?:          .*\n)+)', aggregate).group(1)
@@ -93,34 +105,55 @@ class DatabasePartitionTests(unittest.TestCase):
         self.assertIn("DB_TESTS_REQUIRED: '1'", migration)
 
     def test_owned_gate_is_an_unconditional_prerequisite(self):
-        owned = job('database-owned')
-        self.assertIn('timeout-minutes: 20', owned)
-        self.assertIn('sudo apt-get install -y postgresql-16 postgresql-contrib util-linux', owned)
-        self.assertIn('CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin', owned)
-        self.assertIn('pnpm --filter @ctr/db^... -r build', owned)
-        self.assertIn('pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification"', owned)
-        self.assertNotIn('continue-on-error:', owned)
-        # Failure evidence is auxiliary. Every preceding setup/verification step
-        # and the job itself must still run without an added conditional.
-        diagnostic = '      - name: Retain failed owned database evidence\n'
-        self.assertEqual(owned.count(diagnostic), 1)
-        gate, archive = owned.split(diagnostic)
-        self.assertNotIn('if:', gate)
-        self.assertNotIn('      - name:', archive)
-        self.assertIn('if: ${{ failure() }}', archive)
-        self.assertIn('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9', archive)
-        self.assertIn('name: owned-database-failure-${{ github.run_id }}-${{ github.run_attempt }}', archive)
-        self.assertIn('path: ${{ runner.temp }}/owned-db-verification/', archive)
-        self.assertIn('if-no-files-found: warn', archive)
-        self.assertIn('retention-days: 1', archive)
-        self.assertEqual(archive.count('path:'), 1)
-        for condition in (
-            '    if: ${{ false }}\n',
-            '        if: ${{ false }}\n',
-        ):
-            with self.subTest(unauthorized_condition=condition):
-                with self.assertRaises(AssertionError):
-                    self.assertNotIn('if:', condition + gate)
+        parsed = yaml.safe_load(TEXT)['jobs']
+        first_owned, second_owned = parsed['database-owned'], parsed['database-owned-2']
+        self.assertEqual(first_owned['steps'][:-2], second_owned['steps'][:-2])
+        self.assertEqual(first_owned['env'], {'NODE_COMPILE_CACHE': '/tmp/ctr-node-compile-cache'})
+        self.assertEqual(second_owned['env'], {'NODE_COMPILE_CACHE': '/tmp/ctr-node-compile-cache'})
+        expected_artifacts = {
+            'database-owned': (
+                1,
+                'owned-database-failure-${{ github.run_id }}-${{ github.run_attempt }}',
+            ),
+            'database-owned-2': (
+                2,
+                'owned-database-shard-2-failure-${{ github.run_id }}-${{ github.run_attempt }}',
+            ),
+        }
+        for job_id, (index, artifact_name) in expected_artifacts.items():
+            with self.subTest(job_id=job_id):
+                owned = job(job_id)
+                self.assertIn('timeout-minutes: 20', owned)
+                self.assertIn('sudo apt-get install -y postgresql-16 postgresql-contrib util-linux', owned)
+                self.assertIn('CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin', owned)
+                self.assertIn('pnpm --filter @ctr/db^... -r build', owned)
+                self.assertIn('node --test scripts/database-shards.test.mjs', owned)
+                self.assertIn(
+                    f'pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification" --shard {index}/2',
+                    owned,
+                )
+                self.assertNotIn('continue-on-error:', owned)
+                # Failure evidence is auxiliary. Every preceding setup/verification step
+                # and the job itself must still run without an added conditional.
+                diagnostic = '      - name: Retain failed owned database evidence\n'
+                self.assertEqual(owned.count(diagnostic), 1)
+                gate, archive = owned.split(diagnostic)
+                self.assertNotIn('if:', gate)
+                self.assertNotIn('      - name:', archive)
+                self.assertIn('if: ${{ failure() }}', archive)
+                self.assertIn('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9', archive)
+                self.assertIn(f'name: {artifact_name}', archive)
+                self.assertIn('path: ${{ runner.temp }}/owned-db-verification/', archive)
+                self.assertIn('if-no-files-found: warn', archive)
+                self.assertIn('retention-days: 1', archive)
+                self.assertEqual(archive.count('path:'), 1)
+                for condition in (
+                    '    if: ${{ false }}\n',
+                    '        if: ${{ false }}\n',
+                ):
+                    with self.subTest(unauthorized_condition=condition):
+                        with self.assertRaises(AssertionError):
+                            self.assertNotIn('if:', condition + gate)
 
 
 if __name__ == '__main__':

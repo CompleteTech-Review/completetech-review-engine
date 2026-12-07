@@ -468,8 +468,12 @@ For example, to use the short `/var/tmp` root with the default retention count a
 phase deadline, run `pnpm --filter @ctr/db verify:owned --temp-root /var/tmp --keep-runs 10 --phase-timeout-minutes 15`.
 `--archive-dir` accepts an absolute private directory; otherwise the ignored repository
 archive below is used. `--temp-root` and `--archive-dir` select directories, not a database
-connection. The command provisions its own cluster and sets the required database flags;
-do not supply a caller database to satisfy the gate.
+connection. Optional `--shard <index>/<count>` (`2 <= count <= 16`, `1 <= index <= count`)
+partitions the Vitest `tests` phase identically to CI's complementary database shards:
+shard `1` runs all seven phases with `--shard=1/<count>`, while complementary shards `2..N`
+run `inventory` and `tests` with `--shard=<index>/<count>`. Omitting `--shard` runs all
+seven phases with the complete unsharded suite. The command provisions its own cluster and
+sets the required database flags; do not supply a caller database to satisfy the gate.
 
 The phases run in order, each with `DB_TESTS_REQUIRED=1` and `CTR_FIXTURE_TESTS=1`, and
 the first failure stops the run: migration inventory, the full `@ctr/db` test suite (two
@@ -483,10 +487,13 @@ or busier host, raise it with `--phase-timeout-minutes`.
 
 A successful full-gate claim requires all seven phases, their unmodified suite and
 fixture assertions, and confirmed owned-cluster disposal in the same run's evidence.
-The `Owned database verification` CI job builds the declared dependencies and runs
-this complete command with PostgreSQL 16. It is a prerequisite of the required
-`Database migrations` check, so a setup, phase or cleanup failure cannot be hidden
-by the separate migration/operator jobs. The job supplies no external database URL.
+In CI, the complementary `Owned database verification` (`--shard 1/2`, all seven
+phases) and `Owned database verification (shard 2/2)` (`--shard 2/2`, `inventory`
+and `tests`) jobs build the declared dependencies, verify shard discovery, and run
+this command with PostgreSQL 16. Both are mandatory prerequisites of the required
+`Database migrations` fail-closed aggregate, so a setup, phase or cleanup failure
+cannot be hidden by the separate migration/operator jobs. Neither job supplies an
+external database URL.
 The deterministic launcher tests inject a fake cluster to exercise orchestration;
 the two optional real-PostgreSQL launcher tests exercise individual lifecycle cases.
 Neither is execution of this full gate. A custom diagnostic run that substitutes one

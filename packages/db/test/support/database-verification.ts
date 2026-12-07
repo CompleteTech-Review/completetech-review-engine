@@ -46,6 +46,13 @@ export interface VerificationPhase {
   readonly expectedOutput?: RegExp;
 }
 
+export interface VerificationShard {
+  readonly index: number;
+  readonly count: number;
+}
+
+const MAX_SHARDS = 16;
+
 const tsx = ['--import', 'tsx'];
 const vitest = 'node_modules/vitest/vitest.mjs';
 
@@ -70,6 +77,40 @@ export const DATABASE_VERIFICATION_PHASES: readonly VerificationPhase[] = [
   },
 ];
 
+export function validateVerificationShard(shard: VerificationShard): VerificationShard {
+  if (
+    !Number.isInteger(shard.index) ||
+    !Number.isInteger(shard.count) ||
+    shard.count < 2 ||
+    shard.count > MAX_SHARDS ||
+    shard.index < 1 ||
+    shard.index > shard.count
+  ) {
+    throw new VerificationFailure(
+      'invalid-arguments',
+      `shard must be <index>/<count> with 2 <= count <= ${MAX_SHARDS} and 1 <= index <= count`,
+    );
+  }
+  return { index: shard.index, count: shard.count };
+}
+
+/**
+ * Unsharded runs execute all seven phases with the complete suite.
+ * Sharded shard 1 executes all seven phases with `--shard=1/<count>`; complementary
+ * shards 2..N execute inventory plus their Vitest shard against an owned cluster.
+ */
+export function verificationPhases(shard?: VerificationShard): readonly VerificationPhase[] {
+  if (shard === undefined) return DATABASE_VERIFICATION_PHASES;
+  const validated = validateVerificationShard(shard);
+  const shardArg = `--shard=${validated.index}/${validated.count}`;
+  const withShard = (phase: VerificationPhase): VerificationPhase =>
+    phase.name === 'tests' ? { ...phase, args: [...phase.args, shardArg] } : phase;
+  if (validated.index === 1) return DATABASE_VERIFICATION_PHASES.map(withShard);
+  return DATABASE_VERIFICATION_PHASES.filter(
+    (phase) => phase.name === 'inventory' || phase.name === 'tests',
+  ).map(withShard);
+}
+
 /** The narrow view of an owned cluster that the launcher needs. */
 export interface OwnedCluster {
   readonly connection: { user: string; password: string; host: string; port: number };
@@ -86,6 +127,7 @@ export interface VerificationOptions {
   readonly phaseTimeoutMs?: number;
   readonly killGraceMs?: number;
   readonly cleanupWaitMs?: number;
+  readonly shard?: VerificationShard;
 }
 
 /** Ports allow deterministic lifecycle tests; the CLI always uses the defaults. */
@@ -362,6 +404,7 @@ interface PhaseResult {
   code: number | null;
   signal: NodeJS.Signals | null;
   passed: boolean;
+  durationMs: number;
   stopReason?: 'cancelled' | 'timeout';
   failureCategory?: string;
   outputBytes: number;
@@ -374,6 +417,7 @@ async function runPhase(
   env: NodeJS.ProcessEnv,
   secrets: readonly string[],
 ): Promise<{ result: PhaseResult; output: string }> {
+  const startedAt = performance.now();
   const log = new BoundedLog(secrets, phase.expectedOutput);
   let stopReason: PhaseResult['stopReason'];
   let spawnFailed = false;
@@ -441,6 +485,7 @@ async function runPhase(
     name: phase.name,
     ...result,
     passed,
+    durationMs: Math.round(performance.now() - startedAt),
     ...(stopReason ? { stopReason } : {}),
     ...(failureCategory ? { failureCategory } : {}),
     outputBytes: log.totalBytes,
@@ -557,7 +602,8 @@ export async function runDatabaseVerification(
   options: VerificationOptions,
   ports: VerificationPorts = {},
 ): Promise<string> {
-  const phases = ports.phases ?? DATABASE_VERIFICATION_PHASES;
+  const shard = options.shard === undefined ? undefined : validateVerificationShard(options.shard);
+  const phases = ports.phases ?? verificationPhases(shard);
   const keepRuns = options.keepRuns ?? DEFAULT_KEEP_RUNS;
   if (!Number.isInteger(keepRuns) || keepRuns < 1 || keepRuns > 1000)
     throw new VerificationFailure(
@@ -588,9 +634,16 @@ export async function runDatabaseVerification(
   let cleanupFailureCategory: string | undefined;
   let startupCleanup: ReturnType<typeof observedStartupCleanup>;
   let resultWriteFailed = false;
+  const runStartedAt = performance.now();
+  let capacityCheckMs: number | undefined;
+  let clusterStartMs: number | undefined;
+  let clusterCloseMs: number | undefined;
+  let disposalWaitMs: number | undefined;
   let cluster: OwnedCluster | undefined;
   try {
+    const capacityStart = performance.now();
     const capacity = await (ports.capacity ?? temporaryCapacity)(parent);
+    capacityCheckMs = Math.round(performance.now() - capacityStart);
     await writeJson(join(archive, 'capacity.json'), { parent, ...capacity });
     if (capacity.filesystemAvailableBytes < MIN_FREE_BYTES)
       throw new VerificationFailure('filesystem-space-insufficient');
@@ -599,7 +652,9 @@ export async function runDatabaseVerification(
     temporary = await mkdtemp(join(parent, 'ctrverify-'));
     if (options.signal?.aborted) throw new VerificationFailure('cancelled');
     // Startup is bounded by the fixture's own deadlines; cancellation then closes it.
+    const clusterStart = performance.now();
     cluster = await (ports.start ?? startOwnedCluster)(temporary);
+    clusterStartMs = Math.round(performance.now() - clusterStart);
     const url = connectionUrl(cluster.connection);
     await writeJson(join(archive, 'owned.json'), {
       temporary,
@@ -645,14 +700,18 @@ export async function runDatabaseVerification(
           );
   } finally {
     if (cluster) {
+      const closeStart = performance.now();
       try {
         await cluster.close();
       } catch {
         cleanupFailureCategory = 'cluster-cleanup-failed';
+      } finally {
+        clusterCloseMs = Math.round(performance.now() - closeStart);
       }
     }
     if (temporary) {
       retainedTemporary = temporary;
+      const disposalStart = performance.now();
       try {
         // The watchdogs own cluster data. Wait for their disposal; never delete a ctrpg root.
         const deadline = Date.now() + (options.cleanupWaitMs ?? 15_000);
@@ -668,6 +727,8 @@ export async function runDatabaseVerification(
         }
       } catch {
         cleanupFailureCategory ??= 'temporary-cleanup-failed';
+      } finally {
+        disposalWaitMs = Math.round(performance.now() - disposalStart);
       }
     }
     if (options.signal?.aborted) failure ??= new VerificationFailure('cancelled');
@@ -675,15 +736,24 @@ export async function runDatabaseVerification(
     let archiveFinalizationFailed = false;
     const evidence = () => ({
       passed: failure === undefined,
+      ...(shard ? { shard } : {}),
       failureCategory: failure?.category,
       cleanupFailureCategory,
       startupCleanup,
       ...(archiveFinalizationFailed ? { archiveFinalizationFailed } : {}),
-      phases: phaseResults.map(({ name, passed, failureCategory }) => ({
+      phases: phaseResults.map(({ name, passed, failureCategory, durationMs }) => ({
         name,
         passed,
         failureCategory,
+        durationMs,
       })),
+      timings: {
+        ...(capacityCheckMs !== undefined ? { capacityCheckMs } : {}),
+        ...(clusterStartMs !== undefined ? { clusterStartMs } : {}),
+        ...(clusterCloseMs !== undefined ? { clusterCloseMs } : {}),
+        ...(disposalWaitMs !== undefined ? { disposalWaitMs } : {}),
+        totalMs: Math.round(performance.now() - runStartedAt),
+      },
       ...(phaseEvidenceFailures.length ? { phaseEvidenceFailures } : {}),
       dataRetention: retainedTemporary ? 'cluster disposal not confirmed' : 'owned data removed',
       ...(retainedTemporary ? { retainedTemporary } : {}),
@@ -723,8 +793,24 @@ export async function runDatabaseVerification(
 }
 
 const USAGE =
-  'usage: verify:owned [--temp-root <absolute dir>] [--archive-dir <absolute dir>] [--keep-runs <n>] [--phase-timeout-minutes <1-240>]';
-const OPTIONS = ['--temp-root', '--archive-dir', '--keep-runs', '--phase-timeout-minutes'];
+  'usage: verify:owned [--temp-root <absolute dir>] [--archive-dir <absolute dir>] [--keep-runs <n>] [--phase-timeout-minutes <1-240>] [--shard <index>/<count>]';
+const OPTIONS = [
+  '--temp-root',
+  '--archive-dir',
+  '--keep-runs',
+  '--phase-timeout-minutes',
+  '--shard',
+];
+
+function parseShardArgument(value: string): VerificationShard {
+  const match = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(value);
+  if (!match) throw new VerificationFailure('invalid-arguments', USAGE);
+  try {
+    return validateVerificationShard({ index: Number(match[1]), count: Number(match[2]) });
+  } catch {
+    throw new VerificationFailure('invalid-arguments', USAGE);
+  }
+}
 
 export function parseVerificationArguments(
   args: readonly string[],
@@ -734,6 +820,7 @@ export function parseVerificationArguments(
   let archiveParent = resolve(cwd, '../../.artifacts/db-verification');
   let keepRuns: number | undefined;
   let phaseTimeoutMs: number | undefined;
+  let shard: VerificationShard | undefined;
   const seen = new Set<string>();
   for (let i = 0; i < args.length; i += 2) {
     const key = args[i] ?? '';
@@ -743,6 +830,7 @@ export function parseVerificationArguments(
     seen.add(key);
     if (key === '--temp-root') temporaryParent = value;
     else if (key === '--archive-dir') archiveParent = value;
+    else if (key === '--shard') shard = parseShardArgument(value);
     else {
       if (!/^[0-9]+$/.test(value)) throw new VerificationFailure('invalid-arguments', USAGE);
       if (key === '--keep-runs') keepRuns = Number(value);
@@ -759,5 +847,6 @@ export function parseVerificationArguments(
     ...(temporaryParent === undefined ? {} : { temporaryParent }),
     ...(keepRuns === undefined ? {} : { keepRuns }),
     ...(phaseTimeoutMs === undefined ? {} : { phaseTimeoutMs }),
+    ...(shard === undefined ? {} : { shard }),
   };
 }
