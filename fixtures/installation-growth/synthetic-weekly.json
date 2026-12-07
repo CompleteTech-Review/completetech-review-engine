@@ -1,0 +1,9 @@
+{
+  "kind": "synthetic",
+  "observations": [
+    { "date": "2026-10-12", "count": 40 },
+    { "date": "2026-10-19", "count": 50 },
+    { "date": "2026-10-26", "count": 60 },
+    { "date": "2026-11-02", "count": 70 }
+  ]
+}
