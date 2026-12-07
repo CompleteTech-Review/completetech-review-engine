@@ -14,6 +14,94 @@ or check output, pass them through `sanitizePublishedText` from `@ctr/core`.
   characters on either side of the keyword, and JSON-quoted keys such as
   `{"password": "..."}` are covered. Names beyond the 500-character bound are outside the
   redaction contract; the bound keeps the matcher linear.
+- Recognizes installation-token bodies after `ghs_` using letters, digits,
+  underscores, periods and hyphens, including trailing allowed characters. This is
+  shape recognition, without JWT parsing or verification. Raw matching retains
+  encoded/escaped token characters and complete flat inline-formatting spans so an
+  early redaction cannot leave a decoded suffix. Encoded backslashes followed by
+  allowed escaped token punctuation, including repeated escape introducers, remain
+  part of that same shape. Multi-character entities count their decoded characters;
+  removable-control entities still count zero. Whitespace and ordinary field
+  delimiters stop the scan; unrelated JWT-shaped text remains readable. A known raw
+  input cut also bounds a contiguous formatted token tail when its closing marker
+  has been omitted or split, including cuts inside an entity or escape, after a code
+  closer's single padding space/newline, or within a shorter retained backtick run. A recognized
+  token prefix intersecting a known input cut is withheld even if fewer than 20 body
+  characters survive; an uncut short shape retains its existing minimum-length rule.
+  This includes cuts after an encoded escape introducer, within its escaped entity,
+  across removable controls, or immediately after a flat formatting opener.
+  Composed entity spellings (an entity whose decoded text forms another entity,
+  such as `&amp;#103;` or `&am&#112;;bsol;`) are decoded for recognition. Tests
+  cover such spellings in the `ghs_` prefix and in escape introducers, and a
+  trailing stack of unfinished inner entity prefixes (`&am&#11`) at a known raw cut;
+  their raw semicolons do not become token boundaries. Actual separating whitespace
+  or punctuation still ends that association.
+  A `ghs_` prefix is recognized whenever it is not preceded by an ASCII letter or
+  digit, so `_`/`__` emphasis, escaped `\_` markers and `_`-attached occurrences are
+  covered. Underscore markers are already token-body characters, so they need no
+  separate span tracking; this deliberately over-redacts an identifier such as
+  `x_ghs_` followed by a complete body. Legacy credential shapes (`ghp_`,
+  `github_pat_`, `AKIA`, `xox*-`) use the same ASCII-alphanumeric boundaries (#1216).
+  Inline code delimiters may have any matching run width within the input bound.
+  Literal backtick runs of a different width inside a flat code span do not close it
+  or create another token-associated span. Token characters before non-token
+  punctuation or whitespace remain private when separated ordinary
+  prose shares the same flat span. Recognition accounts for code-span edge spaces and
+  newline normalization, while retaining actual separating whitespace. Token recognition
+  handles both raw input cuts and the markup parser cut before lossy parsing can remove
+  trailing whitespace or reference definitions. The second redaction pass uses the normal
+  minimum length instead of treating the shortened display's end as a new source cut.
+  Literal ASCII body runs use the same exact token alphabet in bulk. Cutoff entity
+  source maps start at the first ampersand and retain its entire suffix, avoiding
+  unrelated prefix allocation without bounding composed encodings to a short window.
+  Literal and entity-encoded controls removed by the
+  publication policy remain associated with a token before its prefix is redacted,
+  including flat spans that contain only removable controls. Those controls contribute
+  zero token characters; visible decoded punctuation and actual whitespace still
+  separate ordinary evidence. The zero-width witness kept inside such a span for
+  recognition does not count toward the raw input bound: the bound cuts at the same
+  positions as the control-stripped text. The real end of input separates a flat
+  span after a token like whitespace does, so a body tail after a closer
+  (`` `ghs_…`tail ``, `**ghs_…**tail`) stays associated whether or not text follows.
+  Enclosing code runs are paired in order within their Markdown block or table cell
+  (escaped backticks do not open), so a token's own closer is never reused as the
+  opener of a later span: after a complete code-wrapped token the scan consumes that
+  closer and continues only through token characters or spans that immediately
+  follow it, leaving separated prose, later code spans, paragraphs and list items as
+  they render without the token. When the consumed closer belongs to a span opened
+  immediately before the prefix, the opener is removed with the token; a span with
+  earlier content is closed before the redaction instead of leaving a stray
+  backtick. A single closing space/newline trimmed from an enclosing code span stays
+  associated with its closer and adjacent token tail; the original leading trim is
+  preserved when earlier code content or redactions remain. Two closing spaces still
+  leave a real separator after normalization. At a proven raw/pre-bound cut, unmatched
+  padded openers in the same inline block retain association through closing padding
+  and incomplete backtick runs. A clipped final run cannot pair with an unrelated
+  shorter opener and hide the wider opener. Complete code-run pairing and cutoff
+  decisions use bounded block-lexer paragraph, heading, list and table-cell source ranges without
+  inline expansion or HTML rendering. Escaped or already paired openers, earlier blocks, real
+  separators, and the uncut end of input do not supply that cutoff exception.
+  A padded flat span immediately after token characters retains conservative association
+  when a newline-prefixed closer of at least three backticks resembles a fence start.
+  That fallback cannot supply an enclosing opener for another token; actual whitespace
+  within its body still separates ordinary evidence.
+  Raw offsets also track quote/list continuation prefixes removed by block parsing,
+  so one normalized code-edge newline remains associated across those prefixes while
+  extra content whitespace remains a separator. At a proven input cut, a separate
+  bounded block parse with one synthetic ordinary character exposes a trailing empty
+  continuation prefix; that character supplies no token body, delimiter or output.
+  A cut inside bounded indentation before a still-missing quote marker is ambiguous:
+  within that same quoted inline block, an unmatched padded opener conservatively
+  withholds the token fragment. Complete continuation prefixes still retain extra
+  content whitespace as a real separator; earlier blocks cannot supply the opener.
+  When a token absorbs only the first word
+  of a following multi-word code span, the rest of that span keeps its own opener and
+  padding. Emphasis markers
+  are not re-emitted in that case because their role is not known. Arbitrarily nested or link/HTML-interrupted token fragments are
+  outside this recognizer's coverage, and so is formatting inside the `ghs_` prefix
+  itself (`**ghs**_…`, `gh*s*_…`, `ghs*_*…`): the prefix must be contiguous apart from
+  removable controls, entity and escape units. That case behaves as on main and, with
+  the same split for legacy shapes, is tracked in #1218.
 - Redacts nested object and array values after a credential key as a unit, so
   `{"password": {"secret": "..."}}` and `{"password": ["..."]}` do not leave the inner
   value readable. Malformed suffix text between a quoted key and its delimiter is
@@ -78,3 +166,20 @@ The token parser is pinned to [markdown-it 15.0.3](https://markdown-it.github.io
 Its maintainer [advisory GHSA-vfgh-jcmw-g37q](https://github.com/markdown-it/markdown-it/security/advisories/GHSA-vfgh-jcmw-g37q)
 identifies 15.0.3 as patched for the HTML parsing resource issue. The sanitizer never
 renders parser HTML and additionally limits parser input and nesting.
+
+## Remaining scalar work
+
+Issue #1202 isolates installation-token recognition. The existing credential
+assignment/key/literal-scalar matchers are not modified. A seeded differential probe
+against the default-branch sanitizer (60,000 calls without a `ghs_` letter
+sequence, including control-only flat spans, entities, quotes, assignments and
+padding around the raw bound at `maxLength` 100, 500 and the default) found no
+output differences; this is probe evidence, not a proof for all inputs. Encoded scalar envelopes after a credential
+header are tracked separately in #1203 and are not changed here.
+
+Issue #1186 retains the proposed
+overlong/encoded-key and mixed-quote scalar changes; its combined candidate is not
+merged because quote-role heuristics introduced a known privacy regression. The
+scalar candidate and its tests remain preserved separately. No completion of its
+broader scalar acceptance is claimed here. Parent #1117 retains encoded delimiters and #1088 retains nested
+formatting and link/HTML-interrupted token presentations. ADR0011 remains Proposed.
