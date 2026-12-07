@@ -87,8 +87,10 @@ jobs:
 
       - name: Install ingress fixture PostgreSQL binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
 
       - name: Create private ingress failure directory
         run: |
@@ -174,8 +176,10 @@ jobs:
           exit 1
       - name: Install ingress fixture PostgreSQL binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
       - name: Create private diagnostic directory
         run: |
           diagnostic_dir="$(mktemp -d "$RUNNER_TEMP/ingress-diagnostic.XXXXXXXX")"
@@ -491,8 +495,8 @@ jobs:
           sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
 
-      - name: Build authorization integration dependencies
-        run: pnpm --filter @ctr/api... -r build
+      - name: Build operator integration dependencies
+        run: pnpm exec turbo run build --filter=@ctr/api... --filter=@ctr/worker... --filter=@ctr/installations... --filter=@ctr/model-registry...
 
       - name: Authorization HTTP and owned database contract
         run: pnpm --filter @ctr/api exec vitest run test/authorization-integration.test.ts --maxWorkers=1
@@ -504,24 +508,15 @@ jobs:
         env:
           CTR_FIXTURE_TESTS: '1'
 
-      - name: Build persisted mock execution dependencies
-        run: pnpm exec turbo run build --filter=@ctr/worker...
-
       - name: Exercise persisted mock worker execution with real tenant roles
         run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts --maxWorkers=1
         env:
           CTR_FIXTURE_TESTS: '1'
 
-      - name: Build installation control integration dependencies
-        run: pnpm --filter @ctr/installations... -r build
-
       - name: Installation operator HTTP and owned database contract
         run: pnpm --filter @ctr/installations test:integration --maxWorkers=1
         env:
           CTR_INSTALLATION_INTEGRATION: '1'
-
-      - name: Build model registry operator dependencies
-        run: pnpm --filter @ctr/model-registry... build
 
       - name: Exercise the registry operator with an owned tenant database role
         run: pnpm --filter @ctr/model-registry exec vitest run test/operator-integration.test.ts
@@ -555,8 +550,10 @@ jobs:
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
 
       - name: Build planner integration dependencies
         run: pnpm --filter @ctr/planner... -r build
