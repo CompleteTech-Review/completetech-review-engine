@@ -42,19 +42,35 @@ export function dueDiscoverySql(schema: string, mode: 'first' | 'after' | 'refer
   return `SELECT routing_tenant AS "tenantId", reference_id AS "referenceId", due_at::text AS "dueAt", ${cycleBoundary}::text AS "cycleUntil" FROM "${schema}".webhook_dispatch_routes WHERE due_at <= statement_timestamp() AND ${predicate} ORDER BY due_at, reference_id LIMIT $1`;
 }
 
+const POST_COMMIT_RESET_TIMEOUT_MS = 500;
+
 /** Separate, read-only metadata credential: never grant tenant payload access. */
 export function openIngressMetadata(options: {
   connectionString: string;
   schema?: string;
+  maxConnections?: number;
+  queryTimeoutMs?: number;
   onIngressDatabaseEvent?: IngressDatabaseObserver;
 }): IngressMetadata {
   const schema = options.schema ?? 'public';
-  if (!options.connectionString || !/^[a-z_][a-z0-9_]{0,62}$/.test(schema))
+  const max = options.maxConnections ?? 2;
+  const timeoutMs = options.queryTimeoutMs ?? 2000;
+  if (
+    !options.connectionString ||
+    !/^[a-z_][a-z0-9_]{0,62}$/.test(schema) ||
+    !Number.isInteger(max) ||
+    max < 1 ||
+    max > 20 ||
+    !Number.isInteger(timeoutMs) ||
+    timeoutMs < 100 ||
+    timeoutMs > 60_000
+  )
     throw new Error('Invalid ingress metadata configuration');
+  const statementTimeoutMs = timeoutMs <= 2000 ? 1000 : Math.min(4000, timeoutMs - 500);
   const pool = new Pool({
     connectionString: options.connectionString,
-    max: 2,
-    connectionTimeoutMillis: 1000,
+    max,
+    connectionTimeoutMillis: Math.min(timeoutMs, 5_000),
   });
   pool.on('error', () => {});
   let closed = false;
@@ -80,35 +96,57 @@ export function openIngressMetadata(options: {
       });
     let client: PoolClient | undefined;
     let released = false;
+    let broken = false;
     let stopped = false;
+    let committedOk = false;
+    let onError: (() => void) | undefined;
+    let cleanup: (() => void) | undefined;
     const release = (discard: boolean) => {
       if (client && !released) {
         released = true;
-        client.release(discard);
+        const destroy = discard || broken;
+        if (!destroy) cleanup?.();
+        client.release(destroy);
       }
     };
     let rejectStop: ((e: Error) => void) | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
+      if (committedOk) return;
       stopped = true;
       release(true);
       rejectStop?.(new Error('Ingress metadata unavailable'));
     };
-    const timer = setTimeout(stop, 2000);
-    signal?.addEventListener('abort', stop, { once: true });
+    const runQuery = async <Q extends QueryResultRow>(
+      text: string,
+      params?: unknown[],
+    ): Promise<{ command: string; rows: Q[] }> => {
+      if (stopped || released || broken || !client) throw new Error();
+      return client.query<Q>(text, params);
+    };
     try {
       const result = await Promise.race([
         (async () => {
           client = await pool.connect();
           if (!stopped) reportCheckout?.('ok');
-          client.on('error', stop);
+          onError = () => {
+            broken = true;
+            if (!committedOk) stop();
+          };
+          cleanup = () => {
+            if (onError) client?.removeListener('error', onError);
+            if (cleanup) client?.removeListener('end', cleanup);
+          };
+          client.on('error', onError);
+          client.once('end', cleanup);
           if (stopped) {
-            release(true);
+            release(false);
             throw new Error();
           }
-          await client.query('DISCARD ALL');
-          await client.query('BEGIN READ ONLY');
-          await client.query("SET LOCAL statement_timeout = '1000ms'");
-          const checked = await client.query<{ safe: boolean }>(
+          await runQuery('DISCARD ALL');
+          await runQuery('BEGIN READ ONLY');
+          await runQuery(`SET LOCAL statement_timeout = '${statementTimeoutMs}ms'`);
+          const checked = await runQuery<{ safe: boolean }>(
             `SELECT current_user = session_user
             AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
             AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member = r.oid)
@@ -126,15 +164,49 @@ export function openIngressMetadata(options: {
             [schema],
           );
           if (!checked.rows[0]?.safe) throw new Error();
-          const result = await client.query<R>(sql, values);
-          if ((await client.query('COMMIT')).command !== 'COMMIT') throw new Error();
-          await client.query('DISCARD ALL');
-          client.removeListener('error', stop);
-          release(false);
+          const result = await runQuery<R>(sql, values);
+          if ((await runQuery('COMMIT')).command !== 'COMMIT') throw new Error();
+          if (stopped) {
+            release(true);
+            throw new Error();
+          }
+          committedOk = true;
+          if (timer) {
+            clearTimeout(timer);
+            timer = undefined;
+          }
+          signal?.removeEventListener('abort', stop);
+
+          let resetOk = false;
+          if (!broken && !released && client && !signal?.aborted) {
+            let resetTimer: ReturnType<typeof setTimeout> | undefined;
+            let onResetAbort: (() => void) | undefined;
+            const discardPromise = client.query('DISCARD ALL').then(
+              () => true,
+              () => false,
+            );
+            try {
+              resetOk = await Promise.race([
+                discardPromise,
+                new Promise<false>((resolve) => {
+                  onResetAbort = () => resolve(false);
+                  resetTimer = setTimeout(() => resolve(false), POST_COMMIT_RESET_TIMEOUT_MS);
+                  resetTimer.unref();
+                  signal?.addEventListener('abort', onResetAbort, { once: true });
+                }),
+              ]);
+            } finally {
+              if (resetTimer) clearTimeout(resetTimer);
+              if (onResetAbort) signal?.removeEventListener('abort', onResetAbort);
+            }
+          }
+          release(!resetOk);
           return result.rows;
         })(),
         new Promise<never>((_, reject) => {
           rejectStop = reject;
+          timer = setTimeout(stop, timeoutMs);
+          signal?.addEventListener('abort', stop, { once: true });
           if (signal?.aborted || stopped) stop();
         }),
       ]);
@@ -151,7 +223,7 @@ export function openIngressMetadata(options: {
       release(true);
       throw new Error('Ingress metadata unavailable');
     } finally {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       signal?.removeEventListener('abort', stop);
     }
   }

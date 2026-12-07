@@ -28,6 +28,12 @@ export const LOCAL_REFERENCE_DISPATCH_OPTIONS = {
   batchSize: LOCAL_REFERENCE_INGRESS_LIMITS.requestBounds.capacity,
 } as const;
 
+export const LOCAL_REFERENCE_DATABASE_OPTIONS = {
+  maxConnections: LOCAL_REFERENCE_INGRESS_LIMITS.requestBounds.capacity,
+  transactionTimeoutMs: 4500,
+  metadataQueryTimeoutMs: 4500,
+} as const;
+
 export type DurableIngressRuntime = ReturnType<typeof createDurableIngress>;
 
 export interface DurableIngressOptions {
@@ -53,17 +59,22 @@ export function createDurableIngress(options: DurableIngressOptions) {
     validateLocalIngressDatabaseUrl(connection);
   }
   const local = createLocalQueue({ ...options.queue, timeoutMs: 4000, maxAttempts: 1 });
+  // Align pool capacities with active ingress slots to avoid checkout convoy
+  // starvation under I/O spikes, and keep transaction/metadata budgets above
+  // PostgreSQL's 4000ms statement_timeout so the server can abort cleanly.
   const tenant = openTenantDatabase({
     connectionString: options.tenantDatabaseUrl,
     ...(options.schema ? { schema: options.schema } : {}),
-    maxConnections: 2,
-    transactionTimeoutMs: 2000,
+    maxConnections: LOCAL_REFERENCE_DATABASE_OPTIONS.maxConnections,
+    transactionTimeoutMs: LOCAL_REFERENCE_DATABASE_OPTIONS.transactionTimeoutMs,
     ...(options.onIngressDatabaseEvent
       ? { onIngressDatabaseEvent: options.onIngressDatabaseEvent }
       : {}),
   });
   const metadata = openIngressMetadata({
     connectionString: options.metadataDatabaseUrl,
+    maxConnections: LOCAL_REFERENCE_DATABASE_OPTIONS.maxConnections,
+    queryTimeoutMs: LOCAL_REFERENCE_DATABASE_OPTIONS.metadataQueryTimeoutMs,
     ...(options.onIngressDatabaseEvent
       ? { onIngressDatabaseEvent: options.onIngressDatabaseEvent }
       : {}),
