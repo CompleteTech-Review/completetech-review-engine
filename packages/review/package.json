@@ -30,9 +30,9 @@
   },
   "devDependencies": {
     "@types/commonmark": "0.27.10",
-    "@types/node": "^24.10.0",
+    "@types/node": "^24.19.4",
     "commonmark": "0.31.2",
     "tsx": "^4.23.15",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
