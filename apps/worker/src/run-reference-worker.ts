@@ -79,7 +79,8 @@ export async function runReferenceWorker(
         ),
       ),
       maxConcurrentWorkflowTaskExecutions: 2,
-      maxConcurrentWorkflowTaskPolls: 1,
+      // Temporal Core requires >= 2 workflow task pollers when sticky caching (maxCachedWorkflows > 0) is enabled.
+      maxConcurrentWorkflowTaskPolls: 2,
       maxCachedWorkflows: 8,
       workflowThreadPoolSize: 1,
       shutdownGraceTime: '10 seconds',

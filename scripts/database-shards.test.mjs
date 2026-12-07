@@ -28,14 +28,14 @@ function cleanEnvironment(extra = {}) {
 }
 
 async function pinnedVitest() {
-  assert.equal(JSON.parse(await readFile(vitestPackage, 'utf8')).version, '5.1.0');
+  assert.equal(JSON.parse(await readFile(vitestPackage, 'utf8')).version, '5.1.2');
   assert.equal(
     createRequire(join(database, 'package.json')).resolve('vitest/node'),
     require.resolve('vitest/node'),
     'discovery and @ctr/db must resolve the same pinned Vitest',
   );
   const api = await import('vitest/node');
-  assert.equal(api.version, '5.1.0');
+  assert.equal(api.version, '5.1.2');
   return api;
 }
 
