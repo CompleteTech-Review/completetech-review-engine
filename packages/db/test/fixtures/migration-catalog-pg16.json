@@ -185,6 +185,11 @@
       "version": "0047",
       "name": "0047_review_run_change_areas.sql",
       "checksum": "6783af98581bd8dd031aaf220b7494278d46f483eb545ee89112aadadda4d133"
+    },
+    {
+      "version": "0048",
+      "name": "0048_payment_event_retention.sql",
+      "checksum": "e0ac32fc5288bbfa05eaff0c7089345bbdbe43a15e8eca315c1a5b0d4e294ded"
     }
   ],
   "catalog": [
@@ -26565,9 +26570,29 @@
     },
     {
       "kind": "function",
+      "name": "guard_payment_event_retention()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_payment_event_retention()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP IN ('DELETE', 'TRUNCATE') THEN\n    RAISE EXCEPTION 'payment events are retained' USING ERRCODE = '23514';\n  END IF;\n  IF NEW.id IS DISTINCT FROM OLD.id\n    OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id\n    OR NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id\n    OR NEW.provider IS DISTINCT FROM OLD.provider\n    OR NEW.provider_event_id IS DISTINCT FROM OLD.provider_event_id\n    OR NEW.event_type IS DISTINCT FROM OLD.event_type\n    OR NEW.payload IS DISTINCT FROM OLD.payload\n    OR NEW.received_at IS DISTINCT FROM OLD.received_at THEN\n    RAISE EXCEPTION 'payment event identity is immutable' USING ERRCODE = '23514';\n  END IF;\n  IF NEW.attempts < OLD.attempts THEN\n    RAISE EXCEPTION 'payment event attempts cannot decrease' USING ERRCODE = '23514';\n  END IF;\n  IF OLD.status IN ('processed', 'ignored', 'failed') AND NEW IS DISTINCT FROM OLD THEN\n    RAISE EXCEPTION 'terminal payment events are immutable' USING ERRCODE = '23514';\n  END IF;\n  IF NEW.status IS DISTINCT FROM OLD.status AND NOT (\n    (OLD.status = 'received' AND NEW.status IN ('processing', 'ignored', 'failed'))\n    OR (OLD.status = 'processing' AND NEW.status IN ('processed', 'ignored', 'failed'))\n  ) THEN\n    RAISE EXCEPTION 'invalid payment event transition' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "guard_provider_activation_reviews()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_provider_activation_reviews()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid = TG_RELID\n    WHERE r.rolname = current_user AND (r.rolsuper OR r.oid = c.relowner)\n  ) THEN\n    RAISE EXCEPTION 'provider activation evidence requires its actual owner' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'provider activation evidence cannot be deleted' USING ERRCODE = '23514';\n  END IF;\n  IF TG_OP = 'UPDATE' THEN\n    IF (to_jsonb(NEW) - 'revoked_at') IS DISTINCT FROM (to_jsonb(OLD) - 'revoked_at')\n      OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at) THEN\n      RAISE EXCEPTION 'provider activation evidence is immutable' USING ERRCODE = '23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "guard_reconciliation_retention()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_reconciliation_retention()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'reconciliation records are immutable' USING ERRCODE = '23514';\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -29283,6 +29308,21 @@
       "name": "payment_provider_events_provider_type_idx",
       "definition": [
         "CREATE INDEX payment_provider_events_provider_type_idx ON <fixture_schema>.payment_provider_events USING btree (provider, event_type, received_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "payment_provider_events_stuck_idx",
+      "definition": [
+        "CREATE INDEX payment_provider_events_stuck_idx ON <fixture_schema>.payment_provider_events USING btree (status, received_at, id) WHERE (status = ANY (ARRAY['received'::text, 'processing'::text]))",
         true,
         true,
         true,
@@ -38791,6 +38831,75 @@
       "definition": [
         "received_at",
         "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "payment_provider_events_stuck_idx.1",
+      "definition": [
+        "status",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "payment_provider_events_stuck_idx.2",
+      "definition": [
+        "received_at",
+        "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "payment_provider_events_stuck_idx.3",
+      "definition": [
+        "id",
+        "uuid",
         false,
         "",
         "",
@@ -54428,6 +54537,24 @@
     },
     {
       "kind": "trigger",
+      "name": "payment_provider_events.payment_provider_events_no_truncate",
+      "definition": [
+        "CREATE TRIGGER payment_provider_events_no_truncate BEFORE TRUNCATE ON payment_provider_events FOR EACH STATEMENT EXECUTE FUNCTION guard_payment_event_retention()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "payment_provider_events.payment_provider_events_retention",
+      "definition": [
+        "CREATE TRIGGER payment_provider_events_retention BEFORE DELETE OR UPDATE ON payment_provider_events FOR EACH ROW EXECUTE FUNCTION guard_payment_event_retention()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "planner_attempts.preserve_record",
       "definition": [
         "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_attempts FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
@@ -54656,6 +54783,24 @@
       "name": "provider_connection_versions.provider_connection_versions_no_truncate",
       "definition": [
         "CREATE TRIGGER provider_connection_versions_no_truncate BEFORE TRUNCATE ON provider_connection_versions FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "reconciliation_records.reconciliation_records_no_truncate",
+      "definition": [
+        "CREATE TRIGGER reconciliation_records_no_truncate BEFORE TRUNCATE ON reconciliation_records FOR EACH STATEMENT EXECUTE FUNCTION guard_reconciliation_retention()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "reconciliation_records.reconciliation_records_retention",
+      "definition": [
+        "CREATE TRIGGER reconciliation_records_retention BEFORE DELETE OR UPDATE ON reconciliation_records FOR EACH ROW EXECUTE FUNCTION guard_reconciliation_retention()",
         "O",
         null
       ]

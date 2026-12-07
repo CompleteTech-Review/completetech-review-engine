@@ -113,6 +113,10 @@ function controlError(table: string, operation: 'UPDATE' | 'DELETE'): string | u
   if (operatorOnly.has(table) && (table !== 'installations' || operation === 'DELETE'))
     return '42501';
   if (immutable.has(table)) return immutable.get(table);
+  // 0048 retention: reconciliation claims reject every UPDATE/DELETE; payment
+  // events reject DELETE, while this no-op UPDATE of a received row is allowed.
+  if (table === 'reconciliation_records') return '23514';
+  if (operation === 'DELETE' && table === 'payment_provider_events') return '23514';
   if (['planner_sessions', 'planner_receipts'].includes(table)) return 'P0001';
   if (operation === 'UPDATE' && ['member_roles', 'usage_reservations'].includes(table))
     return 'P0001';
