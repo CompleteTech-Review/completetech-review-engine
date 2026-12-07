@@ -367,3 +367,28 @@ export {
   assessCustomInstructions,
   MAX_CUSTOM_INSTRUCTION_CODE_UNITS,
 } from './custom-instructions.js';
+
+export {
+  REVIEW_FILE_SELECTION_VERSION,
+  REVIEW_FILE_ATTRIBUTE_NAMES,
+  MAX_REVIEW_FILE_ATTRIBUTE_BYTES,
+  REVIEW_LOCKFILE_NAMES,
+  REVIEW_LOCKFILE_SUFFIXES,
+  ReviewFileSelectionError,
+  selectReviewFiles,
+  type ReviewFileSelectionInput,
+  type ReviewFileSelection,
+} from './review-file-selection.js';
+
+export {
+  parseReviewCommand,
+  REVIEW_COMMAND_HELP,
+  REVIEW_COMMAND_LIMITS,
+  type ReviewCommand,
+} from './review-command.js';
+
+export {
+  validateFusionIsolation,
+  type FusionIsolationRejectionReason,
+  type FusionIsolationResult,
+} from './fusion-isolation.js';
