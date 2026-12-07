@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import io
+import itertools
 import json
 import os
 import shutil
@@ -530,6 +531,306 @@ class RequiredChecksTests(unittest.TestCase):
     def ci_verify_name(self) -> str:
         return "    name: Lint, typecheck, test, build\n"
 
+    def ci_workflow_lint_name(self) -> str:
+        return "    name: Workflow lint\n"
+
+    def assert_verify_workflow_rejected(self, workflow: dict) -> None:
+        (self.workflows / "ci.yml").write_text(
+            check_required_checks.yaml.safe_dump(workflow, sort_keys=False), encoding="utf-8"
+        )
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1, err)
+        self.assertIn("Lint, typecheck, test, build", err)
+
+    def test_verify_aggregate_status_matrix(self) -> None:
+        workflow = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        step = workflow["jobs"]["verify"]["steps"][0]
+        statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected", None)
+        for core, ingress in itertools.product(statuses, repeat=2):
+            with self.subTest(verify_core=core, durable_ingress=ingress):
+                env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+                if core is not None:
+                    env["VERIFY_CORE_RESULT"] = core
+                if ingress is not None:
+                    env["DURABLE_INGRESS_RESULT"] = ingress
+                result = subprocess.run(
+                    ["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False
+                )
+                self.assertEqual(result.returncode == 0, core == ingress == "success")
+
+    def test_verify_aggregate_rejects_relaxed_controls(self) -> None:
+        path = self.workflows / "ci.yml"
+        original = path.read_text(encoding="utf-8")
+        changes = [
+            (
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress]\n    if: ${{ always() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress]\n",
+            ),
+            (
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress]\n    if: ${{ always() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress]\n    if: ${{ success() }}\n",
+            ),
+            ("    needs: [verify-core, durable-ingress]", "    needs: [verify-core]"),
+            ("    needs: [verify-core, durable-ingress]", "    needs: [durable-ingress]"),
+            (
+                'test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success',
+                'test "$VERIFY_CORE_RESULT" = success || test "$DURABLE_INGRESS_RESULT" = success',
+            ),
+            ("${{ needs.verify-core.result }}", "success"),
+            ("${{ needs.durable-ingress.result }}", "success"),
+            (
+                "  verify:\n    name: Lint, typecheck, test, build\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    continue-on-error: true\n",
+            ),
+            (
+                "    name: Core lint, typecheck, test, build\n",
+                "    name: Core lint, typecheck, test, build\n    if: false\n",
+            ),
+            (
+                "    name: Core lint, typecheck, test, build\n",
+                "    name: Core lint, typecheck, test, build\n    continue-on-error: true\n",
+            ),
+            (
+                "    name: Core lint, typecheck, test, build\n",
+                "    name: Core lint, typecheck, test, build\n    strategy: {matrix: {x: [1]}}\n",
+            ),
+            (
+                "    name: Core lint, typecheck, test, build\n",
+                "    name: Core lint, typecheck, test, build\n    uses: ./reusable.yml\n",
+            ),
+            (
+                "    name: Core lint, typecheck, test, build\n",
+                "    name: Core lint, typecheck, test, build\n    needs: [workflow-lint]\n",
+            ),
+            (
+                "    name: Core lint, typecheck, test, build\n",
+                "    name: Core lint, typecheck, test, build\n    services:\n      localstack:\n        image: localstack/localstack:4.2.0\n",
+            ),
+            (
+                "    name: Durable ingress integration\n",
+                "    name: Durable ingress integration\n    if: false\n",
+            ),
+            (
+                "    name: Durable ingress integration\n",
+                "    name: Durable ingress integration\n    continue-on-error: true\n",
+            ),
+            (
+                "    name: Durable ingress integration\n",
+                "    name: Durable ingress integration\n    strategy: {matrix: {x: [1]}}\n",
+            ),
+            (
+                "    name: Durable ingress integration\n",
+                "    name: Durable ingress integration\n    uses: ./reusable.yml\n",
+            ),
+            (
+                "    name: Durable ingress integration\n",
+                "    name: Durable ingress integration\n    needs: [verify-core]\n",
+            ),
+            ("      - name: Unit tests\n", "      - name: Unit tests\n        if: false\n"),
+            ("      - name: Unit tests\n", "      - name: Unit tests\n        continue-on-error: true\n"),
+            ("      - name: Local SQS contract\n", "      - name: Local SQS contract\n        if: false\n"),
+            ("      - name: Local SQS contract\n", "      - name: Local SQS contract\n        continue-on-error: true\n"),
+            (
+                "      - name: Joined durable ingress integration\n",
+                "      - name: Joined durable ingress integration\n        if: false\n",
+            ),
+            (
+                "      - name: Joined durable ingress integration\n",
+                "      - name: Joined durable ingress integration\n        continue-on-error: true\n",
+            ),
+        ]
+        for old, new in changes:
+            with self.subTest(change=new):
+                self.assertIn(old, original)
+                path.write_text(original.replace(old, new, 1), encoding="utf-8")
+                code, _, err = self.run_check()
+                self.assertEqual(code, 1, err)
+                self.assertIn("Lint, typecheck, test, build", err)
+        path.write_text(original, encoding="utf-8")
+
+    def test_verify_aggregate_rejects_each_missing_duplicate_or_masked_need(self) -> None:
+        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        aggregate = original["jobs"]["verify"]
+        for need in aggregate["needs"]:
+            for duplicate in (False, True):
+                with self.subTest(need=need, duplicate=duplicate):
+                    workflow = copy.deepcopy(original)
+                    needs = workflow["jobs"]["verify"]["needs"]
+                    needs.append(need) if duplicate else needs.remove(need)
+                    self.assert_verify_workflow_rejected(workflow)
+        for variable in aggregate["steps"][0]["env"]:
+            with self.subTest(masked_result=variable):
+                workflow = copy.deepcopy(original)
+                workflow["jobs"]["verify"]["steps"][0]["env"][variable] = "success"
+                self.assert_verify_workflow_rejected(workflow)
+
+    def test_verify_prerequisites_reject_command_env_and_setup_mutations(self) -> None:
+        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        for job_id in ("verify-core", "durable-ingress"):
+            def change(edit):
+                workflow = copy.deepcopy(original)
+                edit(workflow["jobs"][job_id])
+                self.assert_verify_workflow_rejected(workflow)
+
+            with self.subTest(job=job_id, mutation="missing job"):
+                workflow = copy.deepcopy(original)
+                del workflow["jobs"][job_id]
+                self.assert_verify_workflow_rejected(workflow)
+            for key, value in (
+                ("if", "${{ always() }}"),
+                ("continue-on-error", True),
+                ("strategy", {"matrix": {"x": [1]}}),
+                ("needs", []),
+                ("uses", "./reusable.yml"),
+                ("env", {"CTR_INGRESS_INTEGRATION": "0"}),
+                ("defaults", {"run": {"shell": "sh"}}),
+                ("container", "node:24"),
+                ("timeout-minutes", 21),
+                ("runs-on", "ubuntu-latest"),
+            ):
+                with self.subTest(job=job_id, key=key):
+                    change(lambda job: job.update({key: value}))
+            for index, step in enumerate(original["jobs"][job_id]["steps"]):
+                edits = [
+                    lambda job: job["steps"].pop(index),
+                    lambda job: job["steps"].insert(index, copy.deepcopy(step)),
+                    lambda job: job["steps"][index].update({"continue-on-error": True}),
+                    lambda job: job["steps"][index].update(shell="sh"),
+                ]
+                if "if" not in step:
+                    edits.append(lambda job: job["steps"][index].update({"if": "${{ always() }}"}))
+                if "run" in step:
+                    edits.append(lambda job: job["steps"][index].update(run=step["run"] + " || true"))
+                for mutation, edit in enumerate(edits):
+                    with self.subTest(job=job_id, step=step["name"], mutation=mutation):
+                        change(edit)
+        # verify-core must never reintroduce services.localstack.
+        workflow = copy.deepcopy(original)
+        workflow["jobs"]["verify-core"]["services"] = copy.deepcopy(
+            original["jobs"]["durable-ingress"]["services"]
+        )
+        self.assert_verify_workflow_rejected(workflow)
+        # durable-ingress LocalStack service and gating env mutations must fail closed.
+        for mutation, edit in (
+            ("empty services", lambda j: j.update(services={})),
+            (
+                "wrong localstack image",
+                lambda j: j["services"]["localstack"].update(image="localstack/localstack:latest"),
+            ),
+            ("wrong localstack port", lambda j: j["services"]["localstack"].update(ports=["4567:4566"])),
+            ("missing SQS env", lambda j: j["steps"][6].update(env={})),
+            ("missing ingress flag", lambda j: j["steps"][9]["env"].update(CTR_INGRESS_INTEGRATION="0")),
+            ("missing PG bindir", lambda j: j["steps"][9]["env"].pop("CTR_TEST_PG_BINDIR")),
+            ("wrong joined step id", lambda j: j["steps"][9].update(id="other-id")),
+        ):
+            with self.subTest(durable_ingress_mutation=mutation):
+                workflow = copy.deepcopy(original)
+                edit(workflow["jobs"]["durable-ingress"])
+                self.assert_verify_workflow_rejected(workflow)
+
+    def test_ingress_failure_checkpoint_steps_are_exact(self) -> None:
+        path = self.workflows / "ci.yml"
+        original = path.read_text(encoding="utf-8")
+        prefix, marker, suffix = original.partition(
+            "      - name: Validate sanitized ingress failure checkpoints\n"
+        )
+        self.assertTrue(marker)
+        body, sep, tail = suffix.partition("\n  verify:\n")
+        self.assertTrue(sep)
+        subject = marker + body
+        changes = [
+            ("if: ${{ failure() && steps.joined-ingress.outcome == 'failure' }}", "if: ${{ failure() }}"),
+            ("if: ${{ failure() && steps.joined-ingress.outcome == 'failure' }}", "if: ${{ always() }}"),
+            ("        if: ${{ failure() && steps.joined-ingress.outcome == 'failure' }}\n", ""),
+            ("id: validate-ingress-failure", "id: other-validator"),
+            ("if: ${{ failure() && steps.validate-ingress-failure.outcome == 'success' }}", "if: ${{ failure() }}"),
+            ("if: ${{ failure() && steps.validate-ingress-failure.outcome == 'success' }}", "if: ${{ always() }}"),
+            ("        if: ${{ failure() && steps.validate-ingress-failure.outcome == 'success' }}\n", ""),
+            ("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9", "actions/upload-artifact@main"),
+            ("name: ingress-gating-failure-${{ github.run_id }}-${{ github.run_attempt }}", "name: raw-ingress"),
+            (
+                "${{ steps.validate-ingress-failure.outputs.staging-dir }}/direct.json",
+                "${{ env.CTR_REFERENCE_FAILURE_FILE }}.direct.json",
+            ),
+            ("if-no-files-found: ignore", "if-no-files-found: warn"),
+            ("retention-days: 3", "retention-days: 90"),
+            ("retention-days: 3", "retention-days: 3\n          include-hidden-files: true"),
+            (
+                "      - name: Retain sanitized ingress failure checkpoints\n",
+                "      - name: Retain sanitized ingress failure checkpoints\n        continue-on-error: true\n",
+            ),
+            (
+                "          retention-days: 3",
+                "          retention-days: 3\n\n      - name: After archive\n        run: 'true'",
+            ),
+        ]
+        for old, new in changes:
+            with self.subTest(change=new):
+                self.assertIn(old, subject)
+                path.write_text(prefix + subject.replace(old, new, 1) + sep + tail, encoding="utf-8")
+                code, _, err = self.run_check()
+                self.assertEqual(code, 1, err)
+                self.assertIn("exact failure checkpoint", err)
+        path.write_text(original, encoding="utf-8")
+
+    def test_required_aggregate_context_rejects_job_id_rename_bypass(self) -> None:
+        # Renaming ci.yml:verify or ci.yml:database (or moving the display name to another
+        # workflow) must fail closed instead of bypassing the aggregate contract guard.
+        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        for job_id, bypass_id, expected_context in (
+            ("verify", "verify-bypass", "Lint, typecheck, test, build"),
+            ("database", "database-bypass", "Database migrations"),
+        ):
+            with self.subTest(job_id=job_id):
+                workflow = copy.deepcopy(original)
+                del workflow["jobs"][job_id]
+                workflow["jobs"][bypass_id] = {
+                    "name": expected_context,
+                    "runs-on": "ubuntu-24.04",
+                    "steps": [{"run": "true"}],
+                }
+                (self.workflows / "ci.yml").write_text(
+                    check_required_checks.yaml.safe_dump(workflow, sort_keys=False),
+                    encoding="utf-8",
+                )
+                code, _, err = self.run_check()
+                self.assertEqual(code, 1)
+                self.assertIn(f"must be produced by ci.yml:{job_id}, not ci.yml:{bypass_id}", err)
+
+        # Shadowing the context from a separate workflow while dropping ci.yml:verify also fails.
+        workflow = copy.deepcopy(original)
+        del workflow["jobs"]["verify"]
+        (self.workflows / "ci.yml").write_text(
+            check_required_checks.yaml.safe_dump(workflow, sort_keys=False), encoding="utf-8"
+        )
+        (self.workflows / "extra.yml").write_text(
+            textwrap.dedent(
+                """\
+                name: Extra
+                on: pull_request
+                jobs:
+                  shadow:
+                    name: Lint, typecheck, test, build
+                    runs-on: ubuntu-latest
+                    steps: [{run: "true"}]
+                """
+            ),
+            encoding="utf-8",
+        )
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("must be produced by ci.yml:verify, not extra.yml:shadow", err)
+
+    def test_duplicate_yaml_keys_fail_closed(self) -> None:
+        self.edit_workflow(
+            "ci.yml",
+            "  workflow-lint:\n    name: Workflow lint\n",
+            "  workflow-lint:\n    name: Workflow lint\n    name: Workflow lint\n",
+        )
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("duplicate YAML mapping key 'name'", err)
+
     def test_repository_workflows_produce_every_required_check(self) -> None:
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
@@ -968,7 +1269,7 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertEqual(code, 0, err)
 
     def test_required_job_needing_a_conditional_job_fails_for_needs_reason(self) -> None:
-        self.edit_workflow("ci.yml", self.ci_verify_name(), self.ci_verify_name() + "    needs: gate\n")
+        self.edit_workflow("ci.yml", self.ci_workflow_lint_name(), self.ci_workflow_lint_name() + "    needs: gate\n")
         (self.workflows / "ci.yml").write_text(
             (self.workflows / "ci.yml").read_text(encoding="utf-8")
             + "  gate:\n    runs-on: ubuntu-latest\n    if: github.event_name == 'push'\n    steps: [{run: 'true'}]\n",
@@ -976,17 +1277,17 @@ class RequiredChecksTests(unittest.TestCase):
         )
         code, _, err = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn("job 'verify' needs 'gate', which has an `if:` condition", err)
+        self.assertIn("job 'workflow-lint' needs 'gate', which has an `if:` condition", err)
 
     def test_required_job_needing_a_missing_job_fails_for_missing_need_reason(self) -> None:
-        self.edit_workflow("ci.yml", self.ci_verify_name(), self.ci_verify_name() + "    needs: ghost\n")
+        self.edit_workflow("ci.yml", self.ci_workflow_lint_name(), self.ci_workflow_lint_name() + "    needs: ghost\n")
         code, _, err = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn("job 'verify' needs missing job 'ghost'", err)
+        self.assertIn("job 'workflow-lint' needs missing job 'ghost'", err)
 
     def test_needs_cycle_through_a_required_job_fails_for_cycle_reason(self) -> None:
-        self.edit_workflow("ci.yml", self.ci_verify_name(), self.ci_verify_name() + "    needs: workflow-lint\n")
-        self.edit_workflow("ci.yml", "  workflow-lint:\n    name: Workflow lint\n", "  workflow-lint:\n    name: Workflow lint\n    needs: verify\n")
+        self.edit_workflow("ci.yml", self.ci_workflow_lint_name(), self.ci_workflow_lint_name() + "    needs: policy-examples\n")
+        self.edit_workflow("ci.yml", "  policy-examples:\n    name: OPA policy examples\n", "  policy-examples:\n    name: OPA policy examples\n    needs: workflow-lint\n")
         code, _, err = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn("is in a needs cycle", err)

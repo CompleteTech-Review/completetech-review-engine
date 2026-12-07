@@ -17,20 +17,12 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
-  verify:
-    name: Lint, typecheck, test, build
-    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.
+  verify-core:
+    name: Core lint, typecheck, test, build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
-    services:
-      localstack:
-        image: localstack/localstack:4.2.0
-        env:
-          SERVICES: sqs
-        ports:
-          - 4566:4566
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,6 +70,50 @@ jobs:
 
       - name: Unit tests
         run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Enforce package boundaries
+        run: pnpm boundaries
+
+  durable-ingress:
+    name: Durable ingress integration
+    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
+    services:
+      localstack:
+        image: localstack/localstack:4.2.0
+        env:
+          SERVICES: sqs
+        ports:
+          - 4566:4566
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build ingress integration dependencies
+        run: pnpm --filter @ctr/api^... build
 
       - name: Wait for LocalStack
         run: |
@@ -140,11 +176,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-      - name: Build
-        run: pnpm build
-
-      - name: Enforce package boundaries
-        run: pnpm boundaries
+  verify:
+    name: Lint, typecheck, test, build
+    needs: [verify-core, durable-ingress]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require core verification and durable ingress success
+        shell: bash
+        env:
+          VERIFY_CORE_RESULT: ${{ needs.verify-core.result }}
+          DURABLE_INGRESS_RESULT: ${{ needs.durable-ingress.result }}
+        run: |
+          test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success
 
   workflow-lint:
     name: Workflow lint
