@@ -99,6 +99,9 @@ function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
     NODE_ENV: 'development',
     PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env['PATH'] ?? ''}`,
     HOME: process.env['HOME'] ?? tmpdir(),
+    ...(process.env['NODE_COMPILE_CACHE'] !== undefined
+      ? { NODE_COMPILE_CACHE: process.env['NODE_COMPILE_CACHE'] }
+      : {}),
     NEXT_TELEMETRY_DISABLED: '1',
     ...FAKE_ENV,
     ...extra,

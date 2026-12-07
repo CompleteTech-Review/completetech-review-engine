@@ -32,7 +32,7 @@ export async function readServingPage(
       if (Date.now() > options.deadlineAt) {
         throw error;
       }
-      await sleep(250);
+      await sleep(50);
     }
   }
 }

@@ -21,25 +21,34 @@ const input = (content: string): ReviewInput => ({
   headSha: newHead,
   files: [{ path, content }],
 });
+let cachedPrior: Promise<Readonly<ReconciliationPrior>> | undefined;
 async function prior(): Promise<ReconciliationPrior> {
-  const response = await new MockModelGateway().complete({
-    headSha: oldHead,
-    files: [{ path, content: oldContent }],
-  });
-  return {
-    tenantId: 'tenant',
-    repository: 'org/repo',
-    pullRequestNumber: 1,
-    headSha: oldHead,
-    path,
-    content: oldContent,
-    fingerprint: response.findings[0]!.fingerprint,
-    state: 'open',
-    agentKey: 'mock-reviewer',
-    rule: 'security/no-eval',
-    algorithm: 'ctr-finding/v2',
-    anchorCodec: 'typescript-5.9.3/ast-v1',
-  };
+  cachedPrior ??= new MockModelGateway()
+    .complete({
+      headSha: oldHead,
+      files: [{ path, content: oldContent }],
+    })
+    .then((response) =>
+      Object.freeze({
+        tenantId: 'tenant',
+        repository: 'org/repo',
+        pullRequestNumber: 1,
+        headSha: oldHead,
+        path,
+        content: oldContent,
+        fingerprint: response.findings[0]!.fingerprint,
+        state: 'open' as const,
+        agentKey: 'mock-reviewer',
+        rule: 'security/no-eval',
+        algorithm: 'ctr-finding/v2' as const,
+        anchorCodec: 'typescript-5.9.3/ast-v1' as const,
+      }),
+    )
+    .catch((error: unknown) => {
+      cachedPrior = undefined;
+      throw error;
+    });
+  return { ...(await cachedPrior) };
 }
 describe('offline finding reconciliation', () => {
   it('tracks shifted target behind a distinct first eval without adding policy findings', async () => {

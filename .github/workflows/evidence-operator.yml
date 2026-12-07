@@ -2,21 +2,56 @@ name: Evidence operator contract
 
 on:
   pull_request:
+    paths:
+      - 'packages/evidence/**'
+      - 'packages/db/**'
+      - 'packages/core/**'
+      - 'packages/queue/**'
+      - 'fixtures/evidence/**'
+      - 'schemas/**'
+      - 'patches/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.base.json'
+      - 'turbo.json'
+      - '.node-version'
+      - '.npmrc'
+      - '.github/workflows/evidence-operator.yml'
   push:
     branches: [main]
+    paths:
+      - 'packages/evidence/**'
+      - 'packages/db/**'
+      - 'packages/core/**'
+      - 'packages/queue/**'
+      - 'fixtures/evidence/**'
+      - 'schemas/**'
+      - 'patches/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.base.json'
+      - 'turbo.json'
+      - '.node-version'
+      - '.npmrc'
+      - '.github/workflows/evidence-operator.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: evidence-operator-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   evidence-contract:
     name: Evidence restricted role and service roundtrip
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
     services:
       localstack:
         image: localstack/localstack:4.2.0
@@ -47,8 +82,10 @@ jobs:
 
       - name: Install owned PostgreSQL fixture binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
 
       - name: Build evidence and database dependencies
         run: pnpm exec turbo run build --filter=@ctr/evidence
