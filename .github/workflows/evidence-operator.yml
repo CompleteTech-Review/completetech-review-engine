@@ -2,15 +2,46 @@ name: Evidence operator contract
 
 on:
   pull_request:
+    paths:
+      - 'packages/evidence/**'
+      - 'packages/db/**'
+      - 'packages/core/**'
+      - 'packages/queue/**'
+      - 'fixtures/evidence/**'
+      - 'schemas/**'
+      - 'patches/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.base.json'
+      - 'turbo.json'
+      - '.node-version'
+      - '.github/workflows/evidence-operator.yml'
   push:
     branches: [main]
+    paths:
+      - 'packages/evidence/**'
+      - 'packages/db/**'
+      - 'packages/core/**'
+      - 'packages/queue/**'
+      - 'fixtures/evidence/**'
+      - 'schemas/**'
+      - 'patches/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.base.json'
+      - 'turbo.json'
+      - '.node-version'
+      - '.github/workflows/evidence-operator.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: evidence-operator-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   evidence-contract:

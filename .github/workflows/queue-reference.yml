@@ -2,15 +2,54 @@ name: Queue reference integration
 
 on:
   pull_request:
+    paths:
+      - 'apps/worker/**'
+      - 'apps/api/**'
+      - 'packages/config/**'
+      - 'packages/core/**'
+      - 'packages/db/**'
+      - 'packages/github-app/**'
+      - 'packages/observability/**'
+      - 'packages/queue/**'
+      - 'packages/review/**'
+      - 'schemas/**'
+      - 'patches/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.base.json'
+      - 'turbo.json'
+      - '.node-version'
+      - '.github/workflows/queue-reference.yml'
   push:
     branches: [main]
+    paths:
+      - 'apps/worker/**'
+      - 'apps/api/**'
+      - 'packages/config/**'
+      - 'packages/core/**'
+      - 'packages/db/**'
+      - 'packages/github-app/**'
+      - 'packages/observability/**'
+      - 'packages/queue/**'
+      - 'packages/review/**'
+      - 'schemas/**'
+      - 'patches/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.base.json'
+      - 'turbo.json'
+      - '.node-version'
+      - '.github/workflows/queue-reference.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: queue-reference-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   reference:
