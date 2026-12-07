@@ -1,15 +1,56 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool, PoolClient, PoolConfig } from 'pg';
 import { startDisposablePostgres } from './disposable-postgres.js';
 import type { InverseCleanupDiagnostics } from './inverse-cleanup-diagnostics.js';
+import { OwnedFixturePool } from './owned-fixture-pool.js';
 import {
   discoverMigrations,
   MigrationError,
   MIGRATION_LOCK,
   runMigrations,
 } from '../../src/migrations.js';
+
+export interface MigrationFixture {
+  schema: string;
+  pool: Pool;
+  admin: Pool;
+  worker: Pool;
+  operations: Pool;
+  up: () => Promise<void>;
+  down: (steps?: number) => Promise<void>;
+  catalog: () => Promise<string>;
+}
+
+export interface SharedMigrationClusterOptions {
+  readonly maxConcurrency?: number;
+}
+
+export interface SharedMigrationCluster {
+  /** Admin pool connected to the cluster control database; intended for test verification only. */
+  readonly admin: Pool;
+  withFixture<T>(
+    directory: string,
+    use: (fixture: MigrationFixture) => Promise<T>,
+    diagnostics?: InverseCleanupDiagnostics,
+  ): Promise<T>;
+  close(): Promise<void>;
+}
+
+const SHARED_CASE_POOL_MAX = 3;
+const DEFAULT_SHARED_MAX_CONCURRENCY = 4;
+const CONNECTION_HEADROOM_RESERVE = 10;
+
+interface FixtureSessionTarget {
+  readonly schema: string;
+  readonly role: string;
+  readonly admin: Pool;
+  readonly worker: Pool;
+  readonly operations: Pool;
+  readonly cleanupPhases: () => { phase: string; elapsedMs: number }[];
+  readonly close: () => Promise<void>;
+}
 
 /**
  * PostgreSQL 16.16 (pgdg 16.16-1) stamps ordinary relation columns with a server-maintained
@@ -40,25 +81,38 @@ function atomicBlock(sql: string): string {
 // created here and never supplied by the caller. SQL files are trusted test input.
 export async function withMigrationFixture<T>(
   directory: string,
-  use: (fixture: {
-    schema: string;
-    pool: Pool;
-    admin: Pool;
-    worker: Pool;
-    operations: Pool;
-    up: () => Promise<void>;
-    down: (steps?: number) => Promise<void>;
-    catalog: () => Promise<string>;
-  }) => Promise<T>,
+  use: (fixture: MigrationFixture) => Promise<T>,
   diagnostics?: InverseCleanupDiagnostics,
 ): Promise<T> {
   // Each fixture owns a separate cluster, supervised independently of its client.
   const cluster = await startDisposablePostgres();
+  return runWithFixtureSession(
+    directory,
+    {
+      schema: cluster.schema,
+      role: 'ctr',
+      admin: cluster.admin,
+      worker: cluster.worker,
+      operations: cluster.operations,
+      cleanupPhases: cluster.cleanupPhases,
+      close: () => cluster.close(),
+    },
+    use,
+    diagnostics,
+  );
+}
+
+async function runWithFixtureSession<T>(
+  directory: string,
+  target: FixtureSessionTarget,
+  use: (fixture: MigrationFixture) => Promise<T>,
+  diagnostics?: InverseCleanupDiagnostics,
+): Promise<T> {
   const startup = async () => {
-    const { schema, admin, worker, operations } = cluster;
-    diagnostics?.observe(cluster.cleanupPhases);
+    const { schema, role, admin, worker, operations } = target;
+    diagnostics?.observe(target.cleanupPhases);
     await admin.query(
-      'CREATE SCHEMA ctr_catalog_helpers; GRANT USAGE ON SCHEMA ctr_catalog_helpers TO ctr',
+      `CREATE SCHEMA ctr_catalog_helpers; GRANT USAGE ON SCHEMA ctr_catalog_helpers TO "${role}"`,
     );
     for (const [name, args] of [
       ['pg_get_expr', 'pg_catalog.pg_node_tree, pg_catalog.oid'],
@@ -72,24 +126,35 @@ export async function withMigrationFixture<T>(
         AS 'SELECT pg_catalog.${name}($1, $2)'`);
     }
     const roleState = async () => {
-      const result = await admin.query(`SELECT row_to_json(r)::text AS role,
+      const result = await admin.query<{ foreign_sessions?: string | number }>(
+        `SELECT row_to_json(r)::text AS role,
       shobj_description(r.oid, 'pg_authid') AS role_comment,
       (SELECT count(*) FROM pg_catalog.pg_largeobject_metadata) AS large_objects,
-      (SELECT json_agg(s ORDER BY s.setdatabase) FROM pg_catalog.pg_db_role_setting s WHERE s.setrole = r.oid)::text AS settings,
+      (SELECT count(*) FROM pg_catalog.pg_stat_activity sa
+        WHERE sa.datname = current_database()
+          AND sa.usename IS NOT NULL
+          AND sa.usename <> r.rolname
+          AND sa.usename <> session_user) AS foreign_sessions,
+      (SELECT json_agg(s ORDER BY s.setdatabase, s.setrole) FROM pg_catalog.pg_db_role_setting s WHERE s.setrole = r.oid OR (s.setrole = 0 AND s.setdatabase = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())))::text AS settings,
       (SELECT json_agg(d ORDER BY d.defaclnamespace, d.defaclobjtype) FROM pg_catalog.pg_default_acl d WHERE d.defaclrole = r.oid)::text AS defaults,
-      (SELECT json_agg(m ORDER BY m.roleid, m.member) FROM pg_catalog.pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid)::text AS memberships
-      FROM pg_catalog.pg_authid r WHERE r.rolname = 'ctr'`);
+      (SELECT json_agg(m ORDER BY m.roleid, m.member, m.grantor) FROM pg_catalog.pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid)::text AS memberships
+      FROM pg_catalog.pg_authid r WHERE r.rolname = $1`,
+        [role],
+      );
+      if (Number(result.rows[0]?.foreign_sessions ?? 0) !== 0) {
+        throw new MigrationError('disposable migration database has unexpected foreign session');
+      }
       return JSON.stringify(result.rows);
     };
     const initialRoleState = await roleState();
-    return { schema, admin, worker, operations, roleState, initialRoleState };
+    return { schema, role, admin, worker, operations, roleState, initialRoleState };
   };
   let started: Awaited<ReturnType<typeof startup>>;
   try {
     started = await startup();
   } catch (error) {
     try {
-      await cluster.close();
+      await target.close();
     } catch (closeError) {
       throw new AggregateError([error, closeError], 'fixture startup and cleanup failed', {
         cause: closeError,
@@ -97,7 +162,7 @@ export async function withMigrationFixture<T>(
     }
     throw error;
   }
-  const { schema, admin, worker, operations, roleState, initialRoleState } = started;
+  const { schema, role, admin, worker, operations, roleState, initialRoleState } = started;
   const rejectLargeObjects = async (client: PoolClient) => {
     const result = await client.query<{ present: boolean }>(
       'SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_largeobject_metadata) AS present',
@@ -117,7 +182,7 @@ export async function withMigrationFixture<T>(
       await client.query('DISCARD ALL');
       const identity = await client.query<{ safe: boolean }>(
         `SELECT
-        session_user = 'ctr' AND current_user = session_user
+        session_user = $2 AND current_user = session_user
         AND NOT (r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls)
         AND NOT has_database_privilege(current_user, current_database(), 'CREATE')
         AND NOT has_schema_privilege(current_user, 'public', 'CREATE')
@@ -130,7 +195,7 @@ export async function withMigrationFixture<T>(
           WHERE p.prosecdef AND p.proowner <> r.oid AND has_schema_privilege(current_user, n.oid, 'USAGE')
             AND has_function_privilege(current_user, p.oid, 'EXECUTE')) AS safe
         FROM pg_roles r WHERE r.rolname = current_user`,
-        [schema],
+        [schema, role],
       );
       if (!identity.rows[0]?.safe || (await roleState()) !== initialRoleState)
         throw new MigrationError('disposable migration role failed isolation preflight');
@@ -592,12 +657,433 @@ export async function withMigrationFixture<T>(
         callbackFailed,
         callbackError,
         () => cleanupFixture(admin, schema),
-        () => (diagnostics ? diagnostics.close(() => cluster.close()) : cluster.close()),
+        () => (diagnostics ? diagnostics.close(() => target.close()) : target.close()),
       );
     } finally {
       diagnostics?.mark('cleanup-settled');
     }
   }
+}
+
+async function clusterGlobalState(admin: Pool): Promise<string> {
+  const result = await admin.query(
+    `SELECT
+      (SELECT json_agg(row_to_json(a) ORDER BY a.rolname) FROM pg_catalog.pg_authid a)::text AS authid,
+      (SELECT json_agg(row_to_json(m) ORDER BY m.roleid, m.member, m.grantor) FROM pg_catalog.pg_auth_members m)::text AS members,
+      (SELECT json_agg(row_to_json(s) ORDER BY s.setdatabase, s.setrole) FROM pg_catalog.pg_db_role_setting s)::text AS settings,
+      (SELECT json_agg(row_to_json(d) ORDER BY d.classoid, d.objoid) FROM pg_catalog.pg_shdescription d)::text AS shdesc,
+      (SELECT json_agg(row_to_json(sl) ORDER BY sl.classoid, sl.objoid, sl.provider) FROM pg_catalog.pg_shseclabel sl)::text AS shseclabel,
+      (SELECT json_agg(row_to_json(t) ORDER BY t.spcname) FROM pg_catalog.pg_tablespace t)::text AS tablespaces,
+      (SELECT json_agg(
+        json_build_array(
+          db.oid,
+          db.datname,
+          db.datdba,
+          db.encoding,
+          db.datlocprovider,
+          db.datcollate,
+          db.datctype,
+          db.datcollversion,
+          db.datistemplate,
+          db.datallowconn,
+          db.datconnlimit,
+          db.dattablespace,
+          db.datacl
+        ) ORDER BY db.datname
+      ) FROM pg_catalog.pg_database db)::text AS databases`,
+  );
+  return JSON.stringify(result.rows);
+}
+
+async function closeOwnedPools(pools: readonly OwnedFixturePool[]): Promise<void> {
+  for (const pool of pools) pool.seal();
+  const failures: unknown[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('fixture connections were not released')), 1000);
+  });
+  for (const pool of pools) pool.cancelPending();
+  try {
+    await Promise.race([Promise.all(pools.map((pool) => pool.drained())), deadline]);
+  } catch (error) {
+    failures.push(error);
+  }
+  const finalizations = pools.map((pool) =>
+    pool.finalize().catch((error: unknown) => {
+      failures.push(error);
+    }),
+  );
+  try {
+    await Promise.race([Promise.all(finalizations), deadline]);
+    await Promise.race([Promise.all(pools.map((pool) => pool.clientsEnded())), deadline]);
+  } catch (error) {
+    if (!failures.includes(error)) failures.push(error);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  for (const pool of pools) failures.push(...pool.failures);
+  const unique = [...new Set(failures)];
+  if (unique.length === 1) throw unique[0];
+  if (unique.length > 1) throw new AggregateError(unique, String(unique[0]));
+}
+
+/**
+ * Starts one supervised disposable PostgreSQL 16 cluster with a clean template database
+ * (`btree_gist` in `public`, `CREATE` revoked from `PUBLIC`). Each `withFixture()` call
+ * clones an isolated database (`CREATE DATABASE ... TEMPLATE ... STRATEGY WAL_LOG`) and
+ * provisions a dedicated unprivileged role (`ctr_role_<hex>`) plus random fixture schema
+ * (`ctr_fixture_<hex>`), preserving all per-fixture catalog/role/large-object/extension
+ * invariants and verifying cluster-global catalogs (`pg_authid`, `pg_auth_members`,
+ * `pg_db_role_setting`, `pg_shdescription`, `pg_shseclabel`, `pg_tablespace`,
+ * `pg_database`) match the initial baseline at `close()`.
+ */
+export async function startSharedMigrationCluster(
+  options: SharedMigrationClusterOptions = {},
+): Promise<SharedMigrationCluster> {
+  const maxConcurrency = options.maxConcurrency ?? DEFAULT_SHARED_MAX_CONCURRENCY;
+  if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1) {
+    throw new MigrationError('shared migration cluster maxConcurrency must be a positive integer');
+  }
+  const cluster = await startDisposablePostgres();
+  const adminOptions = cluster.admin.options as PoolConfig & { client_encoding?: string };
+  if (
+    typeof adminOptions.host !== 'string' ||
+    typeof adminOptions.user !== 'string' ||
+    typeof adminOptions.password !== 'string'
+  ) {
+    const error = new MigrationError('disposable PostgreSQL admin connection options unavailable');
+    try {
+      await cluster.close();
+    } catch (closeError) {
+      throw new AggregateError([error, closeError], 'shared cluster startup and cleanup failed', {
+        cause: closeError,
+      });
+    }
+    throw error;
+  }
+  const host = adminOptions.host;
+  const port = adminOptions.port;
+  const adminUser = adminOptions.user;
+  const adminPassword = adminOptions.password;
+  const clientEncoding = adminOptions.client_encoding ?? 'UTF8';
+  const sessionOptions = adminOptions.options;
+
+  const poolConfig = (database: string, user: string, password: string): PoolConfig => ({
+    host,
+    ...(port !== undefined ? { port } : {}),
+    database,
+    user,
+    password,
+    ssl: false,
+    ...(sessionOptions !== undefined ? { options: sessionOptions } : {}),
+    max: SHARED_CASE_POOL_MAX,
+    ...({ client_encoding: clientEncoding } as Partial<PoolConfig>),
+  });
+
+  const templateDb = `ctr_tpl_${randomBytes(8).toString('hex')}`;
+  let initialClusterState = '';
+  try {
+    const limits = await cluster.admin.query<{ max_connections: number; reserved: number }>(
+      `SELECT current_setting('max_connections')::int AS max_connections,
+        current_setting('superuser_reserved_connections')::int AS reserved`,
+    );
+    const maxConnections = limits.rows[0]?.max_connections ?? 0;
+    const reservedConnections = limits.rows[0]?.reserved ?? 0;
+    const availableConnections = maxConnections - reservedConnections;
+    const requiredConnections =
+      maxConcurrency * 3 * SHARED_CASE_POOL_MAX + CONNECTION_HEADROOM_RESERVE;
+    if (availableConnections < requiredConnections) {
+      throw new MigrationError(
+        `shared migration cluster lacks connection headroom (${availableConnections} available < ${requiredConnections} required for maxConcurrency=${maxConcurrency})`,
+      );
+    }
+    initialClusterState = await clusterGlobalState(cluster.admin);
+    await cluster.admin.query(
+      `CREATE DATABASE "${templateDb}" TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C'`,
+    );
+    await cluster.admin.query(`REVOKE ALL ON DATABASE "${templateDb}" FROM PUBLIC`);
+    const templatePool = new OwnedFixturePool({
+      ...poolConfig(templateDb, adminUser, adminPassword),
+      connectionTimeoutMillis: 1000,
+    });
+    try {
+      await templatePool.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
+      await templatePool.query('CREATE EXTENSION btree_gist WITH SCHEMA public');
+    } finally {
+      await closeOwnedPools([templatePool]);
+    }
+    await cluster.admin.query(`ALTER DATABASE "${templateDb}" WITH ALLOW_CONNECTIONS false`);
+  } catch (error) {
+    try {
+      await cluster.close();
+    } catch (closeError) {
+      throw new AggregateError([error, closeError], 'shared cluster startup and cleanup failed', {
+        cause: closeError,
+      });
+    }
+    throw error;
+  }
+
+  let clusterCatalogQueue: Promise<void> = Promise.resolve();
+  const serializeClusterCatalogDdl = <R>(action: () => Promise<R>): Promise<R> => {
+    const next = clusterCatalogQueue.then(action, action);
+    clusterCatalogQueue = next.then(
+      () => {},
+      () => {},
+    );
+    return next;
+  };
+
+  interface ActiveCase {
+    dispose: () => Promise<void>;
+  }
+  const activeCases = new Set<ActiveCase>();
+  let closing = false;
+  let closePromise: Promise<void> | undefined;
+
+  let inFlightSlots = 0;
+  const slotWaiters: { resolve: () => void; reject: (error: unknown) => void }[] = [];
+  const acquireSlot = async (): Promise<() => void> => {
+    if (closing) throw new MigrationError('shared migration cluster is closing or closed');
+    if (inFlightSlots >= maxConcurrency) {
+      await new Promise<void>((resolve, reject) => {
+        slotWaiters.push({ resolve, reject });
+      });
+    } else {
+      inFlightSlots++;
+    }
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      const waiter = slotWaiters.shift();
+      if (waiter) {
+        if (closing) {
+          inFlightSlots--;
+          waiter.reject(new MigrationError('shared migration cluster is closing or closed'));
+        } else {
+          waiter.resolve();
+        }
+      } else {
+        inFlightSlots--;
+      }
+    };
+    if (closing) {
+      release();
+      throw new MigrationError('shared migration cluster is closing or closed');
+    }
+    return release;
+  };
+
+  const withFixture = async <T>(
+    directory: string,
+    use: (fixture: MigrationFixture) => Promise<T>,
+    diagnostics?: InverseCleanupDiagnostics,
+  ): Promise<T> => {
+    const releaseSlot = await acquireSlot();
+    const id = randomBytes(16).toString('hex');
+    const dbName = `ctr_db_${id}`;
+    const roleName = `ctr_role_${id}`;
+    const rolePassword = randomBytes(32).toString('hex');
+    const schema = `ctr_fixture_${randomBytes(16).toString('hex')}`;
+    const cleanupPhases: { phase: string; elapsedMs: number }[] = [];
+
+    let roleCreated = false;
+    let dbCreated = false;
+    let admin: OwnedFixturePool | undefined;
+    let worker: OwnedFixturePool | undefined;
+    let operations: OwnedFixturePool | undefined;
+    let disposePromise: Promise<void> | undefined;
+
+    const dispose = (): Promise<void> => {
+      if (disposePromise) return disposePromise;
+      disposePromise = (async () => {
+        const started = performance.now();
+        const failures: unknown[] = [];
+        try {
+          const pools = [admin, worker, operations].filter(
+            (pool): pool is OwnedFixturePool => pool !== undefined,
+          );
+          if (pools.length > 0) {
+            try {
+              await closeOwnedPools(pools);
+            } catch (error) {
+              failures.push(error);
+            }
+            cleanupPhases.push({
+              phase: 'case-pools-close',
+              elapsedMs: Math.round(performance.now() - started),
+            });
+          }
+          if (dbCreated || roleCreated) {
+            // Serialize shared-catalog DDL (DROP DATABASE / DROP ROLE) to prevent PostgreSQL
+            // `tuple concurrently deleted` errors when concurrent teardowns touch shared rows
+            // (e.g. pg_db_role_setting or pg_shdepend).
+            await serializeClusterCatalogDdl(async () => {
+              if (dbCreated) {
+                try {
+                  await cluster.admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
+                } catch (error) {
+                  failures.push(error);
+                }
+                cleanupPhases.push({
+                  phase: 'case-database-drop',
+                  elapsedMs: Math.round(performance.now() - started),
+                });
+              }
+              if (roleCreated) {
+                try {
+                  await cluster.admin.query(`DROP ROLE IF EXISTS "${roleName}"`);
+                } catch (error) {
+                  failures.push(error);
+                }
+                cleanupPhases.push({
+                  phase: 'case-role-drop',
+                  elapsedMs: Math.round(performance.now() - started),
+                });
+              }
+            });
+          }
+        } finally {
+          activeCases.delete(activeCase);
+          releaseSlot();
+        }
+        const unique = [...new Set(failures)];
+        if (unique.length === 1) throw unique[0];
+        if (unique.length > 1) throw new AggregateError(unique, String(unique[0]));
+      })();
+      return disposePromise;
+    };
+
+    const activeCase: ActiveCase = { dispose };
+    activeCases.add(activeCase);
+
+    try {
+      // Create database closed (ALLOW_CONNECTIONS false) and lock down ACLs before opening,
+      // eliminating any window where another fixture role could connect via PUBLIC.
+      await serializeClusterCatalogDdl(async () => {
+        if (closing) throw new MigrationError('shared migration cluster is closing or closed');
+        await cluster.admin.query(
+          `CREATE ROLE "${roleName}" LOGIN PASSWORD '${rolePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
+        );
+        roleCreated = true;
+        await cluster.admin.query(
+          `CREATE DATABASE "${dbName}" TEMPLATE "${templateDb}" STRATEGY WAL_LOG ALLOW_CONNECTIONS false`,
+        );
+        dbCreated = true;
+        await cluster.admin.query(`REVOKE ALL ON DATABASE "${dbName}" FROM PUBLIC`);
+        await cluster.admin.query(`GRANT CONNECT, TEMP ON DATABASE "${dbName}" TO "${roleName}"`);
+        await cluster.admin.query(`ALTER DATABASE "${dbName}" WITH ALLOW_CONNECTIONS true`);
+      });
+      if (closing) throw new MigrationError('shared migration cluster is closing or closed');
+      admin = new OwnedFixturePool({
+        ...poolConfig(dbName, adminUser, adminPassword),
+        connectionTimeoutMillis: 1000,
+      });
+      worker = new OwnedFixturePool(poolConfig(dbName, roleName, rolePassword));
+      operations = new OwnedFixturePool(poolConfig(dbName, roleName, rolePassword));
+      if (closing) throw new MigrationError('shared migration cluster is closing or closed');
+      await admin.query(`CREATE SCHEMA "${schema}" AUTHORIZATION "${roleName}"`);
+    } catch (error) {
+      const cleanup = async () => {
+        const createdPools = [admin, worker, operations].filter(
+          (pool): pool is OwnedFixturePool => pool !== undefined,
+        );
+        const alreadyDisposing = disposePromise !== undefined;
+        await dispose();
+        if (alreadyDisposing && createdPools.length > 0) {
+          await closeOwnedPools(createdPools);
+        }
+      };
+      try {
+        await cleanup();
+      } catch (closeError) {
+        throw new AggregateError([error, closeError], 'fixture startup and cleanup failed', {
+          cause: closeError,
+        });
+      }
+      throw error;
+    }
+
+    return runWithFixtureSession(
+      directory,
+      {
+        schema,
+        role: roleName,
+        admin,
+        worker,
+        operations,
+        cleanupPhases: () => [...cleanupPhases],
+        close: dispose,
+      },
+      use,
+      diagnostics,
+    );
+  };
+
+  const close = (): Promise<void> => {
+    if (closePromise) return closePromise;
+    closing = true;
+    while (slotWaiters.length > 0) {
+      slotWaiters
+        .shift()
+        ?.reject(new MigrationError('shared migration cluster is closing or closed'));
+    }
+    closePromise = (async () => {
+      const failures: unknown[] = [];
+      try {
+        try {
+          await serializeClusterCatalogDdl(async () => {
+            await cluster.admin.query(`DROP DATABASE IF EXISTS "${templateDb}" WITH (FORCE)`);
+          });
+        } catch (error) {
+          failures.push(error);
+        }
+        try {
+          if (activeCases.size > 0) {
+            failures.push(
+              new MigrationError(
+                `shared migration cluster closed with ${activeCases.size} active fixture(s)`,
+              ),
+            );
+            const settled = await Promise.allSettled(
+              [...activeCases].map((activeCase) => activeCase.dispose()),
+            );
+            for (const outcome of settled) {
+              if (outcome.status === 'rejected') failures.push(outcome.reason);
+            }
+          }
+        } catch (error) {
+          failures.push(error);
+        }
+        try {
+          const finalClusterState = await clusterGlobalState(cluster.admin);
+          if (finalClusterState !== initialClusterState) {
+            failures.push(new MigrationError('shared migration cluster global state drifted'));
+          }
+        } catch (error) {
+          failures.push(error);
+        }
+      } finally {
+        try {
+          await cluster.close();
+        } catch (closeError) {
+          failures.push(closeError);
+        }
+      }
+      const unique = [...new Set(failures)];
+      if (unique.length === 1) throw unique[0];
+      if (unique.length > 1)
+        throw new AggregateError(unique, 'shared migration cluster close failed');
+    })();
+    return closePromise;
+  };
+
+  return {
+    admin: cluster.admin,
+    withFixture,
+    close,
+  };
 }
 
 export async function finishFixture(
