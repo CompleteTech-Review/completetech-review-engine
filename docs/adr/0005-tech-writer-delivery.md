@@ -1,6 +1,6 @@
 # 0005 — Tech Writer delivery
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-02
 - **Owner:** CompleteTech LLC
 - **Supersedes:** none
@@ -40,6 +40,18 @@ Deliver the Tech Writer as an **optional, separate GitHub App in M4**. The revie
 never receives issue, milestone or Project write permissions. The planner writes only
 after an approval bound to a specific draft version and reads back every object.
 
+Accepted on 2026-11-18 as the current campaign engineering delivery decision under
+the owner's explicit delegation to the engineering agent. The existing M4 milestone
+and separate-app scope are confirmed unchanged, so this decision requires no
+manifest content change or new manifest version. Any later milestone or scope
+change must follow [manifest change control](../governance/manifest-change-control.md)
+with a new version and approval bound to its content.
+
+This is a current delegated decision, not a historical human signature or evidence
+that M4 has shipped. App registration, permission review, exact-draft approval,
+write-and-read-back acceptance and the M4 exit gate remain separate work. Optional
+installation does not grant the review app planner write permissions.
+
 ## Consequences
 
 - **Positive:** the review app's permission set stays minimal; security review is
@@ -53,11 +65,17 @@ after an approval bound to a specific draft version and reads back every object.
 
 ## Evidence
 
-- `planning/requirements.md` CTR-REQ-057 and CTR-REQ-034.
-- Manifest places planner work in M4.
+- [Requirements](../../planning/requirements.md): CTR-REQ-057, CTR-REQ-034 and
+  CTR-REQ-052.
+- [Manifest](../../planning/manifest.yaml): M4 milestone and `CTR-E19` planner
+  scope; M4 exit requires write-access approval and full sandbox read-back.
+- [Replacement engineering contract](../spec/replacement-contract-v1.md): separate
+  App identities and live write access plus exact-draft approval before planner
+  writes; this does not recover the missing original §19 or mockups.
 
 ## Approval
 
-| Date       | Actor             | Action                            |
-| ---------- | ----------------- | --------------------------------- |
-| 2026-11-02 | Goal orchestrator | Proposed with recommended default |
+| Date       | Actor                                              | Action                                                                                                            |
+| ---------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 2026-11-02 | Goal orchestrator                                  | Proposed with recommended default                                                                                 |
+| 2026-11-18 | Engineering agent, under explicit owner delegation | Accepted unchanged M4 delivery as an optional separate planner App; activation and manifest-change gates retained |
