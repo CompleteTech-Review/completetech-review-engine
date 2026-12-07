@@ -177,7 +177,15 @@ export function openIngressMetadata(options: {
           );
           if (!checked.rows[0]?.safe) throw new Error();
           const result = await runQuery<R>(sql, values);
-          if (stopped || released || broken || !client || signal?.aborted) {
+          const remainingBeforeCommit = timeoutMs - (performance.now() - startedAt);
+          if (
+            stopped ||
+            released ||
+            broken ||
+            !client ||
+            signal?.aborted ||
+            remainingBeforeCommit <= 0
+          ) {
             release(true);
             throw new Error();
           }
@@ -185,7 +193,7 @@ export function openIngressMetadata(options: {
             clearTimeout(timer);
             timer = undefined;
           }
-          const remainingBeforeCommit = Math.max(0, timeoutMs - (performance.now() - startedAt));
+          signal?.removeEventListener('abort', stop);
           const commitTimeoutMs = Math.max(
             remainingBeforeCommit,
             Math.min(timeoutMs, METADATA_COMMIT_ACK_GRACE_MS),
@@ -201,7 +209,6 @@ export function openIngressMetadata(options: {
             clearTimeout(timer);
             timer = undefined;
           }
-          signal?.removeEventListener('abort', stop);
 
           let resetOk = false;
           if (!broken && !released && client && !signal?.aborted) {

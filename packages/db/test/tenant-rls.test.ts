@@ -640,6 +640,7 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
 
   async function startPostgresFaultProxy(
     mode:
+      | 'observe-only'
       | 'delay-commit-response'
       | 'delay-post-commit-discard'
       | 'drop-post-commit-discard'
@@ -657,6 +658,7 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
     const sockets = new Set<Socket>();
     const timers = new Set<ReturnType<typeof setTimeout>>();
     let intercepted = 0;
+    let commitSent = 0;
     let forwardedAfterDelay = false;
     let resolveUpstreamClosed!: () => void;
     const upstreamClosed = new Promise<void>((resolve) => {
@@ -771,6 +773,7 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
               socketTimers.delete(timer);
               if (!serverSocket.destroyed && !clientSocket.destroyed) {
                 forwardedAfterDelay = true;
+                commitSent++;
                 serverSocket.write(frame);
               }
             }, delayMs);
@@ -808,6 +811,7 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
             closeBoth();
             return;
           }
+          if (armed && queryText === 'COMMIT\0') commitSent++;
           if (!serverSocket.destroyed) serverSocket.write(frame);
         }
       });
@@ -830,6 +834,7 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
         armed = true;
       },
       intercepted: () => intercepted,
+      commitSent: () => commitSent,
       forwardedAfterDelay: () => forwardedAfterDelay,
       upstreamClosed,
       async close() {
@@ -890,6 +895,63 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
       await commitAckProxy.close();
     }
 
+    // Sub-case 0B: Caller AbortSignal fires while COMMIT acknowledgment is already in flight.
+    // Once COMMIT has been sent, only the bounded commit grace timer may abort it; post-commit
+    // session reset is skipped and the un-reset connection is discarded while returning success.
+    const commitAbort = new AbortController();
+    const commitAbortProxy = await startPostgresFaultProxy('delay-commit-response', {
+      delayMs: 350,
+      startArmed: false,
+      onIntercepted: () => commitAbort.abort(),
+    });
+    const commitAbortDb = openTenantDatabase({
+      connectionString: commitAbortProxy.connectionString,
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 1000,
+    });
+    try {
+      await commitAbortDb.transaction(a, async () => undefined);
+      commitAbortProxy.arm();
+      const committedId = randomUUID();
+      let firstPid = -1;
+      const result = await commitAbortDb.transaction(
+        a,
+        async (q) => {
+          firstPid = (await q.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!
+            .pid;
+          await q.query('CREATE TEMP TABLE commit_abort_poison (id integer)');
+          await q.query(
+            "INSERT INTO organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,9804,'commit-in-flight-abort')",
+            [committedId, a],
+          );
+          return 'committed-despite-abort-during-commit';
+        },
+        commitAbort.signal,
+      );
+      expect(result).toBe('committed-despite-abort-during-commit');
+      expect(commitAbortProxy.intercepted()).toBe(1);
+      expect(
+        (
+          await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [
+            committedId,
+          ])
+        ).rowCount,
+      ).toBe(1);
+      const followUp = await commitAbortDb.transaction(b, async (q) => ({
+        pid: (await q.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid,
+        poison: (await q.query("SELECT to_regclass('pg_temp.commit_abort_poison') AS name")).rows[0]
+          ?.name,
+        tenants: (await q.query('SELECT id FROM tenants')).rows,
+      }));
+      expect(followUp.pid).not.toBe(firstPid);
+      expect(followUp.poison).toBeNull();
+      expect(followUp.tenants).toEqual([{ id: b }]);
+    } finally {
+      await commitAbortDb.close();
+      await commitAbortProxy.close();
+    }
+
     // Sub-case A: Post-COMMIT DISCARD ALL stalls past transactionTimeoutMs & cleanup bound,
     // driven deterministically via proxy interception + AbortController without a tight wall-clock race.
     const stallAbort = new AbortController();
@@ -947,6 +1009,59 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
       await stallProxy.close();
     }
 
+    // Sub-case A2: Post-COMMIT DISCARD ALL stalls WITHOUT any AbortSignal, directly exercising
+    // the bounded 500ms post-commit reset timeout and discarding the un-reset connection.
+    const timerStallProxy = await startPostgresFaultProxy('delay-post-commit-discard', {
+      delayMs: 1200,
+      startArmed: false,
+    });
+    const timerStallDb = openTenantDatabase({
+      connectionString: timerStallProxy.connectionString,
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 1500,
+    });
+    try {
+      await timerStallDb.transaction(a, async () => undefined);
+      timerStallProxy.arm();
+      const committedId = randomUUID();
+      let firstPid = -1;
+      const startedAt = performance.now();
+      const result = await timerStallDb.transaction(a, async (q) => {
+        firstPid = (await q.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+        await q.query('CREATE TEMP TABLE post_commit_timer_poison (id integer)');
+        await q.query(
+          "INSERT INTO organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,9805,'post-commit-reset-timer')",
+          [committedId, a],
+        );
+        return 'committed-despite-reset-timer';
+      });
+      const elapsedMs = performance.now() - startedAt;
+      expect(result).toBe('committed-despite-reset-timer');
+      expect(timerStallProxy.intercepted()).toBe(1);
+      expect(elapsedMs).toBeGreaterThanOrEqual(450);
+      expect(elapsedMs).toBeLessThan(1100);
+      expect(
+        (
+          await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [
+            committedId,
+          ])
+        ).rowCount,
+      ).toBe(1);
+      const followUp = await timerStallDb.transaction(b, async (q) => ({
+        pid: (await q.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid,
+        poison: (await q.query("SELECT to_regclass('pg_temp.post_commit_timer_poison') AS name"))
+          .rows[0]?.name,
+        tenants: (await q.query('SELECT id FROM tenants')).rows,
+      }));
+      expect(followUp.pid).not.toBe(firstPid);
+      expect(followUp.poison).toBeNull();
+      expect(followUp.tenants).toEqual([{ id: b }]);
+    } finally {
+      await timerStallDb.close();
+      await timerStallProxy.close();
+    }
+
     // Sub-case B: Connection drops during post-COMMIT DISCARD ALL.
     const dropProxy = await startPostgresFaultProxy('drop-post-commit-discard', {
       startArmed: false,
@@ -986,7 +1101,8 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
     }
 
     // Sub-case C (negative control): Pre-COMMIT timeout past commit grace MUST still fail closed and roll back.
-    const preCommitDelayMs = 700;
+    // Use generous 1000ms transactionTimeoutMs so cold checkout+SCRAM warm-up never flakes on CI.
+    const preCommitDelayMs = 1600;
     const preCommitProxy = await startPostgresFaultProxy('delay-pre-commit', {
       delayMs: preCommitDelayMs,
       startArmed: false,
@@ -995,7 +1111,7 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
       connectionString: preCommitProxy.connectionString,
       schema,
       maxConnections: 1,
-      transactionTimeoutMs: 250,
+      transactionTimeoutMs: 1000,
     });
     try {
       await preCommitDb.transaction(a, async () => undefined);
@@ -1017,6 +1133,7 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
       const waitPastDelay = Math.max(0, preCommitDelayMs + 100 - (performance.now() - startedAt));
       if (waitPastDelay > 0) await new Promise((resolve) => setTimeout(resolve, waitPastDelay));
       expect(preCommitProxy.forwardedAfterDelay()).toBe(false);
+      expect(preCommitProxy.commitSent()).toBe(0);
       expect(
         (
           await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [
@@ -1028,7 +1145,126 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
       await preCommitDb.close();
       await preCommitProxy.close();
     }
-  }, 20_000);
+  }, 25_000);
+
+  it('fails closed before sending COMMIT on pre-commit SQL stalls, overdue deadlines, and unawaited callback queries', async () => {
+    // Negative control 1: Pre-commit SQL stall must never enter committing phase or send COMMIT.
+    const sqlStallProxy = await startPostgresFaultProxy('observe-only', { startArmed: false });
+    const sqlStallDb = openTenantDatabase({
+      connectionString: sqlStallProxy.connectionString,
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 800,
+    });
+    try {
+      await sqlStallDb.transaction(a, async () => undefined);
+      sqlStallProxy.arm();
+      const rolledBackId = randomUUID();
+      await expect(
+        sqlStallDb.transaction(a, async (q) => {
+          await q.query(
+            "INSERT INTO organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,9806,'pre-commit-sql-stall')",
+            [rolledBackId, a],
+          );
+          await q.query('SELECT pg_sleep(1.5)');
+          return 'must-not-commit';
+        }),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      expect(sqlStallProxy.commitSent()).toBe(0);
+      expect(
+        (
+          await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [
+            rolledBackId,
+          ])
+        ).rowCount,
+      ).toBe(0);
+    } finally {
+      await sqlStallDb.close();
+      await sqlStallProxy.close();
+    }
+
+    // Negative control 2: Callback that overruns deadlineMs synchronously (before setTimeout fires)
+    // must fail closed on remainingBeforeCommit <= 0 instead of claiming a fresh commit grace window.
+    const overdueProxy = await startPostgresFaultProxy('observe-only', { startArmed: false });
+    const overdueDb = openTenantDatabase({
+      connectionString: overdueProxy.connectionString,
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 600,
+    });
+    try {
+      await overdueDb.transaction(a, async () => undefined);
+      overdueProxy.arm();
+      const rolledBackId = randomUUID();
+      await expect(
+        overdueDb.transaction(a, async (q) => {
+          await q.query(
+            "INSERT INTO organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,9807,'overdue-commit-boundary')",
+            [rolledBackId, a],
+          );
+          const blockUntil = performance.now() + 650;
+          while (performance.now() < blockUntil) {
+            // Intentionally block the event loop past deadlineMs so the deadline timer cannot
+            // run before the callback returns and enters the pre-COMMIT boundary check.
+          }
+          return 'must-not-commit';
+        }),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      expect(overdueProxy.commitSent()).toBe(0);
+      expect(
+        (
+          await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [
+            rolledBackId,
+          ])
+        ).rowCount,
+      ).toBe(0);
+    } finally {
+      await overdueDb.close();
+      await overdueProxy.close();
+    }
+
+    // Negative control 3: Callback returning while a borrowed query is still unawaited must fail
+    // closed instead of queuing COMMIT behind the in-flight SQL inside the commit grace window.
+    const unawaitedProxy = await startPostgresFaultProxy('observe-only', { startArmed: false });
+    const unawaitedDb = openTenantDatabase({
+      connectionString: unawaitedProxy.connectionString,
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 2000,
+    });
+    try {
+      await unawaitedDb.transaction(a, async () => undefined);
+      unawaitedProxy.arm();
+      const rolledBackId = randomUUID();
+      await expect(
+        unawaitedDb.transaction(a, async (q) => {
+          await q.query(
+            "INSERT INTO organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,9808,'unawaited-query')",
+            [rolledBackId, a],
+          );
+          void q.query('SELECT pg_sleep(0.5)');
+          return 'must-not-commit';
+        }),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      expect(unawaitedProxy.commitSent()).toBe(0);
+      expect(
+        (
+          await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [
+            rolledBackId,
+          ])
+        ).rowCount,
+      ).toBe(0);
+      expect(
+        await unawaitedDb.transaction(
+          b,
+          async (q) => (await q.query('SELECT id FROM tenants')).rows,
+        ),
+      ).toEqual([{ id: b }]);
+    } finally {
+      await unawaitedDb.close();
+      await unawaitedProxy.close();
+    }
+  }, 15_000);
 
   it('honors transactionTimeoutMs above 2000ms during pooled checkout waits without premature pool aborts', async () => {
     const db = openTenantDatabase({
