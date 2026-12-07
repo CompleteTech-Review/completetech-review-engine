@@ -8,6 +8,7 @@ import {
   evaluateBlocking,
   type BlockingPolicy,
 } from './policy.js';
+import { BudgetStateSchema } from './spend-caps.js';
 
 export const MandatoryToolStatusSchema = z.enum(['passed', 'failed', 'missing', 'skipped']);
 export type MandatoryToolStatus = z.infer<typeof MandatoryToolStatusSchema>;
@@ -42,6 +43,8 @@ export const AgentDecisionInputSchema = z
     mandatoryTools: z.array(MandatoryToolSchema).default([]),
     votes: z.array(ModelVoteSchema).default([]),
     policy: BlockingPolicySchema.optional(),
+    // Caller-supplied budget state. Omission does not establish that a spend gate ran.
+    budget: BudgetStateSchema.optional(),
   })
   .strict();
 export type AgentDecisionInput = z.infer<typeof AgentDecisionInputSchema>;
@@ -94,6 +97,8 @@ export const AgentDecisionSchema = z.object({
   mandatoryTools: z.array(MandatoryToolDecisionSchema),
   voteSummary: VoteSummarySchema,
   voteSummaries: z.array(FindingVoteSummarySchema),
+  // Present only when the input carried a budget state.
+  budget: BudgetStateSchema.optional(),
 });
 export type AgentDecision = z.infer<typeof AgentDecisionSchema>;
 
@@ -166,11 +171,13 @@ function deduplicateFindings(
  * Deterministic policy function for an agent decision.
  *
  * The outcome is derived from the findings under the blocking policy, required
- * mandatory-tool status and nothing else. A required tool that failed blocks; a
+ * mandatory-tool status and supplied budget state. A required tool that failed blocks; a
  * required tool that is missing or skipped makes the review incomplete (still a
  * non-mergeable state). Optional tools never block. Model votes are summarized but
  * do not participate in the outcome. When a blocking finding and a missing required
- * tool are both present, `blocking` takes precedence over `incomplete`.
+ * tool are both present, `blocking` takes precedence over `incomplete`. An exhausted
+ * budget (a cap stopped required work) is incomplete in the same way: completed
+ * blocking findings still block, but exhaustion never yields `non_blocking`.
  */
 export function computeAgentDecision(input: unknown): AgentDecision {
   const parsed = AgentDecisionInputSchema.parse(input);
@@ -216,16 +223,18 @@ export function computeAgentDecision(input: unknown): AgentDecision {
     (tool) => tool.required && (tool.status === 'missing' || tool.status === 'skipped'),
   );
 
+  const budgetExhausted = parsed.budget?.exhausted === true;
   const outcome: AgentDecision['outcome'] =
     failedRequired.length > 0 || blockingFindings.length > 0
       ? 'blocking'
-      : incompleteRequired.length > 0
+      : incompleteRequired.length > 0 || budgetExhausted
         ? 'incomplete'
         : 'non_blocking';
 
   const reasons = [
     ...failedRequired.map((tool) => tool.reason),
     ...incompleteRequired.map((tool) => tool.reason),
+    ...(budgetExhausted ? [`budget exhausted: ${(parsed.budget?.reasons ?? []).join(', ')}`] : []),
     ...blockingFindings.map((evaluation) => evaluation.reason),
   ];
 
@@ -267,5 +276,6 @@ export function computeAgentDecision(input: unknown): AgentDecision {
     mandatoryTools,
     voteSummary,
     voteSummaries,
+    ...(parsed.budget === undefined ? {} : { budget: parsed.budget }),
   });
 }

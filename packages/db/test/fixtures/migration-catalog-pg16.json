@@ -190,6 +190,11 @@
       "version": "0048",
       "name": "0048_payment_event_retention.sql",
       "checksum": "e0ac32fc5288bbfa05eaff0c7089345bbdbe43a15e8eca315c1a5b0d4e294ded"
+    },
+    {
+      "version": "0049",
+      "name": "0049_spend_caps.sql",
+      "checksum": "746150b8528f99e9f493f9025a6fb953fccc2ab97633c0e66ad4d06c3b0570de"
     }
   ],
   "catalog": [
@@ -17055,6 +17060,29 @@
     },
     {
       "kind": "column",
+      "name": "usage_ledger_accounts.daily_cost_cap_micros",
+      "definition": [
+        11,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "usage_ledger_accounts.id",
       "definition": [
         1,
@@ -17101,6 +17129,29 @@
     },
     {
       "kind": "column",
+      "name": "usage_ledger_accounts.monthly_cost_cap_micros",
+      "definition": [
+        12,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "usage_ledger_accounts.review_unit_balance",
       "definition": [
         4,
@@ -17114,6 +17165,29 @@
         0,
         -1,
         "m",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "usage_ledger_accounts.run_max_cost_micros",
+      "definition": [
+        13,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -17222,6 +17296,29 @@
         "uuid",
         true,
         null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "usage_reservations.cap_window_at",
+      "definition": [
+        13,
+        "timestamp with time zone",
+        true,
+        "transaction_timestamp()",
         "",
         "",
         null,
@@ -25739,6 +25836,11 @@
     },
     {
       "kind": "constraint",
+      "name": "usage_ledger_accounts.usage_ledger_accounts_daily_cost_cap_micros_check",
+      "definition": ["CHECK (daily_cost_cap_micros >= 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "usage_ledger_accounts.usage_ledger_accounts_id_tenant_id_key",
       "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
     },
@@ -25749,6 +25851,11 @@
     },
     {
       "kind": "constraint",
+      "name": "usage_ledger_accounts.usage_ledger_accounts_monthly_cost_cap_micros_check",
+      "definition": ["CHECK (monthly_cost_cap_micros >= 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "usage_ledger_accounts.usage_ledger_accounts_pkey",
       "definition": ["PRIMARY KEY (id)", false, false, true, null]
     },
@@ -25756,6 +25863,11 @@
       "kind": "constraint",
       "name": "usage_ledger_accounts.usage_ledger_accounts_review_unit_balance_check",
       "definition": ["CHECK (review_unit_balance >= 0::numeric)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "usage_ledger_accounts.usage_ledger_accounts_run_max_cost_micros_check",
+      "definition": ["CHECK (run_max_cost_micros >= 0)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -26640,6 +26752,16 @@
     },
     {
       "kind": "function",
+      "name": "guard_reservation_admission_time()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_reservation_admission_time()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NEW.created_at IS DISTINCT FROM OLD.created_at\n     OR NEW.cap_window_at IS DISTINCT FROM OLD.cap_window_at THEN\n    RAISE EXCEPTION 'reservation admission time is immutable' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "guard_verified_config_snapshot()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_verified_config_snapshot()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.canonical_document IS NOT NULL THEN\n      RAISE EXCEPTION 'verified configuration provenance is retained' USING ERRCODE = '23514';\n    END IF;\n    RETURN OLD;\n  END IF;\n  IF OLD.canonical_document IS NOT NULL OR NEW.canonical_document IS NOT NULL THEN\n    RAISE EXCEPTION 'verified configuration provenance is immutable' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
@@ -27052,7 +27174,7 @@
       "kind": "function",
       "name": "reserve_ledger_usage()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.reserve_ledger_usage()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nDECLARE\r\n  balance_units numeric;\r\n  balance_cost bigint;\r\n  safety_units numeric;\r\n  safety_cost bigint;\r\n  open_units numeric;\r\n  open_cost bigint;\r\n  existing uuid;\r\nBEGIN\r\n  -- A repeated (tenant, idempotency_key) pair is a retry of an existing\r\n  -- reservation, never a fresh admission: report it as a duplicate before any\r\n  -- budget check so a retry is not misread as an over-budget rejection.\r\n  EXECUTE format(\r\n    'SELECT id FROM %I.usage_reservations WHERE tenant_id = $1 AND idempotency_key = $2',\r\n    TG_TABLE_SCHEMA\r\n  ) INTO existing USING NEW.tenant_id, NEW.idempotency_key;\r\n  IF existing IS NOT NULL THEN\r\n    RAISE EXCEPTION 'duplicate reservation for idempotency key %', NEW.idempotency_key\r\n      USING ERRCODE = '23505';\r\n  END IF;\r\n\r\n  EXECUTE format(\r\n    'SELECT review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros\r\n       FROM %I.usage_ledger_accounts\r\n      WHERE id = $1 AND tenant_id = $2\r\n      FOR UPDATE',\r\n    TG_TABLE_SCHEMA\r\n  ) INTO balance_units, balance_cost, safety_units, safety_cost\r\n    USING NEW.account_id, NEW.tenant_id;\r\n  IF balance_units IS NULL THEN\r\n    RAISE EXCEPTION 'ledger account % does not belong to tenant %', NEW.account_id, NEW.tenant_id\r\n      USING ERRCODE = '23503';\r\n  END IF;\r\n\r\n  EXECUTE format(\r\n    'SELECT COALESCE(SUM(reserved_units), 0), COALESCE(SUM(reserved_cost_micros), 0)\r\n       FROM %I.usage_reservations\r\n      WHERE account_id = $1 AND status = ''reserved''',\r\n    TG_TABLE_SCHEMA\r\n  ) INTO open_units, open_cost USING NEW.account_id;\r\n\r\n  IF balance_units - open_units - safety_units < NEW.requested_units THEN\r\n    RAISE EXCEPTION 'insufficient review units: balance % open % safety % requested %',\r\n      balance_units, open_units, safety_units, NEW.requested_units;\r\n  END IF;\r\n  IF balance_cost - open_cost - safety_cost < NEW.requested_cost_micros THEN\r\n    RAISE EXCEPTION 'insufficient monetary budget: balance % open % safety % requested %',\r\n      balance_cost, open_cost, safety_cost, NEW.requested_cost_micros;\r\n  END IF;\r\n\r\n  NEW.reserved_units := NEW.requested_units;\r\n  NEW.reserved_cost_micros := NEW.requested_cost_micros;\r\n  RETURN NEW;\r\nEND;\r\n$function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.reserve_ledger_usage()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE\n  balance_units numeric;\n  balance_cost bigint;\n  safety_units numeric;\n  safety_cost bigint;\n  open_units numeric;\n  open_cost bigint;\n  daily_cap bigint;\n  monthly_cap bigint;\n  run_cap bigint;\n  committed bigint;\n  day_committed bigint;\n  month_committed bigint;\n  day_start timestamptz;\n  day_end timestamptz;\n  month_start timestamptz;\n  month_end timestamptz;\n  existing uuid;\nBEGIN\n  -- A repeated (tenant, idempotency_key) pair is a retry of an existing\n  -- reservation, never a fresh admission: report it as a duplicate before any\n  -- budget check so a retry is not misread as an over-budget rejection.\n  EXECUTE format(\n    'SELECT id FROM %I.usage_reservations WHERE tenant_id = $1 AND idempotency_key = $2',\n    TG_TABLE_SCHEMA\n  ) INTO existing USING NEW.tenant_id, NEW.idempotency_key;\n  IF existing IS NOT NULL THEN\n    RAISE EXCEPTION 'duplicate reservation for idempotency key %', NEW.idempotency_key\n      USING ERRCODE = '23505';\n  END IF;\n\n  -- The account row lock serializes every admission for the organization. Under\n  -- READ COMMITTED each later statement takes a fresh snapshot, so a waiter sees\n  -- the reservations committed by the previous lock holder.\n  EXECUTE format(\n    'SELECT review_unit_balance, monetary_balance_micros, safety_reserve_units, safety_reserve_micros,\n            daily_cost_cap_micros, monthly_cost_cap_micros, run_max_cost_micros\n       FROM %I.usage_ledger_accounts\n      WHERE id = $1 AND tenant_id = $2\n      FOR UPDATE',\n    TG_TABLE_SCHEMA\n  ) INTO balance_units, balance_cost, safety_units, safety_cost, daily_cap, monthly_cap, run_cap\n    USING NEW.account_id, NEW.tenant_id;\n  IF balance_units IS NULL THEN\n    RAISE EXCEPTION 'ledger account % does not belong to tenant %', NEW.account_id, NEW.tenant_id\n      USING ERRCODE = '23503';\n  END IF;\n\n  -- REPEATABLE READ and SERIALIZABLE keep the transaction's first snapshot after\n  -- the lock wait, so a concurrent admission committed meanwhile would be missed\n  -- and both could pass the same remaining cap. Capped admission fails closed.\n  IF (run_cap IS NOT NULL OR daily_cap IS NOT NULL OR monthly_cap IS NOT NULL)\n     AND current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'spend cap admission requires READ COMMITTED isolation, not %',\n      current_setting('transaction_isolation')\n      USING ERRCODE = '55000';\n  END IF;\n\n  EXECUTE format(\n    'SELECT COALESCE(SUM(reserved_units), 0), COALESCE(SUM(reserved_cost_micros), 0)\n       FROM %I.usage_reservations\n      WHERE account_id = $1 AND status = ''reserved''',\n    TG_TABLE_SCHEMA\n  ) INTO open_units, open_cost USING NEW.account_id;\n\n  IF balance_units - open_units - safety_units < NEW.requested_units THEN\n    RAISE EXCEPTION 'insufficient review units: balance % open % safety % requested %',\n      balance_units, open_units, safety_units, NEW.requested_units;\n  END IF;\n  IF balance_cost - open_cost - safety_cost < NEW.requested_cost_micros THEN\n    RAISE EXCEPTION 'insufficient monetary budget: balance % open % safety % requested %',\n      balance_cost, open_cost, safety_cost, NEW.requested_cost_micros;\n  END IF;\n\n  -- The server records the actual admission time after acquiring the account lock.\n  -- Caller-supplied past/future timestamps cannot move a charge across cap windows.\n  NEW.cap_window_at := clock_timestamp();\n\n  IF run_cap IS NOT NULL AND NEW.review_run_id IS NOT NULL THEN\n    EXECUTE format(\n      'SELECT COALESCE(SUM(CASE WHEN r.status = ''reserved''\n                                THEN GREATEST(r.reserved_cost_micros, e.cost)\n                                ELSE e.cost END), 0)::bigint\n         FROM %1$I.usage_reservations r\n         CROSS JOIN LATERAL (\n           SELECT COALESCE(SUM(ev.cost_micros), 0) AS cost\n             FROM %1$I.usage_events ev\n            WHERE ev.tenant_id = r.tenant_id AND ev.reservation_id = r.id) e\n        WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.review_run_id = $3',\n      TG_TABLE_SCHEMA\n    ) INTO committed USING NEW.tenant_id, NEW.account_id, NEW.review_run_id;\n  ELSE\n    committed := 0;\n  END IF;\n  IF run_cap IS NOT NULL AND committed + NEW.requested_cost_micros > run_cap THEN\n    RAISE EXCEPTION 'spend cap exceeded: run cap % committed % requested %',\n      run_cap, committed, NEW.requested_cost_micros\n      USING ERRCODE = '53400';\n  END IF;\n\n  IF daily_cap IS NOT NULL OR monthly_cap IS NOT NULL THEN\n    day_start := date_trunc('day', NEW.cap_window_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';\n    day_end := (date_trunc('day', NEW.cap_window_at AT TIME ZONE 'UTC') + interval '1 day')\n      AT TIME ZONE 'UTC';\n    month_start := date_trunc('month', NEW.cap_window_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';\n    month_end := (date_trunc('month', NEW.cap_window_at AT TIME ZONE 'UTC') + interval '1 month')\n      AT TIME ZONE 'UTC';\n    -- One range scan covers both windows: the day lies inside its month.\n    EXECUTE format(\n      'SELECT COALESCE(SUM(c.cost) FILTER (WHERE r.cap_window_at >= $3 AND r.cap_window_at < $4), 0)::bigint,\n              COALESCE(SUM(c.cost) FILTER (WHERE r.cap_window_at >= $5 AND r.cap_window_at < $6), 0)::bigint\n         FROM %1$I.usage_reservations r\n         CROSS JOIN LATERAL (\n           SELECT CASE WHEN r.status = ''reserved''\n                       THEN GREATEST(r.reserved_cost_micros, COALESCE(SUM(ev.cost_micros), 0))\n                       ELSE COALESCE(SUM(ev.cost_micros), 0) END AS cost\n             FROM %1$I.usage_events ev\n            WHERE ev.tenant_id = r.tenant_id AND ev.reservation_id = r.id) c\n        WHERE r.tenant_id = $1 AND r.account_id = $2\n          AND r.cap_window_at >= $7 AND r.cap_window_at < $8',\n      TG_TABLE_SCHEMA\n    ) INTO day_committed, month_committed\n      USING NEW.tenant_id, NEW.account_id, day_start, day_end, month_start, month_end,\n        CASE WHEN monthly_cap IS NULL THEN day_start ELSE month_start END,\n        CASE WHEN monthly_cap IS NULL THEN day_end ELSE month_end END;\n    IF daily_cap IS NOT NULL AND day_committed + NEW.requested_cost_micros > daily_cap THEN\n      RAISE EXCEPTION 'spend cap exceeded: daily cap % committed % requested %',\n        daily_cap, day_committed, NEW.requested_cost_micros\n        USING ERRCODE = '53400';\n    END IF;\n    IF monthly_cap IS NOT NULL AND month_committed + NEW.requested_cost_micros > monthly_cap THEN\n      RAISE EXCEPTION 'spend cap exceeded: monthly cap % committed % requested %',\n        monthly_cap, month_committed, NEW.requested_cost_micros\n        USING ERRCODE = '53400';\n    END IF;\n  END IF;\n\n  NEW.reserved_units := NEW.requested_units;\n  NEW.reserved_cost_micros := NEW.requested_cost_micros;\n  RETURN NEW;\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -27103,6 +27225,16 @@
       "name": "settle_ledger_usage()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.settle_ledger_usage()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nDECLARE\r\n  status text;\r\n  reserved_units numeric;\r\n  reserved_cost bigint;\r\n  used_units numeric;\r\n  used_cost bigint;\r\n  account uuid;\r\n  account_currency char(3);\r\nBEGIN\r\n  EXECUTE format(\r\n    'SELECT status, reserved_units, reserved_cost_micros, account_id\r\n       FROM %I.usage_reservations\r\n      WHERE id = $1 AND tenant_id = $2\r\n      FOR UPDATE',\r\n    TG_TABLE_SCHEMA\r\n  ) INTO status, reserved_units, reserved_cost, account\r\n    USING NEW.reservation_id, NEW.tenant_id;\r\n  IF status IS NULL THEN\r\n    RAISE EXCEPTION 'reservation % does not exist for tenant %',\r\n      NEW.reservation_id, NEW.tenant_id\r\n      USING ERRCODE = '23503';\r\n  END IF;\r\n  IF status IS DISTINCT FROM 'reserved' THEN\r\n    RAISE EXCEPTION 'reservation % is not open for settlement', NEW.reservation_id;\r\n  END IF;\r\n\r\n  IF NEW.currency IS NULL THEN\r\n    RAISE EXCEPTION 'settlement currency is required for reservation %', NEW.reservation_id;\r\n  END IF;\r\n  EXECUTE format(\r\n    'SELECT currency FROM %I.usage_ledger_accounts WHERE id = $1 AND tenant_id = $2',\r\n    TG_TABLE_SCHEMA\r\n  ) INTO account_currency USING account, NEW.tenant_id;\r\n  IF NEW.currency IS DISTINCT FROM account_currency THEN\r\n    RAISE EXCEPTION 'settlement currency % does not match ledger account currency %',\r\n      NEW.currency, account_currency;\r\n  END IF;\r\n\r\n  EXECUTE format(\r\n    'SELECT COALESCE(SUM(units), 0), COALESCE(SUM(cost_micros), 0)\r\n       FROM %I.usage_events\r\n      WHERE reservation_id = $1 AND tenant_id = $2',\r\n    TG_TABLE_SCHEMA\r\n  ) INTO used_units, used_cost USING NEW.reservation_id, NEW.tenant_id;\r\n\r\n  -- Over-reservation recovery: actual usage above the reservation settles at\r\n  -- the reserved cap and the excess is recorded as overage instead of failing\r\n  -- the settlement, so the reservation always reaches a terminal state. The\r\n  -- account balance is only ever reduced by the capped amount.\r\n  NEW.settled_units := LEAST(used_units, reserved_units);\r\n  NEW.settled_cost_micros := LEAST(used_cost, reserved_cost);\r\n  NEW.overage_units := GREATEST(used_units - reserved_units, 0);\r\n  NEW.overage_cost_micros := GREATEST(used_cost - reserved_cost, 0);\r\n  NEW.released_units := GREATEST(reserved_units - used_units, 0);\r\n  NEW.released_cost_micros := GREATEST(reserved_cost - used_cost, 0);\r\n\r\n  EXECUTE format(\r\n    'UPDATE %I.usage_ledger_accounts\r\n        SET review_unit_balance = review_unit_balance - $1,\r\n            monetary_balance_micros = monetary_balance_micros - $2,\r\n            updated_at = now()\r\n      WHERE id = $3 AND tenant_id = $4',\r\n    TG_TABLE_SCHEMA\r\n  ) USING NEW.settled_units, NEW.settled_cost_micros, account, NEW.tenant_id;\r\n\r\n  EXECUTE format(\r\n    'UPDATE %I.usage_reservations\r\n        SET status = ''settled'', closed_at = now()\r\n      WHERE id = $1 AND tenant_id = $2',\r\n    TG_TABLE_SCHEMA\r\n  ) USING NEW.reservation_id, NEW.tenant_id;\r\n\r\n  RETURN NEW;\r\nEND;\r\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "spend_headroom(p_tenant_id uuid, p_reservation_id uuid)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.spend_headroom(p_tenant_id uuid, p_reservation_id uuid)\n RETURNS TABLE(status text, reservation_remaining_micros bigint, run_remaining_micros bigint, daily_remaining_micros bigint, monthly_remaining_micros bigint)\n LANGUAGE plpgsql\n SET search_path TO '<fixture_schema>', 'public'\nAS $function$\nDECLARE\n  r record;\n  used bigint;\n  run_committed bigint := 0;\n  day_committed bigint;\n  month_committed bigint;\n  day_start timestamptz;\n  day_end timestamptz;\n  month_start timestamptz;\n  month_end timestamptz;\nBEGIN\n  SELECT res.status, res.account_id, res.review_run_id, res.reserved_cost_micros, res.cap_window_at,\n         a.daily_cost_cap_micros, a.monthly_cost_cap_micros, a.run_max_cost_micros\n    INTO r\n    FROM usage_reservations res\n    JOIN usage_ledger_accounts a ON a.id = res.account_id AND a.tenant_id = res.tenant_id\n   WHERE res.id = p_reservation_id AND res.tenant_id = p_tenant_id;\n  IF NOT FOUND THEN\n    RAISE EXCEPTION 'reservation % does not exist for tenant %', p_reservation_id, p_tenant_id\n      USING ERRCODE = '23503';\n  END IF;\n\n  day_start := date_trunc('day', r.cap_window_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';\n  day_end := (date_trunc('day', r.cap_window_at AT TIME ZONE 'UTC') + interval '1 day') AT TIME ZONE 'UTC';\n  month_start := date_trunc('month', r.cap_window_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';\n  month_end := (date_trunc('month', r.cap_window_at AT TIME ZONE 'UTC') + interval '1 month') AT TIME ZONE 'UTC';\n\n  SELECT COALESCE(SUM(e.cost_micros), 0)::bigint INTO used\n    FROM usage_events e\n   WHERE e.reservation_id = p_reservation_id AND e.tenant_id = p_tenant_id;\n\n  status := r.status;\n  IF r.status <> 'reserved' THEN\n    reservation_remaining_micros := 0;\n    run_remaining_micros := CASE WHEN r.run_max_cost_micros IS NULL THEN NULL ELSE 0 END;\n    daily_remaining_micros := CASE WHEN r.daily_cost_cap_micros IS NULL THEN NULL ELSE 0 END;\n    monthly_remaining_micros := CASE WHEN r.monthly_cost_cap_micros IS NULL THEN NULL ELSE 0 END;\n    RETURN NEXT;\n    RETURN;\n  END IF;\n\n  -- Other reservations count as in reserve_ledger_usage; this one counts at usage.\n  IF r.run_max_cost_micros IS NOT NULL AND r.review_run_id IS NOT NULL THEN\n    SELECT COALESCE(SUM(CASE WHEN o.status = 'reserved'\n                             THEN GREATEST(o.reserved_cost_micros, e.cost)\n                             ELSE e.cost END), 0)::bigint\n      INTO run_committed\n      FROM usage_reservations o\n      CROSS JOIN LATERAL (\n        SELECT COALESCE(SUM(ev.cost_micros), 0) AS cost\n          FROM usage_events ev\n         WHERE ev.tenant_id = o.tenant_id AND ev.reservation_id = o.id) e\n     WHERE o.tenant_id = p_tenant_id AND o.account_id = r.account_id\n       AND o.review_run_id = r.review_run_id AND o.id <> p_reservation_id;\n  END IF;\n  IF r.daily_cost_cap_micros IS NOT NULL OR r.monthly_cost_cap_micros IS NOT NULL THEN\n    SELECT COALESCE(SUM(c.cost) FILTER (WHERE o.cap_window_at >= day_start\n                                          AND o.cap_window_at < day_end), 0)::bigint,\n           COALESCE(SUM(c.cost), 0)::bigint\n      INTO day_committed, month_committed\n      FROM usage_reservations o\n      CROSS JOIN LATERAL (\n        SELECT CASE WHEN o.status = 'reserved'\n                    THEN GREATEST(o.reserved_cost_micros, COALESCE(SUM(ev.cost_micros), 0))\n                    ELSE COALESCE(SUM(ev.cost_micros), 0) END AS cost\n          FROM usage_events ev\n         WHERE ev.tenant_id = o.tenant_id AND ev.reservation_id = o.id) c\n     WHERE o.tenant_id = p_tenant_id AND o.account_id = r.account_id\n       AND o.cap_window_at >= month_start AND o.cap_window_at < month_end\n       AND o.id <> p_reservation_id;\n  END IF;\n\n  reservation_remaining_micros := GREATEST(r.reserved_cost_micros - used, 0);\n  IF r.run_max_cost_micros IS NOT NULL THEN\n    run_remaining_micros := GREATEST(r.run_max_cost_micros - used - run_committed, 0);\n  END IF;\n  IF r.daily_cost_cap_micros IS NOT NULL THEN\n    daily_remaining_micros := GREATEST(r.daily_cost_cap_micros - day_committed - used, 0);\n  END IF;\n  IF r.monthly_cost_cap_micros IS NOT NULL THEN\n    monthly_remaining_micros := GREATEST(r.monthly_cost_cap_micros - month_committed - used, 0);\n  END IF;\n  RETURN NEXT;\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -31210,6 +31342,21 @@
     },
     {
       "kind": "index",
+      "name": "usage_reservations_cap_window_idx",
+      "definition": [
+        "CREATE INDEX usage_reservations_cap_window_idx ON <fixture_schema>.usage_reservations USING btree (tenant_id, account_id, cap_window_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "usage_reservations_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX usage_reservations_id_tenant_id_key ON <fixture_schema>.usage_reservations USING btree (id, tenant_id)",
@@ -31228,6 +31375,21 @@
       "name": "usage_reservations_pkey",
       "definition": [
         "CREATE UNIQUE INDEX usage_reservations_pkey ON <fixture_schema>.usage_reservations USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "usage_reservations_review_run_idx",
+      "definition": [
+        "CREATE INDEX usage_reservations_review_run_idx ON <fixture_schema>.usage_reservations USING btree (tenant_id, review_run_id) WHERE (review_run_id IS NOT NULL)",
         true,
         true,
         true,
@@ -45267,6 +45429,75 @@
     },
     {
       "kind": "index_column",
+      "name": "usage_reservations_cap_window_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "usage_reservations_cap_window_idx.2",
+      "definition": [
+        "account_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "usage_reservations_cap_window_idx.3",
+      "definition": [
+        "cap_window_at",
+        "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "usage_reservations_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -45316,6 +45547,52 @@
       "name": "usage_reservations_pkey.1",
       "definition": [
         "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "usage_reservations_review_run_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "usage_reservations_review_run_idx.2",
+      "definition": [
+        "review_run_id",
         "uuid",
         false,
         "",
@@ -55125,6 +55402,15 @@
       "name": "usage_reservations.usage_reservations_admission",
       "definition": [
         "CREATE TRIGGER usage_reservations_admission BEFORE INSERT ON usage_reservations FOR EACH ROW EXECUTE FUNCTION reserve_ledger_usage()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "usage_reservations.usage_reservations_admission_time",
+      "definition": [
+        "CREATE TRIGGER usage_reservations_admission_time BEFORE UPDATE ON usage_reservations FOR EACH ROW EXECUTE FUNCTION guard_reservation_admission_time()",
         "O",
         null
       ]

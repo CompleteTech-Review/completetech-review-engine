@@ -204,3 +204,5 @@ export {
   type PaymentWriteResult,
   type ReconciliationRecordInput,
 } from './payment-events.js';
+
+export { readSpendHeadroom, spendCapViolation, type SpendCapKind } from './spend-caps.js';

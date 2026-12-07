@@ -282,6 +282,19 @@ export {
   type SpendAnomalyPolicy,
 } from './spend-telemetry.js';
 export {
+  SpendHeadroomSchema,
+  SpendStopReasonSchema,
+  SpendGateDecisionSchema,
+  BudgetStateSchema,
+  evaluateSpendGate,
+  budgetStateFromGate,
+  type SpendHeadroom,
+  type SpendStopReason,
+  type SpendGateDecision,
+  type BudgetState,
+  type BudgetStateInput,
+} from './spend-caps.js';
+export {
   CostPerPullRequestEntrySchema,
   CostPerPullRequestPresetSummarySchema,
   CostPerPullRequestWeekSchema,

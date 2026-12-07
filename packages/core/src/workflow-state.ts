@@ -159,6 +159,10 @@ export function deriveWorkflowState(input: unknown): WorkflowStateDecision {
   } else if (incompleteTools.length > 0) {
     state = 'incomplete';
     reasons.push(...incompleteTools.map((tool) => tool.reason));
+  } else if (parsed.decision.budget?.exhausted === true) {
+    // A spend cap stopped required work: never approved, whatever was completed.
+    state = 'incomplete';
+    reasons.push(`budget exhausted: ${parsed.decision.budget.reasons.join(', ')}`);
   } else if (blockingFindings.length > 0) {
     state = 'changes_requested';
     reasons.push(...blockingFindings.map((finding) => finding.reason));

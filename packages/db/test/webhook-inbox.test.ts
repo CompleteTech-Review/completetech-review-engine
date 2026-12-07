@@ -745,6 +745,10 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0046_base_config_binding.down.sql', import.meta.url),
       'utf8',
     );
+    const spendCapsInverse = readFileSync(
+      new URL('../migrations/0049_spend_caps.down.sql', import.meta.url),
+      'utf8',
+    );
     const paymentRetentionInverse = readFileSync(
       new URL('../migrations/0048_payment_event_retention.down.sql', import.meta.url),
       'utf8',
@@ -916,6 +920,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         await client.query(`SET LOCAL search_path TO "${target}", public`);
         // Reverse the full later chain in order. Each inverse retains its guard.
         // A rejected 0023 downgrade rolls every preceding inverse back atomically.
+        await client.query(spendCapsInverse);
         await client.query(paymentRetentionInverse);
         await client.query(changeAreaInverse);
         await client.query(configBindingInverse);
@@ -1241,6 +1246,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         '0046',
         '0047',
         '0048',
+        '0049',
       ]);
       expect(
         (
