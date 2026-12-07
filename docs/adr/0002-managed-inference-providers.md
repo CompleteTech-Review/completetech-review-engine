@@ -90,7 +90,7 @@ model registry.
 
 ## Approval
 
-| Date       | Actor                                              | Action                                                                                                                                      |
-| ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-02 | Goal orchestrator                                  | Proposed with recommended default                                                                                                           |
-| 2026-12-07 | Engineering agent, under explicit owner delegation | Accepted launch-provider architecture (Anthropic API, OpenAI API, Bedrock open weights); live terms review (#856) and activation stay gated |
+| Date       | Actor                                              | Action                                                                                                                                                                          |
+| ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-02 | Goal orchestrator                                  | Proposed with recommended default                                                                                                                                               |
+| 2026-12-07 | Engineering agent, under explicit owner delegation | Accepted launch-provider architecture (Anthropic API, OpenAI API, Bedrock open weights; per ADR-0012/#1233 precedent); live terms review (#326, #856) and activation stay gated |

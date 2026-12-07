@@ -46,10 +46,11 @@ interview-length bands:
 
 The quote includes the specialist rounds, one verifier pass and one approved write.
 A rewrite after a new draft version costs one additional unit. Unused units are not
-charged. Plan inclusion follows [ADR-0005](0005-tech-writer-delivery.md): Tech
-Writer is included as an optional paid-plan capability billed via these
-pre-session planning-unit quotes (not as a separate flat subscription add-on).
-The formula is published alongside the review-unit formula.
+charged. Consistent with [ADR-0005](0005-tech-writer-delivery.md) (which keeps
+Tech Writer included in the paid plan as an optional separate App), this ADR
+bills usage through these pre-session planning-unit quotes rather than a
+separate flat subscription add-on. The formula is published alongside the
+review-unit formula.
 
 Accepted on 2026-12-07 as a delegated engineering decision under the owner's
 explicit delegation to bind the pre-session quoting model and default interview
@@ -81,7 +82,7 @@ economics after the first ten sessions.
 
 ## Approval
 
-| Date       | Actor                                              | Action                                                                                                                                   |
-| ---------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-02 | Goal orchestrator                                  | Proposed with recommended default                                                                                                        |
-| 2026-12-07 | Engineering agent, under explicit owner delegation | Accepted fixed planning-unit quote formula and initial bands for E14 implementation; live commercial publication/billing remain separate |
+| Date       | Actor                                              | Action                                                                                                                                                                  |
+| ---------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-02 | Goal orchestrator                                  | Proposed with recommended default                                                                                                                                       |
+| 2026-12-07 | Engineering agent, under explicit owner delegation | Accepted fixed planning-unit quote formula and initial bands for E14 implementation (per ADR-0012/#1233 precedent); live commercial publication/billing remain separate |
