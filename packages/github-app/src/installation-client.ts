@@ -16,6 +16,8 @@ export type InstallationOperation =
   | { kind: 'blob'; sha: string }
   | { kind: 'commit'; sha: string }
   | { kind: 'tree'; sha: string };
+type GitObjectOperation = Extract<InstallationOperation, { kind: 'commit' | 'tree' | 'blob' }>;
+type Purpose = 'snapshot' | 'git-objects';
 export type TransportReason =
   'configuration' | 'transport' | 'timeout' | 'cancelled' | 'http' | 'response' | 'closed';
 
@@ -37,6 +39,17 @@ const positive = (value: unknown): value is number =>
 const sha = /^[a-f0-9]{40}$/;
 const segment = /^[A-Za-z0-9_.-]{1,100}$/;
 const maxBody = 2 * 1024 * 1024;
+
+/** Capture each operation field once without invoking a caller's accessor. */
+function operationField(operation: object, key: string): unknown {
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(operation, key);
+    if (!descriptor || !('value' in descriptor)) return fail('configuration');
+    return descriptor.value as unknown;
+  } catch {
+    return fail('configuration');
+  }
+}
 
 async function read(response: Response, json: boolean, signal: AbortSignal): Promise<unknown> {
   if (!response.body) return fail('response');
@@ -70,7 +83,11 @@ async function read(response: Response, json: boolean, signal: AbortSignal): Pro
   }
 }
 
-function tokenResponse(value: unknown, repositoryId: number): { value: string; expires: number } {
+function tokenResponse(
+  value: unknown,
+  repositoryId: number,
+  purpose: Purpose,
+): { value: string; expires: number } {
   if (!value || typeof value !== 'object') return fail('response');
   const v = value as Record<string, unknown>;
   if (
@@ -94,13 +111,12 @@ function tokenResponse(value: unknown, repositoryId: number): { value: string; e
   if (!v.permissions || typeof v.permissions !== 'object' || Array.isArray(v.permissions))
     return fail('response');
   const permissions = v.permissions as Record<string, unknown>;
+  const allowed =
+    purpose === 'snapshot' ? ['contents', 'pull_requests', 'metadata'] : ['contents', 'metadata'];
   if (
     permissions.contents !== 'read' ||
-    permissions.pull_requests !== 'read' ||
-    Object.entries(permissions).some(
-      ([key, level]) =>
-        !['contents', 'pull_requests', 'metadata'].includes(key) || level !== 'read',
-    )
+    (purpose === 'snapshot' && permissions.pull_requests !== 'read') ||
+    Object.entries(permissions).some(([key, level]) => !allowed.includes(key) || level !== 'read')
   )
     return fail('response');
   // GitHub need not return a repositories list. The explicit request is the scope
@@ -122,6 +138,27 @@ export function createInstallationClient(
   input: InstallationBinding,
   environment: NodeJS.ProcessEnv,
   transport: typeof fetch = fetch,
+) {
+  return createScopedInstallationClient(input, environment, transport, 'snapshot');
+}
+
+/** Internal base-policy transport: only immutable Git commit, tree and blob reads. */
+export function createGitObjectClient(
+  input: InstallationBinding,
+  environment: NodeJS.ProcessEnv,
+  transport: typeof fetch = fetch,
+): {
+  request(operation: GitObjectOperation, signal?: AbortSignal): Promise<unknown>;
+  close(): void;
+} {
+  return createScopedInstallationClient(input, environment, transport, 'git-objects');
+}
+
+function createScopedInstallationClient(
+  input: InstallationBinding,
+  environment: NodeJS.ProcessEnv,
+  transport: typeof fetch,
+  purpose: Purpose,
 ) {
   const binding = { ...input };
   if (
@@ -151,7 +188,8 @@ export function createInstallationClient(
     keyPath: env[`${prefix}_PRIVATE_KEY_PATH`],
     installationId: binding.installationId,
     repositories: [binding.repositoryId],
-    permissions: { contents: 'read', pull_requests: 'read' },
+    permissions:
+      purpose === 'snapshot' ? { contents: 'read', pull_requests: 'read' } : { contents: 'read' },
   };
   let closed = false;
   const lifetime = new AbortController();
@@ -221,9 +259,13 @@ export function createInstallationClient(
       if (closed) return fail('closed');
       if (signal.aborted) return fail('cancelled');
       if (!operation || typeof operation !== 'object') return fail('configuration');
-      const json = operation.kind !== 'compare' || operation.format === 'json';
+      const kind = operationField(operation, 'kind');
+      if (typeof kind !== 'string') return fail('configuration');
+      if (purpose === 'git-objects' && !['commit', 'tree', 'blob'].includes(kind))
+        return fail('configuration');
+      let json = true;
       let path: string;
-      if (operation.kind === 'app') {
+      if (kind === 'app') {
         let jwt: string;
         try {
           jwt = await createAppJwt(binding.app, env);
@@ -233,29 +275,29 @@ export function createInstallationClient(
         if (closed) return fail('closed');
         if (signal.aborted) return fail('cancelled');
         return exchange('/app', jwt, true, signal);
-      } else if (operation.kind === 'pull' && positive(operation.number)) {
-        path = `/repos/${binding.owner}/${binding.repo}/pulls/${operation.number}`;
-      } else if (
-        operation.kind === 'compare' &&
-        typeof operation.baseSha === 'string' &&
-        typeof operation.headSha === 'string' &&
-        sha.test(operation.baseSha) &&
-        sha.test(operation.headSha) &&
-        (operation.format === 'json' || operation.format === 'diff')
-      ) {
-        path = `/repos/${binding.owner}/${binding.repo}/compare/${operation.baseSha}...${operation.headSha}?per_page=1`;
-      } else if (
-        (operation.kind === 'commit' || operation.kind === 'tree') &&
-        typeof operation.sha === 'string' &&
-        sha.test(operation.sha)
-      ) {
-        path = `/repos/${binding.owner}/${binding.repo}/git/${operation.kind === 'commit' ? 'commits' : 'trees'}/${operation.sha}`;
-      } else if (
-        operation.kind === 'blob' &&
-        typeof operation.sha === 'string' &&
-        sha.test(operation.sha)
-      ) {
-        path = `/repos/${binding.owner}/${binding.repo}/git/blobs/${operation.sha}`;
+      } else if (kind === 'pull') {
+        const number = operationField(operation, 'number');
+        if (!positive(number)) return fail('configuration');
+        path = `/repos/${binding.owner}/${binding.repo}/pulls/${number}`;
+      } else if (kind === 'compare') {
+        const baseSha = operationField(operation, 'baseSha');
+        const headSha = operationField(operation, 'headSha');
+        const format = operationField(operation, 'format');
+        if (
+          typeof baseSha !== 'string' ||
+          typeof headSha !== 'string' ||
+          !sha.test(baseSha) ||
+          !sha.test(headSha) ||
+          (format !== 'json' && format !== 'diff')
+        )
+          return fail('configuration');
+        json = format === 'json';
+        path = `/repos/${binding.owner}/${binding.repo}/compare/${baseSha}...${headSha}?per_page=1`;
+      } else if (kind === 'commit' || kind === 'tree' || kind === 'blob') {
+        const objectSha = operationField(operation, 'sha');
+        if (typeof objectSha !== 'string' || !sha.test(objectSha)) return fail('configuration');
+        const objectType = kind === 'commit' ? 'commits' : kind === 'tree' ? 'trees' : 'blobs';
+        path = `/repos/${binding.owner}/${binding.repo}/git/${objectType}/${objectSha}`;
       } else return fail('configuration');
       let credential = cachedToken(transport, scope);
       if (!credential) {
@@ -276,6 +318,7 @@ export function createInstallationClient(
             { repository_ids: [binding.repositoryId], permissions: { ...scope.permissions } },
           ),
           binding.repositoryId,
+          purpose,
         );
         if (closed) return fail('closed');
         if (signal.aborted) return fail('cancelled');
