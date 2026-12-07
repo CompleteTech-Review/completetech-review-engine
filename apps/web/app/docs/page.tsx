@@ -15,7 +15,7 @@ const cards = [
   {
     href: '/docs/agents',
     title: 'Agent catalog',
-    description: 'The 30 specialist disciplines and what each one reviews.',
+    description: 'The 30 planned specialist disciplines and their intended review scope.',
   },
   {
     href: '/docs/tech-writer',
@@ -30,9 +30,9 @@ export default function DocsIndexPage() {
       <p className="eyebrow">Documentation</p>
       <h1>Install, configure and understand CompleteTech Review.</h1>
       <p className="docs-lead">
-        CompleteTech Review reviews pull requests with thirty specialist agents. This documentation
-        covers the install path, the policy reference, the agent catalog and the optional Tech
-        Writer planner.
+        CompleteTech Review's planned review scope spans thirty specialist disciplines. This
+        documentation covers the install path, the policy reference, the agent catalog and the
+        optional Tech Writer planner.
       </p>
 
       <div className="docs-card-grid">
@@ -57,7 +57,7 @@ export default function DocsIndexPage() {
         <h2>Reference at a glance</h2>
         <dl className="docs-stats">
           <div>
-            <dt>Specialist agents</dt>
+            <dt>Planned specialist disciplines</dt>
             <dd>{AGENT_CATALOG.length}</dd>
           </div>
           <div>

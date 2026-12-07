@@ -3,20 +3,20 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Agent catalog — CompleteTech Review',
-  description: 'The 30 specialist disciplines that review every pull request.',
+  description: 'Explore 30 planned specialist review disciplines and their M1 and M3 scope.',
 };
 
 const milestoneGroups = [
   {
     milestone: 'M1',
-    title: 'M1 vertical slice',
-    description: 'These specialists run end to end in the first production slice.',
+    title: 'M1 planned vertical slice',
+    description: 'These disciplines define the planned scope of the first specialist review slice.',
     agents: AGENT_CATALOG.filter((agent) => agent.milestone === 'M1'),
   },
   {
     milestone: 'M3',
-    title: 'M3 specialist breadth',
-    description: 'These specialists extend the same runtime to the full 30-discipline catalog.',
+    title: 'M3 planned specialist breadth',
+    description: 'These disciplines extend the planned scope to the full 30-discipline catalog.',
     agents: AGENT_CATALOG.filter((agent) => agent.milestone === 'M3'),
   },
 ] as const;
@@ -25,12 +25,27 @@ export default function AgentsPage() {
   return (
     <article className="docs-article">
       <p className="eyebrow">Agent catalog</p>
-      <h1>Thirty disciplines, one review.</h1>
+      <h1>Thirty planned review disciplines.</h1>
       <p className="docs-lead">
-        CompleteTech Review ships exactly {AGENT_CATALOG.length} specialists. Each is a versioned
-        manifest on the shared runtime; the router selects the agents that matter for a change while
-        organization-mandatory agents cannot be omitted.
+        This catalog documents {AGENT_CATALOG.length} planned specialist disciplines. The
+        descriptions below explain their intended review scope; a catalog entry does not mean that a
+        specialist is available to run.
       </p>
+
+      <section className="docs-callout">
+        <h2>Current review path</h2>
+        <p>
+          The current executable review path is a bounded mock review: a fixed heuristic reviewer
+          runs offline and produces a dry-run review payload. It does not execute these specialists
+          or publish a GitHub review.
+        </p>
+        <p>
+          Specialist execution remains planned. The intended design uses versioned specialist
+          manifests on a shared runtime, with routing for each change and organization-mandatory
+          agents that cannot be omitted. The M1 and M3 groups below describe planned scope, not
+          production availability.
+        </p>
+      </section>
 
       {milestoneGroups.map((group) => (
         <section key={group.milestone} aria-labelledby={`milestone-${group.milestone}`}>
@@ -39,7 +54,7 @@ export default function AgentsPage() {
               <h2 id={`milestone-${group.milestone}`}>{group.title}</h2>
               <p>{group.description}</p>
             </div>
-            <span className="badge">{group.agents.length} agents</span>
+            <span className="badge">{group.agents.length} planned disciplines</span>
           </div>
           <div className="agent-grid">
             {group.agents.map((agent) => (
