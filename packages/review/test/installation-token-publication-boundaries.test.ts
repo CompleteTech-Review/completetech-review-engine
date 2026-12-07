@@ -2,6 +2,7 @@ import { Parser } from 'commonmark';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { composeConsolidatedReview, runMockReview, type MockReviewResult } from '../src/index.js';
 import { renderedText } from './support/publication-fuzz.js';
+import { syntheticDiffContext } from './support/synthetic-diff-context.js';
 
 let baseline: MockReviewResult;
 beforeAll(async () => {
@@ -14,6 +15,34 @@ beforeAll(async () => {
   });
 }, 15_000);
 
+const composeInline = (result: MockReviewResult) =>
+  composeConsolidatedReview(result, syntheticDiffContext(result));
+
+function publishedSurfaces(
+  result: MockReviewResult,
+  options: { includeSummary?: boolean } = {},
+): Array<{ text: string; isSummary: boolean }> {
+  const inlinePayload = composeInline({ ...result, repository: baseline.repository });
+  expect(inlinePayload.review.comments).toHaveLength(1);
+  // Also cover hostile unslashed repository strings via summary/check off-diff fallback.
+  const hostileRepoPayload = composeConsolidatedReview(result);
+  expect(hostileRepoPayload.review.comments).toEqual([]);
+  const surfaces: Array<{ text: string; isSummary: boolean }> = [
+    { text: inlinePayload.review.body, isSummary: false },
+    { text: inlinePayload.review.comments[0]!.body, isSummary: false },
+    { text: inlinePayload.check.output.text ?? '', isSummary: false },
+    { text: hostileRepoPayload.review.body, isSummary: false },
+    { text: hostileRepoPayload.check.output.text ?? '', isSummary: false },
+  ];
+  if (options.includeSummary) {
+    surfaces.push(
+      { text: inlinePayload.check.output.summary, isSummary: true },
+      { text: hostileRepoPayload.check.output.summary, isSummary: true },
+    );
+  }
+  return surfaces;
+}
+
 describe('isolated token regressions from deterministic publication adversaries', () => {
   it('retains token association across mixed encoding and internal formatting in publication', () => {
     const prefix = `ghs_${'A'.repeat(36)}`;
@@ -23,30 +52,29 @@ describe('isolated token regressions from deterministic publication adversaries'
       '**PublicationTailCanary**',
     ]) {
       const input = `${prefix}${suffix}, keep=evidence END`;
-      const payload = composeConsolidatedReview({
-        ...baseline,
-        repository: input,
-        policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
-        findings: baseline.findings.map((finding) => ({
-          ...finding,
-          severity: 'high',
-          evidenceLevel: 'static_tool',
-          confidence: 1,
-          title: input,
-          body: input,
-        })),
-      });
-      expect(payload.review.comments).toHaveLength(1);
-      for (const text of [
-        payload.review.body,
-        payload.review.comments[0]!.body,
-        payload.check.output.summary,
-        payload.check.output.text ?? '',
-      ]) {
+      for (const { text, isSummary } of publishedSurfaces(
+        {
+          ...baseline,
+          repository: input,
+          policy: {
+            ...baseline.policy,
+            values: { ...baseline.policy.values, maxInlineComments: 1 },
+          },
+          findings: baseline.findings.map((finding) => ({
+            ...finding,
+            severity: 'high',
+            evidenceLevel: 'static_tool',
+            confidence: 1,
+            title: input,
+            body: input,
+          })),
+        },
+        { includeSummary: true },
+      )) {
         const rendered = renderedText(text);
         expect(rendered).not.toContain('PublicationTailCanary');
         expect(rendered).not.toContain('AAAA');
-        if (text !== payload.check.output.summary) {
+        if (!isSummary) {
           expect(rendered).toContain('keep=evidence END');
         }
       }
@@ -76,7 +104,7 @@ describe('isolated token regressions from deterministic publication adversaries'
         ),
       };
       for (const input of cases[kind]) {
-        const payload = composeConsolidatedReview({
+        for (const { text } of publishedSurfaces({
           ...baseline,
           repository: input,
           policy: {
@@ -91,13 +119,7 @@ describe('isolated token regressions from deterministic publication adversaries'
             title: input,
             body: input,
           })),
-        });
-        expect(payload.review.comments).toHaveLength(1);
-        for (const text of [
-          payload.review.body,
-          payload.review.comments[0]!.body,
-          payload.check.output.text ?? '',
-        ]) {
+        })) {
           const rendered = renderedText(text);
           expect(rendered).not.toContain('PayloadCanary');
           expect(rendered).not.toContain('TrailingCanary');
@@ -124,7 +146,7 @@ describe('removable control entity publication boundaries (#1186)', () => {
         `${prefix}${ticks}${entity}${ticks}${tail}`,
       ]) {
         const input = `${token}, keep=evidence END`;
-        const payload = composeConsolidatedReview({
+        for (const { text } of publishedSurfaces({
           ...baseline,
           repository: input,
           policy: {
@@ -139,13 +161,7 @@ describe('removable control entity publication boundaries (#1186)', () => {
             title: input,
             body: input,
           })),
-        });
-        expect(payload.review.comments).toHaveLength(1);
-        for (const text of [
-          payload.review.body,
-          payload.review.comments[0]!.body,
-          payload.check.output.text ?? '',
-        ]) {
+        })) {
           const rendered = renderedText(text);
           expect(rendered, input).not.toContain('EntityPayloadCanary');
           expect(rendered, input).not.toContain('EntitySignatureCanary');
@@ -164,7 +180,7 @@ describe('isolated token regressions from encoded escape publication regressions
       '<!--' +
       'X'.repeat(1970 - evidence.length) +
       '-->ghs_ABCDEFGHIJKLMNOPQRSTUVXYZabcdef';
-    const payload = composeConsolidatedReview({
+    const payload = composeInline({
       ...baseline,
       policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
       findings: baseline.findings.map((finding) => ({
@@ -203,7 +219,7 @@ describe('compound cutoff publication regressions (#1186)', () => {
     const retained = `ghs_${'A'.repeat(18)}${retainedTail}`;
     const comment = '<!--' + 'X'.repeat(1999 - evidence.length - retained.length - 7) + '-->';
     const title = `${evidence}${comment}ghs_${'A'.repeat(18)}${fullTail}`;
-    const payload = composeConsolidatedReview({
+    const payload = composeInline({
       ...baseline,
       policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
       findings: baseline.findings.map((finding) => ({
@@ -244,7 +260,7 @@ describe('isolated token regressions from normalized header and composed-cut pub
     const retained = `ghs_${'A'.repeat(18)}${partial}`;
     const comment = '<!--' + 'X'.repeat(1999 - evidence.length - retained.length - 7) + '-->';
     const title = `${evidence}${comment}ghs_${'A'.repeat(18)}${whole}`;
-    const payload = composeConsolidatedReview({
+    const payload = composeInline({
       ...baseline,
       policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
       findings: baseline.findings.map((finding) => ({
@@ -276,7 +292,7 @@ describe('short token preservation before removed publication tails (#1186)', ()
     'retains a separated short token on all publication surfaces %#',
     (tail) => {
       const input = `ghs_ShortCanary${tail}`;
-      const payload = composeConsolidatedReview({
+      for (const { text } of publishedSurfaces({
         ...baseline,
         repository: input,
         policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
@@ -288,13 +304,7 @@ describe('short token preservation before removed publication tails (#1186)', ()
           title: input,
           body: input,
         })),
-      });
-      expect(payload.review.comments).toHaveLength(1);
-      for (const text of [
-        payload.review.body,
-        payload.review.comments[0]!.body,
-        payload.check.output.text ?? '',
-      ]) {
+      })) {
         const rendered = renderedText(text);
         expect(rendered).toContain('ghs_ShortCanary');
         expect(rendered).not.toContain('REDACTED');
@@ -311,7 +321,7 @@ describe('unfinished inner token entity publication regressions (#1186)', () => 
       const retained = `ghs_${'A'.repeat(18)}${partial}`;
       const comment = '<!--' + 'X'.repeat(1999 - evidence.length - retained.length - 7) + '-->';
       const title = `${evidence}${comment}ghs_${'A'.repeat(18)}&am&#112;;bsol;_PayloadCanary`;
-      const payload = composeConsolidatedReview({
+      const payload = composeInline({
         ...baseline,
         policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
         findings: baseline.findings.map((finding) => ({
@@ -345,7 +355,7 @@ describe('isolated token regressions from complete scalar and flat code publicat
     (width) => {
       const outer = '`'.repeat(width);
       const input = `ghs_${'A'.repeat(36)}${outer}PayloadCanary${'`'.repeat(width + 1)}ordinary evidence${outer} keep=evidence END`;
-      const payload = composeConsolidatedReview({
+      for (const { text } of publishedSurfaces({
         ...baseline,
         repository: input,
         policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
@@ -357,13 +367,7 @@ describe('isolated token regressions from complete scalar and flat code publicat
           title: input,
           body: input,
         })),
-      });
-      expect(payload.review.comments).toHaveLength(1);
-      for (const text of [
-        payload.review.body,
-        payload.review.comments[0]!.body,
-        payload.check.output.text ?? '',
-      ]) {
+      })) {
         const rendered = renderedText(text);
         expect(rendered).not.toContain('PayloadCanary');
         expect(rendered).not.toContain('A'.repeat(36));
@@ -384,7 +388,7 @@ describe('padded enclosing code spans on actual publication surfaces (#1202 revi
     const ticks = '`'.repeat(width);
     for (const boundary of ['\n# ', '\n- ', '\n> ', '\n---\n']) {
       const input = `Earlier ${ticks} stuff${boundary}${ticks} ${token} ${ticks}BlockTailCanary, keep=evidence`;
-      const payload = composeConsolidatedReview({
+      const payload = composeInline({
         ...baseline,
         policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
         findings: baseline.findings.map((finding) => ({
@@ -417,7 +421,7 @@ describe('padded enclosing code spans on actual publication surfaces (#1202 revi
       ['- ', '  '],
     ]) {
       const input = `${first}${ticks} ${token}\n${continuation}${ticks}ContainerTailCanary, keep=evidence`;
-      const payload = composeConsolidatedReview({
+      const payload = composeInline({
         ...baseline,
         policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
         findings: baseline.findings.map((finding) => ({
@@ -465,33 +469,29 @@ describe('padded enclosing code spans on actual publication surfaces (#1202 revi
         // CommonMark removes continuation-line indentation before inline parsing.
         const parsedEarlier = pad === '\n' ? earlier.trimStart() : earlier;
         expect(code).toEqual([`${parsedEarlier}${token}`]);
-        const payload = composeConsolidatedReview({
-          ...baseline,
-          repository: input,
-          policy: {
-            ...baseline.policy,
-            values: { ...baseline.policy.values, maxInlineComments: 1 },
+        for (const { text, isSummary } of publishedSurfaces(
+          {
+            ...baseline,
+            repository: input,
+            policy: {
+              ...baseline.policy,
+              values: { ...baseline.policy.values, maxInlineComments: 1 },
+            },
+            findings: baseline.findings.map((finding) => ({
+              ...finding,
+              severity: 'high',
+              evidenceLevel: 'static_tool',
+              confidence: 1,
+              title: input,
+              body: input,
+            })),
           },
-          findings: baseline.findings.map((finding) => ({
-            ...finding,
-            severity: 'high',
-            evidenceLevel: 'static_tool',
-            confidence: 1,
-            title: input,
-            body: input,
-          })),
-        });
-        expect(payload.review.comments).toHaveLength(1);
-        for (const text of [
-          payload.review.body,
-          payload.review.comments[0]!.body,
-          payload.check.output.summary,
-          payload.check.output.text ?? '',
-        ]) {
+          { includeSummary: true },
+        )) {
           const rendered = renderedText(text);
           expect(rendered).not.toContain('PayloadCanary');
           expect(rendered).not.toContain('AAAA');
-          if (text !== payload.check.output.summary) {
+          if (!isSummary) {
             expect(rendered).toContain(
               `Before ${earlier.replace(token, '[REDACTED]')}[REDACTED], keep=evidence END`,
             );
@@ -519,7 +519,7 @@ describe('actual title cuts inside padded enclosing code closers (#1202 review)'
         bound === 'raw'
           ? `x<!--${'X'.repeat(1999 - retained.length - 8)}-->${retained}${continuation}`
           : `x ${'\u200b'.repeat(4000 - retained.length - 2)}${retained}${continuation}`;
-      const payload = composeConsolidatedReview({
+      const payload = composeInline({
         ...baseline,
         policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
         findings: baseline.findings.map((finding) => ({
@@ -571,7 +571,7 @@ describe('title cutoff pairing and block provenance (#1202 review)', () => {
         bound === 'raw'
           ? `x<!--${'X'.repeat(1999 - retained.length - 8)}-->${retained}${continuation}`
           : `x ${'\u200b'.repeat(4000 - retained.length - 2)}${retained}${continuation}`;
-      const payload = composeConsolidatedReview({
+      const payload = composeInline({
         ...baseline,
         policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
         findings: baseline.findings.map((finding) => ({

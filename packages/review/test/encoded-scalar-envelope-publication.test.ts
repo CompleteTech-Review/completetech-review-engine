@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { composeConsolidatedReview, runMockReview, type MockReviewResult } from '../src/index.js';
 import { activeMarkdownNodes, renderedText } from './support/publication-fuzz.js';
+import { syntheticDiffContext } from './support/synthetic-diff-context.js';
 
 let baseline: MockReviewResult;
 beforeAll(async () => {
@@ -14,9 +15,8 @@ beforeAll(async () => {
 }, 15_000);
 
 function publishedSurfaces(input: string): string[] {
-  const payload = composeConsolidatedReview({
+  const inlineInput: MockReviewResult = {
     ...baseline,
-    repository: input,
     policy: { ...baseline.policy, values: { ...baseline.policy.values, maxInlineComments: 1 } },
     findings: baseline.findings.map((finding) => ({
       ...finding,
@@ -26,9 +26,19 @@ function publishedSurfaces(input: string): string[] {
       title: input,
       body: input,
     })),
-  });
-  expect(payload.review.comments).toHaveLength(1);
-  return [payload.review.body, payload.review.comments[0]!.body, payload.check.output.text ?? ''];
+  };
+  const inlinePayload = composeConsolidatedReview(inlineInput, syntheticDiffContext(inlineInput));
+  expect(inlinePayload.review.comments).toHaveLength(1);
+  // Also cover hostile unslashed repository strings via summary/check off-diff fallback.
+  const hostileRepoPayload = composeConsolidatedReview({ ...inlineInput, repository: input });
+  expect(hostileRepoPayload.review.comments).toEqual([]);
+  return [
+    inlinePayload.review.body,
+    inlinePayload.review.comments[0]!.body,
+    inlinePayload.check.output.text ?? '',
+    hostileRepoPayload.review.body,
+    hostileRepoPayload.check.output.text ?? '',
+  ];
 }
 
 describe('exact encoded scalar envelopes on public publication surfaces (#1203)', () => {
