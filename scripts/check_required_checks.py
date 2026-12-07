@@ -11,10 +11,12 @@ reads files only and never calls the GitHub API.
 Only required contexts are judged. A required context passes only when exactly one
 job produces it, that job runs for pull requests into main (branch and activity
 filters and no path filter), and every job in its `needs:` chain exists, is
-unconditional and is not part of a cycle. One explicitly recognized fail-closed
-database aggregate may use `always()` to report failed prerequisite results.
-Jobs that are not required may use any form this script cannot expand; they are reported as unresolved only when a
-required context is missing.
+unconditional and is not part of a cycle. Explicitly recognized fail-closed
+aggregates (`Lint, typecheck, test, build` on `ci.yml:verify` and
+`Database migrations` on `ci.yml:database`) may use `always()` to report failed
+prerequisite results. Duplicate YAML mapping keys are rejected before comparison.
+Jobs that are not required may use any form this script cannot expand; they are
+reported as unresolved only when a required context is missing.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from pathlib import Path
 import yaml
 
 from database_shards import OWNED_DATABASE_FAILURE_ARCHIVES, database_shard_problems
+from verify_gate import VERIFY_CONTEXT, verify_aggregate_problems
 
 DEFAULT_EXPORT = ".github/rulesets/main-protection.json"
 DEFAULT_WORKFLOWS = ".github/workflows"
@@ -42,6 +45,39 @@ ANY_EXPR = re.compile(r"\$\{\{.*?\}\}")
 
 class CheckError(Exception):
     """Raised for any input this script cannot prove correct."""
+
+
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    """Reject duplicate mapping keys rather than letting YAML silently overwrite them."""
+
+
+def _construct_unique_mapping(
+    loader: _UniqueKeySafeLoader, node: yaml.MappingNode, deep: bool = False
+) -> dict:
+    mapping: dict = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in mapping:
+            raise CheckError(f"duplicate YAML mapping key {key!r}")
+        mapping[key] = loader.construct_object(value_node, deep=deep)
+    return mapping
+
+
+_UniqueKeySafeLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
+    _construct_unique_mapping,
+)
+
+
+def load_workflow_yaml(text: str, filename: str) -> dict:
+    """Parse workflow YAML strictly, rejecting duplicate mapping keys."""
+    try:
+        doc = yaml.load(text, Loader=_UniqueKeySafeLoader) or {}
+    except CheckError as exc:
+        raise CheckError(f"{filename}: {exc}") from exc
+    if not isinstance(doc, dict):
+        raise CheckError(f"{filename} is not a mapping")
+    return doc
 
 
 def expected_contexts(export: dict) -> list[str]:
@@ -354,6 +390,12 @@ class Producer:
         return f"{self.source} ({'; '.join(self.problems)})" if self.problems else self.source
 
 
+REQUIRED_AGGREGATE_OWNERS = {
+    VERIFY_CONTEXT: "ci.yml:verify",
+    DATABASE_AGGREGATE["name"]: "ci.yml:database",
+}
+
+
 def pull_request_producers(workflows_dir: Path) -> tuple[dict[str, list[Producer]], list[str]]:
     """Map each check name produced on pull_request to its producers, with problems attached.
 
@@ -366,9 +408,7 @@ def pull_request_producers(workflows_dir: Path) -> tuple[dict[str, list[Producer
     if not files:
         raise CheckError(f"no workflow files found in {workflows_dir}")
     for path in files:
-        doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        if not isinstance(doc, dict):
-            raise CheckError(f"{path.name} is not a mapping")
+        doc = load_workflow_yaml(path.read_text(encoding="utf-8"), path.name)
         triggers = _workflow_triggers(doc)
         if "pull_request" not in triggers:
             continue
@@ -380,8 +420,13 @@ def pull_request_producers(workflows_dir: Path) -> tuple[dict[str, list[Producer
             try:
                 names = job_check_names(job_id, job)
                 problems = list(workflow_problems)
-                if isinstance(job, dict) and ("if" in job or (path.name == "ci.yml" and job_id == "database")):
-                    problems += database_aggregate_problems(path, job_id, job, jobs, doc)
+                if isinstance(job, dict):
+                    if path.name == "ci.yml" and job_id == "database":
+                        problems += database_aggregate_problems(path, job_id, job, jobs, doc)
+                    elif path.name == "ci.yml" and job_id == "verify":
+                        problems += verify_aggregate_problems(path, job_id, job, jobs, doc)
+                    elif "if" in job:
+                        problems.append(f"job {job_id!r} has an `if:` condition")
                 problems += needs_problems(job_id, jobs, frozenset({job_id}))
             except (CheckError, TypeError, AttributeError, KeyError) as exc:
                 unresolved.append(f"{path.name}: job {job_id!r}: {exc}")
@@ -414,7 +459,12 @@ def compare(export_path: Path, workflows_dir: Path) -> list[str]:
         if len(producers) > 1:
             sources = ", ".join(p.source for p in producers)
             problems.append(f"{context!r} is produced by more than one job: {sources}")
+        expected_owner = REQUIRED_AGGREGATE_OWNERS.get(context)
         for producer in producers:
+            if expected_owner is not None and producer.source != expected_owner:
+                problems.append(
+                    f"{context!r} must be produced by {expected_owner}, not {producer.source}"
+                )
             problems += [f"{context!r} from {producer.source}: {problem}" for problem in producer.problems]
     if problems:
         raise CheckError("\n".join(problems))

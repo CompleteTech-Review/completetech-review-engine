@@ -31,6 +31,15 @@ pass the security audit.
 `Database migrations` runs the migration runner against a real Postgres service and
 exercises the tenancy constraints. It is required for every pull request.
 
+`Lint, typecheck, test, build` (`verify`) is a fail-closed `always()` aggregate over two
+parallel unconditional prerequisites — `verify-core` (`Core lint, typecheck, test, build`,
+without LocalStack) and `durable-ingress` (`Durable ingress integration`, with LocalStack
+4.2.0, `Local SQS contract`, PostgreSQL 16 ingress fixture, `Joined durable ingress
+integration`, and validated failure-checkpoint retention) — following
+[ADR-0014](../adr/0014-parallel-durable-ingress-verification.md) and the same fail-closed
+aggregate model as `Database migrations`. Required check names and `.github/rulesets/main-protection.json`
+remain unchanged.
+
 The export also pins the values read from the live ruleset, so re-applying it does not
 silently change policy:
 
