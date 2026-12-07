@@ -281,6 +281,12 @@ async function executeMockReview(
     requiredSpecialists: policy.values.mandatoryAgents,
     humanReviewRequested: parsed.humanReviewRequested ?? false,
   });
+  // Sample one wall-clock timestamp for all generated lifecycle transitions of a single
+  // assessment (detection, verification, confirmation, and generated vote disagreement)
+  // so a backward clock adjustment mid-assessment cannot invert generated events.
+  // Explicit input timestamps on caller consensus/feedback signals stay untouched and
+  // are still checked by the shared lifecycle chronology validation.
+  const assessmentOccurredAt = new Date().toISOString();
   const lifecycleByFinding = new Map<string, FindingLifecycle>();
   for (const finding of findings) {
     if (lifecycleByFinding.has(finding.id)) {
@@ -290,14 +296,14 @@ async function executeMockReview(
       findingId: finding.id,
       actorType: 'agent',
       actorId: finding.agentId,
-      occurredAt: new Date().toISOString(),
+      occurredAt: assessmentOccurredAt,
     });
     lifecycle = transitionFindingLifecycle(lifecycle, {
       to: 'verification',
       actorType: 'agent',
       actorId: finding.agentId,
       reason: 'Evidence evaluated.',
-      occurredAt: new Date().toISOString(),
+      occurredAt: assessmentOccurredAt,
     });
 
     // Evidence-backed findings are confirmed; model-inferred findings stay in
@@ -308,7 +314,7 @@ async function executeMockReview(
         actorType: 'agent',
         actorId: 'policy',
         reason: 'Evidence-backed finding.',
-        occurredAt: new Date().toISOString(),
+        occurredAt: assessmentOccurredAt,
       });
     }
     lifecycleByFinding.set(finding.id, lifecycle);
@@ -333,7 +339,7 @@ async function executeMockReview(
         actorType: 'agent',
         actorId: 'verifier',
         reason: 'Model votes disagree.',
-        occurredAt: new Date().toISOString(),
+        occurredAt: assessmentOccurredAt,
       });
     }
   }

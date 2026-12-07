@@ -14,6 +14,7 @@ import type {
   CheckConclusion,
   EffectiveFailureMode,
   Finding,
+  FindingLifecycle,
   ResolutionEvent,
   ResolvedPolicy,
   ReviewEvent,
@@ -349,6 +350,28 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
 }
 
 /**
+ * Choose a chronologically valid timestamp for a dry-run planned publication event.
+ * Uses the current wall clock unless it stepped backward behind existing lifecycle
+ * events, in which case it clamps to the latest existing event timestamp without
+ * mutating history or bypassing shared chronology validation.
+ */
+function plannedPublicationOccurredAt(lifecycle: FindingLifecycle, nowMs: number): string {
+  let plannedMs = nowMs;
+  if (Array.isArray(lifecycle.events)) {
+    for (const event of lifecycle.events) {
+      if (typeof event?.occurredAt !== 'string') {
+        continue;
+      }
+      const eventMs = Date.parse(event.occurredAt);
+      if (Number.isFinite(eventMs) && eventMs > plannedMs) {
+        plannedMs = eventMs;
+      }
+    }
+  }
+  return new Date(plannedMs).toISOString();
+}
+
+/**
  * Render the exact review and check payload a publisher would send, without sending
  * it. `writes` is deliberately empty and typed as `never[]` so a dry run cannot claim
  * a write.
@@ -434,6 +457,7 @@ export function renderDryRunPayload(
     failureMode: mapping.requestedFailureMode,
     effectiveFailureMode: mapping.effectiveFailureMode,
   };
+  const plannedAtMs = new Date().getTime();
   const lifecycleEvents = result.lifecycles.flatMap((lifecycle) => {
     if (lifecycle.state !== 'confirmed') {
       return [];
@@ -443,6 +467,7 @@ export function renderDryRunPayload(
       actorType: 'github_app',
       actorId: 'ctr-app',
       reason: 'Review payload prepared for publication.',
+      occurredAt: plannedPublicationOccurredAt(lifecycle, plannedAtMs),
     });
     return published.events.slice(lifecycle.events.length);
   });
