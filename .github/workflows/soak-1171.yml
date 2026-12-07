@@ -1,0 +1,119 @@
+name: Temporary #1171 20-Run Ordinary Ingress Soak
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/soak-1171.yml
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  soak-ordinary:
+    name: Ordinary ingress soak shard ${{ matrix.shard }}/10 (2 runs each)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    services:
+      localstack:
+        image: localstack/localstack:4.2.0
+        env:
+          SERVICES: sqs
+        ports:
+          - 4566:4566
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Wait for LocalStack
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
+              exit 0
+            fi
+            echo "Waiting for LocalStack ($attempt/60)"
+            sleep 1
+          done
+          exit 1
+
+      - name: Ensure PostgreSQL 16 binaries
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
+
+      - name: Build ingress integration dependencies
+        run: pnpm --filter @ctr/api^... build
+
+      - name: Create private ingress failure directory
+        run: |
+          failure_dir="$(mktemp -d "$RUNNER_TEMP/soak-1171-failure.XXXXXXXX")"
+          chmod 700 "$failure_dir"
+          echo "CTR_REFERENCE_FAILURE_FILE=$failure_dir/reference" >> "$GITHUB_ENV"
+
+      - name: Run 2 ordinary durable ingress integration iterations
+        id: soak
+        env:
+          SHARD: ${{ matrix.shard }}
+          CTR_INGRESS_INTEGRATION: '1'
+          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+        run: |
+          unset CTR_REFERENCE_DIAGNOSTIC_FILE
+          for iter in 1 2; do
+            global_run=$(( (SHARD - 1) * 2 + iter ))
+            echo "=== #1171 ORDINARY SOAK RUN ${global_run}/20 (shard=${SHARD} iter=${iter}, diagnostic_env=${CTR_REFERENCE_DIAGNOSTIC_FILE:-unset}) ==="
+            pnpm --filter @ctr/api test:integration
+            echo "=== #1171 ORDINARY SOAK RUN ${global_run}/20 PASSED ==="
+          done
+
+      - name: Validate sanitized ingress failure checkpoints
+        id: validate-failure
+        if: ${{ failure() && steps.soak.outcome == 'failure' }}
+        run: |
+          staging_dir="$(mktemp -d "$RUNNER_TEMP/soak-1171-validated.XXXXXXXX")"
+          for variant in direct finite-send-latency; do
+            checkpoint="${CTR_REFERENCE_FAILURE_FILE}.${variant}.json"
+            if [ -e "$checkpoint" ] || [ -L "$checkpoint" ]; then
+              node apps/api/test/support/validate-reference-checkpoint.mjs "$checkpoint" "$staging_dir/$variant.json"
+            fi
+          done
+          printf 'staging-dir=%s\n' "$staging_dir" >> "$GITHUB_OUTPUT"
+
+      - name: Retain sanitized ingress failure checkpoints
+        if: ${{ failure() && steps.validate-failure.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: soak-1171-failure-s${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.validate-failure.outputs.staging-dir }}/direct.json
+            ${{ steps.validate-failure.outputs.staging-dir }}/finite-send-latency.json
+          if-no-files-found: ignore
+          retention-days: 3
