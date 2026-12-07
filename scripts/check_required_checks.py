@@ -28,7 +28,7 @@ from pathlib import Path
 
 import yaml
 
-from database_shards import database_shard_problems
+from database_shards import OWNED_DATABASE_FAILURE_ARCHIVES, database_shard_problems
 
 DEFAULT_EXPORT = ".github/rulesets/main-protection.json"
 DEFAULT_WORKFLOWS = ".github/workflows"
@@ -263,7 +263,14 @@ def pull_request_filter_problems(pr_filter: object) -> list[str]:
 # to prove that skipped, cancelled, missing or failed prerequisites fail the gate.
 DATABASE_AGGREGATE = {
     "name": "Database migrations",
-    "needs": ["database-work", "database-work-2", "database-operators", "planner-operator", "database-owned"],
+    "needs": [
+        "database-work",
+        "database-work-2",
+        "database-operators",
+        "planner-operator",
+        "database-owned",
+        "database-owned-2",
+    ],
     "if": "${{ always() }}",
     "runs-on": "ubuntu-24.04",
     "timeout-minutes": 10,
@@ -276,25 +283,17 @@ DATABASE_AGGREGATE = {
             "OPERATORS_RESULT": "${{ needs.database-operators.result }}",
             "PLANNER_RESULT": "${{ needs.planner-operator.result }}",
             "OWNED_RESULT": "${{ needs.database-owned.result }}",
+            "OWNED_SHARD_2_RESULT": "${{ needs.database-owned-2.result }}",
         },
-        "run": 'test "$DATABASE_RESULT" = success && test "$DATABASE_SHARD_2_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success\n',
+        "run": (
+            'test "$DATABASE_RESULT" = success '
+            '&& test "$DATABASE_SHARD_2_RESULT" = success '
+            '&& test "$OPERATORS_RESULT" = success '
+            '&& test "$PLANNER_RESULT" = success '
+            '&& test "$OWNED_RESULT" = success '
+            '&& test "$OWNED_SHARD_2_RESULT" = success\n'
+        ),
     }],
-}
-
-
-
-# This auxiliary final step cannot turn a failed prerequisite into success. Match
-# its whole shape; no other conditional or tolerant verification step is allowed.
-OWNED_DATABASE_FAILURE_ARCHIVE = {
-    "name": "Retain failed owned database evidence",
-    "if": "${{ failure() }}",
-    "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-    "with": {
-        "name": "owned-database-failure-${{ github.run_id }}-${{ github.run_attempt }}",
-        "path": "${{ runner.temp }}/owned-db-verification/",
-        "if-no-files-found": "warn",
-        "retention-days": 1,
-    },
 }
 
 
@@ -314,11 +313,12 @@ def database_aggregate_problems(path: Path, job_id: str, job: dict, jobs: dict, 
         if not isinstance(steps, list) or not steps:
             problems.append(f"aggregate prerequisite {need!r} has no steps")
             continue
-        if need == "database-owned" and steps[-1] != OWNED_DATABASE_FAILURE_ARCHIVE:
-            problems.append("owned database prerequisite is missing its exact failure archive step")
+        expected_archive = OWNED_DATABASE_FAILURE_ARCHIVES.get(need)
+        if expected_archive is not None and steps[-1] != expected_archive:
+            problems.append(f"owned database prerequisite {need!r} is missing its exact failure archive step")
         for index, step in enumerate(steps):
-            if (need == "database-owned" and index == len(steps) - 1
-                    and step == OWNED_DATABASE_FAILURE_ARCHIVE):
+            if (expected_archive is not None and index == len(steps) - 1
+                    and step == expected_archive):
                 continue
             if not isinstance(step, dict) or "if" in step or "continue-on-error" in step:
                 problems.append(f"aggregate prerequisite {need!r} has conditional or tolerant steps")

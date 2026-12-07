@@ -272,8 +272,10 @@ jobs:
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
 
       - name: Provision shared database extension
@@ -368,8 +370,10 @@ jobs:
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
 
       - name: Provision shared database extension
@@ -527,18 +531,23 @@ jobs:
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
 
       - name: Build database verification dependencies
         run: pnpm --filter @ctr/db^... -r build
 
-      - name: Run all seven owned PostgreSQL verification phases
+      - name: Verify database shard discovery and synthetic dispatch
+        run: node --test scripts/database-shards.test.mjs
+
+      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)
         env:
           CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
         run: |
           install -d -m 700 "$RUNNER_TEMP/owned-db-verification"
-          pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification"
+          pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification" --shard 1/2
 
       - name: Retain failed owned database evidence
         if: ${{ failure() }}
@@ -549,9 +558,71 @@ jobs:
           if-no-files-found: warn
           retention-days: 1
 
+  database-owned-2:
+    name: Owned database verification (shard 2/2)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install disposable fixture PostgreSQL binaries
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
+
+      - name: Build database verification dependencies
+        run: pnpm --filter @ctr/db^... -r build
+
+      - name: Verify database shard discovery and synthetic dispatch
+        run: node --test scripts/database-shards.test.mjs
+
+      - name: Run owned PostgreSQL verification suite (shard 2/2)
+        env:
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/owned-db-verification"
+          pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification" --shard 2/2
+
+      - name: Retain failed owned database evidence
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: owned-database-shard-2-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/owned-db-verification/
+          if-no-files-found: warn
+          retention-days: 1
+
   database:
     name: Database migrations
-    needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]
+    needs:
+      - database-work
+      - database-work-2
+      - database-operators
+      - planner-operator
+      - database-owned
+      - database-owned-2
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -564,5 +635,6 @@ jobs:
           OPERATORS_RESULT: ${{ needs.database-operators.result }}
           PLANNER_RESULT: ${{ needs.planner-operator.result }}
           OWNED_RESULT: ${{ needs.database-owned.result }}
+          OWNED_SHARD_2_RESULT: ${{ needs.database-owned-2.result }}
         run: |
-          test "$DATABASE_RESULT" = success && test "$DATABASE_SHARD_2_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success
+          test "$DATABASE_RESULT" = success && test "$DATABASE_SHARD_2_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success && test "$OWNED_SHARD_2_RESULT" = success

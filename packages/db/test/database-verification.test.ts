@@ -21,6 +21,7 @@ import {
   assertTemporarySocketRoot,
   BoundedLog,
   clusterRoots,
+  DATABASE_VERIFICATION_PHASES,
   deepestSocketPath,
   GATE_SOCKET_NESTING,
   HEAD_BYTES,
@@ -35,6 +36,8 @@ import {
   runDatabaseVerification,
   storageFailure,
   TAIL_BYTES,
+  validateVerificationShard,
+  verificationPhases,
   type OwnedCluster,
   type VerificationPhase,
 } from './support/database-verification.js';
@@ -860,10 +863,19 @@ describe('verification diagnostics', () => {
       archiveParent: '/r/.artifacts/db-verification',
     });
     expect(parseVerificationArguments([], '/r').phaseTimeoutMs).toBeUndefined();
+    expect(parseVerificationArguments([], '/r').shard).toBeUndefined();
     expect(PHASE_TIMEOUT_MS).toBe(15 * 60_000);
     expect(parseVerificationArguments(['--phase-timeout-minutes', '45'], '/r').phaseTimeoutMs).toBe(
       45 * 60_000,
     );
+    expect(parseVerificationArguments(['--shard', '1/2'], '/r').shard).toEqual({
+      index: 1,
+      count: 2,
+    });
+    expect(parseVerificationArguments(['--shard', '2/2'], '/r').shard).toEqual({
+      index: 2,
+      count: 2,
+    });
     for (const args of [
       ['--phase-timeout-minutes', '0'],
       ['--phase-timeout-minutes', '241'],
@@ -872,8 +884,107 @@ describe('verification diagnostics', () => {
       ['--temp-root'],
       ['--keep-runs', 'many'],
       ['--temp-root', '/a', '--temp-root', '/b'],
+      ['--shard'],
+      ['--shard', '1/1'],
+      ['--shard', '0/2'],
+      ['--shard', '3/2'],
+      ['--shard', '1/17'],
+      ['--shard', '01/2'],
+      ['--shard', 'a/b'],
+      ['--shard', '1/2', '--shard', '2/2'],
     ])
       expect(() => parseVerificationArguments(args, '/r')).toThrow(/usage: verify:owned/);
+  });
+
+  it('builds exact complementary phase lists for sharded runs while keeping unsharded default intact', () => {
+    expect(verificationPhases()).toBe(DATABASE_VERIFICATION_PHASES);
+    const shard1 = verificationPhases({ index: 1, count: 2 });
+    expect(shard1.map((phase) => phase.name)).toEqual([
+      'inventory',
+      'tests',
+      'catalog',
+      'idempotency',
+      'migrations',
+      'fixtures-first',
+      'fixtures-repeat',
+    ]);
+    expect(shard1.find((phase) => phase.name === 'tests')?.args).toEqual([
+      'node_modules/vitest/vitest.mjs',
+      'run',
+      '--maxWorkers=2',
+      '--shard=1/2',
+    ]);
+    const shard2 = verificationPhases({ index: 2, count: 2 });
+    expect(shard2.map((phase) => phase.name)).toEqual(['inventory', 'tests']);
+    expect(shard2.find((phase) => phase.name === 'tests')?.args).toEqual([
+      'node_modules/vitest/vitest.mjs',
+      'run',
+      '--maxWorkers=2',
+      '--shard=2/2',
+    ]);
+    for (const bad of [
+      { index: 0, count: 2 },
+      { index: 3, count: 2 },
+      { index: 1, count: 1 },
+      { index: 1, count: 17 },
+      { index: 1.5, count: 2 },
+    ])
+      expect(() => validateVerificationShard(bad)).toThrow(/shard must be/);
+  });
+
+  it('records shard metadata and timings in result.json and rejects invalid shards before startup', async () => {
+    await expect(run([], { shard: { index: 3, count: 2 } })).rejects.toMatchObject({
+      category: 'invalid-arguments',
+    });
+    expect(roots).toEqual([]);
+
+    const evidence = await run(
+      [
+        {
+          name: 'probe',
+          args: node('console.log(process.env.DB_TESTS_REQUIRED, process.env.CTR_FIXTURE_TESTS)'),
+        },
+      ],
+      { shard: { index: 2, count: 2 } },
+    );
+    const summary = JSON.parse(readFileSync(join(evidence, 'result.json'), 'utf8')) as {
+      passed: boolean;
+      shard?: { index: number; count: number };
+      phases: { name: string; durationMs: number }[];
+      timings: {
+        capacityCheckMs: number;
+        clusterStartMs: number;
+        clusterCloseMs: number;
+        disposalWaitMs: number;
+        totalMs: number;
+      };
+    };
+    expect(summary).toMatchObject({
+      passed: true,
+      shard: { index: 2, count: 2 },
+    });
+    expect(summary.phases[0]?.durationMs).toBeGreaterThanOrEqual(0);
+    expect(summary.timings.totalMs).toBeGreaterThanOrEqual(0);
+    expect(summary.timings.clusterStartMs).toBeGreaterThanOrEqual(0);
+    expect(summary.timings.clusterCloseMs).toBeGreaterThanOrEqual(0);
+    expect(readFileSync(join(evidence, 'probe.log'), 'utf8').trim()).toBe('1 1');
+  });
+
+  it('enforces the gate socket bound on sharded runs before starting a cluster', async () => {
+    const long = join(parent, 'x'.repeat(Math.max(1, 20 - Buffer.byteLength(parent))));
+    mkdirSync(long, { recursive: true });
+    await expect(
+      runDatabaseVerification(
+        {
+          cwd: process.cwd(),
+          temporaryParent: long,
+          archiveParent: archive,
+          shard: { index: 2, count: 2 },
+        },
+        { start: fakeStart(), capacity: ample },
+      ),
+    ).rejects.toThrow(/temporary-root-too-long|too long for PostgreSQL Unix sockets/);
+    expect(roots).toEqual([]);
   });
 });
 

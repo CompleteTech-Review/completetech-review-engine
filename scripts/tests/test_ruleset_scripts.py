@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import copy
 import io
-import itertools
 import json
 import os
 import shutil
@@ -542,29 +541,107 @@ class RequiredChecksTests(unittest.TestCase):
         workflow = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
         step = workflow["jobs"]["database"]["steps"][0]
         statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected")
-        for database, shard2, operators, planner, owned in itertools.product(statuses, repeat=5):
-            with self.subTest(database=database, shard2=shard2, operators=operators, planner=planner, owned=owned):
-                env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
-                for key, value in (("DATABASE_RESULT", database), ("DATABASE_SHARD_2_RESULT", shard2),
-                                   ("OPERATORS_RESULT", operators),
-                                   ("PLANNER_RESULT", planner), ("OWNED_RESULT", owned)):
-                    env[key] = value
-                result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False)
-                self.assertEqual(result.returncode == 0, database == shard2 == operators == planner == owned == "success")
+        variables = (
+            "DATABASE_RESULT",
+            "DATABASE_SHARD_2_RESULT",
+            "OPERATORS_RESULT",
+            "PLANNER_RESULT",
+            "OWNED_RESULT",
+            "OWNED_SHARD_2_RESULT",
+        )
+        # First verify the exact all-success pass and every single-variable failure in isolated processes.
+        all_success = dict.fromkeys(variables, "success")
+        base_env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+        self.assertEqual(
+            subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], env={**base_env, **all_success}, check=False).returncode,
+            0,
+        )
+        for var in variables:
+            for status in statuses:
+                if status == "success":
+                    continue
+                with self.subTest(variable=var, status=status):
+                    env = {**base_env, **all_success, var: status}
+                    self.assertNotEqual(
+                        subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False).returncode,
+                        0,
+                    )
+        # Exhaustively verify all 6^6 = 46,656 combinations against the exact workflow shell command.
+        harness = textwrap.dedent(
+            f"""\
+            check() {{
+            {step["run"]}
+            }}
+            statuses=(success failure cancelled skipped "" unexpected)
+            passed=0
+            failed=0
+            for DATABASE_RESULT in "${{statuses[@]}}"; do
+              for DATABASE_SHARD_2_RESULT in "${{statuses[@]}}"; do
+                for OPERATORS_RESULT in "${{statuses[@]}}"; do
+                  for PLANNER_RESULT in "${{statuses[@]}}"; do
+                    for OWNED_RESULT in "${{statuses[@]}}"; do
+                      for OWNED_SHARD_2_RESULT in "${{statuses[@]}}"; do
+                        if check; then
+                          if [ "$DATABASE_RESULT" != success ] || [ "$DATABASE_SHARD_2_RESULT" != success ] || [ "$OPERATORS_RESULT" != success ] || [ "$PLANNER_RESULT" != success ] || [ "$OWNED_RESULT" != success ] || [ "$OWNED_SHARD_2_RESULT" != success ]; then
+                            echo "FAIL-OPEN: $DATABASE_RESULT,$DATABASE_SHARD_2_RESULT,$OPERATORS_RESULT,$PLANNER_RESULT,$OWNED_RESULT,$OWNED_SHARD_2_RESULT" >&2
+                            exit 2
+                          fi
+                          passed=$((passed + 1))
+                        else
+                          if [ "$DATABASE_RESULT" = success ] && [ "$DATABASE_SHARD_2_RESULT" = success ] && [ "$OPERATORS_RESULT" = success ] && [ "$PLANNER_RESULT" = success ] && [ "$OWNED_RESULT" = success ] && [ "$OWNED_SHARD_2_RESULT" = success ]; then
+                            echo "FALSE-FAIL on all-success" >&2
+                            exit 3
+                          fi
+                          failed=$((failed + 1))
+                        fi
+                      done
+                    done
+                  done
+                done
+              done
+            done
+            echo "$passed $failed"
+            """
+        )
+        matrix = subprocess.run(
+            ["bash", "-e", "-o", "pipefail", "-c", harness],
+            env=base_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(matrix.returncode, 0, matrix.stderr)
+        self.assertEqual(matrix.stdout.strip(), f"1 {len(statuses) ** len(variables) - 1}")
 
     def test_database_aggregate_rejects_relaxed_controls(self) -> None:
         path = self.workflows / "ci.yml"
         original = path.read_text(encoding="utf-8")
+        full_needs = (
+            "    needs:\n"
+            "      - database-work\n"
+            "      - database-work-2\n"
+            "      - database-operators\n"
+            "      - planner-operator\n"
+            "      - database-owned\n"
+            "      - database-owned-2"
+        )
+        full_run = (
+            'test "$DATABASE_RESULT" = success && test "$DATABASE_SHARD_2_RESULT" = success '
+            '&& test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success '
+            '&& test "$OWNED_RESULT" = success && test "$OWNED_SHARD_2_RESULT" = success'
+        )
         changes = [
             ("    if: ${{ always() }}\n", ""),
             ("    if: ${{ always() }}", "    if: ${{ success() }}"),
-            ("    needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]", "    needs: [database-work]"),
-            ("    needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]", "    needs: [database-work, planner-operator]"),
-            ("    needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]", "    needs: [database-work, database-operators, planner-operator]"),
-            ('test "$DATABASE_RESULT" = success && test "$DATABASE_SHARD_2_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success', 'test "$DATABASE_RESULT" = success || test "$PLANNER_RESULT" = success'),
+            (full_needs, "    needs: [database-work]"),
+            (full_needs, "    needs: [database-work, planner-operator]"),
+            (full_needs, "    needs: [database-work, database-operators, planner-operator]"),
+            (full_needs, "    needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]"),
+            (full_run, 'test "$DATABASE_RESULT" = success || test "$PLANNER_RESULT" = success'),
             ("${{ needs.planner-operator.result }}", "success"),
             ("${{ needs.database-operators.result }}", "success"),
             ("${{ needs.database-owned.result }}", "success"),
+            ("${{ needs.database-owned-2.result }}", "success"),
             ("  database-operators:\n", "  missing-operators:\n"),
             ("    name: Database operator integrations\n", "    name: Database operator integrations\n    if: false\n"),
             ("    name: Database operator integrations\n", "    name: Database operator integrations\n    continue-on-error: true\n"),
@@ -579,13 +656,21 @@ class RequiredChecksTests(unittest.TestCase):
             ("      - name: Planner comment HTTP and owned database contract\n", "      - name: Planner comment HTTP and owned database contract\n        continue-on-error: true\n"),
             ("      - name: Run migration tests\n", "      - name: Run migration tests\n        if: false\n"),
             ("  database-owned:\n", "  missing-owned:\n"),
+            ("  database-owned-2:\n", "  missing-owned-2:\n"),
             ("    name: Owned database verification\n", "    name: Owned database verification\n    if: false\n"),
             ("    name: Owned database verification\n", "    name: Owned database verification\n    continue-on-error: true\n"),
             ("    name: Owned database verification\n", "    name: Owned database verification\n    strategy: {matrix: {x: [1]}}\n"),
             ("    name: Owned database verification\n", "    name: Owned database verification\n    uses: ./reusable.yml\n"),
             ("    name: Owned database verification\n", "    name: Owned database verification\n    needs: [database-work]\n"),
-            ("      - name: Run all seven owned PostgreSQL verification phases\n", "      - name: Run all seven owned PostgreSQL verification phases\n        if: false\n"),
-            ("      - name: Run all seven owned PostgreSQL verification phases\n", "      - name: Run all seven owned PostgreSQL verification phases\n        continue-on-error: true\n"),
+            ("      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n", "      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n        if: false\n"),
+            ("      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n", "      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n        continue-on-error: true\n"),
+            ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    if: false\n"),
+            ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    continue-on-error: true\n"),
+            ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    strategy: {matrix: {x: [1]}}\n"),
+            ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    uses: ./reusable.yml\n"),
+            ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    needs: [database-owned]\n"),
+            ("      - name: Run owned PostgreSQL verification suite (shard 2/2)\n", "      - name: Run owned PostgreSQL verification suite (shard 2/2)\n        if: false\n"),
+            ("      - name: Run owned PostgreSQL verification suite (shard 2/2)\n", "      - name: Run owned PostgreSQL verification suite (shard 2/2)\n        continue-on-error: true\n"),
         ]
         for old, new in changes:
             with self.subTest(change=new):
@@ -684,35 +769,112 @@ class RequiredChecksTests(unittest.TestCase):
                 workflow["jobs"]["database"]["steps"][0]["env"][variable] = "success"
                 self.assert_workflow_rejected(workflow)
 
+    def test_owned_database_shards_reject_command_and_setup_mutations(self) -> None:
+        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        for job_id in ("database-owned", "database-owned-2"):
+            def change(edit):
+                workflow = copy.deepcopy(original)
+                edit(workflow["jobs"][job_id])
+                self.assert_workflow_rejected(workflow)
+
+            with self.subTest(job=job_id, mutation="missing job"):
+                workflow = copy.deepcopy(original)
+                del workflow["jobs"][job_id]
+                self.assert_workflow_rejected(workflow)
+            for key, value in (
+                ("if", "${{ always() }}"),
+                ("continue-on-error", True),
+                ("strategy", {"matrix": {"shard": [1, 2]}}),
+                ("needs", []),
+                ("uses", "./reusable.yml"),
+                ("env", {"NODE_COMPILE_CACHE": "/tmp/ctr-node-compile-cache", "CTR_FIXTURE_TESTS": "0"}),
+                ("env", {}),
+                ("defaults", {}),
+                ("services", {"postgres": {"image": "postgres:16-alpine"}}),
+                ("timeout-minutes", 21),
+                ("runs-on", "ubuntu-latest"),
+            ):
+                with self.subTest(job=job_id, key=key, value=value):
+                    change(lambda job: job.update({key: value}))
+            verify_step = 7
+            for command in (
+                'install -d -m 700 "$RUNNER_TEMP/owned-db-verification"\n'
+                'pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification"\n',
+                'install -d -m 700 "$RUNNER_TEMP/owned-db-verification"\n'
+                'pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification" --shard 1/2\n',
+                'install -d -m 700 "$RUNNER_TEMP/owned-db-verification"\n'
+                'pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification" --shard 2/2\n',
+                'install -d -m 700 "$RUNNER_TEMP/owned-db-verification"\n'
+                'pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification" --shard 1/3\n',
+            ):
+                if command == original["jobs"][job_id]["steps"][verify_step]["run"]:
+                    continue
+                with self.subTest(job=job_id, command=command):
+                    change(lambda job: job["steps"][verify_step].update(run=command))
+            for env in ({}, {"CTR_TEST_PG_BINDIR": "/usr/lib/postgresql/16/bin", "DB_TESTS_REQUIRED": "0"}):
+                with self.subTest(job=job_id, step_env=env):
+                    change(lambda job: job["steps"][verify_step].update(env=env))
+            # Every gating step before the failure archive is mandatory, ordered, unconditional, and exact.
+            for index, step in enumerate(original["jobs"][job_id]["steps"][:-1]):
+                edits = [
+                    lambda job: job["steps"].pop(index),
+                    lambda job: job["steps"].insert(index, copy.deepcopy(step)),
+                    lambda job: job["steps"][index].update({"if": "${{ always() }}"}),
+                    lambda job: job["steps"][index].update({"continue-on-error": True}),
+                    lambda job: job["steps"][index].update(shell="bash"),
+                ]
+                if "run" in step:
+                    edits.append(lambda job: job["steps"][index].update(run=step["run"] + " || true"))
+                for mutation, edit in enumerate(edits):
+                    with self.subTest(job=job_id, step=step["name"], mutation=mutation):
+                        change(edit)
+
     def test_owned_database_failure_archive_is_exact(self) -> None:
         path = self.workflows / "ci.yml"
         original = path.read_text(encoding="utf-8")
         code, _, err = self.run_check()
         self.assertEqual(code, 0, err)
-        changes = [
-            ("        if: ${{ failure() }}", "        if: ${{ always() }}"),
-            ("        if: ${{ failure() }}", "        if: false"),
-            ("        if: ${{ failure() }}\n", ""),
-            ("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9", "actions/upload-artifact@main"),
-            ("name: owned-database-failure-${{ github.run_id }}-${{ github.run_attempt }}", "name: unrelated-evidence"),
-            ("path: ${{ runner.temp }}/owned-db-verification/", "path: ${{ github.workspace }}/"),
-            ("          if-no-files-found: warn", "          if-no-files-found: ignore"),
-            ("          retention-days: 1", "          retention-days: 90"),
-            ("          retention-days: 1", "          retention-days: 1\n          include-hidden-files: true"),
-            ("      - name: Retain failed owned database evidence\n", "      - name: Retain failed owned database evidence\n        continue-on-error: true\n"),
-            ("      - name: Retain failed owned database evidence\n", "      - name: Retain failed owned database evidence\n        run: 'true'\n"),
-            ("\n  database:\n", "\n      - name: After archive\n        run: 'true'\n\n  database:\n"),
-        ]
-        prefix, marker, suffix = original.partition('      - name: Retain failed owned database evidence\n')
-        self.assertTrue(marker)
-        subject = marker + suffix
-        for old, new in changes:
-            with self.subTest(change=new):
-                self.assertIn(old, subject)
-                path.write_text(prefix + subject.replace(old, new, 1), encoding="utf-8")
-                code, _, err = self.run_check()
-                self.assertEqual(code, 1, err)
-                self.assertIn("exact failure archive step", err)
+        parsed = check_required_checks.yaml.safe_load(original)
+        for job_id in ("database-owned", "database-owned-2"):
+            mutations = [
+                ("if", "${{ always() }}"),
+                ("if", "false"),
+                ("if", None),
+                ("uses", "actions/upload-artifact@main"),
+                ("with.name", "unrelated-evidence"),
+                ("with.name", (
+                    "owned-database-shard-2-failure-${{ github.run_id }}-${{ github.run_attempt }}"
+                    if job_id == "database-owned"
+                    else "owned-database-failure-${{ github.run_id }}-${{ github.run_attempt }}"
+                )),
+                ("with.path", "${{ github.workspace }}/"),
+                ("with.if-no-files-found", "ignore"),
+                ("with.retention-days", 90),
+                ("with.include-hidden-files", True),
+                ("continue-on-error", True),
+                ("run", "true"),
+                ("append-step", {"name": "After archive", "run": "true"}),
+            ]
+            for field, value in mutations:
+                with self.subTest(job=job_id, field=field, value=value):
+                    workflow = copy.deepcopy(parsed)
+                    steps = workflow["jobs"][job_id]["steps"]
+                    archive = steps[-1]
+                    if field == "append-step":
+                        steps.append(value)
+                    elif field.startswith("with."):
+                        archive["with"][field.split(".", 1)[1]] = value
+                    elif value is None:
+                        del archive[field]
+                    else:
+                        archive[field] = value
+                    path.write_text(
+                        check_required_checks.yaml.safe_dump(workflow, sort_keys=False),
+                        encoding="utf-8",
+                    )
+                    code, _, err = self.run_check()
+                    self.assertEqual(code, 1, err)
+                    self.assertIn("exact failure archive step", err)
         path.write_text(original, encoding="utf-8")
 
     def test_renamed_job_fails_with_the_missing_context_named(self) -> None:

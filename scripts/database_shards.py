@@ -1,4 +1,4 @@
-"""Reviewed, exact policy for the two required database execution jobs.
+"""Reviewed, exact policy for the required sharded database execution jobs.
 
 Expectations are committed constants from the reviewed CI contract, never inferred
 from the candidate workflow. Added keys are rejected as well as altered values.
@@ -9,6 +9,16 @@ DATABASE_ENV = {
     "DATABASE_URL": "postgres://ctr:ctr@localhost:5432/ctr",
     "DB_TESTS_REQUIRED": "1",
 }
+OWNED_ENV = {"NODE_COMPILE_CACHE": "/tmp/ctr-node-compile-cache"}
+PG16_INSTALL_GUARD = (
+    "if [ ! -x /usr/lib/postgresql/16/bin/initdb ] "
+    "|| [ ! -x /usr/lib/postgresql/16/bin/postgres ] "
+    "|| [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] "
+    "|| ! command -v setpriv >/dev/null 2>&1; then\n"
+    "  sudo apt-get update\n"
+    "  sudo apt-get install -y postgresql-16 postgresql-contrib util-linux\n"
+    "fi\n"
+)
 SERVICE = {"postgres": {
     "image": "postgres:16-alpine",
     "env": {"POSTGRES_USER": "ctr", "POSTGRES_PASSWORD": "ctr", "POSTGRES_DB": "ctr"},
@@ -16,7 +26,7 @@ SERVICE = {"postgres": {
     "options": '--health-cmd "pg_isready -U ctr -d ctr" --health-interval 5s '
                '--health-timeout 5s --health-retries 12',
 }}
-SETUP = [
+COMMON_BOOTSTRAP = [
     {
         "name": "Checkout",
         "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -33,11 +43,12 @@ SETUP = [
         "with": {"node-version-file": ".node-version", "package-manager-cache": False},
     },
     {"name": "Install dependencies", "run": "pnpm install --frozen-lockfile"},
+]
+SETUP = COMMON_BOOTSTRAP + [
     {
         "name": "Install disposable fixture PostgreSQL binaries",
-        "run": 'sudo apt-get update\n'
-               'sudo apt-get install -y postgresql-16 postgresql-contrib util-linux\n'
-               'echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"\n',
+        "run": PG16_INSTALL_GUARD
+               + 'echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"\n',
     },
     {
         "name": "Provision shared database extension",
@@ -49,6 +60,20 @@ SETUP = [
         "run": "pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --inventory",
     },
     {"name": "Build database test dependencies", "run": "pnpm --filter @ctr/db^... -r build"},
+    {
+        "name": "Verify database shard discovery and synthetic dispatch",
+        "run": "node --test scripts/database-shards.test.mjs",
+    },
+]
+OWNED_SETUP = COMMON_BOOTSTRAP + [
+    {
+        "name": "Install disposable fixture PostgreSQL binaries",
+        "run": PG16_INSTALL_GUARD,
+    },
+    {
+        "name": "Build database verification dependencies",
+        "run": "pnpm --filter @ctr/db^... -r build",
+    },
     {
         "name": "Verify database shard discovery and synthetic dispatch",
         "run": "node --test scripts/database-shards.test.mjs",
@@ -87,6 +112,30 @@ SMOKE_TAIL = [
 ]
 
 
+def owned_failure_archive(index: int) -> dict:
+    """Return the exact auxiliary failure archive step for owned shard `index`."""
+    artifact_prefix = (
+        "owned-database-failure" if index == 1 else f"owned-database-shard-{index}-failure"
+    )
+    return {
+        "name": "Retain failed owned database evidence",
+        "if": "${{ failure() }}",
+        "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+        "with": {
+            "name": f"{artifact_prefix}-${{{{ github.run_id }}}}-${{{{ github.run_attempt }}}}",
+            "path": "${{ runner.temp }}/owned-db-verification/",
+            "if-no-files-found": "warn",
+            "retention-days": 1,
+        },
+    }
+
+
+OWNED_DATABASE_FAILURE_ARCHIVES = {
+    "database-owned": owned_failure_archive(1),
+    "database-owned-2": owned_failure_archive(2),
+}
+
+
 def _exact(actual: object, expected: object) -> bool:
     """Preserve YAML scalar types (True must not equal 1, for example)."""
     if type(actual) is not type(expected):
@@ -100,8 +149,21 @@ def _exact(actual: object, expected: object) -> bool:
     return actual == expected
 
 
+def _check_job_exact(jobs: dict, job_id: str, expected: dict, label: str) -> list[str]:
+    problems = []
+    candidate = jobs.get(job_id)
+    if not isinstance(candidate, dict):
+        return [f"{label} {job_id!r} is missing or invalid"]
+    if candidate.keys() != expected.keys():
+        problems.append(f"{label} {job_id!r} has altered job keys")
+    for key, value in expected.items():
+        if not _exact(candidate.get(key), value):
+            problems.append(f"{label} {job_id!r} has altered {key}")
+    return problems
+
+
 def database_shard_problems(jobs: dict, workflow: dict) -> list[str]:
-    """Reject any change to the explicit shard/setup/smoke contract, failing closed."""
+    """Reject any change to the explicit shard/setup/smoke/owned contract, failing closed."""
     problems = []
     if not _exact(workflow.get("env"), WORKFLOW_ENV):
         problems.append("database shards require the exact telemetry-only workflow env")
@@ -120,13 +182,30 @@ def database_shard_problems(jobs: dict, workflow: dict) -> list[str]:
                 "env": DATABASE_ENV,
             }] + (SMOKE_TAIL if index == 1 else []),
         }
-        candidate = jobs.get(job_id)
-        if not isinstance(candidate, dict):
-            problems.append(f"database shard {job_id!r} is missing or invalid")
-            continue
-        if candidate.keys() != expected.keys():
-            problems.append(f"database shard {job_id!r} has altered job keys")
-        for key, value in expected.items():
-            if not _exact(candidate.get(key), value):
-                problems.append(f"database shard {job_id!r} has altered {key}")
+        problems.extend(_check_job_exact(jobs, job_id, expected, "database shard"))
+    for index, job_id in enumerate(("database-owned", "database-owned-2"), 1):
+        expected = {
+            "name": ("Owned database verification" if index == 1
+                     else "Owned database verification (shard 2/2)"),
+            "runs-on": "ubuntu-24.04",
+            "timeout-minutes": 20,
+            "env": OWNED_ENV,
+            "steps": OWNED_SETUP + [
+                {
+                    "name": (
+                        "Run all seven owned PostgreSQL verification phases (shard 1/2)"
+                        if index == 1
+                        else "Run owned PostgreSQL verification suite (shard 2/2)"
+                    ),
+                    "env": {"CTR_TEST_PG_BINDIR": "/usr/lib/postgresql/16/bin"},
+                    "run": (
+                        'install -d -m 700 "$RUNNER_TEMP/owned-db-verification"\n'
+                        'pnpm --filter @ctr/db verify:owned --temp-root /tmp '
+                        f'--archive-dir "$RUNNER_TEMP/owned-db-verification" --shard {index}/2\n'
+                    ),
+                },
+                OWNED_DATABASE_FAILURE_ARCHIVES[job_id],
+            ],
+        }
+        problems.extend(_check_job_exact(jobs, job_id, expected, "owned database shard"))
     return problems

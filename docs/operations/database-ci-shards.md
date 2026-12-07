@@ -1,32 +1,55 @@
 # Required database CI shards
 
-The `Database migrations` required check is a fail-closed aggregate of five jobs:
-`database-work`, `database-work-2`, `database-operators`, `planner-operator`, and
-`database-owned`. Every prerequisite must report `success`; failure, cancellation,
-skipping, an absent result, an empty result, or an unexpected result fails the
-aggregate. Workflow cancellation may cancel the aggregate itself; that result is
-also not success. Required check names and protected branch rules are unchanged.
+The `Database migrations` required check is a fail-closed aggregate of six jobs:
+`database-work`, `database-work-2`, `database-operators`, `planner-operator`,
+`database-owned`, and `database-owned-2`. Every prerequisite must report `success`;
+failure, cancellation, skipping, an absent result, an empty result, or an unexpected
+result fails the aggregate. Workflow cancellation may cancel the aggregate itself;
+that result is also not success. Required check names and protected branch rules
+are unchanged.
 
-The two explicit execution jobs run the complete pinned Vitest file suite with
-`--maxWorkers=2 --shard=1/2` and `--maxWorkers=2 --shard=2/2`. Each job has its own
-PostgreSQL 16 service, identical setup, and the original ten-minute deadline.
-There is no matrix or cross-job shared cluster. Setup installs disposable fixture
-PostgreSQL binaries, provisions `btree_gist` in `public` before global preflight,
-checks the migration inventory, and builds test dependencies.
+The two explicit service execution jobs (`database-work` and `database-work-2`) run
+the complete pinned Vitest file suite with `--maxWorkers=2 --shard=1/2` and
+`--maxWorkers=2 --shard=2/2`. Each job has its own PostgreSQL 16 service, identical
+setup, and the original ten-minute deadline. There is no matrix or cross-job shared
+cluster. Setup verifies or installs disposable fixture PostgreSQL binaries (skipping
+redundant `apt-get` when PostgreSQL 16, `btree_gist`, and `setpriv` are already
+present while unconditionally exporting `CTR_TEST_PG_BINDIR`), provisions
+`btree_gist` in `public` before global preflight, checks the migration inventory,
+and builds test dependencies.
 
-Shard 1 also retains the ordered catalog check, idempotency audit, migration CLI,
-and both billing fixture loads. The first load must insert a positive number of
-rows; the second must report zero inserted rows. Shard 2 ends after its suite.
-Normal implicit step success scheduling applies: a failed step stops later smoke
-steps and fails its job. No gating step is conditional or tolerant.
+Service shard 1 (`database-work`) also retains the ordered catalog check,
+idempotency audit, migration CLI, and both billing fixture loads. The first load
+must insert a positive number of rows; the second must report zero inserted rows.
+Service shard 2 (`database-work-2`) ends after its suite. Normal implicit step
+success scheduling applies: a failed step stops later smoke steps and fails its
+job. No gating step is conditional or tolerant.
 
 The service suites preserve `DATABASE_URL` and `DB_TESTS_REQUIRED=1`, with
 `CTR_FIXTURE_TESTS` absent. File completeness does not imply that optional assertion
-modes ran. In particular, `workflow-handoff.integration.test.ts` enables its owned
-fixture assertions with `CTR_FIXTURE_TESTS=1`. The separate, unchanged
-`database-owned` prerequisite runs all seven verification phases, including the
-full unsharded suite, with both required flags and owned cluster disposal. Its
-original twenty-minute job deadline and exact failure-evidence archive remain.
+modes ran. In particular, `workflow-handoff.integration.test.ts` and the disposable
+PostgreSQL assertions in `agent-manifest-registry.test.ts` enable their owned
+fixture assertions with `CTR_FIXTURE_TESTS=1`.
+
+The two explicit owned verification prerequisites (`database-owned` and
+`database-owned-2`) execute `pnpm --filter @ctr/db verify:owned` against independent
+disposable PostgreSQL 16 clusters with both `DB_TESTS_REQUIRED=1` and
+`CTR_FIXTURE_TESTS=1`, bounded `--maxWorkers=2` workers (matching 2-vCPU hosted
+`ubuntu-24.04` runners), `NODE_COMPILE_CACHE`, the PostgreSQL 16 binary guard, the
+shard-discovery proof (`node --test scripts/database-shards.test.mjs`), and
+confirmed owned-cluster disposal:
+
+- `database-owned` (`--shard 1/2`) executes all seven verification phases in order
+  (`inventory`, `tests --maxWorkers=2 --shard=1/2`, `catalog`, `idempotency`,
+  `migrations`, `fixtures-first`, and `fixtures-repeat`) and retains failure evidence
+  under `owned-database-failure-<run_id>-<run_attempt>`.
+- `database-owned-2` (`--shard 2/2`) executes `inventory` and `tests --maxWorkers=2 --shard=2/2`
+  against its own owned disposable cluster and retains failure evidence under the
+  distinct artifact name `owned-database-shard-2-failure-<run_id>-<run_attempt>`.
+- Both owned jobs preserve the twenty-minute deadline and exact `if: ${{ failure() }}`
+  failure-evidence archive contract (`retention-days: 1`, `if-no-files-found: warn`).
+- Unsharded local `pnpm --filter @ctr/db verify:owned` (without `--shard`) remains
+  unchanged and runs all seven phases with the complete unsharded suite.
 
 Run the offline selection and dispatch regression from the repository root after
 the frozen dependency install:
@@ -38,30 +61,35 @@ python3 -m unittest discover -s scripts/tests -p test_database_job_partition.py 
 python3 -m unittest discover -s scripts/tests -p test_ruleset_scripts.py -v
 ```
 
-The Node regression requires Vitest 5.1.0, resolves the actual database config,
+The Node regression requires Vitest 5.1.2, resolves the actual database config,
 and only globs test specifications. It does not start, collect, import, or run the
 repository database tests or their global setup. An independent recursive source
-scan verifies discovery completeness without a hand-maintained file manifest.
-The actual default sequencer must select nonempty, unique, complementary shards.
-A separate private temporary package runs real Vitest CLI shards against passing
-synthetic assertions, including nested paths and whitespace in filenames. Markers
-prove each file executes exactly once in the expected shard. A deliberately
+scan verifies discovery completeness without a hand-maintained file manifest, and
+explicitly confirms that `CTR_FIXTURE_TESTS`-gated suites are covered by the shard
+union. The actual default sequencer must select nonempty, unique, complementary
+shards. A separate private temporary package runs real Vitest CLI shards against
+passing synthetic assertions, including nested paths and whitespace in filenames.
+Markers prove each file executes exactly once in the expected shard. A deliberately
 failing synthetic assertion must retain a nonzero exit. Children use an environment
 allowlist, exclude database/integration/provider inputs, and disable env-file
 loading; only the owned temporary directory is removed afterward.
 
 These are source selection and synthetic scheduling results. They do not qualify
 repository PostgreSQL assertions, optional assertion modes, hosted wall time, or
-production behavior. `vitest list --shard` alone is insufficient in pinned 5.1.0:
-listing bypasses runtime execution sharding. Obtain actual hosted success of both
+production behavior. `vitest list --shard` alone is insufficient in pinned 5.1.2:
+listing bypasses runtime execution sharding. Obtain actual hosted success of all
 shards, every aggregate prerequisite, and all exact-head required contexts, plus
 the required final-head independent reviews and protected merge with green main,
 before closing the issue. Hash-based file counts do not guarantee equal runtime;
-the general verification job may still determine total CI duration.
+other CI jobs may still determine total workflow duration.
 
-The guard uses committed reviewed setup/command/service expectations and rejects
-extra keys as well as omissions and changed values, including inherited workflow
-environment or defaults changes. Update the contract and its regression evidence
-together for an intentional future workflow change. To roll back the split,
-revert the workflow, guard contract, and proof tests together. Preserve all smoke
-gates, the owned gate, deadlines, and required branch checks.
+The guard (`scripts/database_shards.py` + `scripts/check_required_checks.py`) uses
+committed reviewed setup/command/service/archive expectations for all four sharded
+database jobs (`database-work`, `database-work-2`, `database-owned`, and
+`database-owned-2`) and rejects extra keys as well as omissions and changed values,
+including inherited workflow environment or defaults changes. Update the contract
+and its regression evidence together for an intentional future workflow change. To
+roll back the split, revert the workflow, `packages/db/test/support/database-verification.ts`,
+`scripts/database_shards.py`, `scripts/check_required_checks.py`, guard tests, and
+this document together. Preserve all smoke gates, owned gates, deadlines, and
+required branch checks.

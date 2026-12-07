@@ -122,6 +122,17 @@ async function discover() {
       'config discovery omits or adds source test files',
     );
     const shards = await selections(BaseSequencer, database, specs);
+    const shardedModules = new Set(shards.flat().map((spec) => spec.moduleId));
+    for (const fixtureFile of [
+      join(database, 'test/workflow-handoff.integration.test.ts'),
+      join(database, 'test/agent-manifest-registry.test.ts'),
+      join(database, 'test/database-verification.test.ts'),
+    ]) {
+      assert.ok(
+        shardedModules.has(fixtureFile),
+        `complementary shard union omits required owned-fixture suite: ${fixtureFile}`,
+      );
+    }
     console.log(
       JSON.stringify({
         evidence: 'source selection only',
