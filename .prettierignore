@@ -8,3 +8,4 @@ planning/manifest.json
 planning/manifest.yaml
 planning/
 apps/web/next-env.d.ts
+.agents/skills/agents-sdk/
