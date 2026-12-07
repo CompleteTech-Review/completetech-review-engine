@@ -37,12 +37,20 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Cache Terraform provider plugins
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tf-plugin-cache
+          key: tf-plugin-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('infra/terraform/webhook-queue-validation/.terraform.lock.hcl') }}
+
       - name: Validate webhook queue module
         run: |
           curl --retry 3 --retry-connrefused -fsSLo "$RUNNER_TEMP/terraform.zip" https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip
           echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  $RUNNER_TEMP/terraform.zip" | sha256sum -c -
           unzip -j "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/terraform-bin"
-          PATH="$RUNNER_TEMP/terraform-bin:$PATH" infra/terraform/webhook-queue-validation/check.sh
+          mkdir -p "$RUNNER_TEMP/tf-plugin-cache"
+          PATH="$RUNNER_TEMP/terraform-bin:$PATH" TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/tf-plugin-cache" infra/terraform/webhook-queue-validation/check.sh
+          du -sh "$RUNNER_TEMP/tf-plugin-cache"
 
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

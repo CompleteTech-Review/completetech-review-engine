@@ -6,7 +6,13 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/cache" "$work/home" "$work/repo/infra/terraform"
 cp -R "$repo_root/infra/terraform/modules" "$work/repo/infra/terraform/"
 cp -R "$repo_root/infra/terraform/webhook-queue-validation" "$work/repo/infra/terraform/"
-export HOME="$work/home" TF_PLUGIN_CACHE_DIR="$work/cache" CHECKPOINT_DISABLE=1
+if [[ -z "${TF_PLUGIN_CACHE_DIR:-}" ]]; then
+  export TF_PLUGIN_CACHE_DIR="$work/cache"
+else
+  mkdir -p "$TF_PLUGIN_CACHE_DIR"
+  export TF_PLUGIN_CACHE_DIR
+fi
+export HOME="$work/home" CHECKPOINT_DISABLE=1
 export AWS_EC2_METADATA_DISABLED=true AWS_ACCESS_KEY_ID=testing AWS_SECRET_ACCESS_KEY=testing
 unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_REGION AWS_DEFAULT_REGION
 export AWS_CONFIG_FILE="$work/home/config" AWS_SHARED_CREDENTIALS_FILE="$work/home/credentials"
