@@ -5,3 +5,11 @@ export { runEvaluation, EvaluationRuntimeError } from './runtime.js';
 export type { EvaluationRunRequest, EvaluationReport } from './runtime.js';
 export { scoreFeedbackPrecision, FeedbackPrecisionError } from './feedback-precision.js';
 export type { AgentFeedbackPrecision, FeedbackFinding } from './feedback-precision.js';
+export {
+  loadReadinessCorpus,
+  parseReadinessCorpus,
+  ReadinessCorpusError,
+} from './readiness-corpus.js';
+export type { ReadinessCorpus, ReadinessCase, ReadinessExpectation } from './readiness-corpus.js';
+export { runReadinessEvaluation, evaluateReadinessCorpus } from './readiness-runtime.js';
+export type { ReadinessReport, ReadinessCaseResult } from './readiness-runtime.js';
