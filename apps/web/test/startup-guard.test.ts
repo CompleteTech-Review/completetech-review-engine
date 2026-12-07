@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   cpSync,
@@ -15,9 +15,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { readServingPage } from './support/serving';
 import {
@@ -34,10 +35,12 @@ import {
 
 // Process-level proof of the startup guard. These tests launch the real `dev` and
 // `start` scripts from package.json and the real container CMD from the Dockerfile
-// against one production build. The app directory they run in is a temp fixture, so
-// the `.env*` files each case writes never touch the checkout. Unit tests of the
-// parser cannot show that the launch wiring runs the guard, or that the guard reads
-// the same env files Next reads.
+// against one production build. Each concurrent slot runs in its own isolated temp
+// fixture directory, so `.env*` files never collide across concurrent cases and never
+// touch the checkout. Unit tests of the parser cannot show that the launch wiring runs
+// the guard, or that the guard reads the same env files Next reads.
+
+const execFileAsync = promisify(execFile);
 
 const WEB_DIR = fileURLToPath(new URL('..', import.meta.url));
 const REPO_ROOT = path.resolve(WEB_DIR, '../..');
@@ -45,6 +48,8 @@ const NEXT_BIN = 'node_modules/next/dist/bin/next';
 const SPAWN_TIMEOUT_MS = 120_000;
 // The guard exits in well under a second. Anything still running after this long has started.
 const STARTUP_REFUSAL_MS = 30_000;
+// Cap concurrent child processes to avoid CPU/memory contention on 4-vCPU CI runners.
+const CONCURRENCY = Math.max(1, Math.min(4, availableParallelism()));
 
 // Fake credentials placed in the process environment of every run, and in some env files.
 // None may appear in the output or responses of any run.
@@ -86,8 +91,123 @@ const ENV_FILE_NAMES = [
 ];
 
 type Running = OwnedLaunch;
+type LaunchFn = (
+  argv: readonly string[],
+  options: { cwd: string; env: NodeJS.ProcessEnv },
+) => Running;
 
-const live = new Set<Running>();
+interface SlotLease<T> {
+  readonly slot: T;
+  release(healthy: boolean): void;
+}
+
+/** Shared permit gate capping total live child processes across all slot pools. */
+class ConcurrencyGate {
+  private available: number;
+  private readonly waiters: Array<() => void> = [];
+
+  constructor(limit: number) {
+    this.available = limit;
+  }
+
+  acquire(): Promise<void> {
+    if (this.available > 0) {
+      this.available -= 1;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.waiters.push(resolve);
+    });
+  }
+
+  release(): void {
+    const next = this.waiters.shift();
+    if (next !== undefined) {
+      next();
+    } else {
+      this.available += 1;
+    }
+  }
+}
+
+/**
+ * Pool of isolated fixture directories paired with a global concurrency gate. Each test holds
+ * exclusive access to one directory until all of its owned processes have stopped; a slot whose
+ * stop fails is quarantined so no sibling test reuses a directory with a live survivor.
+ */
+class SlotPool<T> {
+  private readonly available: T[];
+  private capacity: number;
+  private readonly waiters: Array<{
+    resolve: (slot: T) => void;
+    reject: (error: Error) => void;
+  }> = [];
+
+  constructor(
+    slots: readonly T[],
+    private readonly gate: ConcurrencyGate,
+  ) {
+    this.available = [...slots];
+    this.capacity = slots.length;
+  }
+
+  async acquire(): Promise<SlotLease<T>> {
+    await this.gate.acquire();
+    let slot: T;
+    try {
+      slot = await this.takeSlot();
+    } catch (error) {
+      this.gate.release();
+      throw error;
+    }
+    let released = false;
+    return {
+      slot,
+      release: (healthy: boolean) => {
+        if (released) {
+          return;
+        }
+        released = true;
+        this.returnSlot(slot, healthy);
+        this.gate.release();
+      },
+    };
+  }
+
+  private takeSlot(): Promise<T> {
+    const ready = this.available.pop();
+    if (ready !== undefined) {
+      return Promise.resolve(ready);
+    }
+    if (this.capacity <= 0) {
+      return Promise.reject(
+        new Error('fixture slot pool exhausted after process teardown failure'),
+      );
+    }
+    return new Promise((resolve, reject) => {
+      this.waiters.push({ resolve, reject });
+    });
+  }
+
+  private returnSlot(slot: T, healthy: boolean): void {
+    if (healthy) {
+      const waiter = this.waiters.shift();
+      if (waiter !== undefined) {
+        waiter.resolve(slot);
+      } else {
+        this.available.push(slot);
+      }
+      return;
+    }
+    this.capacity -= 1;
+    if (this.capacity <= 0) {
+      const error = new Error('fixture slot pool exhausted after process teardown failure');
+      while (this.waiters.length > 0) {
+        this.waiters.shift()?.reject(error);
+      }
+    }
+  }
+}
 
 /**
  * A child process with a minimal environment. Only PATH and HOME are inherited, so a
@@ -108,31 +228,101 @@ function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   };
 }
 
-/** Launches one process under owner control. It stays tracked until it is stopped. */
-function launch(
-  argv: readonly string[],
-  options: { cwd: string; env: NodeJS.ProcessEnv },
-): Running {
-  const running = launchOwned(argv, options);
-  live.add(running);
-  return running;
+const reservedPorts = new Set<number>();
+const pendingTeardowns = new Map<string, () => Promise<void>>();
+
+/**
+ * Stops any processes still registered for the finishing test within the dedicated hook budget.
+ * Normal runs already complete teardown in `withSlot`'s `finally` block so slots return immediately;
+ * if a test times out before `finally` runs, this hook stops only that test's owned processes and
+ * releases (or quarantines) its slot without disturbing concurrent sibling tests.
+ */
+afterEach(async ({ task }) => {
+  const teardown = pendingTeardowns.get(task.id);
+  if (teardown !== undefined) {
+    await teardown();
+  }
+}, TEARDOWN_HOOK_TIMEOUT_MS);
+
+/** A free loopback port unique across concurrent cases. Binds 127.0.0.1 only. */
+async function reserveFreePort(): Promise<number> {
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const port = await freePort();
+    if (!reservedPorts.has(port)) {
+      reservedPorts.add(port);
+      return port;
+    }
+  }
+  throw new Error('could not reserve a unique loopback port');
 }
 
 /**
- * Stops every process this test launched. Stops run concurrently and each is bounded, so the hook
- * budget covers one launch's worst case with margin. Every failure is rethrown, and the survivors
- * are reported by the helper.
+ * Runs one process-level test in an exclusive fixture slot and stops every process it launched
+ * before releasing the slot. A failed stop quarantines the slot and preserves both errors.
  */
-afterEach(async () => {
-  const { stopped, errors } = await stopAllOwned([...live]);
-  for (const running of stopped) {
-    live.delete(running);
+async function withSlot<T>(
+  pool: SlotPool<T>,
+  taskId: string,
+  fn: (context: {
+    readonly dir: T;
+    readonly port: number;
+    readonly launch: LaunchFn;
+  }) => Promise<void>,
+): Promise<void> {
+  const lease = await pool.acquire();
+  const testLive = new Set<Running>();
+  const launchForTest: LaunchFn = (argv, options) => {
+    const running = launchOwned(argv, options);
+    testLive.add(running);
+    return running;
+  };
+  let port: number | undefined;
+  let teardownPromise: Promise<void> | undefined;
+  const teardown = (): Promise<void> => {
+    teardownPromise ??= (async () => {
+      let healthy = false;
+      const stopErrors: unknown[] = [];
+      try {
+        if (testLive.size > 0) {
+          const { stopped, errors: stopFailure } = await stopAllOwned([...testLive]);
+          for (const running of stopped) {
+            testLive.delete(running);
+          }
+          if (stopFailure.length > 0) {
+            stopErrors.push(...stopFailure);
+          } else {
+            healthy = true;
+          }
+        } else {
+          healthy = true;
+        }
+      } finally {
+        pendingTeardowns.delete(taskId);
+        if (port !== undefined) {
+          reservedPorts.delete(port);
+        }
+        lease.release(healthy);
+      }
+      throwAggregate(stopErrors, 'stopping test processes failed');
+    })();
+    return teardownPromise;
+  };
+  pendingTeardowns.set(taskId, teardown);
+
+  const errors: unknown[] = [];
+  try {
+    port = await reserveFreePort();
+    await fn({ dir: lease.slot, port, launch: launchForTest });
+  } catch (error) {
+    errors.push(error);
+  } finally {
+    try {
+      await teardown();
+    } catch (stopError) {
+      errors.push(stopError);
+    }
   }
   throwAggregate(errors, 'stopping test processes failed');
-}, TEARDOWN_HOOK_TIMEOUT_MS);
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** A free loopback port. The test binds 127.0.0.1 only, so nothing outside the run is reachable. */
@@ -192,10 +382,17 @@ async function expectRefusedBeforeListening(
   forbidden: readonly string[],
 ): Promise<void> {
   // A process that keeps running has accepted the invalid mode: fail now, not at the test timeout.
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const exitCode = await Promise.race([
     running.exit,
-    sleep(STARTUP_REFUSAL_MS).then(() => 'still running' as const),
-  ]);
+    new Promise<'still running'>((resolve) => {
+      timer = setTimeout(() => resolve('still running'), STARTUP_REFUSAL_MS);
+    }),
+  ]).finally(() => {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  });
   expect(exitCode, 'the process accepted an invalid BILLING_MODE and kept running').not.toBe(
     'still running',
   );
@@ -359,62 +556,150 @@ it('copies production files beneath a dev ancestor while excluding only generate
  * Sources are copied; node_modules is a link to this checkout's install, and the app's
  * tsconfig extends the checkout's tsconfig.base.json by the same relative path.
  */
-function assembleAppFixture(): string {
+function assembleAppFixture(track: string[]): string {
   const artifacts = path.join(REPO_ROOT, '.artifacts');
   mkdirSync(artifacts, { recursive: true });
-  const appFixture = mkdtempSync(path.join(artifacts, 'web-startup-'));
+  const dir = mkdtempSync(path.join(artifacts, 'web-startup-'));
+  track.push(dir);
   for (const file of ['package.json', 'next.config.ts', 'tsconfig.json', 'next-env.d.ts']) {
-    copyFileSync(path.join(WEB_DIR, file), path.join(appFixture, file));
+    copyFileSync(path.join(WEB_DIR, file), path.join(dir, file));
   }
-  cpSync(path.join(WEB_DIR, 'app'), path.join(appFixture, 'app'), { recursive: true });
-  mkdirSync(path.join(appFixture, 'scripts'), { recursive: true });
+  cpSync(path.join(WEB_DIR, 'app'), path.join(dir, 'app'), { recursive: true });
+  mkdirSync(path.join(dir, 'scripts'), { recursive: true });
   copyFileSync(
     path.join(WEB_DIR, 'scripts', 'startup-guard.mjs'),
-    path.join(appFixture, 'scripts', 'startup-guard.mjs'),
+    path.join(dir, 'scripts', 'startup-guard.mjs'),
   );
   // The production build, without the standalone copy or caches.
-  copyProductionBuild(path.join(WEB_DIR, '.next'), path.join(appFixture, '.next'));
-  symlinkSync(path.join(WEB_DIR, 'node_modules'), path.join(appFixture, 'node_modules'), 'dir');
-  return appFixture;
+  copyProductionBuild(path.join(WEB_DIR, '.next'), path.join(dir, '.next'));
+  symlinkSync(path.join(WEB_DIR, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
+  return dir;
+}
+
+/**
+ * Lightweight isolated slot for concurrent `next start` cases: config files and startup-guard.mjs
+ * are real copies in a fresh `.artifacts/web-startup-*` directory (two levels below REPO_ROOT) so
+ * `.env*` files and `import.meta.url` stay strictly isolated per slot, while read-only `app`,
+ * `.next`, and `node_modules` link to the base fixture.
+ */
+function assembleStartSlot(baseFixture: string, track: string[]): string {
+  const artifacts = path.join(REPO_ROOT, '.artifacts');
+  mkdirSync(artifacts, { recursive: true });
+  const dir = mkdtempSync(path.join(artifacts, 'web-startup-'));
+  track.push(dir);
+  for (const file of ['package.json', 'next.config.ts', 'tsconfig.json', 'next-env.d.ts']) {
+    copyFileSync(path.join(baseFixture, file), path.join(dir, file));
+  }
+  mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+  copyFileSync(
+    path.join(baseFixture, 'scripts', 'startup-guard.mjs'),
+    path.join(dir, 'scripts', 'startup-guard.mjs'),
+  );
+  symlinkSync(path.join(baseFixture, 'app'), path.join(dir, 'app'), 'dir');
+  symlinkSync(path.join(baseFixture, '.next'), path.join(dir, '.next'), 'dir');
+  symlinkSync(path.join(WEB_DIR, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
+  return dir;
+}
+
+/**
+ * Lightweight isolated slot for concurrent container CMD cases inside `tmpRoot`: `server.js`,
+ * `package.json`, and `startup-guard.mjs` are real copies so `__dirname` and `import.meta.url`
+ * resolve `.env*` files strictly inside this slot, while read-only `.next` and runtime
+ * `node_modules` link to the canonical Dockerfile-assembled runtime.
+ */
+function assembleRuntimeSlot(canonicalRuntimeRoot: string, slotRoot: string): string {
+  const slotWeb = path.join(slotRoot, 'apps', 'web');
+  mkdirSync(path.join(slotWeb, 'scripts'), { recursive: true });
+  symlinkSync(
+    path.join(canonicalRuntimeRoot, 'node_modules'),
+    path.join(slotRoot, 'node_modules'),
+    'dir',
+  );
+  symlinkSync(
+    path.join(canonicalRuntimeRoot, 'apps', 'web', '.next'),
+    path.join(slotWeb, '.next'),
+    'dir',
+  );
+  cpSync(
+    path.join(canonicalRuntimeRoot, 'apps', 'web', 'node_modules'),
+    path.join(slotWeb, 'node_modules'),
+    { recursive: true, verbatimSymlinks: true },
+  );
+  for (const file of ['package.json', 'server.js']) {
+    copyFileSync(path.join(canonicalRuntimeRoot, 'apps', 'web', file), path.join(slotWeb, file));
+  }
+  copyFileSync(
+    path.join(canonicalRuntimeRoot, 'apps', 'web', 'scripts', 'startup-guard.mjs'),
+    path.join(slotWeb, 'scripts', 'startup-guard.mjs'),
+  );
+  return slotWeb;
 }
 
 let tmpRoot = '';
-let appFixture = '';
+const createdAppFixtures: string[] = [];
 let runtimeApp = '';
 let dockerfile = '';
 let checkoutEnvBefore = new Map<string, string>();
+let runtimePool: SlotPool<string>;
+let startPool: SlotPool<string>;
+let devPool: SlotPool<string>;
 
-beforeAll(() => {
+beforeAll(async () => {
   tmpRoot = mkdtempSync(path.join(tmpdir(), 'ctr-web-startup-'));
   const deployRoot = path.join(tmpRoot, 'deploy');
   const runtimeRoot = path.join(tmpRoot, 'runtime');
   dockerfile = dockerfileText();
   checkoutEnvBefore = envSnapshot(WEB_DIR);
 
-  // One production build serves every case: the mode is never baked in.
-  execFileSync(process.execPath, [NEXT_BIN, 'build'], {
-    cwd: WEB_DIR,
-    env: childEnv({ NODE_ENV: 'production' }),
-    stdio: 'pipe',
-  });
-
   // The Dockerfile's build stage runs this exact deploy command.
   expect(dockerfile).toContain('pnpm --filter @ctr/config deploy --prod --legacy /deploy/config');
-  execFileSync(
-    'pnpm',
-    ['--filter', '@ctr/config', 'deploy', '--prod', '--legacy', path.join(deployRoot, 'config')],
-    {
-      cwd: REPO_ROOT,
-      env: process.env,
-      stdio: 'pipe',
-    },
-  );
 
-  appFixture = assembleAppFixture();
+  // One production build serves every case: the mode is never baked in.
+  // The production build and @ctr/config deploy are independent, so run them concurrently.
+  await Promise.all([
+    execFileAsync(process.execPath, [NEXT_BIN, 'build'], {
+      cwd: WEB_DIR,
+      env: childEnv({ NODE_ENV: 'production' }),
+      maxBuffer: 10 * 1024 * 1024,
+    }),
+    execFileAsync(
+      'pnpm',
+      ['--filter', '@ctr/config', 'deploy', '--prod', '--legacy', path.join(deployRoot, 'config')],
+      {
+        cwd: REPO_ROOT,
+        env: process.env,
+        maxBuffer: 10 * 1024 * 1024,
+      },
+    ),
+  ]);
 
   mkdirSync(runtimeRoot, { recursive: true });
   assembleRuntime(dockerfile, deployRoot, runtimeRoot);
   runtimeApp = path.join(runtimeRoot, 'apps', 'web');
+
+  const runtimeSlots = [runtimeApp];
+  for (let index = 1; index < CONCURRENCY; index += 1) {
+    runtimeSlots.push(
+      assembleRuntimeSlot(runtimeRoot, path.join(tmpRoot, `runtime-slot-${index}`)),
+    );
+  }
+
+  const baseStartFixture = assembleAppFixture(createdAppFixtures);
+  const startSlots = [baseStartFixture];
+  for (let index = 1; index < CONCURRENCY; index += 1) {
+    startSlots.push(assembleStartSlot(baseStartFixture, createdAppFixtures));
+  }
+
+  // `next dev` writes into `.next`, so each dev slot gets its own writable copy of the fixture.
+  const devSlots: string[] = [];
+  for (let index = 0; index < CONCURRENCY; index += 1) {
+    devSlots.push(assembleAppFixture(createdAppFixtures));
+  }
+
+  const processGate = new ConcurrencyGate(CONCURRENCY);
+  runtimePool = new SlotPool(runtimeSlots, processGate);
+  startPool = new SlotPool(startSlots, processGate);
+  devPool = new SlotPool(devSlots, processGate);
 }, 600_000);
 
 /**
@@ -423,6 +708,7 @@ beforeAll(() => {
  * each removal is attempted on its own, so one failure does not hide another.
  */
 afterAll(async () => {
+  const artifacts = path.join(REPO_ROOT, '.artifacts');
   await teardownSuite({
     sweep: async () => {
       await sweepOwned();
@@ -432,17 +718,15 @@ afterAll(async () => {
       expect(envSnapshot(WEB_DIR)).toEqual(checkoutEnvBefore);
     },
     removals: [
+      // Remove only what this suite created: every app fixture slot, its own temp dir, and the
+      // .artifacts directory if it is now empty. Removal errors stay visible.
+      ...createdAppFixtures.map(
+        (fixture) => () => removeFixtureDiagnosed(fixture, artifacts, 'web-startup-'),
+      ),
       () => {
-        // Remove only what this suite created: its own fixture, its own temp dir, and the
-        // .artifacts directory if it is now empty. Removal errors stay visible.
-        if (appFixture !== '') {
-          removeFixtureDiagnosed(appFixture, path.join(REPO_ROOT, '.artifacts'), 'web-startup-');
-        }
-      },
-      () => {
-        if (appFixture !== '') {
+        if (createdAppFixtures.length > 0) {
           try {
-            rmdirSync(path.dirname(appFixture));
+            rmdirSync(artifacts);
           } catch {
             // Not empty: something else lives there, so leave it alone.
           }
@@ -457,7 +741,7 @@ afterAll(async () => {
   });
 }, SUITE_TEARDOWN_TIMEOUT_MS);
 
-describe('container entrypoint', () => {
+describe.concurrent('container entrypoint', () => {
   it('runs the startup guard before server.js and copies the guard and @ctr/config into the runtime', () => {
     expect(dockerCmd(dockerfile)).toEqual([
       'node',
@@ -478,63 +762,67 @@ describe('container entrypoint', () => {
     ).toBe(true);
   });
 
-  it.each(INVALID_MODES)(
+  it.for(INVALID_MODES)(
     'exits before listening for an invalid BILLING_MODE (%j)',
-    async (value) => {
-      setEnvFiles(runtimeApp, {});
-      const port = await freePort();
-      const running = launch(dockerCmd(dockerfile), {
-        cwd: path.dirname(path.dirname(runtimeApp)),
-        env: runEnv({ NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1' }, value),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async (value, { task }) => {
+      await withSlot(runtimePool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const running = launch(dockerCmd(dockerfile), {
+          cwd: path.dirname(path.dirname(dir)),
+          env: runEnv({ NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1' }, value),
+        });
+        await expectRefusedBeforeListening(running, port, [value]);
       });
-      await expectRefusedBeforeListening(running, port, [value]);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
-  it.each(VALID_MODES)(
+  it.for(VALID_MODES)(
     'serves every valid process-env mode (BILLING_MODE=$value)',
-    async ({ value, banner }) => {
-      setEnvFiles(runtimeApp, {});
-      const port = await freePort();
-      const running = launch(dockerCmd(dockerfile), {
-        cwd: path.dirname(path.dirname(runtimeApp)),
-        env: runEnv({ NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1' }, value),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ value, banner }, { task }) => {
+      await withSlot(runtimePool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const running = launch(dockerCmd(dockerfile), {
+          cwd: path.dirname(path.dirname(dir)),
+          env: runEnv({ NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1' }, value),
+        });
+        await expectServing(running, port, banner);
       });
-      await expectServing(running, port, banner);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
   it(
     'refuses an invalid BILLING_MODE set only in apps/web/.env, as Next reads it',
-    async () => {
-      setEnvFiles(runtimeApp, {
-        '.env': `BILLING_MODE=${REJECTED}\nSTRIPE_SECRET_KEY=${FAKE_SECRETS[0]}\n`,
+    async ({ task }) => {
+      await withSlot(runtimePool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {
+          '.env': `BILLING_MODE=${REJECTED}\nSTRIPE_SECRET_KEY=${FAKE_SECRETS[0]}\n`,
+        });
+        const running = launch(dockerCmd(dockerfile), {
+          cwd: path.dirname(path.dirname(dir)),
+          env: runEnv({ NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1' }),
+        });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
       });
-      const port = await freePort();
-      const running = launch(dockerCmd(dockerfile), {
-        cwd: path.dirname(path.dirname(runtimeApp)),
-        env: runEnv({ NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1' }),
-      });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
     },
     SPAWN_TIMEOUT_MS,
   );
 
   it(
     'lets a process-env value override an invalid apps/web/.env, as Next does',
-    async () => {
-      setEnvFiles(runtimeApp, { '.env': `BILLING_MODE=${REJECTED}\n` });
-      const port = await freePort();
-      const running = launch(dockerCmd(dockerfile), {
-        cwd: path.dirname(path.dirname(runtimeApp)),
-        env: runEnv(
-          { NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1' },
-          'invoice',
-        ),
+    async ({ task }) => {
+      await withSlot(runtimePool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, { '.env': `BILLING_MODE=${REJECTED}\n` });
+        const running = launch(dockerCmd(dockerfile), {
+          cwd: path.dirname(path.dirname(dir)),
+          env: runEnv(
+            { NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1' },
+            'invoice',
+          ),
+        });
+        await expectServing(running, port, false);
       });
-      await expectServing(running, port, false);
     },
     SPAWN_TIMEOUT_MS,
   );
@@ -542,58 +830,61 @@ describe('container entrypoint', () => {
 
 // Local start runs in production mode: .env, .env.local, .env.production and
 // .env.production.local apply, and .env.development does not.
-describe('local start script', () => {
-  it.each(INVALID_MODES)(
+describe.concurrent('local start script', () => {
+  it.for(INVALID_MODES)(
     'exits before listening for an invalid process-env BILLING_MODE (%j)',
-    async (value) => {
-      setEnvFiles(appFixture, {});
-      const port = await freePort();
-      const command = loopbackScript(packageScript('start'), port);
-      const running = launch(['sh', '-c', command], {
-        cwd: appFixture,
-        env: runEnv({ NODE_ENV: 'production' }, value),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async (value, { task }) => {
+      await withSlot(startPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const command = loopbackScript(packageScript('start'), port);
+        const running = launch(['sh', '-c', command], {
+          cwd: dir,
+          env: runEnv({ NODE_ENV: 'production' }, value),
+        });
+        await expectRefusedBeforeListening(running, port, [value]);
       });
-      await expectRefusedBeforeListening(running, port, [value]);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
-  it.each(VALID_MODES)(
+  it.for(VALID_MODES)(
     'serves every valid process-env mode (BILLING_MODE=$value)',
-    async ({ value, banner }) => {
-      setEnvFiles(appFixture, {});
-      const port = await freePort();
-      const command = loopbackScript(packageScript('start'), port);
-      const running = launch(['sh', '-c', command], {
-        cwd: appFixture,
-        env: runEnv({ NODE_ENV: 'production' }, value),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ value, banner }, { task }) => {
+      await withSlot(startPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const command = loopbackScript(packageScript('start'), port);
+        const running = launch(['sh', '-c', command], {
+          cwd: dir,
+          env: runEnv({ NODE_ENV: 'production' }, value),
+        });
+        await expectServing(running, port, banner);
       });
-      await expectServing(running, port, banner);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
-  it.each(['.env', '.env.local', '.env.production', '.env.production.local'])(
+  it.for(['.env', '.env.local', '.env.production', '.env.production.local'])(
     'exits before listening when an invalid BILLING_MODE is set only in %s',
-    async (file) => {
-      setEnvFiles(appFixture, {
-        [file]: `BILLING_MODE=${REJECTED}\nSTRIPE_SECRET_KEY=${FAKE_SECRETS[0]}\n`,
+    { timeout: SPAWN_TIMEOUT_MS },
+    async (file, { task }) => {
+      await withSlot(startPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {
+          [file]: `BILLING_MODE=${REJECTED}\nSTRIPE_SECRET_KEY=${FAKE_SECRETS[0]}\n`,
+        });
+        const command = loopbackScript(packageScript('start'), port);
+        const running = launch(['sh', '-c', command], {
+          cwd: dir,
+          env: runEnv({ NODE_ENV: 'production' }),
+        });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
       });
-      const port = await freePort();
-      const command = loopbackScript(packageScript('start'), port);
-      const running = launch(['sh', '-c', command], {
-        cwd: appFixture,
-        env: runEnv({ NODE_ENV: 'production' }),
-      });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
   // Precedence, as Next's loader resolves it: process env, then .env.production.local,
   // .env.local, .env.production, .env. A higher source that is valid hides a lower
   // source that is invalid, and a lower source that is invalid is never read.
-  it.each([
+  it.for([
     {
       name: '.env.production.local (valid) overrides an invalid .env',
       files: {
@@ -636,14 +927,12 @@ describe('local start script', () => {
       processEnv: undefined,
       banner: true,
     },
-  ])(
-    '$name',
-    async ({ files, processEnv, banner }) => {
-      setEnvFiles(appFixture, files);
-      const port = await freePort();
+  ])('$name', { timeout: SPAWN_TIMEOUT_MS }, async ({ files, processEnv, banner }, { task }) => {
+    await withSlot(startPool, task.id, async ({ dir, port, launch }) => {
+      setEnvFiles(dir, files);
       const command = loopbackScript(packageScript('start'), port);
       const running = launch(['sh', '-c', command], {
-        cwd: appFixture,
+        cwd: dir,
         env: runEnv({ NODE_ENV: 'production' }, processEnv),
       });
       if (banner === undefined) {
@@ -651,9 +940,8 @@ describe('local start script', () => {
       } else {
         await expectServing(running, port, banner);
       }
-    },
-    SPAWN_TIMEOUT_MS,
-  );
+    });
+  });
 });
 
 // Next sets these markers on the children it forks. Set from outside, they must not change
@@ -663,230 +951,250 @@ const EXTERNAL_MARKERS = [
   { name: 'IS_NEXT_WORKER=true', env: { IS_NEXT_WORKER: 'true' } },
 ];
 
-describe('externally set Next worker markers (start and container)', () => {
-  it.each(EXTERNAL_MARKERS)(
+describe.concurrent('externally set Next worker markers (start and container)', () => {
+  it.for(EXTERNAL_MARKERS)(
     'local start refuses an invalid process-env mode with $name',
-    async ({ env }) => {
-      setEnvFiles(appFixture, {});
-      const port = await freePort();
-      const command = loopbackScript(packageScript('start'), port);
-      const running = launch(['sh', '-c', command], {
-        cwd: appFixture,
-        env: runEnv({ NODE_ENV: 'production', ...env }, REJECTED),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ env }, { task }) => {
+      await withSlot(startPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const command = loopbackScript(packageScript('start'), port);
+        const running = launch(['sh', '-c', command], {
+          cwd: dir,
+          env: runEnv({ NODE_ENV: 'production', ...env }, REJECTED),
+        });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
       });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
-  it.each(EXTERNAL_MARKERS)(
+  it.for(EXTERNAL_MARKERS)(
     'local start refuses an invalid .env.production with $name',
-    async ({ env }) => {
-      setEnvFiles(appFixture, { '.env.production': `BILLING_MODE=${REJECTED}\n` });
-      const port = await freePort();
-      const command = loopbackScript(packageScript('start'), port);
-      const running = launch(['sh', '-c', command], {
-        cwd: appFixture,
-        env: runEnv({ NODE_ENV: 'production', ...env }),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ env }, { task }) => {
+      await withSlot(startPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, { '.env.production': `BILLING_MODE=${REJECTED}\n` });
+        const command = loopbackScript(packageScript('start'), port);
+        const running = launch(['sh', '-c', command], {
+          cwd: dir,
+          env: runEnv({ NODE_ENV: 'production', ...env }),
+        });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
       });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
-  it.each(EXTERNAL_MARKERS)(
+  it.for(EXTERNAL_MARKERS)(
     'local start still serves a valid mode with $name',
-    async ({ env }) => {
-      setEnvFiles(appFixture, {});
-      const port = await freePort();
-      const command = loopbackScript(packageScript('start'), port);
-      const running = launch(['sh', '-c', command], {
-        cwd: appFixture,
-        env: runEnv({ NODE_ENV: 'production', ...env }, 'stripe'),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ env }, { task }) => {
+      await withSlot(startPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const command = loopbackScript(packageScript('start'), port);
+        const running = launch(['sh', '-c', command], {
+          cwd: dir,
+          env: runEnv({ NODE_ENV: 'production', ...env }, 'stripe'),
+        });
+        await expectServing(running, port, false);
       });
-      await expectServing(running, port, false);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
-  it.each(EXTERNAL_MARKERS)(
+  it.for(EXTERNAL_MARKERS)(
     'container CMD refuses an invalid process-env mode with $name',
-    async ({ env }) => {
-      setEnvFiles(runtimeApp, {});
-      const port = await freePort();
-      const running = launch(dockerCmd(dockerfile), {
-        cwd: path.dirname(path.dirname(runtimeApp)),
-        env: runEnv(
-          { NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1', ...env },
-          REJECTED,
-        ),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ env }, { task }) => {
+      await withSlot(runtimePool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const running = launch(dockerCmd(dockerfile), {
+          cwd: path.dirname(path.dirname(dir)),
+          env: runEnv(
+            { NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1', ...env },
+            REJECTED,
+          ),
+        });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
       });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
-  it.each(EXTERNAL_MARKERS)(
+  it.for(EXTERNAL_MARKERS)(
     'container CMD refuses an invalid apps/web/.env with $name',
-    async ({ env }) => {
-      setEnvFiles(runtimeApp, { '.env': `BILLING_MODE=${REJECTED}\n` });
-      const port = await freePort();
-      const running = launch(dockerCmd(dockerfile), {
-        cwd: path.dirname(path.dirname(runtimeApp)),
-        env: runEnv({ NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1', ...env }),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ env }, { task }) => {
+      await withSlot(runtimePool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, { '.env': `BILLING_MODE=${REJECTED}\n` });
+        const running = launch(dockerCmd(dockerfile), {
+          cwd: path.dirname(path.dirname(dir)),
+          env: runEnv({
+            NODE_ENV: 'production',
+            PORT: String(port),
+            HOSTNAME: '127.0.0.1',
+            ...env,
+          }),
+        });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
       });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
     },
-    SPAWN_TIMEOUT_MS,
   );
 });
 
 // The standalone server.js sets NODE_ENV=production after the preload, so the container reads
 // the production env files whatever NODE_ENV it was started with. Local `next start` keeps the
 // NODE_ENV it runs with. Both behaviours are pinned here.
-describe('NODE_ENV selects the env files each entrypoint reads', () => {
+describe.concurrent('NODE_ENV selects the env files each entrypoint reads', () => {
   const containerEnv = (nodeEnv: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv =>
     runEnv({ NODE_ENV: nodeEnv, PORT: '0', HOSTNAME: '127.0.0.1', ...extra });
 
-  it.each([{ file: '.env.production' }, { file: '.env.local' }])(
+  it.for([{ file: '.env.production' }, { file: '.env.local' }])(
     'container refuses an invalid $file when started with NODE_ENV=test',
-    async ({ file }) => {
-      setEnvFiles(runtimeApp, { [file]: `BILLING_MODE=${REJECTED}\n` });
-      const port = await freePort();
-      const running = launch(dockerCmd(dockerfile), {
-        cwd: path.dirname(path.dirname(runtimeApp)),
-        env: containerEnv('test', { PORT: String(port) }),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ file }, { task }) => {
+      await withSlot(runtimePool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, { [file]: `BILLING_MODE=${REJECTED}\n` });
+        const running = launch(dockerCmd(dockerfile), {
+          cwd: path.dirname(path.dirname(dir)),
+          env: containerEnv('test', { PORT: String(port) }),
+        });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
       });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
   it(
     'container serves when an invalid .env.test is present, because the container never reads it',
-    async () => {
-      setEnvFiles(runtimeApp, { '.env.test': `BILLING_MODE=${REJECTED}\n` });
-      const port = await freePort();
-      const running = launch(dockerCmd(dockerfile), {
-        cwd: path.dirname(path.dirname(runtimeApp)),
-        env: containerEnv('test', { PORT: String(port) }),
+    async ({ task }) => {
+      await withSlot(runtimePool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, { '.env.test': `BILLING_MODE=${REJECTED}\n` });
+        const running = launch(dockerCmd(dockerfile), {
+          cwd: path.dirname(path.dirname(dir)),
+          env: containerEnv('test', { PORT: String(port) }),
+        });
+        await expectServing(running, port, true);
+        expect(running.output()).not.toContain(REJECTED);
       });
-      await expectServing(running, port, true);
-      expect(running.output()).not.toContain(REJECTED);
     },
     SPAWN_TIMEOUT_MS,
   );
 
   it(
     'local start under NODE_ENV=test still refuses an invalid .env.test',
-    async () => {
-      setEnvFiles(appFixture, { '.env.test': `BILLING_MODE=${REJECTED}\n` });
-      const port = await freePort();
-      const command = loopbackScript(packageScript('start'), port);
-      const running = launch(['sh', '-c', command], {
-        cwd: appFixture,
-        env: runEnv({ NODE_ENV: 'test' }),
+    async ({ task }) => {
+      await withSlot(startPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, { '.env.test': `BILLING_MODE=${REJECTED}\n` });
+        const command = loopbackScript(packageScript('start'), port);
+        const running = launch(['sh', '-c', command], {
+          cwd: dir,
+          env: runEnv({ NODE_ENV: 'test' }),
+        });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
       });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
     },
     SPAWN_TIMEOUT_MS,
   );
 
   it(
     'local start under NODE_ENV=test ignores an invalid .env.production',
-    async () => {
-      setEnvFiles(appFixture, { '.env.production': `BILLING_MODE=${REJECTED}\n` });
-      const port = await freePort();
-      const command = loopbackScript(packageScript('start'), port);
-      const running = launch(['sh', '-c', command], {
-        cwd: appFixture,
-        env: runEnv({ NODE_ENV: 'test' }),
+    async ({ task }) => {
+      await withSlot(startPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, { '.env.production': `BILLING_MODE=${REJECTED}\n` });
+        const command = loopbackScript(packageScript('start'), port);
+        const running = launch(['sh', '-c', command], {
+          cwd: dir,
+          env: runEnv({ NODE_ENV: 'test' }),
+        });
+        await expectServing(running, port, true);
+        expect(running.output()).not.toContain(REJECTED);
       });
-      await expectServing(running, port, true);
-      expect(running.output()).not.toContain(REJECTED);
     },
     SPAWN_TIMEOUT_MS,
   );
 });
 
-// Dev runs last: `next dev` writes into the fixture's .next and would replace the
-// production build that the cases above serve from.
-describe('local dev script', () => {
-  it.each(INVALID_MODES)(
+// Each dev slot owns its own writable `.next` copy so `next dev` never interferes with
+// the production `.next` served by the `local start` pool or with concurrent dev cases.
+describe.concurrent('local dev script', () => {
+  it.for(INVALID_MODES)(
     'exits before listening for an invalid process-env BILLING_MODE (%j)',
-    async (value) => {
-      setEnvFiles(appFixture, {});
-      const port = await freePort();
-      const command = loopbackScript(packageScript('dev'), port);
-      const running = launch(['sh', '-c', command], { cwd: appFixture, env: runEnv({}, value) });
-      await expectRefusedBeforeListening(running, port, [value]);
+    { timeout: SPAWN_TIMEOUT_MS },
+    async (value, { task }) => {
+      await withSlot(devPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const command = loopbackScript(packageScript('dev'), port);
+        const running = launch(['sh', '-c', command], { cwd: dir, env: runEnv({}, value) });
+        await expectRefusedBeforeListening(running, port, [value]);
+      });
     },
-    SPAWN_TIMEOUT_MS,
   );
 
   it(
     'exits before listening when an invalid BILLING_MODE is set only in .env.development.local',
-    async () => {
-      setEnvFiles(appFixture, { '.env.development.local': `BILLING_MODE=${REJECTED}\n` });
-      const port = await freePort();
-      const command = loopbackScript(packageScript('dev'), port);
-      const running = launch(['sh', '-c', command], { cwd: appFixture, env: runEnv({}) });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
+    async ({ task }) => {
+      await withSlot(devPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, { '.env.development.local': `BILLING_MODE=${REJECTED}\n` });
+        const command = loopbackScript(packageScript('dev'), port);
+        const running = launch(['sh', '-c', command], { cwd: dir, env: runEnv({}) });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
+      });
     },
     SPAWN_TIMEOUT_MS,
   );
 
   it(
     'ignores an invalid .env.production in development mode',
-    async () => {
-      setEnvFiles(appFixture, { '.env.production': `BILLING_MODE=${REJECTED}\n` });
-      const port = await freePort();
-      const command = loopbackScript(packageScript('dev'), port);
-      const running = launch(['sh', '-c', command], { cwd: appFixture, env: runEnv({}) });
-      await expectServing(running, port, true);
+    async ({ task }) => {
+      await withSlot(devPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, { '.env.production': `BILLING_MODE=${REJECTED}\n` });
+        const command = loopbackScript(packageScript('dev'), port);
+        const running = launch(['sh', '-c', command], { cwd: dir, env: runEnv({}) });
+        await expectServing(running, port, true);
+      });
     },
     SPAWN_TIMEOUT_MS,
   );
 
-  it.each(VALID_MODES.filter((mode) => mode.value === undefined || mode.value === 'stripe'))(
+  it.for(VALID_MODES.filter((mode) => mode.value === undefined || mode.value === 'stripe'))(
     'serves a valid process-env mode (BILLING_MODE=$value)',
-    async ({ value, banner }) => {
-      setEnvFiles(appFixture, {});
-      const port = await freePort();
-      const command = loopbackScript(packageScript('dev'), port);
-      const running = launch(['sh', '-c', command], { cwd: appFixture, env: runEnv({}, value) });
-      await expectServing(running, port, banner);
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ value, banner }, { task }) => {
+      await withSlot(devPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const command = loopbackScript(packageScript('dev'), port);
+        const running = launch(['sh', '-c', command], { cwd: dir, env: runEnv({}, value) });
+        await expectServing(running, port, banner);
+      });
     },
-    SPAWN_TIMEOUT_MS,
   );
 });
 
-describe('externally set Next worker markers (dev)', () => {
-  it.each(EXTERNAL_MARKERS)(
+describe.concurrent('externally set Next worker markers (dev)', () => {
+  it.for(EXTERNAL_MARKERS)(
     'dev refuses an invalid process-env mode with $name',
-    async ({ env }) => {
-      setEnvFiles(appFixture, {});
-      const port = await freePort();
-      const command = loopbackScript(packageScript('dev'), port);
-      const running = launch(['sh', '-c', command], {
-        cwd: appFixture,
-        env: runEnv(env, REJECTED),
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ env }, { task }) => {
+      await withSlot(devPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const command = loopbackScript(packageScript('dev'), port);
+        const running = launch(['sh', '-c', command], {
+          cwd: dir,
+          env: runEnv(env, REJECTED),
+        });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
       });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
     },
-    SPAWN_TIMEOUT_MS,
   );
 
-  it.each(EXTERNAL_MARKERS)(
+  it.for(EXTERNAL_MARKERS)(
     'dev refuses an invalid .env.development.local with $name',
-    async ({ env }) => {
-      setEnvFiles(appFixture, { '.env.development.local': `BILLING_MODE=${REJECTED}\n` });
-      const port = await freePort();
-      const command = loopbackScript(packageScript('dev'), port);
-      const running = launch(['sh', '-c', command], { cwd: appFixture, env: runEnv(env) });
-      await expectRefusedBeforeListening(running, port, [REJECTED]);
+    { timeout: SPAWN_TIMEOUT_MS },
+    async ({ env }, { task }) => {
+      await withSlot(devPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, { '.env.development.local': `BILLING_MODE=${REJECTED}\n` });
+        const command = loopbackScript(packageScript('dev'), port);
+        const running = launch(['sh', '-c', command], { cwd: dir, env: runEnv(env) });
+        await expectRefusedBeforeListening(running, port, [REJECTED]);
+      });
     },
-    SPAWN_TIMEOUT_MS,
   );
 });
 
@@ -917,27 +1225,28 @@ function nextForkedChildEnvironments(running: Running): Array<Record<string, str
   return children;
 }
 
-describe('dev server child environment with NODE_ENV unset', () => {
+describe.concurrent('dev server child environment with NODE_ENV unset', () => {
   // Next's CLI sets NODE_ENV and NEXT_RUNTIME before it forks the dev server, which takes its
   // environment from the values captured at that point. A preload that changed Next's env
   // loader state would lose them.
   it.skipIf(!existsSync('/proc/self/environ'))(
     'the forked dev server keeps NODE_ENV and NEXT_RUNTIME that Next CLI sets',
-    async () => {
-      setEnvFiles(appFixture, {});
-      const port = await freePort();
-      const command = loopbackScript(packageScript('dev'), port);
-      const env = { ...childEnv({}) };
-      Reflect.deleteProperty(env, 'NODE_ENV');
-      const running = launch(['sh', '-c', command], { cwd: appFixture, env });
-      await expectServing(running, port, true);
+    async ({ task }) => {
+      await withSlot(devPool, task.id, async ({ dir, port, launch }) => {
+        setEnvFiles(dir, {});
+        const command = loopbackScript(packageScript('dev'), port);
+        const env = { ...childEnv({}) };
+        Reflect.deleteProperty(env, 'NODE_ENV');
+        const running = launch(['sh', '-c', command], { cwd: dir, env });
+        await expectServing(running, port, true);
 
-      const children = nextForkedChildEnvironments(running);
-      expect(children.length).toBeGreaterThan(0);
-      for (const child of children) {
-        expect(child['NODE_ENV']).toBe('development');
-        expect(child['NEXT_RUNTIME']).toBe('nodejs');
-      }
+        const children = nextForkedChildEnvironments(running);
+        expect(children.length).toBeGreaterThan(0);
+        for (const child of children) {
+          expect(child['NODE_ENV']).toBe('development');
+          expect(child['NEXT_RUNTIME']).toBe('nodejs');
+        }
+      });
     },
     SPAWN_TIMEOUT_MS,
   );

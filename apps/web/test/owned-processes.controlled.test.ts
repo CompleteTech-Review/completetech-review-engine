@@ -735,7 +735,9 @@ describe('hook budgets are registered in the suite files', () => {
 
   it('the startup suite stops each test within the hook budget and tears down within the suite budget', () => {
     const source = readFileSync(new URL('./startup-guard.test.ts', import.meta.url), 'utf8');
-    expect(source).toMatch(/afterEach\(async \(\) => \{[\s\S]*?\n\}, TEARDOWN_HOOK_TIMEOUT_MS\);/);
+    expect(source).toMatch(
+      /afterEach\(async \([^)]*\) => \{[\s\S]*?\n\}, TEARDOWN_HOOK_TIMEOUT_MS\);/,
+    );
     expect(source).toMatch(/afterAll\(async \(\) => \{[\s\S]*?\n\}, SUITE_TEARDOWN_TIMEOUT_MS\);/);
   });
 });
