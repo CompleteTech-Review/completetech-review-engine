@@ -325,13 +325,13 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     table: 'payment_provider_events',
     mechanism: 'natural_key',
     keyColumns: ['provider', 'provider_event_id'],
-    note: 'Provider event IDs are unique per provider.',
+    note: 'Provider event IDs are unique per provider; 0048 retains rows (DELETE/TRUNCATE refused) and freezes event identity.',
   },
   {
     table: 'reconciliation_records',
     mechanism: 'natural_key',
     keyColumns: ['provider', 'reconciliation_key'],
-    note: 'Reconciliation keys are unique per provider.',
+    note: 'Reconciliation keys are unique per provider; 0048 makes claims immutable (UPDATE/DELETE/TRUNCATE refused).',
   },
   {
     table: 'security_audit_events',

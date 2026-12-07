@@ -5,6 +5,7 @@ import type { RuntimeConfig } from '@ctr/config';
 import { registerWebhookIngress } from './webhook-ingress.js';
 import { openAuthorizationAuditStore } from '@ctr/db';
 import { registerAuthorization, type AuthorizationOptions } from './authorization.js';
+import { registerStripeWebhook, type StripeEventSink } from './stripe-webhook.js';
 import { LOCAL_REFERENCE_INGRESS_LIMITS, type DurableIngressRuntime } from './durable-ingress.js';
 
 const SERVICE_NAME = 'completetech-review-api';
@@ -26,6 +27,11 @@ export interface BuildAppOptions {
   readonly authorization?: AuthorizationOptions;
   /** Server-constructed durable runtime; absent means webhook acceptance stays unavailable. */
   readonly durableIngress?: Pick<DurableIngressRuntime, 'acceptance' | 'close'>;
+  /**
+   * Payment event persistence for the Stripe route. The route exists only when
+   * `BILLING_MODE=stripe`; without a sink or secret it answers 503 so Stripe retries.
+   */
+  readonly paymentEvents?: StripeEventSink;
   /**
    * Optional log destination. When omitted, Fastify writes to its default
    * destination. The sink receives log output only and cannot change request
@@ -71,6 +77,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
           'req.headers.cookie',
           'req.headers["x-hub-signature-256"]',
           'req.headers["x-hub-signature"]',
+          'req.headers["stripe-signature"]',
         ],
         censor: '[redacted]',
       },
@@ -163,6 +170,16 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       },
     },
   });
+
+  if (options.config.BILLING_MODE === 'stripe') {
+    registerStripeWebhook(app, {
+      secrets: {
+        current: options.config.STRIPE_WEBHOOK_SECRET,
+        previous: options.config.STRIPE_WEBHOOK_SECRET_PREVIOUS,
+      },
+      ...(options.paymentEvents ? { sink: options.paymentEvents } : {}),
+    });
+  }
 
   if (options.durableIngress) {
     const ingress = options.durableIngress;

@@ -6,6 +6,7 @@ import {
   type RuntimeTelemetry,
 } from '@ctr/observability';
 import { loadEnvFile, parseConfig } from '@ctr/config';
+import { openPaymentEventStore } from '@ctr/db';
 import { buildApp } from './app.js';
 import { createDurableIngress, durableIngressOptionsFromEnv } from './durable-ingress.js';
 
@@ -36,11 +37,20 @@ try {
   telemetry = await startRuntimeTelemetry(parseObservabilityConfiguration('api'));
   const ingressOptions = durableIngressOptionsFromEnv(process.env);
   const durableIngress = ingressOptions ? createDurableIngress(ingressOptions) : undefined;
+  const paymentEvents =
+    config.BILLING_MODE === 'stripe' && config.PAYMENT_EVENTS_DATABASE_URL !== undefined
+      ? openPaymentEventStore({
+          connectionString: config.PAYMENT_EVENTS_DATABASE_URL,
+          schema: config.AUTHORIZATION_DATABASE_SCHEMA,
+        })
+      : undefined;
   app = buildApp({
     config,
     ...(durableIngress ? { durableIngress } : {}),
+    ...(paymentEvents ? { paymentEvents } : {}),
     ...(telemetry.enabled ? { telemetry: telemetry.measurements } : {}),
   });
+  if (paymentEvents) app.addHook('onClose', () => paymentEvents.close());
   process.once('SIGINT', () => {
     void shutdown('SIGINT').then(
       () => {

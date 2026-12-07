@@ -46,6 +46,17 @@ export const RuntimeConfigSchema = z
     /** Planner app webhook secrets. These never fall back to the review secrets. */
     GITHUB_PLANNER_WEBHOOK_SECRET: WebhookSecretSchema,
     GITHUB_PLANNER_WEBHOOK_SECRET_PREVIOUS: WebhookSecretSchema,
+    /** Stripe endpoint signing secrets (`Stripe-Signature`). Used only when `BILLING_MODE=stripe`. */
+    STRIPE_WEBHOOK_SECRET: WebhookSecretSchema,
+    STRIPE_WEBHOOK_SECRET_PREVIOUS: WebhookSecretSchema,
+    /**
+     * Payment ingestion credential: a restricted, non-bypass role under forced tenant RLS,
+     * never a migration or owner credential. The checked store sets no tenant context, so
+     * under ADR 0010 it currently cannot persist ANY row, attributed or unattributed: the
+     * Stripe webhook route returns 503 and reconciliation writes report `unavailable` until a
+     * reviewed tenant-scoped transaction path exists.
+     */
+    PAYMENT_EVENTS_DATABASE_URL: z.string().url().optional(),
     S3_ENDPOINT: z.string().url().optional(),
     S3_REGION: z.string().min(1).default('us-east-1'),
     S3_BUCKET: z.string().min(3).default('ctr-evidence'),
@@ -69,6 +80,7 @@ export const RuntimeConfigSchema = z
     const pairs = [
       ['GITHUB_WEBHOOK_SECRET', 'GITHUB_WEBHOOK_SECRET_PREVIOUS'],
       ['GITHUB_PLANNER_WEBHOOK_SECRET', 'GITHUB_PLANNER_WEBHOOK_SECRET_PREVIOUS'],
+      ['STRIPE_WEBHOOK_SECRET', 'STRIPE_WEBHOOK_SECRET_PREVIOUS'],
     ] as const;
     for (const [current, previous] of pairs) {
       if (config[previous] !== undefined && config[current] === undefined) {
@@ -131,6 +143,9 @@ const SECRET_KEYS = new Set([
   'GITHUB_WEBHOOK_SECRET_PREVIOUS',
   'GITHUB_PLANNER_WEBHOOK_SECRET',
   'GITHUB_PLANNER_WEBHOOK_SECRET_PREVIOUS',
+  'STRIPE_WEBHOOK_SECRET',
+  'STRIPE_WEBHOOK_SECRET_PREVIOUS',
+  'PAYMENT_EVENTS_DATABASE_URL',
   'DATABASE_URL',
   'AUTHORIZATION_TENANT_DATABASE_URL',
   'AUTHORIZATION_SECURITY_DATABASE_URL',

@@ -188,3 +188,19 @@ export {
 } from './admitted-capture-reader.js';
 
 export { reviewRunProcessingKey, type ReviewRunProcessingIdentity } from './processing-keys.js';
+export {
+  billingChannelForProvider,
+  createPaymentEventStore,
+  openPaymentEventStore,
+  paymentProviderForChannel,
+  PaymentEventStoreError,
+  PAYMENT_PROVIDER_BY_CHANNEL,
+  PAYMENT_PROVIDERS,
+  type BillingChannel,
+  type PaymentEventStore,
+  type PaymentProvider,
+  type PaymentProviderEventInput,
+  type PaymentQueryable,
+  type PaymentWriteResult,
+  type ReconciliationRecordInput,
+} from './payment-events.js';

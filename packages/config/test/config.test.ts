@@ -96,4 +96,22 @@ describe('parseConfig', () => {
     expect(JSON.stringify(view)).not.toContain('super-secret-key');
     expect(JSON.stringify(view)).not.toContain('test-secret-key');
   });
+
+  it('redacts Stripe secrets and requires the current Stripe secret for a previous one', () => {
+    const view = redactConfig(
+      parseConfig({
+        STRIPE_WEBHOOK_SECRET: 'whsec_current-stripe-secret',
+        STRIPE_WEBHOOK_SECRET_PREVIOUS: 'whsec_previous-stripe-secret',
+        PAYMENT_EVENTS_DATABASE_URL: 'postgres://ingest:pass@localhost:5432/ctr',
+      }),
+    );
+    expect(view['STRIPE_WEBHOOK_SECRET']).toBe('[redacted]');
+    expect(view['STRIPE_WEBHOOK_SECRET_PREVIOUS']).toBe('[redacted]');
+    expect(view['PAYMENT_EVENTS_DATABASE_URL']).toBe('[redacted]');
+    expect(JSON.stringify(view)).not.toContain('stripe-secret');
+    expect(() =>
+      parseConfig({ STRIPE_WEBHOOK_SECRET_PREVIOUS: 'whsec_previous-stripe-secret' }),
+    ).toThrow(/STRIPE_WEBHOOK_SECRET_PREVIOUS: requires STRIPE_WEBHOOK_SECRET to be set/);
+    expect(() => parseConfig({ STRIPE_WEBHOOK_SECRET: 'short' })).toThrow(ConfigError);
+  });
 });
