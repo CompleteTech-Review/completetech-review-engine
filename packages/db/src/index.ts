@@ -30,6 +30,8 @@ export {
 } from './change-audit.js';
 export {
   openTenantDatabase,
+  TENANT_COMMIT_ACK_GRACE_MS,
+  TENANT_POST_COMMIT_RESET_TIMEOUT_MS,
   TenantDatabaseError,
   type TenantDatabase,
   type TenantDatabaseOptions,
@@ -62,7 +64,12 @@ export {
   type ChangeAreaRequest,
   type ChangeAreaReceipt,
 } from './change-area-store.js';
-export { openIngressMetadata, type IngressMetadata } from './ingress-metadata.js';
+export {
+  METADATA_COMMIT_ACK_GRACE_MS,
+  METADATA_POST_COMMIT_RESET_TIMEOUT_MS,
+  openIngressMetadata,
+  type IngressMetadata,
+} from './ingress-metadata.js';
 export {
   createWebhookInbox,
   type IngressRecord,
