@@ -206,3 +206,12 @@ export {
 } from './payment-events.js';
 
 export { readSpendHeadroom, spendCapViolation, type SpendCapKind } from './spend-caps.js';
+
+export {
+  persistNormalizedFindings,
+  verifyNormalizedFindings,
+  NormalizedFindingStoreError,
+  type NormalizedFindingBinding,
+  type NormalizedFindingObservation,
+  type NormalizedFindingReceipt,
+} from './normalized-findings.js';
