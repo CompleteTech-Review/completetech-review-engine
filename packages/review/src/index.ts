@@ -40,11 +40,19 @@ export {
   renderDryRunPayload,
   storeDryRunPayload,
   type ConsolidatedReviewSummary,
+  type DiffPositionContext,
   type DryRunPayload,
   type InlineComment,
   type NoiseBudget,
   type ReviewCompletion,
 } from './publisher.js';
+export {
+  createDiffPositionResolver,
+  type DiffSide,
+  type DiffPosition,
+  type DiffPositionTarget,
+  type DiffPositionSnapshot,
+} from './diff-position.js';
 export {
   OtelReviewTelemetry,
   createReviewTelemetry,

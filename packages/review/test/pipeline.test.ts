@@ -11,8 +11,8 @@ import {
   ReviewBodyTooLargeError,
   assertReviewBodyWithinLimit,
   buildRunId,
-  composeConsolidatedReview,
-  renderDryRunPayload,
+  composeConsolidatedReview as composeWithContext,
+  renderDryRunPayload as renderWithContext,
   runMockReview,
   storeDryRunPayload,
   type MockGatewayResponse,
@@ -20,6 +20,14 @@ import {
 } from '../src/index.js';
 import { MAX_PUBLISHED_TEXT_LIMIT, deriveWorkflowState } from '@ctr/core';
 import { reportCliError, runCli } from '../src/cli.js';
+
+import { syntheticDiffContext } from './support/synthetic-diff-context.js';
+
+// Renderer cases explicitly supply synthetic diff evidence for their inline assertions.
+const renderDryRunPayload = (result: Parameters<typeof renderWithContext>[0]) =>
+  renderWithContext(result, syntheticDiffContext(result));
+const composeConsolidatedReview = (result: Parameters<typeof composeWithContext>[0]) =>
+  composeWithContext(result, syntheticDiffContext(result));
 
 const headSha = 'a'.repeat(40);
 
@@ -705,7 +713,7 @@ describe('publisher dry run', () => {
           ...finding,
           title: '<iframe\nsrc="//evil.example/path">\nExplanation x@-1.b\n</iframe>',
           body: '<div\nclass="safe">\nBody explanation x@-.b\n</div>',
-          file: 'src/<img\nsrc="//evil.example/path">.ts',
+          file: 'src/inline-sanitizer.ts',
         })),
       };
       const payload = renderDryRunPayload(result);
@@ -719,7 +727,7 @@ describe('publisher dry run', () => {
       expect(text).toContain('Explanation');
       expect(payload.check.output.text).toBe(payload.review.body);
       if (maxInlineComments) {
-        expect(payload.review.comments[0]?.path).toBe('src/<img\nsrc="//evil.example/path">.ts');
+        expect(payload.review.comments[0]?.path).toBe('src/inline-sanitizer.ts');
         expect(text).toContain('Body explanation');
       }
     }
@@ -793,7 +801,7 @@ describe('publisher dry run', () => {
           id: `synthetic-${i}`,
           title: form,
           body: form,
-          file: `src/${form}.ts`,
+          file: `src/sanitizer-${i}.ts`,
         };
       });
       const payload = renderDryRunPayload({ ...base, findings });
@@ -817,6 +825,15 @@ describe('publisher dry run', () => {
       expect(payload.review.commit_id).toBe(headSha);
       expect(payload.check.head_sha).toBe(headSha);
       expect(payload.check.output.text).toBe(payload.review.body);
+      const hostilePaths = findings.map((finding, i) => ({
+        ...finding,
+        file: `src/${forms[i % forms.length]!}.ts`,
+      }));
+      const summaryPayload = renderWithContext({ ...base, findings: hostilePaths });
+      expect(summaryPayload.review.comments).toEqual([]);
+      expect(summaryPayload.summary.findings.summaryOnly).toBe(15);
+      expect(summaryPayload.review.body).toContain('html removed');
+      expect(summaryPayload.review.body).not.toContain('evil.example');
     }
   });
 

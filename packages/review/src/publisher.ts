@@ -14,6 +14,7 @@ import type {
   CheckConclusion,
   EffectiveFailureMode,
   Finding,
+  FindingLifecycle,
   ResolutionEvent,
   ResolvedPolicy,
   ReviewEvent,
@@ -23,6 +24,12 @@ import type {
 } from '@ctr/core';
 import { AGGREGATE_CHECK_NAME, type ComposedCheck } from './check-run.js';
 import type { MockReviewResult } from './types.js';
+import {
+  createDiffPositionResolver,
+  type DiffPosition,
+  type DiffPositionSnapshot,
+  type DiffSide,
+} from './diff-position.js';
 
 /**
  * The database `github_publications.body` bound for the whole composed review.
@@ -54,10 +61,18 @@ export function assertReviewBodyWithinLimit(body: string): void {
   }
 }
 
-export interface InlineComment {
-  readonly path: string;
-  readonly line: number;
+export interface InlineComment extends DiffPosition {
   readonly body: string;
+}
+
+export interface DiffPositionContext {
+  readonly snapshot: DiffPositionSnapshot;
+  /** Finding occurrence indexes avoid ambiguous routing when IDs are duplicated. */
+  readonly ranges?: readonly {
+    readonly findingIndex: number;
+    readonly side: DiffSide;
+    readonly startLine?: number;
+  }[];
 }
 
 export interface NoiseBudget {
@@ -139,12 +154,53 @@ interface BudgetedFindings {
  * `MINIMUM_BLOCKING_EVIDENCE_LEVEL` (`static_tool`), and the policy resolver rejects a
  * layer that tries to relax the platform floor in the first place.
  */
-export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
+export function applyNoiseBudget(
+  result: MockReviewResult,
+  context?: DiffPositionContext,
+): BudgetedFindings {
   const { values } = result.policy;
+  const ranges = context?.ranges === undefined ? [] : context.ranges;
+  const validRanges =
+    Array.isArray(ranges) &&
+    ranges.length <= result.findings.length &&
+    ranges.every(
+      (range) =>
+        range &&
+        typeof range === 'object' &&
+        Number.isSafeInteger(range.findingIndex) &&
+        range.findingIndex >= 0 &&
+        range.findingIndex < result.findings.length &&
+        (range.side === 'LEFT' || range.side === 'RIGHT') &&
+        (range.startLine === undefined ||
+          (Number.isSafeInteger(range.startLine) && range.startLine > 0)),
+    );
+  const resolve = createDiffPositionResolver(validRanges ? context?.snapshot : undefined, result);
+  const byIndex = new Map<number, NonNullable<DiffPositionContext['ranges']>[number] | null>();
+  if (validRanges)
+    for (const range of ranges) {
+      byIndex.set(range.findingIndex, byIndex.has(range.findingIndex) ? null : range);
+    }
+  const positionFor = (finding: Finding, index: number) => {
+    if (!validRanges) return null;
+    const range = byIndex.get(index);
+    if (range === null) return null;
+    return resolve({
+      file: finding.file,
+      headSha: finding.headSha,
+      ...(finding.line === undefined ? {} : { line: finding.line }),
+      ...(range
+        ? {
+            side: range.side,
+            ...(range.startLine === undefined ? {} : { startLine: range.startLine }),
+          }
+        : {}),
+    });
+  };
   const ranked = result.findings
-    .map((finding, index) => ({ finding, index }))
+    .map((finding, index) => ({ finding, index, position: positionFor(finding, index) }))
     .filter(
-      ({ finding }) =>
+      ({ finding, position }) =>
+        position !== null &&
         !result.instructionAssessment?.findingIds.includes(finding.id) &&
         EVIDENCE_RANK[finding.evidenceLevel] >= EVIDENCE_RANK[values.minimumEvidenceLevel] &&
         SEVERITY_RANK[finding.severity] >= SEVERITY_RANK[values.minimumSeverity] &&
@@ -165,11 +221,10 @@ export function applyNoiseBudget(result: MockReviewResult): BudgetedFindings {
 
   const selected = ranked.slice(0, values.maxInlineComments);
   const selectedIndexes = new Set(selected.map(({ index }) => index));
-  const inline = selected.map(({ finding }) => ({
+  const inline = selected.map(({ finding, position }) => ({
     finding,
     comment: {
-      path: finding.file,
-      line: finding.line ?? 1,
+      ...position!,
       body: `**${finding.severity.toUpperCase()} · ${finding.evidenceLevel}**\n\n${sanitizePublishedText(finding.title, { maxLength: 500 })}\n\n${sanitizePublishedText(finding.body)}`,
     },
   }));
@@ -288,10 +343,32 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
   lines.push(
     '',
     '> Dry run: nothing was written to GitHub. Findings below the policy threshold or',
-    '> beyond the inline-comment budget remain in this summary and the dashboard.',
+    '> beyond the inline-comment budget, or without a proven diff position, remain in this summary and the dashboard.',
   );
 
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Choose a chronologically valid timestamp for a dry-run planned publication event.
+ * Uses the current wall clock unless it stepped backward behind existing lifecycle
+ * events, in which case it clamps to the latest existing event timestamp without
+ * mutating history or bypassing shared chronology validation.
+ */
+function plannedPublicationOccurredAt(lifecycle: FindingLifecycle, nowMs: number): string {
+  let plannedMs = nowMs;
+  if (Array.isArray(lifecycle.events)) {
+    for (const event of lifecycle.events) {
+      if (typeof event?.occurredAt !== 'string') {
+        continue;
+      }
+      const eventMs = Date.parse(event.occurredAt);
+      if (Number.isFinite(eventMs) && eventMs > plannedMs) {
+        plannedMs = eventMs;
+      }
+    }
+  }
+  return new Date(plannedMs).toISOString();
 }
 
 /**
@@ -303,8 +380,11 @@ function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings):
  * publication plan. An accepted consensus can leave the summary disputed while planning
  * a published event for a confirmed lifecycle.
  */
-export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
-  const budgeted = applyNoiseBudget(result);
+export function renderDryRunPayload(
+  result: MockReviewResult,
+  context?: DiffPositionContext,
+): DryRunPayload {
+  const budgeted = applyNoiseBudget(result, context);
   const body = renderReviewBody(result, budgeted);
   assertReviewBodyWithinLimit(body);
   const requiredWorkAffected =
@@ -377,6 +457,7 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
     failureMode: mapping.requestedFailureMode,
     effectiveFailureMode: mapping.effectiveFailureMode,
   };
+  const plannedAtMs = new Date().getTime();
   const lifecycleEvents = result.lifecycles.flatMap((lifecycle) => {
     if (lifecycle.state !== 'confirmed') {
       return [];
@@ -386,6 +467,7 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
       actorType: 'github_app',
       actorId: 'ctr-app',
       reason: 'Review payload prepared for publication.',
+      occurredAt: plannedPublicationOccurredAt(lifecycle, plannedAtMs),
     });
     return published.events.slice(lifecycle.events.length);
   });
@@ -429,8 +511,11 @@ export function renderDryRunPayload(result: MockReviewResult): DryRunPayload {
 }
 
 /** Single entry point for the one-review-per-run consolidated composer. */
-export function composeConsolidatedReview(result: MockReviewResult): DryRunPayload {
-  return renderDryRunPayload(result);
+export function composeConsolidatedReview(
+  result: MockReviewResult,
+  context?: DiffPositionContext,
+): DryRunPayload {
+  return renderDryRunPayload(result, context);
 }
 
 /** Persist the payload under `<directory>/<review-key>.json`; no network is used. */

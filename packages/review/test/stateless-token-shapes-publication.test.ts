@@ -6,6 +6,7 @@ import {
   type MockReviewResult,
 } from '../src/index.js';
 import { renderedText } from './support/publication-fuzz.js';
+import { syntheticDiffContext } from './support/synthetic-diff-context.js';
 
 // Independent synthetic fixture for the public publication API.
 const installation =
@@ -26,10 +27,10 @@ beforeAll(async () => {
   });
 }, 15_000);
 
-function publicationInput(value: string): MockReviewResult {
+function publicationInput(value: string, slashedRepository = true): MockReviewResult {
   return {
     ...baseline,
-    repository: `EvidenceRepository ${value} AfterRepository`,
+    repository: `${slashedRepository ? 'EvidenceRepository/' : 'EvidenceRepository'} ${value} AfterRepository`,
     execution: {
       ...baseline.execution,
       agent: { ...baseline.execution.agent, key: `EvidenceAgent ${value} AfterAgent` },
@@ -69,11 +70,19 @@ describe('stateless token publication through public exports', () => {
   ])('removes complete %s tokens from review, inline and check output', (_, wrap) => {
     const result = publicationInput(wrap(installation));
     const before = structuredClone(result);
-    const payload = composeConsolidatedReview(result);
-    const expected = composeConsolidatedReview(publicationInput(wrap('[REDACTED]')));
+    const payload = composeConsolidatedReview(result, syntheticDiffContext(result));
+    const expectedInput = publicationInput(wrap('[REDACTED]'));
+    const expected = composeConsolidatedReview(expectedInput, syntheticDiffContext(expectedInput));
     expect(payload.review.comments).toHaveLength(1);
     expect(publishedText(payload)).toEqual(publishedText(expected));
-    for (const text of publishedText(payload)) {
+    // Also cover unslashed repository strings via summary/check off-diff fallback.
+    const unslashedPayload = composeConsolidatedReview(publicationInput(wrap(installation), false));
+    const unslashedExpected = composeConsolidatedReview(
+      publicationInput(wrap('[REDACTED]'), false),
+    );
+    expect(unslashedPayload.review.comments).toEqual([]);
+    expect(publishedText(unslashedPayload)).toEqual(publishedText(unslashedExpected));
+    for (const text of [...publishedText(payload), ...publishedText(unslashedPayload)]) {
       const rendered = renderedText(text);
       for (const fragment of [
         'ghs_7654321',
@@ -87,12 +96,15 @@ describe('stateless token publication through public exports', () => {
     expect(renderedText(payload.review.body)).toContain('AfterRepository');
     expect(renderedText(payload.review.body)).toContain('AfterPolicy');
     expect(renderedText(payload.review.comments[0]!.body)).toContain('AfterBody');
+    expect(renderedText(unslashedPayload.review.body)).toContain('AfterRepository');
     expect(result).toEqual(before);
   });
 
   it('preserves unrelated JWT and explanatory prose in published evidence', () => {
     const ordinary = 'eyJhbGciOiJFUzI1NiJ9.PublicPayload.PublicSignature';
-    const payload = composeConsolidatedReview(publicationInput(ordinary));
+    const input = publicationInput(ordinary);
+    const payload = composeConsolidatedReview(input, syntheticDiffContext(input));
+    expect(payload.review.comments).toHaveLength(1);
     for (const text of [payload.review.body, payload.review.comments[0]!.body]) {
       expect(renderedText(text)).toContain(ordinary);
       expect(renderedText(text)).toContain('EvidenceTitle');

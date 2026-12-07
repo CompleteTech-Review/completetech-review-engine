@@ -1,0 +1,360 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { runMockReview } from '../src/pipeline.js';
+import {
+  composeConsolidatedReview,
+  renderDryRunPayload,
+  type DiffPositionContext,
+} from '../src/publisher.js';
+import type { MockReviewResult } from '../src/types.js';
+
+const headSha = 'a'.repeat(40);
+const content = 'export const run = (value: string) => eval(value);\nsecond\n';
+const fixture = {
+  tenantId: 'synthetic-tenant',
+  repository: 'synthetic/repo',
+  pullRequestNumber: 7,
+  headSha,
+  files: [{ path: 'src/eval.ts', content }],
+};
+function context(): DiffPositionContext {
+  return {
+    snapshot: {
+      owner: 'synthetic',
+      repo: 'repo',
+      pullNumber: 7,
+      headSha,
+      files: [
+        {
+          filename: 'src/eval.ts',
+          status: 'added',
+          sha: createHash('sha1')
+            .update(`blob ${Buffer.byteLength(content)}\0`)
+            .update(content)
+            .digest('hex'),
+          additions: 2,
+          deletions: 0,
+          changes: 2,
+          content,
+        },
+      ],
+      diff: `diff --git a/src/eval.ts b/src/eval.ts\n--- /dev/null\n+++ b/src/eval.ts\n@@ -0,0 +1,2 @@\n+${content.trimEnd().replaceAll('\n', '\n+')}\n`,
+    },
+  };
+}
+async function result(): Promise<MockReviewResult> {
+  const base = await runMockReview(fixture);
+  return {
+    ...base,
+    findings: base.findings.slice(0, 1).map((finding) => ({
+      ...finding,
+      evidenceLevel: 'static_tool',
+      confidence: 1,
+      severity: 'high',
+    })),
+  };
+}
+
+describe('supported dry-run composition with snapshot positions', () => {
+  it('wires the reviewed SHA, exact path, RIGHT line and multi-line range into the consolidated payload', async () => {
+    const base = await result();
+    const positioned = {
+      ...base,
+      findings: base.findings.map((finding) => ({ ...finding, line: 2 })),
+    };
+    const ctx = {
+      ...context(),
+      ranges: [{ findingIndex: 0, side: 'RIGHT' as const, startLine: 1 }],
+    };
+    const payload = composeConsolidatedReview(positioned, ctx);
+    expect(payload.review.commit_id).toBe(headSha);
+    expect(payload.check.head_sha).toBe(headSha);
+    expect(payload.review.comments).toEqual([
+      {
+        path: 'src/eval.ts',
+        line: 2,
+        side: 'RIGHT',
+        start_line: 1,
+        start_side: 'RIGHT',
+        body: expect.any(String),
+      },
+    ]);
+    expect(payload.summary.findings).toEqual({ total: 1, inline: 1, summaryOnly: 0 });
+    expect(payload.noiseBudget.inlineFindingIds).toEqual([base.findings[0]!.id]);
+    expect(payload.writes).toEqual([]);
+    const rendered = renderDryRunPayload(positioned, ctx);
+    expect(rendered.review).toEqual(payload.review);
+    expect(rendered.check).toEqual(payload.check);
+    expect(rendered.noiseBudget).toEqual(payload.noiseBudget);
+  });
+  it('routes explicit old-side multi-line coordinates through the supported composer', async () => {
+    const base = await result();
+    const ctx = context();
+    const old = 'export const old = true;';
+    const snapshot = {
+      ...ctx.snapshot,
+      files: [
+        { ...ctx.snapshot.files[0]!, status: 'modified', additions: 1, deletions: 2, changes: 3 },
+      ],
+      diff: `diff --git a/src/eval.ts b/src/eval.ts\n--- a/src/eval.ts\n+++ b/src/eval.ts\n@@ -1,3 +1,2 @@\n-${old}\n-const oldSecond = true;\n+${content.split('\n')[0]}\n second\n`,
+    };
+    const payload = composeConsolidatedReview(
+      { ...base, findings: [{ ...base.findings[0]!, line: 2 }] },
+      { snapshot, ranges: [{ findingIndex: 0, side: 'LEFT', startLine: 1 }] },
+    );
+    expect(payload.review.comments[0]).toMatchObject({
+      path: 'src/eval.ts',
+      line: 2,
+      side: 'LEFT',
+      start_line: 1,
+      start_side: 'LEFT',
+    });
+    expect(payload.summary.findings.inline).toBe(1);
+  });
+  it.each([
+    'missing_snapshot',
+    'wrong_sha',
+    'wrong_repository',
+    'wrong_pr',
+    'missing_line',
+    'off_diff',
+    'wrong_path',
+    'stale_finding',
+    'malformed_diff',
+    'invalid_range',
+  ] as const)('routes %s to the summary without a guessed coordinate', async (reason) => {
+    const base = await result();
+    let ctx: DiffPositionContext | undefined = context();
+    let finding = base.findings[0]!;
+    if (reason === 'missing_snapshot') ctx = undefined;
+    if (reason === 'wrong_sha') ctx = { snapshot: { ...ctx!.snapshot, headSha: 'b'.repeat(40) } };
+    if (reason === 'wrong_repository') ctx = { snapshot: { ...ctx!.snapshot, repo: 'other' } };
+    if (reason === 'wrong_pr') ctx = { snapshot: { ...ctx!.snapshot, pullNumber: 8 } };
+    if (reason === 'missing_line') {
+      const { line: _line, ...withoutLine } = finding;
+      finding = withoutLine;
+    }
+    if (reason === 'off_diff') finding = { ...finding, line: 99 };
+    if (reason === 'wrong_path') finding = { ...finding, file: 'src/unrelated.ts' };
+    if (reason === 'stale_finding') finding = { ...finding, headSha: 'b'.repeat(40) };
+    if (reason === 'malformed_diff')
+      ctx = { snapshot: { ...ctx!.snapshot, diff: ctx!.snapshot.diff + '+extra\n' } };
+    if (reason === 'invalid_range')
+      ctx = { ...ctx!, ranges: [{ findingIndex: 0, side: 'RIGHT', startLine: 3 }] };
+    const payload = composeConsolidatedReview({ ...base, findings: [finding] }, ctx);
+    expect(payload.review.comments).toEqual([]);
+    expect(payload.summary.findings).toEqual({ total: 1, inline: 0, summaryOnly: 1 });
+    expect(payload.noiseBudget.summaryFindingIds).toEqual([finding.id]);
+    expect(payload.review.body).toContain('summary-only 1');
+    expect(payload.check.output.text).toBe(payload.review.body);
+    expect(payload.writes).toEqual([]);
+  });
+  it.each([
+    [
+      'left_context_single',
+      'modified',
+      'first\nnew\nthird\n',
+      1,
+      1,
+      '@@ -1,3 +1,3 @@\n first\n-old\n+new\n third\n',
+      3,
+      'LEFT',
+      undefined,
+    ],
+    [
+      'left_context_range_end',
+      'modified',
+      'first\nnew\nthird\n',
+      1,
+      1,
+      '@@ -1,3 +1,3 @@\n first\n-old\n+new\n third\n',
+      3,
+      'LEFT',
+      2,
+    ],
+    [
+      'left_context_range_start',
+      'modified',
+      'first\nnew\nthird\n',
+      1,
+      1,
+      '@@ -1,3 +1,3 @@\n first\n-old\n+new\n third\n',
+      2,
+      'LEFT',
+      1,
+    ],
+    [
+      'deletion_after_head_eof',
+      'modified',
+      'first\n',
+      0,
+      1,
+      '@@ -3 +2,0 @@\n-old\n',
+      3,
+      'LEFT',
+      undefined,
+    ],
+    [
+      'deletion_far_past_head_eof',
+      'modified',
+      'first\n',
+      0,
+      1,
+      '@@ -100 +99,0 @@\n-old\n',
+      100,
+      'LEFT',
+      undefined,
+    ],
+    [
+      'added_missing_prefix',
+      'added',
+      'first\nsecond\n',
+      1,
+      0,
+      '@@ -1,0 +2 @@\n+second\n',
+      2,
+      'RIGHT',
+      undefined,
+    ],
+    [
+      'added_missing_suffix',
+      'added',
+      'first\nsecond\n',
+      1,
+      0,
+      '@@ -0,0 +1 @@\n+first\n',
+      1,
+      'RIGHT',
+      undefined,
+    ],
+    [
+      'removed_phantom_prefix',
+      'removed',
+      null,
+      0,
+      1,
+      '@@ -2 +1,0 @@\n-old\n',
+      2,
+      'LEFT',
+      undefined,
+    ],
+  ] as const)(
+    'falls back to summary for independently reviewed regression %s',
+    async (_name, status, head, additions, deletions, hunk, line, side, startLine) => {
+      const base = await result();
+      const filename = 'src/eval.ts';
+      const snapshot = {
+        ...context().snapshot,
+        files: [
+          {
+            filename,
+            status,
+            content: head,
+            sha: createHash('sha1')
+              .update(`blob ${Buffer.byteLength(head ?? 'old\n')}\0`)
+              .update(head ?? 'old\n')
+              .digest('hex'),
+            additions,
+            deletions,
+            changes: additions + deletions,
+          },
+        ],
+        diff: `diff --git a/${filename} b/${filename}\n--- ${status === 'added' ? '/dev/null' : `a/${filename}`}\n+++ ${status === 'removed' ? '/dev/null' : `b/${filename}`}\n${hunk}`,
+      };
+      const payload = composeConsolidatedReview(
+        { ...base, findings: [{ ...base.findings[0]!, line }] },
+        {
+          snapshot,
+          ranges: [{ findingIndex: 0, side, ...(startLine === undefined ? {} : { startLine }) }],
+        },
+      );
+      expect(payload.review.comments).toEqual([]);
+      expect(payload.summary.findings).toEqual({ total: 1, inline: 0, summaryOnly: 1 });
+      expect(payload.noiseBudget.summaryFindingIds).toEqual([base.findings[0]!.id]);
+      expect(payload.review.body).toContain('summary-only 1');
+      expect(payload.check.output.text).toBe(payload.review.body);
+      expect(payload.writes).toEqual([]);
+    },
+  );
+  it.each([
+    ['valid_eof_deletion', 'first\n', 0, 1, '@@ -2 +1,0 @@\n-old\n', 2, 'LEFT'],
+    [
+      'valid_right_context',
+      'first\nnew\nthird\n',
+      1,
+      1,
+      '@@ -1,3 +1,3 @@\n first\n-old\n+new\n third\n',
+      3,
+      'RIGHT',
+    ],
+  ] as const)(
+    'keeps valid reviewed control %s inline',
+    async (_name, head, additions, deletions, hunk, line, side) => {
+      const base = await result();
+      const filename = 'src/eval.ts';
+      const snapshot = {
+        ...context().snapshot,
+        files: [
+          {
+            filename,
+            status: 'modified',
+            content: head,
+            sha: createHash('sha1')
+              .update(`blob ${Buffer.byteLength(head)}\0`)
+              .update(head)
+              .digest('hex'),
+            additions,
+            deletions,
+            changes: additions + deletions,
+          },
+        ],
+        diff: `diff --git a/${filename} b/${filename}\n--- a/${filename}\n+++ b/${filename}\n${hunk}`,
+      };
+      const payload = composeConsolidatedReview(
+        { ...base, findings: [{ ...base.findings[0]!, line }] },
+        { snapshot, ranges: [{ findingIndex: 0, side }] },
+      );
+      expect(payload.review.comments).toHaveLength(1);
+      expect(payload.review.comments[0]).toMatchObject({ path: filename, line, side });
+      expect(payload.summary.findings).toEqual({ total: 1, inline: 1, summaryOnly: 0 });
+      expect(payload.writes).toEqual([]);
+    },
+  );
+  it.each([
+    { file: 'src/eval.ts', line: 99 },
+    { file: 'src/unrelated.ts', line: 1 },
+  ])('retains off-diff finding $file:$line in the summary and check (#874)', async (location) => {
+    const base = await result();
+    const finding = { ...base.findings[0]!, ...location, title: 'Off-diff finding sentinel' };
+    const payload = composeConsolidatedReview({ ...base, findings: [finding] }, context());
+    expect(payload.review.comments).toEqual([]);
+    expect(payload.summary.findings).toEqual({ total: 1, inline: 0, summaryOnly: 1 });
+    expect(payload.noiseBudget.inlineFindingIds).toEqual([]);
+    expect(payload.noiseBudget.summaryFindingIds).toEqual([finding.id]);
+    const summary = payload.review.body.split('### Summary-only findings')[1]!;
+    expect(summary).toContain(`| ${location.file}:${location.line} | Off-diff finding sentinel |`);
+    expect(payload.check.output.text).toBe(payload.review.body);
+    expect(payload.writes).toEqual([]);
+  });
+  it('spends the noise budget only on proven positions and preserves duplicate occurrences', async () => {
+    const base = await result();
+    const finding = base.findings[0]!;
+    const payload = composeConsolidatedReview(
+      {
+        ...base,
+        policy: { ...base.policy, values: { ...base.policy.values, maxInlineComments: 1 } },
+        findings: [
+          { ...finding, line: 99, confidence: 1 },
+          { ...finding, confidence: 0.99 },
+          { ...finding, line: 2, confidence: 0.98 },
+        ],
+      },
+      context(),
+    );
+    expect(payload.review.comments).toHaveLength(1);
+    expect(payload.review.comments[0]?.line).toBe(1);
+    expect(payload.summary.findings).toEqual({ total: 3, inline: 1, summaryOnly: 2 });
+    expect(payload.noiseBudget.inlineFindingIds).toEqual([finding.id]);
+    expect(payload.noiseBudget.summaryFindingIds).toEqual([finding.id, finding.id]);
+  });
+});

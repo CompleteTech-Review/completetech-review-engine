@@ -5,7 +5,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { sanitizePublishedText } from '@ctr/core';
 import { runCli } from '../src/cli.js';
 import { runMockReview } from '../src/pipeline.js';
-import { composeConsolidatedReview, ReviewBodyTooLargeError } from '../src/publisher.js';
+import {
+  composeConsolidatedReview as composeWithContext,
+  ReviewBodyTooLargeError,
+} from '../src/publisher.js';
+import { syntheticDiffContext } from './support/synthetic-diff-context.js';
+const composeConsolidatedReview = (result: Parameters<typeof composeWithContext>[0]) =>
+  composeWithContext(result, syntheticDiffContext(result));
 import type { MockReviewResult, ReviewInput } from '../src/types.js';
 import {
   activeMarkdownNodes,
@@ -138,7 +144,7 @@ describe('deterministic publication adversaries', () => {
       for (const { id, input } of publicationCases()) {
         const result: MockReviewResult = {
           ...baseline,
-          repository: `EvidenceRepository ${input}`,
+          repository: `EvidenceRepository/${input}`,
           execution: {
             ...baseline.execution,
             agent: { ...baseline.execution.agent, key: `EvidenceAgent ${input}` },
@@ -153,9 +159,10 @@ describe('deterministic publication adversaries', () => {
             severity: 'high',
             evidenceLevel: 'static_tool',
             confidence: 1,
+            line: 1,
             title: `EvidenceTitle${index} ${input}`,
             body: `EvidenceBody${index} ${input}`,
-            file: `src/EvidencePath${index}/${input}`,
+            file: `src/EvidencePath${index}/safe.ts`,
           })),
         };
         const before = structuredClone(result);
@@ -203,6 +210,18 @@ describe('deterministic publication adversaries', () => {
         expect(payload.check.conclusion, id).toBe('action_required');
         expect(payload.summary.blocking, id).toBe(true);
         expect(payload.check.output.text, id).toBe(payload.review.body);
+        // Hostile paths remain covered as summary text; inline routes use supported paths.
+        const hostilePaths = {
+          ...result,
+          findings: result.findings.map((finding, index) => ({
+            ...finding,
+            file: `src/EvidencePath${index}/${input}`,
+          })),
+        };
+        const summaryPayload = composeWithContext(hostilePaths);
+        expect(summaryPayload.review.comments).toEqual([]);
+        assertFindingRows(hostilePaths, summaryPayload.review.body, id);
+        assertSafe(summaryPayload.review.body, id, fixture.pullRequestNumber);
         expect(result).toEqual(before);
       }
     },
@@ -217,6 +236,7 @@ describe('deterministic publication adversaries', () => {
         severity: 'high',
         evidenceLevel: 'static_tool',
         confidence: 1,
+        line: 1,
         title: `EvidenceTitle${index}`,
         body: `EvidenceBody${index}`,
         file: `src/EvidencePath${index}.ts`,
