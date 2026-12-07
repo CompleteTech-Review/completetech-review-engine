@@ -23,6 +23,10 @@ export interface MigrationFixture {
   catalog: () => Promise<string>;
 }
 
+export interface SharedMigrationClusterOptions {
+  readonly maxConcurrency?: number;
+}
+
 export interface SharedMigrationCluster {
   /** Admin pool connected to the cluster control database; intended for test verification only. */
   readonly admin: Pool;
@@ -33,6 +37,10 @@ export interface SharedMigrationCluster {
   ): Promise<T>;
   close(): Promise<void>;
 }
+
+const SHARED_CASE_POOL_MAX = 3;
+const DEFAULT_SHARED_MAX_CONCURRENCY = 4;
+const CONNECTION_HEADROOM_RESERVE = 10;
 
 interface FixtureSessionTarget {
   readonly schema: string;
@@ -118,16 +126,24 @@ async function runWithFixtureSession<T>(
         AS 'SELECT pg_catalog.${name}($1, $2)'`);
     }
     const roleState = async () => {
-      const result = await admin.query(
+      const result = await admin.query<{ foreign_sessions?: string | number }>(
         `SELECT row_to_json(r)::text AS role,
       shobj_description(r.oid, 'pg_authid') AS role_comment,
       (SELECT count(*) FROM pg_catalog.pg_largeobject_metadata) AS large_objects,
-      (SELECT json_agg(s ORDER BY s.setdatabase, s.setrole) FROM pg_catalog.pg_db_role_setting s WHERE s.setrole = r.oid OR s.setdatabase = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database()))::text AS settings,
+      (SELECT count(*) FROM pg_catalog.pg_stat_activity sa
+        WHERE sa.datname = current_database()
+          AND sa.usename IS NOT NULL
+          AND sa.usename <> r.rolname
+          AND sa.usename <> session_user) AS foreign_sessions,
+      (SELECT json_agg(s ORDER BY s.setdatabase, s.setrole) FROM pg_catalog.pg_db_role_setting s WHERE s.setrole = r.oid OR (s.setrole = 0 AND s.setdatabase = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())))::text AS settings,
       (SELECT json_agg(d ORDER BY d.defaclnamespace, d.defaclobjtype) FROM pg_catalog.pg_default_acl d WHERE d.defaclrole = r.oid)::text AS defaults,
       (SELECT json_agg(m ORDER BY m.roleid, m.member, m.grantor) FROM pg_catalog.pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid)::text AS memberships
       FROM pg_catalog.pg_authid r WHERE r.rolname = $1`,
         [role],
       );
+      if (Number(result.rows[0]?.foreign_sessions ?? 0) !== 0) {
+        throw new MigrationError('disposable migration database has unexpected foreign session');
+      }
       return JSON.stringify(result.rows);
     };
     const initialRoleState = await roleState();
@@ -660,11 +676,14 @@ async function clusterGlobalState(admin: Pool): Promise<string> {
       (SELECT json_agg(row_to_json(t) ORDER BY t.spcname) FROM pg_catalog.pg_tablespace t)::text AS tablespaces,
       (SELECT json_agg(
         json_build_array(
+          db.oid,
           db.datname,
           db.datdba,
           db.encoding,
+          db.datlocprovider,
           db.datcollate,
           db.datctype,
+          db.datcollversion,
           db.datistemplate,
           db.datallowconn,
           db.datconnlimit,
@@ -718,7 +737,13 @@ async function closeOwnedPools(pools: readonly OwnedFixturePool[]): Promise<void
  * `pg_db_role_setting`, `pg_shdescription`, `pg_shseclabel`, `pg_tablespace`,
  * `pg_database`) match the initial baseline at `close()`.
  */
-export async function startSharedMigrationCluster(): Promise<SharedMigrationCluster> {
+export async function startSharedMigrationCluster(
+  options: SharedMigrationClusterOptions = {},
+): Promise<SharedMigrationCluster> {
+  const maxConcurrency = options.maxConcurrency ?? DEFAULT_SHARED_MAX_CONCURRENCY;
+  if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1) {
+    throw new MigrationError('shared migration cluster maxConcurrency must be a positive integer');
+  }
   const cluster = await startDisposablePostgres();
   const adminOptions = cluster.admin.options as PoolConfig & { client_encoding?: string };
   if (
@@ -751,13 +776,27 @@ export async function startSharedMigrationCluster(): Promise<SharedMigrationClus
     password,
     ssl: false,
     ...(sessionOptions !== undefined ? { options: sessionOptions } : {}),
-    max: 5,
+    max: SHARED_CASE_POOL_MAX,
     ...({ client_encoding: clientEncoding } as Partial<PoolConfig>),
   });
 
   const templateDb = `ctr_tpl_${randomBytes(8).toString('hex')}`;
   let initialClusterState = '';
   try {
+    const limits = await cluster.admin.query<{ max_connections: number; reserved: number }>(
+      `SELECT current_setting('max_connections')::int AS max_connections,
+        current_setting('superuser_reserved_connections')::int AS reserved`,
+    );
+    const maxConnections = limits.rows[0]?.max_connections ?? 0;
+    const reservedConnections = limits.rows[0]?.reserved ?? 0;
+    const availableConnections = maxConnections - reservedConnections;
+    const requiredConnections =
+      maxConcurrency * 3 * SHARED_CASE_POOL_MAX + CONNECTION_HEADROOM_RESERVE;
+    if (availableConnections < requiredConnections) {
+      throw new MigrationError(
+        `shared migration cluster lacks connection headroom (${availableConnections} available < ${requiredConnections} required for maxConcurrency=${maxConcurrency})`,
+      );
+    }
     initialClusterState = await clusterGlobalState(cluster.admin);
     await cluster.admin.query(
       `CREATE DATABASE "${templateDb}" TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C'`,
@@ -773,6 +812,7 @@ export async function startSharedMigrationCluster(): Promise<SharedMigrationClus
     } finally {
       await closeOwnedPools([templatePool]);
     }
+    await cluster.admin.query(`ALTER DATABASE "${templateDb}" WITH ALLOW_CONNECTIONS false`);
   } catch (error) {
     try {
       await cluster.close();
@@ -784,10 +824,10 @@ export async function startSharedMigrationCluster(): Promise<SharedMigrationClus
     throw error;
   }
 
-  let templateQueue: Promise<void> = Promise.resolve();
-  const serializeTemplate = <R>(action: () => Promise<R>): Promise<R> => {
-    const next = templateQueue.then(action, action);
-    templateQueue = next.then(
+  let clusterCatalogQueue: Promise<void> = Promise.resolve();
+  const serializeClusterCatalogDdl = <R>(action: () => Promise<R>): Promise<R> => {
+    const next = clusterCatalogQueue.then(action, action);
+    clusterCatalogQueue = next.then(
       () => {},
       () => {},
     );
@@ -801,12 +841,46 @@ export async function startSharedMigrationCluster(): Promise<SharedMigrationClus
   let closing = false;
   let closePromise: Promise<void> | undefined;
 
+  let inFlightSlots = 0;
+  const slotWaiters: { resolve: () => void; reject: (error: unknown) => void }[] = [];
+  const acquireSlot = async (): Promise<() => void> => {
+    if (closing) throw new MigrationError('shared migration cluster is closing or closed');
+    if (inFlightSlots >= maxConcurrency) {
+      await new Promise<void>((resolve, reject) => {
+        slotWaiters.push({ resolve, reject });
+      });
+    } else {
+      inFlightSlots++;
+    }
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      const waiter = slotWaiters.shift();
+      if (waiter) {
+        if (closing) {
+          inFlightSlots--;
+          waiter.reject(new MigrationError('shared migration cluster is closing or closed'));
+        } else {
+          waiter.resolve();
+        }
+      } else {
+        inFlightSlots--;
+      }
+    };
+    if (closing) {
+      release();
+      throw new MigrationError('shared migration cluster is closing or closed');
+    }
+    return release;
+  };
+
   const withFixture = async <T>(
     directory: string,
     use: (fixture: MigrationFixture) => Promise<T>,
     diagnostics?: InverseCleanupDiagnostics,
   ): Promise<T> => {
-    if (closing) throw new MigrationError('shared migration cluster is closing or closed');
+    const releaseSlot = await acquireSlot();
     const id = randomBytes(16).toString('hex');
     const dbName = `ctr_db_${id}`;
     const roleName = `ctr_role_${id}`;
@@ -826,43 +900,54 @@ export async function startSharedMigrationCluster(): Promise<SharedMigrationClus
       disposePromise = (async () => {
         const started = performance.now();
         const failures: unknown[] = [];
-        const pools = [admin, worker, operations].filter(
-          (pool): pool is OwnedFixturePool => pool !== undefined,
-        );
-        if (pools.length > 0) {
-          try {
-            await closeOwnedPools(pools);
-          } catch (error) {
-            failures.push(error);
+        try {
+          const pools = [admin, worker, operations].filter(
+            (pool): pool is OwnedFixturePool => pool !== undefined,
+          );
+          if (pools.length > 0) {
+            try {
+              await closeOwnedPools(pools);
+            } catch (error) {
+              failures.push(error);
+            }
+            cleanupPhases.push({
+              phase: 'case-pools-close',
+              elapsedMs: Math.round(performance.now() - started),
+            });
           }
-          cleanupPhases.push({
-            phase: 'case-pools-close',
-            elapsedMs: Math.round(performance.now() - started),
-          });
-        }
-        if (dbCreated) {
-          try {
-            await cluster.admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
-          } catch (error) {
-            failures.push(error);
+          if (dbCreated || roleCreated) {
+            // Serialize shared-catalog DDL (DROP DATABASE / DROP ROLE) to prevent PostgreSQL
+            // `tuple concurrently deleted` errors when concurrent teardowns touch shared rows
+            // (e.g. pg_db_role_setting or pg_shdepend).
+            await serializeClusterCatalogDdl(async () => {
+              if (dbCreated) {
+                try {
+                  await cluster.admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
+                } catch (error) {
+                  failures.push(error);
+                }
+                cleanupPhases.push({
+                  phase: 'case-database-drop',
+                  elapsedMs: Math.round(performance.now() - started),
+                });
+              }
+              if (roleCreated) {
+                try {
+                  await cluster.admin.query(`DROP ROLE IF EXISTS "${roleName}"`);
+                } catch (error) {
+                  failures.push(error);
+                }
+                cleanupPhases.push({
+                  phase: 'case-role-drop',
+                  elapsedMs: Math.round(performance.now() - started),
+                });
+              }
+            });
           }
-          cleanupPhases.push({
-            phase: 'case-database-drop',
-            elapsedMs: Math.round(performance.now() - started),
-          });
+        } finally {
+          activeCases.delete(activeCase);
+          releaseSlot();
         }
-        if (roleCreated) {
-          try {
-            await cluster.admin.query(`DROP ROLE IF EXISTS "${roleName}"`);
-          } catch (error) {
-            failures.push(error);
-          }
-          cleanupPhases.push({
-            phase: 'case-role-drop',
-            elapsedMs: Math.round(performance.now() - started),
-          });
-        }
-        activeCases.delete(activeCase);
         const unique = [...new Set(failures)];
         if (unique.length === 1) throw unique[0];
         if (unique.length > 1) throw new AggregateError(unique, String(unique[0]));
@@ -874,20 +959,22 @@ export async function startSharedMigrationCluster(): Promise<SharedMigrationClus
     activeCases.add(activeCase);
 
     try {
-      await serializeTemplate(async () => {
+      // Create database closed (ALLOW_CONNECTIONS false) and lock down ACLs before opening,
+      // eliminating any window where another fixture role could connect via PUBLIC.
+      await serializeClusterCatalogDdl(async () => {
         if (closing) throw new MigrationError('shared migration cluster is closing or closed');
         await cluster.admin.query(
           `CREATE ROLE "${roleName}" LOGIN PASSWORD '${rolePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
         );
         roleCreated = true;
         await cluster.admin.query(
-          `CREATE DATABASE "${dbName}" TEMPLATE "${templateDb}" STRATEGY WAL_LOG`,
+          `CREATE DATABASE "${dbName}" TEMPLATE "${templateDb}" STRATEGY WAL_LOG ALLOW_CONNECTIONS false`,
         );
         dbCreated = true;
+        await cluster.admin.query(`REVOKE ALL ON DATABASE "${dbName}" FROM PUBLIC`);
+        await cluster.admin.query(`GRANT CONNECT, TEMP ON DATABASE "${dbName}" TO "${roleName}"`);
+        await cluster.admin.query(`ALTER DATABASE "${dbName}" WITH ALLOW_CONNECTIONS true`);
       });
-      if (closing) throw new MigrationError('shared migration cluster is closing or closed');
-      await cluster.admin.query(`REVOKE ALL ON DATABASE "${dbName}" FROM PUBLIC`);
-      await cluster.admin.query(`GRANT CONNECT, TEMP ON DATABASE "${dbName}" TO "${roleName}"`);
       if (closing) throw new MigrationError('shared migration cluster is closing or closed');
       admin = new OwnedFixturePool({
         ...poolConfig(dbName, adminUser, adminPassword),
@@ -937,31 +1024,46 @@ export async function startSharedMigrationCluster(): Promise<SharedMigrationClus
   const close = (): Promise<void> => {
     if (closePromise) return closePromise;
     closing = true;
+    while (slotWaiters.length > 0) {
+      slotWaiters
+        .shift()
+        ?.reject(new MigrationError('shared migration cluster is closing or closed'));
+    }
     closePromise = (async () => {
       const failures: unknown[] = [];
       try {
-        await serializeTemplate(async () => {
-          await cluster.admin.query(`DROP DATABASE IF EXISTS "${templateDb}" WITH (FORCE)`);
-        });
-        if (activeCases.size > 0) {
-          failures.push(
-            new MigrationError(
-              `shared migration cluster closed with ${activeCases.size} active fixture(s)`,
-            ),
-          );
-          const settled = await Promise.allSettled(
-            [...activeCases].map((activeCase) => activeCase.dispose()),
-          );
-          for (const outcome of settled) {
-            if (outcome.status === 'rejected') failures.push(outcome.reason);
+        try {
+          await serializeClusterCatalogDdl(async () => {
+            await cluster.admin.query(`DROP DATABASE IF EXISTS "${templateDb}" WITH (FORCE)`);
+          });
+        } catch (error) {
+          failures.push(error);
+        }
+        try {
+          if (activeCases.size > 0) {
+            failures.push(
+              new MigrationError(
+                `shared migration cluster closed with ${activeCases.size} active fixture(s)`,
+              ),
+            );
+            const settled = await Promise.allSettled(
+              [...activeCases].map((activeCase) => activeCase.dispose()),
+            );
+            for (const outcome of settled) {
+              if (outcome.status === 'rejected') failures.push(outcome.reason);
+            }
           }
+        } catch (error) {
+          failures.push(error);
         }
-        const finalClusterState = await clusterGlobalState(cluster.admin);
-        if (finalClusterState !== initialClusterState) {
-          failures.push(new MigrationError('shared migration cluster global state drifted'));
+        try {
+          const finalClusterState = await clusterGlobalState(cluster.admin);
+          if (finalClusterState !== initialClusterState) {
+            failures.push(new MigrationError('shared migration cluster global state drifted'));
+          }
+        } catch (error) {
+          failures.push(error);
         }
-      } catch (error) {
-        failures.push(error);
       } finally {
         try {
           await cluster.close();

@@ -26,6 +26,7 @@ function copyMigrationPair(sourceDir: string, targetDir: string, sqlFile: string
 
 describe.skipIf(!fixtureTestsEnabled)(
   'shared migration cluster isolation and negative controls',
+  { concurrent: false },
   () => {
     let cluster: SharedMigrationCluster | undefined;
 
@@ -88,65 +89,71 @@ describe.skipIf(!fixtureTestsEnabled)(
     });
 
     it.each([
-      [
-        'table',
-        'CREATE TABLE base_item(id integer); CREATE TABLE leaked_item(id integer);',
-        'DROP TABLE base_item;',
-      ],
+      ['table', 'CREATE TABLE leaked_item(id integer);', 'SELECT 1;', 'DROP TABLE leaked_item;'],
       [
         'view',
-        'CREATE TABLE base_item(id integer); CREATE VIEW leaked_view AS SELECT id FROM base_item;',
+        'CREATE VIEW leaked_view AS SELECT id FROM base_item;',
         'SELECT 1;',
+        'DROP VIEW leaked_view;',
       ],
       [
         'function',
         'CREATE FUNCTION leaked_fn() RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$;',
         'SELECT 1;',
+        'DROP FUNCTION leaked_fn();',
       ],
+      ['index', 'CREATE INDEX leaked_idx ON base_item(id);', 'SELECT 1;', 'DROP INDEX leaked_idx;'],
       [
-        'index',
-        'CREATE TABLE base_item(id integer); CREATE INDEX leaked_idx ON base_item(id);',
+        'column',
+        'ALTER TABLE base_item ADD COLUMN extra text;',
         'SELECT 1;',
+        'ALTER TABLE base_item DROP COLUMN extra;',
       ],
       [
         'comment',
-        "CREATE TABLE base_item(id integer); COMMENT ON TABLE base_item IS 'original';",
+        "COMMENT ON TABLE base_item IS 'added';",
         "COMMENT ON TABLE base_item IS 'leaked';",
+        'COMMENT ON TABLE base_item IS NULL;',
       ],
-    ] as const)('detects deliberately leaked %s after .down.sql', async (_kind, upSql, downSql) => {
-      const directory = mkdtempSync(join(tmpdir(), 'ctr-shared-nc-leak-'));
-      try {
-        writeFileSync(join(directory, '0001_leak.sql'), upSql);
-        writeFileSync(join(directory, '0001_leak.down.sql'), downSql);
-        await requireCluster().withFixture(directory, async (fixture) => {
-          const empty = await fixture.catalog();
-          await fixture.up();
-          await fixture.down();
-          expect(await fixture.catalog()).not.toEqual(empty);
-        });
-      } finally {
-        rmSync(directory, { recursive: true, force: true });
-      }
-    });
+    ] as const)(
+      'detects deliberately leaked %s after one-step .down.sql and passes with a clean rollback',
+      async (_kind, upSql, leakedDownSql, cleanDownSql) => {
+        const directory = mkdtempSync(join(tmpdir(), 'ctr-shared-nc-leak-'));
+        try {
+          writeFileSync(join(directory, '0001_base.sql'), 'CREATE TABLE base_item(id integer);');
+          writeFileSync(join(directory, '0001_base.down.sql'), 'DROP TABLE base_item;');
+          await requireCluster().withFixture(directory, async (fixture) => {
+            await fixture.up();
+            const baseline = await fixture.catalog();
+            writeFileSync(join(directory, '0002_leak.sql'), upSql);
+            writeFileSync(join(directory, '0002_leak.down.sql'), leakedDownSql);
+            await fixture.up();
+            await fixture.down(1);
+            expect(await fixture.catalog()).not.toEqual(baseline);
 
-    it('detects deliberately leaked column after one-step .down.sql', async () => {
-      const directory = mkdtempSync(join(tmpdir(), 'ctr-shared-nc-col-'));
-      try {
-        writeFileSync(join(directory, '0001_base.sql'), 'CREATE TABLE item(id integer);');
-        writeFileSync(join(directory, '0001_base.down.sql'), 'DROP TABLE item;');
-        await requireCluster().withFixture(directory, async (fixture) => {
-          await fixture.up();
-          const previous = await fixture.catalog();
-          writeFileSync(join(directory, '0002_col.sql'), 'ALTER TABLE item ADD COLUMN extra text;');
-          writeFileSync(join(directory, '0002_col.down.sql'), 'SELECT 1;');
-          await fixture.up();
-          await fixture.down(1);
-          expect(await fixture.catalog()).not.toEqual(previous);
-        });
-      } finally {
-        rmSync(directory, { recursive: true, force: true });
-      }
-    });
+            // Clearing only the single leaked object restores the exact baseline, proving
+            // the catalog diff above came solely from that object kind (non-vacuous check).
+            const client = await fixture.pool.connect();
+            try {
+              await client.query(`SET search_path TO "${fixture.schema}", pg_catalog`);
+              await client.query(cleanDownSql);
+            } finally {
+              await client.query('RESET search_path').catch(() => {});
+              client.release();
+            }
+            expect(await fixture.catalog()).toEqual(baseline);
+
+            // Pairing the migration with a clean inverse round-trips back to exact baseline.
+            writeFileSync(join(directory, '0002_leak.down.sql'), cleanDownSql);
+            await fixture.up();
+            await fixture.down(1);
+            expect(await fixture.catalog()).toEqual(baseline);
+          });
+        } finally {
+          rmSync(directory, { recursive: true, force: true });
+        }
+      },
+    );
 
     it.each([
       [
@@ -281,8 +288,15 @@ describe.skipIf(!fixtureTestsEnabled)(
         );
         writeFileSync(join(directory, '0001_ext.down.sql'), 'DROP TABLE item;');
 
+        let rejectedDb = '';
+        let rejectedRole = '';
         await expect(
           requireCluster().withFixture(directory, async (fixture) => {
+            const identity = await fixture.worker.query<{ db: string; role: string }>(
+              'SELECT current_database() AS db, current_user AS role',
+            );
+            rejectedDb = identity.rows[0]!.db;
+            rejectedRole = identity.rows[0]!.role;
             await fixture.admin.query(`ALTER EXTENSION btree_gist SET SCHEMA "${fixture.schema}"`);
             await expect(fixture.up()).rejects.toThrow(
               'extension btree_gist must already exist in public or pg_catalog',
@@ -290,6 +304,25 @@ describe.skipIf(!fixtureTestsEnabled)(
             await expect(fixture.catalog()).rejects.toThrow('fixture owns an extension');
           }),
         ).rejects.toThrow('fixture owns extension btree_gist; refusing cleanup');
+
+        expect(rejectedDb).toMatch(/^ctr_db_[a-f0-9]{32}$/);
+        expect(rejectedRole).toMatch(/^ctr_role_[a-f0-9]{32}$/);
+        expect(
+          (
+            await requireCluster().admin.query(
+              'SELECT 1 FROM pg_catalog.pg_database WHERE datname = $1',
+              [rejectedDb],
+            )
+          ).rowCount,
+        ).toBe(0);
+        expect(
+          (
+            await requireCluster().admin.query(
+              'SELECT 1 FROM pg_catalog.pg_authid WHERE rolname = $1',
+              [rejectedRole],
+            )
+          ).rowCount,
+        ).toBe(0);
 
         // A subsequent fixture still receives a clean template clone with btree_gist in public.
         await requireCluster().withFixture(directory, async (fixture) => {
@@ -509,6 +542,144 @@ describe.skipIf(!fixtureTestsEnabled)(
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }
+    });
+
+    it('isolates peer role IN DATABASE settings without false-tripping concurrent healthy cases', async () => {
+      const dirFault = mkdtempSync(join(tmpdir(), 'ctr-shared-nc-peer-setting-fault-'));
+      const dirClean = mkdtempSync(join(tmpdir(), 'ctr-shared-nc-peer-setting-clean-'));
+      try {
+        writeFileSync(join(dirClean, '0001_clean.sql'), 'CREATE TABLE item(id integer);');
+        writeFileSync(join(dirClean, '0001_clean.down.sql'), 'DROP TABLE item;');
+
+        let resolveDbB!: (db: string) => void;
+        let rejectDbB!: (error: unknown) => void;
+        const dbBReady = new Promise<string>((resolve, reject) => {
+          resolveDbB = resolve;
+          rejectDbB = reject;
+        });
+        let resolveMutated!: () => void;
+        const mutated = new Promise<void>((resolve) => {
+          resolveMutated = resolve;
+        });
+        let resolveCleanDone!: () => void;
+        const cleanDone = new Promise<void>((resolve) => {
+          resolveCleanDone = resolve;
+        });
+
+        await Promise.all([
+          requireCluster()
+            .withFixture(dirClean, async (caseB) => {
+              try {
+                const empty = await caseB.catalog();
+                await caseB.up();
+                const dbB = String((caseB.worker.options as PoolConfig).database);
+                resolveDbB(dbB);
+                await mutated;
+                // Case A's role has now added an ALTER ROLE <roleA> IN DATABASE <dbB> SET ... row
+                // in pg_db_role_setting; healthy Case B must NOT false-trip.
+                const applied = await caseB.catalog();
+                expect(applied).not.toEqual(empty);
+                await caseB.down();
+                expect(await caseB.catalog()).toEqual(empty);
+              } finally {
+                resolveCleanDone();
+              }
+            })
+            .catch((error: unknown) => {
+              rejectDbB(error);
+              throw error;
+            }),
+          (async () => {
+            try {
+              const dbB = await dbBReady;
+              writeFileSync(
+                join(dirFault, '0001_cross_db_setting.sql'),
+                `ALTER ROLE CURRENT_USER IN DATABASE "${dbB}" SET application_name = 'cross_db_probe';`,
+              );
+              writeFileSync(join(dirFault, '0001_cross_db_setting.down.sql'), 'SELECT 1;');
+              await requireCluster().withFixture(dirFault, async (caseA) => {
+                try {
+                  await expect(caseA.up()).rejects.toThrow(
+                    'disposable migration role state changed',
+                  );
+                  await expect(caseA.catalog()).rejects.toThrow('isolation preflight');
+                } finally {
+                  resolveMutated();
+                }
+                await cleanDone;
+              });
+            } finally {
+              resolveMutated();
+            }
+          })(),
+        ]);
+      } finally {
+        rmSync(dirFault, { recursive: true, force: true });
+        rmSync(dirClean, { recursive: true, force: true });
+      }
+    });
+
+    it('keeps the template database closed and rejects unexpected foreign sessions on a fixture database', async () => {
+      const directory = mkdtempSync(join(tmpdir(), 'ctr-shared-nc-foreign-session-'));
+      try {
+        // Template database itself stays closed to connections after initial setup.
+        const tpl = await requireCluster().admin.query<{ datallowconn: boolean }>(
+          "SELECT datallowconn FROM pg_catalog.pg_database WHERE datname LIKE 'ctr_tpl_%'",
+        );
+        expect(tpl.rows).toEqual([{ datallowconn: false }]);
+
+        writeFileSync(join(directory, '0001_item.sql'), 'CREATE TABLE item(id integer);');
+        writeFileSync(join(directory, '0001_item.down.sql'), 'DROP TABLE item;');
+        await requireCluster().withFixture(directory, async (fixture) => {
+          await fixture.up();
+          const dbName = String((fixture.worker.options as PoolConfig).database);
+          const opts = fixture.worker.options as PoolConfig;
+          const foreignRole = 'ctr_foreign_probe_role';
+          const foreignPassword = 'ctr_foreign_probe_password';
+          await requireCluster().admin.query(
+            `CREATE ROLE "${foreignRole}" LOGIN PASSWORD '${foreignPassword}'`,
+          );
+          let foreignClient: Client | undefined;
+          try {
+            await requireCluster().admin.query(
+              `GRANT CONNECT ON DATABASE "${dbName}" TO "${foreignRole}"`,
+            );
+            foreignClient = new Client({
+              host: opts.host,
+              port: opts.port,
+              user: foreignRole,
+              password: foreignPassword,
+              ssl: false,
+              database: dbName,
+            });
+            await foreignClient.connect();
+            await expect(fixture.catalog()).rejects.toThrow(
+              'disposable migration database has unexpected foreign session',
+            );
+          } finally {
+            await foreignClient?.end().catch(() => {});
+            await requireCluster()
+              .admin.query(`REVOKE ALL ON DATABASE "${dbName}" FROM "${foreignRole}"`)
+              .catch(() => {});
+            await requireCluster()
+              .admin.query(`DROP ROLE IF EXISTS "${foreignRole}"`)
+              .catch(() => {});
+          }
+          // Once the foreign session disconnects, fixture operations succeed again.
+          await fixture.down();
+        });
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    });
+
+    it('fails closed on invalid or excessive maxConcurrency headroom', async () => {
+      await expect(startSharedMigrationCluster({ maxConcurrency: 0 })).rejects.toThrow(
+        'maxConcurrency must be a positive integer',
+      );
+      await expect(startSharedMigrationCluster({ maxConcurrency: 20 })).rejects.toThrow(
+        'lacks connection headroom',
+      );
     });
   },
 );

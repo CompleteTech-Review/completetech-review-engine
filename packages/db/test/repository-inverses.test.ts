@@ -44,7 +44,7 @@ describe.skipIf(!fixtureTestsEnabled)('repository migration inverses', () => {
   let cluster: SharedMigrationCluster | undefined;
 
   beforeAll(async () => {
-    cluster = await startSharedMigrationCluster();
+    cluster = await startSharedMigrationCluster({ maxConcurrency: 4 });
   }, 30_000);
 
   afterAll(async () => {
@@ -56,6 +56,7 @@ describe.skipIf(!fixtureTestsEnabled)('repository migration inverses', () => {
   for (const [index, migration] of migrations.entries()) {
     it.concurrent(
       `round trips migration prefix ${migration.version}`,
+      { timeout: 30_000 },
       async ({ expect: testExpect, onTestFailed }) => {
         if (!cluster) throw new Error('shared migration cluster not initialized');
         const diagnostics = inverseDiagnostics(onTestFailed);
@@ -130,6 +131,7 @@ describe.skipIf(!fixtureTestsEnabled)('repository migration inverses', () => {
   }
   it.concurrent(
     'round trips the complete actual migration directory',
+    { timeout: 30_000 },
     async ({ expect: testExpect, onTestFailed }) => {
       if (!cluster) throw new Error('shared migration cluster not initialized');
       const diagnostics = inverseDiagnostics(onTestFailed);
