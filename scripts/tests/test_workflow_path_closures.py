@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -24,6 +25,7 @@ SHARED_ROOT_INPUTS = {
     "tsconfig.base.json",
     "turbo.json",
     ".node-version",
+    ".npmrc",
     "patches/**",
 }
 
@@ -76,11 +78,22 @@ def required_status_contexts(export_path: Path = RULESET_EXPORT) -> set[str]:
         if rule.get("type") == "required_status_checks":
             for check in rule.get("parameters", {}).get("required_status_checks", []):
                 contexts.add(check["context"])
+    if not contexts:
+        raise ValueError(f"{export_path} defines no required status check contexts")
     return contexts
 
 
 def workflow_triggers(doc: dict) -> dict:
     return doc.get("on", doc.get(True, {}))
+
+
+def overlapping_required_checks(doc: dict, required_contexts: set[str]) -> set[str]:
+    job_names = {
+        job.get("name", job_id)
+        for job_id, job in (doc.get("jobs") or {}).items()
+        if isinstance(job, dict)
+    }
+    return job_names & required_contexts
 
 
 class WorkflowPathClosureTests(unittest.TestCase):
@@ -110,12 +123,7 @@ class WorkflowPathClosureTests(unittest.TestCase):
                 extra_required | {workflow_relpath},
             )
             self.assertEqual(missing, set(), f"{workflow_relpath} {event} missing paths: {missing}")
-        job_names = {
-            job.get("name", job_id)
-            for job_id, job in (doc.get("jobs") or {}).items()
-            if isinstance(job, dict)
-        }
-        overlap = job_names & self.required_contexts
+        overlap = overlapping_required_checks(doc, self.required_contexts)
         self.assertEqual(
             overlap,
             set(),
@@ -161,9 +169,18 @@ class WorkflowPathClosureTests(unittest.TestCase):
 
     def test_negative_control_detects_required_check_overlap(self) -> None:
         doc = yaml.safe_load((ROOT / ".github/workflows/queue-reference.yml").read_text("utf-8"))
-        job_names = {job.get("name", job_id) for job_id, job in doc["jobs"].items()}
-        promoted_required = self.required_contexts | job_names
-        self.assertTrue(job_names & promoted_required)
+        promoted_required = self.required_contexts | {"Real local queue and Temporal handoff"}
+        self.assertEqual(
+            overlapping_required_checks(doc, promoted_required),
+            {"Real local queue and Temporal handoff"},
+        )
+
+    def test_negative_control_rejects_empty_required_status_contexts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            empty_export = Path(tmpdir) / "empty-ruleset.json"
+            empty_export.write_text(json.dumps({"rules": []}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no required status check contexts"):
+                required_status_contexts(empty_export)
 
 
 if __name__ == "__main__":

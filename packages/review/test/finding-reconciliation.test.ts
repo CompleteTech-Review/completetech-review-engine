@@ -43,7 +43,11 @@ async function prior(): Promise<ReconciliationPrior> {
         algorithm: 'ctr-finding/v2' as const,
         anchorCodec: 'typescript-5.9.3/ast-v1' as const,
       }),
-    );
+    )
+    .catch((error: unknown) => {
+      cachedPrior = undefined;
+      throw error;
+    });
   return { ...(await cachedPrior) };
 }
 describe('offline finding reconciliation', () => {

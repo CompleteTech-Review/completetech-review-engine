@@ -16,6 +16,7 @@ on:
       - 'tsconfig.base.json'
       - 'turbo.json'
       - '.node-version'
+      - '.npmrc'
       - '.github/workflows/evidence-operator.yml'
   push:
     branches: [main]
@@ -33,6 +34,7 @@ on:
       - 'tsconfig.base.json'
       - 'turbo.json'
       - '.node-version'
+      - '.npmrc'
       - '.github/workflows/evidence-operator.yml'
   workflow_dispatch:
 
