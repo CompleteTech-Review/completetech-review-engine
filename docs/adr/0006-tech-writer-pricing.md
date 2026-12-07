@@ -1,7 +1,7 @@
 # 0006 — Tech Writer pricing
 
-- **Status:** Proposed
-- **Date:** 2026-11-02
+- **Status:** Accepted (delegated engineering decision)
+- **Date:** 2026-11-02 (accepted 2026-12-07 under explicit owner delegation)
 - **Owner:** CompleteTech LLC
 - **Supersedes:** none
 - **Superseded by:** none
@@ -46,30 +46,42 @@ interview-length bands:
 
 The quote includes the specialist rounds, one verifier pass and one approved write.
 A rewrite after a new draft version costs one additional unit. Unused units are not
-charged. The formula is published alongside the review-unit formula.
+charged. Plan inclusion follows [ADR-0005](0005-tech-writer-delivery.md): Tech
+Writer is included as an optional paid-plan capability billed via these
+pre-session planning-unit quotes (not as a separate flat subscription add-on).
+The formula is published alongside the review-unit formula.
 
-This is a **Proposed** default; the owner may change the bands or include the planner
-in a plan without a separate quote.
+Accepted on 2026-12-07 as a delegated engineering decision under the owner's
+explicit delegation to bind the pre-session quoting model and default interview
+bands for E14 engineering implementation (`CTR-E14-F07-T01`). **Commercial and
+billing boundaries remain enforced:** this delegated acceptance does not activate
+live billing, publish commercial price schedules, or constitute legal/commercial
+terms approval. The owner may adjust unit bands or plan inclusion via a
+superseding ADR before general availability and must review measured session
+economics after the first ten sessions.
 
 ## Consequences
 
-- **Positive:** the customer sees a stable price and the business is insulated from
-  short-term token price changes.
+- **Positive:** the customer sees a stable price, the business is insulated from
+  short-term token price changes, and `CTR-E14-F07-T01` has a settled formula to
+  implement alongside the review-unit quote.
 - **Negative:** very large sessions may be unprofitable; the bands need a cost review
   after the first ten sessions.
-- **Follow-ups:** publish the formula (#878 covers the review quote; planner quote is
-  part of #866); measure actual cost per band before general availability.
-- **Reversibility:** changing published prices requires notice and a new ADR; the
-  mechanism (quote before start) does not change.
+- **Follow-ups:** implement the planning-unit quote (`CTR-E14-F07-T01`) and publish
+  the formula alongside the review-unit quote (#878); measure actual cost per band
+  and complete owner commercial/legal sign-off before general availability.
+- **Reversibility:** changing published prices or bands requires notice and a new
+  ADR; the mechanism (pre-session fixed quote before start) does not change.
 
 ## Evidence
 
 - `planning/requirements.md` CTR-REQ-058 and CTR-REQ-032.
-- No session cost data exists yet; the bands are a proposed starting point, not a
-  measured price.
+- No live session cost data exists yet; the bands are an accepted engineering
+  starting point subject to pre-GA commercial and unit-economics review.
 
 ## Approval
 
-| Date       | Actor             | Action                            |
-| ---------- | ----------------- | --------------------------------- |
-| 2026-11-02 | Goal orchestrator | Proposed with recommended default |
+| Date       | Actor                                              | Action                                                                                                                                   |
+| ---------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-02 | Goal orchestrator                                  | Proposed with recommended default                                                                                                        |
+| 2026-12-07 | Engineering agent, under explicit owner delegation | Accepted fixed planning-unit quote formula and initial bands for E14 implementation; live commercial publication/billing remain separate |
