@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
-  createInstallationClient,
+  createGitObjectClient,
   SnapshotTransportError,
   type InstallationBinding,
 } from './installation-client.js';
@@ -29,9 +29,9 @@ export function createBaseConfigClientInternal(
   transport: typeof fetch = fetch,
 ): BaseConfigClient {
   const binding = Object.freeze({ ...reference });
-  let client: ReturnType<typeof createInstallationClient>;
+  let client: ReturnType<typeof createGitObjectClient>;
   try {
-    client = createInstallationClient(binding, env, transport);
+    client = createGitObjectClient(binding, env, transport);
   } catch {
     throw new SnapshotError('configuration');
   }

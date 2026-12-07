@@ -28,6 +28,8 @@ beforeAll(async () => {
   env = {
     CTR_REVIEW_APP_CLIENT_ID: 'Iv1.review',
     CTR_REVIEW_APP_PRIVATE_KEY_PATH: join(dir, 'key.pem'),
+    CTR_PLANNER_APP_CLIENT_ID: 'Iv1.planner',
+    CTR_PLANNER_APP_PRIVATE_KEY_PATH: join(dir, 'key.pem'),
   };
 });
 afterAll(async () => {
@@ -37,7 +39,7 @@ const json = (value: unknown, status = 200) => new Response(JSON.stringify(value
 const token = () => ({
   token: 'synthetic-token',
   expires_at: new Date(Date.now() + 3600000).toISOString(),
-  permissions: { contents: 'read', pull_requests: 'read' },
+  permissions: { contents: 'read' },
   repositories: [{ id: 123 }],
 });
 function file(content: Buffer = Buffer.from('enabled: true\n')) {
@@ -55,6 +57,7 @@ const dirSha = 'd'.repeat(40);
 function setup(
   base: ReturnType<typeof file> | undefined = file(),
   overrides: Record<string, unknown> = {},
+  app: 'review' | 'planner' = 'review',
 ) {
   const responses: Record<string, unknown> = {
     [`commits/${baseSha}`]: { sha: baseSha, tree: { sha: rootSha } },
@@ -83,9 +86,22 @@ function setup(
     expect(key in responses).toBe(true);
     return json(responses[key]);
   });
-  return { client: createBaseConfigClientInternal(binding, env, transport), transport };
+  return { client: createBaseConfigClientInternal({ ...binding, app }, env, transport), transport };
 }
 describe('pinned base configuration', () => {
+  it.each(['review', 'planner'] as const)(
+    'requests contents read only for the exact %s base-policy repository',
+    async (app) => {
+      const { client, transport } = setup(file(), {}, app);
+      await client.read(request);
+      const mint = transport.mock.calls.find(([, init]) => init?.method === 'POST');
+      expect(JSON.parse(String(mint?.[1]?.body))).toEqual({
+        repository_ids: [binding.repositoryId],
+        permissions: { contents: 'read' },
+      });
+      client.close();
+    },
+  );
   it.each(['addition', 'deletion', 'rename', 'modification'])('ignores a head %s', async () => {
     const entry = file();
     const { client, transport } = setup(entry);
