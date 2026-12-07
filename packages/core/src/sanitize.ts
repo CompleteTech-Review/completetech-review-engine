@@ -1070,25 +1070,30 @@ function scanBareOrFormattedKeys(source: string): ScannedKeyToken[] {
       let runEnd = i + 1;
       while (runEnd < source.length && source.charCodeAt(runEnd) === code) runEnd++;
       const width = runEnd - i;
-      const validOpener =
-        (code === 0x2a && width <= 3) || (code === 0x7e && width === 2) || code === 0x60;
-      if (validOpener) {
-        const innerEnd = scanKeyRunEnd(source, runEnd);
-        if (innerEnd > runEnd) {
-          let closeEnd = innerEnd;
-          while (closeEnd < source.length && source.charCodeAt(closeEnd) === code) closeEnd++;
-          const closeWidth = closeEnd - innerEnd;
-          if ((code === 0x60 && closeWidth === width) || (code !== 0x60 && closeWidth >= width)) {
-            const tokenEnd = innerEnd + width;
-            tokens.push({
-              start: i,
-              end: tokenEnd,
-              inner: source.slice(runEnd, innerEnd),
-              isFormatted: true,
-            });
-            i = tokenEnd;
-            continue;
-          }
+      const innerEnd = scanKeyRunEnd(source, runEnd);
+      if (innerEnd > runEnd) {
+        let closeEnd = innerEnd;
+        while (closeEnd < source.length && source.charCodeAt(closeEnd) === code) closeEnd++;
+        const closeWidth = closeEnd - innerEnd;
+        const matchedWidth =
+          code === 0x2a
+            ? Math.min(width, closeWidth, 3)
+            : code === 0x7e
+              ? width >= 2 && closeWidth >= 2
+                ? 2
+                : 0
+              : Math.min(width, closeWidth);
+        if (matchedWidth > 0) {
+          const tokenStart = runEnd - matchedWidth;
+          const tokenEnd = innerEnd + matchedWidth;
+          tokens.push({
+            start: tokenStart,
+            end: tokenEnd,
+            inner: source.slice(runEnd, innerEnd),
+            isFormatted: true,
+          });
+          i = tokenEnd;
+          continue;
         }
       }
       i = runEnd;
