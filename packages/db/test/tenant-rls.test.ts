@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createConnection, createServer, type Socket } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Pool, type PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -633,6 +637,446 @@ describe.skipIf(!enabled)('tenant row-level security with real service roles', (
       await database.transaction(b, async (q) => (await q.query('SELECT id FROM tenants')).rows),
     ).toEqual([{ id: b }]);
   });
+
+  async function startPostgresFaultProxy(
+    mode:
+      | 'delay-commit-response'
+      | 'delay-post-commit-discard'
+      | 'drop-post-commit-discard'
+      | 'delay-pre-commit',
+    options: { delayMs?: number; startArmed?: boolean; onIntercepted?: () => void } = {},
+  ) {
+    const delayMs = options.delayMs ?? 700;
+    let armed = options.startArmed ?? true;
+    const upstreamPath = join(
+      String(fixture.worker.options.host),
+      `.s.PGSQL.${String(fixture.worker.options.port)}`,
+    );
+    const dir = await mkdtemp(join(tmpdir(), 'ctrpx-'));
+    const listenPath = join(dir, `.s.PGSQL.${String(fixture.worker.options.port)}`);
+    const sockets = new Set<Socket>();
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    let intercepted = 0;
+    let forwardedAfterDelay = false;
+    let resolveUpstreamClosed!: () => void;
+    const upstreamClosed = new Promise<void>((resolve) => {
+      resolveUpstreamClosed = resolve;
+    });
+
+    const server = createServer((clientSocket) => {
+      sockets.add(clientSocket);
+      const serverSocket = createConnection(upstreamPath);
+      sockets.add(serverSocket);
+
+      let startupDone = false;
+      let sawServerCommit = false;
+      let holdingServerFrames = false;
+      const heldServerFrames: Buffer[] = [];
+      let clientBuffer = Buffer.alloc(0);
+      let serverBuffer = Buffer.alloc(0);
+      const socketTimers = new Set<ReturnType<typeof setTimeout>>();
+
+      const cancelSocketTimers = () => {
+        for (const timer of socketTimers) {
+          clearTimeout(timer);
+          timers.delete(timer);
+        }
+        socketTimers.clear();
+      };
+      const closeBoth = () => {
+        cancelSocketTimers();
+        clientSocket.destroy();
+        serverSocket.destroy();
+      };
+      clientSocket.once('close', () => {
+        cancelSocketTimers();
+        sockets.delete(clientSocket);
+        serverSocket.destroy();
+      });
+      serverSocket.once('close', () => {
+        cancelSocketTimers();
+        sockets.delete(serverSocket);
+        clientSocket.destroy();
+        if (intercepted > 0) resolveUpstreamClosed();
+      });
+      clientSocket.on('error', closeBoth);
+      serverSocket.on('error', closeBoth);
+
+      serverSocket.on('data', (chunk: Buffer) => {
+        serverBuffer = Buffer.concat([serverBuffer, chunk]);
+        while (serverBuffer.length >= 5) {
+          const type = serverBuffer[0]!;
+          const length = serverBuffer.readInt32BE(1);
+          if (serverBuffer.length < 1 + length) break;
+          const frame = Buffer.from(serverBuffer.subarray(0, 1 + length));
+          serverBuffer = serverBuffer.subarray(1 + length);
+          const isCommitComplete =
+            type === 0x43 && frame.subarray(5).toString('utf8') === 'COMMIT\0';
+          if (armed && isCommitComplete) {
+            sawServerCommit = true;
+          }
+          if (mode === 'delay-commit-response' && armed && isCommitComplete && intercepted === 0) {
+            intercepted++;
+            holdingServerFrames = true;
+            heldServerFrames.push(frame);
+            options.onIntercepted?.();
+            const timer = setTimeout(() => {
+              timers.delete(timer);
+              socketTimers.delete(timer);
+              holdingServerFrames = false;
+              for (const pending of heldServerFrames.splice(0)) {
+                if (!clientSocket.destroyed) clientSocket.write(pending);
+              }
+            }, delayMs);
+            timers.add(timer);
+            socketTimers.add(timer);
+            continue;
+          }
+          if (holdingServerFrames) {
+            heldServerFrames.push(frame);
+            continue;
+          }
+          if (!clientSocket.destroyed) clientSocket.write(frame);
+        }
+      });
+
+      clientSocket.on('data', (chunk: Buffer) => {
+        clientBuffer = Buffer.concat([clientBuffer, chunk]);
+        if (!startupDone) {
+          if (clientBuffer.length < 4) return;
+          const startupLength = clientBuffer.readInt32BE(0);
+          if (clientBuffer.length < startupLength) return;
+          const startupFrame = Buffer.from(clientBuffer.subarray(0, startupLength));
+          clientBuffer = clientBuffer.subarray(startupLength);
+          startupDone = true;
+          if (!serverSocket.destroyed) serverSocket.write(startupFrame);
+        }
+        while (clientBuffer.length >= 5) {
+          const type = clientBuffer[0]!;
+          const length = clientBuffer.readInt32BE(1);
+          if (clientBuffer.length < 1 + length) break;
+          const frame = Buffer.from(clientBuffer.subarray(0, 1 + length));
+          clientBuffer = clientBuffer.subarray(1 + length);
+          const queryText = type === 0x51 ? frame.subarray(5).toString('utf8') : '';
+          if (
+            mode === 'delay-pre-commit' &&
+            armed &&
+            intercepted === 0 &&
+            queryText === 'COMMIT\0'
+          ) {
+            intercepted++;
+            options.onIntercepted?.();
+            const timer = setTimeout(() => {
+              timers.delete(timer);
+              socketTimers.delete(timer);
+              if (!serverSocket.destroyed && !clientSocket.destroyed) {
+                forwardedAfterDelay = true;
+                serverSocket.write(frame);
+              }
+            }, delayMs);
+            timers.add(timer);
+            socketTimers.add(timer);
+            continue;
+          }
+          if (
+            mode === 'delay-post-commit-discard' &&
+            armed &&
+            sawServerCommit &&
+            intercepted === 0 &&
+            queryText === 'DISCARD ALL\0'
+          ) {
+            intercepted++;
+            options.onIntercepted?.();
+            const timer = setTimeout(() => {
+              timers.delete(timer);
+              socketTimers.delete(timer);
+              if (!serverSocket.destroyed) serverSocket.write(frame);
+            }, delayMs);
+            timers.add(timer);
+            socketTimers.add(timer);
+            continue;
+          }
+          if (
+            mode === 'drop-post-commit-discard' &&
+            armed &&
+            sawServerCommit &&
+            intercepted === 0 &&
+            queryText === 'DISCARD ALL\0'
+          ) {
+            intercepted++;
+            options.onIntercepted?.();
+            closeBoth();
+            return;
+          }
+          if (!serverSocket.destroyed) serverSocket.write(frame);
+        }
+      });
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(listenPath, resolve);
+    });
+
+    const url = new URL('postgresql://localhost/postgres');
+    url.username = 'tenant_service';
+    url.password = password;
+    url.searchParams.set('host', dir);
+    url.searchParams.set('port', String(fixture.worker.options.port));
+
+    return {
+      connectionString: url.toString(),
+      arm: () => {
+        armed = true;
+      },
+      intercepted: () => intercepted,
+      forwardedAfterDelay: () => forwardedAfterDelay,
+      upstreamClosed,
+      async close() {
+        for (const timer of timers) clearTimeout(timer);
+        for (const socket of sockets) socket.destroy();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await rm(dir, { recursive: true, force: true });
+      },
+    };
+  }
+
+  it('preserves committed transaction outcomes across in-flight COMMIT acknowledgment delays and post-COMMIT reset failures without reusing un-reset sessions', async () => {
+    // Sub-case 0: Server COMMIT CommandComplete delayed past transactionTimeoutMs (within bounded grace).
+    const commitAckProxy = await startPostgresFaultProxy('delay-commit-response', {
+      delayMs: 500,
+      startArmed: false,
+    });
+    const commitAckDb = openTenantDatabase({
+      connectionString: commitAckProxy.connectionString,
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 1000,
+    });
+    try {
+      // Warm up pooled connection before arming the fault so setup time never races the deadline.
+      await commitAckDb.transaction(a, async () => undefined);
+      commitAckProxy.arm();
+      const committedId = randomUUID();
+      const startedAt = performance.now();
+      const result = await commitAckDb.transaction(a, async (q) => {
+        await q.query(
+          "INSERT INTO organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,9800,'commit-ack-delay')",
+          [committedId, a],
+        );
+        const waitMs = Math.max(0, 750 - (performance.now() - startedAt));
+        if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+        return 'committed-despite-commit-ack-delay';
+      });
+      const elapsedMs = performance.now() - startedAt;
+      expect(result).toBe('committed-despite-commit-ack-delay');
+      expect(commitAckProxy.intercepted()).toBe(1);
+      expect(elapsedMs).toBeGreaterThanOrEqual(1000);
+      expect(
+        (
+          await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [
+            committedId,
+          ])
+        ).rowCount,
+      ).toBe(1);
+      expect(
+        await commitAckDb.transaction(
+          b,
+          async (q) => (await q.query('SELECT id FROM tenants')).rows,
+        ),
+      ).toEqual([{ id: b }]);
+    } finally {
+      await commitAckDb.close();
+      await commitAckProxy.close();
+    }
+
+    // Sub-case A: Post-COMMIT DISCARD ALL stalls past transactionTimeoutMs & cleanup bound,
+    // driven deterministically via proxy interception + AbortController without a tight wall-clock race.
+    const stallAbort = new AbortController();
+    const stallProxy = await startPostgresFaultProxy('delay-post-commit-discard', {
+      delayMs: 1200,
+      startArmed: false,
+      onIntercepted: () => stallAbort.abort(),
+    });
+    const stallDb = openTenantDatabase({
+      connectionString: stallProxy.connectionString,
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 1500,
+    });
+    try {
+      await stallDb.transaction(a, async () => undefined);
+      stallProxy.arm();
+      const committedId = randomUUID();
+      let firstPid = -1;
+      const result = await stallDb.transaction(
+        a,
+        async (q) => {
+          firstPid = (await q.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!
+            .pid;
+          await q.query('CREATE TEMP TABLE post_commit_poison (id integer)');
+          await q.query(
+            "INSERT INTO organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,9801,'post-commit-stall')",
+            [committedId, a],
+          );
+          return 'committed-despite-reset-stall';
+        },
+        stallAbort.signal,
+      );
+      expect(result).toBe('committed-despite-reset-stall');
+      expect(stallProxy.intercepted()).toBe(1);
+      expect(
+        (
+          await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [
+            committedId,
+          ])
+        ).rowCount,
+      ).toBe(1);
+      // Un-reset connection must have been discarded; next checkout uses a fresh backend with no temp poison.
+      const followUp = await stallDb.transaction(b, async (q) => ({
+        pid: (await q.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid,
+        poison: (await q.query("SELECT to_regclass('pg_temp.post_commit_poison') AS name")).rows[0]
+          ?.name,
+        tenants: (await q.query('SELECT id FROM tenants')).rows,
+      }));
+      expect(followUp.pid).not.toBe(firstPid);
+      expect(followUp.poison).toBeNull();
+      expect(followUp.tenants).toEqual([{ id: b }]);
+    } finally {
+      await stallDb.close();
+      await stallProxy.close();
+    }
+
+    // Sub-case B: Connection drops during post-COMMIT DISCARD ALL.
+    const dropProxy = await startPostgresFaultProxy('drop-post-commit-discard', {
+      startArmed: false,
+    });
+    const dropDb = openTenantDatabase({
+      connectionString: dropProxy.connectionString,
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 1500,
+    });
+    try {
+      await dropDb.transaction(a, async () => undefined);
+      dropProxy.arm();
+      const committedId = randomUUID();
+      const result = await dropDb.transaction(a, async (q) => {
+        await q.query(
+          "INSERT INTO organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,9802,'post-commit-drop')",
+          [committedId, a],
+        );
+        return 'committed-despite-reset-drop';
+      });
+      expect(result).toBe('committed-despite-reset-drop');
+      expect(dropProxy.intercepted()).toBe(1);
+      expect(
+        (
+          await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [
+            committedId,
+          ])
+        ).rowCount,
+      ).toBe(1);
+      expect(
+        await dropDb.transaction(b, async (q) => (await q.query('SELECT id FROM tenants')).rows),
+      ).toEqual([{ id: b }]);
+    } finally {
+      await dropDb.close();
+      await dropProxy.close();
+    }
+
+    // Sub-case C (negative control): Pre-COMMIT timeout past commit grace MUST still fail closed and roll back.
+    const preCommitDelayMs = 700;
+    const preCommitProxy = await startPostgresFaultProxy('delay-pre-commit', {
+      delayMs: preCommitDelayMs,
+      startArmed: false,
+    });
+    const preCommitDb = openTenantDatabase({
+      connectionString: preCommitProxy.connectionString,
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 250,
+    });
+    try {
+      await preCommitDb.transaction(a, async () => undefined);
+      preCommitProxy.arm();
+      const rolledBackId = randomUUID();
+      const startedAt = performance.now();
+      await expect(
+        preCommitDb.transaction(a, async (q) => {
+          await q.query(
+            "INSERT INTO organizations (id,tenant_id,github_org_id,login) VALUES ($1,$2,9803,'pre-commit-timeout')",
+            [rolledBackId, a],
+          );
+          return 'must-not-succeed';
+        }),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      expect(preCommitProxy.intercepted()).toBe(1);
+      // Wait for confirmed upstream socket teardown AND past the full delay window before asserting rollback.
+      await preCommitProxy.upstreamClosed;
+      const waitPastDelay = Math.max(0, preCommitDelayMs + 100 - (performance.now() - startedAt));
+      if (waitPastDelay > 0) await new Promise((resolve) => setTimeout(resolve, waitPastDelay));
+      expect(preCommitProxy.forwardedAfterDelay()).toBe(false);
+      expect(
+        (
+          await fixture.admin.query(`SELECT id FROM "${schema}".organizations WHERE id=$1`, [
+            rolledBackId,
+          ])
+        ).rowCount,
+      ).toBe(0);
+    } finally {
+      await preCommitDb.close();
+      await preCommitProxy.close();
+    }
+  }, 20_000);
+
+  it('honors transactionTimeoutMs above 2000ms during pooled checkout waits without premature pool aborts', async () => {
+    const db = openTenantDatabase({
+      connectionString: connectionString(),
+      schema,
+      maxConnections: 1,
+      transactionTimeoutMs: 4500,
+    });
+    let entered!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let releaseHold!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      releaseHold = resolve;
+    });
+    const first = db.transaction(a, async (q) => {
+      await q.query('SELECT 1');
+      entered();
+      await hold;
+      return 'first-ok';
+    });
+    try {
+      await Promise.race([
+        ready,
+        first.then(() => {
+          throw new Error('Held transaction resolved before signaling readiness');
+        }),
+      ]);
+      // Hold connection for 2200ms (> old hardcoded 2000ms connectionTimeoutMillis, < 4500ms budget).
+      const timer = setTimeout(releaseHold, 2200);
+      try {
+        const second = db.transaction(
+          b,
+          async (q) => (await q.query('SELECT id FROM tenants')).rows,
+        );
+        const [firstResult, secondResult] = await Promise.all([first, second]);
+        expect(firstResult).toBe('first-ok');
+        expect(secondResult).toEqual([{ id: b }]);
+      } finally {
+        clearTimeout(timer);
+      }
+    } finally {
+      releaseHold();
+      await first.catch(() => {});
+      await db.close();
+    }
+  }, 15_000);
 });
 
 describe.skipIf(!enabled)('RLS migration rollback inspection', () => {

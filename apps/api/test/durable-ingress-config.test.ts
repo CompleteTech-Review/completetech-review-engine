@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  METADATA_COMMIT_ACK_GRACE_MS,
+  METADATA_POST_COMMIT_RESET_TIMEOUT_MS,
+  TENANT_COMMIT_ACK_GRACE_MS,
+  TENANT_POST_COMMIT_RESET_TIMEOUT_MS,
+} from '@ctr/db';
+import {
   createDurableIngress,
   durableIngressOptionsFromEnv,
+  LOCAL_REFERENCE_DATABASE_OPTIONS,
   LOCAL_REFERENCE_DISPATCH_OPTIONS,
   LOCAL_REFERENCE_INGRESS_LIMITS,
   validateLocalIngressDatabaseUrl,
@@ -60,6 +67,21 @@ describe('ingress runtime configuration (no network)', () => {
     expect(LOCAL_REFERENCE_DISPATCH_OPTIONS.batchSize).toBe(
       LOCAL_REFERENCE_INGRESS_LIMITS.requestBounds.capacity,
     );
+    expect(LOCAL_REFERENCE_DATABASE_OPTIONS.maxConnections).toBe(
+      LOCAL_REFERENCE_INGRESS_LIMITS.requestBounds.capacity,
+    );
+    expect(LOCAL_REFERENCE_DATABASE_OPTIONS.transactionTimeoutMs).toBeGreaterThan(4000);
+    expect(
+      LOCAL_REFERENCE_DATABASE_OPTIONS.transactionTimeoutMs +
+        TENANT_COMMIT_ACK_GRACE_MS +
+        TENANT_POST_COMMIT_RESET_TIMEOUT_MS,
+    ).toBeLessThan(LOCAL_REFERENCE_DISPATCH_OPTIONS.deadlineMs);
+    expect(LOCAL_REFERENCE_DATABASE_OPTIONS.metadataQueryTimeoutMs).toBeGreaterThan(4000);
+    expect(
+      LOCAL_REFERENCE_DATABASE_OPTIONS.metadataQueryTimeoutMs +
+        METADATA_COMMIT_ACK_GRACE_MS +
+        METADATA_POST_COMMIT_RESET_TIMEOUT_MS,
+    ).toBeLessThan(LOCAL_REFERENCE_DISPATCH_OPTIONS.deadlineMs);
   });
   it('keeps unconfigured environments unavailable without credential fallback', () => {
     expect(

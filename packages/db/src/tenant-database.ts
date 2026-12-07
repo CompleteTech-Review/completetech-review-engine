@@ -3,6 +3,8 @@ import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SCHEMA = /^[a-z_][a-z0-9_]{0,62}$/;
+export const TENANT_COMMIT_ACK_GRACE_MS = 1_000;
+export const TENANT_POST_COMMIT_RESET_TIMEOUT_MS = 500;
 
 export class TenantDatabaseError extends Error {
   constructor(
@@ -116,10 +118,17 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
     deadlineMs > 60_000
   )
     throw new TenantDatabaseError('invalid_options');
+  // Reserve remaining budget for transaction SQL + COMMIT instead of letting pool
+  // checkout consume the entire transactionTimeoutMs window.
+  const checkoutTimeoutMs = Math.min(
+    deadlineMs,
+    5_000,
+    Math.max(2_000, Math.floor(deadlineMs * 0.6)),
+  );
   const pool = new Pool({
     connectionString: options.connectionString,
     max,
-    connectionTimeoutMillis: 2000,
+    connectionTimeoutMillis: checkoutTimeoutMs,
   });
   // Checked-out clients have a separate guard; idle errors must not crash a service.
   pool.on('error', () => {});
@@ -133,7 +142,8 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
     ): Promise<T> {
       if (!UUID.test(tenantId)) throw new TenantDatabaseError('invalid_tenant');
       if (closed || signal?.aborted) throw new TenantDatabaseError('unavailable');
-      const observedAt = options.onIngressDatabaseEvent ? performance.now() : 0;
+      const startedAt = performance.now();
+      const observedAt = options.onIngressDatabaseEvent ? startedAt : 0;
       let checkoutReported = false;
       const reportCheckout =
         options.onIngressDatabaseEvent &&
@@ -151,10 +161,15 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
       let released = false;
       let broken = false;
       let stopped = false;
+      let committedOk = false;
+      let onError: (() => void) | undefined;
+      let cleanup: (() => void) | undefined;
       const release = (discard: boolean) => {
         if (client && !released) {
           released = true;
-          client.release(discard || broken);
+          const destroy = discard || broken;
+          if (!destroy) cleanup?.();
+          client.release(destroy);
         }
       };
       const abort = () => {
@@ -164,6 +179,7 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
       let timer: ReturnType<typeof setTimeout> | undefined;
       let rejectStopped: ((error: TenantDatabaseError) => void) | undefined;
       const stop = () => {
+        if (committedOk) return;
         abort();
         rejectStopped?.(new TenantDatabaseError('unavailable'));
       };
@@ -174,17 +190,19 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
         } catch {
           throw new TenantDatabaseError('unavailable');
         }
-        const onError = () => {
+        onError = () => {
           broken = true;
         };
-        const cleanup = () => {
-          client?.removeListener('error', onError);
-          client?.removeListener('end', cleanup);
+        cleanup = () => {
+          if (onError) client?.removeListener('error', onError);
+          if (cleanup) client?.removeListener('end', cleanup);
         };
         client.on('error', onError);
         client.once('end', cleanup);
         if (stopped) {
-          release(true);
+          // No SQL has been issued on this checked-out connection; return healthy
+          // idle sessions to the pool instead of amplifying reconnect churn.
+          release(false);
           throw new TenantDatabaseError('unavailable');
         }
         const queries: TenantQueries = {
@@ -207,7 +225,10 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
             "SELECT set_config('search_path', $1, true), set_config('app.tenant_id', $2, true)",
             [`pg_catalog, "${schema}", pg_temp`, tenantId],
           );
-          await queries.query("SET LOCAL statement_timeout = '4000ms'");
+          const remainingBeforeStmt = Math.floor(deadlineMs - (performance.now() - startedAt));
+          if (remainingBeforeStmt < 50) throw new TenantDatabaseError('unavailable');
+          const statementTimeoutMs = Math.max(50, Math.min(4000, remainingBeforeStmt));
+          await queries.query(`SET LOCAL statement_timeout = '${statementTimeoutMs}ms'`);
           await queries.query(
             "SELECT set_config('synchronous_commit', CASE WHEN current_setting('synchronous_commit') = 'off' THEN 'local' ELSE current_setting('synchronous_commit') END, true)",
           );
@@ -224,13 +245,68 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
           } finally {
             operationActive = false;
           }
+          if (stopped || released || broken || !client || signal?.aborted) {
+            release(true);
+            throw new TenantDatabaseError('unavailable');
+          }
+          // Enter bounded committing phase before sending COMMIT so an in-flight
+          // WAL fsync is not severed by the pre-commit transactionTimeoutMs timer.
+          if (timer) {
+            clearTimeout(timer);
+            timer = undefined;
+          }
+          const remainingBeforeCommit = Math.max(0, deadlineMs - (performance.now() - startedAt));
+          const commitTimeoutMs = Math.max(
+            remainingBeforeCommit,
+            Math.min(deadlineMs, TENANT_COMMIT_ACK_GRACE_MS),
+          );
+          timer = setTimeout(stop, commitTimeoutMs);
           const committed = await queries.query('COMMIT');
           // PostgreSQL responds ROLLBACK if a callback swallowed an error that
           // left the transaction aborted. Never acknowledge that as success.
           if (committed.command !== 'COMMIT') throw new TenantDatabaseError('unavailable');
-          await queries.query('DISCARD ALL');
-          release(false);
-          cleanup();
+          if (stopped) {
+            release(true);
+            throw new TenantDatabaseError('unavailable');
+          }
+          // PostgreSQL durably acknowledged COMMIT. Disarm the commit deadline so
+          // post-commit session reset cannot turn a committed write into unavailable.
+          committedOk = true;
+          if (timer) {
+            clearTimeout(timer);
+            timer = undefined;
+          }
+          signal?.removeEventListener('abort', stop);
+
+          // Reset the session before pool reuse; if reset fails, stalls, or the
+          // caller aborted, discard the connection rather than risk session leakage.
+          let resetOk = false;
+          if (!broken && !released && client && !signal?.aborted) {
+            let resetTimer: ReturnType<typeof setTimeout> | undefined;
+            let onResetAbort: (() => void) | undefined;
+            const discardPromise = client.query('DISCARD ALL').then(
+              () => true,
+              () => false,
+            );
+            try {
+              resetOk = await Promise.race([
+                discardPromise,
+                new Promise<false>((resolve) => {
+                  onResetAbort = () => resolve(false);
+                  resetTimer = setTimeout(
+                    () => resolve(false),
+                    TENANT_POST_COMMIT_RESET_TIMEOUT_MS,
+                  );
+                  resetTimer.unref();
+                  signal?.addEventListener('abort', onResetAbort, { once: true });
+                }),
+              ]);
+            } finally {
+              if (resetTimer) clearTimeout(resetTimer);
+              if (onResetAbort) signal?.removeEventListener('abort', onResetAbort);
+            }
+          }
+          release(!resetOk);
           return value;
         } catch (error) {
           // Discard rather than risk leaking a tenant, changed role, or uncertain transaction.

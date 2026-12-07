@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createConnection, createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -2653,5 +2655,131 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     });
     expect(recovered?.reference.id).toBe(ordered[1]);
     expect(await isolated.confirm(recovered!)).toBe(true);
+  });
+
+  it('validates metadata pool/timeout options fail-closed and preserves committed reads when post-COMMIT reset drops', async () => {
+    for (const invalid of [
+      { maxConnections: 0 },
+      { maxConnections: 21 },
+      { maxConnections: 1.5 },
+      { queryTimeoutMs: 50 },
+      { queryTimeoutMs: 60_001 },
+    ]) {
+      expect(() =>
+        openIngressMetadata({
+          connectionString: connectionString('ingress_metadata'),
+          schema,
+          ...invalid,
+        }),
+      ).toThrow('Invalid ingress metadata configuration');
+    }
+
+    const upstreamPath = join(
+      String(fixture.worker.options.host),
+      `.s.PGSQL.${String(fixture.worker.options.port)}`,
+    );
+    const dir = await mkdtemp(join(tmpdir(), 'ctrmx-'));
+    const listenPath = join(dir, `.s.PGSQL.${String(fixture.worker.options.port)}`);
+    const sockets = new Set<Socket>();
+    let intercepted = 0;
+    const server = createServer((clientSocket) => {
+      sockets.add(clientSocket);
+      const serverSocket = createConnection(upstreamPath);
+      sockets.add(serverSocket);
+      let startupDone = false;
+      let sawServerCommit = false;
+      let clientBuffer = Buffer.alloc(0);
+      let serverBuffer = Buffer.alloc(0);
+      const closeBoth = () => {
+        clientSocket.destroy();
+        serverSocket.destroy();
+      };
+      clientSocket.once('close', () => {
+        sockets.delete(clientSocket);
+        serverSocket.destroy();
+      });
+      serverSocket.once('close', () => {
+        sockets.delete(serverSocket);
+        clientSocket.destroy();
+      });
+      clientSocket.on('error', closeBoth);
+      serverSocket.on('error', closeBoth);
+      serverSocket.on('data', (chunk: Buffer) => {
+        serverBuffer = Buffer.concat([serverBuffer, chunk]);
+        while (serverBuffer.length >= 5) {
+          const type = serverBuffer[0]!;
+          const length = serverBuffer.readInt32BE(1);
+          if (serverBuffer.length < 1 + length) break;
+          const frame = serverBuffer.subarray(0, 1 + length);
+          serverBuffer = serverBuffer.subarray(1 + length);
+          if (type === 0x43 && frame.subarray(5).toString('utf8') === 'COMMIT\0')
+            sawServerCommit = true;
+          if (!clientSocket.destroyed) clientSocket.write(frame);
+        }
+      });
+      clientSocket.on('data', (chunk: Buffer) => {
+        clientBuffer = Buffer.concat([clientBuffer, chunk]);
+        if (!startupDone) {
+          if (clientBuffer.length < 4) return;
+          const startupLength = clientBuffer.readInt32BE(0);
+          if (clientBuffer.length < startupLength) return;
+          const startupFrame = clientBuffer.subarray(0, startupLength);
+          clientBuffer = clientBuffer.subarray(startupLength);
+          startupDone = true;
+          if (!serverSocket.destroyed) serverSocket.write(startupFrame);
+        }
+        while (clientBuffer.length >= 5) {
+          const type = clientBuffer[0]!;
+          const length = clientBuffer.readInt32BE(1);
+          if (clientBuffer.length < 1 + length) break;
+          const frame = clientBuffer.subarray(0, 1 + length);
+          clientBuffer = clientBuffer.subarray(1 + length);
+          const queryText = type === 0x51 ? frame.subarray(5).toString('utf8') : '';
+          if (sawServerCommit && intercepted === 0 && queryText === 'DISCARD ALL\0') {
+            intercepted++;
+            closeBoth();
+            return;
+          }
+          if (!serverSocket.destroyed) serverSocket.write(frame);
+        }
+      });
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(listenPath, resolve);
+    });
+    const proxyUrl = new URL(connectionString('ingress_metadata'));
+    proxyUrl.searchParams.set('host', dir);
+    const resilient = openIngressMetadata({
+      connectionString: proxyUrl.toString(),
+      schema,
+      maxConnections: 4,
+      queryTimeoutMs: 4500,
+    });
+    try {
+      const binding = bindings[0]!;
+      const resolved = await resilient.resolve(
+        binding.app,
+        binding.appId,
+        binding.githubInstallationId,
+      );
+      expect(resolved).toEqual({
+        tenantId: binding.tenantId,
+        installationId: binding.installationId,
+      });
+      expect(intercepted).toBe(1);
+      // Follow-up query recovers cleanly on a fresh pooled connection.
+      expect(
+        await resilient.resolve(binding.app, binding.appId, binding.githubInstallationId),
+      ).toEqual({
+        tenantId: binding.tenantId,
+        installationId: binding.installationId,
+      });
+    } finally {
+      await resilient.close();
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
