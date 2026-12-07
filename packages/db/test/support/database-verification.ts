@@ -362,6 +362,7 @@ interface PhaseResult {
   code: number | null;
   signal: NodeJS.Signals | null;
   passed: boolean;
+  durationMs: number;
   stopReason?: 'cancelled' | 'timeout';
   failureCategory?: string;
   outputBytes: number;
@@ -374,6 +375,7 @@ async function runPhase(
   env: NodeJS.ProcessEnv,
   secrets: readonly string[],
 ): Promise<{ result: PhaseResult; output: string }> {
+  const startedAt = performance.now();
   const log = new BoundedLog(secrets, phase.expectedOutput);
   let stopReason: PhaseResult['stopReason'];
   let spawnFailed = false;
@@ -441,6 +443,7 @@ async function runPhase(
     name: phase.name,
     ...result,
     passed,
+    durationMs: Math.round(performance.now() - startedAt),
     ...(stopReason ? { stopReason } : {}),
     ...(failureCategory ? { failureCategory } : {}),
     outputBytes: log.totalBytes,
@@ -588,9 +591,16 @@ export async function runDatabaseVerification(
   let cleanupFailureCategory: string | undefined;
   let startupCleanup: ReturnType<typeof observedStartupCleanup>;
   let resultWriteFailed = false;
+  const runStartedAt = performance.now();
+  let capacityCheckMs: number | undefined;
+  let clusterStartMs: number | undefined;
+  let clusterCloseMs: number | undefined;
+  let disposalWaitMs: number | undefined;
   let cluster: OwnedCluster | undefined;
   try {
+    const capacityStart = performance.now();
     const capacity = await (ports.capacity ?? temporaryCapacity)(parent);
+    capacityCheckMs = Math.round(performance.now() - capacityStart);
     await writeJson(join(archive, 'capacity.json'), { parent, ...capacity });
     if (capacity.filesystemAvailableBytes < MIN_FREE_BYTES)
       throw new VerificationFailure('filesystem-space-insufficient');
@@ -599,7 +609,9 @@ export async function runDatabaseVerification(
     temporary = await mkdtemp(join(parent, 'ctrverify-'));
     if (options.signal?.aborted) throw new VerificationFailure('cancelled');
     // Startup is bounded by the fixture's own deadlines; cancellation then closes it.
+    const clusterStart = performance.now();
     cluster = await (ports.start ?? startOwnedCluster)(temporary);
+    clusterStartMs = Math.round(performance.now() - clusterStart);
     const url = connectionUrl(cluster.connection);
     await writeJson(join(archive, 'owned.json'), {
       temporary,
@@ -617,7 +629,19 @@ export async function runDatabaseVerification(
     const secrets = [url, cluster.connection.password, ...inheritedSecrets(process.env)];
     for (const phase of phases) {
       if (options.signal?.aborted) throw new VerificationFailure('cancelled');
-      const { result, output } = await runPhase(phase, options, env, secrets);
+      const effectivePhase =
+        ports.phases === undefined && phase.name === 'tests'
+          ? {
+              ...phase,
+              args: [
+                ...phase.args,
+                '--reporter=default',
+                '--reporter=json',
+                `--outputFile.json=${join(archive, 'tests-vitest.json')}`,
+              ],
+            }
+          : phase;
+      const { result, output } = await runPhase(effectivePhase, options, env, secrets);
       phaseResults.push(result);
       const writes = await Promise.allSettled([
         writeFile(join(archive, `${phase.name}.log`), output, { mode: 0o600 }),
@@ -645,14 +669,18 @@ export async function runDatabaseVerification(
           );
   } finally {
     if (cluster) {
+      const closeStart = performance.now();
       try {
         await cluster.close();
       } catch {
         cleanupFailureCategory = 'cluster-cleanup-failed';
+      } finally {
+        clusterCloseMs = Math.round(performance.now() - closeStart);
       }
     }
     if (temporary) {
       retainedTemporary = temporary;
+      const disposalStart = performance.now();
       try {
         // The watchdogs own cluster data. Wait for their disposal; never delete a ctrpg root.
         const deadline = Date.now() + (options.cleanupWaitMs ?? 15_000);
@@ -668,6 +696,8 @@ export async function runDatabaseVerification(
         }
       } catch {
         cleanupFailureCategory ??= 'temporary-cleanup-failed';
+      } finally {
+        disposalWaitMs = Math.round(performance.now() - disposalStart);
       }
     }
     if (options.signal?.aborted) failure ??= new VerificationFailure('cancelled');
@@ -679,11 +709,19 @@ export async function runDatabaseVerification(
       cleanupFailureCategory,
       startupCleanup,
       ...(archiveFinalizationFailed ? { archiveFinalizationFailed } : {}),
-      phases: phaseResults.map(({ name, passed, failureCategory }) => ({
+      phases: phaseResults.map(({ name, passed, failureCategory, durationMs }) => ({
         name,
         passed,
         failureCategory,
+        durationMs,
       })),
+      timings: {
+        ...(capacityCheckMs !== undefined ? { capacityCheckMs } : {}),
+        ...(clusterStartMs !== undefined ? { clusterStartMs } : {}),
+        ...(clusterCloseMs !== undefined ? { clusterCloseMs } : {}),
+        ...(disposalWaitMs !== undefined ? { disposalWaitMs } : {}),
+        totalMs: Math.round(performance.now() - runStartedAt),
+      },
       ...(phaseEvidenceFailures.length ? { phaseEvidenceFailures } : {}),
       dataRetention: retainedTemporary ? 'cluster disposal not confirmed' : 'owned data removed',
       ...(retainedTemporary ? { retainedTemporary } : {}),
