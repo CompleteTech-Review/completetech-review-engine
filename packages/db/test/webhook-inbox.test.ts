@@ -2681,24 +2681,41 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     const dir = await mkdtemp(join(tmpdir(), 'ctrmx-'));
     const listenPath = join(dir, `.s.PGSQL.${String(fixture.worker.options.port)}`);
     const sockets = new Set<Socket>();
-    let intercepted = 0;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    let dropIntercepted = 0;
+    let commitAbortIntercepted = 0;
+    let mode: 'drop-discard' | 'delay-commit-response' | 'passthrough' = 'drop-discard';
+    const commitAbort = new AbortController();
     const server = createServer((clientSocket) => {
       sockets.add(clientSocket);
       const serverSocket = createConnection(upstreamPath);
       sockets.add(serverSocket);
       let startupDone = false;
       let sawServerCommit = false;
+      let holdingServerFrames = false;
+      const heldServerFrames: Buffer[] = [];
       let clientBuffer = Buffer.alloc(0);
       let serverBuffer = Buffer.alloc(0);
+      const socketTimers = new Set<ReturnType<typeof setTimeout>>();
+      const cancelSocketTimers = () => {
+        for (const timer of socketTimers) {
+          clearTimeout(timer);
+          timers.delete(timer);
+        }
+        socketTimers.clear();
+      };
       const closeBoth = () => {
+        cancelSocketTimers();
         clientSocket.destroy();
         serverSocket.destroy();
       };
       clientSocket.once('close', () => {
+        cancelSocketTimers();
         sockets.delete(clientSocket);
         serverSocket.destroy();
       });
       serverSocket.once('close', () => {
+        cancelSocketTimers();
         sockets.delete(serverSocket);
         clientSocket.destroy();
       });
@@ -2710,10 +2727,36 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           const type = serverBuffer[0]!;
           const length = serverBuffer.readInt32BE(1);
           if (serverBuffer.length < 1 + length) break;
-          const frame = serverBuffer.subarray(0, 1 + length);
+          const frame = Buffer.from(serverBuffer.subarray(0, 1 + length));
           serverBuffer = serverBuffer.subarray(1 + length);
-          if (type === 0x43 && frame.subarray(5).toString('utf8') === 'COMMIT\0')
-            sawServerCommit = true;
+          const isCommitComplete =
+            type === 0x43 && frame.subarray(5).toString('utf8') === 'COMMIT\0';
+          if (isCommitComplete) sawServerCommit = true;
+          if (
+            mode === 'delay-commit-response' &&
+            isCommitComplete &&
+            commitAbortIntercepted === 0
+          ) {
+            commitAbortIntercepted++;
+            holdingServerFrames = true;
+            heldServerFrames.push(frame);
+            commitAbort.abort();
+            const timer = setTimeout(() => {
+              timers.delete(timer);
+              socketTimers.delete(timer);
+              holdingServerFrames = false;
+              for (const pending of heldServerFrames.splice(0)) {
+                if (!clientSocket.destroyed) clientSocket.write(pending);
+              }
+            }, 250);
+            timers.add(timer);
+            socketTimers.add(timer);
+            continue;
+          }
+          if (holdingServerFrames) {
+            heldServerFrames.push(frame);
+            continue;
+          }
           if (!clientSocket.destroyed) clientSocket.write(frame);
         }
       });
@@ -2723,7 +2766,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           if (clientBuffer.length < 4) return;
           const startupLength = clientBuffer.readInt32BE(0);
           if (clientBuffer.length < startupLength) return;
-          const startupFrame = clientBuffer.subarray(0, startupLength);
+          const startupFrame = Buffer.from(clientBuffer.subarray(0, startupLength));
           clientBuffer = clientBuffer.subarray(startupLength);
           startupDone = true;
           if (!serverSocket.destroyed) serverSocket.write(startupFrame);
@@ -2732,11 +2775,16 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
           const type = clientBuffer[0]!;
           const length = clientBuffer.readInt32BE(1);
           if (clientBuffer.length < 1 + length) break;
-          const frame = clientBuffer.subarray(0, 1 + length);
+          const frame = Buffer.from(clientBuffer.subarray(0, 1 + length));
           clientBuffer = clientBuffer.subarray(1 + length);
           const queryText = type === 0x51 ? frame.subarray(5).toString('utf8') : '';
-          if (sawServerCommit && intercepted === 0 && queryText === 'DISCARD ALL\0') {
-            intercepted++;
+          if (
+            mode === 'drop-discard' &&
+            sawServerCommit &&
+            dropIntercepted === 0 &&
+            queryText === 'DISCARD ALL\0'
+          ) {
+            dropIntercepted++;
             closeBoth();
             return;
           }
@@ -2767,8 +2815,23 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         tenantId: binding.tenantId,
         installationId: binding.installationId,
       });
-      expect(intercepted).toBe(1);
+      expect(dropIntercepted).toBe(1);
+      // Caller AbortSignal firing while COMMIT acknowledgment is in flight must not discard the committed read.
+      mode = 'delay-commit-response';
+      expect(
+        await resilient.resolve(
+          binding.app,
+          binding.appId,
+          binding.githubInstallationId,
+          commitAbort.signal,
+        ),
+      ).toEqual({
+        tenantId: binding.tenantId,
+        installationId: binding.installationId,
+      });
+      expect(commitAbortIntercepted).toBe(1);
       // Follow-up query recovers cleanly on a fresh pooled connection.
+      mode = 'passthrough';
       expect(
         await resilient.resolve(binding.app, binding.appId, binding.githubInstallationId),
       ).toEqual({
@@ -2776,10 +2839,11 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         installationId: binding.installationId,
       });
     } finally {
+      for (const timer of timers) clearTimeout(timer);
       await resilient.close();
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await rm(dir, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 });

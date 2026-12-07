@@ -233,10 +233,21 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
             "SELECT set_config('synchronous_commit', CASE WHEN current_setting('synchronous_commit') = 'off' THEN 'local' ELSE current_setting('synchronous_commit') END, true)",
           );
           let operationActive = true;
+          let pendingQueries = 0;
           const borrowed: TenantQueries = Object.freeze({
             query<R extends QueryResultRow>(sql: string, values?: unknown[]) {
               if (!operationActive) return Promise.reject(new TenantDatabaseError('unavailable'));
-              return queries.query<R>(sql, values);
+              pendingQueries++;
+              const pending = queries.query<R>(sql, values);
+              pending.then(
+                () => {
+                  pendingQueries--;
+                },
+                () => {
+                  pendingQueries--;
+                },
+              );
+              return pending;
             },
           });
           let value: T;
@@ -245,17 +256,27 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
           } finally {
             operationActive = false;
           }
-          if (stopped || released || broken || !client || signal?.aborted) {
+          const remainingBeforeCommit = deadlineMs - (performance.now() - startedAt);
+          if (
+            pendingQueries > 0 ||
+            stopped ||
+            released ||
+            broken ||
+            !client ||
+            signal?.aborted ||
+            remainingBeforeCommit <= 0
+          ) {
             release(true);
             throw new TenantDatabaseError('unavailable');
           }
-          // Enter bounded committing phase before sending COMMIT so an in-flight
-          // WAL fsync is not severed by the pre-commit transactionTimeoutMs timer.
+          // Enter bounded committing phase before sending COMMIT: disarm both the
+          // pre-commit deadline timer and the external AbortSignal listener so an
+          // in-flight WAL fsync is governed solely by the bounded commit-ack grace window.
           if (timer) {
             clearTimeout(timer);
             timer = undefined;
           }
-          const remainingBeforeCommit = Math.max(0, deadlineMs - (performance.now() - startedAt));
+          signal?.removeEventListener('abort', stop);
           const commitTimeoutMs = Math.max(
             remainingBeforeCommit,
             Math.min(deadlineMs, TENANT_COMMIT_ACK_GRACE_MS),
@@ -276,7 +297,6 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
             clearTimeout(timer);
             timer = undefined;
           }
-          signal?.removeEventListener('abort', stop);
 
           // Reset the session before pool reuse; if reset fails, stalls, or the
           // caller aborted, discard the connection rather than risk session leakage.
