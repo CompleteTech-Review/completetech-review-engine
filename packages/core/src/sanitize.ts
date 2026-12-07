@@ -34,7 +34,7 @@ const PRE_PATTERNS: readonly (readonly [RegExp, string])[] = [
  * not JWT parsing. Encoded/escaped token characters and complete inline formatting
  * spans remain associated with that prefix; whitespace and unrelated fields stop it.
  */
-function redactInstallationTokens(text: string, cutAt?: number): string {
+function redactInstallationTokens(text: string, cutAt?: number, points?: EnvelopePoint[]): string {
   // `_` is a word character, so `\b` would miss `_ghs_…_` emphasis and `__ghs_` runs.
   const prefixes = /(?<![A-Za-z0-9])g|&/g;
   const literalBody = /[A-Za-z0-9_.-]+/y;
@@ -387,6 +387,7 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
   let cursor = 0;
   // Ascending [start, end) pairs of raw input replaced by REDACTED.
   const redactions: number[] = [];
+  const edits: [number, number, number][] = [];
   const redactedAt = (index: number): boolean => {
     let low = 0;
     let high = redactions.length / 2;
@@ -592,6 +593,7 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
     if (characters < 20 && (cutAt === undefined || end < cutAt)) continue;
     let start = prefix.index;
     let kept = text.slice(cursor, start);
+    let insertedTrimPadAt: number | undefined;
     if (enclosing) {
       // The token consumed this span's closer. Remove an opener immediately before the
       // prefix; otherwise close the span before the token so its earlier words stay
@@ -599,7 +601,9 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
       const { opening, width, padded } = enclosing;
       const content = text.slice(opening + width, prefix.index);
       if (content === '' || (padded && codePaddingEnd(opening + width) === prefix.index)) {
-        if (opening >= cursor) kept = text.slice(cursor, (start = opening));
+        if (opening >= cursor) {
+          kept = text.slice(cursor, (start = opening));
+        }
       } else if ((padded || !content.endsWith('`')) && !redactedAt(opening)) {
         if (padded) {
           // Keep the original leading trim and preserve all earlier content,
@@ -611,9 +615,22 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
           const trimmed = /^[ \n][\s\S]*[^ \n][\s\S]*[ \n]$/.test(content);
           if (trimmed && opening >= cursor) {
             kept = `${text.slice(cursor, opening + width)} ${content} `;
+            insertedTrimPadAt = opening + width;
           }
         }
         kept += '`'.repeat(width);
+      }
+    }
+    if (points !== undefined) {
+      if (insertedTrimPadAt !== undefined) {
+        edits.push([insertedTrimPadAt, insertedTrimPadAt, 1]);
+        edits.push([
+          start,
+          end,
+          kept.length - (start - cursor) - 1 + REDACTED.length + reopen.length,
+        ]);
+      } else {
+        edits.push([start, end, kept.length - (start - cursor) + REDACTED.length + reopen.length]);
       }
     }
     result += kept + REDACTED + reopen;
@@ -621,6 +638,7 @@ function redactInstallationTokens(text: string, cutAt?: number): string {
     cursor = end;
     prefixes.lastIndex = end;
   }
+  if (points !== undefined && edits.length > 0) moveEnvelopePoints(points, edits);
   return result + text.slice(cursor);
 }
 
@@ -763,6 +781,217 @@ const ASSIGNMENT_SINGLE_DELIMITER = new RegExp(
   'gi',
 );
 
+/**
+ * Exact encoded scalar envelopes (#1203). An encoded quote opener after an already
+ * recognized credential header is invisible to the raw scalar matcher, which consumes
+ * only the first value token; entity decoding later leaves the rest of the envelope as
+ * unlabelled text. Removing source text before the existing passes would change how they
+ * bound other values, so every existing pass instead runs on exactly the text it would
+ * otherwise see. Only the envelope endpoints are carried alongside: through regular
+ * replacements by their offsets, and through the Markdown parse and control stripping as
+ * in-band marker characters whose removal must reproduce the unmarked result. The region
+ * is withheld after all existing redaction and link removal, so the result never retains
+ * text that the existing passes remove.
+ */
+interface TrackedPoint {
+  at: number;
+}
+
+interface EnvelopePoint extends TrackedPoint {
+  readonly open: boolean;
+}
+
+interface EnvelopePad extends TrackedPoint {
+  readonly width: number;
+}
+
+/**
+ * In-band endpoint markers in the BMP Private Use Area (beside `\uE000`/`\uE001`).
+ * `stripControlCharacters` removes this range before detection and again after parsing,
+ * so markers cannot appear in pre-parsed text or survive normalization.
+ */
+const ENVELOPE_OPEN = '\uE002';
+const ENVELOPE_CLOSE = '\uE003';
+const ENVELOPE_MARKERS = /[\uE002\uE003]/g;
+/** One entity, optionally behind a few `&amp;` layers (`&amp;quot;`). Exact spelling identifies a closer. */
+const ENCODED_UNIT =
+  /&(?:(?:amp|AMP|#0{0,5}38|#[xX]0{0,4}26);){0,4}(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/y;
+
+/**
+ * Return the index just past a closed literal quoted scalar value starting at `start`,
+ * matching the escape grammar of the literal assignment matchers (`\\.` cannot escape a
+ * line break). Returns `undefined` for unclosed stray quotes so they cannot hide later
+ * encoded scalar envelopes.
+ */
+function closedLiteralQuoteEnd(text: string, start: number): number | undefined {
+  const quote = text.charAt(start);
+  if (quote !== '"' && quote !== "'") return undefined;
+  let escaped = false;
+  for (let index = start + 1; index < text.length; index += 1) {
+    const character = text.charAt(index);
+    if (escaped) {
+      if (character === '\n' || character === '\r') return undefined;
+      escaped = false;
+    } else if (character === '\\') {
+      escaped = true;
+    } else if (character === quote) {
+      return index + 1;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Find each complete exact-spelling encoded scalar envelope after a recognized credential
+ * header and literal delimiter. Only the opener's exact source spelling, unescaped, closes
+ * it; literal quotes, other spellings, later prose, field names and quote parity never do.
+ * A literal or encoded backslash escapes the next unit (after removable controls), as it
+ * does after entity decoding. A closed literal quoted value immediately following a
+ * credential header is left to the literal matchers; unclosed stray quotes never mask
+ * later envelopes. Without a closer the bounded tail is withheld.
+ */
+function findEncodedScalarEnvelopes(text: string): EnvelopePoint[] | undefined {
+  if (!text.includes('&')) return undefined;
+  const decoded = new Map<string, string>();
+  const unitAt = (index: number): { spelling: string; value: string } | undefined => {
+    if (text.charAt(index) !== '&') return undefined;
+    ENCODED_UNIT.lastIndex = index;
+    const spelling = ENCODED_UNIT.exec(text)?.[0];
+    if (spelling === undefined) return undefined;
+    const entity = `&${spelling.slice(Math.max(spelling.lastIndexOf(';', spelling.length - 2), 0) + 1)}`;
+    let value = decoded.get(entity);
+    if (value === undefined) {
+      value = stripControlCharacters(markdown.utils.unescapeAll(entity));
+      if (decoded.size < 128) decoded.set(entity, value);
+    }
+    return { spelling, value };
+  };
+  const assignments = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
+  const points: EnvelopePoint[] = [];
+  while (assignments.exec(text) !== null) {
+    const start = assignments.lastIndex;
+    const literalEnd = closedLiteralQuoteEnd(text, start);
+    if (literalEnd !== undefined) {
+      assignments.lastIndex = literalEnd;
+      continue;
+    }
+    const opener = unitAt(start);
+    if (opener === undefined || (opener.value !== '"' && opener.value !== "'")) continue;
+    let index = start + opener.spelling.length;
+    let end: number | undefined;
+    while (index < text.length) {
+      if (text.startsWith(opener.spelling, index)) {
+        end = index + opener.spelling.length;
+        break;
+      }
+      const unit = unitAt(index);
+      index += unit?.spelling.length ?? 1;
+      if (unit?.value !== '\\' && (unit !== undefined || text.charAt(index - 1) !== '\\')) continue;
+      let escaped = unitAt(index);
+      while (escaped !== undefined && escaped.value === '') {
+        index += escaped.spelling.length;
+        escaped = unitAt(index);
+      }
+      index += escaped?.spelling.length ?? 1;
+    }
+    points.push({ at: start, open: true });
+    if (end === undefined) break;
+    points.push({ at: end, open: false });
+    assignments.lastIndex = end;
+  }
+  return points.length === 0 ? undefined : points;
+}
+
+/**
+ * Move ordered points through ordered, non-overlapping replacements given as
+ * [start, end, replacement length]. A point strictly inside a replaced span moves after
+ * its replacement; that span is already withheld.
+ */
+function moveEnvelopePoints(
+  points: TrackedPoint[],
+  edits: readonly (readonly [number, number, number])[],
+): void {
+  let edit = 0;
+  let delta = 0;
+  for (const point of points) {
+    while (edit < edits.length && edits[edit]![1] <= point.at) {
+      delta += edits[edit]![2] - (edits[edit]![1] - edits[edit]![0]);
+      edit++;
+    }
+    const inside = edits[edit];
+    point.at =
+      inside !== undefined && inside[0] < point.at
+        ? inside[0] + delta + inside[2]
+        : point.at + delta;
+  }
+}
+
+/** `text.replace` that also moves tracked points; identical output either way. */
+function replaceTracked(
+  text: string,
+  pattern: RegExp,
+  replacer: (match: string, ...groups: string[]) => string,
+  points: TrackedPoint[] | undefined,
+  editSpan?: (match: string, ...groups: string[]) => readonly [number, number, number],
+): string {
+  if (points === undefined) return text.replace(pattern, replacer);
+  const edits: [number, number, number][] = [];
+  const result = text.replace(pattern, (...args: unknown[]) => {
+    const match = args[0] as string;
+    const offset = args[args.length - 2] as number;
+    const groups = args.slice(0, -2) as [string, ...string[]];
+    const value = replacer(...groups);
+    if (editSpan !== undefined) {
+      const [relStart, relEnd, repLen] = editSpan(...groups);
+      edits.push([offset + relStart, offset + relEnd, repLen]);
+    } else {
+      edits.push([offset, offset + match.length, value.length]);
+    }
+    return value;
+  });
+  moveEnvelopePoints(points, edits);
+  return result;
+}
+
+/**
+ * Apply a whole-text transformation to unmarked text, carrying envelope points through it
+ * as in-band PUA markers. Comparing before control stripping guarantees that any entity
+ * decoding into a marker character (`&#xE002;` / `&#xE003;`) or any parse divergence
+ * breaks marker-free equality and withholds everything from the first difference.
+ * Returns the unmarked result, which the caller uses unchanged.
+ */
+function transformTracked(
+  text: string,
+  points: EnvelopePoint[],
+  transform: (value: string, marked: boolean) => string,
+): { text: string; points: EnvelopePoint[] } {
+  let marked = '';
+  let cursor = 0;
+  for (const point of points) {
+    marked += text.slice(cursor, point.at) + (point.open ? ENVELOPE_OPEN : ENVELOPE_CLOSE);
+    cursor = point.at;
+  }
+  const expected = transform(text, false);
+  const actual = transform(marked + text.slice(cursor), true);
+  const moved: EnvelopePoint[] = [];
+  let visible = '';
+  cursor = 0;
+  const markers = new RegExp(ENVELOPE_MARKERS.source, 'g');
+  let marker: RegExpExecArray | null;
+  while ((marker = markers.exec(actual)) !== null) {
+    visible += actual.slice(cursor, marker.index);
+    cursor = marker.index + 1;
+    moved.push({ at: visible.length, open: marker[0] === ENVELOPE_OPEN });
+  }
+  visible += actual.slice(cursor);
+  if (visible === expected) return { text: expected, points: moved };
+  let differs = 0;
+  while (visible.charAt(differs) === expected.charAt(differs)) differs++;
+  const kept = moved.filter((point) => point.at < differs);
+  kept.push({ at: differs, open: true });
+  return { text: expected, points: kept };
+}
+
 /** Return the index just past a balanced `{…}` or `[…]`, respecting quotes and escapes. */
 function balancedValueEnd(text: string, start: number): number | undefined {
   const stack: string[] = [];
@@ -873,7 +1102,8 @@ function quotedRegionEnd(text: string, mask: Uint8Array, start: number): number 
  * cannot suppress the rest of the body. An unbalanced top-level composite is redacted
  * to the end of the text so truncation cannot leave its contents readable.
  */
-function redactCompositeValues(text: string): string {
+function redactCompositeValues(text: string, points?: EnvelopePoint[]): string {
+  const edits: [number, number, number][] = [];
   const pattern = new RegExp(COMPOSITE_ASSIGNMENT_PATTERN.source, 'gi');
   const stringMask = quotedStringMask(text);
   let result = '';
@@ -897,18 +1127,20 @@ function redactCompositeValues(text: string): string {
       continue;
     }
     result += text.slice(cursor, valueStart) + REDACTED;
+    edits.push([valueStart, valueEnd, REDACTED.length]);
     cursor = valueEnd;
     pattern.lastIndex = valueEnd;
   }
+  if (points !== undefined) moveEnvelopePoints(points, edits);
   return result + text.slice(cursor);
 }
 
 interface QuotedKeyRedaction {
   readonly text: string;
-  readonly restore: (value: string) => string;
+  readonly restore: (value: string, points?: EnvelopePoint[]) => string;
 }
 
-function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
+function redactQuotedKeyAssignments(text: string, points?: EnvelopePoint[]): QuotedKeyRedaction {
   const saved: string[] = [];
   const replacer = (_match: string, prefix: string, _key: string, delimiter: string): string => {
     const index = saved.length;
@@ -916,30 +1148,44 @@ function redactQuotedKeyAssignments(text: string): QuotedKeyRedaction {
     return `\uE000CTRQK${index}\uE001`;
   };
 
-  let result = text.replace(
+  let result = replaceTracked(
+    text,
     /("([^"\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^"\r\n]{0,500})"[^"\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
     replacer,
+    points,
   );
-  result = result.replace(
+  result = replaceTracked(
+    result,
     /('([^'\r\n]{0,500}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|database[_-]?url)[^'\r\n]{0,500})'[^'\r\n:=]{0,500}\s*)([:=])\s*(?:"(?:[^"\\]|\\.)*"[^,\s}]*|'(?:[^'\\]|\\.)*'[^,\s}]*|[^,\s}]+)/gi,
     replacer,
+    points,
   );
 
   return {
     text: result,
-    restore: (value) =>
-      value.replace(
+    restore: (value, restorePoints) =>
+      replaceTracked(
+        value,
         /\uE000CTRQK(\d+)\uE001/g,
-        (_match, index: string) => saved[Number(index)] ?? _match,
+        (_match, index) => saved[Number(index)] ?? _match,
+        restorePoints,
       ),
   };
 }
 
-function stripControlCharacters(text: string): string {
+function stripControlCharacters(text: string, points?: TrackedPoint[]): string {
   // Preserve the Unicode/control path while avoiding allocations for clean ASCII.
   if (/^[\x20-\x7e\t\n]*$/.test(text)) return text;
   let result = '';
+  let pointIndex = 0;
+  let utf16 = 0;
   for (const character of text) {
+    if (points !== undefined) {
+      while (pointIndex < points.length && points[pointIndex]!.at <= utf16) {
+        points[pointIndex]!.at = result.length;
+        pointIndex++;
+      }
+    }
     const code = character.codePointAt(0) ?? 0;
     const bidi =
       (code >= 0x202a && code <= 0x202e) ||
@@ -968,6 +1214,13 @@ function stripControlCharacters(text: string): string {
       result += ' ';
     } else if (!bidi) {
       result += character;
+    }
+    utf16 += character.length;
+  }
+  if (points !== undefined) {
+    while (pointIndex < points.length) {
+      points[pointIndex]!.at = result.length;
+      pointIndex++;
     }
   }
   return result;
@@ -1041,6 +1294,34 @@ function truncateTokenScan(scan: string, maxLength: number): string {
   return `${scan.slice(0, index)}…`;
 }
 
+/**
+ * Truncate presented text while accounting for virtual padding from withheld envelope
+ * regions, so removing an envelope cannot pull later text earlier into the length bound.
+ */
+function truncateWithPads(text: string, maxLength: number, pads: readonly EnvelopePad[]): string {
+  let totalPad = 0;
+  for (const pad of pads) totalPad += pad.width;
+  let totalVisible = 0;
+  for (const _character of text) totalVisible++;
+  if (totalVisible + totalPad <= maxLength) {
+    return text;
+  }
+  const keep = Math.max(0, maxLength - 1);
+  let budget = 0;
+  let padIndex = 0;
+  let utf16 = 0;
+  for (const character of text) {
+    while (padIndex < pads.length && pads[padIndex]!.at <= utf16) {
+      budget += pads[padIndex]!.width;
+      padIndex++;
+    }
+    if (budget >= keep) break;
+    budget += 1;
+    utf16 += character.length;
+  }
+  return `${text.slice(0, utf16).replace(/\\+$/, '')}…`;
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/[&<>]/g, (character) => {
     switch (character) {
@@ -1056,16 +1337,93 @@ function escapeHtml(text: string): string {
   });
 }
 
-function redactCredentials(input: string, cutAt?: number): string {
-  let text = stripControlCharacters(redactInstallationTokens(input, cutAt));
-  for (const [pattern, replacement] of PRE_PATTERNS) text = text.replace(pattern, replacement);
-  text = redactCompositeValues(text);
-  const quoted = redactQuotedKeyAssignments(text);
+/** Redact credentials; when given, envelope points are moved through every replacement. */
+function redactCredentials(input: string, cutAt?: number, points?: EnvelopePoint[]): string {
+  let text = stripControlCharacters(redactInstallationTokens(input, cutAt, points), points);
+  for (const [pattern, replacement] of PRE_PATTERNS) {
+    text = points
+      ? replaceTracked(text, pattern, () => replacement, points)
+      : text.replace(pattern, replacement);
+  }
+  text = redactCompositeValues(text, points);
+  const quoted = redactQuotedKeyAssignments(text, points);
   const firstDelimiter = quoted.text.search(/[:=]/);
   const singleDelimiter =
     firstDelimiter >= 0 && !/[:=]/.test(quoted.text.slice(firstDelimiter + 1));
   const pattern = singleDelimiter ? ASSIGNMENT_SINGLE_DELIMITER : ASSIGNMENT_PATTERN[0];
-  return quoted.restore(quoted.text.replace(pattern, ASSIGNMENT_PATTERN[1]));
+  return quoted.restore(
+    points
+      ? replaceTracked(quoted.text, pattern, (_match, key) => `${key}=${REDACTED}`, points)
+      : quoted.text.replace(pattern, ASSIGNMENT_PATTERN[1]),
+    points,
+  );
+}
+
+/**
+ * Withhold each tracked envelope region after all existing redaction and link removal. A
+ * region directly after a redaction joins it; otherwise it becomes one redaction marker.
+ * An open region without a closer is withheld to the end; a closer whose opener was lost
+ * withholds everything before it. Each withheld region's missing presented width is
+ * recorded out-of-band as a pad entry rather than injected as invisible filler, so
+ * `presentText` still sees true line starts and escapes Markdown block markers cleanly.
+ */
+function withholdEnvelopes(
+  text: string,
+  points: readonly EnvelopePoint[],
+): { text: string; pads: EnvelopePad[] } {
+  let output = '';
+  let cursor = 0;
+  let open: number | undefined;
+  const pads: EnvelopePad[] = [];
+  const width = (value: string): number => Array.from(presentText(value)).length;
+  const close = (end: number): void => {
+    const region = text.slice(open, end);
+    let replacement = region;
+    if (region.trim() !== '') {
+      // Inspect only a bounded tail on the same line; joining across a line break would
+      // pull trailing line-start syntax (such as `===` or `- `) into block position.
+      replacement = output
+        .slice(-64)
+        .replace(/[ \t]+$/, '')
+        .endsWith(REDACTED)
+        ? ''
+        : `${/^\s*/.exec(region)![0]}${REDACTED}`;
+    }
+    output += replacement;
+    const pad = Math.max(0, width(region) - width(replacement) + 4);
+    if (pad > 0) pads.push({ at: output.length, width: pad });
+    cursor = end;
+    open = undefined;
+  };
+  for (const point of points) {
+    if (point.open) {
+      if (open === undefined) {
+        output += text.slice(cursor, point.at);
+        open = point.at;
+      }
+      continue;
+    }
+    if (open === undefined) {
+      output = '';
+      pads.length = 0;
+      open = 0;
+    }
+    close(point.at);
+  }
+  if (open !== undefined) close(text.length);
+  return { text: output + text.slice(cursor), pads };
+}
+
+/** `sliceCodeUnits` that does not count envelope markers toward the limit. */
+function sliceVisibleCodeUnits(text: string, limit: number): string {
+  let index = 0;
+  for (let count = 0; index < text.length && count < limit; index++) {
+    const character = text.charAt(index);
+    if (character !== ENVELOPE_OPEN && character !== ENVELOPE_CLOSE) count++;
+  }
+  const sliced = text.slice(0, index);
+  const last = sliced.charCodeAt(sliced.length - 1);
+  return index < text.length && last >= 0xd800 && last <= 0xdbff ? sliced.slice(0, -1) : sliced;
 }
 
 // Display parsing receives bounded, already-redacted text. The source block lexer
@@ -1179,10 +1537,16 @@ function removeInlineUnfinished(plain: string, raw: string, positions: number[])
 
 // Plain text bypasses the parser, preserving long Unicode while bounding parser work.
 // Complex oversized markup is explicitly omitted rather than parsed without a bound.
-function removeMarkup(input: string): string {
+function removeMarkup(input: string, marked = false): string {
   if (!/[<[\]`*_!#~>\\&]/.test(input)) return input;
-  const oversized = input.length > 4096;
-  const bounded = oversized ? sliceCodeUnits(input, 4096) : input;
+  // In-band envelope markers do not move the parser bound.
+  const visible = marked ? input.replace(ENVELOPE_MARKERS, '').length : input.length;
+  const oversized = visible > 4096;
+  const bounded = oversized
+    ? marked
+      ? sliceVisibleCodeUnits(input, 4096)
+      : sliceCodeUnits(input, 4096)
+    : input;
   // Preserve the actual parser source cut before lossy Markdown normalization.
   const tokens = markdown.parse(
     oversized ? redactInstallationTokens(bounded, bounded.length) : bounded,
@@ -1295,53 +1659,127 @@ export function sanitizePublishedText(
   text = stripControlsForTokenScan(text.replace(/\r\n?/g, '\n'));
   const bounded = truncateTokenScan(text, rawLimit);
   const rawCut = bounded !== text;
+
+  // Exact encoded scalar envelopes (#1203) are tracked, never edited, until link removal.
+  let envelopes = findEncodedScalarEnvelopes(bounded);
   text = redactCredentials(
     bounded,
     rawCut ? bounded.length - 1 : prefixCut ? bounded.length : undefined,
+    envelopes,
   );
   // Markdown parsing decodes entities and escapes, which can reveal credential shapes.
   const omitted = text.length > 4096 && /[<[\]`*_!#~>\\&]/.test(text);
-  text = removeMarkup(text);
-  text = text.replace(/\uE000CTRQK\d*\uE001/g, '');
-  text = stripControlCharacters(text);
+  if (envelopes === undefined) {
+    text = stripControlCharacters(removeMarkup(text, false).replace(/\uE000CTRQK\d*\uE001/g, ''));
+  } else {
+    ({ text, points: envelopes } = transformTracked(text, envelopes, removeMarkup));
+    text = replaceTracked(text, /\uE000CTRQK\d*\uE001/g, () => '', envelopes);
+    text = stripControlCharacters(text, envelopes);
+  }
   // Both source cutoffs were handled before lossy parsing. A new end produced by
   // markup removal is not evidence that the preceding token was itself cut.
-  text = redactCredentials(text);
-  text = text.replace(/\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi, '$1 [link removed]');
+  text = redactCredentials(text, undefined, envelopes);
+  text = replaceTracked(
+    text,
+    /\\href\s*\{[^{}\n]*\}\s*\{([^{}\n]*)\}/gi,
+    (_match, label) => `${label} [link removed]`,
+    envelopes,
+  );
+  const linkRemoved = (): string => '[link removed]';
   // The scheme URL pattern cannot match without this literal delimiter. Avoid
   // repeatedly scanning long runs of scheme characters when it is absent.
   if (text.includes('://')) {
-    text = text.replace(/(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi, '[link removed]');
+    text = replaceTracked(
+      text,
+      /(?:[a-z][a-z0-9+.-]{0,63}:\/\/)[^\s<>()]+/gi,
+      linkRemoved,
+      envelopes,
+    );
   }
-  text = text.replace(/www\.[^\s<>]*/gi, '[link removed]');
-  text = text.replace(/(?:mailto:|xmpp:|ftp:|data:|javascript:)[^\s<>()]+/gi, '[link removed]');
-  if (text.includes('@')) {
-    text = text.replace(/[A-Z0-9._%+-]{1,256}@[_A-Z0-9.-]{1,253}\.[A-Z0-9_-]+/gi, (value) => {
-      const domain = value.slice(value.lastIndexOf('@') + 1, value.lastIndexOf('.'));
-      return /[a-z_-]/i.test(domain) ? '[link removed]' : value;
-    });
-  }
-  text = text.replace(
-    /\b[0-9a-f]{7,40}\b/gi,
-    (value) => `${value.slice(0, 6)}\u200B${value.slice(6)}`,
+  text = replaceTracked(text, /www\.[^\s<>]*/gi, linkRemoved, envelopes);
+  text = replaceTracked(
+    text,
+    /(?:mailto:|xmpp:|ftp:|data:|javascript:)[^\s<>()]+/gi,
+    linkRemoved,
+    envelopes,
   );
-  text = text.replace(/#(?=\d)/g, '#\u200B').replace(/\bGH-(?=\d)/gi, 'GH-\u200B');
-  text = text.replace(/@(?=[A-Za-z0-9_.-])/g, '@\u200B');
-  // Fullwidth dollar remains readable but cannot form GitHub math delimiters.
-  text = escapeHtml(text.replace(/\$/g, '＄'));
-
-  text = text.replace(/([\\`*_{}[\]()#!|~])/g, '\\$1');
-  text = text.replace(/^([ \t]*)([-+])/gm, '$1\\$2');
-  text = text.replace(/^([ \t]*\d+)\./gm, '$1\\.');
+  if (text.includes('@')) {
+    text = replaceTracked(
+      text,
+      /[A-Z0-9._%+-]{1,256}@[_A-Z0-9.-]{1,253}\.[A-Z0-9_-]+/gi,
+      (value) => {
+        const domain = value.slice(value.lastIndexOf('@') + 1, value.lastIndexOf('.'));
+        return /[a-z_-]/i.test(domain) ? '[link removed]' : value;
+      },
+      envelopes,
+    );
+  }
+  let pads: EnvelopePad[] | undefined;
+  if (envelopes !== undefined) ({ text, pads } = withholdEnvelopes(text, envelopes));
+  text = presentText(text, pads);
 
   if (options.singleLine === true) {
-    text = text.replace(/\n+/g, ' ');
+    text = replaceTracked(text, /\n+/g, () => ' ', pads);
   }
 
+  const bound = (value: string, limit: number): string =>
+    pads === undefined ? truncate(value, limit) : truncateWithPads(value, limit, pads);
   if (omitted) {
     const marker = ' [content omitted]';
     if (maxLength <= marker.length) return truncate(marker, maxLength);
-    return truncate(text, maxLength - marker.length) + marker;
+    return bound(text, maxLength - marker.length) + marker;
   }
-  return truncate(text, maxLength);
+  return bound(text, maxLength);
+}
+
+/** Neutralize references and escape Markdown/HTML in already-redacted display text. */
+function presentText(input: string, pads?: EnvelopePad[]): string {
+  if (pads === undefined) {
+    let text = input.replace(
+      /\b[0-9a-f]{7,40}\b/gi,
+      (value) => `${value.slice(0, 6)}\u200B${value.slice(6)}`,
+    );
+    text = text.replace(/#(?=\d)/g, '#\u200B').replace(/\bGH-(?=\d)/gi, 'GH-\u200B');
+    text = text.replace(/@(?=[A-Za-z0-9_.-])/g, '@\u200B');
+    // Fullwidth dollar remains readable but cannot form GitHub math delimiters.
+    text = escapeHtml(text.replace(/\$/g, '＄'));
+
+    text = text.replace(/([\\`*_{}[\]()#!|~])/g, '\\$1');
+    text = text.replace(/^([ \t]*)([-+])/gm, '$1\\$2');
+    return text.replace(/^([ \t]*\d+)\./gm, '$1\\.');
+  }
+  let text = replaceTracked(
+    input,
+    /\b[0-9a-f]{7,40}\b/gi,
+    (value) => `${value.slice(0, 6)}\u200B${value.slice(6)}`,
+    pads,
+    () => [5, 6, 2],
+  );
+  text = replaceTracked(text, /#(?=\d)/g, () => '#\u200B', pads);
+  text = replaceTracked(
+    text,
+    /\bGH-(?=\d)/gi,
+    () => 'GH-\u200B',
+    pads,
+    () => [2, 3, 2],
+  );
+  text = replaceTracked(text, /@(?=[A-Za-z0-9_.-])/g, () => '@\u200B', pads);
+  // Fullwidth dollar remains readable but cannot form GitHub math delimiters (1:1 UTF-16).
+  text = text.replace(/\$/g, '＄');
+  text = replaceTracked(text, /[&<>]/g, (character) => escapeHtml(character), pads);
+  text = replaceTracked(text, /([\\`*_{}[\]()#!|~])/g, (_match, ch) => `\\${ch}`, pads);
+  text = replaceTracked(
+    text,
+    /^([ \t]*)([-+])/gm,
+    (_match, indent, marker) => `${indent}\\${marker}`,
+    pads,
+    (_match, indent) => [indent.length, indent.length + 1, 2],
+  );
+  return replaceTracked(
+    text,
+    /^([ \t]*\d+)\./gm,
+    (_match, prefix) => `${prefix}\\.`,
+    pads,
+    (_match, prefix) => [prefix.length, prefix.length + 1, 2],
+  );
 }
