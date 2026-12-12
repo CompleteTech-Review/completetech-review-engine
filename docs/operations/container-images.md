@@ -13,7 +13,7 @@ The API, worker and web app are built as multi-stage container images by
 | `ghcr.io/completetech-review/ctr-worker` | `apps/worker/Dockerfile` | Node 24, Temporal worker                 |
 | `ghcr.io/completetech-review/ctr-web`    | `apps/web/Dockerfile`    | Node 24, Next.js standalone on port 3001 |
 
-Pull requests, pushes to `main`, and manual runs build all three images without pushing
+Matching pushes to `main` and manual runs build all three images for validation
 and run the packaged API smoke test. Publication runs only after that build succeeds,
 on a manual `workflow_dispatch` for `main` with the boolean `publish` input set to
 `true`. A prerequisite job with no token permissions checks the event, exact ref,
