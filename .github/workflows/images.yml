@@ -1,16 +1,6 @@
 name: Images
 
 on:
-  pull_request:
-    paths:
-      - 'apps/**'
-      - 'packages/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'tsconfig.base.json'
-      - '.dockerignore'
-      - '.github/workflows/images.yml'
   push:
     branches: [main]
     paths:
