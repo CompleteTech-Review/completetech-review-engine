@@ -43,7 +43,7 @@ describe('evaluateRoutingFloor', () => {
         'handbook-editor': { paths: ['docs/**'], labels: ['handbook'] },
         'handbook-illustrator': { paths: ['docs/diagrams/**'] },
       },
-      policy: { mandatoryAgents: ['house-style', 'handbook-editor', 'doc-smith'] },
+      policy: { mandatoryAgents: ['house-style', 'doc-smith'] },
     } satisfies RoutingFloorInput;
 
     const result = evaluateRoutingFloor(input);
