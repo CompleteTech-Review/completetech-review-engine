@@ -61,6 +61,13 @@ describe('scoreDiffRisk', () => {
     expect(JSON.stringify(reordered)).toBe(JSON.stringify(expected));
   });
 
+  it('preserves literal colons in canonical Git paths', () => {
+    const paths = ['a:notes.md', 'b:/notes/guide.md'];
+    const record = scoreDiffRisk({ ...input, paths }, fixtureRubric());
+    expect(record.inputs.paths).toEqual(paths);
+    expect(record.areas).toEqual(['documentation']);
+  });
+
   it('uses the explicit path, size and sensitivity weights independently', () => {
     const rubric = fixtureRubric();
     expect(scoreDiffRisk({ ...input, paths: ['notes/guide.md'] }, rubric).score).toBe(16);
@@ -101,6 +108,7 @@ describe('scoreDiffRisk', () => {
     '.',
     '/notes/guide.md',
     'C:\\notes\\guide.md',
+    './C:/notes\\guide.md',
     'notes/../guide.md',
     'notes/./guide.md',
     'notes//guide.md',

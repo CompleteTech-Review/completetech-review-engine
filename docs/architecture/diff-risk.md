@@ -10,9 +10,11 @@ renamed or copied. A file with zero changed lines can still contribute an area.
 The scorer accepts up to 600 path entries to accommodate two names per file in
 the 300-file capture-only profile. Worker-compatible admission has a separate
 100-file limit. [Snapshot admission](../operations/snapshot-admission.md)
-documents both profiles. After replacing backslashes and removing leading
-`./`, a path must be a relative file path of at most 4,096 UTF-8 bytes. The
-supplied path length is also checked before normalization.
+documents both profiles. Canonical Git paths can contain literal colons.
+Backslash aliases require a path without a drive prefix. After replacing
+backslashes and removing leading `./`, a path must be a relative file path of
+at most 4,096 UTF-8 bytes. The supplied path length is also checked before
+normalization.
 
 The caller selects the `weighted-sum-v1` method and supplies a rubric version,
 one weight per changed area, a weight per changed line and a table of sensitivity

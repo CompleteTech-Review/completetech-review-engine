@@ -6,18 +6,22 @@ const MAX_PATH_BYTES = 4096;
 // The capture-only profile allows up to 300 files with current and previous paths.
 const MAX_PATHS = 600;
 const MAX_SENSITIVITY_KEYS = 100;
+const INVALID_PATH = 'Expected a bounded repository-relative file path';
 const encoder = new TextEncoder();
 const PathSchema = z
   .string()
   .max(MAX_PATH_BYTES)
+  // Canonical Git paths can contain a literal colon. A backslash alias cannot specify a drive.
+  .refine((value) => !value.includes('\\') || !/^(?:\.[/\\])*[a-z]:/i.test(value), {
+    message: INVALID_PATH,
+  })
   .transform((value) => value.replaceAll('\\', '/').replace(/^(?:\.\/)+/, ''))
   .refine(
     (value) =>
       !/[\p{Cc}\uD800-\uDFFF]/u.test(value) &&
-      !/^[a-z]:/i.test(value) &&
       !value.split('/').some((part) => part === '' || part === '.' || part === '..') &&
       encoder.encode(value).length <= MAX_PATH_BYTES,
-    { message: 'Expected a bounded repository-relative file path' },
+    { message: INVALID_PATH },
   );
 
 // Canonicalize negative zero so semantically identical inputs record the same number.
