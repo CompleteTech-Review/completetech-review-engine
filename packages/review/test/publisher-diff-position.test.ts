@@ -358,3 +358,144 @@ describe('supported dry-run composition with snapshot positions', () => {
     expect(payload.noiseBudget.summaryFindingIds).toEqual([finding.id, finding.id]);
   });
 });
+
+describe('offline synthetic suggestions', () => {
+  const path = 'src/labels.ts';
+  const expected = 'export const count = 1;';
+  const replacement = 'export const count = 2;';
+  const total = 'export const total = count;';
+  const separator = 'export const separator = 0;';
+  const label = 'export const label = "new";';
+  const content = [expected, total, separator, label, ''].join('\n');
+  const snapshot: DiffPositionContext['snapshot'] = {
+    owner: 'synthetic',
+    repo: 'repo',
+    pullNumber: fixture.pullRequestNumber,
+    headSha,
+    files: [
+      {
+        filename: path,
+        status: 'modified',
+        sha: createHash('sha1')
+          .update(`blob ${Buffer.byteLength(content)}\0`)
+          .update(content)
+          .digest('hex'),
+        content,
+        additions: 3,
+        deletions: 3,
+        changes: 6,
+      },
+    ],
+    diff: [
+      `diff --git a/${path} b/${path}`,
+      `--- a/${path}`,
+      `+++ b/${path}`,
+      '@@ -1,2 +1,2 @@',
+      '-export const count = 0;',
+      '-export const total = 0;',
+      `+${expected}`,
+      `+${total}`,
+      '@@ -4 +4 @@',
+      '-export const label = "old";',
+      `+${label}`,
+      '',
+    ].join('\n'),
+  };
+
+  async function inertResult(line: number): Promise<MockReviewResult> {
+    const base = await runMockReview({ ...fixture, files: [{ path, content }] });
+    return {
+      ...base,
+      findings: [
+        {
+          id: 'synthetic-count',
+          fingerprint: 'synthetic-count',
+          agentId: 'mock-reviewer',
+          title: 'Update count',
+          body: 'Use the new count in the example.',
+          severity: 'high',
+          evidenceLevel: 'static_tool',
+          confidence: 1,
+          status: 'open',
+          file: path,
+          line,
+          headSha,
+        },
+      ],
+    };
+  }
+
+  it.each([
+    { label: 'exact replacement', expected, replacement, emits: true },
+    { label: 'stale source', expected: 'export const count = 0;', replacement, emits: false },
+    { label: 'invalid syntax', expected, replacement: 'export const count = ;', emits: false },
+    { label: 'fence delimiter', expected, replacement: '```', emits: false },
+  ])('checks $label against the reviewed file', async (candidate) => {
+    const payload = composeConsolidatedReview(await inertResult(1), {
+      snapshot,
+      suggestions: new Map([[0, candidate]]),
+    });
+    const comment = payload.review.comments[0];
+    expect(payload.review.commit_id).toBe(headSha);
+    expect(comment).toMatchObject({ path, line: 1, side: 'RIGHT' });
+    if (candidate.emits) {
+      expect(comment?.body).toContain('\n\n```suggestion\n' + replacement + '\n```');
+    } else {
+      expect(comment?.body).not.toContain('```suggestion');
+    }
+    expect(payload.writes).toEqual([]);
+  });
+
+  it('formats an exact multi-line replacement inside one right-side hunk', async () => {
+    const lines = `${replacement}\n${total}`;
+    const payload = renderDryRunPayload(await inertResult(2), {
+      snapshot,
+      ranges: [{ findingIndex: 0, side: 'RIGHT', startLine: 1 }],
+      suggestions: new Map([[0, { expected: `${expected}\n${total}`, replacement: lines }]]),
+    });
+    expect(payload.review.comments[0]).toMatchObject({
+      path,
+      start_line: 1,
+      start_side: 'RIGHT',
+      line: 2,
+      side: 'RIGHT',
+      body: expect.stringContaining('\n\n```suggestion\n' + lines + '\n```'),
+    });
+    expect(payload.writes).toEqual([]);
+  });
+
+  it('keeps a valid left-side comment free of suggestion markup', async () => {
+    const payload = composeConsolidatedReview(await inertResult(1), {
+      snapshot,
+      ranges: [{ findingIndex: 0, side: 'LEFT' }],
+      suggestions: new Map([[0, { expected, replacement }]]),
+    });
+    expect(payload.review.comments[0]).toMatchObject({ path, line: 1, side: 'LEFT' });
+    expect(payload.review.comments[0]?.body).not.toContain('```suggestion');
+  });
+
+  it('routes a cross-hunk suggestion to the summary', async () => {
+    const base = await inertResult(4);
+    expect(composeConsolidatedReview(base, { snapshot }).review.comments[0]).toMatchObject({
+      path,
+      line: 4,
+      side: 'RIGHT',
+    });
+    const payload = composeConsolidatedReview(base, {
+      snapshot,
+      ranges: [{ findingIndex: 0, side: 'RIGHT', startLine: 1 }],
+      suggestions: new Map([[0, { expected: content.trimEnd(), replacement }]]),
+    });
+    expect(payload.review.comments).toEqual([]);
+    expect(payload.summary.findings).toEqual({ total: 1, inline: 0, summaryOnly: 1 });
+  });
+
+  it('routes a stale snapshot to the summary even when source text matches', async () => {
+    const payload = composeConsolidatedReview(await inertResult(1), {
+      snapshot: { ...snapshot, headSha: 'b'.repeat(40) },
+      suggestions: new Map([[0, { expected, replacement }]]),
+    });
+    expect(payload.review.comments).toEqual([]);
+    expect(payload.summary.findings).toEqual({ total: 1, inline: 0, summaryOnly: 1 });
+  });
+});

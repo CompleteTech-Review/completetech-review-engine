@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import ts from 'typescript';
 import {
   EVIDENCE_RANK,
   MAX_PUBLISHED_TEXT_LIMIT,
@@ -67,6 +68,15 @@ export interface InlineComment extends DiffPosition {
 
 export interface DiffPositionContext {
   readonly snapshot: DiffPositionSnapshot;
+  /**
+   * Explicit dry-run replacements keyed by finding occurrence. Both texts use
+   * LF-delimited whole lines without a terminal newline. A rejected candidate
+   * leaves the ordinary finding comment intact when its position is valid.
+   */
+  readonly suggestions?: ReadonlyMap<
+    number,
+    { readonly expected: string; readonly replacement: string }
+  >;
   /** Finding occurrence indexes avoid ambiguous routing when IDs are duplicated. */
   readonly ranges?: readonly {
     readonly findingIndex: number;
@@ -140,6 +150,66 @@ interface BudgetedFindings {
   readonly inline: readonly { finding: Finding; comment: InlineComment }[];
   readonly summary: readonly Finding[];
   readonly budget: NoiseBudget;
+}
+
+function renderSuggestion(
+  context: DiffPositionContext | undefined,
+  index: number,
+  position: DiffPosition,
+): string {
+  const candidates = context?.suggestions;
+  if (position.side !== 'RIGHT' || typeof candidates?.get !== 'function') return '';
+  const candidate = candidates.get(index);
+  if (!candidate) return '';
+
+  const { expected, replacement } = candidate;
+  if (
+    typeof expected !== 'string' ||
+    typeof replacement !== 'string' ||
+    expected === replacement ||
+    replacement.length > 4096 ||
+    replacement.endsWith('\n') ||
+    replacement.includes('`') ||
+    /\p{Cc}/u.test(replacement.replaceAll('\n', '')) ||
+    sanitizePublishedText(replacement, { maxLength: 4096 }) !== replacement
+  ) {
+    return '';
+  }
+
+  const content = context?.snapshot.files.find((file) => file.filename === position.path)?.content;
+  if (typeof content !== 'string' || content.includes('\r')) return '';
+
+  const lines = content.split('\n');
+  const hasFinalNewline = content.endsWith('\n');
+  if (hasFinalNewline) lines.pop();
+  const first = (position.start_line ?? position.line) - 1;
+  if (lines.slice(first, position.line).join('\n') !== expected) return '';
+
+  // Parse a prospective file in memory. The snapshot and worktree are read-only inputs.
+  if (/\.(?:[cm]?[jt]s|[jt]sx)$/u.test(position.path)) {
+    const proposedLines = [
+      ...lines.slice(0, first),
+      ...(replacement === '' ? [] : replacement.split('\n')),
+      ...lines.slice(position.line),
+    ];
+    if (hasFinalNewline && proposedLines.length > 0) proposedLines.push('');
+    try {
+      const diagnostics = ts.transpileModule(proposedLines.join('\n'), {
+        fileName: position.path,
+        compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext },
+        reportDiagnostics: true,
+      }).diagnostics;
+      if (diagnostics?.some((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)) {
+        return '';
+      }
+    } catch {
+      return '';
+    }
+  } else if (!position.path.endsWith('.txt')) {
+    return '';
+  }
+
+  return '\n\n```suggestion\n' + (replacement === '' ? '' : replacement + '\n') + '```';
 }
 
 /**
@@ -221,13 +291,18 @@ export function applyNoiseBudget(
 
   const selected = ranked.slice(0, values.maxInlineComments);
   const selectedIndexes = new Set(selected.map(({ index }) => index));
-  const inline = selected.map(({ finding, position }) => ({
-    finding,
-    comment: {
-      ...position!,
-      body: `**${finding.severity.toUpperCase()} · ${finding.evidenceLevel}**\n\n${sanitizePublishedText(finding.title, { maxLength: 500 })}\n\n${sanitizePublishedText(finding.body)}`,
-    },
-  }));
+  const inline = selected.map(({ finding, index, position }) => {
+    const title = sanitizePublishedText(finding.title, { maxLength: 500 });
+    const text = sanitizePublishedText(finding.body);
+    const suggestion = renderSuggestion(context, index, position!);
+    return {
+      finding,
+      comment: {
+        ...position!,
+        body: `**${finding.severity.toUpperCase()} · ${finding.evidenceLevel}**\n\n${title}\n\n${text}${suggestion}`,
+      },
+    };
+  });
 
   // Partition by occurrence, not by ID set: duplicate IDs must leave exactly the
   // unselected occurrences in the summary, even when their eligibility differs.
