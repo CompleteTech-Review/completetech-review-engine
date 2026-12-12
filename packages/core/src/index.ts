@@ -240,6 +240,12 @@ export {
   type ChangedAreaSummary,
   type ChangedAreaClassification,
 } from './routing-areas.js';
+export { evaluateRoutingFloor, type RoutingFloorInput } from './routing-floor.js';
+export {
+  ROUTING_FLOOR_TABLE_V1,
+  ROUTING_FLOOR_TABLE_VERSION,
+  RoutingFloorTableSchema,
+} from './routing-floor-table.js';
 export {
   EnterprisePolicyRequestSchema,
   EnterprisePolicyBaseSchema,

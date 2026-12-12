@@ -66,9 +66,28 @@ class ImagesWorkflowTests(unittest.TestCase):
         cls.publish = cls.data["jobs"]["publish"]
         cls.request = cls.data["jobs"]["publication_request"]
 
-    def test_triggers_are_unchanged_and_no_privileged_trigger_is_added(self) -> None:
-        self.assertEqual(set(triggers(self.data)), {"pull_request", "push", "workflow_dispatch"})
-        self.assertNotIn("pull_request_target", triggers(self.data))
+    def test_only_main_push_and_manual_dispatch_trigger_images(self) -> None:
+        events = triggers(self.data)
+        self.assertEqual(set(events), {"push", "workflow_dispatch"})
+        self.assertEqual(
+            events["push"],
+            {
+                "branches": ["main"],
+                "paths": [
+                    "apps/**",
+                    "packages/**",
+                    "package.json",
+                    "pnpm-lock.yaml",
+                    "pnpm-workspace.yaml",
+                    "tsconfig.base.json",
+                    ".dockerignore",
+                    ".github/workflows/images.yml",
+                ],
+            },
+        )
+        dispatch = events["workflow_dispatch"]
+        self.assertEqual(set(dispatch), {"inputs"})
+        self.assertEqual(set(dispatch["inputs"]), {"publish"})
 
     def test_top_level_permissions_are_read_only(self) -> None:
         self.assertEqual(self.data["permissions"], {"contents": "read"})
