@@ -56,3 +56,37 @@ pnpm release             # tag versions (the Release workflow does this)
 
 The configuration is [`.changeset/config.json`](../.changeset/config.json); the
 writer's guide is [`.changeset/README.md`](../.changeset/README.md).
+
+## Companion GitHub Action
+
+The [companion Action](https://github.com/CompleteTech-Review/completetech-review-action)
+has its own release history. The engine's package-version commands cover the packages
+in this repository. The owner decides licensing and publication at the first tagged
+Action release. The companion repository remains private until that decision.
+
+Base each Action release on the exact commit merged through the companion
+repository's review and branch protection. Confirm that the checks for that commit
+passed and the checked-in `dist/` matches the reviewed source. Compare changes to
+the current `v1` contract before promoting a release. For the first release, use
+the [accepted Action manifest](https://github.com/CompleteTech-Review/completetech-review-action/blob/022450e355b1c3f33ba0f56c5d283c0cc0f5b7a6/action.yml)
+as the baseline. Its defaults are `dry-run: 'true'`, `tools: 'none'`, and
+`evidence-tiers: '0'`. Check input names and defaults, output names and meanings,
+and workflow permissions when evaluating compatibility.
+
+- Give every release an exact semantic version tag, such as `v1.2.3`. Use a patch
+  for compatible fixes, a minor version for compatible additions, and a new major
+  version for breaking changes. Keep exact version tags immutable.
+- Require a signed annotated exact version tag from an authorized release signer.
+  Verify the signature and confirm the tag resolves to the reviewed commit. Tie
+  the release to that exact version tag.
+- Advance `v1` to the latest compatible stable `1.x` release after verifying the
+  signed exact tag and the release's compatibility.
+  Prereleases and breaking releases leave `v1` at its current target. Workflows
+  that require reproducible runs can pin the full commit SHA from the verified release.
+
+Record the release URL, exact tag, signer verification and commit SHA in
+[the release tracking issue](https://github.com/CompleteTech-Review/completetech-review-engine/issues/608).
+For a `v1` promotion, record the old and new targets, then verify that the
+published `v1` and the signed exact version tag resolve to the same commit.
+The issue remains open until the signed release and compatible `v1` movement
+are demonstrated.
