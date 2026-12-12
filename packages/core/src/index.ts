@@ -398,3 +398,11 @@ export {
   type FusionIsolationRejectionReason,
   type FusionIsolationResult,
 } from './fusion-isolation.js';
+
+export {
+  PermissionSnapshotSchema,
+  permissionSnapshotRepositories,
+  type PermissionSnapshot,
+  type PermissionSnapshotRepository,
+  type PermissionSnapshotScope,
+} from './permission-snapshot.js';
