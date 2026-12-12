@@ -1,0 +1,202 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  evaluationDocumentDigest,
+  openEvaluationStore,
+  type EvaluationBeginRequest,
+  type EvaluationCaseProvenance,
+  type EvaluationCaseResult,
+  type EvaluationConfiguration,
+  type EvaluationCorpusProvenance,
+  type EvaluationOutcome,
+} from '../src/evaluation-store.js';
+import { startEvaluationFixture } from './support/evaluation-fixture.js';
+
+const cleanCase: EvaluationCaseProvenance = {
+  id: 'clean-case',
+  caseDigest: 'a'.repeat(64),
+  baseDigest: 'b'.repeat(64),
+  headDigest: 'c'.repeat(64),
+  diffDigest: 'd'.repeat(64),
+  expectedFindings: 0,
+};
+const corpusProvenance: EvaluationCorpusProvenance = {
+  id: 'configuration-fixture',
+  revision: 'synthetic-v1',
+  format: 'companion-v1+exact-matchers/v1',
+  manifestDigest: 'e'.repeat(64),
+  cases: [cleanCase],
+};
+const cleanResult: EvaluationCaseResult = {
+  caseId: cleanCase.id,
+  caseDigest: cleanCase.caseDigest,
+  headDigest: cleanCase.headDigest,
+  resultDigest: 'f'.repeat(64),
+  status: 'completed',
+  truePositives: 0,
+  falsePositives: 0,
+  falseNegatives: 0,
+  blockingTruePositives: 0,
+  blockingFalsePositives: 0,
+  expectedFindings: 0,
+  actualFindings: 0,
+  clean: true,
+  falseBlock: false,
+  inlineComments: 0,
+  elapsedMs: 10,
+  inputTokens: 0,
+  outputTokens: 0,
+};
+const outcome: EvaluationOutcome = {
+  status: 'completed',
+  metrics: {
+    truePositives: 0,
+    falsePositives: 0,
+    falseNegatives: 0,
+    precision: null,
+    recall: null,
+    blockingTruePositives: 0,
+    blockingFalsePositives: 0,
+    blockingPrecision: null,
+    cleanCases: 1,
+    falseBlocks: 0,
+    falseBlockRate: 0,
+    inlineCommentsPerPr: 0,
+    meanLatencyMs: 10,
+    inputTokens: 0,
+    outputTokens: 0,
+    cost: null,
+    costStatus: 'not_measured',
+  },
+};
+
+const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
+describe.skipIf(!enabled)('evaluation configuration identity in PostgreSQL', () => {
+  let fixture: Awaited<ReturnType<typeof startEvaluationFixture>>;
+
+  beforeAll(async () => {
+    fixture = await startEvaluationFixture();
+  }, 30000);
+
+  afterAll(async () => {
+    await fixture?.close();
+  });
+
+  it('persists both valid configurations and requires an exact configuration for replay and baselines', async () => {
+    const store = openEvaluationStore(fixture.database);
+    const tenantId = await fixture.seedTenant();
+    const configuration: EvaluationConfiguration = {
+      mode: 'mock-default-v1',
+      agent: 'mock-reviewer',
+      agentVersion: '1.0.0',
+      model: 'ctr-mock/heuristic-v1',
+      preset: 'default',
+      perCaseTimeoutMs: 1000,
+      totalTimeoutMs: 1000,
+    };
+    const original: EvaluationBeginRequest = {
+      tenantId,
+      runId: randomUUID(),
+      corpusDigest: evaluationDocumentDigest(corpusProvenance),
+      corpusProvenance,
+      configuration,
+      configurationDigest: evaluationDocumentDigest(configuration),
+      runtimeProvenance: {
+        runnerVersion: 'ctr-eval/mock-default-v1',
+        nodeVersion: process.version,
+        executableDigest: '0'.repeat(64),
+      },
+      leaseMs: 30000,
+    };
+    // Keep the tenant, corpus and runtime identical so only configuration can distinguish them.
+    const longerTimeout = { ...configuration, totalTimeoutMs: 2000 };
+    const alternate: EvaluationBeginRequest = {
+      ...original,
+      runId: randomUUID(),
+      configuration: longerTimeout,
+      configurationDigest: evaluationDocumentDigest(longerTimeout),
+    };
+
+    async function complete(request: EvaluationBeginRequest) {
+      expect(await store.begin(request)).toEqual({ kind: 'claimed', epoch: '1' });
+      return store.finish({
+        tenantId,
+        runId: request.runId,
+        epoch: '1',
+        outcome,
+        results: [cleanResult],
+      });
+    }
+
+    const originalReceipt = await complete(original);
+    await expect(store.begin({ ...alternate, runId: original.runId })).rejects.toMatchObject({
+      reason: 'conflict',
+    });
+    await expect(
+      store.baseline(
+        tenantId,
+        original.runId,
+        original.corpusDigest,
+        alternate.configurationDigest,
+      ),
+    ).rejects.toMatchObject({ reason: 'invalid_baseline' });
+    await expect(
+      store.begin({ ...alternate, baselineRunId: original.runId }),
+    ).rejects.toMatchObject({
+      reason: 'invalid_baseline',
+    });
+    // The rejected pin leaves the alternate run ID available for its own configuration.
+    const alternateReceipt = await complete(alternate);
+
+    expect(await store.begin(original)).toEqual({
+      kind: 'replayed',
+      receipt: { ...originalReceipt, replayed: true },
+    });
+    expect(
+      await store.baseline(
+        tenantId,
+        alternate.runId,
+        alternate.corpusDigest,
+        alternate.configurationDigest,
+      ),
+    ).toEqual({ ...alternateReceipt, replayed: true });
+
+    const pinned = await complete({
+      ...original,
+      runId: randomUUID(),
+      baselineRunId: original.runId,
+    });
+    expect(await store.read({ tenantId, runId: pinned.runId })).toMatchObject({
+      baselineRunId: original.runId,
+      configurationDigest: original.configurationDigest,
+      outcome,
+      results: [cleanResult],
+    });
+
+    const stored = await fixture.database.transaction(tenantId, (queries) =>
+      queries.query<{
+        run_id: string;
+        configuration: EvaluationConfiguration;
+        configuration_digest: string;
+      }>(
+        'SELECT run_id, configuration, configuration_digest FROM eval_runs WHERE tenant_id=$1 AND run_id IN ($2,$3)',
+        [tenantId, original.runId, alternate.runId],
+      ),
+    );
+    expect(stored.rows).toHaveLength(2);
+    expect(stored.rows).toEqual(
+      expect.arrayContaining([
+        {
+          run_id: original.runId,
+          configuration: original.configuration,
+          configuration_digest: original.configurationDigest,
+        },
+        {
+          run_id: alternate.runId,
+          configuration: alternate.configuration,
+          configuration_digest: alternate.configurationDigest,
+        },
+      ]),
+    );
+  });
+});
