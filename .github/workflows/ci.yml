@@ -470,8 +470,10 @@ jobs:
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
 
       - name: Build operator integration dependencies
