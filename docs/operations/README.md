@@ -8,6 +8,7 @@
 | [environment-substrate.md](environment-substrate.md)           | Dev/staging Terraform source, offline checks and remaining deployment acceptance |
 | [image-verification.md](image-verification.md)                 | Verifying the signed build-provenance attestations on the GHCR images            |
 | [review-telemetry-dashboard.md](review-telemetry-dashboard.md) | Queue, agent-failure and false-positive dashboard and operator response steps    |
+| [runtime-slos.md](runtime-slos.md)                             | Engineering SLOs, telemetry limits and pending production and on-call evidence   |
 | [webhook-queue.md](webhook-queue.md)                           | Webhook queue deployment boundaries, alerts and recovery                         |
 
 - [Persisted mock execution](persisted-mock-execution.md): explicit offline worker execution with immutable tenant-bound receipts.
