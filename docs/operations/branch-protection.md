@@ -203,8 +203,8 @@ The image runbooks are [image-verification.md](image-verification.md) and
 
 Current publication policy (#1182) restricts publication to an explicitly authorized
 manual `workflow_dispatch` on `main` with the boolean `publish` input enabled. That
-input defaults to `false`. Pull requests, main pushes and default manual runs build
-without publishing; all three image builds and the packaged API smoke test must pass
+input defaults to `false`. Matching pushes to `main` and default manual runs build
+images for validation. All three image builds and the packaged API smoke test must pass
 before a requested publish starts. This scheduling restriction leaves the required
 checks, protected merge rules, publisher permissions and attestation verification
 intact. The historical publish evidence above does not verify the new dispatch gate.
