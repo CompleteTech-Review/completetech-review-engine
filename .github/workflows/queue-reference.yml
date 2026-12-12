@@ -56,7 +56,7 @@ concurrency:
 jobs:
   reference:
     name: Real local queue and Temporal handoff
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 15
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache

@@ -308,7 +308,7 @@ DATABASE_AGGREGATE = {
         "database-owned-2",
     ],
     "if": "${{ always() }}",
-    "runs-on": "ubuntu-24.04",
+    "runs-on": ["self-hosted", "linux", "x64", "dot"],
     "timeout-minutes": 10,
     "steps": [{
         "name": "Require all database and planner success",

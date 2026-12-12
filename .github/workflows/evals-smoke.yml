@@ -22,7 +22,7 @@ concurrency:
 jobs:
   evals-smoke:
     name: Evaluation smoke slot
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 15
     steps:
       - name: Checkout engine

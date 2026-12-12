@@ -1,0 +1,4 @@
+# Custom label of the org's self-hosted runners on the Dot VMs (runner group "dot").
+self-hosted-runner:
+  labels:
+    - dot

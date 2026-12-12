@@ -28,7 +28,7 @@ concurrency:
 jobs:
   sync:
     name: Recompute readiness from live blockers
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 15
     steps:
       - name: Checkout
