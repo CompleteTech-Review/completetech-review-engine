@@ -430,6 +430,12 @@ describe('offline synthetic suggestions', () => {
     { label: 'stale source', expected: 'export const count = 0;', replacement, emits: false },
     { label: 'invalid syntax', expected, replacement: 'export const count = ;', emits: false },
     { label: 'fence delimiter', expected, replacement: '```', emits: false },
+    {
+      label: 'text changed by publication screening',
+      expected,
+      replacement: 'export const count = Number(2);',
+      emits: false,
+    },
   ])('checks $label against the reviewed file', async (candidate) => {
     const payload = composeConsolidatedReview(await inertResult(1), {
       snapshot,

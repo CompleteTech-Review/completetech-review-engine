@@ -70,7 +70,9 @@ export interface DiffPositionContext {
   readonly snapshot: DiffPositionSnapshot;
   /**
    * Explicit dry-run replacements keyed by finding occurrence. Both texts use
-   * LF-delimited whole lines without a terminal newline. A rejected candidate
+   * LF-delimited whole lines without a terminal newline. Replacements must pass
+   * publication screening verbatim. This excludes text the prose sanitizer
+   * escapes, including parentheses, brackets and braces. A rejected candidate
    * leaves the ordinary finding comment intact when its position is valid.
    */
   readonly suggestions?: ReadonlyMap<
