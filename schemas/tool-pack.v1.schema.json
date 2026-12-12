@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tool pack metadata v1",
+  "type": "object",
+  "required": ["schemaVersion", "tools"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "tools": {
+      "description": "Tool declarations keyed by stable tool identifier.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "maxLength": 64,
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version", "normalizer"],
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "description": "Exact three-part release version of the tool.",
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?![\\s\\S])"
+          },
+          "normalizer": {
+            "description": "Identifier of a built-in evidence normalizer.",
+            "type": "string",
+            "enum": ["sarif", "junit", "lcov", "cobertura-xml", "eslint-json", "vitest-json"]
+          }
+        }
+      }
+    }
+  }
+}
