@@ -24,6 +24,7 @@
         "$TURBO_ROOT$/schemas/**",
         "$TURBO_ROOT$/docs/examples/workflow-document-v1.json",
         "$TURBO_ROOT$/docs/schemas/workflow-document-v1.schema.json",
+        "$TURBO_ROOT$/planning/manifest.json",
         "$TURBO_ROOT$/packages/db/migrations/0018_workflow_schema.sql"
       ]
     },
