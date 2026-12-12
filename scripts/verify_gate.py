@@ -16,7 +16,7 @@ VERIFY_AGGREGATE = {
     "name": VERIFY_CONTEXT,
     "needs": ["verify-core", "durable-ingress"],
     "if": "${{ always() }}",
-    "runs-on": "ubuntu-24.04",
+    "runs-on": ["self-hosted", "linux", "x64", "dot"],
     "timeout-minutes": 10,
     "steps": [
         {
@@ -70,7 +70,7 @@ TURBO_CACHE_STEP = {
 
 VERIFY_CORE_JOB = {
     "name": "Core lint, typecheck, test, build",
-    "runs-on": "ubuntu-24.04",
+    "runs-on": ["self-hosted", "linux", "x64", "dot"],
     "timeout-minutes": 20,
     "env": OWNED_ENV,
     "steps": [
@@ -140,7 +140,7 @@ INGRESS_FAILURE_ARCHIVE = {
 
 DURABLE_INGRESS_JOB = {
     "name": "Durable ingress integration",
-    "runs-on": "ubuntu-24.04",
+    "runs-on": ["self-hosted", "linux", "x64", "dot"],
     "timeout-minutes": 20,
     "env": OWNED_ENV,
     "services": INGRESS_LOCALSTACK_SERVICE,

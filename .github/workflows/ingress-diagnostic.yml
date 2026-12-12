@@ -20,7 +20,7 @@ env:
 jobs:
   ingress-diagnostic:
     name: Instrumented ingress diagnostics (non-gating)
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache

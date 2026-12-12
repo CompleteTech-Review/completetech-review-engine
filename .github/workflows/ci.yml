@@ -19,7 +19,7 @@ env:
 jobs:
   verify-core:
     name: Core lint, typecheck, test, build
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -80,7 +80,7 @@ jobs:
   durable-ingress:
     name: Durable ingress integration
     # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -180,7 +180,7 @@ jobs:
     name: Lint, typecheck, test, build
     needs: [verify-core, durable-ingress]
     if: ${{ always() }}
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 10
     steps:
       - name: Require core verification and durable ingress success
@@ -193,7 +193,7 @@ jobs:
 
   workflow-lint:
     name: Workflow lint
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -227,7 +227,7 @@ jobs:
   # the ruleset export. This job guards the export and the scripts that apply it.
   ruleset-guard:
     name: Ruleset guard
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -254,7 +254,7 @@ jobs:
 
   policy-examples:
     name: OPA policy examples
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -277,7 +277,7 @@ jobs:
 
   database-work:
     name: Database migration execution
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 10
     services:
       postgres:
@@ -375,7 +375,7 @@ jobs:
 
   database-work-2:
     name: Database migration execution (shard 2/2)
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 10
     services:
       postgres:
@@ -442,7 +442,7 @@ jobs:
 
   database-operators:
     name: Database operator integrations
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 10
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -504,7 +504,7 @@ jobs:
 
   planner-operator:
     name: Planner operator integration
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 10
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -549,7 +549,7 @@ jobs:
 
   database-owned:
     name: Owned database verification
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -605,7 +605,7 @@ jobs:
 
   database-owned-2:
     name: Owned database verification (shard 2/2)
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -669,7 +669,7 @@ jobs:
       - database-owned
       - database-owned-2
     if: ${{ always() }}
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 10
     steps:
       - name: Require all database and planner success

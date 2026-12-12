@@ -48,7 +48,7 @@ concurrency:
 jobs:
   evidence-contract:
     name: Evidence restricted role and service roundtrip
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache

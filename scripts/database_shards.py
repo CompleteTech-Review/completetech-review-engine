@@ -173,7 +173,7 @@ def database_shard_problems(jobs: dict, workflow: dict) -> list[str]:
         expected = {
             "name": ("Database migration execution" if index == 1
                      else "Database migration execution (shard 2/2)"),
-            "runs-on": "ubuntu-24.04",
+            "runs-on": ["self-hosted", "linux", "x64", "dot"],
             "timeout-minutes": 10,
             "services": SERVICE,
             "steps": SETUP + [{
@@ -187,7 +187,7 @@ def database_shard_problems(jobs: dict, workflow: dict) -> list[str]:
         expected = {
             "name": ("Owned database verification" if index == 1
                      else "Owned database verification (shard 2/2)"),
-            "runs-on": "ubuntu-24.04",
+            "runs-on": ["self-hosted", "linux", "x64", "dot"],
             "timeout-minutes": 20,
             "env": OWNED_ENV,
             "steps": OWNED_SETUP + [

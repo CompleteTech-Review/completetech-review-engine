@@ -25,7 +25,7 @@ concurrency:
 jobs:
   validate:
     name: Validate planning manifest
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, dot]
     timeout-minutes: 10
     steps:
       - name: Checkout
