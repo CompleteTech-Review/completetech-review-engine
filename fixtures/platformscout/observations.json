@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "observations": [
+    {
+      "os": " Mossglade OS ",
+      "osVersion": "r3",
+      "architecture": "FABLE_64",
+      "toolchain": "BRAMBLE Kit",
+      "toolchainVersion": "2.4",
+      "capability": " Atomic Rename ",
+      "status": "SUPPORTED"
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.4",
+      "capability": "atomic-rename",
+      "status": "supported"
+    },
+    {
+      "os": "Reedharbor OS",
+      "osVersion": "9.0",
+      "architecture": "mote-32",
+      "toolchain": "willow-kit",
+      "toolchainVersion": "5.1-rc.1",
+      "capability": "Case Sensitive Paths",
+      "status": "supported"
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.4",
+      "capability": "atomic-rename",
+      "status": "unsupported"
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.5",
+      "capability": "atomic-rename",
+      "status": "unknown"
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r4",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.4",
+      "capability": "atomic-rename",
+      "status": "unknown"
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-32",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.4",
+      "capability": "atomic-rename",
+      "status": "unsupported"
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.4",
+      "capability": "case-sensitive-paths",
+      "status": "unsupported"
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": " 2.5 ",
+      "capability": "atomic-rename",
+      "status": "supported"
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.4",
+      "capability": "atomic-rename",
+      "status": " Unknown "
+    }
+  ]
+}

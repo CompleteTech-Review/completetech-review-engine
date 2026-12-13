@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "agent": "platform-scout",
+  "synthetic": true,
+  "maxEvidenceLevel": "static_tool",
+  "ciEvidence": "none",
+  "observations": [
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-32",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.4",
+      "capability": "atomic-rename",
+      "status": "unsupported",
+      "observedStatuses": ["unsupported"]
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.4",
+      "capability": "atomic-rename",
+      "status": "conflicting",
+      "observedStatuses": ["supported", "unknown", "unsupported"]
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.4",
+      "capability": "case-sensitive-paths",
+      "status": "unsupported",
+      "observedStatuses": ["unsupported"]
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r3",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.5",
+      "capability": "atomic-rename",
+      "status": "supported",
+      "observedStatuses": ["supported", "unknown"]
+    },
+    {
+      "os": "mossglade-os",
+      "osVersion": "r4",
+      "architecture": "fable-64",
+      "toolchain": "bramble-kit",
+      "toolchainVersion": "2.4",
+      "capability": "atomic-rename",
+      "status": "unknown",
+      "observedStatuses": ["unknown"]
+    },
+    {
+      "os": "reedharbor-os",
+      "osVersion": "9.0",
+      "architecture": "mote-32",
+      "toolchain": "willow-kit",
+      "toolchainVersion": "5.1-rc.1",
+      "capability": "case-sensitive-paths",
+      "status": "supported",
+      "observedStatuses": ["supported"]
+    }
+  ]
+}
