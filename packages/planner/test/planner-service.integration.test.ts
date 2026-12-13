@@ -10,8 +10,9 @@ describe.skipIf(!enabled)('actual planner store and owned GitHub HTTP protocol',
     const loader = fileURLToPath(
       new URL('../../db/node_modules/tsx/dist/loader.mjs', import.meta.url),
     );
+    const run = promisify(execFile);
     const script = fileURLToPath(new URL('./support/planner-service-owned.mjs', import.meta.url));
-    const result = await promisify(execFile)(process.execPath, ['--import', loader, script], {
+    const result = await run(process.execPath, ['--import', loader, script], {
       env: process.env,
       timeout: 150_000,
       maxBuffer: 64 * 1024,
@@ -42,5 +43,20 @@ describe.skipIf(!enabled)('actual planner store and owned GitHub HTTP protocol',
       realPostgres: true,
       realHttp: true,
     });
-  }, 160_000);
+
+    // The planner operator job expects a single test result for the owned fixtures.
+    const draftApprovalScript = fileURLToPath(
+      new URL('./support/planner-draft-approval-owned.mjs', import.meta.url),
+    );
+    const draftApproval = await run(process.execPath, ['--import', loader, draftApprovalScript], {
+      env: process.env,
+      timeout: 75_000,
+      maxBuffer: 64 * 1024,
+    });
+    expect(JSON.parse(draftApproval.stdout)).toEqual({
+      verifiedDrafts: 2,
+      liveGitHub: false,
+      realPostgres: true,
+    });
+  }, 235_000);
 });
