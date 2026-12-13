@@ -53,8 +53,8 @@ function partition(transport: object): Map<string, Entry> {
 }
 
 /**
- * Returns a cached token for exactly this scope when it remains valid for at least
- * `minimumValidityMs` (never less than the safety margin), otherwise undefined.
+ * Returns a cached token for this exact scope only when its remaining lifetime
+ * exceeds both the safety margin and `minimumValidityMs`. Otherwise returns undefined.
  */
 export function cachedToken(
   transport: object,
