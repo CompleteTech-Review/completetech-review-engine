@@ -7,6 +7,11 @@ export {
   type ReviewModelGateway,
 } from './mock-gateway.js';
 export { buildRunId, runMockReview, runMockReviewWithReconciliation } from './pipeline.js';
+export {
+  arbitrateOfflineFinding,
+  type OfflineArbitrationInput,
+  type OfflineArbitrationDecision,
+} from './offline-arbitration.js';
 export type { NormalizedFailure, ResolvedMockFixture } from './mock-fixture.js';
 export {
   MockProviderAdapter,
