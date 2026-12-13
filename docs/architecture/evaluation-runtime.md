@@ -69,16 +69,21 @@ rate, inline comments, measured stage latency and synthetic usage. Zero-denomina
 ratios are null. Monetary cost is null/`not_measured`. Failed, timed-out, cancelled
 and unrun cases retain explicit states and no successful quality aggregate.
 
-The runtime and CLI add a version 1 `presetReport` for the single fixed `default`
-configuration. It carries the receipt's existing metrics unchanged for a completed
-run and null metrics for other terminal statuses. `timeToFirstReview` and
-`costPerPr` are null with `not_measured` statuses: mock stage elapsed time and
-synthetic tokens do not establish either measurement. This projection is bound to
-the runtime's fixed configuration and checks the returned receipt's configuration
-digest, including replay; a digest alone does not authenticate a preset label for
-independent receipt readers. This single-run projection does not implement broader
-per-preset reporting or complete #410; other presets and their trusted identities
-remain dependent on #409.
+For `mock-default-v1`, the runtime and CLI return a single-run `presetReport` with
+`version: 1`, `preset: "default"`, and the receipt's terminal `status`. `metrics`
+contains the receipt's aggregate for a completed run and is `null` for other
+terminal statuses. `timeToFirstReview` and `costPerPr` are `null`. Their status
+fields, `timeToFirstReviewStatus` and `costPerPrStatus`, are `not_measured`.
+The recorded stage elapsed time and synthetic token usage describe the mock run.
+
+The persisted run configuration records agent `mock-reviewer` at version `1.0.0`
+and model `ctr-mock/heuristic-v1` for the `default` preset. `preset` is the only
+configuration label in `presetReport` version 1. Before returning the report, the
+runtime checks the receipt's configuration digest against the fixed configuration
+for both fresh runs and replays. Independent receipt readers need the trusted
+configuration to verify the label. Reporting across agents, presets, and models
+(#410) depends on trusted identities for additional configurations in #409. The
+M1 baseline is tracked in #411.
 
 ## Persistence and recovery
 
