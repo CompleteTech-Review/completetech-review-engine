@@ -1,0 +1,102 @@
+{
+  "mode": "synthetic",
+  "logs": [
+    {
+      "level": "info",
+      "event": "review.run.started",
+      "runId": "1f90a7ff3f47381ff29c8994a00a6404",
+      "tenantId": "synthetic-tenant",
+      "timestamp": "2040-01-01T00:00:00.000Z",
+      "attributes": {
+        "repository": "fixture-org/fixture-project",
+        "pull_request_number": 7,
+        "head_sha": "afafafafafafafafafafafafafafafafafafafaf"
+      }
+    },
+    {
+      "level": "info",
+      "event": "model.call.completed",
+      "runId": "1f90a7ff3f47381ff29c8994a00a6404",
+      "tenantId": "synthetic-tenant",
+      "timestamp": "2040-01-01T00:00:00.010Z",
+      "attributes": {
+        "model": "mock-reviewer",
+        "input_tokens": 13,
+        "output_tokens": 5
+      }
+    },
+    {
+      "level": "info",
+      "event": "review.run.completed",
+      "runId": "1f90a7ff3f47381ff29c8994a00a6404",
+      "tenantId": "synthetic-tenant",
+      "timestamp": "2040-01-01T00:00:00.020Z",
+      "attributes": {
+        "outcome": "non_blocking",
+        "blocking": false,
+        "workflow_state": "approved",
+        "findings": 0
+      }
+    }
+  ],
+  "spans": [
+    {
+      "name": "review.run",
+      "ended": true,
+      "status": { "status": "ok" },
+      "attributes": {
+        "ctr.run_id": "1f90a7ff3f47381ff29c8994a00a6404",
+        "ctr.tenant_id": "synthetic-tenant",
+        "ctr.repository": "fixture-org/fixture-project",
+        "ctr.pull_request_number": 7,
+        "ctr.head_sha": "afafafafafafafafafafafafafafafafafafafaf",
+        "ctr.agent_key": "mock-reviewer",
+        "ctr.agent_version": "1.0.0",
+        "ctr.review.outcome": "non_blocking",
+        "ctr.review.blocking": false,
+        "ctr.review.workflow_state": "approved",
+        "ctr.review.findings": 0
+      }
+    },
+    {
+      "name": "gen_ai.chat",
+      "ended": true,
+      "status": { "status": "ok" },
+      "attributes": {
+        "ctr.run_id": "1f90a7ff3f47381ff29c8994a00a6404",
+        "ctr.tenant_id": "synthetic-tenant",
+        "gen_ai.operation.name": "chat",
+        "gen_ai.system": "ctr-mock",
+        "gen_ai.request.model": "mock-reviewer",
+        "gen_ai.usage.input_tokens": 13,
+        "gen_ai.usage.output_tokens": 5
+      }
+    }
+  ],
+  "counters": [
+    {
+      "name": "ctr.model.calls",
+      "value": 1,
+      "attributes": {
+        "gen_ai.system": "ctr-mock",
+        "gen_ai.request.model": "mock-reviewer",
+        "outcome": "completed"
+      }
+    },
+    {
+      "name": "ctr.review.runs",
+      "value": 1,
+      "attributes": { "outcome": "non_blocking", "blocking": false }
+    }
+  ],
+  "histograms": [
+    {
+      "name": "ctr.model.tokens",
+      "value": 18,
+      "attributes": {
+        "gen_ai.system": "ctr-mock",
+        "gen_ai.request.model": "mock-reviewer"
+      }
+    }
+  ]
+}
