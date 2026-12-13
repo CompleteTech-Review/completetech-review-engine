@@ -18,7 +18,7 @@ import {
   type MockGatewayResponse,
   type ReviewInput,
 } from '../src/index.js';
-import { MAX_PUBLISHED_TEXT_LIMIT, deriveWorkflowState } from '@ctr/core';
+import { MAX_PUBLISHED_TEXT_LIMIT, POLICY_SETTING_REFERENCE, deriveWorkflowState } from '@ctr/core';
 import { reportCliError, runCli } from '../src/cli.js';
 
 import { syntheticDiffContext } from './support/synthetic-diff-context.js';
@@ -203,6 +203,27 @@ describe('mock review pipeline', () => {
     expect(result.decision.blocking).toBe(true);
     expect(result.decision.reasons.length).toBeGreaterThan(0);
     expect(result.findings.some((finding) => finding.evidenceLevel === 'static_tool')).toBe(true);
+  });
+
+  it('records documented platform defaults when the review includes a policy file change', async () => {
+    const result = await runMockReview(
+      input({
+        files: [
+          {
+            path: '.github/multi-agent-review.yml',
+            content: 'schemaVersion: 1\nthresholds:\n  maxInlineComments: 3\n',
+          },
+        ],
+      }),
+    );
+
+    expect(result.policy).toEqual({
+      values: Object.fromEntries(
+        POLICY_SETTING_REFERENCE.map(({ key, defaultValue }) => [key, defaultValue]),
+      ),
+      provenance: Object.fromEntries(POLICY_SETTING_REFERENCE.map(({ key }) => [key, 'platform'])),
+      layers: [{ scope: 'platform', version: 'builtin-1' }],
+    });
   });
 
   it('never blocks on a model-inferred finding under the default policy', async () => {
