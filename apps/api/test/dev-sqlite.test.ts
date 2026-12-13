@@ -43,6 +43,35 @@ describe('SQLite development API', () => {
     }
   });
 
+  it('keeps multiple drafts separately addressable in one session', async () => {
+    const app = buildSqliteDevelopmentApp(':memory:', 'development');
+    try {
+      const summaries = ['Synthetic review A', 'Synthetic review B'];
+      const drafts = [];
+      for (const summary of summaries) {
+        const created = await app.inject({
+          method: 'POST',
+          url: '/dev/review-drafts',
+          payload: { summary },
+        });
+        expect(created.statusCode).toBe(201);
+        const { id } = created.json<{ id: string }>();
+        const url = `/dev/review-drafts/${id}`;
+        expect(created.headers.location).toBe(url);
+        drafts.push({ id, summary, url });
+      }
+
+      expect(new Set(drafts.map(({ id }) => id)).size).toBe(summaries.length);
+      for (const { id, summary, url } of drafts) {
+        const response = await app.inject({ method: 'GET', url });
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ id, summary });
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
   it('rejects blank and missing summaries', async () => {
     const app = buildSqliteDevelopmentApp(':memory:', 'development');
     try {
