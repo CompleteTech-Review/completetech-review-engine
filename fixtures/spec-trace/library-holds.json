@@ -1,0 +1,14 @@
+{
+  "requirements": [
+    { "id": "FIC-REQ-QUEUE", "criterionIds": ["AC-ORDER"] },
+    { "id": "FIC-REQ-HOLD", "criterionIds": ["AC-REQUEST", "AC-DUPLICATE"] },
+    { "id": "FIC-REQ-EXPIRY", "criterionIds": ["AC-RELEASE", "AC-NOTICE"] }
+  ],
+  "traces": [
+    { "requirementId": "FIC-REQ-RENEWAL", "criterionId": "AC-REQUEST" },
+    { "requirementId": "FIC-REQ-HOLD", "criterionId": "AC-REQUEST" },
+    { "requirementId": "FIC-REQ-HOLD", "criterionId": "AC-ORDER" },
+    { "requirementId": "FIC-REQ-QUEUE", "criterionId": "AC-ORDER" },
+    { "requirementId": "FIC-REQ-HOLD", "criterionId": "AC-REQUEST" }
+  ]
+}
