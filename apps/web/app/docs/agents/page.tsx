@@ -57,14 +57,20 @@ export default function AgentsPage() {
             <span className="badge">{group.agents.length} planned disciplines</span>
           </div>
           <div className="agent-grid">
-            {group.agents.map((agent) => (
-              <article className="agent-card" key={agent.key}>
-                <span className="agent-card__number">{String(agent.number).padStart(2, '0')}</span>
-                <h3>{agent.name}</h3>
-                <p className="agent-card__discipline">{agent.discipline}</p>
-                <p>{agent.description}</p>
-              </article>
-            ))}
+            {group.agents.map((agent) => {
+              const headingId = `agent-${agent.key}`;
+
+              return (
+                <article className="agent-card" key={agent.key} aria-labelledby={headingId}>
+                  <span className="agent-card__number">
+                    {String(agent.number).padStart(2, '0')}
+                  </span>
+                  <h3 id={headingId}>{agent.name}</h3>
+                  <p className="agent-card__discipline">{agent.discipline}</p>
+                  <p>{agent.description}</p>
+                </article>
+              );
+            })}
           </div>
         </section>
       ))}
