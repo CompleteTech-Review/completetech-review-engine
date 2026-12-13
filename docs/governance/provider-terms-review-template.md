@@ -93,16 +93,27 @@ configuration and actual review evidence; do not turn placeholders into a runtim
 row or relabel a managed API as subscription sourcing. A Markdown decision alone
 does not provision either store.
 
-| Contract                    | Required binding                                                                                                                                                                                                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Subscription preflight      | `id`, review `revision`, authenticated `tenantId`, `connectorId`, reviewed `connectorRevision`, exact `provider`, exact `termsVersion`, `reviewedBy`, `decision`, `reviewedAt`, `expiresAt`                                                            |
-| Managed provider activation | `id`, `tenantId`, exact `connectionId` and positive `connectionVersion`, database-derived `providerFingerprint`, trusted `contractVersion` and `contractSha256`, HTTPS `documentUrl`, `reviewedBy`, `reviewedAt`, `expiresAt`, `decision`, `revokedAt` |
+#### Subscription preflight binding
 
-Record the activation-contract artifact, immutable version and `sha256:` digest
-separately from vendor-source digests. The digest must match the contract pinned
-in trusted deployment configuration. A terms URL, model name, API key or mutable
-configuration flag is not that binding. Scope changes require a fresh review and
-the matching new configuration/version rather than reusing a prior approval.
+Complete one value per field for a subscription route. The eight identifier
+fields from `id` through `reviewedBy` below each require a string of 1–256
+UTF-16 code units with no leading or trailing whitespace. Copy each identifier
+exactly from its authoritative source. Resolve discrepancies with the record
+owner before provisioning.
+
+| Field               | Source                                              | Value to complete |
+| ------------------- | --------------------------------------------------- | ----------------- |
+| `id`                | Immutable review record ID                          | PENDING           |
+| `revision`          | Review record revision                              | PENDING           |
+| `tenantId`          | Authenticated tenant for the reviewed configuration | PENDING           |
+| `connectorId`       | Reviewed connector identity within that tenant      | PENDING           |
+| `connectorRevision` | Revision of the reviewed connector configuration    | PENDING           |
+| `provider`          | Exact provider identifier on that configuration     | PENDING           |
+| `termsVersion`      | Exact terms version on that configuration           | PENDING           |
+| `reviewedBy`        | Authorized reviewer identifier                      | PENDING           |
+| `decision`          | Recorded decision for this scope                    | PENDING           |
+| `reviewedAt`        | Actual decision timestamp                           | PENDING           |
+| `expiresAt`         | End of the review validity interval                 | PENDING           |
 
 The [subscription guard](../architecture/connector-terms-guard.md) accepts only
 `approved`, `rejected` or `revoked` decisions; an approval is valid in
@@ -111,6 +122,19 @@ fractional digits with a time zone. The enable writer must atomically recheck
 configuration/review revisions and expiry; the existing source preflight does not
 implement a persistent subscription enable path. Subsequent live calls must
 enforce current eligibility.
+
+#### Managed provider activation binding
+
+Record `id`, `tenantId`, exact `connectionId` and positive `connectionVersion`,
+database-derived `providerFingerprint`, trusted `contractVersion` and
+`contractSha256`, HTTPS `documentUrl`, `reviewedBy`, `reviewedAt`, `expiresAt`,
+`decision` and `revokedAt`.
+
+Record the activation-contract artifact, immutable version and `sha256:` digest
+separately from vendor-source digests. The digest must match the contract pinned
+in trusted deployment configuration. A terms URL, model name, API key or mutable
+configuration flag is not that binding. Scope changes require a fresh review and
+the matching new configuration/version rather than reusing a prior approval.
 
 The [managed registry](../architecture/model-registry.md) accepts `approved` or
 `rejected`, with separate `revokedAt`. Its owner-controlled evidence process must
