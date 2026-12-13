@@ -171,7 +171,10 @@ try {
     assert.equal(parsed.monetaryCost, 'not_measured');
     assert.deepEqual(parsed.presetReport, {
       version: 1,
+      agent: 'mock-reviewer',
+      agentVersion: '1.0.0',
       preset: 'default',
+      model: 'ctr-mock/heuristic-v1',
       status: 'completed',
       metrics: parsed.metrics,
       timeToFirstReview: null,

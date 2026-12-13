@@ -147,7 +147,7 @@ describe('actual bounded evaluation pipeline with controlled storage boundary', 
     expect(persisted).not.toContain('export const answer');
   }, 20000);
 
-  it('adds a default report without changing metrics, evidence or CLI fields', async () => {
+  it('identifies the fixed configuration in the runtime and CLI reports', async () => {
     const root = await fixture();
     const report = await runEvaluation(
       { tenantId, runId: randomUUID(), root, manifestPath: 'manifest.json' },
@@ -165,7 +165,10 @@ describe('actual bounded evaluation pipeline with controlled storage boundary', 
     });
     expect(report.presetReport).toEqual({
       version: 1,
+      agent: 'mock-reviewer',
+      agentVersion: '1.0.0',
       preset: 'default',
+      model: 'ctr-mock/heuristic-v1',
       status: 'completed',
       metrics: report.receipt.outcome.metrics,
       timeToFirstReview: null,
@@ -218,6 +221,12 @@ describe('actual bounded evaluation pipeline with controlled storage boundary', 
     );
     expect(report.receipt).toBe(replay);
     expect(report.receipt.evidenceDigest).toBe(first.receipt.evidenceDigest);
+    expect(report.presetReport).toMatchObject({
+      agent: 'mock-reviewer',
+      agentVersion: '1.0.0',
+      preset: 'default',
+      model: 'ctr-mock/heuristic-v1',
+    });
     expect(report.presetReport.metrics).toBe(metrics);
     expect(report.presetReport.metrics?.precision).toBeNull();
     expect(report.presetReport.timeToFirstReview).toBeNull();
