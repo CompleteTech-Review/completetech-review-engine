@@ -58,6 +58,7 @@ pnpm verify
 - [ ] Docs, changelog and configuration references updated
 - [ ] Follow-up issues filed for non-blocking findings
 - [ ] Merge verified on `main` and the issue closed with the merge SHA and evidence
+- [ ] The post-merge pipeline is green
 
 ## Screenshots
 
