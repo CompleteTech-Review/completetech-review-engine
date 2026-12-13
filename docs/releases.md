@@ -4,8 +4,9 @@
 
 Every app and package is versioned independently with
 [Changesets](https://github.com/changesets/changesets). A change that alters a
-package's behaviour includes a changeset; the Release workflow turns changesets into
-a reviewed version pull request and writes a `CHANGELOG.md` for each package.
+package's behaviour includes a changeset. A release manager applies pending changesets
+and opens a version pull request with the version bumps and changelogs for the
+affected packages.
 
 ## Pull requests
 
@@ -50,8 +51,8 @@ that step needs a dedicated bot identity (follow-up).
 ```bash
 pnpm changeset           # create a changeset
 pnpm changeset status    # show pending changesets and implied versions
-pnpm version-packages    # apply changesets (the Release workflow does this)
-pnpm release             # tag versions (the Release workflow does this)
+pnpm version-packages    # apply pending changesets and write changelogs
+pnpm release             # tag the merged package versions
 ```
 
 The configuration is [`.changeset/config.json`](../.changeset/config.json); the

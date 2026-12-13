@@ -209,6 +209,45 @@ describe('tenant audit query validation and paging', () => {
     ]);
   });
 
+  it('keeps each audit entry paired with its actor and UTC occurrence time', async () => {
+    const tenantId = randomUUID();
+    const firstId = randomUUID();
+    const secondId = randomUUID();
+    const { database } = mockDatabase([
+      {
+        ...row(tenantId, firstId, '1704067201234000'),
+        actor_type: 'user',
+        actor_id: 'fixture:river',
+        actor_login: 'river-example',
+        action: 'model.updated',
+      },
+      {
+        ...row(tenantId, secondId, '1704067200567000'),
+        actor_type: 'system',
+        actor_id: 'fixture:orchard',
+        actor_login: null,
+        action: 'model.created',
+      },
+    ]);
+
+    const page = await listTenantAuditEvents(database, tenantId);
+
+    expect(page.events).toMatchObject([
+      {
+        id: firstId,
+        action: 'model.updated',
+        actor: { type: 'user', id: 'fixture:river', login: 'river-example' },
+        occurredAt: '2024-01-01T00:00:01.234Z',
+      },
+      {
+        id: secondId,
+        action: 'model.created',
+        actor: { type: 'system', id: 'fixture:orchard', login: null },
+        occurredAt: '2024-01-01T00:00:00.567Z',
+      },
+    ]);
+  });
+
   it('returns no cursor on the last page', async () => {
     const tenantId = randomUUID();
     const { database } = mockDatabase([row(tenantId, randomUUID(), '1')]);
