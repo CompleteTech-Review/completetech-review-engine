@@ -70,7 +70,7 @@ reconciled. This is the documented exception in manifest v1.
 
 - Level 1 and level 2 documents change only through a pull request.
 - The charter, glossary, register and accepted ADRs require owner review.
-- A manifest change requires a new version and an approval bound to that version
+- A manifest change requires a new version and an [approval bound to that version](manifest-change-control.md#4-the-approval-comment)
   (#241). Approval of an older version does not authorize a newer manifest.
 - Spec and figure imports carry their upstream version and a change log; a
   behaviour-changing edit needs a version bump and an ADR.
