@@ -97,7 +97,7 @@ does not provision either store.
 
 Complete one value per field for a subscription route. The eight identifier
 fields from `id` through `reviewedBy` below each require a string of 1–256
-UTF-16 code units with no leading or trailing whitespace. Copy each identifier
+Unicode code points with no leading or trailing whitespace. Copy each identifier
 exactly from its authoritative source. Resolve discrepancies with the record
 owner before provisioning.
 
