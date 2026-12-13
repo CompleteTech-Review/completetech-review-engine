@@ -1,0 +1,4 @@
+{
+  "Dependabot": ["supply-shield", "release-guard"],
+  "Renovate": ["supply-shield", "release-guard"]
+}
