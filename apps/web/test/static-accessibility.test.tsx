@@ -41,6 +41,14 @@ const VOID_ELEMENTS = new Set(
   'area base br col embed hr img input link meta param source track wbr'.split(' '),
 );
 
+interface StaticElement {
+  readonly tag: string;
+  readonly attributes: ReadonlyMap<string, string>;
+  readonly ancestors: readonly StaticElement[];
+  readonly hidden: boolean;
+  readonly text: string[];
+}
+
 beforeEach(() => {
   vi.stubEnv('BILLING_MODE', 'disabled');
 });
@@ -53,94 +61,113 @@ async function renderPage(page: ReactElement): Promise<string> {
   return renderToStaticMarkup(await RootLayout({ children: page }));
 }
 
-function hidesSubtree(attributes: string): boolean {
-  for (const [, name, doubleQuoted, singleQuoted, unquoted] of attributes.matchAll(ATTRIBUTES)) {
-    const attribute = name?.toLowerCase();
-    const value = doubleQuoted ?? singleQuoted ?? unquoted;
-    if (attribute === 'hidden' || attribute === 'inert') return true;
-    if (attribute === 'aria-hidden' && value?.trim().toLowerCase() === 'true') return true;
+function readAttributes(markup: string): Map<string, string> {
+  const attributes = new Map<string, string>();
+  for (const [, name, doubleQuoted, singleQuoted, unquoted] of markup.matchAll(ATTRIBUTES)) {
+    if (name !== undefined) {
+      attributes.set(name.toLowerCase(), doubleQuoted ?? singleQuoted ?? unquoted ?? '');
+    }
   }
-  return false;
+  return attributes;
 }
 
-// These fixtures are balanced React markup. Filter attribute-hidden subtrees before checking
-// semantics and text. CSS visibility and accessible-name computation need a browser.
-function removeHiddenMarkup(html: string): string {
-  let hiddenDepth = 0;
-  return html.replace(
-    MARKUP_TOKENS,
-    (token, closing: string | undefined, name?: string, attributes = '') => {
-      if (name === undefined) return hiddenDepth === 0 && !token.startsWith('<!--') ? token : '';
-      if (closing === '/') {
-        if (hiddenDepth === 0) return token;
-        hiddenDepth -= 1;
-        return '';
+// Inspect balanced static HTML from React. The assertions use element ancestry and text.
+// CSS visibility and accessible-name computation need a browser.
+function exposedElements(html: string): StaticElement[] {
+  const stack: StaticElement[] = [];
+  const exposed: StaticElement[] = [];
+  for (const [token, closing, name, rawAttributes = ''] of html.matchAll(MARKUP_TOKENS)) {
+    const parent = stack.at(-1);
+    if (name === undefined) {
+      if (parent?.hidden === false && !token.startsWith('<!--')) {
+        for (const ancestor of stack) ancestor.text.push(token);
       }
-      if (hiddenDepth === 0 && !hidesSubtree(attributes)) return token;
-      if (!VOID_ELEMENTS.has(name.toLowerCase()) && !token.endsWith('/>')) hiddenDepth += 1;
-      return '';
-    },
-  );
+      continue;
+    }
+
+    const tag = name.toLowerCase();
+    if (closing === '/') {
+      if (stack.pop()?.tag !== tag) throw new Error(`Unexpected closing tag ${tag} in test markup`);
+      continue;
+    }
+
+    const attributes = readAttributes(rawAttributes);
+    const element: StaticElement = {
+      tag,
+      attributes,
+      ancestors: [...stack],
+      hidden:
+        parent?.hidden === true ||
+        attributes.has('hidden') ||
+        attributes.has('inert') ||
+        attributes.get('aria-hidden')?.trim().toLowerCase() === 'true',
+      text: [],
+    };
+    if (!element.hidden) exposed.push(element);
+    if (!VOID_ELEMENTS.has(tag) && !token.endsWith('/>')) stack.push(element);
+  }
+  if (stack.length > 0) throw new Error('Unclosed element in React test markup');
+  return exposed;
 }
 
-// Ignore presentational inline tags and whitespace in rendered text assertions.
-function textContent(markup: string | undefined): string {
-  return (markup ?? '')
-    .replace(/<[^>]*>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+function textOf(element: StaticElement | undefined): string {
+  const text = element?.text.join('') ?? '';
+  return text.match(/\S+/g)?.join(' ') ?? '';
 }
 
 describe('public static accessibility', () => {
   it.each(ROUTES)(
     '$path declares English and renders one main landmark with a named level-one heading',
     async ({ page }) => {
-      const html = await renderPage(page);
-      const exposed = removeHiddenMarkup(html);
+      const exposed = exposedElements(await renderPage(page));
+      const document = exposed.find((element) => element.tag === 'html');
+      const landmarks = exposed.filter((element) => element.tag === 'main');
+      const headings = exposed.filter((element) => element.tag === 'h1');
 
-      expect(html).toMatch(/<html(?=\s)[^>]*\slang="en(?:-[a-z0-9]+)*"/i);
-      expect(exposed.match(/<main[\s>]/g) ?? []).toHaveLength(1);
-      expect(exposed.match(/<h1[\s>]/g) ?? []).toHaveLength(1);
-
-      const main = /<main(?:\s[^>]*)?>([\s\S]*?)<\/main>/.exec(exposed);
-      const heading = /<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/.exec(main?.[1] ?? '');
-      expect(textContent(heading?.[1])).not.toBe('');
+      expect(document?.attributes.get('lang')).toMatch(/^en(?:-[a-z0-9]+)*$/i);
+      expect(landmarks).toHaveLength(1);
+      expect(headings).toHaveLength(1);
+      expect(headings[0]?.ancestors).toContain(landmarks[0]);
+      expect(textOf(headings[0])).not.toBe('');
     },
   );
 
   it('renders named links to the docs routes within the named navigation landmark', async () => {
-    const exposed = removeHiddenMarkup(
+    const exposed = exposedElements(
       await renderPage(
         <DocsLayout>
           <DocsIndexPage />
         </DocsLayout>,
       ),
     );
-    const navigation = /<nav(?=\s)[^>]*\saria-label="Documentation"[^>]*>([\s\S]*?)<\/nav>/.exec(
-      exposed,
+    const navigation = exposed.find(
+      (element) =>
+        element.tag === 'nav' && element.attributes.get('aria-label') === 'Documentation',
     );
+    expect(navigation).toBeDefined();
 
-    const links = Array.from(
-      (navigation?.[1] ?? '').matchAll(/(<a(?:\s[^>]*)?>)([\s\S]*?)<\/a>/g),
-      ([, opening, contents]) => ({
-        path: /\shref="([^"]+)"/.exec(opening ?? '')?.[1],
-        name: textContent(contents),
-      }),
-    );
+    const links = exposed
+      .filter(
+        (element) =>
+          element.tag === 'a' && element.ancestors.some((ancestor) => ancestor === navigation),
+      )
+      .map((link) => ({ path: link.attributes.get('href'), name: textOf(link) }));
     expect(links).toEqual(
       expect.arrayContaining(DOCS_ROUTES.map(({ path, name }) => ({ path, name }))),
     );
   });
 
   it('renders scaffold statuses as named terms paired with textual descriptions', async () => {
-    const exposed = removeHiddenMarkup(await renderPage(<HomePage />));
-    const lists = exposed.match(/<dl(?:\s[^>]*)?>[\s\S]*?<\/dl>/g) ?? [];
-    const statuses = lists.flatMap((list) =>
-      Array.from(
-        list.matchAll(/<dt(?:\s[^>]*)?>([\s\S]*?)<\/dt>\s*<dd(?:\s[^>]*)?>([\s\S]*?)<\/dd>/g),
-        ([, term, description]) => [textContent(term), textContent(description)],
-      ),
-    );
+    const exposed = exposedElements(await renderPage(<HomePage />));
+    const statuses = exposed.flatMap((term, index) => {
+      if (term.tag !== 'dt' || !term.ancestors.some((element) => element.tag === 'dl')) return [];
+
+      const parent = term.ancestors.at(-1);
+      const nextSibling = exposed
+        .slice(index + 1)
+        .find((element) => element.ancestors.at(-1) === parent);
+      return nextSibling?.tag === 'dd' ? [[textOf(term), textOf(nextSibling)]] : [];
+    });
 
     expect(statuses).toEqual(
       expect.arrayContaining([
@@ -163,15 +190,19 @@ describe('public static accessibility', () => {
           </div>
         </div>
         <main>
-          <h1>Visible fixture heading</h1>
+          <h1>
+            Visible <span>fixture heading</span>
+            <span aria-hidden="true">Decorative fixture text</span>
+          </h1>
         </main>
       </>,
     );
 
     expect(html).toContain('<h1>Hidden fixture heading</h1>');
-    const exposed = removeHiddenMarkup(html);
-    expect(exposed).not.toContain('Hidden fixture heading');
-    expect(exposed).toContain('<h1>Visible fixture heading</h1>');
-    expect(exposed.match(/<main[\s>]/g) ?? []).toHaveLength(1);
+    const exposed = exposedElements(html);
+    expect(exposed.filter((element) => element.tag === 'h1').map(textOf)).toEqual([
+      'Visible fixture heading',
+    ]);
+    expect(exposed.filter((element) => element.tag === 'main')).toHaveLength(1);
   });
 });
