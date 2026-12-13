@@ -1,0 +1,25 @@
+# Review unit formula
+
+This internal formula supports task #464 under feature #209 and traces
+`CTR-E14-F02-T01` to `CTR-REQ-032`. Issue #236 tracks the original
+specification source. [Replacement engineering contract](../spec/replacement-contract-v1.md)
+
+`calculateReviewUnitsV1` reads `additions`, `deletions`, and `presetDepthFactor`.
+It uses the existing snapshot convention of counting additions and deletions
+together, then multiplies their sum by the caller-supplied factor. Each diff
+count must be a nonnegative safe integer and cannot be negative zero. The factor
+must be an explicit positive safe integer. The function rejects results outside
+the safe integer range. [Formula implementation](../../packages/core/src/review-unit-formula.ts),
+[GitHub snapshot](../../packages/github-app/src/snapshot.ts)
+
+For a synthetic example, 7 additions and 3 deletions with a factor of 2 yield
+20 review units. The function returns a frozen record detached from the caller’s
+input. The record carries the three input values, `reviewUnits`, and
+`formulaVersion` set to `1`. [Synthetic tests](../../packages/core/test/review-unit-formula.test.ts)
+
+The arithmetic performs no I/O and can proceed in parallel with the ledger work.
+Issue #464 depends on the #462 ledger, which depends on #308. The published
+formula needs an approved preset-to-factor mapping. Ledger integration needs to
+retain the formula version, inputs, and result together so completed runs retain
+their recorded units when the mapping or formula changes. The quote endpoint and
+its display are tracked by #465 and #878.
