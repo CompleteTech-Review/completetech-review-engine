@@ -83,6 +83,75 @@ describe('offline finding reconciliation', () => {
         .reconciliation.classification,
     ).toBe('unchanged');
   }, 30000);
+  it('requires retained target evidence to distinguish resolution from regression across commits', async () => {
+    const original = await prior();
+    // Apply inert, line-oriented fixture diffs to labelled snapshots. These are
+    // caller-supplied bytes and head labels, not authenticated Git history.
+    const apply = (before: string, removed: string[], added: string[]): string => {
+      const lines = before.split('\n');
+      const start = lines.findIndex((_, i) => removed.every((line, n) => lines[i + n] === line));
+      expect(start).toBeGreaterThanOrEqual(0);
+      lines.splice(start, removed.length, ...added);
+      return lines.join('\n');
+    };
+    const a = oldContent;
+    const b = apply(a, [oldContent], ['function f(x: string) { return x; }']);
+    const c = apply(b, [b], ['function g() { eval(1); }', b]);
+    const d = apply(c, [b], ['', oldContent]);
+    const commits = {
+      a: { head: oldHead, content: a },
+      b: { head: 'b'.repeat(40), content: b },
+      c: { head: 'c'.repeat(40), content: c },
+      d: { head: 'd'.repeat(40), content: d },
+    };
+    const at = (commit: { head: string; content: string }): ReviewInput => ({
+      ...input(commit.content),
+      headSha: commit.head,
+    });
+
+    const resolved = await runMockReviewWithReconciliation(at(commits.b), original);
+    expect(resolved.reconciliation).toMatchObject({
+      priorHeadSha: commits.a.head,
+      currentHeadSha: commits.b.head,
+      fingerprint: original.fingerprint,
+      classification: 'resolved_in_observed_scope',
+      reason: 'absent',
+    });
+
+    // The caller retains A as target evidence and asserts the state observed at B.
+    // B itself cannot prove the original target because it no longer contains it.
+    const retained = { ...original, state: 'resolved' as const };
+    const unverified = await runMockReviewWithReconciliation(at(commits.d), {
+      ...retained,
+      headSha: commits.b.head,
+      content: commits.b.content,
+    });
+    expect(unverified.reconciliation).toMatchObject({
+      classification: 'unknown',
+      reason: 'target_unverified',
+    });
+    const stillAbsent = await runMockReviewWithReconciliation(at(commits.c), retained);
+    expect(stillAbsent.reconciliation).toMatchObject({
+      currentHeadSha: commits.c.head,
+      fingerprint: original.fingerprint,
+      classification: 'unchanged',
+      reason: 'absent',
+    });
+    const returned = await runMockReviewWithReconciliation(at(commits.d), retained);
+    expect(returned.reconciliation).toMatchObject({
+      currentHeadSha: commits.d.head,
+      fingerprint: original.fingerprint,
+      classification: 'regressed',
+      reason: 'matched',
+      currentLine: 3,
+    });
+    const openControl = await runMockReviewWithReconciliation(at(commits.d), original);
+    expect(openControl.reconciliation).toMatchObject({
+      classification: 'unchanged',
+      reason: 'matched',
+      currentLine: 3,
+    });
+  }, 30000);
   it('does not accept an invented prior hash or an omitted path', async () => {
     const h = await prior();
     expect(
