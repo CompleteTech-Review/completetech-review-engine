@@ -16,7 +16,7 @@ which depends on the privacy notice in [#715](https://github.com/CompleteTech-Re
 - **Organization Projects — read and write.** For an organization-owned GitHub
   Project, the planner would use this permission to add issues from the approved
   plan to the Project and set planning fields on those items. GitHub documents
-  organization Projects as a separate permission scope. [Proposed Tech Writer delivery design](../adr/0005-tech-writer-delivery.md) ·
+  organization Projects as a separate permission scope. [ADR 0005 — Tech Writer delivery](../adr/0005-tech-writer-delivery.md) ·
   [GitHub's organization Projects guidance](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/automating-projects-using-actions)
 
 ## Security guidance
