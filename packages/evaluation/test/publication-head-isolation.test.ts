@@ -11,7 +11,7 @@ function caseFor(id: string, source: string): LoadedEvaluationCase {
     id,
     path: 'src/example.ts',
     headContent: source,
-    repository: 'synthetic/head-isolation-example',
+    repository: 'synthetic/synthetic-review-example',
     caseDigest: digest(`case:${id}`),
     baseDigest: digest('base'),
     headDigest: digest(source),
