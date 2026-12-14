@@ -406,3 +406,5 @@ export {
   type PermissionSnapshotRepository,
   type PermissionSnapshotScope,
 } from './permission-snapshot.js';
+
+export { selectEntitlementAt, type EntitlementInterval } from './entitlement-interval.js';
