@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "key": "cleancode-example",
+  "name": "CleanCode illustrative example",
+  "version": "1.0.0",
+  "scope": "Illustrative code quality and maintainability manifest; values and references are examples only. Conditional fusion for low-risk changes and mandatory reviews requires runtime policy and is not represented by this schema.",
+  "disciplines": ["code-quality", "maintainability"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["ruff", "eslint", "radon", "jscpd"],
+    "1": ["clippy", "golangci-lint", "sonarqube", "sonarcloud"],
+    "2": []
+  },
+  "rubricRef": { "key": "cleancode-review-example", "version": "1.0.0" },
+  "interviewRubricRef": { "key": "cleancode-interview-example", "version": "1.0.0" },
+  "severityMap": { "cleancode/maintainability-example": "medium" },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": { "eligible": true, "attribution": "per-agent" },
+  "defaultPreset": { "key": "balanced-example", "version": "1.0.0" },
+  "workflowRef": { "key": "review-verify-example", "version": "1.0.0" },
+  "outputs": ["findings"]
+}
