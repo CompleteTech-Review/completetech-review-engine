@@ -100,28 +100,32 @@ def job_pool(labels: list[str]) -> str | None:
     return "ctr-db" if "ctr-db" in lowered else "ctr-cpu"
 
 
-def pool_backlog(runs: list[dict], jobs_by_run: dict[int, list[dict]], now: datetime) -> dict:
-    """Summarize queued self-hosted jobs per pool from a sample of the oldest active runs.
+def pool_backlog(groups: dict[str, list[dict]], jobs_by_run: dict[int, list[dict]], now: datetime) -> dict:
+    """Summarize queued self-hosted jobs per pool from a sample of the active runs.
 
-    `runs` are all active runs (excluding this one); `jobs_by_run` holds the jobs of the
-    sampled ones (queued runs first, then in-progress runs, each oldest first). The queued count is extrapolated from the sample to all active runs,
-    which overestimates rather than underestimates when the oldest runs hold the backlog.
+    `groups` maps a run status (queued, in_progress) to its active runs, excluding this
+    one; `jobs_by_run` holds the jobs of the sampled runs (queued runs first, then
+    in-progress runs, each oldest first). The oldest wait is the oldest queued job seen.
+    The queued count is extrapolated within each status group from that group's sampled
+    runs; a group with no sampled run adds nothing.
     """
     backlog = {pool: {"oldest_seconds": 0, "queued": 0} for pool in POOLS}
-    for jobs in jobs_by_run.values():
-        for job in jobs:
-            if job.get("status") != "queued":
-                continue
-            pool = job_pool(job.get("labels") or [])
-            if pool is None:
-                continue
-            age = max(0, int((now - _parse_time(job["created_at"])).total_seconds()))
-            backlog[pool]["queued"] += 1
-            backlog[pool]["oldest_seconds"] = max(backlog[pool]["oldest_seconds"], age)
-    sampled = len(jobs_by_run)
-    if sampled and len(runs) > sampled:
-        for entry in backlog.values():
-            entry["queued"] = -(-entry["queued"] * len(runs) // sampled)  # ceiling
+    for runs in groups.values():
+        sampled = [run["id"] for run in runs if run["id"] in jobs_by_run]
+        counts = dict.fromkeys(POOLS, 0)
+        for run_id in sampled:
+            for job in jobs_by_run[run_id]:
+                if job.get("status") != "queued":
+                    continue
+                pool = job_pool(job.get("labels") or [])
+                if pool is None:
+                    continue
+                age = max(0, int((now - _parse_time(job["created_at"])).total_seconds()))
+                counts[pool] += 1
+                backlog[pool]["oldest_seconds"] = max(backlog[pool]["oldest_seconds"], age)
+        for pool, count in counts.items():
+            if sampled:
+                backlog[pool]["queued"] += -(-count * len(runs) // len(sampled))  # ceiling
     return backlog
 
 
@@ -180,7 +184,7 @@ class Api:
 def fetch_backlog(api: Api, repository: str, current_run: int, now: datetime) -> dict:
     # Queued runs (no job started) are sampled before in-progress ones, oldest first:
     # they are the runs most likely to be waiting for a runner.
-    ordered: list[dict] = []
+    groups: dict[str, list[dict]] = {}
     seen: set[int] = set()
     for status in ("queued", "in_progress"):
         page = api.get(f"/repos/{repository}/actions/runs?status={status}&per_page=100")
@@ -188,12 +192,13 @@ def fetch_backlog(api: Api, repository: str, current_run: int, now: datetime) ->
                  if run["id"] != current_run and run["id"] not in seen
                  and run.get("path") not in UNROUTED_WORKFLOWS]
         seen.update(run["id"] for run in batch)
-        ordered += sorted(batch, key=lambda run: (run["created_at"], run["id"]))
+        groups[status] = sorted(batch, key=lambda run: (run["created_at"], run["id"]))
+    ordered = groups["queued"] + groups["in_progress"]
     jobs_by_run = {}
     for run in ordered[:SAMPLED_RUNS]:
         page = api.get(f"/repos/{repository}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
         jobs_by_run[run["id"]] = page.get("jobs", [])
-    return pool_backlog(ordered, jobs_by_run, now)
+    return pool_backlog(groups, jobs_by_run, now)
 
 
 def main(env: dict[str, str] | None = None, now: datetime | None = None, api: Api | None = None) -> int:

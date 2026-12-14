@@ -126,15 +126,25 @@ class RouteDecisionTests(unittest.TestCase):
                 self.assertEqual(route("auto", FakeApi(runs, jobs))["ctr-db"], expected)
 
     def test_queued_count_is_extrapolated_from_the_sampled_runs(self) -> None:
-        # 3 of 12 active runs are sampled, holding 4 queued jobs: about 16 are queued in all.
+        # 3 of 6 queued runs are sampled, holding 7 queued jobs: about 14 in that group.
+        # The 6 in-progress runs are not sampled and add nothing.
         runs = {"queued": [run(i, 100 + i) for i in range(1, 7)],
                 "in_progress": [run(i, 100 + i) for i in range(7, 13)]}
-        jobs = {6: [job("queued", SELF_CPU, 30)] * 2, 5: [job("queued", SELF_CPU, 30)] * 2}
+        jobs = {6: [job("queued", SELF_CPU, 30)] * 4, 5: [job("queued", SELF_CPU, 30)] * 3}
         api = FakeApi(runs, jobs)
         self.assertEqual(route("auto", api)["ctr-cpu"], "ubuntu-24.04")
+        jobs = {6: [job("queued", SELF_CPU, 30)] * 3, 5: [job("queued", SELF_CPU, 30)] * 3}
+        self.assertEqual(route("auto", FakeApi(runs, jobs))["ctr-cpu"], SELF_CPU)  # about 12
         self.assertEqual(api.calls, ci_route.API_CALL_BUDGET)
         sampled = [int(p.split("/runs/")[1].split("/")[0]) for p in api.paths if "/jobs?" in p]
         self.assertEqual(sampled, [6, 5, 4])  # queued runs, oldest first
+
+    def test_busy_in_progress_runs_do_not_inflate_the_queued_count(self) -> None:
+        # One sampled queued run holds 1 waiting job; 40 in-progress runs are busy, not queued.
+        runs = {"queued": [run(1, 60)], "in_progress": [run(i, 100 + i) for i in range(2, 42)]}
+        jobs = {1: [job("queued", SELF_DB, 60)], 41: [job("in_progress", ["ubuntu-24.04"], 140)],
+                40: [job("completed", ["ubuntu-24.04"], 140)]}
+        self.assertEqual(route("auto", FakeApi(runs, jobs))["ctr-db"], SELF_DB)
 
     def test_queued_runs_are_sampled_before_older_in_progress_runs(self) -> None:
         # Older in-progress runs (busy GitHub-hosted jobs) must not hide a waiting run.
