@@ -13,6 +13,7 @@ class Page(HTMLParser):
         self.ids = []
         self.links = []
         self.sections = 0
+        self.main = None
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -20,6 +21,8 @@ class Page(HTMLParser):
             self.ids.append(attrs["id"])
         if tag == "a":
             self.links.append(attrs.get("href", ""))
+        if tag == "main":
+            self.main = attrs
         if tag == "section":
             self.sections += 1
 
@@ -29,6 +32,9 @@ class DashboardWireframes(unittest.TestCase):
         text = PAGE.read_text()
         page = Page()
         page.feed(text)
+        self.assertEqual(page.links[0], "#main-content")
+        self.assertEqual(page.main.get("id"), "main-content")
+        self.assertEqual(page.main.get("tabindex"), "-1")
         self.assertEqual(page.sections, 13)
         self.assertEqual(len(page.ids), len(set(page.ids)))
         for state in ("Loading", "Empty", "Error"):
