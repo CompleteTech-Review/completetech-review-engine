@@ -101,6 +101,21 @@ pnpm --filter @ctr/evidence evidence serve /trusted/profile.json
 pnpm --filter @ctr/evidence evidence download /trusted/profile.json private.cap
 ```
 
+For non-SARIF reports, explicitly select the parser and provide a trusted JSON
+file containing the head-side changed lines (repository-relative paths and inclusive
+ranges). Supported formats are `junit`, `lcov`, `cobertura-xml`, `eslint-json`,
+and `vitest-json`. JSON formats additionally require the trusted operator to state
+`caller_claimed`, `model_inferred`, or `executed`; use `executed` only when execution
+is independently established. The report does not select its own evidence origin.
+For example, with a `changes.json` containing
+`[{"path":"src/example.ts","lines":[{"start":7,"end":7}]}]`:
+
+```bash
+pnpm --filter @ctr/evidence evidence ingest /trusted/profile.json report.xml junit changes.json
+pnpm --filter @ctr/evidence evidence ingest /trusted/profile.json coverage.lcov lcov changes.json
+pnpm --filter @ctr/evidence evidence ingest /trusted/profile.json report.json eslint-json changes.json caller_claimed
+```
+
 The config has the following reference-only shape. Replace the illustrative ARNs,
 IDs and expiry with provisioned references and an existing authorized run/head;
 these values do not provision anything:
