@@ -477,6 +477,28 @@ describe.skipIf(!configuredEndpoint)(
 
     it.each([
       {
+        name: 'JUnit',
+        format: 'junit',
+        origin: undefined,
+        tool: provenance,
+        report: Buffer.from(
+          '<testsuite><testcase name="addition" file="src/example.ts" line="7"><failure message="mismatch"/></testcase></testsuite>',
+        ),
+        expected: {
+          format: 'junit-xml',
+          summary: { tests: 1, failed: 1, failingOnChangedLines: 1 },
+          testCases: [
+            {
+              name: 'addition',
+              status: 'failed',
+              path: 'src/example.ts',
+              line: 7,
+              change: 'changed_line',
+            },
+          ],
+        },
+      },
+      {
         name: 'Cobertura',
         format: 'cobertura-xml',
         origin: undefined,
