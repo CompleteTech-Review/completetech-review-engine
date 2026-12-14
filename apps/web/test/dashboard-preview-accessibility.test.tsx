@@ -4,7 +4,9 @@ import DashboardPreview from '../app/dashboard-preview/page';
 
 async function render(tenant?: string) {
   return renderToStaticMarkup(
-    await DashboardPreview({ searchParams: Promise.resolve({ tenant }) }),
+    await DashboardPreview({
+      searchParams: Promise.resolve(tenant === undefined ? {} : { tenant }),
+    }),
   );
 }
 
