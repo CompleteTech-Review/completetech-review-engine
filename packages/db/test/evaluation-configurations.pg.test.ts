@@ -129,6 +129,39 @@ describe.skipIf(!enabled)('evaluation configuration identity in PostgreSQL', () 
     }
 
     const originalReceipt = await complete(original);
+    // Bypass the store to model a caller that reuses a digest for different JSON.
+    // The database must independently protect a regression baseline's identity.
+    const client = await fixture.postgres.worker.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        "SELECT set_config('search_path', $1, true), set_config('app.tenant_id', $2, true)",
+        [`"${fixture.schema}"`, tenantId],
+      );
+      await expect(
+        client.query(
+          `INSERT INTO eval_runs
+           (tenant_id, run_id, corpus_digest, configuration_digest, configuration,
+            runtime_provenance, baseline_run_id, lease_until)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+interval '30 seconds')`,
+          [
+            tenantId,
+            randomUUID(),
+            original.corpusDigest,
+            original.configurationDigest,
+            longerTimeout,
+            original.runtimeProvenance,
+            original.runId,
+          ],
+        ),
+      ).rejects.toMatchObject({
+        code: '23514',
+        message: 'evaluation baseline configuration mismatch',
+      });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
     await expect(store.begin({ ...alternate, runId: original.runId })).rejects.toMatchObject({
       reason: 'conflict',
     });
