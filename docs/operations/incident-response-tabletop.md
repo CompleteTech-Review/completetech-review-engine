@@ -1,76 +1,60 @@
-# Incident-response tabletop evidence checklist
+# Fictional incident tabletop worksheet
 
-Refs #182, #717, and #718. Use local fixture cards and a manually advanced clock
-to rehearse evidence collection for token revocation, model-connection disable,
-and spend stop. Label the worksheet **synthetic tabletop** and bind the receipts
-to its fictional exercise ID. Perform every action with a fictional resource and
-keep the packet in local scratch. The exercise traces to `CTR-REQ-017` in the
-[planning manifest](../../planning/manifest.yaml).
+Refs #182 and #718. This worksheet supports discussion using invented cards and
+an imaginary clock. It does not demonstrate a deployed capability or satisfy
+product acceptance. The separate [incident-control handoff](incident-control-handoff.md)
+describes documented boundaries and outstanding evidence for #717.
 
-## Set up the exercise
+## Safety and setup
 
-- [ ] Record the exercise ID, source revision, fictional organization and three
-      target IDs. Use a second fictional scope to check for collateral changes.
-- [ ] Assign fictional roles for facilitator, incident lead, authorized operator,
-      and independent observer. The observer verifies effects separately from the
-      operator who requests them.
-- [ ] Set a target duration and a minimum spend-observation window in whole
-      seconds before the first signal. A five-minute target and a one-minute
-      window are example values for this exercise.
-- [ ] Prepare a simulated alert about a credential, a model connection, and
-      spend-bearing work in the same fictional scope. Prepare applied, missing,
-      and delayed receipt cards so the facilitator can vary the result.
+- [ ] Use only invented names, records and events. Do not include real incident
+      data, identifiers, secrets, contact lists or operational details.
+- [ ] Keep this a paper exercise: do not connect to services, operate controls,
+      issue commands, contact anyone or change a system. The facilitator may
+      pause or stop at any time. If a real incident is suspected, stop and use
+      the separately approved incident process.
+- [ ] Record a fictional exercise ID, source revision, scope and comparison
+      scope. Set a target duration and cutoff before revealing the first card.
+- [ ] Assign a facilitator, incident lead, participant and observer. The
+      facilitator presents cards and advances the imaginary clock; the lead
+      records scope and decisions; the participant describes a proposed response;
+      the observer checks the cards and records uncertainty. If one person holds
+      multiple roles, record that limitation.
 
-## Collect the evidence
+## Communication and evidence
 
-- [ ] Start the exercise clock at zero when the facilitator reveals the first
-      signal. Record the signal, the lead's declaration time, and the declared
-      scope. Use the same clock for all subsequent entries, including the cutoff.
-- [ ] For each row, record one simulated operator command or button as an action
-      request. Record its ID, target, operator, authorization decision, and
-      request time. Have the observer collect the matching audit and effect
-      records separately. Component names below are labels for exercise cards.
-
-| Control                  | Independent effect to record                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------ |
-| Token revocation         | The fixture rejects the scoped credential.                                           |
-| Model-connection disable | New work is blocked. Queued and in-flight work has a recorded disposition.           |
-| Spend stop               | Admission and runtime spend are blocked. Exhaustion produces a non-approving result. |
-
-- [ ] For every control, record that the comparison scope behaved as before.
-      Give each request, audit and effect record its own ID. Match the exercise,
-      scope and target on all three records, and reference the request ID from
-      the audit and effect. The audit names the acting operator and records an
-      applied outcome. The effect names the independent observer and comparison
-      scope and records the observed outcomes. For spend stop, record both
-      cumulative meter readings. They must match across the predeclared interval
-      from the start of meter observation to the effect observation.
-- [ ] Record when the audit and effect were actually observed on the fake clock.
-      Make the request at or after the incident declaration. Both observations
-      must fall on or after the request and at or before the cutoff. The spend
-      window begins on or after the spend-stop request. Save missing, denied,
-      duplicate, or conflicting evidence as gaps in the exercise record.
+- [ ] Agree on fictional audiences and update times. Draft exercise-only updates
+      with known facts, uncertainty, decisions, the next update time and a role
+      responsible. Do not send them or perform outreach.
+- [ ] Example signal card: "Fictional organization Cedar reports an unexpected
+      service interruption; cause and impact are unknown." Example draft:
+      "Exercise only: Cedar's service is interrupted. Scope is unconfirmed; the
+      lead is assessing the fictional evidence. Next update at minute 3."
+- [ ] At the first signal, start the imaginary clock at zero. Record declaration
+      time and scope. For each proposed response, give the request card an ID,
+      fictional target, role, authorization decision and time.
+- [ ] The observer separately records matching fictional audit and outcome cards.
+      Give each card its own ID and link it to the request, exercise and scope.
+      Record the observation time and comparison-scope outcome. A card is an
+      exercise assumption, not evidence that any real control exists or worked.
+- [ ] Record missing, denied, delayed, duplicate or conflicting cards as gaps.
+      Do not infer an outcome or declare containment from an unsupported card.
 
 ## Score and debrief
 
-- [ ] Calculate elapsed seconds from the first signal to the latest required audit
-      or effect observation across all three controls. Record **within target**
-      if the elapsed duration is at most the predeclared target, and **late** if
-      it exceeds the target. If any control lacks valid authorization, an applied
-      audit, or the full independent effect evidence by cutoff, record
-      **unverified** and leave the elapsed duration blank.
-- [ ] Save the result, supporting record IDs, and evidence gaps. Record the
-      lesson, a corrective action, the responsible exercise role, and what
-      evidence will verify the correction on replay. A completed tabletop has a
-      within-target result and a recorded debrief.
+- [ ] For each response, require an authorized request and matching applied audit
+      and independent outcome cards. The request must be at or after declaration;
+      observations must be at or after the request and at or before the cutoff.
+      Record unresolved or mismatched cards as **unverified**.
+- [ ] If every response has complete matching cards, calculate elapsed time from
+      the first signal to the latest required observation. Mark **within target**
+      when elapsed time is at most the predeclared target, otherwise **late**.
+      For an unverified result, leave elapsed time blank. A late or unverified
+      result is still useful for a debrief; do not alter it to pass.
+- [ ] Record the result, card IDs, gaps, lesson, proposed corrective action,
+      responsible exercise role and evidence that would verify the correction.
 
-## Product acceptance
-
-Use this checklist to prepare the drill. Product acceptance follows the native
-dependencies. #469 supplies admission and runtime cap evidence, including a
-non-approving result on exhaustion. #717 then needs evidence that each of the
-three controls takes one action for an authorized operator and that every action
-is audited. With that tooling, #718 requires a recorded simulated incident
-with an agreed target, verified containment within that target, and documented
-lessons. Keep #182 open until both children meet their criteria and are closed,
-and the containment outcome has been demonstrated with accepted evidence.
+The fictional score is not an accepted drill result. #469 and #717 remain open
+for their respective runtime and control evidence; #718 needs an accepted timed
+exercise and recorded lessons. Keep #182 open until its children meet their
+criteria and the containment outcome is demonstrated with accepted evidence.
