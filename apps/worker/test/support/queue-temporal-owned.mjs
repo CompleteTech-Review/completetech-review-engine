@@ -691,7 +691,7 @@ function historyText(value) {
   return output.join('\n');
 }
 
-async function completed(client, handedOff) {
+async function completed(client, handedOff, expectedTenantId) {
   const handle = client.workflow.getHandle(handedOff.workflowId, handedOff.temporalRunId);
   const deadline = Date.now() + 45000;
   let evidence;
@@ -732,6 +732,7 @@ async function completed(client, handedOff) {
       'agentTaskQueue',
     ].sort(),
   );
+  assert.equal(input.tenantId, expectedTenantId);
   assert.equal(input.persistedRunId, handedOff.runId);
   assert.equal(input.agentTaskQueue, topology.agentQueue);
   const text = historyText(history);
@@ -962,7 +963,7 @@ try {
   const first = await consumer.pollOnce(stop.signal);
   assert.equal(first.kind, 'handed_off');
   assert.equal((await store.find(firstReference.id)).state, 'started');
-  const firstEvidence = await completed(client, first);
+  const firstEvidence = await completed(client, first, firstBinding.tenantId);
   assert.ok(acquisitionRequests >= 8);
   phase = 'replay';
   const readsBeforeReplay = acquisitionRequests;
@@ -972,7 +973,10 @@ try {
   assert.equal(replay.temporalRunId, first.temporalRunId);
   assert.equal(replay.replayed, true);
   assert.equal(acquisitionRequests, readsBeforeReplay);
-  assert.equal((await completed(client, replay)).evidence_digest, firstEvidence.evidence_digest);
+  assert.equal(
+    (await completed(client, replay, firstBinding.tenantId)).evidence_digest,
+    firstEvidence.evidence_digest,
+  );
   await localQueue.queue.send(firstReference, stop.signal);
   phase = 'command-replay';
   const commandReplay = executable(
@@ -1032,7 +1036,7 @@ try {
     assert.equal(retried.kind, 'handed_off');
     assert.equal(retried.runId, checkpoint.runId);
     assert.ok(Date.now() - startedAt >= 120_000);
-    await completed(client, retried);
+    await completed(client, retried, firstBinding.tenantId);
   } else {
     const additional = await Promise.all([
       produceReference(firstBinding, apiAddress, webhookSecret),
@@ -1070,7 +1074,7 @@ try {
     await delay(5100, undefined, { signal: stop.signal });
     const confirmed = await consumer.pollOnce(stop.signal);
     assert.equal(confirmed.kind, 'handed_off');
-    await completed(client, confirmed);
+    await completed(client, confirmed, firstBinding.tenantId);
     const secondBinding = await fixture.seedBinding({ tenantId: firstBinding.tenantId });
     const secondReference = await seedReference(secondBinding);
     let acceptedButLost = 0;
@@ -1096,7 +1100,7 @@ try {
     const recovered = await recover.pollOnce(stop.signal);
     assert.equal(recovered.kind, 'handed_off');
     assert.equal(acceptedButLost, 1);
-    await completed(client, recovered);
+    await completed(client, recovered, firstBinding.tenantId);
     const crashBinding = await fixture.seedBinding({ tenantId: firstBinding.tenantId });
     const crashReference = await produceReference(crashBinding, apiAddress, webhookSecret);
     const accepted = await crashAtCheckpoint(crashConfiguration, 'after-acceptance');
@@ -1107,7 +1111,7 @@ try {
     assert.equal(adopted.kind, 'handed_off');
     assert.equal(adopted.runId, accepted.runId);
     assert.equal(adopted.temporalRunId, accepted.temporalRunId);
-    await completed(client, adopted);
+    await completed(client, adopted, firstBinding.tenantId);
     const cancelBinding = await fixture.seedBinding({ tenantId: firstBinding.tenantId });
     const cancelReference = await produceReference(cancelBinding, apiAddress, webhookSecret);
     const authority = await store.resolve(cancelReference.id);
