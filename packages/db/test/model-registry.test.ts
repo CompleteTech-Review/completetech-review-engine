@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { Pool } from 'pg';
+import { Pool, type QueryResult, type QueryResultRow } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createModelRegistryStore,
@@ -44,6 +44,76 @@ const unused: TenantDatabase = {
 
 describe('model registry validation without services', () => {
   const store = createModelRegistryStore(unused);
+  it('serializes the mock model capability metadata using the documented registry fields', async () => {
+    const queryResult: QueryResult = {
+      command: 'SELECT',
+      rowCount: 1,
+      oid: 0,
+      fields: [],
+      rows: [
+        {
+          connection: {
+            id: connection.id,
+            version: connection.version,
+            provider_id: connection.providerId,
+            endpoint_origin: connection.endpointOrigin,
+            vault_reference: connection.vaultReference,
+            provider_fingerprint: registryProviderFingerprint('mock'),
+            enabled: false,
+            revoked: false,
+          },
+          model: {
+            id: model.id,
+            version: model.version,
+            connection_id: model.connectionId,
+            connection_version: model.connectionVersion,
+            model_alias: model.modelAlias,
+            streaming: model.capabilities.streaming,
+            structured_output: model.capabilities.structuredOutput,
+            context_window: model.contextWindow,
+            max_output_tokens: model.maxOutputTokens,
+            prompt_compatibility: model.promptCompatibility,
+            enabled: false,
+            health_status: 'unknown',
+            checked_at: null,
+            valid_until: null,
+          },
+          activation_review: null,
+        },
+      ],
+    };
+    const registry = createModelRegistryStore({
+      ...unused,
+      transaction: async (tenantId, operation) => {
+        expect(tenantId).toBe(tenantA);
+        return operation({
+          async query<R extends QueryResultRow>(sql: string, values?: unknown[]) {
+            expect(sql.trimStart()).toMatch(/^SELECT\b/);
+            expect(values).toEqual([tenantA, model.id, model.version]);
+            return queryResult as QueryResult<R>;
+          },
+        });
+      },
+    });
+
+    const selection = await registry.getSelection(tenantA, modelRef);
+    expect(selection?.connection.providerId).toBe('mock');
+    const serializedModel: unknown = JSON.parse(JSON.stringify(selection?.model));
+    expect(serializedModel).toEqual({
+      id: model.id,
+      version: model.version,
+      connectionId: connection.id,
+      connectionVersion: connection.version,
+      modelAlias: model.modelAlias,
+      capabilities: { streaming: true, structuredOutput: true },
+      contextWindow: 8192,
+      maxOutputTokens: 1024,
+      promptCompatibility: 'ctr-review/v1',
+      enabled: false,
+      health: { status: 'unknown', checkedAt: null, validUntil: null },
+    });
+  });
+
   it('derives fixed vendor identity independently of models or accounts', () => {
     expect(registryProviderFingerprint('mock')).toBe(
       'sha256:ac8d6c8cbb6a877f3d3be7649d020b136100d04638d5ff730217cc09456f62c5',

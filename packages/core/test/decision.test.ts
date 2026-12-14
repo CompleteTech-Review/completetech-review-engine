@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { computeAgentDecision, DEFAULT_BLOCKING_POLICY, type Finding } from '../src/index.js';
+import {
+  computeAgentDecision,
+  DEFAULT_BLOCKING_POLICY,
+  ModelVoteSchema,
+  type Finding,
+} from '../src/index.js';
 
 const headSha = 'a'.repeat(40);
 
@@ -66,6 +71,32 @@ describe('agent decision policy function', () => {
     expect(decision.outcome).toBe('non_blocking');
     expect(decision.blocking).toBe(false);
     expect(decision.mandatoryTools[0]).toMatchObject({ required: false, blocking: false });
+  });
+
+  it('preserves the evidence level on a synthetic vote mapped from the storage shape', () => {
+    const row = {
+      vote: 'agree',
+      severity: 'low',
+      evidence_level: 'static_tool',
+      confidence: 0.75,
+      rationale: 'Synthetic vote fixture',
+    } as const;
+    const { evidence_level, ...assessment } = row;
+    const vote = {
+      agentId: 'fixture-agent',
+      findingId: 'fixture-finding',
+      ...assessment,
+      evidenceLevel: evidence_level,
+    };
+
+    expect(ModelVoteSchema.parse(vote)).toEqual(vote);
+    expect(ModelVoteSchema.safeParse({ ...vote, evidenceLevel: 'unknown' }).success).toBe(false);
+    expect(computeAgentDecision({ findings: [], votes: [vote] }).voteSummary).toEqual({
+      agree: 1,
+      disagree: 0,
+      abstain: 0,
+      total: 1,
+    });
   });
 
   it('records model votes without letting them decide', () => {
