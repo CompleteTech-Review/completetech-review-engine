@@ -104,7 +104,7 @@ def pool_backlog(runs: list[dict], jobs_by_run: dict[int, list[dict]], now: date
     """Summarize queued self-hosted jobs per pool from a sample of the oldest active runs.
 
     `runs` are all active runs (excluding this one); `jobs_by_run` holds the jobs of the
-    sampled ones. The queued count is extrapolated from the sample to all active runs,
+    sampled ones (queued runs first, then in-progress runs, each oldest first). The queued count is extrapolated from the sample to all active runs,
     which overestimates rather than underestimates when the oldest runs hold the backlog.
     """
     backlog = {pool: {"oldest_seconds": 0, "queued": 0} for pool in POOLS}
@@ -178,13 +178,17 @@ class Api:
 
 
 def fetch_backlog(api: Api, repository: str, current_run: int, now: datetime) -> dict:
-    runs: dict[int, dict] = {}
+    # Queued runs (no job started) are sampled before in-progress ones, oldest first:
+    # they are the runs most likely to be waiting for a runner.
+    ordered: list[dict] = []
+    seen: set[int] = set()
     for status in ("queued", "in_progress"):
         page = api.get(f"/repos/{repository}/actions/runs?status={status}&per_page=100")
-        for run in page.get("workflow_runs", []):
-            if run["id"] != current_run and run.get("path") not in UNROUTED_WORKFLOWS:
-                runs[run["id"]] = run
-    ordered = sorted(runs.values(), key=lambda run: (run["created_at"], run["id"]))
+        batch = [run for run in page.get("workflow_runs", [])
+                 if run["id"] != current_run and run["id"] not in seen
+                 and run.get("path") not in UNROUTED_WORKFLOWS]
+        seen.update(run["id"] for run in batch)
+        ordered += sorted(batch, key=lambda run: (run["created_at"], run["id"]))
     jobs_by_run = {}
     for run in ordered[:SAMPLED_RUNS]:
         page = api.get(f"/repos/{repository}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")

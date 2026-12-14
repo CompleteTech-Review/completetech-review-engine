@@ -129,12 +129,21 @@ class RouteDecisionTests(unittest.TestCase):
         # 3 of 12 active runs are sampled, holding 4 queued jobs: about 16 are queued in all.
         runs = {"queued": [run(i, 100 + i) for i in range(1, 7)],
                 "in_progress": [run(i, 100 + i) for i in range(7, 13)]}
-        jobs = {12: [job("queued", SELF_CPU, 30)] * 2, 11: [job("queued", SELF_CPU, 30)] * 2}
+        jobs = {6: [job("queued", SELF_CPU, 30)] * 2, 5: [job("queued", SELF_CPU, 30)] * 2}
         api = FakeApi(runs, jobs)
         self.assertEqual(route("auto", api)["ctr-cpu"], "ubuntu-24.04")
         self.assertEqual(api.calls, ci_route.API_CALL_BUDGET)
         sampled = [int(p.split("/runs/")[1].split("/")[0]) for p in api.paths if "/jobs?" in p]
-        self.assertEqual(sampled, [12, 11, 10])  # oldest first
+        self.assertEqual(sampled, [6, 5, 4])  # queued runs, oldest first
+
+    def test_queued_runs_are_sampled_before_older_in_progress_runs(self) -> None:
+        # Older in-progress runs (busy GitHub-hosted jobs) must not hide a waiting run.
+        runs = {"queued": [run(20, 300)], "in_progress": [run(i, 900 + i) for i in range(1, 6)]}
+        jobs = {20: [job("queued", SELF_CPU, 300)]}
+        api = FakeApi(runs, jobs)
+        self.assertEqual(route("auto", api)["ctr-cpu"], "ubuntu-24.04")
+        sampled = [int(p.split("/runs/")[1].split("/")[0]) for p in api.paths if "/jobs?" in p]
+        self.assertEqual(sampled, [20, 5, 4])
 
     def test_this_run_and_unrouted_workflows_are_not_sampled(self) -> None:
         runs = {"queued": [run(999, 9000), run(5, 8000, ".github/workflows/images.yml")],
