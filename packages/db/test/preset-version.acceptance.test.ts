@@ -164,7 +164,12 @@ it('expands exact versioned fixture recipes to repeatable graph bytes', () => {
   ]);
   expect(JSON.stringify(expandFixture(1, [10]))).toBe(JSON.stringify(first));
   expect(JSON.stringify(expandFixture(2, [10, 5]))).toBe(JSON.stringify(second));
-  expect(fixtureDigest(second)).not.toBe(fixtureDigest(first));
+  expect(fixtureDigest(first)).toBe(
+    'dacc16e920c8b4e6e87acfefca74aef769c9dbdedddc36e52bb15a8658a8bc33',
+  );
+  expect(fixtureDigest(second)).toBe(
+    '74e796208da30278dd143308d60d0aacaf4b71775665d73c192742f0ed8999a9',
+  );
 });
 
 it('enforces workflow identity uniqueness and reads the exact fixture version from PostgreSQL', async () => {
@@ -200,7 +205,5 @@ it('enforces workflow identity uniqueness and reads the exact fixture version fr
     expect(await readVersion(fixture, tenantB, 1)).toEqual(otherTenant);
     expect(await readVersion(fixture, tenantA, 3)).toBeUndefined();
     expect(await readVersion(fixture, tenantB, 2)).toBeUndefined();
-
-    console.info('CTR99_DIGESTS', [first, second, otherTenant].map(fixtureDigest).join(' '));
   });
 }, 30_000);
