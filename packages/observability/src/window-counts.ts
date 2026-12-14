@@ -15,7 +15,15 @@ export function summarizeWindowCounts(counts: WindowCounts): {
   processAvailability: number | null;
   acknowledgementWithin8Seconds: number | null;
 } {
-  if (!Object.values(counts).every((count) => Number.isSafeInteger(count) && count >= 0)) {
+  if (
+    ![
+      counts.successful,
+      counts.serverErrors,
+      counts.disconnects,
+      counts.acknowledgedWithin8Seconds,
+      counts.acceptedAcknowledgements,
+    ].every((count) => Number.isSafeInteger(count) && count >= 0)
+  ) {
     throw new RangeError('Counts must be nonnegative safe integers');
   }
   const total = counts.successful + counts.serverErrors + counts.disconnects;
