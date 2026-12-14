@@ -1249,6 +1249,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         '0047',
         '0048',
         '0049',
+        '0050',
       ]);
       expect(
         (

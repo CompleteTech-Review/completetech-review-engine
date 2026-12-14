@@ -140,6 +140,58 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
     ).rejects.toThrow();
   });
 
+  it('retains the original requirements register after saving a revised draft', async () => {
+    const binding = await fixture.seedBinding();
+    const scope = {
+      tenantId: binding.tenantId,
+      repositoryId: binding.repositoryId,
+      issueNumber: 7,
+    };
+    const proposed = {
+      key: 'REQ-01',
+      source: 'Museum workshop notes',
+      statement: 'List the exhibits by gallery.',
+      status: 'proposed',
+    };
+    const decided = { ...proposed, source: 'Museum curator decision', status: 'decided' };
+    const preview = {
+      assumptions: [],
+      items: [{ body: '', key: 'TASK-01', requirements: ['REQ-01'], title: 'List exhibits' }],
+      openQuestions: [],
+      requirements: [proposed],
+      schema: 'ctr.planner.preview/v1',
+      summary: 'Museum exhibit directory',
+    };
+    const original = fixture.previewInput(binding, scope.issueNumber, JSON.stringify(preview));
+    const revision = fixture.previewInput(
+      binding,
+      scope.issueNumber,
+      JSON.stringify({ ...preview, requirements: [decided] }),
+    );
+
+    const first = await fixture.store.putPreview(original);
+    const second = await fixture.store.putPreview(revision);
+    expect(second).toMatchObject({
+      sessionId: first.sessionId,
+      version: 2,
+      documentJson: revision.documentJson,
+      contentHash: revision.contentHash,
+    });
+    expect(await fixture.store.getDraft(scope)).toEqual(second);
+
+    const history = await fixture.database.transaction(scope.tenantId, (q) =>
+      q.query(
+        'SELECT version, document_json, content_hash FROM planner_drafts ' +
+          'WHERE tenant_id=$1 AND session_id=$2 ORDER BY version',
+        [scope.tenantId, first.sessionId],
+      ),
+    );
+    expect(history.rows).toEqual([
+      { version: 1, document_json: original.documentJson, content_hash: original.contentHash },
+      { version: 2, document_json: revision.documentJson, content_hash: revision.contentHash },
+    ]);
+  });
+
   it('accepts only retained queued planner deliveries with matching app-qualified binding', async () => {
     const planner = await fixture.seedBinding();
     const review = await fixture.seedBinding({
