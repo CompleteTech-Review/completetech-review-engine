@@ -41,6 +41,22 @@ describe('permission snapshot read filter', () => {
     );
   });
 
+  it('retains multiple repositories belonging to the same installation', () => {
+    const sharedInstallation = {
+      ...secondRepository,
+      installationId: firstRepository.installationId,
+    };
+    const snapshot = PermissionSnapshotSchema.parse({
+      ...ready,
+      repositories: [firstRepository, sharedInstallation],
+    });
+
+    expect(permissionSnapshotRepositories(snapshot, scope, observedAtMs)).toEqual([
+      firstRepository,
+      sharedInstallation,
+    ]);
+  });
+
   it.each<[string, Partial<PermissionSnapshotScope>]>([
     ['tenant', { tenantId: '10000000-0000-4000-8000-000000000002' }],
     ['session', { sessionId: '20000000-0000-4000-8000-000000000002' }],
