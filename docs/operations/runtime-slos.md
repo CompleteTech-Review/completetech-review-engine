@@ -84,3 +84,10 @@ per run, and reports nearest-rank p50/p95 of completed runs alongside pending,
 failed and late counts. Late overlaps those status counts; the caller supplies the
 deadline. Empty completed cohorts have null percentiles. This calculation does not
 verify receipt authenticity, collect telemetry, or establish production adoption.
+
+The offline `summarizeWindowCounts` helper accepts complete, preclassified window
+counts and returns process-observed availability and the accepted webhook
+acknowledgement fraction. Callers exclude other routes and 4xx observations and
+must account for collection gaps and counter resets before providing counts. Empty
+denominators return null. This helper does not collect telemetry or establish
+service availability or operational acceptance.
