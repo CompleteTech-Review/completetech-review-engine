@@ -130,11 +130,3 @@ export type {
   ComposedCheck,
 } from './check-run.js';
 
-export {
-  CHECK_ANNOTATION_BATCH_SIZE,
-  CHECK_OUTPUT_TEXT_LIMIT,
-  batchCheckAnnotations,
-  boundCheckOutputText,
-} from './check-output-bounds.js';
-
-export { MockReviewPublisher, type MockPublishedReview } from './mock-review-publisher.js';
