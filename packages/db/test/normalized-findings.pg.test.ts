@@ -577,6 +577,37 @@ describe.runIf(enabled)(
       const sameRun = await insertInvocation(b.runId, 'same-run');
       expect((await insertVote(sameRun)).rowCount).toBe(1);
       expect(await counts(b)).toEqual({ findings: 1, evidence: 1, votes: 1 });
+
+      // The parent side of the same composite FK preserves an established link.
+      // An unreferenced invocation is a control for the fixture's delete path.
+      expect(
+        (await admin.query(`DELETE FROM ${f.table('model_invocations')} WHERE id=$1`, [wrongRun]))
+          .rowCount,
+      ).toBe(1);
+      for (const query of [
+        { sql: `DELETE FROM ${f.table('model_invocations')} WHERE id=$1`, params: [sameRun] },
+        {
+          sql: `UPDATE ${f.table('model_invocations')} SET review_run_id=$2 WHERE id=$1`,
+          params: [sameRun, otherRunId],
+        },
+        {
+          sql: `UPDATE ${f.table('model_invocations')} SET review_run_id=NULL WHERE id=$1`,
+          params: [sameRun],
+        },
+      ]) {
+        await expect(admin.query(query.sql, query.params)).rejects.toMatchObject({
+          code: '23503',
+          constraint: 'finding_votes_model_invocation_id_review_run_id_tenant_id_fkey',
+        });
+      }
+      const retained = await admin.query(
+        `SELECT v.model_invocation_id, i.review_run_id FROM ${f.table('finding_votes')} v
+         JOIN ${f.table('model_invocations')} i ON i.id=v.model_invocation_id
+         WHERE v.finding_id=$1`,
+        [finding!.persistedFindingId],
+      );
+      expect(retained.rows).toEqual([{ model_invocation_id: sameRun, review_run_id: b.runId }]);
+      expect(await counts(b)).toEqual({ findings: 1, evidence: 1, votes: 1 });
     });
 
     it('enforces tenant isolation and denies catalog and vote reads to the restricted role', async () => {

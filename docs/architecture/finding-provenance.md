@@ -16,7 +16,9 @@ The database tests pin this decision:
 - a vote linked to an invocation from another review run is rejected;
 - a vote linked to an invocation whose `review_run_id` is null is rejected;
 - a vote linked to a same-run invocation produced under a different agent manifest is
-  accepted.
+  accepted;
+- an invocation linked to a retained vote cannot be deleted or moved to another or a
+  null review run while that vote remains.
 
 ## Duplicate findings
 
