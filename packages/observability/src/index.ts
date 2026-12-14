@@ -19,3 +19,8 @@ export {
   type HttpOutcome,
   type ExecutionOutcome,
 } from './measurements.js';
+export {
+  summarizeFirstReviewCohort,
+  type FirstReviewUnit,
+  type FirstReviewCohort,
+} from './first-review-cohort.js';
