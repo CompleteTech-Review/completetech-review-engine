@@ -15,3 +15,15 @@ visible link focus and a narrow-screen layout. A real implementation needs
 keyboard operation, accessible announcements, graph and drag alternatives,
 contrast verification and WCAG 2.2 AA testing; this document does not certify it.
 Owner review and reconciliation with recovered sources remain open.
+
+## Source journal
+
+- [Issue #631](https://github.com/CompleteTech-Review/completetech-review-engine/issues/631)
+  asks for the mockups and their loading, empty, and error states.
+- The [manifest](../../planning/manifest.yaml) records the dashboard task and
+  related surface criteria; the [coverage inventory](../../planning/coverage.md#dashboard-surfaces-19)
+  groups those surfaces.
+- The [source register](../governance/03-register.md) records the missing
+  original specification, figures, and Brand Standard v2. The replacement
+  contract above records the bounded recovery search. Neither approves these
+  illustrations as original product designs.
