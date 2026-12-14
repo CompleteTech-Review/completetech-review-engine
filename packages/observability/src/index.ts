@@ -25,3 +25,4 @@ export {
   type FirstReviewCohort,
 } from './first-review-cohort.js';
 export { summarizeWindowCounts, type WindowCounts } from './window-counts.js';
+export { summarizeHttpWindow, type HttpWindowPoint, type WindowSummary } from './window-adapter.js';
