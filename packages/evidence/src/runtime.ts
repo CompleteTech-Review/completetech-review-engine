@@ -6,6 +6,36 @@ import type {
 } from '@ctr/db';
 import { openEnvelope, sealEnvelope, type EnvelopeContext, type KeyService } from './envelope.js';
 import { normalizeSarif, SARIF_MAX_BYTES, type TrustedToolProvenance } from './sarif.js';
+import { normalizeJunit, JUNIT_MAX_BYTES, type JunitOptions } from './junit.js';
+import { normalizeCoverage, COVERAGE_MAX_BYTES, type CoverageOptions } from './coverage.js';
+import { normalizeToolJson, TOOL_JSON_MAX_BYTES, type ToolJsonOptions } from './json-normalizer.js';
+import type { ChangedFile } from './changed-lines.js';
+
+type EvidenceReport =
+  | {
+      kind: 'junit';
+      bytes: Uint8Array;
+      changedFiles: readonly ChangedFile[];
+      options?: JunitOptions;
+    }
+  | {
+      kind: 'coverage';
+      bytes: Uint8Array;
+      changedFiles: readonly ChangedFile[];
+      options: CoverageOptions;
+    }
+  | {
+      kind: 'tool-json';
+      bytes: Uint8Array;
+      changedFiles: readonly ChangedFile[];
+      options: ToolJsonOptions;
+    };
+
+type EvidenceInput = {
+  binding: EvidenceArtifactBinding;
+  expiresAt: string;
+  provenance: TrustedToolProvenance;
+} & ({ sarif: Uint8Array; report?: never } | { sarif?: never; report: EvidenceReport });
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const SHA = /^[a-f0-9]{40}$/;
@@ -143,21 +173,23 @@ export function createEvidenceRuntime(options: EvidenceRuntimeOptions) {
   };
 
   return {
-    async ingest(
-      input: {
-        binding: EvidenceArtifactBinding;
-        expiresAt: string;
-        sarif: Uint8Array;
-        provenance: TrustedToolProvenance;
-      },
-      signal?: AbortSignal,
-    ): Promise<EvidenceArtifactMetadata> {
+    async ingest(input: EvidenceInput, signal?: AbortSignal): Promise<EvidenceArtifactMetadata> {
       check(signal);
-      const sarif = input.sarif;
-      if (!(sarif instanceof Uint8Array)) throw new EvidenceRuntimeError('invalid');
-      const sourceBytes = sarif.byteLength;
-      if (sourceBytes < 1 || sourceBytes > SARIF_MAX_BYTES)
-        throw new EvidenceRuntimeError('invalid');
+      const report = input.report;
+      if (report && input.sarif !== undefined) throw new EvidenceRuntimeError('invalid');
+      const bytes = report ? report.bytes : input.sarif;
+      const maxBytes = report
+        ? report.kind === 'junit'
+          ? JUNIT_MAX_BYTES
+          : report.kind === 'coverage'
+            ? COVERAGE_MAX_BYTES
+            : report.kind === 'tool-json'
+              ? TOOL_JSON_MAX_BYTES
+              : 0
+        : SARIF_MAX_BYTES;
+      if (!(bytes instanceof Uint8Array)) throw new EvidenceRuntimeError('invalid');
+      const sourceBytes = bytes.byteLength;
+      if (sourceBytes < 1 || sourceBytes > maxBytes) throw new EvidenceRuntimeError('invalid');
       const authorized = binding(input.binding);
       const expiry = Date.parse(input.expiresAt);
       if (
@@ -171,9 +203,15 @@ export function createEvidenceRuntime(options: EvidenceRuntimeOptions) {
       try {
         // Bound the allocation before copying caller-owned input. A fixed-length
         // view also cannot grow if its underlying resizable buffer changes.
-        const source = Buffer.from(new Uint8Array(sarif.buffer, sarif.byteOffset, sourceBytes));
+        const source = Buffer.from(new Uint8Array(bytes.buffer, bytes.byteOffset, sourceBytes));
         try {
-          const normalized = normalizeSarif(source, input.provenance);
+          const normalized = !report
+            ? normalizeSarif(source, input.provenance)
+            : report.kind === 'junit'
+              ? normalizeJunit(source, input.provenance, report.changedFiles, report.options)
+              : report.kind === 'coverage'
+                ? normalizeCoverage(source, input.provenance, report.changedFiles, report.options)
+                : normalizeToolJson(source, input.provenance, report.changedFiles, report.options);
           plaintext = Buffer.from(
             JSON.stringify({ schemaVersion: 1, sourceDigest: digest(source), ...normalized }),
           );

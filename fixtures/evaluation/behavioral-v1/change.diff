@@ -1,0 +1,7 @@
+--- a/src/start.ts
++++ b/src/start.ts
+@@ -1,3 +1,4 @@
+ export function start(load: () => object, serve: (load: () => object) => void) {
++  load();
+   serve(load);
+ }

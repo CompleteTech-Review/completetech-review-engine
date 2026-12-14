@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "behavioral-intake-v1",
+  "corpusRevision": "synthetic-behavioral-v1",
+  "cases": [
+    {
+      "path": "cases/case.json",
+      "sha256": "4e96902bbebe578caf457e179cdfea255b685f8b449631c8c74ca25eaaa35674",
+      "matchers": [
+        {
+          "title": "Preserve deferred loading",
+          "line": 2
+        }
+      ]
+    }
+  ]
+}
