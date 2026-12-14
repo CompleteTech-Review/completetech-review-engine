@@ -155,6 +155,37 @@ describe('stop-before-overspend gate', () => {
 describe('budget exhaustion never produces an approval', () => {
   const exhausted = { exhausted: true, reasons: ['daily_cap' as const] };
 
+  it.each([
+    ['reservationRemainingMicros', 'reservation_exhausted'],
+    ['runRemainingMicros', 'run_cap'],
+    ['dailyRemainingMicros', 'daily_cap'],
+    ['monthlyRemainingMicros', 'monthly_cap'],
+  ] as const)(
+    'carries a denied %s through completed findings to a non-approval',
+    (field, reason) => {
+      const gate = evaluateSpendGate(headroom({ [field]: 0 }), 1);
+      expect(gate.allowed).toBe(false);
+      expect(gate.reasons).toEqual([reason]);
+      const decision = computeAgentDecision({
+        findings: [advisory],
+        budget: budgetStateFromGate(gate),
+      });
+      expect(decision.findingEvaluations).toHaveLength(1);
+      const workflow = deriveWorkflowState({ decision });
+      expect(workflow.state).toBe('incomplete');
+      expect(workflow.reasons).toContain(`budget exhausted: ${reason}`);
+      for (const failureMode of ['fail_closed', 'fail_open'] as const) {
+        expect(
+          mapWorkflowStateToCheck({
+            state: workflow.state,
+            failureMode,
+            mandatoryAgentAffected: false,
+          }).reviewEvent,
+        ).not.toBe('APPROVE');
+      }
+    },
+  );
+
   it('makes an otherwise clean decision incomplete', () => {
     const clean = computeAgentDecision({ findings: [] });
     expect(clean.outcome).toBe('non_blocking');
