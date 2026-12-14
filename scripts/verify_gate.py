@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from database_shards import OWNED_ENV, PG16_INSTALL_GUARD, WORKFLOW_ENV, _exact
+from ci_route import ROUTE_NEED, RUNS_ON
+from database_shards import OWNED_ENV, PG16_INSTALL_GUARD, WORKFLOW_ENV, _exact, route_job_problems
 
 VERIFY_CONTEXT = "Lint, typecheck, test, build"
 
@@ -16,7 +17,7 @@ VERIFY_AGGREGATE = {
     "name": VERIFY_CONTEXT,
     "needs": ["verify-core", "durable-ingress"],
     "if": "${{ always() }}",
-    "runs-on": ["self-hosted", "linux", "x64", "dot"],
+    "runs-on": "ubuntu-24.04",
     "timeout-minutes": 10,
     "steps": [
         {
@@ -70,7 +71,8 @@ TURBO_CACHE_STEP = {
 
 VERIFY_CORE_JOB = {
     "name": "Core lint, typecheck, test, build",
-    "runs-on": ["self-hosted", "linux", "x64", "dot"],
+    "needs": ROUTE_NEED,
+    "runs-on": RUNS_ON["ctr-cpu"],
     "timeout-minutes": 20,
     "env": OWNED_ENV,
     "steps": [
@@ -140,7 +142,8 @@ INGRESS_FAILURE_ARCHIVE = {
 
 DURABLE_INGRESS_JOB = {
     "name": "Durable ingress integration",
-    "runs-on": ["self-hosted", "linux", "x64", "dot"],
+    "needs": ROUTE_NEED,
+    "runs-on": RUNS_ON["ctr-db"],
     "timeout-minutes": 20,
     "env": OWNED_ENV,
     "services": INGRESS_LOCALSTACK_SERVICE,
@@ -213,6 +216,7 @@ def verify_aggregate_problems(
         problems.append("verify aggregate requires the exact telemetry-only workflow env")
     if "defaults" in workflow:
         problems.append("verify aggregate does not permit workflow defaults")
+    problems.extend(route_job_problems(jobs))
     for need, expected in VERIFY_PREREQUISITES.items():
         dependency = jobs.get(need)
         if not isinstance(dependency, dict):
@@ -220,7 +224,7 @@ def verify_aggregate_problems(
             continue
         if any(
             key in dependency
-            for key in ("if", "continue-on-error", "strategy", "uses", "needs", "defaults", "container")
+            for key in ("if", "continue-on-error", "strategy", "uses", "defaults", "container")
         ):
             problems.append(f"verify prerequisite {need!r} has unsupported job controls")
         if need == "verify-core" and "services" in dependency:

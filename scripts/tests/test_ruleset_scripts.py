@@ -599,9 +599,22 @@ class RequiredChecksTests(unittest.TestCase):
                 "    name: Core lint, typecheck, test, build\n    uses: ./reusable.yml\n",
             ),
             (
-                "    name: Core lint, typecheck, test, build\n",
-                "    name: Core lint, typecheck, test, build\n    needs: [workflow-lint]\n",
+                "    name: Core lint, typecheck, test, build\n    needs: route\n",
+                "    name: Core lint, typecheck, test, build\n    needs: [route, workflow-lint]\n",
             ),
+            (
+                "    name: Core lint, typecheck, test, build\n    needs: route\n",
+                "    name: Core lint, typecheck, test, build\n",
+            ),
+            (
+                "    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.\n"
+                "    runs-on: ${{ fromJSON(needs.route.outputs.ctr-db) }}\n",
+                "    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.\n"
+                "    runs-on: ${{ fromJSON(needs.route.outputs.ctr-cpu) }}\n",
+            ),
+            ("  route:\n    name: Route runners\n", "  router:\n    name: Route runners\n"),
+            ("      actions: read\n      contents: read\n", "      actions: write\n      contents: read\n"),
+            ("          CT_CI_POOL: ${{ vars.CT_CI_POOL }}\n", "          CT_CI_POOL: self\n"),
             (
                 "    name: Core lint, typecheck, test, build\n",
                 "    name: Core lint, typecheck, test, build\n    services:\n      localstack:\n        image: localstack/localstack:4.2.0\n",
@@ -623,8 +636,8 @@ class RequiredChecksTests(unittest.TestCase):
                 "    name: Durable ingress integration\n    uses: ./reusable.yml\n",
             ),
             (
-                "    name: Durable ingress integration\n",
-                "    name: Durable ingress integration\n    needs: [verify-core]\n",
+                "    name: Durable ingress integration\n    needs: route\n",
+                "    name: Durable ingress integration\n    needs: [route, verify-core]\n",
             ),
             ("      - name: Unit tests\n", "      - name: Unit tests\n        if: false\n"),
             ("      - name: Unit tests\n", "      - name: Unit tests\n        continue-on-error: true\n"),
@@ -948,11 +961,20 @@ class RequiredChecksTests(unittest.TestCase):
             ("    name: Database operator integrations\n", "    name: Database operator integrations\n    continue-on-error: true\n"),
             ("    name: Database operator integrations\n", "    name: Database operator integrations\n    strategy: {matrix: {x: [1]}}\n"),
             ("    name: Database operator integrations\n", "    name: Database operator integrations\n    uses: ./reusable.yml\n"),
-            ("    name: Database operator integrations\n", "    name: Database operator integrations\n    needs: [database-work]\n"),
+            ("    name: Database operator integrations\n    needs: route\n", "    name: Database operator integrations\n    needs: [route, database-work]\n"),
             ("      - name: Authorization HTTP and owned database contract\n", "      - name: Authorization HTTP and owned database contract\n        if: false\n"),
             ("      - name: Authorization HTTP and owned database contract\n", "      - name: Authorization HTTP and owned database contract\n        continue-on-error: true\n"),
             ("    name: Database migrations\n", "    name: Database migrations\n    continue-on-error: true\n"),
             ("    name: Database migration execution\n", "    name: Database migration execution\n    continue-on-error: true\n"),
+            ("    name: Database migration execution\n    needs: route\n", "    name: Database migration execution\n"),
+            (
+                "    name: Database migration execution\n    needs: route\n"
+                "    runs-on: ${{ fromJSON(needs.route.outputs.ctr-db) }}\n",
+                "    name: Database migration execution\n    needs: route\n"
+                "    runs-on: ${{ fromJSON(needs.route.outputs.ctr-cpu) }}\n",
+            ),
+            ("    name: Planner operator integration\n    needs: route\n", "    name: Planner operator integration\n    needs: [route, database-work]\n"),
+            ("  route:\n    name: Route runners\n", "  router:\n    name: Route runners\n"),
             ("    name: Planner operator integration\n", "    name: Planner operator integration\n    if: false\n"),
             ("      - name: Planner comment HTTP and owned database contract\n", "      - name: Planner comment HTTP and owned database contract\n        continue-on-error: true\n"),
             ("      - name: Run migration tests\n", "      - name: Run migration tests\n        if: false\n"),
@@ -962,14 +984,14 @@ class RequiredChecksTests(unittest.TestCase):
             ("    name: Owned database verification\n", "    name: Owned database verification\n    continue-on-error: true\n"),
             ("    name: Owned database verification\n", "    name: Owned database verification\n    strategy: {matrix: {x: [1]}}\n"),
             ("    name: Owned database verification\n", "    name: Owned database verification\n    uses: ./reusable.yml\n"),
-            ("    name: Owned database verification\n", "    name: Owned database verification\n    needs: [database-work]\n"),
+            ("    name: Owned database verification\n    needs: route\n", "    name: Owned database verification\n    needs: [route, database-work]\n"),
             ("      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n", "      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n        if: false\n"),
             ("      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n", "      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n        continue-on-error: true\n"),
             ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    if: false\n"),
             ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    continue-on-error: true\n"),
             ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    strategy: {matrix: {x: [1]}}\n"),
             ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    uses: ./reusable.yml\n"),
-            ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    needs: [database-owned]\n"),
+            ("    name: Owned database verification (shard 2/2)\n    needs: route\n", "    name: Owned database verification (shard 2/2)\n    needs: [route, database-owned]\n"),
             ("      - name: Run owned PostgreSQL verification suite (shard 2/2)\n", "      - name: Run owned PostgreSQL verification suite (shard 2/2)\n        if: false\n"),
             ("      - name: Run owned PostgreSQL verification suite (shard 2/2)\n", "      - name: Run owned PostgreSQL verification suite (shard 2/2)\n        continue-on-error: true\n"),
         ]
@@ -1269,7 +1291,7 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertEqual(code, 0, err)
 
     def test_required_job_needing_a_conditional_job_fails_for_needs_reason(self) -> None:
-        self.edit_workflow("ci.yml", self.ci_workflow_lint_name(), self.ci_workflow_lint_name() + "    needs: gate\n")
+        self.edit_workflow("ci.yml", self.ci_workflow_lint_name() + "    needs: route\n", self.ci_workflow_lint_name() + "    needs: [route, gate]\n")
         (self.workflows / "ci.yml").write_text(
             (self.workflows / "ci.yml").read_text(encoding="utf-8")
             + "  gate:\n    runs-on: ubuntu-latest\n    if: github.event_name == 'push'\n    steps: [{run: 'true'}]\n",
@@ -1280,14 +1302,14 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertIn("job 'workflow-lint' needs 'gate', which has an `if:` condition", err)
 
     def test_required_job_needing_a_missing_job_fails_for_missing_need_reason(self) -> None:
-        self.edit_workflow("ci.yml", self.ci_workflow_lint_name(), self.ci_workflow_lint_name() + "    needs: ghost\n")
+        self.edit_workflow("ci.yml", self.ci_workflow_lint_name() + "    needs: route\n", self.ci_workflow_lint_name() + "    needs: [route, ghost]\n")
         code, _, err = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn("job 'workflow-lint' needs missing job 'ghost'", err)
 
     def test_needs_cycle_through_a_required_job_fails_for_cycle_reason(self) -> None:
-        self.edit_workflow("ci.yml", self.ci_workflow_lint_name(), self.ci_workflow_lint_name() + "    needs: policy-examples\n")
-        self.edit_workflow("ci.yml", "  policy-examples:\n    name: OPA policy examples\n", "  policy-examples:\n    name: OPA policy examples\n    needs: workflow-lint\n")
+        self.edit_workflow("ci.yml", self.ci_workflow_lint_name() + "    needs: route\n", self.ci_workflow_lint_name() + "    needs: [route, policy-examples]\n")
+        self.edit_workflow("ci.yml", "  policy-examples:\n    name: OPA policy examples\n    needs: route\n", "  policy-examples:\n    name: OPA policy examples\n    needs: [route, workflow-lint]\n")
         code, _, err = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn("is in a needs cycle", err)

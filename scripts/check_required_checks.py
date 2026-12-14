@@ -14,7 +14,9 @@ filters and no path filter), and every job in its `needs:` chain exists, is
 unconditional and is not part of a cycle. Explicitly recognized fail-closed
 aggregates (`Lint, typecheck, test, build` on `ci.yml:verify` and
 `Database migrations` on `ci.yml:database`) may use `always()` to report failed
-prerequisite results. Duplicate YAML mapping keys are rejected before comparison.
+prerequisite results; they run on GitHub-hosted runners, and their prerequisites may
+need only the exact, unconditional `route` job (scripts/ci_route.py) that picks their
+runner pool. Duplicate YAML mapping keys are rejected before comparison.
 Jobs that are not required may use any form this script cannot expand; they are
 reported as unresolved only when a required context is missing.
 """
@@ -30,6 +32,7 @@ from pathlib import Path
 
 import yaml
 
+from ci_route import ROUTE_NEED
 from database_shards import OWNED_DATABASE_FAILURE_ARCHIVES, database_shard_problems
 from verify_gate import VERIFY_CONTEXT, verify_aggregate_problems
 
@@ -308,7 +311,7 @@ DATABASE_AGGREGATE = {
         "database-owned-2",
     ],
     "if": "${{ always() }}",
-    "runs-on": ["self-hosted", "linux", "x64", "dot"],
+    "runs-on": "ubuntu-24.04",
     "timeout-minutes": 10,
     "steps": [{
         "name": "Require all database and planner success",
@@ -343,7 +346,10 @@ def database_aggregate_problems(path: Path, job_id: str, job: dict, jobs: dict, 
         if not isinstance(dependency, dict):
             problems.append(f"aggregate prerequisite {need!r} is missing or invalid")
             continue
-        if any(key in dependency for key in ("if", "continue-on-error", "strategy", "uses", "needs")):
+        if any(key in dependency for key in ("if", "continue-on-error", "strategy", "uses")):
+            problems.append(f"aggregate prerequisite {need!r} has unsupported job controls")
+        # The only dependency allowed is the unconditional route job that picks the runners.
+        if "needs" in dependency and dependency["needs"] != ROUTE_NEED:
             problems.append(f"aggregate prerequisite {need!r} has unsupported job controls")
         steps = dependency.get("steps")
         if not isinstance(steps, list) or not steps:

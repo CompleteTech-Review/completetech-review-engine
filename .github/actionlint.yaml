@@ -1,4 +1,8 @@
-# Custom label of the org's self-hosted runners on the Dot VMs (runner group "dot").
+# Custom labels of the org's self-hosted runners (runner group "dot").
+# Jobs get them from the route job (scripts/ci_route.py): ctr-db for PostgreSQL and
+# LocalStack fixture jobs, ctr-cpu for every other Linux job.
 self-hosted-runner:
   labels:
     - dot
+    - ctr-db
+    - ctr-cpu
