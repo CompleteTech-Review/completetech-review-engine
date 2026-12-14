@@ -129,4 +129,3 @@ export type {
   CheckRunWriter,
   ComposedCheck,
 } from './check-run.js';
-
