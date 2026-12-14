@@ -409,3 +409,9 @@ export {
 } from './permission-snapshot.js';
 
 export { selectEntitlementAt, type EntitlementInterval } from './entitlement-interval.js';
+
+export {
+  isOperationalArchiveCandidate,
+  type HistoryRetentionRow,
+  type HistoryRetentionSnapshot,
+} from './history-retention.js';
