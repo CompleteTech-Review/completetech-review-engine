@@ -638,7 +638,7 @@ describe('cancellation and bounded queue work', () => {
         reason: 'cancelled',
       });
       expect(h.calls.at(-1)).toBe(phase);
-      if (phase !== 'delete') expect(h.queue.delete).not.toHaveBeenCalled();
+      expect(h.queue.delete).not.toHaveBeenCalled();
       expect(h.store.cancelBeforeStart).not.toHaveBeenCalled();
     },
   );
