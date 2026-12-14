@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { EVIDENCE_RANK } from './evidence.js';
-import { FindingSchema, SeveritySchema, SEVERITY_RANK, type Finding } from './findings.js';
+import {
+  EvidenceLevelSchema,
+  FindingSchema,
+  SeveritySchema,
+  SEVERITY_RANK,
+  type Finding,
+} from './findings.js';
 import { compareCodepoints } from './ordering.js';
 import {
   BlockingPolicySchema,
@@ -32,6 +38,8 @@ export const ModelVoteSchema = z.object({
   findingId: z.string().min(1),
   vote: z.enum(['agree', 'disagree', 'abstain']),
   severity: SeveritySchema.optional(),
+  // The core form of the persisted finding_votes.evidence_level field.
+  evidenceLevel: EvidenceLevelSchema.optional(),
   confidence: z.number().min(0).max(1).optional(),
   rationale: z.string().min(1).optional(),
 });

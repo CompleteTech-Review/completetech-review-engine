@@ -109,6 +109,33 @@ describe('Anthropic request wire profile', () => {
     ]);
   });
 
+  it('reuses an ordered cacheable prefix across distinct agent prompts', () => {
+    const prefix: WireRequest['messages'] = [
+      { role: 'system', content: 'synthetic shared context' },
+      { role: 'system', content: 'synthetic shared instructions' },
+    ];
+    const encode = (prompt: string) =>
+      protocol.body(
+        {
+          ...REQUEST,
+          cacheSystemPrefix: true,
+          messages: [...prefix, { role: 'user', content: prompt }],
+        },
+        false,
+      );
+    const first = encode('synthetic agent one');
+    const second = encode('synthetic agent two');
+
+    expect(first['system']).toEqual([
+      { type: 'text', text: 'synthetic shared context' },
+      { type: 'text', text: 'synthetic shared instructions', cache_control: { type: 'ephemeral' } },
+    ]);
+    expect(second['system']).toEqual(first['system']);
+    expect(first['messages']).toEqual([{ role: 'user', content: 'synthetic agent one' }]);
+    expect(second['messages']).toEqual([{ role: 'user', content: 'synthetic agent two' }]);
+    expect(encode('synthetic agent one')).toEqual(first);
+  });
+
   it('sends the owned JSON schema in the native structured output format', () => {
     const schema = { type: 'object', properties: { answer: { type: 'boolean' } } };
     expect(protocol.body({ ...REQUEST, jsonSchema: schema }, false)['output_config']).toEqual({

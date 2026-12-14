@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dashboard design review — fictional examples</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        color: #172334;
+        background: #f4f6f9;
+      }
+      body {
+        margin: 0;
+      }
+      header,
+      main,
+      footer {
+        max-width: 72rem;
+        margin: auto;
+        padding: 1.5rem;
+      }
+      header {
+        background: #fff;
+      }
+      nav ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem 1.2rem;
+        padding-left: 1.2rem;
+      }
+      a {
+        color: #064a9c;
+      }
+      a:focus-visible {
+        outline: 3px solid #172334;
+        outline-offset: 3px;
+      }
+      .notice {
+        border-left: 0.3rem solid #064a9c;
+        padding: 0.7rem 1rem;
+        background: #eaf2fc;
+      }
+      section {
+        background: white;
+        border: 1px solid #8998a9;
+        border-radius: 0.5rem;
+        margin: 1.5rem 0;
+        padding: 1.25rem;
+      }
+      .frame {
+        border: 1px solid #526276;
+        border-radius: 0.4rem;
+        padding: 1rem;
+      }
+      .bar {
+        border-bottom: 1px solid #8998a9;
+        padding-bottom: 0.5rem;
+        font-weight: bold;
+      }
+      .content {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 1rem;
+      }
+      .panel {
+        border: 1px solid #8998a9;
+        padding: 0.8rem;
+        margin-top: 1rem;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+        gap: 0.7rem;
+      }
+      .states div {
+        border: 1px solid #8998a9;
+        padding: 0.7rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #8998a9;
+        padding: 0.5rem;
+        text-align: left;
+      }
+      .flow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.7rem;
+        padding: 0;
+        list-style: none;
+      }
+      .flow li {
+        border: 1px solid #526276;
+        padding: 0.7rem;
+      }
+      pre {
+        overflow: auto;
+        background: #f4f6f9;
+        padding: 0.7rem;
+      }
+      .mini-bar {
+        font-size: 0.85rem;
+        font-weight: bold;
+        border-bottom: 1px solid #8998a9;
+      }
+      h3,
+      h4 {
+        margin: 0 0 0.5rem;
+      }
+      @media (max-width: 40rem) {
+        .content {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header id="top">
+      <h1>Dashboard design review</h1>
+      <p class="notice">
+        Static wireframes for review. All names, values and states are fictional. These
+        illustrations do not assert implementation, authorization, product acceptance or live data.
+      </p>
+      <nav aria-label="Surface index">
+        <ul>
+          <li><a href="#overview">Organization overview</a></li>
+          <li><a href="#policy">Repository policy</a></li>
+          <li><a href="#review">Pull request review</a></li>
+          <li><a href="#agents">Agent status cards</a></li>
+          <li><a href="#models">Model comparison</a></li>
+          <li><a href="#finding">Finding detail</a></li>
+          <li><a href="#quality">Review quality</a></li>
+          <li><a href="#editor">Workflow editor</a></li>
+          <li><a href="#providers">Model and provider admin</a></li>
+          <li><a href="#billing">Billing and usage</a></li>
+          <li><a href="#audit">Audit and diagnostics</a></li>
+          <li><a href="#planning">Planning session</a></li>
+          <li><a href="#builder">Workflow builder</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <section id="overview">
+        <h2>Organization overview</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Organization overview</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Reviews</h3>
+              <p>Active 2 · Queued 1 · Completed 4 · Blocked 1</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>Example repository / review 42 · Blocked · required stage failed</p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Review queue</h3>
+            <table>
+              <tr>
+                <th>Review</th>
+                <th>State</th>
+                <th>Next</th>
+              </tr>
+              <tr>
+                <td>Example / 42</td>
+                <td>Blocked</td>
+                <td>Inspect stage</td>
+              </tr>
+              <tr>
+                <td>Example / 41</td>
+                <td>Queued</td>
+                <td>Waiting</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading organization overview…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No organization overview data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load organization overview. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="policy">
+        <h2>Repository policy</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Repository policy</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Effective settings</h3>
+              <p>Agent: Security · Model: Example A · Preset: Standard</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>
+                Risk: medium · Budget: 12 units · Threshold: 2 · Source: base file; inherited floor:
+                required
+              </p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Policy sources</h3>
+            <table>
+              <tr>
+                <th>Setting</th>
+                <th>Value</th>
+                <th>Source</th>
+              </tr>
+              <tr>
+                <td>Security agent</td>
+                <td>Required</td>
+                <td>Organization floor</td>
+              </tr>
+              <tr>
+                <td>Budget</td>
+                <td>12 units</td>
+                <td>Base file</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading repository policy…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No repository policy data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load repository policy. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="review">
+        <h2>Pull request review</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Pull request review</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Review 42 · head abc1234</h3>
+              <p>Queued → Running → Verifying → Blocked</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>
+                Stale result for previous head def5678 · Quote 6 units · Actual 4 units · Blocking
+                finding first
+              </p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Workflow stages</h3>
+            <ol class="flow">
+              <li>Trigger<br />Completed</li>
+              <li>Security<br />Running</li>
+              <li>Verify<br />Blocked</li>
+              <li>Publish<br />Pending</li>
+            </ol>
+            <p>Blocking finding: example.ts:12 · Result for previous head is stale.</p>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading pull request review…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No pull request review data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load pull request review. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="agents">
+        <h2>Agent status cards</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Agent status cards</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Security agent</h3>
+              <p>Running · Context: fresh · Findings: 1</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>
+                Pending · Queued · Running · Verifying · Awaiting developer · Completed · Skipped ·
+                Failed · Blocked
+              </p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Agent cards</h3>
+            <div class="states">
+              <div>
+                <strong>Security</strong>
+                <p>Running · 1 finding</p>
+              </div>
+              <div>
+                <strong>Quality</strong>
+                <p>Queued · no result yet</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading agent status cards…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No agent status cards data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load agent status cards. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="models">
+        <h2>Model comparison</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Model comparison</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Example A and Example B</h3>
+              <p>A: 1 finding · vote: comment · 2 s · 1 unit</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>B: no findings · vote: abstain · 3 s · 2 units · Context: continued</p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Side-by-side results</h3>
+            <table>
+              <tr>
+                <th>Model</th>
+                <th>Vote</th>
+                <th>Latency</th>
+                <th>Cost</th>
+              </tr>
+              <tr>
+                <td>Example A</td>
+                <td>Comment</td>
+                <td>2 s</td>
+                <td>1 unit</td>
+              </tr>
+              <tr>
+                <td>Example B</td>
+                <td>Abstain</td>
+                <td>3 s</td>
+                <td>2 units</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading model comparison…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No model comparison data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load model comparison. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="finding">
+        <h2>Finding detail</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Finding detail</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Example finding · blocking</h3>
+              <p>example.ts:12 · Evidence: tool verified</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>
+                Tool output: fictional diagnostic · Patch: unavailable · History: first observed at
+                abc1234
+              </p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Evidence and history</h3>
+            <pre>
+example.ts:12
+- fictional old line
++ fictional proposed line</pre>
+            <p>Tool verified · First observed at abc1234</p>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading finding detail…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No finding detail data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load finding detail. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="quality">
+        <h2>Review quality</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Review quality</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Quality signals</h3>
+              <p>Precision: 8 / 10 reviewed examples</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>Alert: sample size is small · Preset: Standard · Period: example week</p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Sample trend</h3>
+            <p>Reviewed examples: ████████░░ 8 / 10</p>
+            <p>Small sample: interpret with care.</p>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading review quality…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No review quality data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load review quality. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="editor">
+        <h2>Workflow editor</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Workflow editor</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Draft workflow</h3>
+              <p>trigger: pull_request → review → finish</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>
+                Validation: 1 issue · line 2: select an available model · Policy: mandatory Security
+                stage
+              </p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Draft and diagnostics</h3>
+            <div class="content">
+              <pre>
+1  trigger: pull_request
+2  model: Example A
+3  stage: Security</pre>
+              <div class="panel">
+                <strong>Policy linter</strong>
+                <p>Line 2: select an available model.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading workflow editor…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No workflow editor data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load workflow editor. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="providers">
+        <h2>Model and provider admin</h2>
+        <div class="frame">
+          <div class="bar">
+            CompleteTech Review / Example organization / Model and provider admin
+          </div>
+          <div class="content">
+            <div class="panel">
+              <h3>Provider inventory</h3>
+              <p>Example provider · Model A · available</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>Priority 1 · Fallback Model B · Budget 12 units · Health: unknown</p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Provider order</h3>
+            <ol>
+              <li>Example A — health unknown</li>
+              <li>Example B — fallback</li>
+            </ol>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading model and provider admin…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No model and provider admin data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load model and provider admin. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="billing">
+        <h2>Billing and usage</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Billing and usage</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Usage summary</h3>
+              <p>Example period · 4 of 12 review units used</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>Estimated 6 units · Actual 4 units · Billing mode: disabled example</p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Example usage</h3>
+            <table>
+              <tr>
+                <th>Period</th>
+                <th>Quote</th>
+                <th>Actual</th>
+              </tr>
+              <tr>
+                <td>Example week</td>
+                <td>6 units</td>
+                <td>4 units</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading billing and usage…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No billing and usage data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load billing and usage. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="audit">
+        <h2>Audit and diagnostics</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Audit and diagnostics</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Recent events</h3>
+              <p>Policy preview · Example actor · 10:00 UTC</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>Outcome: preview only · Correlation: example-42 · No production data</p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Event timeline</h3>
+            <ol>
+              <li>10:00 — policy preview</li>
+              <li>10:01 — preview completed</li>
+            </ol>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading audit and diagnostics…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No audit and diagnostics data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load audit and diagnostics. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="planning">
+        <h2>Planning session</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Planning session</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Draft scope</h3>
+              <p>Audience: example team · Status: awaiting approval</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>Draft version 2 · Write access: not checked · Receipt: none</p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Draft progression</h3>
+            <ol class="flow">
+              <li>Interview<br />Complete</li>
+              <li>Draft<br />Version 2</li>
+              <li>Approval<br />Waiting</li>
+              <li>Receipt<br />None</li>
+            </ol>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading planning session…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No planning session data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load planning session. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+      <section id="builder">
+        <h2>Workflow builder</h2>
+        <div class="frame">
+          <div class="bar">CompleteTech Review / Example organization / Workflow builder</div>
+          <div class="content">
+            <div class="panel">
+              <h3>Example workflow</h3>
+              <p>1. Trigger → 2. Security → 3. Finish</p>
+            </div>
+            <div class="panel">
+              <h3>Details</h3>
+              <p>
+                Selected: Security · Required by policy · Validation: no issues in this illustration
+              </p>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Workflow canvas and properties</h3>
+            <div class="content">
+              <ol class="flow">
+                <li>Trigger</li>
+                <li>Security</li>
+                <li>Finish</li>
+              </ol>
+              <div class="panel">
+                <strong>Selected: Security</strong>
+                <p>Required by policy</p>
+                <p>Validation: no issues in this example</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <h3>State examples</h3>
+        <div class="states">
+          <div>
+            <h4>Loading</h4>
+            <div class="mini-bar">Example organization / Loading</div>
+            <p>Loading workflow builder…</p>
+          </div>
+          <div>
+            <h4>Empty</h4>
+            <div class="mini-bar">Example organization / No results</div>
+            <p>No workflow builder data in this example.</p>
+          </div>
+          <div>
+            <h4>Error</h4>
+            <div class="mini-bar">Example organization / Unavailable</div>
+            <p>Could not load workflow builder. Try again when available.</p>
+          </div>
+        </div>
+        <p><a href="#top">Back to index</a></p>
+      </section>
+    </main>
+    <footer>
+      <p>
+        Review notes: status is always text, not color alone. Keep focus visible, preserve heading
+        and reading order, provide a text alternative to graphs and drag interactions, and announce
+        asynchronous state changes in a real implementation. These examples are not interactive
+        controls.
+      </p>
+      <p>
+        Trace:
+        <a href="../../planning/coverage.md">dashboard surface inventory</a> ·
+        <a href="../spec/replacement-contract-v1.md">replacement contract and source gap</a>
+      </p>
+    </footer>
+  </body>
+</html>

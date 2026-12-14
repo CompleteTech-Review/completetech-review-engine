@@ -18,7 +18,7 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint src test",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
+    "test": "pnpm build && vitest run && node --test test/diff-risk-public.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
