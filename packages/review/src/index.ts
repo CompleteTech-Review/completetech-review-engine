@@ -129,3 +129,5 @@ export type {
   CheckRunWriter,
   ComposedCheck,
 } from './check-run.js';
+
+export { MockReviewPublisher, type MockPublishedReview } from './mock-review-publisher.js';
