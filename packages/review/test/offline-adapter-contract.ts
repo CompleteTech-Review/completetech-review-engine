@@ -416,6 +416,30 @@ export function registerOfflineContract(mode: OfflineMode): void {
     expect(events.some((event) => event.type === 'completed')).toBe(false);
   });
 
+  it(`${label}: fails after the final delta without reporting completion or usage`, async () => {
+    const { adapter } = offlineAdapter(mode, {
+      keyedRequest: PLAIN,
+      fixture: {
+        outcome: 'success',
+        text: 'Q🙂Z',
+        usage: USAGE,
+        streamFailure: { afterChunks: 2, rawError: { status: 429, message: SENTINEL } },
+      },
+      chunkSize: 2,
+    });
+    const iterator = adapter.stream(PLAIN)[Symbol.asyncIterator]();
+    const { events, error } = await collectStream({ [Symbol.asyncIterator]: () => iterator });
+
+    expect(events).toEqual([
+      { type: 'text_delta', text: 'Q🙂' },
+      { type: 'text_delta', text: 'Z' },
+    ]);
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(error).toMatchObject({ kind: 'rate_limited', provider: 'mock', retryable: true });
+    expect(JSON.stringify(error)).not.toContain(SENTINEL);
+    expect(await iterator.next()).toEqual({ value: undefined, done: true });
+  });
+
   it(`${label}: fails a stream before its first delta when the failure is at zero`, async () => {
     const { adapter } = offlineAdapter(mode, {
       keyedRequest: PLAIN,

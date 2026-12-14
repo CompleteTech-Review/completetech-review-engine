@@ -351,6 +351,63 @@ describe('aggregate check-run lifecycle', () => {
     await expect(pending[0]!()).resolves.toMatchObject({ status: 'completed' });
   });
 
+  it('keeps a reconciled completed check terminal after a restart', async () => {
+    const { writer, calls, reads } = fakeWriter();
+    const checkRunId = 9;
+    const lifecycle = createAggregateCheckLifecycle(
+      {
+        ...writer,
+        async update(id, request, signal) {
+          await writer.update(id, request, signal);
+          throw new Error('completion response lost');
+        },
+      },
+      {
+        runId,
+        headSha,
+        dashboardOrigin: origin,
+        existing: { id: checkRunId, status: 'in_progress' },
+      },
+    );
+    await expect(lifecycle.complete(composed)).rejects.toThrow('completion response lost');
+    expect(lifecycle.status).toBe('update_uncertain');
+    expect(lifecycle.checkRunId).toBe(checkRunId);
+
+    const reconciled = await writer.get(checkRunId);
+    expect(reconciled).toEqual({
+      id: checkRunId,
+      name: AGGREGATE_CHECK_NAME,
+      headSha,
+      externalId: `run:${runId}`,
+      status: 'completed',
+      conclusion: composed.check.conclusion,
+      detailsUrl,
+    });
+    const resumed = createAggregateCheckLifecycle(writer, {
+      runId,
+      headSha,
+      dashboardOrigin: origin,
+      existing: { id: reconciled.id, status: reconciled.status },
+    });
+    expect(resumed.checkRunId).toBe(checkRunId);
+    await expect(resumed.queue()).rejects.toMatchObject({ reason: 'transition' });
+    await expect(resumed.start()).rejects.toMatchObject({ reason: 'transition' });
+    await expect(resumed.complete(composed)).rejects.toMatchObject({ reason: 'transition' });
+    expect(resumed.status).toBe('completed');
+    expect(reads).toEqual([checkRunId, checkRunId]);
+    expect(calls).toMatchObject([
+      {
+        kind: 'update',
+        id: checkRunId,
+        request: {
+          status: 'completed',
+          conclusion: composed.check.conclusion,
+          details_url: detailsUrl,
+        },
+      },
+    ]);
+  });
+
   it('rejects one concurrent step while another is in flight', async () => {
     let release!: () => void;
     const { writer } = fakeWriter();

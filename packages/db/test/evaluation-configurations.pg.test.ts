@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   evaluationDocumentDigest,
@@ -129,6 +130,39 @@ describe.skipIf(!enabled)('evaluation configuration identity in PostgreSQL', () 
     }
 
     const originalReceipt = await complete(original);
+    // Bypass the store to model a caller that reuses a digest for different JSON.
+    // The database must independently protect a regression baseline's identity.
+    const client = await fixture.postgres.worker.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        "SELECT set_config('search_path', $1, true), set_config('app.tenant_id', $2, true)",
+        [`"${fixture.schema}"`, tenantId],
+      );
+      await expect(
+        client.query(
+          `INSERT INTO eval_runs
+           (tenant_id, run_id, corpus_digest, configuration_digest, configuration,
+            runtime_provenance, baseline_run_id, lease_until)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+interval '30 seconds')`,
+          [
+            tenantId,
+            randomUUID(),
+            original.corpusDigest,
+            original.configurationDigest,
+            longerTimeout,
+            original.runtimeProvenance,
+            original.runId,
+          ],
+        ),
+      ).rejects.toMatchObject({
+        code: '23514',
+        message: 'evaluation baseline configuration mismatch',
+      });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
     await expect(store.begin({ ...alternate, runId: original.runId })).rejects.toMatchObject({
       reason: 'conflict',
     });
@@ -198,5 +232,55 @@ describe.skipIf(!enabled)('evaluation configuration identity in PostgreSQL', () 
         },
       ]),
     );
+
+    // Rollback removes only the new guard. A mismatched retained pin must make
+    // re-upgrade fail closed, including when no tenant is selected by the owner.
+    const down = readFileSync(
+      new URL('../migrations/0050_evaluation_baseline_identity.down.sql', import.meta.url),
+      'utf8',
+    );
+    const up = readFileSync(
+      new URL('../migrations/0050_evaluation_baseline_identity.sql', import.meta.url),
+      'utf8',
+    );
+    const owner = await fixture.postgres.worker.connect();
+    try {
+      await owner.query('BEGIN');
+      await owner.query(
+        "SELECT set_config('search_path', $1, true), set_config('app.tenant_id', $2, true)",
+        [`"${fixture.schema}"`, tenantId],
+      );
+      await owner.query(down);
+      await owner.query(
+        `INSERT INTO eval_runs
+        (tenant_id, run_id, corpus_digest, configuration_digest, configuration, runtime_provenance, baseline_run_id, lease_until)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+interval '30 seconds')`,
+        [
+          tenantId,
+          randomUUID(),
+          original.corpusDigest,
+          original.configurationDigest,
+          longerTimeout,
+          original.runtimeProvenance,
+          original.runId,
+        ],
+      );
+      await owner.query('COMMIT');
+      await owner.query('BEGIN');
+      await owner.query("SELECT set_config('search_path', $1, true)", [`"${fixture.schema}"`]);
+      await expect(owner.query(up)).rejects.toMatchObject({
+        code: '55000',
+        message: 'retained evaluation baseline configuration mismatch prevents upgrade',
+      });
+      await owner.query('ROLLBACK');
+      const rls = await owner.query(
+        'SELECT relforcerowsecurity FROM pg_class WHERE oid=$1::regclass',
+        [`"${fixture.schema}".eval_runs`],
+      );
+      expect(rls.rows[0].relforcerowsecurity).toBe(true);
+    } finally {
+      await owner.query('ROLLBACK');
+      owner.release();
+    }
   });
 });
