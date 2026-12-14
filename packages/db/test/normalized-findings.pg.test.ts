@@ -499,7 +499,87 @@ describe.runIf(enabled)(
       expect(await persist(b)).toEqual(staged);
     });
 
-    it('enforces RLS and cannot read catalog authority or invent votes with its restricted role', async () => {
+    it('rejects finding vote invocation links from another run or an invocation with no run', async () => {
+      const b = await f.seed();
+      const [finding] = await persist(b);
+      const admin = f.postgres.admin;
+      const otherRunId = randomUUID();
+      await admin.query(
+        `INSERT INTO ${f.table('review_runs')}
+           (id, tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha,
+            idempotency_key)
+         SELECT $1, tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha,
+                'fixture-other-run'
+         FROM ${f.table('review_runs')} WHERE id = $2`,
+        [otherRunId, b.runId],
+      );
+      const accountId = randomUUID();
+      await admin.query(
+        `INSERT INTO ${f.table('usage_ledger_accounts')}
+           (id, tenant_id, review_unit_balance, monetary_balance_micros,
+            safety_reserve_units, safety_reserve_micros)
+         VALUES ($1, $2, 100, 1000, 0, 0)`,
+        [accountId, b.tenantId],
+      );
+
+      async function insertInvocation(runId: string | null, key: string) {
+        const reservationId = randomUUID();
+        await admin.query(
+          `INSERT INTO ${f.table('usage_reservations')}
+             (id, tenant_id, account_id, review_run_id, idempotency_key,
+              requested_units, requested_cost_micros)
+           VALUES ($1, $2, $3, $4, $5, 10, 0)`,
+          [reservationId, b.tenantId, accountId, runId ?? b.runId, key],
+        );
+        const invocationId = randomUUID();
+        await admin.query(
+          `INSERT INTO ${f.table('model_invocations')}
+             (id, tenant_id, reservation_id, review_run_id, agent_manifest_id, provider,
+              model, input_tokens, output_tokens, cost_micros, billable_units, status,
+              idempotency_key)
+           VALUES ($1, $2, $3, $4, $5, 'anthropic', 'fixture-model', 1, 1, 0, 1,
+                   'completed', $6)`,
+          [invocationId, b.tenantId, reservationId, runId, b.agentManifestId, key],
+        );
+        return invocationId;
+      }
+
+      // Use the fixture administrator to exercise the FK independently of the
+      // checked runtime role's lack of vote permissions.
+      const insertVote = (invocationId: string) =>
+        admin.query(
+          `INSERT INTO ${f.table('finding_votes')}
+             (tenant_id, finding_id, review_run_id, review_run_agent_id, agent_manifest_id,
+              model_invocation_id, idempotency_key, vote, severity, evidence_level,
+              confidence, rationale)
+           VALUES ($1, $2, $3, $4, $5, $6, 'fixture-vote', 'agree', 'high', 'static_tool',
+                   0.75, 'Synthetic vote rationale.')`,
+          [
+            b.tenantId,
+            finding!.persistedFindingId,
+            b.runId,
+            b.runAgentId,
+            b.agentManifestId,
+            invocationId,
+          ],
+        );
+
+      const wrongRun = await insertInvocation(otherRunId, 'other-run');
+      const noRun = await insertInvocation(null, 'no-run');
+      for (const invocationId of [wrongRun, noRun]) {
+        await expect(insertVote(invocationId)).rejects.toMatchObject({
+          code: '23503',
+          constraint: 'finding_votes_model_invocation_id_review_run_id_tenant_id_fkey',
+        });
+      }
+      expect(await counts(b)).toEqual({ findings: 1, evidence: 1, votes: 0 });
+
+      const sameRun = await insertInvocation(b.runId, 'same-run');
+      expect((await insertVote(sameRun)).rowCount).toBe(1);
+      expect(await counts(b)).toEqual({ findings: 1, evidence: 1, votes: 1 });
+    });
+
+    it('enforces tenant isolation and denies catalog and vote reads to the restricted role', async () => {
       const a = await f.seed(),
         b = await f.seed();
       await persist(a);
