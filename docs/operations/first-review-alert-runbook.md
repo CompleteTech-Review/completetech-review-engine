@@ -19,11 +19,14 @@ those are available; ownership and rotation still need confirmation.
    cannot see DNS, routing, TLS or process-down failures; an external probe is
    needed for service availability.
 3. For accepted webhook acknowledgement, examine `ctr.runtime.http.duration`
-   in seconds for the relevant webhook route, POST, 2xx and ok. Compare the
-   cumulative observations at the 8-second bucket with the count for the same
-   window, and report failures and availability alongside it. An acknowledgement
-   is not a completed review. Verify backend naming and bucket availability before
-   drawing a conclusion.
+   in seconds for the relevant webhook route, POST, 2xx and ok. For the same
+   complete observation window and matching series, divide the window delta of
+   the cumulative 8-second bucket by the window delta of the histogram count.
+   Account for resets, restarts and export loss; use only aligned, complete
+   data. If coverage, bucket availability, reset handling or the denominator is
+   insufficient or unknown, report the ratio as unavailable. Verify backend naming
+   and follow the [runtime SLO guidance](runtime-slos.md); report failures and
+   availability alongside it. An acknowledgement is not a completed review.
 4. First-review latency requires durable admission and a verified durable GitHub
    PR-review receipt for the same immutable run and head. The earliest confirmed
    receipt counts once. Execution completion, mock output and CheckRuns do not
