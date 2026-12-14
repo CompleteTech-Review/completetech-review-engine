@@ -357,6 +357,36 @@ describe('durable queue-to-Temporal orchestration ordering', () => {
     expect(h.queue.delete.mock.calls[1]?.[0]).toBe('retry-receipt');
   });
 
+  it('retains acknowledgement ambiguity on cancellation and reconciles a redelivery', async () => {
+    const controller = new AbortController();
+    const h = fixture();
+    h.queue.delete.mockImplementationOnce(async () => {
+      controller.abort();
+      throw new Error('Delete outcome is unknown');
+    });
+    const consumer = createQueueOrchestrator(h.options);
+    expect(await consumer.process(h.message, controller.signal)).toEqual({
+      kind: 'unavailable',
+      reason: 'acknowledgement_unknown',
+    });
+    expect(h.store.confirmStarted).toHaveBeenCalledOnce();
+
+    expect(await consumer.process({ ...h.message, receipt: 'redelivered-receipt' })).toMatchObject({
+      kind: 'handed_off',
+      runId,
+      workflowId,
+      temporalRunId,
+      replayed: true,
+    });
+    expect(h.admission.admit).toHaveBeenCalledOnce();
+    expect(h.store.prepare).toHaveBeenCalledOnce();
+    expect(h.temporal.ensureStarted.mock.calls[1]?.[0]).toMatchObject({
+      state: 'started',
+      temporalRunId,
+    });
+    expect(h.queue.delete.mock.calls[1]?.[0]).toBe('redelivered-receipt');
+  });
+
   it('recovers a durably starting handoff without recapturing immutable inputs', async () => {
     const h = fixture();
     h.seed({ ...h.prepared, state: 'starting', attemptedAt: '2026-11-13T12:00:00.000Z' });
@@ -591,7 +621,6 @@ describe('cancellation and bounded queue work', () => {
     'markAttempted',
     'ensureStarted',
     'confirmStarted',
-    'delete',
   ] as const)(
     'stops after cancellation during %s and never reports a completed handoff',
     async (phase) => {

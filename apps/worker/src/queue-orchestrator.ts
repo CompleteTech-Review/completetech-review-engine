@@ -240,10 +240,13 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
     } catch {
       return {
         kind: 'unavailable',
-        reason: active.aborted
-          ? 'cancelled'
-          : acknowledging
-            ? 'acknowledgement_unknown'
+        // Once deletion begins, cancellation or a timeout cannot tell us
+        // whether the queue accepted it. Preserve that ambiguity so a later
+        // delivery can be reconciled against the committed handoff.
+        reason: acknowledging
+          ? 'acknowledgement_unknown'
+          : active.aborted
+            ? 'cancelled'
             : 'handoff_failed',
       };
     } finally {
