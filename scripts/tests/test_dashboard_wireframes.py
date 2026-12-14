@@ -38,6 +38,7 @@ class DashboardWireframes(unittest.TestCase):
         for href in page.links:
             path, _, fragment = href.partition("#")
             if path:
+                self.assertFalse(fragment, "local source documents are not rendered HTML")
                 self.assertTrue((PAGE.parent / path).is_file(), href)
             elif fragment:
                 self.assertIn(fragment, page.ids)
