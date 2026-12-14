@@ -29,6 +29,17 @@ describe('fingerprint selection across synthetic pushes', () => {
     const decision = computeAgentDecision({ findings: [first, moved, distinct] });
     expect(moved.fingerprint).toBe(first.fingerprint);
     expect(distinct.fingerprint).not.toBe(first.fingerprint);
-    expect(decision.findingEvaluations).toHaveLength(2);
+    const fingerprintsById = new Map(
+      [first, moved, distinct].map((finding) => [finding.id, finding.fingerprint]),
+    );
+    expect(
+      decision.findingEvaluations.map(({ findingId }) => ({
+        findingId,
+        fingerprint: fingerprintsById.get(findingId),
+      })),
+    ).toEqual([
+      { findingId: 'distinct', fingerprint: fingerprint('orders') },
+      { findingId: 'first', fingerprint: fingerprint('accounts') },
+    ]);
   });
 });
