@@ -477,6 +477,43 @@ describe.skipIf(!configuredEndpoint)(
 
     it.each([
       {
+        name: 'LCOV',
+        format: 'lcov',
+        origin: undefined,
+        tool: provenance,
+        report: Buffer.from('SF:src/example.ts\nDA:7,1\nend_of_record\n'),
+        expected: { format: 'lcov', summary: { changedLines: 1, changedLinesCovered: 1 } },
+      },
+      {
+        name: 'ESLint',
+        format: 'eslint-json',
+        origin: 'caller_claimed',
+        tool: { toolName: 'eslint', toolVersion: '1.0', tier: 0 as const },
+        report: Buffer.from(
+          JSON.stringify([
+            {
+              filePath: 'src/example.ts',
+              messages: [{ ruleId: 'example', severity: 1, message: 'notice', line: 7, column: 1 }],
+              errorCount: 0,
+              warningCount: 1,
+              suppressedMessages: [],
+            },
+          ]),
+        ),
+        expected: {
+          format: 'eslint-json',
+          origin: 'caller_claimed',
+          results: [
+            {
+              name: 'example',
+              status: 'diagnostic',
+              path: 'src/example.ts',
+              change: 'changed_line',
+            },
+          ],
+        },
+      },
+      {
         name: 'JUnit',
         format: 'junit',
         origin: undefined,
