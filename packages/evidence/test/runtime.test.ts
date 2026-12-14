@@ -10,6 +10,7 @@ import {
   type EvidenceRuntimeOptions,
 } from '../src/runtime.js';
 import { normalizeSarif, SARIF_MAX_BYTES } from '../src/sarif.js';
+import { selectIngest, selectedReport } from '../src/ingest-selection.js';
 
 type MetadataStore = EvidenceRuntimeOptions['metadata'];
 type Binding = Parameters<MetadataStore['find']>[0];
@@ -322,6 +323,108 @@ describe('encrypted evidence runtime with unit-only storage ports', () => {
         ...expected,
       });
       expect(state.currentRow()).toMatchObject({ ...binding, status: 'ready' });
+      plaintext.fill(0);
+    }
+  });
+
+  it('roundtrips selected synthetic Cobertura and Vitest reports in the offline runtime', async () => {
+    const changedFiles = [{ path: 'src/example.ts', lines: [{ start: 7, end: 7 }] }];
+    const cases = [
+      {
+        args: ['cobertura-xml', 'changes.json'],
+        bytes: Buffer.from(
+          '<coverage><packages><package name="example"><classes><class name="example" filename="src/example.ts"><lines><line number="7" hits="1"/></lines></class></classes></package></packages></coverage>',
+        ),
+        tool: provenance,
+        expected: {
+          format: 'cobertura-xml',
+          summary: {
+            changedLines: 1,
+            changedLinesCovered: 1,
+            changedLinesUncovered: 0,
+            changedLinesNotInstrumented: 0,
+          },
+          files: [
+            {
+              path: 'src/example.ts',
+              reported: true,
+              covered: [{ start: 7, end: 7 }],
+              uncovered: [],
+              notInstrumented: [],
+            },
+          ],
+        },
+      },
+      {
+        args: ['vitest-json', 'changes.json', 'caller_claimed'],
+        bytes: Buffer.from(
+          JSON.stringify({
+            numTotalTestSuites: 1,
+            numFailedTestSuites: 1,
+            numPassedTestSuites: 0,
+            numPendingTestSuites: 0,
+            success: false,
+            numTotalTests: 1,
+            numPassedTests: 0,
+            numFailedTests: 1,
+            numPendingTests: 0,
+            numTodoTests: 0,
+            testResults: [
+              {
+                name: 'src/example.ts',
+                status: 'failed',
+                message: '',
+                assertionResults: [
+                  {
+                    fullName: 'addition',
+                    status: 'failed',
+                    failureMessages: ['mismatch'],
+                    location: { line: 7, column: 1 },
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+        tool: { toolName: 'vitest', toolVersion: '1.0', tier: 0 as const },
+        expected: {
+          format: 'vitest-json',
+          origin: 'caller_claimed',
+          results: [
+            {
+              name: 'addition',
+              status: 'failed',
+              path: 'src/example.ts',
+              startLine: 7,
+              endLine: 7,
+              change: 'changed_line',
+            },
+          ],
+        },
+      },
+    ];
+    for (const { args, bytes, tool, expected } of cases) {
+      const selection = selectIngest(args);
+      if (selection.kind === 'sarif') throw new Error('wrong selection');
+      const report = selectedReport(selection, bytes, changedFiles);
+      const state = harness();
+      await state.runtime.ingest({ binding, expiresAt, provenance: tool, report });
+      const stored = Buffer.from(state.objects.get(artifactObjectKey(binding))!);
+      expect(stored.includes(bytes)).toBe(false);
+      const url = await state.runtime.issueDownload(binding);
+      const plaintext = await state.runtime.download(url, binding);
+      expect(stored.includes(Buffer.from(plaintext))).toBe(false);
+      expect(JSON.parse(Buffer.from(plaintext).toString())).toMatchObject({
+        schemaVersion: 1,
+        sourceDigest: digest(bytes),
+        ...expected,
+      });
+      expect(state.currentRow()).toMatchObject({ ...binding, status: 'ready' });
+      expect(
+        state.contexts.every(
+          (context) => context.headSha === binding.headSha && context.tenantId === binding.tenantId,
+        ),
+      ).toBe(true);
       plaintext.fill(0);
     }
   });
