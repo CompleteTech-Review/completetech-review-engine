@@ -153,6 +153,7 @@ export async function reconcileStripeSubscriptions(options: {
       !UUID.test(local.billingAccountId) ||
       !LOCAL_STATUSES.has(local.status) ||
       !quantityIsValid(local.quantity) ||
+      local.quantity === 0 ||
       `stripe:subscription:${id}:${options.runId}`.length > 255
     )
       throw new Error('Invalid local subscription');
