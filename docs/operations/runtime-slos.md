@@ -76,3 +76,18 @@ Issue #719 is closed in GitHub. That historical disposition does not establish
 production telemetry coverage for this new SDK host. This slice adds API and mock
 CLI instrumentation; worker/publisher instrumentation, external probes, operational
 adoption and production qualification remain acceptance work under #711 and #721.
+
+The offline `summarizeFirstReviewCohort` entry point summarizes pre-validated
+run and receipt inputs. It selects admissions in a half-open window and receipts
+observed by the supplied cutoff, deduplicates retries by taking the earliest receipt
+per run, and reports nearest-rank p50/p95 of completed runs alongside pending,
+failed and late counts. Late overlaps those status counts; the caller supplies the
+deadline. Empty completed cohorts have null percentiles. This calculation does not
+verify receipt authenticity, collect telemetry, or establish production adoption.
+
+The offline `summarizeWindowCounts` helper accepts complete, preclassified window
+counts and returns process-observed availability and the accepted webhook
+acknowledgement fraction. Callers exclude other routes and 4xx observations and
+must account for collection gaps and counter resets before providing counts. Empty
+denominators return null. This helper does not collect telemetry or establish
+service availability or operational acceptance.
