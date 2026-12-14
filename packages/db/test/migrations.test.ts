@@ -2208,11 +2208,14 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     );
     expect(findingTenantFk.rows[0]?.confdeltype).toBe('r');
 
-    // This tenant has no ledger history, so the failure is the finding/tenant RESTRICT
-    // edge rather than the ledger append-only guard.
+    const controlTenantId = await tenant('finding-retention-control');
+    expect(
+      (await pool.query(`DELETE FROM "${schema}".tenants WHERE id = $1`, [controlTenantId]))
+        .rowCount,
+    ).toBe(1);
     await expect(
       pool.query(`DELETE FROM "${schema}".tenants WHERE id = $1`, [tenantId]),
-    ).rejects.toThrow(/foreign key|violates/);
+    ).rejects.toMatchObject({ code: '23503', constraint: 'findings_tenant_id_fkey' });
 
     const remaining = await pool.query<{ count: string }>(
       `SELECT count(*) FROM "${schema}".findings WHERE tenant_id = $1`,
