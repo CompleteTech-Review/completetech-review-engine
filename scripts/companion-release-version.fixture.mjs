@@ -37,7 +37,11 @@ function assessPromotion(candidate, current, firstRelease) {
   if (!isStableV1(version)) {
     return { decision: 'retain_v1', reason: 'not_stable_v1' };
   }
-  if (version.tag === current.version?.tag && signedTagCommit && signedTagCommit !== current.commit) {
+  if (
+    version.tag === current.version?.tag &&
+    signedTagCommit &&
+    signedTagCommit !== current.commit
+  ) {
     return { decision: 'retain_v1', reason: 'immutable_exact_tag_conflict' };
   }
   if (current.version && !hasHigherPrecedence(version, current.version)) {

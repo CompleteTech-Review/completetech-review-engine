@@ -60,8 +60,16 @@ test('distinguishes a confirmed initial release from an unknown or invalid v1 ba
   const first = sample({ tag: 'v1.0.0' }, null);
   expectDecision(first, 'would_advance_v1', 'compatible_stable_release');
   expectDecision({ candidate: first.candidate }, 'incomplete', 'current_v1_unverified');
-  expectDecision(sample({}, { ...current, tag: 'v1.9.9-rc.1' }), 'incomplete', 'current_v1_unverified');
-  expectDecision(sample({}, { ...current, commit: 'b'.repeat(39) }), 'incomplete', 'current_v1_unverified');
+  expectDecision(
+    sample({}, { ...current, tag: 'v1.9.9-rc.1' }),
+    'incomplete',
+    'current_v1_unverified',
+  );
+  expectDecision(
+    sample({}, { ...current, commit: 'b'.repeat(39) }),
+    'incomplete',
+    'current_v1_unverified',
+  );
 });
 
 test('retains v1 for prereleases, other majors, and breaking changes', () => {
