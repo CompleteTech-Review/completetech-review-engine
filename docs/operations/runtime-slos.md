@@ -91,3 +91,9 @@ acknowledgement fraction. Callers exclude other routes and 4xx observations and
 must account for collection gaps and counter resets before providing counts. Empty
 denominators return null. This helper does not collect telemetry or establish
 service availability or operational acceptance.
+
+The offline HTTP window adapter accepts sanitized delta counts from a complete
+window supplied by its caller. It returns unavailable for nonzero eligible
+categories without a documented classification or incomplete accepted duration
+counts. It does not decide their classification, verify collection completeness,
+handle counter resets, or establish operational adoption.
