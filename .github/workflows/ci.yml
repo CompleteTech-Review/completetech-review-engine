@@ -323,6 +323,10 @@ jobs:
           fi
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
 
+      # Disposable CI database: durability buys nothing and fsync latency dominates on slow disks.
+      - name: Make the disposable CI database non-durable
+        run: psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 -c 'ALTER SYSTEM SET fsync = off' -c 'ALTER SYSTEM SET synchronous_commit = off' -c 'ALTER SYSTEM SET full_page_writes = off' -c 'SELECT pg_reload_conf()'
+
       - name: Provision shared database extension
         run: psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public'
 
@@ -420,6 +424,10 @@ jobs:
             sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
           fi
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+
+      # Disposable CI database: durability buys nothing and fsync latency dominates on slow disks.
+      - name: Make the disposable CI database non-durable
+        run: psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 -c 'ALTER SYSTEM SET fsync = off' -c 'ALTER SYSTEM SET synchronous_commit = off' -c 'ALTER SYSTEM SET full_page_writes = off' -c 'SELECT pg_reload_conf()'
 
       - name: Provision shared database extension
         run: psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public'
