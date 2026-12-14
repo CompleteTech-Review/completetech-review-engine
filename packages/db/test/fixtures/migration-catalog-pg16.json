@@ -195,6 +195,11 @@
       "version": "0049",
       "name": "0049_spend_caps.sql",
       "checksum": "746150b8528f99e9f493f9025a6fb953fccc2ab97633c0e66ad4d06c3b0570de"
+    },
+    {
+      "version": "0050",
+      "name": "0050_evaluation_baseline_identity.sql",
+      "checksum": "938d2be636562c44d17aede00e82e212ee50cec739d3e99b32bcf0c3654afc2f"
     }
   ],
   "catalog": [
@@ -26595,6 +26600,16 @@
       "name": "enforce_usage_reservation_transition()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.enforce_usage_reservation_transition()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nBEGIN\r\n  IF NEW.id IS DISTINCT FROM OLD.id\r\n     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id\r\n     OR NEW.account_id IS DISTINCT FROM OLD.account_id\r\n     OR NEW.review_run_id IS DISTINCT FROM OLD.review_run_id\r\n     OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key\r\n     OR NEW.requested_units IS DISTINCT FROM OLD.requested_units\r\n     OR NEW.requested_cost_micros IS DISTINCT FROM OLD.requested_cost_micros\r\n     OR NEW.reserved_units IS DISTINCT FROM OLD.reserved_units\r\n     OR NEW.reserved_cost_micros IS DISTINCT FROM OLD.reserved_cost_micros THEN\r\n    RAISE EXCEPTION 'usage reservation % identity and terms are frozen', OLD.id;\r\n  END IF;\r\n\r\n  IF OLD.status <> 'reserved'\r\n     OR NEW.status NOT IN ('settled', 'released', 'expired') THEN\r\n    RAISE EXCEPTION\r\n      'illegal usage reservation status transition % -> %', OLD.status, NEW.status;\r\n  END IF;\r\n\r\n  IF NEW.closed_at IS NULL THEN\r\n    RAISE EXCEPTION 'usage reservation % cannot close without closed_at', OLD.id;\r\n  END IF;\r\n  RETURN NEW;\r\nEND;\r\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "evaluation_baseline_configuration_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.evaluation_baseline_configuration_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE baseline_configuration jsonb;\nBEGIN\n  IF NEW.baseline_run_id IS NOT NULL THEN\n    EXECUTE format('SELECT configuration FROM %I.eval_runs WHERE tenant_id=$1 AND run_id=$2', TG_TABLE_SCHEMA)\n      INTO baseline_configuration USING NEW.tenant_id, NEW.baseline_run_id;\n    IF baseline_configuration IS DISTINCT FROM NEW.configuration THEN\n      RAISE EXCEPTION 'evaluation baseline configuration mismatch' USING ERRCODE='23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -54484,6 +54499,15 @@
       "name": "eval_results.eval_results_no_truncate",
       "definition": [
         "CREATE TRIGGER eval_results_no_truncate BEFORE TRUNCATE ON eval_results FOR EACH STATEMENT EXECUTE FUNCTION evaluation_immutable()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "eval_runs.eval_runs_baseline_configuration_guard",
+      "definition": [
+        "CREATE TRIGGER eval_runs_baseline_configuration_guard BEFORE INSERT ON eval_runs FOR EACH ROW EXECUTE FUNCTION evaluation_baseline_configuration_guard()",
         "O",
         null
       ]
