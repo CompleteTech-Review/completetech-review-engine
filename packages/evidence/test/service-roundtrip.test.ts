@@ -475,6 +475,118 @@ describe.skipIf(!configuredEndpoint)(
       expect(hash(await stored(authorized))).toBe(hash(ciphertext));
     }, 30_000);
 
+    it.each([
+      {
+        name: 'Cobertura',
+        format: 'cobertura-xml',
+        origin: undefined,
+        tool: provenance,
+        report: Buffer.from(
+          '<coverage><packages><package name="example"><classes><class name="example" filename="src/example.ts"><lines><line number="7" hits="1"/></lines></class></classes></package></packages></coverage>',
+        ),
+        expected: { format: 'cobertura-xml', summary: { changedLines: 1, changedLinesCovered: 1 } },
+      },
+      {
+        name: 'Vitest',
+        format: 'vitest-json',
+        origin: 'caller_claimed',
+        tool: { toolName: 'vitest', toolVersion: '1.0', tier: 0 as const },
+        report: Buffer.from(
+          JSON.stringify({
+            numTotalTestSuites: 1,
+            numFailedTestSuites: 1,
+            numPassedTestSuites: 0,
+            numPendingTestSuites: 0,
+            success: false,
+            numTotalTests: 1,
+            numPassedTests: 0,
+            numFailedTests: 1,
+            numPendingTests: 0,
+            numTodoTests: 0,
+            testResults: [
+              {
+                name: 'src/example.ts',
+                status: 'failed',
+                message: '',
+                assertionResults: [
+                  {
+                    fullName: 'addition',
+                    status: 'failed',
+                    failureMessages: ['mismatch'],
+                    location: { line: 7, column: 1 },
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+        expected: {
+          format: 'vitest-json',
+          origin: 'caller_claimed',
+          results: [
+            { name: 'addition', status: 'failed', path: 'src/example.ts', change: 'changed_line' },
+          ],
+        },
+      },
+    ])(
+      'roundtrips synthetic $name via CLI and the owned evidence services',
+      async ({ name, format, origin, tool, report, expected }) => {
+        const authorized = binding();
+        const config = join(temporary!, `${name}-operator.json`);
+        const input = join(temporary!, `${name}-report`);
+        const changes = join(temporary!, `${name}-changes.json`);
+        const capability = join(temporary!, `${name}-download.cap`);
+        await writeFile(
+          config,
+          JSON.stringify({
+            aws: { region, bucket, keyId, localEndpoint: configuredEndpoint },
+            databaseSecretId,
+            capabilityKeySecretId,
+            databaseSchema: fixture.schema,
+            downloadOrigin,
+            binding: authorized,
+            expiresAt: expiry,
+            provenance: tool,
+          }),
+          { mode: 0o600 },
+        );
+        await writeFile(input, report, { mode: 0o600 });
+        await writeFile(
+          changes,
+          JSON.stringify([{ path: 'src/example.ts', lines: [{ start: 7, end: 7 }] }]),
+          { mode: 0o600 },
+        );
+        const args = ['ingest', config, input, format, changes];
+        if (origin) args.push(origin);
+        expect(await runEvidenceCommand(args)).toEqual({
+          artifactId: authorized.artifactId,
+          status: 'ready',
+        });
+        await runEvidenceCommand(['issue', config, capability]);
+        await runEvidenceCommand(['download', config, capability]);
+        const downloaded = await readFile(`${capability}.json`);
+        expect(JSON.parse(downloaded.toString())).toMatchObject({
+          schemaVersion: 1,
+          sourceDigest: hash(report),
+          ...expected,
+        });
+        const ciphertext = await stored(authorized);
+        expect(ciphertext.includes(report)).toBe(false);
+        expect(ciphertext.includes(downloaded)).toBe(false);
+        expect(await metadata.find(authorized)).toMatchObject({
+          ...authorized,
+          status: 'ready',
+          cipherDigest: hash(ciphertext),
+          plaintextDigest: hash(downloaded),
+        });
+        expect(await metadata.find({ ...authorized, headSha: 'b'.repeat(40) })).toBeUndefined();
+        expect(
+          await metadata.find({ ...authorized, tenantId: fixture.tenants[1].tenantId }),
+        ).toBeUndefined();
+      },
+      30_000,
+    );
+
     it('denies signed capabilities under another trusted tenant or immutable head profile', async () => {
       const authorized = binding();
       await runtime.ingest(ingest(authorized));
