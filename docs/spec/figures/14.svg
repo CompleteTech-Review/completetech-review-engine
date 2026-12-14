@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="248" viewBox="0 0 720 248" role="img" aria-labelledby="title desc">
+<title id="title">Figure 14: Taxonomy on the Project board</title>
+<desc id="desc">Relationships: Issue type and labels → Project item; Status and readiness fields → Project item; Project item → Stage V1 view rules; Stage V1 view rules → Readback or manual-step record</desc>
+<rect x="1" y="1" width="718" height="246" fill="white" stroke="#777"/>
+<text x="20" y="30" font-family="sans-serif" font-size="18" font-weight="bold">Figure 14: Taxonomy on the Project board</text>
+<text x="20" y="65" font-family="sans-serif" font-size="14">Issue type and labels → Project item</text>
+<text x="20" y="107" font-family="sans-serif" font-size="14">Status and readiness fields → Project item</text>
+<text x="20" y="149" font-family="sans-serif" font-size="14">Project item → Stage V1 view rules</text>
+<text x="20" y="191" font-family="sans-serif" font-size="14">Stage V1 view rules → Readback or manual-step record</text>
+</svg>

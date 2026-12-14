@@ -602,6 +602,28 @@ describe('mock review pipeline', () => {
 });
 
 describe('publisher dry run', () => {
+  it('keeps normalized fictional finding text inside one summary table row', async () => {
+    const base = await runMockReview(input(), new MaliciousGateway());
+    const result = {
+      ...base,
+      policy: { ...base.policy, values: { ...base.policy.values, maxInlineComments: 0 } },
+      findings: base.findings.slice(0, 1).map((finding) => ({
+        ...finding,
+        file: 'src/fictional.ts',
+        title: 'First line\r\nSecond\tpart\u0001 | Last',
+      })),
+    };
+    const payload = renderDryRunPayload(result);
+    const rows = payload.review.body.split('\n').filter((line) => line.includes('First line'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toBe(
+      '| blocker | static_tool | src/fictional.ts:1 | First line Second\tpart  \\| Last |',
+    );
+    expect(rows[0]).not.toContain('\r');
+    expect(rows[0]).not.toContain('\u0001');
+    expect(payload.check.output.text).toBe(payload.review.body);
+  });
+
   it('sanitizes finding-derived text before publication', async () => {
     const result = await runMockReview(
       input({
