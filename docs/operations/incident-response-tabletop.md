@@ -33,18 +33,26 @@ describes documented boundaries and outstanding evidence for #717.
 - [ ] At the first signal, start the imaginary clock at zero. Record declaration
       time and scope. For each proposed response, give the request card an ID,
       fictional target, role, authorization decision and time.
-- [ ] The observer separately records matching fictional audit and outcome cards.
-      Give each card its own ID and link it to the request, exercise and scope.
-      Record the observation time and comparison-scope outcome. A card is an
-      exercise assumption, not evidence that any real control exists or worked.
+- [ ] The observer records matching fictional audit and outcome cards from two
+      distinct, named fictional sources, such as "Audit Ledger" and "Outcome
+      Monitor." Name the source on each card; different card IDs or a different
+      recorder alone do not establish source independence. Link each card to the
+      request, exercise and scope. Record the observation time and comparison-
+      scope outcome. A card is an exercise assumption, not evidence that any real
+      control exists or worked.
 - [ ] Record missing, denied, delayed, duplicate or conflicting cards as gaps.
       Do not infer an outcome or declare containment from an unsupported card.
 
 ## Score and debrief
 
+- [ ] Require at least one scoped response and at least one observation. With zero
+      responses or zero observations, mark **unverified** and leave elapsed time
+      blank. For example, an empty worksheet with a 300-second target is
+      **unverified**, not within target.
 - [ ] For each response, require an authorized request and matching applied audit
-      and independent outcome cards. The request must be at or after declaration;
-      observations must be at or after the request and at or before the cutoff.
+      and outcome cards from distinct, named fictional sources. The request must
+      be at or after declaration; observations must be at or after the request
+      and at or before the cutoff.
       Record unresolved or mismatched cards as **unverified**.
 - [ ] If every response has complete matching cards, calculate elapsed time from
       the first signal to the latest required observation. Mark **within target**
