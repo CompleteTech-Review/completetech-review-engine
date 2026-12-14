@@ -118,4 +118,4 @@ jobs:
           REPORT: ${{ runner.temp }}/evidence-service.json
         run: |
           pnpm --filter @ctr/evidence exec vitest run test/service-roundtrip.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$REPORT"
-          node -e 'const r = require(process.env.REPORT); const s = r.testResults; if (!r.success || r.numTotalTests !== 9 || r.numPassedTests !== 9 || r.numPendingTests !== 0 || r.numFailedTests !== 0 || s.length !== 1 || !s[0].name.endsWith("/test/service-roundtrip.test.ts") || s[0].status !== "passed" || s[0].assertionResults.length !== 9 || s[0].assertionResults.some(t => t.status !== "passed")) process.exit(1)'
+          node -e 'const r = require(process.env.REPORT); const s = r.testResults; if (!r.success || r.numTotalTests !== 10 || r.numPassedTests !== 10 || r.numPendingTests !== 0 || r.numFailedTests !== 0 || s.length !== 1 || !s[0].name.endsWith("/test/service-roundtrip.test.ts") || s[0].status !== "passed" || s[0].assertionResults.length !== 10 || s[0].assertionResults.some(t => t.status !== "passed")) process.exit(1)'
