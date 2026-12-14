@@ -92,16 +92,22 @@ Quality metrics follow §18A and are measured per agent and per preset:
 Milestone exit gates follow §36. The program advances only when the gate issue is
 closed with evidence:
 
-| Gate | Outcome                                                                                       | Tracking |
-| ---- | --------------------------------------------------------------------------------------------- | -------- |
-| M0   | Mocked review end to end on a sandbox repository, traced to a head SHA                        | #256     |
-| M1   | Accurate inline suggestions on the platform's own pull requests                               | #257     |
-| M2   | Two real providers plus mock pass conformance; independent review demonstrable                | #258     |
-| M3   | All 30 agents pass manifest conformance and a per-agent evaluation floor                      | #748     |
-| M4   | Organization policy cannot be bypassed; Tech Writer writes only after approval and reads back | #749     |
-| M5   | No double charge; cancel, upgrade, refund and retry scenarios pass                            | #259     |
-| M6   | SLO and security acceptance gates met                                                         | #260     |
-| M7   | Marketplace listing approved; purchase flow verified with stubbed endpoints                   | #261     |
+| Gate | Outcome                                                                                                      | Tracking |
+| ---- | ------------------------------------------------------------------------------------------------------------ | -------- |
+| M0   | Mocked review end to end on a sandbox repository, traced to a head SHA                                       | #256     |
+| M1   | Accurate inline suggestions on the platform's own pull requests; baseline precision and cost per PR recorded | #257     |
+| M2   | Two real providers plus mock pass conformance; independent review demonstrable                               | #258     |
+| M3   | All 30 agents pass manifest conformance and a per-agent evaluation floor                                     | #748     |
+| M4   | Organization policy cannot be bypassed; Tech Writer writes only after approval and reads back                | #749     |
+| M5   | No double charge; cancel, upgrade, refund and retry scenarios pass                                           | #259     |
+| M6   | SLO and security acceptance gates met                                                                        | #260     |
+| M7   | Marketplace listing approved; purchase flow verified with stubbed endpoints and live events                  | #261     |
+
+M0 has a [reported sandbox mock-run receipt](https://github.com/CompleteTech-Review/completetech-review-engine/issues/256#issuecomment-6596661596)
+using the dry-run pipeline merged in [#919](https://github.com/CompleteTech-Review/completetech-review-engine/pull/919).
+The receipt is partial evidence: the gate-blocking items and final receipt remain
+subject to #256; it does not close M0. The original spec and figures remain
+unavailable as recorded in the [source register](03-register.md).
 
 Numeric thresholds for the quality metrics are set with the evaluation plan and
 may only tighten without an owner decision. A regression against the agreed floor
