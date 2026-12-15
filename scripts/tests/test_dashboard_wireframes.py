@@ -73,6 +73,21 @@ class DashboardWireframes(unittest.TestCase):
             else:
                 self.fail("empty link")
 
+    def test_reflow_css_invariants(self):
+        text = PAGE.read_text()
+        def has_reflow_rules(css):
+            return all(rule in css for rule in (
+                "minmax(min(100%, 12rem), 1fr)",
+                "min-width: 0;",
+                "overflow-x: auto;",
+                "overflow-wrap: anywhere;",
+            ))
+        self.assertTrue(has_reflow_rules(text))
+        for rule in ("minmax(min(100%, 12rem), 1fr)", "min-width: 0;",
+                     "overflow-x: auto;", "overflow-wrap: anywhere;"):
+            with self.subTest(missing=rule):
+                self.assertFalse(has_reflow_rules(text.replace(rule, "")))
+
     def test_duplicate_cannot_mask_missing_state(self):
         page = Page()
         page.feed("<section id='one'><h4>Loading</h4><h4>Empty</h4>"
