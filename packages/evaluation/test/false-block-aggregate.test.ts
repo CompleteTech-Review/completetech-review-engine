@@ -51,4 +51,32 @@ describe('false-block aggregate denominator', () => {
       falseBlockRate: 0.5,
     });
   });
+
+  it('reports an undefined rate when no completed case is clean', () => {
+    const labeled: EvaluationCaseResult = {
+      caseId: 'non-clean-only',
+      caseDigest: 'd'.repeat(64),
+      headDigest: 'e'.repeat(64),
+      resultDigest: 'f'.repeat(64),
+      status: 'completed',
+      truePositives: 1,
+      falsePositives: 0,
+      falseNegatives: 0,
+      blockingTruePositives: 0,
+      blockingFalsePositives: 0,
+      expectedFindings: 1,
+      actualFindings: 1,
+      clean: false,
+      falseBlock: false,
+      inlineComments: 0,
+      elapsedMs: 1,
+      inputTokens: 0,
+      outputTokens: 0,
+    };
+    expect(aggregateEvaluationScores([labeled])).toMatchObject({
+      cleanCases: 0,
+      falseBlocks: 0,
+      falseBlockRate: null,
+    });
+  });
 });
