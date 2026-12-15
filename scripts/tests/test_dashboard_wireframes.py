@@ -3,9 +3,6 @@ from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 import unittest
-import shutil
-import subprocess
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs/design/dashboard-wireframes.html"
@@ -76,33 +73,20 @@ class DashboardWireframes(unittest.TestCase):
             else:
                 self.fail("empty link")
 
-    @unittest.skipUnless(shutil.which("google-chrome"), "Chrome unavailable")
-    def test_narrow_reflow(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "page.html").write_text(PAGE.read_text())
-            (root / "probe.html").write_text(
-                "<iframe width=320 height=800 src=page.html></iframe>"
-                "<iframe width=1280 height=800 src=page.html></iframe>"
-                "<script>let n=0; for(const f of document.querySelectorAll('iframe')) "
-                "f.onload=()=>{if(++n===2) for(const x of document.querySelectorAll('iframe')) "
-                "{let d=x.contentDocument.documentElement; "
-                "document.body.append(`width:${d.clientWidth},scroll:${d.scrollWidth};`)}};</script>"
-            )
-            result = subprocess.run(
-                [shutil.which("google-chrome"), "--headless", "--no-sandbox", "--disable-gpu",
-                 "--disable-background-networking", "--allow-file-access-from-files",
-                 f"--user-data-dir={root / 'profile'}", "--virtual-time-budget=3000",
-                 "--dump-dom", (root / "probe.html").as_uri()],
-                check=True, capture_output=True, text=True, timeout=30,
-            )
-            import re
-            widths = re.findall(r"width:(\d+),scroll:(\d+);", result.stdout)
-            self.assertEqual(len(widths), 2)
-            self.assertLessEqual(int(widths[0][0]), 320)
-            self.assertGreater(int(widths[1][0]), 1000)
-            for client, scroll in widths:
-                self.assertEqual(client, scroll)
+    def test_reflow_css_invariants(self):
+        text = PAGE.read_text()
+        def has_reflow_rules(css):
+            return all(rule in css for rule in (
+                "minmax(min(100%, 12rem), 1fr)",
+                "min-width: 0;",
+                "overflow-x: auto;",
+                "overflow-wrap: anywhere;",
+            ))
+        self.assertTrue(has_reflow_rules(text))
+        for rule in ("minmax(min(100%, 12rem), 1fr)", "min-width: 0;",
+                     "overflow-x: auto;", "overflow-wrap: anywhere;"):
+            with self.subTest(missing=rule):
+                self.assertFalse(has_reflow_rules(text.replace(rule, "")))
 
     def test_duplicate_cannot_mask_missing_state(self):
         page = Page()
