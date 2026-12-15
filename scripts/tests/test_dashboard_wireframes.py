@@ -1,4 +1,5 @@
 """Check the standalone design artifact and its local navigation."""
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 import unittest
@@ -14,6 +15,9 @@ class Page(HTMLParser):
         self.links = []
         self.sections = 0
         self.main = None
+        self.states = {}
+        self.current_section = None
+        self.heading = None
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -25,6 +29,21 @@ class Page(HTMLParser):
             self.main = attrs
         if tag == "section":
             self.sections += 1
+            self.current_section = attrs.get("id")
+            self.states[self.current_section] = []
+        if tag == "h4" and self.current_section is not None:
+            self.heading = ""
+
+    def handle_data(self, data):
+        if self.heading is not None:
+            self.heading += data
+
+    def handle_endtag(self, tag):
+        if tag == "h4" and self.heading is not None:
+            self.states[self.current_section].append(self.heading.strip())
+            self.heading = None
+        if tag == "section":
+            self.current_section = None
 
 
 class DashboardWireframes(unittest.TestCase):
@@ -37,8 +56,11 @@ class DashboardWireframes(unittest.TestCase):
         self.assertEqual(page.main.get("tabindex"), "-1")
         self.assertEqual(page.sections, 13)
         self.assertEqual(len(page.ids), len(set(page.ids)))
-        for state in ("Loading", "Empty", "Error"):
-            self.assertEqual(text.count(f"<h4>{state}</h4>"), 13)
+        self.assertNotIn(None, page.states)
+        self.assertEqual(len(page.states), 13)
+        for surface, states in page.states.items():
+            with self.subTest(surface=surface):
+                self.assertEqual(Counter(states), Counter(("Loading", "Empty", "Error")))
         self.assertIn('aria-label="Surface index"', text)
         self.assertIn('lang="en"', text)
         for href in page.links:
@@ -50,6 +72,15 @@ class DashboardWireframes(unittest.TestCase):
                 self.assertIn(fragment, page.ids)
             else:
                 self.fail("empty link")
+
+    def test_duplicate_cannot_mask_missing_state(self):
+        page = Page()
+        page.feed("<section id='one'><h4>Loading</h4><h4>Empty</h4>"
+                  "<h4>Error</h4><h4>Error</h4></section>"
+                  "<section id='two'><h4>Loading</h4><h4>Empty</h4></section>")
+        expected = Counter(("Loading", "Empty", "Error"))
+        self.assertNotEqual(Counter(page.states["one"]), expected)
+        self.assertNotEqual(Counter(page.states["two"]), expected)
 
 
 if __name__ == "__main__":
