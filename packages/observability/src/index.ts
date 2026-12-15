@@ -15,6 +15,7 @@ export {
   createRuntimeMeasurements,
   DISABLED_MEASUREMENTS,
   type RuntimeMeasurements,
+  type RecoveryRuntimeMeasurements,
   type HttpRoute,
   type HttpOutcome,
   type ExecutionOutcome,
