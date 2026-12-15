@@ -6,6 +6,8 @@ import {
   type Span,
 } from '@opentelemetry/api';
 
+import type { RecoverySweepSummary } from './recovery-sweeps.js';
+
 export const HTTP_ROUTES = [
   'webhook_review',
   'webhook_planner',
@@ -28,6 +30,9 @@ export interface RuntimeMeasurements {
   };
   beginExecution(): { finish(outcome: ExecutionOutcome): void };
 }
+export interface RecoveryRuntimeMeasurements extends RuntimeMeasurements {
+  recordRecoverySweep(summary: RecoverySweepSummary): void;
+}
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 const EXECUTIONS = new Set<ExecutionOutcome>([
   'completed',
@@ -43,11 +48,14 @@ export function createRuntimeMeasurements(
   tracer: Tracer,
   health: MeasurementHealth,
   now: () => number = () => performance.now(),
-): RuntimeMeasurements {
+): RecoveryRuntimeMeasurements {
   const requests = meter.createCounter('ctr.runtime.http.requests', { unit: '{request}' });
   const httpDuration = meter.createHistogram('ctr.runtime.http.duration', { unit: 's' });
   const executions = meter.createCounter('ctr.runtime.execution.total', { unit: '{execution}' });
   const executionDuration = meter.createHistogram('ctr.runtime.execution.duration', { unit: 's' });
+  const missed = meter.createHistogram('ctr.recovery.sweep.missed_pull_requests', {
+    unit: '{pull_request}',
+  });
   const invalid = meter.createCounter('ctr.runtime.measurement.invalid', { unit: '{measurement}' });
   const invalidMeasurement = (): void => {
     health.invalidMeasurements++;
@@ -78,6 +86,22 @@ export function createRuntimeMeasurements(
     invalidMeasurement();
   };
   return {
+    recordRecoverySweep(summary) {
+      if (summary?.evidence === 'incomplete' || summary?.evidence === 'unavailable') return;
+      if (
+        summary?.evidence !== 'complete' ||
+        !Number.isSafeInteger(summary.missedPullRequests) ||
+        summary.missedPullRequests < 0
+      ) {
+        invalidMeasurement();
+        return;
+      }
+      try {
+        missed.record(summary.missedPullRequests);
+      } catch {
+        invalidMeasurement();
+      }
+    },
     beginHttp(route, inputMethod) {
       // The public type also has a runtime guard because request/plugin values are untrusted.
       const category = HTTP_ROUTES.includes(route) ? route : 'other';
@@ -142,7 +166,8 @@ export function createRuntimeMeasurements(
 }
 
 /** Disabled mode does not register an SDK or initiate any export. */
-export const DISABLED_MEASUREMENTS: RuntimeMeasurements = Object.freeze({
+export const DISABLED_MEASUREMENTS: RecoveryRuntimeMeasurements = Object.freeze({
+  recordRecoverySweep: () => undefined,
   beginHttp: () => ({ finish: () => undefined }),
   beginExecution: () => ({ finish: () => undefined }),
 });
