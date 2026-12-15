@@ -5,7 +5,7 @@
   "cases": [
     {
       "path": "cases/case.json",
-      "sha256": "21e592266774ecdce7eefe5c6cbefba0adb299cf8ffbec73b8599869f7a8704a",
+      "sha256": "a4575105722eafa827194f6e41c68259d9b3ac9e1a4c5fafe8e5bdfa83c15e5a",
       "matchers": [
         {
           "title": "Preserve spaces within list text",

@@ -11,12 +11,12 @@
     "base": {
       "path": "base.ts",
       "repo_path": "src/indent.ts",
-      "sha256": "16a2ca162a6d4352d6f1eededd2b2f291bff19facfec65df21bd48db11a5b828"
+      "sha256": "b5cae47477b0f2069676c8719190fd94982428697dac656b4bcb7ce10134cf03"
     },
     "head": {
       "path": "head.ts",
       "repo_path": "src/indent.ts",
-      "sha256": "a1386a44fa16c6d8181cf1a3f6c4835c47f904bff96ab354d18af74b4c5af249"
+      "sha256": "169e02da5a008dd6a45b8dbdd922d33df3686f3204ff6346f69fad9255496263"
     }
   },
   "diff_path": "change.diff",

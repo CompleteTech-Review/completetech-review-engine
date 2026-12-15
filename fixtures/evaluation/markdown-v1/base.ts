@@ -1,1 +1,1 @@
-export const trimIndent = (line: string) => line.replace(/^ +/, "");
+export const trimIndent = (line: string) => line.replace(/^ +/, '');
