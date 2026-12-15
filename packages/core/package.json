@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./additive-router": {
+      "types": "./dist/additive-router.d.ts",
+      "default": "./dist/additive-router.js"
     }
   },
   "files": [
