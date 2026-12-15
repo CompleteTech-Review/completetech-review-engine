@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "markdown-intake-v1",
+  "corpusRevision": "synthetic-markdown-v1",
+  "cases": [
+    {
+      "path": "cases/case.json",
+      "sha256": "21e592266774ecdce7eefe5c6cbefba0adb299cf8ffbec73b8599869f7a8704a",
+      "matchers": [
+        {
+          "title": "Preserve spaces within list text",
+          "line": 1
+        }
+      ]
+    }
+  ]
+}
