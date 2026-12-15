@@ -145,6 +145,12 @@ export interface DryRunPayload {
     readonly comments: readonly InlineComment[];
   };
   readonly check: ComposedCheck;
+  /** Offline execution previews only; these are not GitHub check runs or decisions. */
+  readonly perAgentCheckPreviews?: readonly {
+    readonly agentId: string;
+    readonly headSha: string;
+    readonly executionStatus: 'completed';
+  }[];
   readonly writes: readonly never[];
 }
 
@@ -453,6 +459,10 @@ function plannedPublicationOccurredAt(lifecycle: FindingLifecycle, nowMs: number
  * it. `writes` is deliberately empty and typed as `never[]` so a dry run cannot claim
  * a write.
  *
+ * `previewPerAgentChecks` opts into offline previews for completed specialist results only.
+ * Failed, missing and skipped statuses do not prove a completed execution here; previews
+ * carry no check conclusion and never create or publish GitHub checks.
+ *
  * `summary.workflowState` describes the check/merge decision; `lifecycleEvents` is the
  * publication plan. An accepted consensus can leave the summary disputed while planning
  * a published event for a confirmed lifecycle.
@@ -460,6 +470,7 @@ function plannedPublicationOccurredAt(lifecycle: FindingLifecycle, nowMs: number
 export function renderDryRunPayload(
   result: MockReviewResult,
   context?: DiffPositionContext,
+  options?: Readonly<{ previewPerAgentChecks?: boolean }>,
 ): DryRunPayload {
   const budgeted = applyNoiseBudget(result, context);
   const body = renderReviewBody(result, budgeted);
@@ -583,6 +594,17 @@ export function renderDryRunPayload(
         text: body,
       },
     },
+    ...(options?.previewPerAgentChecks === true
+      ? {
+          perAgentCheckPreviews: result.workflowState.specialistResults
+            .filter((specialist) => specialist.status === 'completed')
+            .map((specialist) => ({
+              agentId: specialist.agentId,
+              headSha: result.headSha,
+              executionStatus: 'completed' as const,
+            })),
+        }
+      : {}),
     writes: [],
   };
 }
