@@ -415,3 +415,9 @@ export {
   type HistoryRetentionRow,
   type HistoryRetentionSnapshot,
 } from './history-retention.js';
+
+export {
+  PassiveRoutingRecordSchema,
+  recordRoutingDecision,
+  type PassiveRoutingRecord,
+} from './passive-routing-record.js';
