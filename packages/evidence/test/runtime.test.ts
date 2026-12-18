@@ -10,6 +10,7 @@ import {
   type EvidenceRuntimeOptions,
 } from '../src/runtime.js';
 import { normalizeSarif, SARIF_MAX_BYTES } from '../src/sarif.js';
+import { selectIngest, selectedReport } from '../src/ingest-selection.js';
 
 type MetadataStore = EvidenceRuntimeOptions['metadata'];
 type Binding = Parameters<MetadataStore['find']>[0];
@@ -257,6 +258,192 @@ describe('encrypted evidence runtime with unit-only storage ports', () => {
     expect(state.transferredKeys.every((key) => key.every((byte) => byte === 0))).toBe(true);
     expect(source.toString()).toContain('Sensitive analysis result');
     plaintext.fill(0);
+  });
+
+  it('stores explicitly selected synthetic JUnit, coverage and JSON reports', async () => {
+    const changedFiles = [{ path: 'src/example.ts', lines: [{ start: 7, end: 7 }] }];
+    const cases = [
+      {
+        report: {
+          kind: 'junit' as const,
+          bytes: Buffer.from(
+            '<testsuite><testcase name="addition" file="src/example.ts" line="7"><failure message="mismatch"/></testcase></testsuite>',
+          ),
+          changedFiles,
+        },
+        provenance,
+        expected: {
+          format: 'junit-xml',
+          summary: { tests: 1, failed: 1, failingOnChangedLines: 1 },
+        },
+      },
+      {
+        report: {
+          kind: 'coverage' as const,
+          bytes: Buffer.from('SF:src/example.ts\nDA:7,1\nend_of_record\n'),
+          changedFiles,
+          options: { format: 'lcov' as const },
+        },
+        provenance,
+        expected: { format: 'lcov', summary: { changedLines: 1, changedLinesCovered: 1 } },
+      },
+      {
+        report: {
+          kind: 'tool-json' as const,
+          bytes: Buffer.from(
+            JSON.stringify([
+              {
+                filePath: 'src/example.ts',
+                messages: [
+                  { ruleId: 'example', severity: 1, message: 'notice', line: 7, column: 1 },
+                ],
+                errorCount: 0,
+                warningCount: 1,
+                suppressedMessages: [],
+              },
+            ]),
+          ),
+          changedFiles,
+          options: { format: 'eslint-json' as const, origin: 'executed' as const },
+        },
+        provenance: { toolName: 'eslint', toolVersion: '1.0', tier: 0 as const },
+        expected: { format: 'eslint-json', results: [{ name: 'example', change: 'changed_line' }] },
+      },
+    ];
+    for (const { report, provenance: tool, expected } of cases) {
+      const state = harness();
+      await state.runtime.ingest({ binding, expiresAt, provenance: tool, report });
+      const stored = state.objects.get(artifactObjectKey(binding))!;
+      expect(Buffer.from(stored).includes(report.bytes)).toBe(false);
+      const url = await state.runtime.issueDownload(binding);
+      const plaintext = await state.runtime.download(url, binding);
+      expect(JSON.parse(Buffer.from(plaintext).toString())).toMatchObject({
+        schemaVersion: 1,
+        sourceDigest: digest(report.bytes),
+        ...expected,
+      });
+      expect(state.currentRow()).toMatchObject({ ...binding, status: 'ready' });
+      plaintext.fill(0);
+    }
+  });
+
+  it('roundtrips selected synthetic Cobertura and Vitest reports in the offline runtime', async () => {
+    const changedFiles = [{ path: 'src/example.ts', lines: [{ start: 7, end: 7 }] }];
+    const cases = [
+      {
+        args: ['cobertura-xml', 'changes.json'],
+        bytes: Buffer.from(
+          '<coverage><packages><package name="example"><classes><class name="example" filename="src/example.ts"><lines><line number="7" hits="1"/></lines></class></classes></package></packages></coverage>',
+        ),
+        tool: provenance,
+        expected: {
+          format: 'cobertura-xml',
+          summary: {
+            changedLines: 1,
+            changedLinesCovered: 1,
+            changedLinesUncovered: 0,
+            changedLinesNotInstrumented: 0,
+          },
+          files: [
+            {
+              path: 'src/example.ts',
+              reported: true,
+              covered: [{ start: 7, end: 7 }],
+              uncovered: [],
+              notInstrumented: [],
+            },
+          ],
+        },
+      },
+      {
+        args: ['vitest-json', 'changes.json', 'caller_claimed'],
+        bytes: Buffer.from(
+          JSON.stringify({
+            numTotalTestSuites: 1,
+            numFailedTestSuites: 1,
+            numPassedTestSuites: 0,
+            numPendingTestSuites: 0,
+            success: false,
+            numTotalTests: 1,
+            numPassedTests: 0,
+            numFailedTests: 1,
+            numPendingTests: 0,
+            numTodoTests: 0,
+            testResults: [
+              {
+                name: 'src/example.ts',
+                status: 'failed',
+                message: '',
+                assertionResults: [
+                  {
+                    fullName: 'addition',
+                    status: 'failed',
+                    failureMessages: ['mismatch'],
+                    location: { line: 7, column: 1 },
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+        tool: { toolName: 'vitest', toolVersion: '1.0', tier: 0 as const },
+        expected: {
+          format: 'vitest-json',
+          origin: 'caller_claimed',
+          results: [
+            {
+              name: 'addition',
+              status: 'failed',
+              path: 'src/example.ts',
+              startLine: 7,
+              endLine: 7,
+              change: 'changed_line',
+            },
+          ],
+        },
+      },
+    ];
+    for (const { args, bytes, tool, expected } of cases) {
+      const selection = selectIngest(args);
+      if (selection.kind === 'sarif') throw new Error('wrong selection');
+      const report = selectedReport(selection, bytes, changedFiles);
+      const state = harness();
+      await state.runtime.ingest({ binding, expiresAt, provenance: tool, report });
+      const stored = Buffer.from(state.objects.get(artifactObjectKey(binding))!);
+      expect(stored.includes(bytes)).toBe(false);
+      const url = await state.runtime.issueDownload(binding);
+      const plaintext = await state.runtime.download(url, binding);
+      expect(stored.includes(Buffer.from(plaintext))).toBe(false);
+      expect(JSON.parse(Buffer.from(plaintext).toString())).toMatchObject({
+        schemaVersion: 1,
+        sourceDigest: digest(bytes),
+        ...expected,
+      });
+      expect(state.currentRow()).toMatchObject({ ...binding, status: 'ready' });
+      expect(
+        state.contexts.every(
+          (context) => context.headSha === binding.headSha && context.tenantId === binding.tenantId,
+        ),
+      ).toBe(true);
+      plaintext.fill(0);
+    }
+  });
+
+  it('rejects a report selected with the wrong parser before reserving storage', async () => {
+    const state = harness();
+    await expect(
+      state.runtime.ingest({
+        binding,
+        expiresAt,
+        provenance,
+        report: {
+          kind: 'junit',
+          bytes: Buffer.from('SF:src/example.ts\nDA:7,1\nend_of_record\n'),
+          changedFiles: [],
+        },
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid' });
+    expect(state.metadata.reserve).not.toHaveBeenCalled();
   });
 
   it('durably reserves pending metadata before any key generation or object upload', async () => {
