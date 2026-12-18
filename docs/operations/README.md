@@ -17,3 +17,5 @@
 - [Snapshot admission](snapshot-admission.md): GitHub capture and immutable tenant snapshots.
 
 - [Queue-to-Temporal local reference](queue-temporal-reference.md): local consumer and verified workflow handoff.
+
+- [Incident-response tabletop](incident-response-tabletop.md) covers synthetic containment evidence and timing.

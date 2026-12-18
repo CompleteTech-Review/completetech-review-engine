@@ -159,6 +159,11 @@ describe('actual watchdog initialization', () => {
     f.completeExec(null);
     await importing;
     expect(f.spawn).toHaveBeenCalledOnce();
+    // The disposable cluster runs non-durable: no fsync, async commit, no full-page writes.
+    const serverArgs = (f.spawn.mock.calls[0] as unknown as [string, string[]])[1];
+    for (const setting of ['fsync=off', 'synchronous_commit=off', 'full_page_writes=off']) {
+      expect(serverArgs[serverArgs.indexOf(setting) - 1]).toBe('-c');
+    }
     expect(f.proc.send).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'startup',
