@@ -17,31 +17,15 @@ shape, not whether the identifiers resolve or the issue is complete.
   "name": "ScaleArchitect fictional example",
   "version": "1.0.0",
   "scope": "Illustrative review of scaling and distributed systems.",
-  "disciplines": [
-    "scalability"
-  ],
+  "disciplines": ["scalability"],
   "applicability": {
-    "paths": [
-      "**/*.yaml"
-    ],
-    "languages": [
-      "yaml"
-    ],
-    "changeSignals": [
-      "scaling-change"
-    ]
+    "paths": ["**/*.yaml"],
+    "languages": ["yaml"],
+    "changeSignals": ["scaling-change"]
   },
   "evidenceByTier": {
-    "0": [
-      "hpa-manifest-validation",
-      "queue-config-review",
-      "cache-config-review"
-    ],
-    "1": [
-      "k6-stress-tests",
-      "toxiproxy",
-      "broker-diagnostics"
-    ],
+    "0": ["hpa-manifest-validation", "queue-config-review", "cache-config-review"],
+    "1": ["k6-stress-tests", "toxiproxy", "broker-diagnostics"],
     "2": []
   },
   "rubricRef": {
@@ -71,9 +55,7 @@ shape, not whether the identifiers resolve or the issue is complete.
     "key": "review-verify-example",
     "version": "1.0.0"
   },
-  "outputs": [
-    "findings"
-  ]
+  "outputs": ["findings"]
 }
 ```
 
