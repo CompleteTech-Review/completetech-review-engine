@@ -4,12 +4,17 @@ Expectations are committed constants from the reviewed CI contract, never inferr
 from the candidate workflow. Added keys are rejected as well as altered values.
 """
 
+from ci_route import ROUTE_JOB, ROUTE_NEED, RUNS_ON
+
 WORKFLOW_ENV = {"NEXT_TELEMETRY_DISABLED": "1", "TURBO_TELEMETRY_DISABLED": "1"}
 DATABASE_ENV = {
     "DATABASE_URL": "postgres://ctr:ctr@localhost:5432/ctr",
     "DB_TESTS_REQUIRED": "1",
 }
 OWNED_ENV = {"NODE_COMPILE_CACHE": "/tmp/ctr-node-compile-cache"}
+# Every database job runs where the route job sends the ctr-db pool (scripts/ci_route.py).
+DATABASE_NEEDS = ROUTE_NEED
+DATABASE_RUNS_ON = RUNS_ON["ctr-db"]
 PG16_INSTALL_GUARD = (
     "if [ ! -x /usr/lib/postgresql/16/bin/initdb ] "
     "|| [ ! -x /usr/lib/postgresql/16/bin/postgres ] "
@@ -170,6 +175,13 @@ def _check_job_exact(jobs: dict, job_id: str, expected: dict, label: str) -> lis
     return problems
 
 
+def route_job_problems(jobs: dict) -> list[str]:
+    """Require the exact, unconditional route job that the database and verify jobs need."""
+    if not _exact(jobs.get(ROUTE_NEED), ROUTE_JOB):
+        return [f"route job {ROUTE_NEED!r} is missing or does not match the exact route contract"]
+    return []
+
+
 def database_shard_problems(jobs: dict, workflow: dict) -> list[str]:
     """Reject any change to the explicit shard/setup/smoke/owned contract, failing closed."""
     problems = []
@@ -177,11 +189,13 @@ def database_shard_problems(jobs: dict, workflow: dict) -> list[str]:
         problems.append("database shards require the exact telemetry-only workflow env")
     if "defaults" in workflow:
         problems.append("database shards do not permit workflow defaults")
+    problems.extend(route_job_problems(jobs))
     for index, job_id in enumerate(("database-work", "database-work-2"), 1):
         expected = {
             "name": ("Database migration execution" if index == 1
                      else "Database migration execution (shard 2/2)"),
-            "runs-on": "ubuntu-24.04",
+            "needs": DATABASE_NEEDS,
+            "runs-on": DATABASE_RUNS_ON,
             "timeout-minutes": 10,
             "services": SERVICE,
             "steps": SETUP + [{
@@ -195,7 +209,8 @@ def database_shard_problems(jobs: dict, workflow: dict) -> list[str]:
         expected = {
             "name": ("Owned database verification" if index == 1
                      else "Owned database verification (shard 2/2)"),
-            "runs-on": "ubuntu-24.04",
+            "needs": DATABASE_NEEDS,
+            "runs-on": DATABASE_RUNS_ON,
             "timeout-minutes": 20,
             "env": OWNED_ENV,
             "steps": OWNED_SETUP + [

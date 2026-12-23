@@ -20,9 +20,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Chooses self-hosted pools or GitHub-hosted runners for this run (scripts/ci_route.py).
+  route:
+    name: Route runners
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ctr-db: ${{ steps.route.outputs.ctr-db }}
+      ctr-cpu: ${{ steps.route.outputs.ctr-cpu }}
+    steps:
+      - name: Checkout router
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci_route.py
+          sparse-checkout-cone-mode: false
+
+      - name: Choose runners
+        id: route
+        env:
+          CT_CI_POOL: ${{ vars.CT_CI_POOL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci_route.py
+
   evals-smoke:
     name: Evaluation smoke slot
-    runs-on: ubuntu-24.04
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-cpu) }}
     timeout-minutes: 15
     steps:
       - name: Checkout engine

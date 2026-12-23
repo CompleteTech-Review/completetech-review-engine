@@ -17,9 +17,37 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
+  # Chooses self-hosted pools or GitHub-hosted runners for this run (scripts/ci_route.py).
+  route:
+    name: Route runners
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ctr-db: ${{ steps.route.outputs.ctr-db }}
+      ctr-cpu: ${{ steps.route.outputs.ctr-cpu }}
+    steps:
+      - name: Checkout router
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci_route.py
+          sparse-checkout-cone-mode: false
+
+      - name: Choose runners
+        id: route
+        env:
+          CT_CI_POOL: ${{ vars.CT_CI_POOL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci_route.py
+
   verify-core:
     name: Core lint, typecheck, test, build
-    runs-on: ubuntu-24.04
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-cpu) }}
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -79,8 +107,9 @@ jobs:
 
   durable-ingress:
     name: Durable ingress integration
+    needs: route
     # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-db) }}
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -193,7 +222,8 @@ jobs:
 
   workflow-lint:
     name: Workflow lint
-    runs-on: ubuntu-latest
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-cpu) }}
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -227,7 +257,8 @@ jobs:
   # the ruleset export. This job guards the export and the scripts that apply it.
   ruleset-guard:
     name: Ruleset guard
-    runs-on: ubuntu-latest
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-cpu) }}
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -254,7 +285,8 @@ jobs:
 
   policy-examples:
     name: OPA policy examples
-    runs-on: ubuntu-latest
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-cpu) }}
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -277,7 +309,8 @@ jobs:
 
   database-work:
     name: Database migration execution
-    runs-on: ubuntu-24.04
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-db) }}
     timeout-minutes: 10
     services:
       postgres:
@@ -379,7 +412,8 @@ jobs:
 
   database-work-2:
     name: Database migration execution (shard 2/2)
-    runs-on: ubuntu-24.04
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-db) }}
     timeout-minutes: 10
     services:
       postgres:
@@ -450,7 +484,8 @@ jobs:
 
   database-operators:
     name: Database operator integrations
-    runs-on: ubuntu-24.04
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-db) }}
     timeout-minutes: 10
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -478,8 +513,10 @@ jobs:
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
 
       - name: Build operator integration dependencies
@@ -512,7 +549,8 @@ jobs:
 
   planner-operator:
     name: Planner operator integration
-    runs-on: ubuntu-24.04
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-db) }}
     timeout-minutes: 10
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -557,7 +595,8 @@ jobs:
 
   database-owned:
     name: Owned database verification
-    runs-on: ubuntu-24.04
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-db) }}
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -613,7 +652,8 @@ jobs:
 
   database-owned-2:
     name: Owned database verification (shard 2/2)
-    runs-on: ubuntu-24.04
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.ctr-db) }}
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
