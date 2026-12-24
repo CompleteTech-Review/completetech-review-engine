@@ -1,0 +1,15 @@
+flowchart TB
+  accTitle: Figure 08 — Reconciler event intake
+  accDescr: Verify the signature and delivery identity. Acknowledge a replay only after confirming a recoverable handoff or completed work. Otherwise create or restore the durable handoff with the same idempotency key. The worker reads current GitHub state before comparing it with the approved manifest.
+  A("Planning event arrives"):::start --> B{"Valid signature?"}:::choice
+  B -->|No| C("Reject delivery"):::hold
+  B -->|Yes| D{"Recoverable or complete?"}:::choice
+  D -->|Yes| E("Acknowledge replay"):::done
+  D -->|No| F["Persist or restore the handoff under the same key"]
+  F --> I["Acknowledge after commit"]
+  F --> G["Worker reads current GitHub state"]
+  G --> H("Compare with the approved manifest"):::done
+  classDef start fill:#183957,color:#ffffff,stroke:#183957,stroke-width:1.5px
+  classDef choice fill:#fff4da,color:#643d08,stroke:#b27720,stroke-width:1.5px
+  classDef done fill:#dcf6ec,color:#065747,stroke:#167760,stroke-width:1.5px
+  classDef hold fill:#fff0e9,color:#883620,stroke:#bd6243,stroke-width:1.5px

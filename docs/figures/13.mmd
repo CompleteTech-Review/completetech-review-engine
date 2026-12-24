@@ -1,0 +1,13 @@
+flowchart TB
+  accTitle: Figure 13 — Acceptance evidence map
+  accDescr: Proposed reconstruction. Tie each requirement to a criterion, revision and evidence. Keep the criterion open if the result is incomplete, contradictory or for a different revision.
+  A("Requirement and task key"):::start --> C["Select one acceptance criterion"]
+  B("Reviewed revision"):::start --> D["Collect tests or a readback receipt"]
+  C --> D
+  D --> E{"Proves the claim?"}:::choice
+  E -->|No| F("Keep open and name the gap"):::hold
+  E -->|Yes| G("Link evidence and mark the criterion"):::done
+  classDef start fill:#183957,color:#ffffff,stroke:#183957,stroke-width:1.5px
+  classDef choice fill:#fff4da,color:#643d08,stroke:#b27720,stroke-width:1.5px
+  classDef done fill:#dcf6ec,color:#065747,stroke:#167760,stroke-width:1.5px
+  classDef hold fill:#fff0e9,color:#883620,stroke:#bd6243,stroke-width:1.5px

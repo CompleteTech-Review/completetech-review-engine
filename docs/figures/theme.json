@@ -1,0 +1,29 @@
+{
+  "theme": "base",
+  "securityLevel": "strict",
+  "deterministicIds": true,
+  "deterministicIDSeed": "ctr-figures-r2",
+  "htmlLabels": false,
+  "flowchart": {
+    "htmlLabels": false,
+    "useMaxWidth": false,
+    "curve": "basis",
+    "diagramPadding": 20,
+    "nodeSpacing": 34,
+    "rankSpacing": 34,
+    "padding": 13,
+    "wrappingWidth": 254
+  },
+  "themeVariables": {
+    "fontFamily": "DejaVu Sans, sans-serif",
+    "fontSize": "16px",
+    "primaryColor": "#eff5ff",
+    "primaryTextColor": "#142a44",
+    "primaryBorderColor": "#587caf",
+    "secondaryColor": "#fff8e5",
+    "tertiaryColor": "#edf9f7",
+    "lineColor": "#486480",
+    "edgeLabelBackground": "#ffffff",
+    "background": "#ffffff"
+  }
+}

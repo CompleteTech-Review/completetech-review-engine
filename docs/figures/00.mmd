@@ -1,0 +1,16 @@
+flowchart TB
+  accTitle: Figure 00 — Source register and change control
+  accDescr: The charter and glossary establish vocabulary. Check the source register and accepted decisions before changing a requirement. Trace its effects, review the change, then record the revision.
+  A("Charter and glossary"):::start --> B["Check the source register"]
+  C("Accepted decisions"):::start --> B
+  B --> D["Trace requirements, tasks and affected figures"]
+  D --> E{"Behavior change?"}:::choice
+  E -->|Yes| F["Version bump and ADR"]
+  E -->|No| G["Dated change note"]
+  F --> H["Review through a pull request"]
+  G --> H
+  H --> I("Record the revision and evidence"):::done
+  classDef start fill:#183957,color:#ffffff,stroke:#183957,stroke-width:1.5px
+  classDef choice fill:#fff4da,color:#643d08,stroke:#b27720,stroke-width:1.5px
+  classDef done fill:#dcf6ec,color:#065747,stroke:#167760,stroke-width:1.5px
+  classDef hold fill:#fff0e9,color:#883620,stroke:#bd6243,stroke-width:1.5px
