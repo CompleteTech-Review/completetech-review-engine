@@ -576,7 +576,7 @@ jobs:
           fi
 
       - name: Build planner integration dependencies
-        run: pnpm --filter @ctr/planner^... -r build
+        run: pnpm --filter @ctr/planner^... --filter @ctr/worker^... -r build
 
       - name: Planner comment HTTP and owned database contract
         env:
@@ -585,6 +585,15 @@ jobs:
         run: |
           pnpm --filter @ctr/planner exec vitest run test/planner-service.integration.test.ts --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/planner-service.json"
           node -e 'const r = require(process.argv[1]); if (r.success !== true || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) { throw new Error("planner service test did not pass exactly once without skips"); }' "$RUNNER_TEMP/planner-service.json"
+
+      - name: Verify comments-only planner delivery and replay
+        env:
+          CTR_PLANNER_DATABASE_TESTS: '1'
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+        run: |
+          report="$RUNNER_TEMP/planner-queue.json"
+          pnpm --filter @ctr/worker exec vitest run test/planner-queue.integration.test.ts --maxWorkers=1 --reporter=json --outputFile="$report"
+          node -e 'const r = require(process.argv[1]); if (r.success !== true || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0 || r.testResults.length !== 1 || !r.testResults[0].name.endsWith("/test/planner-queue.integration.test.ts")) throw new Error("planner queue test must pass once without skips");' "$report"
 
   database-owned:
     name: Owned database verification
