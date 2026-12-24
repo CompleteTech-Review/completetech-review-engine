@@ -12,7 +12,23 @@ FILES = {
         'packages/github-app/test/token-cache.test.ts': 'isolates a different installation scope',
         'packages/github-app/test/installation-client.test.ts': 'caches only until the exact 60-second margin and isolates bindings',
     },
-    'queue.json': {'apps/worker/test/task-routing.test.ts': 'routes producer and worker together, separate from other tenants and unconfigured workers'},
+    'queue.json': {
+        'apps/worker/test/task-routing.test.ts': 'routes producer and worker together, separate from other tenants and unconfigured workers',
+        'apps/worker/test/queue-orchestrator.test.ts': [
+            'rejects a routed delivery with a different tenant',
+            'rejects admission with a different tenant',
+            'rejects a retained handoff with a different tenant',
+        ],
+    },
+    'snapshot.json': {
+        'packages/core/test/permission-snapshot.test.ts': [
+            'returns an empty filter for another tenant',
+            'returns an empty filter for another session',
+            'returns an empty filter for another user',
+            'returns an empty filter for another app namespace',
+            'returns an empty filter for another app ID',
+        ],
+    },
     'identity.json': {
         'apps/api/test/identity-service.test.ts': 'denies a cross-tenant target and audits in the verified tenant',
         'apps/api/test/identity-integration.test.ts': 'joins actual protocol, restricted stores and API lifecycle without trusting tenant claims',
@@ -29,8 +45,9 @@ class ReportGuardTest(unittest.TestCase):
         for name, files in FILES.items():
             results = [
                 {'name': '/checkout/' + path, 'status': 'passed',
-                 'assertionResults': [{'status': 'passed', 'title': title}]}
-                for path, title in files.items()
+                 'assertionResults': [{'status': 'passed', 'title': title}
+                                      for title in (titles if isinstance(titles, list) else [titles])]}
+                for path, titles in files.items()
             ]
             if name == 'sql.json':
                 baseline = ROOT / 'packages/db/test/fixtures/migration-catalog-pg16.json'
@@ -63,6 +80,18 @@ class ReportGuardTest(unittest.TestCase):
 
     def test_passes_complete_reports(self):
         self.assertEqual(self.check().returncode, 0)
+
+    def test_rejects_missing_queue_or_snapshot_boundary_even_if_counts_match(self):
+        for name, file_index in [('queue.json', 1), ('snapshot.json', 0)]:
+            original = self.read(name)
+            cases = original['testResults'][file_index]['assertionResults']
+            for index, case in enumerate(cases):
+                with self.subTest(report=name, missing=case['title']):
+                    report = self.read(name)
+                    report['testResults'][file_index]['assertionResults'][index]['title'] = 'unrelated'
+                    self.write(name, report)
+                    self.assertNotEqual(self.check().returncode, 0)
+                    self.write(name, original)
 
     def test_rejects_partial_or_duplicate_matrix_even_when_totals_agree(self):
         report = self.read('sql.json')
