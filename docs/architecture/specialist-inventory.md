@@ -105,7 +105,8 @@ preset, workflow, output contract, or proof of support. These names must be
 resolved to compatible versioned definitions or activation rejected; no fallback
 is authorized here.
 
-Separate work must implement registry loading and immutable version pinning,
+The [registry and binding API](agent-manifest-registry.md) can pin a validated
+version to a run. Separate work must integrate that API into execution,
 resolve tools and artifacts, approve and enforce tenant/model/tool permissions,
 isolate repository-controlled execution, enforce budgets and fusion restrictions,
 normalize findings and evidence, and bind any CI or runtime evidence to the
