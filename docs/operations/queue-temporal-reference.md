@@ -80,6 +80,20 @@ converts it into a passing review.
 
 ## Verification boundary
 
+The joined CI test starts the lease-retry fixture first. After its consumer
+receives a message and crashes before requesting the workflow, the parent starts
+the roundtrip fixture. Each fixture owns a separate database cluster, SQS queue
+and Temporal server. The second fixture uses the real visibility wait to test
+signed HTTP redelivery, duplicate queue delivery, command replay and recovery.
+The first measures at least 120 seconds from its confirmed crash checkpoint
+before retrying the original message. Neither fixture changes the lease duration.
+
+The wrapper requires both results and waits for cleanup on failure. The workflow
+requires exactly one passing combined case and fails if the test is skipped.
+The replay proof counts delivery, outbox, run, handoff and execution evidence
+records in the supported mock execution mode. It does not exercise publication
+or billing effects.
+
 Focused consumer, protocol and activity tests supplement the required real
 PostgreSQL, SQS and Temporal joined tests. The official standalone Temporal CLI
 and pinned SDK have passed an owned local RPC feasibility check; this is not a

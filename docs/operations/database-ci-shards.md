@@ -43,17 +43,18 @@ job. No gating step is conditional or tolerant.
 For #1481, the two service shards use the median file durations in
 [`service-durations.json`](../../packages/db/service-durations.json).
 The initial measurements come from the **Run migration tests** steps of
-the two service jobs in main CI runs 51490112021, 51491161693, 51491810744,
-51492382979 and 51495041830. When refreshing the file, collect the reported
+the two service jobs in CI runs 51618992977, 51619615015 and 51619921766.
+Each uses the smaller service suite introduced by #1489. To refresh the table,
+collect the reported
 Vitest milliseconds for each relative test path across recent matching runs,
 omit skipped files without timings and take each median. Keep the separate
-idempotency audit out of the sample. The initial sample includes 399 observations
-over 80 files. New and untimed files receive the typical file weight of 1,224 ms.
+idempotency audit out of the sample. The initial sample includes 129 observations
+over 43 files. New and untimed files receive the median file weight of 23 ms.
 
 The service sequencer assigns the longest files first, using path order to break
 ties. It starts each shard with a file, then gives the next file to the shard
-with less estimated work. The first shard carries an extra 24 worker-seconds
-for about 12 seconds of serial verification and smoke steps at two workers.
+with less estimated work. The first shard carries an extra 22 worker-seconds
+for about 11 seconds of serial verification and smoke steps at two workers.
 Both jobs compute the same partition from the discovered files. The timing
 table supplies weights only. The owned PostgreSQL suite keeps the default
 Vitest partition and separate verification phases.

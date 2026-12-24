@@ -187,11 +187,11 @@ async function verifyPartition({ BaseSequencer, createVitest }, configFile, sour
       const loads = shards.map((group) =>
         group.reduce((total, spec) => {
           const path = spec.moduleId.slice(database.length + 1).replaceAll('\\', '/');
-          return total + (durations[path] ?? 1224);
+          return total + (durations[path] ?? 23);
         }, 0),
       );
       assert.ok(
-        Math.abs(loads[0] + 24_000 - loads[1]) < 2_000,
+        Math.abs(loads[0] + 22_000 - loads[1]) < 2_000,
         'service shards must balance measured work including smoke checks',
       );
     }
