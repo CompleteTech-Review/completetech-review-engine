@@ -1,4 +1,6 @@
 import {
+  assertLocalFixtureDatabase,
+  DEVELOPER_FIXTURE_TENANT_ID,
   openReviewExecutionStore,
   type MockExecutionConfiguration,
   type ReviewExecutionReceipt,
@@ -45,12 +47,22 @@ export function readMockWorkerConfiguration(
   ) {
     throw new Error('Invalid explicit mock review configuration');
   }
+  if (
+    tenantId === DEVELOPER_FIXTURE_TENANT_ID &&
+    environment['BILLING_MODE'] !== undefined &&
+    environment['BILLING_MODE'] !== '' &&
+    environment['BILLING_MODE'] !== 'disabled'
+  ) {
+    throw new Error('Invalid explicit mock review configuration');
+  }
   const timeoutMs = Number(timeoutValue);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs > 10000) {
     throw new Error('Invalid explicit mock review configuration');
   }
   // Validate URL without echoing credentials through a native parser error.
   try {
+    if (tenantId === DEVELOPER_FIXTURE_TENANT_ID)
+      assertLocalFixtureDatabase(connectionString, environment);
     const url = new URL(connectionString);
     if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname) throw 0;
   } catch {

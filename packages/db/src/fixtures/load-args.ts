@@ -55,9 +55,8 @@ export function parseLoadArguments(argv: readonly string[]): LoadArguments {
 }
 
 /**
- * CLI-only guard. Refuse to load fixtures unless every address node-postgres would connect to
- * is local. `src/load-billing-fixtures.ts` is the only caller. `loadBillingFixtures` trusts the
- * Pool it is given, so programmatic callers own their targeting.
+ * Both the fixture loader and the standalone developer worker commands require local
+ * database targets. Programmatic callers that supply an existing pool own its targeting.
  *
  * Host resolution follows node-postgres 8.23 with pg-connection-string 2.x, for URLs the driver
  * parses without rewriting (see DRIVER_REWRITE_TRIGGER):

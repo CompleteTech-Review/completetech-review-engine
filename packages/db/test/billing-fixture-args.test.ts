@@ -104,9 +104,10 @@ describe('billing fixture definitions', () => {
     expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
   });
 
-  it('covers all five required scenarios', () => {
+  it('covers required scenarios and the developer fixture', () => {
     expect(FIXTURE_SCENARIOS.map((scenario) => scenario.key).sort()).toEqual([
       'cancelled',
+      'developer',
       'free',
       'paid',
       'pending-change',

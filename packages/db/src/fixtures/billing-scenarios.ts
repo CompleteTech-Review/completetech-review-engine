@@ -11,6 +11,8 @@ import { createHash } from 'node:crypto';
  */
 
 export const FIXTURE_NAMESPACE = 'ctr-billing-fixtures';
+/** Reserved v3 developer tenant, also protected by migration 0056. */
+export const DEVELOPER_FIXTURE_TENANT_ID = '4bceca2b-8246-84fa-be81-1d9a5f874e6e';
 export const FIXTURE_VERSION = 'v3';
 export const FIXTURE_KEY_PREFIX = `ctr-fixture:${FIXTURE_VERSION}`;
 export const FIXTURE_SLUG_PREFIX = 'ctr-fixture-';
@@ -87,7 +89,8 @@ export const FIXTURE_PLANS = {
 } as const;
 export type FixturePlanKey = keyof typeof FIXTURE_PLANS;
 
-export type FixtureScenarioKey = 'paid' | 'free' | 'trial' | 'pending-change' | 'cancelled';
+export type FixtureScenarioKey =
+  'paid' | 'free' | 'trial' | 'pending-change' | 'cancelled' | 'developer';
 
 /**
  * A subscription period starts at its `effectiveFrom`; every fixture period is anchored that
@@ -105,7 +108,7 @@ export interface SubscriptionSpec {
 
 export interface EntitlementSpec {
   readonly subscription: SubscriptionSpec['key'];
-  readonly key: 'review_units_per_period' | 'repository_limit';
+  readonly key: 'review_units_per_period' | 'repository_limit' | 'ctr_developer_mock_review';
   readonly value: number;
   readonly effectiveFrom: string;
   readonly effectiveTo: string | null;
@@ -192,6 +195,25 @@ const reservation = (
 });
 
 export const FIXTURE_SCENARIOS: readonly ScenarioSpec[] = [
+  {
+    key: 'developer',
+    subscriptions: [
+      sub(
+        'current',
+        'free',
+        'active',
+        T.periodStart,
+        '2030-01-01T00:00:00.000Z',
+        '2030-01-01T00:00:00.000Z',
+      ),
+    ],
+    entitlements: [
+      ent('current', 'ctr_developer_mock_review', 100, T.periodStart, '2030-01-01T00:00:00.000Z'),
+    ],
+    grantedUnits: 101,
+    grantedMicros: 0,
+    reservations: [],
+  },
   {
     key: 'paid',
     subscriptions: [sub('current', 'paid', 'active', T.periodStart, null, T.periodEnd)],
@@ -398,7 +420,7 @@ export function buildBillingFixtureRows(): readonly FixtureRow[] {
         subscription_id: fixtureId(`subscription:${scenario.key}:${ent.subscription}`),
         key: ent.key,
         value: { limit: ent.value },
-        source: 'plan',
+        source: ent.key === 'ctr_developer_mock_review' ? 'override' : 'plan',
         effective_from: ent.effectiveFrom,
         effective_to: ent.effectiveTo,
       });

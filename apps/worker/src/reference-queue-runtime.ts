@@ -11,11 +11,20 @@ import { createQueueOrchestrator } from './queue-orchestrator.js';
 import { readReferenceConfiguration } from './reference-configuration.js';
 import { openTemporalHandoff } from './temporal-handoff.js';
 
-/** Actual local-profile composition. No migration URL, queue claim or Cloud fallback. */
-export async function openReferenceQueueRuntime(
+interface ReferenceRuntimePorts {
+  readonly openDatabase: typeof openTenantDatabase;
+  readonly openRouting: typeof openWorkflowConsumerRouting;
+  readonly createAdmission: typeof createSnapshotAdmissionService;
+  readonly createQueue: typeof createLocalQueue;
+  readonly openTemporal: typeof openTemporalHandoff;
+}
+
+/** Source-only seam for controlled external transports; the public runtime fixes every adapter. */
+export async function openReferenceQueueRuntimeInternal(
   environment: NodeJS.ProcessEnv,
-  signal?: AbortSignal,
-  operation: 'consume' | 'cancel' = 'consume',
+  signal: AbortSignal | undefined,
+  operation: 'consume' | 'cancel',
+  ports: ReferenceRuntimePorts,
 ) {
   const config = readReferenceConfiguration(environment);
   let database: TenantDatabase | undefined;
@@ -40,33 +49,34 @@ export async function openReferenceQueueRuntime(
 
   try {
     if (signal?.aborted) throw new Error();
-    database = openTenantDatabase({
+    database = ports.openDatabase({
       connectionString: config.tenantDatabaseUrl,
       schema: config.schema,
       transactionTimeoutMs: 30_000,
     });
-    routing = openWorkflowConsumerRouting({
+    routing = ports.openRouting({
       connectionString: config.metadataDatabaseUrl,
       schema: config.schema,
     });
     const store = openWorkflowHandoffStore(database, routing, { tenantId: config.tenantId });
-    const admission = createSnapshotAdmissionService(
+    const admission = ports.createAdmission(
       {
         tenantId: config.tenantId,
         connectionString: config.tenantDatabaseUrl,
         schema: config.schema,
       },
       database,
+      config.developerMock,
     );
     if (operation === 'consume') {
-      localQueue = createLocalQueue({
+      localQueue = ports.createQueue({
         queueUrl: config.queueUrl,
         endpoint: config.sqsEndpoint,
         region: config.region,
         timeoutMs: 10_000,
         maxAttempts: 1,
       });
-      temporal = await openTemporalHandoff(
+      temporal = await ports.openTemporal(
         {
           address: config.temporalAddress,
           namespace: config.namespace,
@@ -109,4 +119,19 @@ export async function openReferenceQueueRuntime(
     await close();
     throw new Error('Local reference startup unavailable');
   }
+}
+
+/** Actual local-profile composition. No migration URL, queue claim or Cloud fallback. */
+export async function openReferenceQueueRuntime(
+  environment: NodeJS.ProcessEnv,
+  signal?: AbortSignal,
+  operation: 'consume' | 'cancel' = 'consume',
+) {
+  return openReferenceQueueRuntimeInternal(environment, signal, operation, {
+    openDatabase: openTenantDatabase,
+    openRouting: openWorkflowConsumerRouting,
+    createAdmission: createSnapshotAdmissionService,
+    createQueue: createLocalQueue,
+    openTemporal: openTemporalHandoff,
+  });
 }

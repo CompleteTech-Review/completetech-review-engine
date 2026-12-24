@@ -40,15 +40,107 @@ rebuild is needed, but a change does need a restart or redeploy:
 
 ## Synthetic fixtures
 
-`pnpm seed` and CI load synthetic paid, free, trial, pending-change (a scheduled downgrade
-to free) and cancelled scenarios with disabled-channel billing accounts, subscriptions,
-entitlements and usage-ledger records. The named states hold at the fixed reference instant
-2026-11-10, so consumers must evaluate as of an instant. The contract, targeting rules,
-ownership and runtime-consumption rules are in
-[`packages/db/README.md`](../../packages/db/README.md#billing-fixtures). The fixture plan
-names, limits and balances are test data, not prices or entitlement policy. The runtime does
-not consume these entitlements yet: the review pipeline does not read them, so loading the
-fixtures does not change what a review is allowed to do.
+`pnpm seed` and CI load synthetic paid, free, trial, pending-change, cancelled and
+developer accounts. The historical five states are evaluated at 2026-11-10. The
+developer fixture is separately bounded from 2026-11-01 through 2030-01-01 (exclusive).
+Its override grants 100 mock reviews; the synthetic ledger contains 101 units, including
+one safety unit. Fixture names, limits and balances are test data, not production prices
+or entitlement policy. Loading a fixture does not provision a service credential.
+
+Set `CTR_QUEUE_DEVELOPER_GRANT_MODE=fixture-v3` on the local-synthetic queue
+reference process to require this fixture. The configured reference runtime requires
+`BILLING_MODE=disabled` and rejects every other tenant. Independently of that flag,
+admission for the deterministic developer fixture tenant always requires its grant. This
+includes the standalone snapshot command and other callers of the shared admission store;
+omitting the flag cannot bypass the check. The standalone admission and mock commands
+reject an explicitly live `BILLING_MODE` for this tenant; unset and blank mean disabled.
+For this fixture, both standalone commands apply the seed loader's local PostgreSQL
+target checks, including query-string host overrides, and reject `NODE_ENV=production`.
+Callers that inject an existing database pool must supply a trusted local pool.
+Other synthetic tenants retain their existing reference behavior.
+
+The admission transaction checks the actual login's operator-owned
+`developer_review_credentials` row (OID, name, enabled state and half-open validity
+interval), the tenant-bound developer entitlement and its half-open window, the active
+synthetic account and subscription, and an authoritative disabled channel. It locks these
+authority rows, captures the requested head, and reserves one review unit atomically with
+the run. A serialized check counts all retained reservations against the 100-unit grant,
+regardless of the account's mutable balance or safety reserve. Ledger headroom is enforced
+separately. A retry must match the existing open reservation and does not consume another
+unit. The login cannot alter ledger balances or reservations, or insert settlements.
+Missing or expired authority, another tenant or login, a live channel, or exhausted headroom
+fails admission. The direct mock execution command and reference worker also require the
+matching open reservation for this fixture tenant. No payment service is called.
+
+An operator must separately provision the restricted database login and its binding to the
+fixture entitlement; migration 0056 grants no privileges or credentials. The role needs
+read access to the authority rows, narrow column UPDATE privileges on them for PostgreSQL
+row locks, and the existing snapshot and reservation privileges. The migration guards the
+developer entitlement, credential bindings, and the developer fixture's account, channel
+and subscription against runtime writes, even if those column grants exist. It preserves
+the existing tenant-session checks and does not bind an arbitrary SQL endpoint. Provision
+these privileges only for this local fixture and keep owner and migration credentials out
+of the worker.
+
+For a disposable database in the `public` schema, the following example adds the
+billing-specific privileges and binding for an already provisioned non-owner login named
+`ctr_local_reference`. Substitute the operator's actual login. It also needs the separate
+snapshot admission and queue privileges documented for the reference runtime. Run this as
+the schema owner or database administrator, never from a webhook or review request:
+
+```sql
+GRANT SELECT ON developer_review_credentials, entitlements, billing_accounts,
+  billing_channels, subscriptions, usage_ledger_accounts, usage_reservations
+  TO ctr_local_reference;
+GRANT UPDATE (enabled) ON developer_review_credentials TO ctr_local_reference;
+GRANT UPDATE (created_at) ON entitlements, billing_accounts, billing_channels, subscriptions
+  TO ctr_local_reference;
+GRANT UPDATE (updated_at) ON usage_ledger_accounts TO ctr_local_reference;
+GRANT INSERT ON usage_reservations TO ctr_local_reference;
+
+BEGIN;
+SELECT set_config('app.tenant_id', '4bceca2b-8246-84fa-be81-1d9a5f874e6e', true);
+INSERT INTO developer_review_credentials
+  (tenant_id, role_oid, role_name, entitlement_id, valid_from, valid_to)
+SELECT e.tenant_id, r.oid, r.rolname, e.id, '2026-11-01T00:00:00Z', '2030-01-01T00:00:00Z'
+FROM entitlements e CROSS JOIN pg_catalog.pg_roles r
+WHERE e.id = '23f7bf2b-7cd1-8f32-903c-9b3c53e7f6ca'
+  AND e.tenant_id = '4bceca2b-8246-84fa-be81-1d9a5f874e6e'
+  AND r.rolname = 'ctr_local_reference'
+RETURNING tenant_id, role_name, entitlement_id;
+COMMIT;
+```
+
+Verify that the insert returns exactly one row. Set `CTR_SNAPSHOT_TENANT_ID` to the
+fixture tenant ID and configure the existing local queue, capture, worker and database
+credentials. The role binding expires at the specified instant and does not authenticate a
+person; the local reference runtime still depends on its trusted operator configuration.
+
+Reservations remain open: mock execution does not yet record or settle usage. This is
+conservative and eventually exhausts the fixture until an operator resets the disposable
+environment. The execution credential also requires SELECT on `usage_reservations` for
+this fixture. Review paths for other tenants do not acquire this developer permission.
+This path establishes a local mock scenario, not paid billing, production identity
+integration, live provider accounting or a completed production review.
+
+The admission credential must also lack DELETE on every table whose deletion can cascade
+to a reservation, including review runs and their cascading parents, ledger accounts,
+billing accounts and tenants. It must lack TRUNCATE on reservations and every referenced
+ancestor, regardless of the foreign key's delete action. Admission checks effective
+privileges, including grants through PUBLIC, against the PostgreSQL foreign-key graph on
+each transaction before capture and again before admission. The traversal is cycle-aware
+and bounded to 16 edges; a deeper graph fails closed. Tenant database sessions separately
+reject role memberships and TRUNCATE on protected tables. A non-cascading DELETE privilege
+on an unrelated table is not by itself a denial.
+
+The limit assumes the admission and execution credentials cannot mutate quota evidence.
+The schema owner, superuser and other explicitly trusted maintenance principals can still
+alter or delete reservations or balances; they must preserve the fixture's retained history
+while the runtime is in use. These administrative principals remain outside the tenant
+runtime boundary. The owned PostgreSQL scenario exercises the actual reference runtime and
+handoff with controlled GitHub, queue and Temporal transports; it is not a hosted-service
+integration test. The original fixture contract and targeting rules remain in
+[`packages/db/README.md`](../../packages/db/README.md#billing-fixtures).
 
 ## Not covered here
 

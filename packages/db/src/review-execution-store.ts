@@ -1,3 +1,4 @@
+import { DEVELOPER_FIXTURE_TENANT_ID, fixtureId } from './fixtures/billing-scenarios.js';
 import { createHash } from 'node:crypto';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 import { lockSnapshotPullRequest } from './snapshot-lock.js';
@@ -400,6 +401,27 @@ export function openReviewExecutionStore(database: TenantDatabase): {
               ],
             );
             if (active.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
+          }
+          // All entrypoints, including the direct mock command, must consume an
+          // admitted developer reservation for the reserved synthetic tenant.
+          if (
+            request.tenantId === DEVELOPER_FIXTURE_TENANT_ID ||
+            request.tenantId === fixtureId('tenant:developer')
+          ) {
+            if (fixtureId('tenant:developer') !== DEVELOPER_FIXTURE_TENANT_ID)
+              throw new ReviewExecutionStoreError('conflict');
+            const reserved = await queries.query(
+              `SELECT id FROM usage_reservations WHERE tenant_id=$1 AND review_run_id=$2
+               AND account_id=$3 AND idempotency_key=$4 AND requested_units=1
+               AND requested_cost_micros=0 AND status='reserved'`,
+              [
+                request.tenantId,
+                request.runId,
+                fixtureId('ledger:developer'),
+                `developer-mock-review:${request.runId}`,
+              ],
+            );
+            if (reserved.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
           }
           const snapshot = snapshotFor(row, request.tenantId);
           const inputText = json(snapshot, 10_485_760);

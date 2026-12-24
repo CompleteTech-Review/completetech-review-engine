@@ -55,13 +55,13 @@ describe.skipIf(!hasDatabase)('billing fixtures against PostgreSQL', () => {
     expect((await remaining()).rows).toEqual([]);
   });
 
-  it('loads every owned row for all five scenarios into a migrated schema', async () => {
+  it('loads every owned row for all six scenarios into a migrated schema', async () => {
     const rows = buildBillingFixtureRows();
     for (const table of FIXTURE_TABLES) {
       const expected = rows.filter((row) => row.table === table).length;
       expect(await count(shared, table), table).toBe(expected);
     }
-    expect(FIXTURE_SCENARIOS).toHaveLength(5);
+    expect(FIXTURE_SCENARIOS).toHaveLength(6);
   });
 
   it('gives each fixture tenant one open authoritative disabled channel and no live channel', async () => {
@@ -76,7 +76,7 @@ describe.skipIf(!hasDatabase)('billing fixtures against PostgreSQL', () => {
         WHERE t.slug LIKE 'ctr-fixture-%'
         GROUP BY t.slug`,
     );
-    expect(result.rows).toHaveLength(5);
+    expect(result.rows).toHaveLength(6);
     for (const row of result.rows) {
       expect(row, row.slug).toMatchObject({ channels: 1, open_disabled: 1 });
     }
@@ -106,7 +106,7 @@ describe.skipIf(!hasDatabase)('billing fixtures against PostgreSQL', () => {
            ON s.id = e.subscription_id AND s.tenant_id = e.tenant_id
          JOIN "${shared}".billing_accounts a ON a.id = e.billing_account_id`,
     );
-    expect(result.rows[0]).toMatchObject({ joined: 12, total: 12 });
+    expect(result.rows[0]).toMatchObject({ joined: 13, total: 13 });
   });
 
   it('resolves effective-dated entitlements per scenario at fixed instants', async () => {

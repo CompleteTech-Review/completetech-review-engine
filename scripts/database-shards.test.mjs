@@ -40,6 +40,7 @@ const serviceExclusions = [
   'test/credential-ownership.test.ts',
   'test/database-boundary.test.ts',
   'test/database-preflight.test.ts',
+  'test/developer-review-grants.pg.test.ts',
   'test/disposable-postgres-diagnostics.test.ts',
   'test/disposable-postgres-observation.test.ts',
   'test/disposable-postgres.test.ts',

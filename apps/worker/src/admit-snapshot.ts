@@ -1,6 +1,8 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  assertLocalFixtureDatabase,
+  DEVELOPER_FIXTURE_TENANT_ID,
   openChangeAreaStore,
   openCommitSnapshotStore,
   openTenantDatabase,
@@ -51,7 +53,16 @@ export function readSnapshotAdmissionConfiguration(
   const schema = environment['CTR_SNAPSHOT_DATABASE_SCHEMA'] ?? 'public';
   if (!tenantId || !UUID.test(tenantId) || !connectionString || !SCHEMA.test(schema))
     throw new SnapshotAdmissionRuntimeError('configuration');
+  if (
+    tenantId === DEVELOPER_FIXTURE_TENANT_ID &&
+    environment['BILLING_MODE'] !== undefined &&
+    environment['BILLING_MODE'] !== '' &&
+    environment['BILLING_MODE'] !== 'disabled'
+  )
+    throw new SnapshotAdmissionRuntimeError('configuration');
   try {
+    if (tenantId === DEVELOPER_FIXTURE_TENANT_ID)
+      assertLocalFixtureDatabase(connectionString, environment);
     const url = new URL(connectionString);
     if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname) throw 0;
   } catch {
@@ -85,12 +96,13 @@ export function createSnapshotAdmissionServiceInternal(
   configuration: SnapshotAdmissionConfiguration,
   database: TenantDatabase,
   captureFactory: CaptureFactory,
+  developerMock = false,
 ) {
   const tenantId = configuration.tenantId;
   const connectionString = configuration.connectionString;
   const schema = configuration.schema;
   if (!UUID.test(tenantId)) throw new SnapshotAdmissionRuntimeError('configuration');
-  const store = openCommitSnapshotStore(database);
+  const store = openCommitSnapshotStore(database, { developerMock });
   const changeAreas = openChangeAreaStore(database);
 
   async function admit(value: SnapshotAdmissionInput, signal?: AbortSignal) {
@@ -175,11 +187,13 @@ export function createSnapshotAdmissionServiceInternal(
 export function createSnapshotAdmissionService(
   configuration: SnapshotAdmissionConfiguration,
   database: TenantDatabase,
+  developerMock = false,
 ) {
   return createSnapshotAdmissionServiceInternal(
     configuration,
     database,
     createAdmissionCaptureClient,
+    developerMock,
   );
 }
 

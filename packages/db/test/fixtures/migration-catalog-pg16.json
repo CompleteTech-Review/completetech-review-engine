@@ -225,6 +225,11 @@
       "version": "0055",
       "name": "0055_agent_manifest_retention.sql",
       "checksum": "9c43c43d1baf18fd98286dbaff65e2a968a0b653148deeee9a42986496028218"
+    },
+    {
+      "version": "0056",
+      "name": "0056_developer_review_grants.sql",
+      "checksum": "5545504929d275daf6f606748086b518261d72b436b91df657b3d3b719e69fb4"
     }
   ],
   "catalog": [
@@ -292,6 +297,11 @@
       "kind": "array_type",
       "name": "_delivery_reconciliations",
       "definition": ["delivery_reconciliations", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_developer_review_credentials",
+      "definition": ["developer_review_credentials", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -3415,6 +3425,167 @@
       "definition": [
         2,
         "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "developer_review_credentials.enabled",
+      "definition": [
+        5,
+        "boolean",
+        true,
+        "true",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "developer_review_credentials.entitlement_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "developer_review_credentials.role_name",
+      "definition": [
+        3,
+        "name",
+        true,
+        null,
+        "",
+        "",
+        "\"C\"",
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "developer_review_credentials.role_oid",
+      "definition": [
+        2,
+        "oid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "developer_review_credentials.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "developer_review_credentials.valid_from",
+      "definition": [
+        6,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "developer_review_credentials.valid_to",
+      "definition": [
+        7,
+        "timestamp with time zone",
         true,
         null,
         "",
@@ -22267,6 +22438,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "developer_review_credentials",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "entitlements",
       "definition": ["ctr", null, null]
     },
@@ -23469,6 +23645,38 @@
       "name": "delivery_reconciliations.delivery_reconciliations_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "developer_review_credentials.developer_review_credentials_check",
+      "definition": ["CHECK (valid_to > valid_from)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "developer_review_credentials.developer_review_credentials_entitlement_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (entitlement_id, tenant_id) REFERENCES entitlements(id, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "developer_review_credentials.developer_review_credentials_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, role_oid)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "developer_review_credentials.developer_review_credentials_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
         false,
         false,
         true,
@@ -30256,6 +30464,36 @@
     },
     {
       "kind": "function",
+      "name": "developer_review_authority_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.developer_review_authority_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user) AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname=current_user AND rolsuper) THEN\n    RAISE EXCEPTION 'developer review authority requires owner' USING ERRCODE='42501';\n  END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "developer_review_entitlement_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.developer_review_entitlement_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF ((TG_OP <> 'INSERT' AND OLD.key = 'ctr_developer_mock_review') OR\n      (TG_OP <> 'DELETE' AND NEW.key = 'ctr_developer_mock_review')) AND\n     NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user) AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname=current_user AND rolsuper) THEN\n    RAISE EXCEPTION 'developer review authority requires owner' USING ERRCODE='42501';\n  END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "developer_review_fixture_billing_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.developer_review_fixture_billing_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF ((TG_OP <> 'INSERT' AND OLD.tenant_id = '4bceca2b-8246-84fa-be81-1d9a5f874e6e'::uuid) OR\n      (TG_OP <> 'DELETE' AND NEW.tenant_id = '4bceca2b-8246-84fa-be81-1d9a5f874e6e'::uuid)) AND\n     NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user) AND\n     NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname=current_user AND rolsuper) THEN\n    RAISE EXCEPTION 'developer fixture billing authority requires owner' USING ERRCODE='42501';\n  END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "enforce_review_run_policy_scope()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.enforce_review_run_policy_scope()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  policy_scope text;\n  policy_repository_id uuid;\nBEGIN\n  IF NEW.policy_version_id IS NULL THEN\n    RETURN NEW;\n  END IF;\n\n  EXECUTE format(\n    'SELECT scope, repository_id FROM %I.policy_versions WHERE id = $1',\n    TG_TABLE_SCHEMA\n  ) INTO policy_scope, policy_repository_id USING NEW.policy_version_id;\n\n  IF policy_scope = 'repository'\n     AND policy_repository_id IS DISTINCT FROM NEW.repository_id THEN\n    RAISE EXCEPTION\n      'policy version % is scoped to repository %, not %',\n      NEW.policy_version_id,\n      policy_repository_id,\n      NEW.repository_id;\n  END IF;\n\n  RETURN NEW;\nEND;\n$function$\n",
@@ -31799,6 +32037,21 @@
       "name": "delivery_reconciliations_tenant_key_idx",
       "definition": [
         "CREATE UNIQUE INDEX delivery_reconciliations_tenant_key_idx ON <fixture_schema>.delivery_reconciliations USING btree (tenant_id, idempotency_key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "developer_review_credentials_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX developer_review_credentials_pkey ON <fixture_schema>.developer_review_credentials USING btree (tenant_id, role_oid)",
         true,
         true,
         true,
@@ -38577,6 +38830,52 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "developer_review_credentials_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "developer_review_credentials_pkey.2",
+      "definition": [
+        "role_oid",
+        "oid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -54317,6 +54616,36 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"developer_review_credentials\", \"developer_review_credentials_entitlement_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"developer_review_credentials\", \"developer_review_credentials_entitlement_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"developer_review_credentials\", \"developer_review_credentials_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"developer_review_credentials\", \"developer_review_credentials_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"entitlements\", \"developer_review_credentials_entitlement_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"entitlements\", \"developer_review_credentials_entitlement_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"entitlements\", \"entitlements_billing_account_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -57097,6 +57426,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"tenants\", \"developer_review_credentials_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"developer_review_credentials_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"tenants\", \"entitlements_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -58550,6 +58889,30 @@
     {
       "kind": "policy",
       "name": "delivery_reconciliations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "developer_review_credentials.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "developer_review_credentials.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -60717,6 +61080,26 @@
     },
     {
       "kind": "relation",
+      "name": "developer_review_credentials",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "entitlements",
       "definition": [
         "r",
@@ -62607,6 +62990,15 @@
     },
     {
       "kind": "trigger",
+      "name": "billing_accounts.developer_fixture_account_guard",
+      "definition": [
+        "CREATE TRIGGER developer_fixture_account_guard BEFORE INSERT OR DELETE OR UPDATE ON billing_accounts FOR EACH ROW EXECUTE FUNCTION developer_review_fixture_billing_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "billing_channels.billing_channels_assign_key",
       "definition": [
         "CREATE TRIGGER billing_channels_assign_key BEFORE INSERT ON billing_channels FOR EACH ROW EXECUTE FUNCTION assign_idempotency_key()",
@@ -62628,6 +63020,15 @@
       "name": "billing_channels.billing_channels_one_authoritative",
       "definition": [
         "CREATE CONSTRAINT TRIGGER billing_channels_one_authoritative AFTER INSERT OR DELETE OR UPDATE ON billing_channels DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assert_single_authoritative_billing_channel()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "billing_channels.developer_fixture_channel_guard",
+      "definition": [
+        "CREATE TRIGGER developer_fixture_channel_guard BEFORE INSERT OR DELETE OR UPDATE ON billing_channels FOR EACH ROW EXECUTE FUNCTION developer_review_fixture_billing_guard()",
         "O",
         null
       ]
@@ -62754,6 +63155,24 @@
       "name": "delivery_reconciliations.delivery_reconciliations_key_immutable",
       "definition": [
         "CREATE TRIGGER delivery_reconciliations_key_immutable BEFORE UPDATE ON delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION prevent_idempotency_key_change()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "developer_review_credentials.developer_review_credentials_guard",
+      "definition": [
+        "CREATE TRIGGER developer_review_credentials_guard BEFORE INSERT OR DELETE OR UPDATE ON developer_review_credentials FOR EACH ROW EXECUTE FUNCTION developer_review_authority_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "entitlements.developer_review_entitlement_guard",
+      "definition": [
+        "CREATE TRIGGER developer_review_entitlement_guard BEFORE INSERT OR DELETE OR UPDATE ON entitlements FOR EACH ROW EXECUTE FUNCTION developer_review_entitlement_guard()",
         "O",
         null
       ]
@@ -63951,6 +64370,15 @@
       "name": "security_audit_events.security_audit_events_prevent_truncate",
       "definition": [
         "CREATE TRIGGER security_audit_events_prevent_truncate BEFORE TRUNCATE ON security_audit_events FOR EACH STATEMENT EXECUTE FUNCTION prevent_security_audit_event_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "subscriptions.developer_fixture_subscription_guard",
+      "definition": [
+        "CREATE TRIGGER developer_fixture_subscription_guard BEFORE INSERT OR DELETE OR UPDATE ON subscriptions FOR EACH ROW EXECUTE FUNCTION developer_review_fixture_billing_guard()",
         "O",
         null
       ]

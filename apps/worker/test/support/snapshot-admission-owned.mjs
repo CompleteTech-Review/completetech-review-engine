@@ -10,9 +10,12 @@ import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
 import { promisify } from 'node:util';
-import { startSnapshotAdmissionFixture } from '../../../../packages/db/test/support/snapshot-admission-fixture.ts';
+import { loadBillingFixtures } from '../../../../packages/db/src/fixtures/billing-loader.ts';
+import { fixtureId } from '../../../../packages/db/src/fixtures/billing-scenarios.ts';
+import { startWorkflowHandoffFixture } from '../../../../packages/db/test/support/workflow-handoff-fixture.ts';
 import { openInstallationControlDatabase } from '../../../../packages/db/src/installation-lifecycle.ts';
 import { openCommitSnapshotStore } from '../../../../packages/db/src/commit-snapshot-store.ts';
+import { openTenantDatabase } from '../../../../packages/db/src/tenant-database.ts';
 import { createAdmissionCaptureClientInternal } from '../../../../packages/github-app/src/admission-capture.ts';
 import {
   createSnapshotAdmissionServiceInternal,
@@ -20,6 +23,8 @@ import {
 } from '../../src/admit-snapshot.ts';
 import { safePath } from './snapshot-admission-loopback.mjs';
 import { prepareReview } from '../../src/activities.ts';
+import { readReferenceConfiguration } from '../../src/reference-configuration.ts';
+import { openReferenceQueueRuntimeInternal } from '../../src/reference-queue-runtime.ts';
 import { createMockReviewExecutor, readMockWorkerConfiguration } from '../../src/mock-execution.ts';
 
 // Real HTTP and checked PostgreSQL boundaries; only the remote GitHub service is
@@ -255,9 +260,13 @@ async function transport(input, options) {
   assert.equal(options.redirect, 'manual');
   return globalThis.fetch(new URL(`${url.pathname}${url.search}`, origin), options);
 }
-function service(seed, database = fixture.database) {
-  return createSnapshotAdmissionServiceInternal(configure(seed), database, (binding) =>
-    createAdmissionCaptureClientInternal(binding, keys.get(binding.app).environment, transport),
+function service(seed, database = fixture.database, developerMock = false) {
+  return createSnapshotAdmissionServiceInternal(
+    configure(seed),
+    database,
+    (binding) =>
+      createAdmissionCaptureClientInternal(binding, keys.get(binding.app).environment, transport),
+    developerMock,
   );
 }
 // Preserve the lower execution-boundary race regression for a directly admitted,
@@ -328,7 +337,7 @@ try {
     server.listen(0, '127.0.0.1', resolve);
   });
   origin = `http://127.0.0.1:${server.address().port}`;
-  fixture = await startSnapshotAdmissionFixture();
+  fixture = await startWorkflowHandoffFixture();
   // Operator provisioning for the concrete execution caller, separate from
   // the admission-only fixture grants. The pool remains a checked non-owner role.
   await fixture.postgres.admin.query(
@@ -1284,6 +1293,551 @@ try {
         assert.equal(await count(table, sized.tenantId), 0);
     }
   }
+  // Real seeded developer entitlement, checked tenant credential and an actual
+  // admission through the same worker service used by the local reference runtime.
+  await loadBillingFixtures(fixture.postgres.admin, { target: 'ci', schema: fixture.schema });
+  const developerTenant = fixtureId('tenant:developer');
+  // Keep this owned test valid regardless of wall-clock year. Product fixtures
+  // remain bounded; only this disposable schema gets a relative test window.
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('billing_channels')}
+    SET effective_from=now()-interval '2 days' WHERE tenant_id=$1`,
+    [fixtureId('tenant:developer')],
+  );
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('subscriptions')}
+    SET effective_from=now()-interval '2 days',effective_to=now()+interval '2 days',
+        current_period_start=now()-interval '2 days',current_period_end=now()+interval '2 days'
+    WHERE tenant_id=$1`,
+    [fixtureId('tenant:developer')],
+  );
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('entitlements')}
+    SET effective_from=now()-interval '2 days',effective_to=now()+interval '2 days'
+    WHERE tenant_id=$1`,
+    [fixtureId('tenant:developer')],
+  );
+  const developer = await fixture.seedBinding({ tenantId: developerTenant });
+  register(developer);
+  for (const table of [
+    'developer_review_credentials',
+    'entitlements',
+    'billing_accounts',
+    'billing_channels',
+    'subscriptions',
+    'usage_ledger_accounts',
+    'usage_reservations',
+  ]) {
+    await fixture.postgres.admin.query(
+      `GRANT SELECT ON ${fixture.table(table)} TO snapshot_admission_service`,
+    );
+  }
+  await fixture.postgres.admin.query(
+    `GRANT UPDATE(enabled) ON ${fixture.table('developer_review_credentials')} TO snapshot_admission_service`,
+  );
+  await fixture.postgres.admin.query(
+    `GRANT UPDATE(created_at) ON ${fixture.table('entitlements')} TO snapshot_admission_service`,
+  );
+  for (const table of ['billing_accounts', 'billing_channels', 'subscriptions']) {
+    await fixture.postgres.admin.query(
+      `GRANT UPDATE(created_at) ON ${fixture.table(table)} TO snapshot_admission_service`,
+    );
+  }
+  await fixture.postgres.admin.query(
+    `GRANT UPDATE(updated_at) ON ${fixture.table('usage_ledger_accounts')} TO snapshot_admission_service`,
+  );
+  await fixture.postgres.admin.query(
+    `GRANT INSERT ON ${fixture.table('usage_reservations')} TO snapshot_admission_service`,
+  );
+  const grantId = fixtureId('entitlement:developer:current:ctr_developer_mock_review');
+  await fixture.postgres.admin.query(
+    `INSERT INTO ${fixture.table('developer_review_credentials')}(tenant_id,role_oid,role_name,entitlement_id,valid_from,valid_to)
+    SELECT $1,oid,rolname,$2,now()-interval '1 day',now()+interval '1 day' FROM pg_roles WHERE rolname='snapshot_admission_service'`,
+    [developerTenant, grantId],
+  );
+  const referenceEnvironment = {
+    CTR_QUEUE_REFERENCE_MODE: 'local-synthetic',
+    CTR_QUEUE_DEVELOPER_GRANT_MODE: 'fixture-v3',
+    BILLING_MODE: 'disabled',
+    CTR_SNAPSHOT_TENANT_ID: developerTenant,
+    CTR_SNAPSHOT_TENANT_DATABASE_URL: 'postgres://tenant:synthetic@127.0.0.1:5432/reference',
+    CTR_QUEUE_METADATA_DATABASE_URL: 'postgres://routing:synthetic@127.0.0.1:5432/reference',
+    CTR_QUEUE_TEMPORAL_ADDRESS: '127.0.0.1:17233',
+    CTR_QUEUE_TEMPORAL_NAMESPACE: 'ctr-reference-test',
+    CTR_QUEUE_SQS_ENDPOINT: 'http://127.0.0.1:14566',
+    CTR_QUEUE_URL: 'http://127.0.0.1:14566/000000000000/reference',
+  };
+  const referenceConfiguration = readReferenceConfiguration(referenceEnvironment);
+  // The actual reference-runtime composition, checked database, durable queue
+  // handoff and mock executor run together. Queue, Temporal and GitHub are
+  // controlled local transports, not external providers.
+  const deliveryId = randomUUID();
+  const payload = {
+    action: 'opened',
+    number: 7,
+    installation: { id: developer.githubInstallationId },
+    repository: { id: developer.githubRepositoryId },
+    pull_request: { number: 7, state: 'open', draft: false, head: { sha: headSha } },
+  };
+  const rawBody = Buffer.from(JSON.stringify(payload));
+  const delivery = await fixture.postgres.admin.query(
+    `INSERT INTO ${fixture.table('webhook_deliveries')}
+    (tenant_id,app_slug,delivery_id,event,action,payload,signature_valid,installation_id,github_app_id,raw_body,raw_sha256,retained_headers,key_generation)
+    VALUES($1,'review',$2,'pull_request','opened',$3,true,$4,$5,$6,$7,$8,'current') RETURNING id`,
+    [
+      developerTenant,
+      deliveryId,
+      payload,
+      developer.installationId,
+      developer.githubAppId,
+      rawBody,
+      createHash('sha256').update(rawBody).digest('hex'),
+      {
+        'content-type': 'application/json',
+        'x-github-delivery': deliveryId,
+        'x-github-event': 'pull_request',
+      },
+    ],
+  );
+  const outbox = await fixture.postgres.admin.query(
+    `INSERT INTO ${fixture.table('webhook_outbox')}
+    (tenant_id,delivery_id,installation_id,app_namespace,state,queued_at)
+    VALUES($1,$2,$3,'review','queued',now()) RETURNING id`,
+    [developerTenant, delivery.rows[0].id, developer.installationId],
+  );
+  let delivered = false;
+  let acknowledged = false;
+  let runtimeExecution;
+  const referenceRuntime = await openReferenceQueueRuntimeInternal(
+    referenceEnvironment,
+    undefined,
+    'consume',
+    {
+      openDatabase: () => ({ transaction: fixture.database.transaction, close: async () => {} }),
+      openRouting: () => ({ ...fixture.routing, close: async () => {} }),
+      createAdmission: (configuration, database, developerMock) =>
+        createSnapshotAdmissionServiceInternal(
+          configuration,
+          database,
+          (binding) =>
+            createAdmissionCaptureClientInternal(
+              binding,
+              keys.get(binding.app).environment,
+              transport,
+            ),
+          developerMock,
+        ),
+      createQueue: () => ({
+        queue: {
+          async receive() {
+            if (delivered) return { deliveries: [], rejected: [] };
+            delivered = true;
+            return {
+              deliveries: [
+                { reference: { version: 1, id: outbox.rows[0].id }, receipt: 'owned-receipt' },
+              ],
+              rejected: [],
+            };
+          },
+          async delete(receipt) {
+            assert.equal(receipt, 'owned-receipt');
+            acknowledged = true;
+          },
+          async changeVisibility() {
+            throw new Error('unexpected queue deferral');
+          },
+        },
+        close() {},
+      }),
+      openTemporal: async () => ({
+        async ensureStarted(handoff) {
+          const request = await prepareReview({
+            tenantId: developerTenant,
+            persistedRunId: handoff.runId,
+            repository: handoff.repository,
+            pullRequestNumber: handoff.pullNumber,
+            headSha: handoff.headSha,
+          });
+          runtimeExecution = await createMockReviewExecutor(
+            mockConfiguration(developer),
+            fixture.database,
+          ).execute(request);
+          return { temporalRunId: randomUUID() };
+        },
+        async close() {},
+      }),
+    },
+  );
+  try {
+    const result = await referenceRuntime.pollOnce();
+    assert.equal(result.kind, 'handed_off');
+    assert.equal(acknowledged, true);
+    assert.equal(runtimeExecution.status, 'completed');
+    assert.equal(runtimeExecution.decision, 'non_blocking');
+    assert.equal(await count('usage_reservations', developerTenant), 1);
+  } finally {
+    await referenceRuntime.close();
+  }
+  const developerService = service(
+    developer,
+    fixture.database,
+    referenceConfiguration.developerMock,
+  );
+  const approved = await developerService.admitAndExecuteMock(
+    input(developer),
+    mockConfiguration(developer),
+    fixture.database,
+  );
+  assert.equal(approved.execution.status, 'completed');
+  assert.equal(approved.execution.decision, 'non_blocking');
+  const retried = await developerService.admit(input(developer));
+  assert.equal(retried.runId, approved.admission.runId);
+  assert.equal(await count('usage_reservations', developerTenant), 1);
+  // The standalone/default admission call cannot bypass the fixture policy.
+  const withoutFlag = service(developer, fixture.database);
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('developer_review_credentials')} SET enabled=false WHERE tenant_id=$1`,
+    [developerTenant],
+  );
+  await assert.rejects(withoutFlag.admit(input(developer)), { reason: 'admission_failed' });
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('developer_review_credentials')} SET enabled=true WHERE tenant_id=$1`,
+    [developerTenant],
+  );
+  assert.equal((await withoutFlag.admit(input(developer))).runId, approved.admission.runId);
+  // Direct mock execution of a historical unreserved run must also fail closed.
+  const removed = await fixture.postgres.admin.query(
+    `DELETE FROM ${fixture.table('usage_reservations')} WHERE tenant_id=$1 AND review_run_id=$2 RETURNING id`,
+    [developerTenant, approved.admission.runId],
+  );
+  assert.equal(removed.rowCount, 1);
+  await assert.rejects(
+    createMockReviewExecutor(mockConfiguration(developer), fixture.database).execute(
+      await prepared(developer, approved.admission),
+    ),
+  );
+  await fixture.postgres.admin.query(
+    `INSERT INTO ${fixture.table('usage_reservations')}
+    (id,tenant_id,account_id,review_run_id,idempotency_key,requested_units,requested_cost_micros)
+    VALUES($1,$2,$3,$4,$5,1,0)`,
+    [
+      removed.rows[0].id,
+      developerTenant,
+      fixtureId('ledger:developer'),
+      approved.admission.runId,
+      `developer-mock-review:${approved.admission.runId}`,
+    ],
+  );
+  await assert.rejects(
+    fixture.database.transaction(developerTenant, (q) =>
+      q.query('UPDATE developer_review_credentials SET enabled=false WHERE tenant_id=$1', [
+        developerTenant,
+      ]),
+    ),
+  );
+  await assert.rejects(
+    fixture.database.transaction(developerTenant, (q) =>
+      q.query('UPDATE entitlements SET created_at=now() WHERE id=$1', [grantId]),
+    ),
+  );
+  // A second equally provisioned non-owner login has no operator binding.
+  const otherPassword = randomUUID();
+  await fixture.postgres.admin.query(
+    `CREATE ROLE unrelated_admission_service LOGIN PASSWORD '${otherPassword}'`,
+  );
+  await fixture.postgres.admin.query(
+    `GRANT USAGE ON SCHEMA "${fixture.schema}" TO unrelated_admission_service`,
+  );
+  for (const name of ['installations', 'repositories', 'repository_installation_bindings']) {
+    await fixture.postgres.admin.query(
+      `GRANT SELECT, UPDATE ON ${fixture.table(name)} TO unrelated_admission_service`,
+    );
+  }
+  for (const name of ['pull_requests', 'commit_snapshots', 'review_runs']) {
+    await fixture.postgres.admin.query(
+      `GRANT SELECT, INSERT, UPDATE ON ${fixture.table(name)} TO unrelated_admission_service`,
+    );
+  }
+  await fixture.postgres.admin.query(
+    `GRANT SELECT, INSERT ON ${fixture.table('review_run_change_areas')} TO unrelated_admission_service`,
+  );
+  for (const table of [
+    'developer_review_credentials',
+    'entitlements',
+    'billing_accounts',
+    'billing_channels',
+    'subscriptions',
+    'usage_ledger_accounts',
+    'usage_reservations',
+  ]) {
+    await fixture.postgres.admin.query(
+      `GRANT SELECT ON ${fixture.table(table)} TO unrelated_admission_service`,
+    );
+  }
+  for (const [table, column] of [
+    ['developer_review_credentials', 'enabled'],
+    ['entitlements', 'created_at'],
+    ['billing_accounts', 'created_at'],
+    ['billing_channels', 'created_at'],
+    ['subscriptions', 'created_at'],
+    ['usage_ledger_accounts', 'updated_at'],
+  ]) {
+    await fixture.postgres.admin.query(
+      `GRANT UPDATE(${column}) ON ${fixture.table(table)} TO unrelated_admission_service`,
+    );
+  }
+  await fixture.postgres.admin.query(
+    `GRANT INSERT ON ${fixture.table('usage_reservations')} TO unrelated_admission_service`,
+  );
+  const otherUrl = new URL(fixture.serviceConnectionString);
+  otherUrl.username = 'unrelated_admission_service';
+  otherUrl.password = otherPassword;
+  const otherDatabase = openTenantDatabase({
+    connectionString: otherUrl.toString(),
+    schema: fixture.schema,
+    transactionTimeoutMs: 60000,
+  });
+  try {
+    const requestsBeforeDenial = requests;
+    await assert.rejects(service(developer, otherDatabase, true).admit(input(developer)), {
+      reason: 'admission_failed',
+    });
+    assert.equal(requests, requestsBeforeDenial);
+  } finally {
+    await otherDatabase.close();
+  }
+  // A login that could mint balance or release holds is not a safe admission credential.
+  for (const [table, privilege] of [
+    ['usage_ledger_accounts', 'UPDATE(review_unit_balance)'],
+    ['usage_ledger_accounts', 'DELETE'],
+    ['usage_reservations', 'UPDATE(status)'],
+    ['usage_reservations', 'DELETE'],
+    ['usage_settlements', 'INSERT'],
+  ]) {
+    await fixture.postgres.admin.query(
+      `GRANT ${privilege} ON ${fixture.table(table)} TO snapshot_admission_service`,
+    );
+    try {
+      const requestsBeforeDenial = requests;
+      await assert.rejects(developerService.admit(input(developer)), {
+        reason: 'admission_failed',
+      });
+      assert.equal(requests, requestsBeforeDenial);
+    } finally {
+      await fixture.postgres.admin.query(
+        `REVOKE ${privilege} ON ${fixture.table(table)} FROM snapshot_admission_service`,
+      );
+    }
+  }
+  // Reservation parents include run and ledger ancestry. PostgreSQL role
+  // membership is rejected by the tenant pool; PUBLIC also confers inherited
+  // privileges and must be rejected by the admission capability check.
+  const unrelatedDelete = await fixture.postgres.admin.query(
+    `SELECT pg_catalog.has_table_privilege('snapshot_admission_service',$1::regclass,'DELETE') AS granted`,
+    [fixture.table('review_workflow_handoffs')],
+  );
+  assert.equal(unrelatedDelete.rows[0].granted, true);
+  for (const [table, privilege, recipient] of [
+    ['review_runs', 'DELETE', 'snapshot_admission_service'],
+    ['commit_snapshots', 'TRUNCATE', 'snapshot_admission_service'],
+    ['pull_requests', 'DELETE', 'snapshot_admission_service'],
+    ['repositories', 'DELETE', 'snapshot_admission_service'],
+    ['installations', 'DELETE', 'snapshot_admission_service'],
+    ['organizations', 'DELETE', 'snapshot_admission_service'],
+    ['billing_accounts', 'DELETE', 'snapshot_admission_service'],
+    ['tenants', 'DELETE', 'snapshot_admission_service'],
+    ['review_runs', 'DELETE', 'PUBLIC'],
+    ['repositories', 'DELETE', 'PUBLIC'],
+    ['review_runs', 'TRUNCATE', 'snapshot_admission_service'],
+    ['billing_accounts', 'TRUNCATE', 'snapshot_admission_service'],
+    ['review_runs', 'TRUNCATE', 'PUBLIC'],
+  ]) {
+    const hasPrivilege = async () =>
+      (
+        await fixture.postgres.admin.query(
+          `SELECT pg_catalog.has_table_privilege('snapshot_admission_service',$1::regclass,$2) AS granted`,
+          [fixture.table(table), privilege],
+        )
+      ).rows[0].granted;
+    assert.equal(await hasPrivilege(), false);
+    await fixture.postgres.admin.query(
+      `GRANT ${privilege} ON ${fixture.table(table)} TO ${recipient}`,
+    );
+    try {
+      assert.equal(await hasPrivilege(), true);
+      const requestsBeforeDenial = requests;
+      await assert.rejects(
+        developerService.admit(input(developer)),
+        {
+          reason: 'admission_failed',
+        },
+        `${recipient} ${privilege} ${table} must fail closed`,
+      );
+      assert.equal(requests, requestsBeforeDenial);
+    } finally {
+      await fixture.postgres.admin.query(
+        `REVOKE ${privilege} ON ${fixture.table(table)} FROM ${recipient}`,
+      );
+    }
+    assert.equal(await hasPrivilege(), false);
+  }
+  await fixture.postgres.admin.query(`CREATE ROLE developer_cascade_parent NOLOGIN`);
+  await fixture.postgres.admin.query(
+    `GRANT DELETE ON ${fixture.table('review_runs')} TO developer_cascade_parent`,
+  );
+  await fixture.postgres.admin.query(
+    'GRANT developer_cascade_parent TO snapshot_admission_service',
+  );
+  try {
+    const inherited = await fixture.postgres.admin.query(
+      `SELECT pg_catalog.has_table_privilege('snapshot_admission_service',$1::regclass,'DELETE') AS granted`,
+      [fixture.table('review_runs')],
+    );
+    assert.equal(inherited.rows[0].granted, true);
+    const requestsBeforeDenial = requests;
+    await assert.rejects(developerService.admit(input(developer)), { reason: 'admission_failed' });
+    assert.equal(requests, requestsBeforeDenial);
+  } finally {
+    await fixture.postgres.admin.query(
+      'REVOKE developer_cascade_parent FROM snapshot_admission_service',
+    );
+    await fixture.postgres.admin.query(
+      `REVOKE DELETE ON ${fixture.table('review_runs')} FROM developer_cascade_parent`,
+    );
+    await fixture.postgres.admin.query('DROP ROLE developer_cascade_parent');
+  }
+  // DELETE on the snapshot parent is RESTRICT, so it cannot cascade to the
+  // retained run/reservation and should not be mistaken for a cascade path.
+  await fixture.postgres.admin.query(
+    `GRANT DELETE ON ${fixture.table('commit_snapshots')} TO snapshot_admission_service`,
+  );
+  try {
+    assert.equal((await developerService.admit(input(developer))).runId, approved.admission.runId);
+  } finally {
+    await fixture.postgres.admin.query(
+      `REVOKE DELETE ON ${fixture.table('commit_snapshots')} FROM snapshot_admission_service`,
+    );
+  }
+  // A future unexpectedly deep FK graph must fail closed instead of being
+  // silently truncated. These tables live only in the disposable test schema.
+  for (let index = 17; index >= 0; index--) {
+    const parent =
+      index === 17
+        ? ''
+        : `REFERENCES ${fixture.table(`deep_parent_${index + 1}`)}(id) ON DELETE CASCADE`;
+    await fixture.postgres.admin.query(
+      `CREATE TABLE ${fixture.table(`deep_parent_${index}`)} (id integer PRIMARY KEY, parent integer ${parent})`,
+    );
+  }
+  await fixture.postgres.admin.query(
+    `ALTER TABLE ${fixture.table('tenants')} ADD COLUMN owned_deep_parent integer REFERENCES ${fixture.table('deep_parent_0')}(id) ON DELETE CASCADE`,
+  );
+  try {
+    const requestsBeforeDenial = requests;
+    await assert.rejects(developerService.admit(input(developer)), { reason: 'admission_failed' });
+    assert.equal(requests, requestsBeforeDenial);
+  } finally {
+    await fixture.postgres.admin.query(
+      `ALTER TABLE ${fixture.table('tenants')} DROP COLUMN owned_deep_parent`,
+    );
+    for (let index = 0; index <= 17; index++)
+      await fixture.postgres.admin.query(`DROP TABLE ${fixture.table(`deep_parent_${index}`)}`);
+  }
+  // Unrelated scoped deletes do not prevent an exact already-authorized replay.
+  assert.equal((await developerService.admit(input(developer))).runId, approved.admission.runId);
+  const unrelated = await fixture.seedBinding();
+  register(unrelated);
+  await assert.rejects(service(unrelated, fixture.database, true).admit(input(unrelated)), {
+    reason: 'admission_failed',
+  });
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('developer_review_credentials')} SET enabled=false WHERE tenant_id=$1`,
+    [developerTenant],
+  );
+  await assert.rejects(developerService.admit(input(developer)), { reason: 'admission_failed' });
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('developer_review_credentials')} SET enabled=true WHERE tenant_id=$1`,
+    [developerTenant],
+  );
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('developer_review_credentials')} SET valid_from=now()-interval '2 days',valid_to=now()-interval '1 day' WHERE tenant_id=$1`,
+    [developerTenant],
+  );
+  await assert.rejects(developerService.admit(input(developer)), { reason: 'admission_failed' });
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('developer_review_credentials')} SET valid_from=now()-interval '1 day',valid_to=now()+interval '1 day' WHERE tenant_id=$1`,
+    [developerTenant],
+  );
+
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('entitlements')} SET effective_from=now()+interval '1 day' WHERE id=$1`,
+    [grantId],
+  );
+  await assert.rejects(developerService.admit(input(developer)), { reason: 'admission_failed' });
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('entitlements')} SET effective_from=now()-interval '2 days' WHERE id=$1`,
+    [grantId],
+  );
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('entitlements')} SET effective_to=now()-interval '1 day' WHERE id=$1`,
+    [grantId],
+  );
+  await assert.rejects(developerService.admit(input(developer)), { reason: 'admission_failed' });
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('entitlements')} SET effective_to=now()+interval '2 days' WHERE id=$1`,
+    [grantId],
+  );
+  const overBudget = await fixture.seedBinding({ tenantId: developerTenant });
+  register(overBudget);
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('usage_ledger_accounts')} SET review_unit_balance=1 WHERE tenant_id=$1`,
+    [developerTenant],
+  );
+  await assert.rejects(service(overBudget, fixture.database, true).admit(input(overBudget)), {
+    reason: 'admission_failed',
+  });
+  assert.equal(await count('review_runs', developerTenant), 1);
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('usage_ledger_accounts')} SET review_unit_balance=101 WHERE tenant_id=$1`,
+    [developerTenant],
+  );
+  // Mutable balance/safety cannot enlarge the 100-unit entitlement. Two
+  // concurrent different runs contend for its last unit; a retry is free.
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('usage_ledger_accounts')}
+    SET review_unit_balance=10000,safety_reserve_units=0 WHERE tenant_id=$1`,
+    [developerTenant],
+  );
+  await fixture.postgres.admin.query(
+    `INSERT INTO ${fixture.table('usage_reservations')}
+    (tenant_id,account_id,idempotency_key,requested_units,requested_cost_micros)
+    VALUES($1,$2,'owned:consume-98',98,0)`,
+    [developerTenant, fixtureId('ledger:developer')],
+  );
+  const lastA = await fixture.seedBinding({ tenantId: developerTenant });
+  const lastB = await fixture.seedBinding({ tenantId: developerTenant });
+  register(lastA);
+  register(lastB);
+  const lastResults = await Promise.allSettled([
+    service(lastA, fixture.database).admit(input(lastA)),
+    service(lastB, fixture.database).admit(input(lastB)),
+  ]);
+  assert.equal(lastResults.filter((result) => result.status === 'fulfilled').length, 1);
+  assert.equal(lastResults.filter((result) => result.status === 'rejected').length, 1);
+  assert.equal(await count('usage_reservations', developerTenant), 3);
+  assert.equal((await withoutFlag.admit(input(developer))).runId, approved.admission.runId);
+  const exceeded = await fixture.seedBinding({ tenantId: developerTenant });
+  register(exceeded);
+  await assert.rejects(service(exceeded, fixture.database).admit(input(exceeded)), {
+    reason: 'admission_failed',
+  });
+  assert.equal(await count('usage_reservations', developerTenant), 3);
+  await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('billing_channels')} SET channel='stripe' WHERE tenant_id=$1`,
+    [developerTenant],
+  );
+  await assert.rejects(developerService.admit(input(developer)), { reason: 'admission_failed' });
+  assert.equal(await count('usage_reservations', developerTenant), 3);
   assert.equal(protocolFailure, undefined);
 } catch (error) {
   operationFailure = error;

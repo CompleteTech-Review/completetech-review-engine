@@ -603,4 +603,10 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     keyColumns: ['tenant_id', 'id', 'version'],
     note: 'Immutable opaque tier mapping versions converge only on the same exact pool reference.',
   },
+  {
+    table: 'developer_review_credentials',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'role_oid'],
+    note: 'One owner-provisioned credential per tenant and role; compare the retained grant before treating a conflict as an equivalent retry.',
+  },
 ]);

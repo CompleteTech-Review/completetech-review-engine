@@ -5,6 +5,7 @@ const LOOPBACK = new Set(['127.0.0.1', '[::1]']);
 
 export interface ReferenceConfiguration {
   readonly tenantId: string;
+  readonly developerMock: boolean;
   readonly tenantDatabaseUrl: string;
   readonly metadataDatabaseUrl: string;
   readonly schema: string;
@@ -102,6 +103,8 @@ export function readReferenceWorkerConfiguration(environment: NodeJS.ProcessEnv)
 /** The reference executable cannot silently fall back to Cloud or a migration pool. */
 export function readReferenceConfiguration(environment: NodeJS.ProcessEnv): ReferenceConfiguration {
   const queues = topology(environment);
+  const developerGrantMode = environment['CTR_QUEUE_DEVELOPER_GRANT_MODE'];
+  if (developerGrantMode !== undefined && developerGrantMode !== 'fixture-v3') return unavailable();
   const tenantId = environment['CTR_SNAPSHOT_TENANT_ID'];
   const schema = environment['CTR_SNAPSHOT_DATABASE_SCHEMA'] ?? 'public';
   const tenant = localDatabase(environment['CTR_SNAPSHOT_TENANT_DATABASE_URL']);
@@ -143,6 +146,7 @@ export function readReferenceConfiguration(environment: NodeJS.ProcessEnv): Refe
       return unavailable();
     return Object.freeze({
       tenantId,
+      developerMock: developerGrantMode === 'fixture-v3',
       tenantDatabaseUrl: tenant.value,
       metadataDatabaseUrl: metadata.value,
       schema,
