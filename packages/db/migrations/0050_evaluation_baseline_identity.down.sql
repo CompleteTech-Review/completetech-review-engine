@@ -1,0 +1,2 @@
+DROP TRIGGER eval_runs_baseline_configuration_guard ON eval_runs;
+DROP FUNCTION evaluation_baseline_configuration_guard();

@@ -1,4 +1,5 @@
 import type { CheckConclusion } from '@ctr/core';
+import { boundCheckOutputText } from './check-output-bounds.js';
 
 /**
  * The stable aggregate check name. Branch protection and rulesets match this string,
@@ -299,8 +300,8 @@ export function createAggregateCheckLifecycle(
       }
       const output = {
         title: check.output.title,
-        summary: check.output.summary,
-        text: check.output.text,
+        summary: boundCheckOutputText(check.output.summary),
+        text: boundCheckOutputText(check.output.text),
       };
       const conclusion = check.conclusion;
       return step(

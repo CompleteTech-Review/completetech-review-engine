@@ -14,6 +14,23 @@ retry. A known consumer OAuth token prefix is rejected; an arbitrary string's
 format cannot prove credential provenance or terms eligibility. The trusted vault
 resolver remains responsible for supplying a commercial API secret.
 
+## Cloud route status
+
+The registry currently recognizes `anthropic` as the first-party connection and
+binds it to the Anthropic Messages adapter. Amazon Bedrock, Google Vertex and
+Microsoft Foundry are not registry provider identities or Anthropic cloud
+adapters in this implementation. The registry connection record has no Region
+field, so it cannot express or verify Region pinning for those routes.
+
+[Issue #769](https://github.com/CompleteTech-Review/completetech-review-engine/issues/769)
+tracks an adapter-contract cloud route and Region pinning. Its downstream
+[conformance issue #770](https://github.com/CompleteTech-Review/completetech-review-engine/issues/770)
+remains separate. The typed provider port and synthetic adapter tests do not
+establish that a cloud route is configured, available or conforms. The
+[reconstructed product specification](../spec/product-spec-v1.2-reconstructed.md)
+is a working reference, with the accepted [ADR-0012](../adr/0012-provider-source-activation-boundary.md)
+defining the provider source and activation boundary.
+
 ## Admission and caller
 
 Construction requires a trusted `authorize(signal)` callback. It must read current

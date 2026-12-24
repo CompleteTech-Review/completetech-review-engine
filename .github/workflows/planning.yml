@@ -2,18 +2,14 @@ name: Planning
 
 on:
   pull_request:
-    paths:
+    paths: &planning-paths
       - 'planning/**'
       - 'scripts/ctr_plan.py'
-      - 'scripts/tests/**'
+      - 'scripts/tests/test_ctr_plan.py'
       - '.github/workflows/planning.yml'
   push:
     branches: [main]
-    paths:
-      - 'planning/**'
-      - 'scripts/ctr_plan.py'
-      - 'scripts/tests/**'
-      - '.github/workflows/planning.yml'
+    paths: *planning-paths
 
 permissions:
   contents: read
@@ -45,4 +41,4 @@ jobs:
         run: python3 scripts/ctr_plan.py validate
 
       - name: Test the validator
-        run: python3 -m unittest discover -s scripts/tests -v
+        run: python3 -m unittest discover -s scripts/tests -p 'test_ctr_plan.py' -v

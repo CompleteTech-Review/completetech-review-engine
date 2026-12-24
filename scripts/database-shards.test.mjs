@@ -17,6 +17,16 @@ const vitestRoot = dirname(vitestPackage);
 const vitestCLI = join(vitestRoot, 'vitest.mjs');
 const vitestAPI = import.meta.resolve('vitest');
 
+// Reviewed independently of the service config so adding an exclusion requires a coverage change.
+const ownedFixtureSuites = [
+  'test/disposable-postgres.test.ts',
+  'test/fixture-catalog-boundary.test.ts',
+  'test/fixture-review-regressions.test.ts',
+  'test/fixture-slow-postmaster.test.ts',
+  'test/migration-fixture.test.ts',
+  'test/repository-inverses.test.ts',
+];
+
 // Allowlist avoids even copying inherited DB/PG credentials, integration flags,
 // NODE_OPTIONS preloads or provider credentials into discovery and CLI children.
 function cleanEnvironment(extra = {}) {
@@ -74,19 +84,19 @@ async function sourceFiles(directory) {
   return files.sort();
 }
 
-async function discover() {
-  assert.ok(
-    Object.keys(process.env).every(
-      (key) => !/^(?:DATABASE|DB_|PG|CTR_.*(?:TEST|INTEGRATION))/.test(key),
-    ),
-    'discovery must run in its isolated environment',
-  );
-  const { BaseSequencer, createVitest } = await pinnedVitest();
+async function verifyPartition({ BaseSequencer, createVitest }, configFile, source, exclusions) {
+  const excludedFiles = exclusions.map((file) => join(database, file));
+  for (const file of excludedFiles) {
+    assert.ok(
+      source.includes(file),
+      `service exclusion has no corresponding source suite: ${file}`,
+    );
+  }
   const ctx = await createVitest(
     'test',
     {
       root: database,
-      config: join(database, 'vitest.config.ts'),
+      config: join(database, configFile),
       watch: false,
     },
     { envFile: false, envDir: false },
@@ -99,8 +109,11 @@ async function discover() {
     assert.equal(project.name, '');
     assert.equal(project.config.root, database);
     assert.equal(project.config.pool, 'forks');
+    assert.deepEqual(project.config.globalSetup, [
+      join(database, 'test/support/database-preflight.ts'),
+    ]);
     assert.deepEqual(project.config.include, ['test/**/*.test.ts']);
-    assert.deepEqual(project.config.exclude, ['**/node_modules/**', '**/.git/**']);
+    assert.deepEqual(project.config.exclude, ['**/node_modules/**', '**/.git/**', ...exclusions]);
     assert.deepEqual(ctx.config.project, []);
     for (const key of [
       'shard',
@@ -118,8 +131,8 @@ async function discover() {
     unique(specs.map(identity));
     assert.deepEqual(
       unique(specs.map((spec) => spec.moduleId)),
-      await sourceFiles(join(database, 'test')),
-      'config discovery omits or adds source test files',
+      source.filter((file) => !excludedFiles.includes(file)),
+      `${configFile} discovery omits or adds source test files`,
     );
     const shards = await selections(BaseSequencer, database, specs);
     const shardedModules = new Set(shards.flat().map((spec) => spec.moduleId));
@@ -135,6 +148,7 @@ async function discover() {
     }
     console.log(
       JSON.stringify({
+        config: configFile,
         evidence: 'source selection only',
         files: specs.length,
         shards: shards.map((shard) => shard.length),
@@ -144,6 +158,19 @@ async function discover() {
   } finally {
     await ctx.close();
   }
+}
+
+async function discover() {
+  assert.ok(
+    Object.keys(process.env).every(
+      (key) => !/^(?:DATABASE|DB_|PG|CTR_.*(?:TEST|INTEGRATION))/.test(key),
+    ),
+    'discovery must run in its isolated environment',
+  );
+  const vitest = await pinnedVitest();
+  const source = await sourceFiles(join(database, 'test'));
+  await verifyPartition(vitest, 'vitest.config.ts', source, []);
+  await verifyPartition(vitest, 'vitest.service.config.ts', source, ownedFixtureSuites);
 }
 
 function child(args, options = {}) {
@@ -163,7 +190,7 @@ function child(args, options = {}) {
 if (process.argv.includes('--discover')) {
   await discover();
 } else {
-  test('pinned resolved config discovers a complete complementary source partition', () => {
+  test('owned and service configs each discover their complete complementary partitions', () => {
     const result = child([script, '--discover']);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     console.log(result.stdout.trim());

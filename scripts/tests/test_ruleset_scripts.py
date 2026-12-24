@@ -546,32 +546,34 @@ class RequiredChecksTests(unittest.TestCase):
         workflow = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
         step = workflow["jobs"]["verify"]["steps"][0]
         statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected", None)
-        for core, ingress in itertools.product(statuses, repeat=2):
-            with self.subTest(verify_core=core, durable_ingress=ingress):
+        for core, ingress, latency in itertools.product(statuses, repeat=3):
+            with self.subTest(verify_core=core, durable_ingress=ingress, finite_latency=latency):
                 env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
                 if core is not None:
                     env["VERIFY_CORE_RESULT"] = core
                 if ingress is not None:
                     env["DURABLE_INGRESS_RESULT"] = ingress
+                if latency is not None:
+                    env["DURABLE_INGRESS_LATENCY_RESULT"] = latency
                 result = subprocess.run(
                     ["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False
                 )
-                self.assertEqual(result.returncode == 0, core == ingress == "success")
+                self.assertEqual(result.returncode == 0, core == ingress == latency == "success")
 
     def test_verify_aggregate_rejects_relaxed_controls(self) -> None:
         path = self.workflows / "ci.yml"
         original = path.read_text(encoding="utf-8")
         changes = [
             (
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress]\n    if: ${{ always() }}\n",
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress]\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n    if: ${{ always() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n",
             ),
             (
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress]\n    if: ${{ always() }}\n",
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress]\n    if: ${{ success() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n    if: ${{ always() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n    if: ${{ success() }}\n",
             ),
-            ("    needs: [verify-core, durable-ingress]", "    needs: [verify-core]"),
-            ("    needs: [verify-core, durable-ingress]", "    needs: [durable-ingress]"),
+            ("    needs: [verify-core, durable-ingress, durable-ingress-latency]", "    needs: [verify-core]"),
+            ("    needs: [verify-core, durable-ingress, durable-ingress-latency]", "    needs: [durable-ingress]"),
             (
                 'test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success',
                 'test "$VERIFY_CORE_RESULT" = success || test "$DURABLE_INGRESS_RESULT" = success',
@@ -628,7 +630,7 @@ class RequiredChecksTests(unittest.TestCase):
             ),
             ("      - name: Unit tests\n", "      - name: Unit tests\n        if: false\n"),
             ("      - name: Unit tests\n", "      - name: Unit tests\n        continue-on-error: true\n"),
-            ("      - name: Local SQS contract\n", "      - name: Local SQS contract\n        if: false\n"),
+            ("if: ${{ env.INGRESS_PROFILE == 'direct' }}", "if: false"),
             ("      - name: Local SQS contract\n", "      - name: Local SQS contract\n        continue-on-error: true\n"),
             (
                 "      - name: Joined durable ingress integration\n",
@@ -710,7 +712,13 @@ class RequiredChecksTests(unittest.TestCase):
             original["jobs"]["durable-ingress"]["services"]
         )
         self.assert_verify_workflow_rejected(workflow)
-        # durable-ingress LocalStack service and gating env mutations must fail closed.
+        for job_id, wrong_profile in (("durable-ingress", "finite-send-latency"),
+                                      ("durable-ingress-latency", "direct")):
+            with self.subTest(job=job_id, wrong_profile=wrong_profile):
+                workflow = copy.deepcopy(original)
+                workflow["jobs"][job_id]["env"]["INGRESS_PROFILE"] = wrong_profile
+                self.assert_verify_workflow_rejected(workflow)
+        # LocalStack service and gating env mutations must fail closed.
         for mutation, edit in (
             ("empty services", lambda j: j.update(services={})),
             (
@@ -747,10 +755,10 @@ class RequiredChecksTests(unittest.TestCase):
             ("if: ${{ failure() && steps.validate-ingress-failure.outcome == 'success' }}", "if: ${{ always() }}"),
             ("        if: ${{ failure() && steps.validate-ingress-failure.outcome == 'success' }}\n", ""),
             ("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9", "actions/upload-artifact@main"),
-            ("name: ingress-gating-failure-${{ github.run_id }}-${{ github.run_attempt }}", "name: raw-ingress"),
+            ("name: ingress-gating-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.INGRESS_PROFILE }}", "name: raw-ingress"),
             (
-                "${{ steps.validate-ingress-failure.outputs.staging-dir }}/direct.json",
-                "${{ env.CTR_REFERENCE_FAILURE_FILE }}.direct.json",
+                "${{ steps.validate-ingress-failure.outputs.staging-dir }}/${{ env.INGRESS_PROFILE }}.json",
+                "${{ env.CTR_REFERENCE_FAILURE_FILE }}.${{ env.INGRESS_PROFILE }}.json",
             ),
             ("if-no-files-found: ignore", "if-no-files-found: warn"),
             ("retention-days: 3", "retention-days: 90"),
@@ -772,6 +780,22 @@ class RequiredChecksTests(unittest.TestCase):
                 self.assertEqual(code, 1, err)
                 self.assertIn("exact failure checkpoint", err)
         path.write_text(original, encoding="utf-8")
+
+    def test_ingress_profiles_select_disjoint_service_files(self) -> None:
+        api = REPO_ROOT / "apps/api"
+        scripts = json.loads((api / "package.json").read_text())["scripts"]
+        profiles = {
+            "direct": "test/durable-ingress.integration.test.ts",
+            "finite-send-latency": "test/durable-ingress-latency.integration.test.ts",
+        }
+        for profile, path in profiles.items():
+            with self.subTest(profile=profile):
+                self.assertTrue((api / path).is_file())
+                self.assertEqual(scripts[f"test:integration:{profile}"], f"vitest run {path} --maxWorkers=1")
+        local = scripts["test:integration"].split()
+        self.assertEqual(local[:2], ["vitest", "run"])
+        self.assertEqual(local[-1], "--maxWorkers=1")
+        self.assertCountEqual(local[2:-1], [*profiles.values(), "test/ingress-fault-proxy.test.ts"])
 
     def test_required_aggregate_context_rejects_job_id_rename_bypass(self) -> None:
         # Renaming ci.yml:verify or ci.yml:database (or moving the display name to another
@@ -1009,25 +1033,31 @@ class RequiredChecksTests(unittest.TestCase):
                                ("runs-on", "ubuntu-latest"), ("services", {})):
                 with self.subTest(job=job_id, key=key):
                     change(lambda job: job.update({key: value}))
+            suite_index = next(i for i, step in enumerate(original["jobs"][job_id]["steps"])
+                               if step["name"] == "Run migration tests")
+            service_test = "pnpm --filter @ctr/db test --config vitest.service.config.ts"
             for command in (
-                "pnpm --filter @ctr/db test --maxWorkers=2",
+                f"{service_test} --maxWorkers=2",
+                f"{service_test} --maxWorkers=2 --shard=1/2",
+                f"{service_test} --maxWorkers=2 --shard=2/2",
+                f"{service_test} --maxWorkers=2 --shard=1/3",
+                f"{service_test} --maxWorkers=3 --shard=1/2",
+                f"{service_test} --maxWorkers=2 --shard=1/2 --passWithNoTests",
+                f"{service_test} --maxWorkers=2 --shard=1/2 test/one.test.ts",
+                f"{service_test} --maxWorkers=2 --shard=1/2 --exclude '**/*.test.ts'",
+                f"{service_test} --maxWorkers=2 --shard=1/2 || true",
+                "pnpm --filter @ctr/db test --config vitest.config.ts --maxWorkers=2 --shard=1/2",
                 "pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/2",
-                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=2/2",
-                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/3",
-                "pnpm --filter @ctr/db test --maxWorkers=3 --shard=1/2",
-                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/2 --passWithNoTests",
-                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/2 test/one.test.ts",
-                "pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/2 || true",
             ):
-                if command == original["jobs"][job_id]["steps"][9]["run"]:
+                if command == original["jobs"][job_id]["steps"][suite_index]["run"]:
                     continue  # The unchanged command is covered by the passing repository check.
                 with self.subTest(job=job_id, command=command):
-                    change(lambda job: job["steps"][9].update(run=command))
+                    change(lambda job: job["steps"][suite_index].update(run=command))
             for env in ({}, {"DB_TESTS_REQUIRED": "0"},
                         {"DATABASE_URL": "postgres://ctr:ctr@localhost:5432/ctr", "DB_TESTS_REQUIRED": "1",
                          "CTR_FIXTURE_TESTS": "1"}):
                 with self.subTest(job=job_id, env=env):
-                    change(lambda job: job["steps"][9].update(env=env))
+                    change(lambda job: job["steps"][suite_index].update(env=env))
             # Every step is mandatory, ordered, unconditional, and strictly shaped,
             # including setup, discovery, the suite, and every original smoke step.
             for index, step in enumerate(original["jobs"][job_id]["steps"]):
@@ -1097,7 +1127,7 @@ class RequiredChecksTests(unittest.TestCase):
             ):
                 with self.subTest(job=job_id, key=key, value=value):
                     change(lambda job: job.update({key: value}))
-            verify_step = 7
+            verify_step = -2  # The failure archive follows the owned verification suite.
             for command in (
                 'install -d -m 700 "$RUNNER_TEMP/owned-db-verification"\n'
                 'pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification"\n',

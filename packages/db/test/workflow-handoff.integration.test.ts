@@ -365,9 +365,11 @@ describe.skipIf(process.env['CTR_FIXTURE_TESTS'] !== '1')(
             tenantId: seeded.binding.tenantId,
           });
           const pending = store.prepare(resolved.delivery, seeded.admission, topology);
-          await atLock;
-          await admin.query('COMMIT');
-          await expect(pending).rejects.toMatchObject({ reason: 'not_ready' });
+          // Observe the rejection before COMMIT can release the row lock.
+          await Promise.all([
+            expect(pending).rejects.toMatchObject({ reason: 'not_ready' }),
+            atLock.then(() => admin.query('COMMIT')),
+          ]);
           const saved = await fixture.postgres.admin.query(
             `SELECT count(*)::int AS n FROM ${fixture.table('review_workflow_handoffs')} WHERE run_id=$1`,
             [seeded.admission.runId],

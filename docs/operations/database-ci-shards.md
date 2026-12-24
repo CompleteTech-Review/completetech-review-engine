@@ -8,17 +8,20 @@ result fails the aggregate. Workflow cancellation may cancel the aggregate itsel
 that result is also not success. Required check names and protected branch rules
 are unchanged.
 
-The two explicit service execution jobs (`database-work` and `database-work-2`) run
-the complete pinned Vitest file suite with `--maxWorkers=2 --shard=1/2` and
-`--maxWorkers=2 --shard=2/2`. Each job has its own PostgreSQL 16 service, identical
-setup, and the original ten-minute deadline. There is no matrix or cross-job shared
-cluster. Setup verifies or installs disposable fixture PostgreSQL binaries (skipping
+The service jobs (`database-work` and `database-work-2`) run
+`vitest.service.config.ts` with `--maxWorkers=2 --shard=1/2` and
+`--maxWorkers=2 --shard=2/2`. The config excludes six suites that start their own
+PostgreSQL clusters. The required owned shards run all six against those fixtures.
+New test files enter both configurations by default.
+Each service job uses an independent PostgreSQL 16 service and a ten-minute deadline.
+Setup verifies or installs disposable fixture PostgreSQL binaries (skipping
 redundant `apt-get` when PostgreSQL 16, `btree_gist`, and `setpriv` are already
 present while unconditionally exporting `CTR_TEST_PG_BINDIR`), provisions
 `btree_gist` in `public` before global preflight, checks the migration inventory,
 and builds test dependencies.
 
-Service shard 1 (`database-work`) also retains the ordered catalog check,
+Service shard 1 (`database-work`) runs the shard-discovery proof once for both
+configurations before running its suite. It then runs the ordered catalog check,
 idempotency audit, migration CLI, and both billing fixture loads. The first load
 must insert a positive number of rows; the second must report zero inserted rows.
 Service shard 2 (`database-work-2`) ends after its suite. Normal implicit step
@@ -35,9 +38,8 @@ The two explicit owned verification prerequisites (`database-owned` and
 `database-owned-2`) execute `pnpm --filter @ctr/db verify:owned` against independent
 disposable PostgreSQL 16 clusters with both `DB_TESTS_REQUIRED=1` and
 `CTR_FIXTURE_TESTS=1`, bounded `--maxWorkers=2` workers (matching 2-vCPU hosted
-`ubuntu-24.04` runners), `NODE_COMPILE_CACHE`, the PostgreSQL 16 binary guard, the
-shard-discovery proof (`node --test scripts/database-shards.test.mjs`), and
-confirmed owned-cluster disposal:
+`ubuntu-24.04` runners), `NODE_COMPILE_CACHE`, the PostgreSQL 16 binary guard, and
+confirmed owned-cluster disposal.
 
 - `database-owned` (`--shard 1/2`) executes all seven verification phases in order
   (`inventory`, `tests --maxWorkers=2 --shard=1/2`, `catalog`, `idempotency`,
@@ -61,13 +63,14 @@ python3 -m unittest discover -s scripts/tests -p test_database_job_partition.py 
 python3 -m unittest discover -s scripts/tests -p test_ruleset_scripts.py -v
 ```
 
-The Node regression requires Vitest 5.1.2, resolves the actual database config,
-and only globs test specifications. It does not start, collect, import, or run the
-repository database tests or their global setup. An independent recursive source
-scan verifies discovery completeness without a hand-maintained file manifest, and
-explicitly confirms that `CTR_FIXTURE_TESTS`-gated suites are covered by the shard
-union. The actual default sequencer must select nonempty, unique, complementary
-shards. A separate private temporary package runs real Vitest CLI shards against
+The Node regression uses Vitest 5.1.2 to resolve both configs and glob their test
+specifications. An independent recursive source scan verifies that the owned shards
+cover every test file and the service shards cover every file outside the six
+reviewed exclusions. Removing or renaming an excluded suite fails the proof until
+its coverage is reconciled. It checks the PostgreSQL preflight on both configs
+and the presence of the `CTR_FIXTURE_TESTS`-gated suites in the shard union.
+The default sequencer must select nonempty, disjoint shards for each config.
+A separate private temporary package runs real Vitest CLI shards against
 passing synthetic assertions, including nested paths and whitespace in filenames.
 Markers prove each file executes exactly once in the expected shard. A deliberately
 failing synthetic assertion must retain a nonzero exit. Children use an environment

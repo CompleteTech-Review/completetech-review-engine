@@ -51,6 +51,14 @@ SETUP = COMMON_BOOTSTRAP + [
                + 'echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"\n',
     },
     {
+        "name": "Make the disposable CI database non-durable",
+        "run": 'psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 '
+               "-c 'ALTER SYSTEM SET fsync = off' "
+               "-c 'ALTER SYSTEM SET synchronous_commit = off' "
+               "-c 'ALTER SYSTEM SET full_page_writes = off' "
+               "-c 'SELECT pg_reload_conf()'",
+    },
+    {
         "name": "Provision shared database extension",
         "run": 'psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 '
                "-c 'CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public'",
@@ -60,11 +68,11 @@ SETUP = COMMON_BOOTSTRAP + [
         "run": "pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --inventory",
     },
     {"name": "Build database test dependencies", "run": "pnpm --filter @ctr/db^... -r build"},
-    {
-        "name": "Verify database shard discovery and synthetic dispatch",
-        "run": "node --test scripts/database-shards.test.mjs",
-    },
 ]
+SHARD_DISCOVERY = {
+    "name": "Verify database shard discovery and synthetic dispatch",
+    "run": "node --test scripts/database-shards.test.mjs",
+}
 OWNED_SETUP = COMMON_BOOTSTRAP + [
     {
         "name": "Install disposable fixture PostgreSQL binaries",
@@ -73,10 +81,6 @@ OWNED_SETUP = COMMON_BOOTSTRAP + [
     {
         "name": "Build database verification dependencies",
         "run": "pnpm --filter @ctr/db^... -r build",
-    },
-    {
-        "name": "Verify database shard discovery and synthetic dispatch",
-        "run": "node --test scripts/database-shards.test.mjs",
     },
 ]
 SMOKE_TAIL = [
@@ -176,9 +180,9 @@ def database_shard_problems(jobs: dict, workflow: dict) -> list[str]:
             "runs-on": "ubuntu-24.04",
             "timeout-minutes": 10,
             "services": SERVICE,
-            "steps": SETUP + [{
+            "steps": SETUP + ([SHARD_DISCOVERY] if index == 1 else []) + [{
                 "name": "Run migration tests",
-                "run": f"pnpm --filter @ctr/db test --maxWorkers=2 --shard={index}/2",
+                "run": f"pnpm --filter @ctr/db test --config vitest.service.config.ts --maxWorkers=2 --shard={index}/2",
                 "env": DATABASE_ENV,
             }] + (SMOKE_TAIL if index == 1 else []),
         }
