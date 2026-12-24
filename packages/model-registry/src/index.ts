@@ -19,3 +19,9 @@ export {
   type SpecialistStageResult,
   type TrustedSpecialistStageBinding,
 } from './specialist-stage.js';
+export {
+  executeRouterStage,
+  type TrustedRouterStageBinding,
+  type RouterStageDependencies,
+  type RouterStageResult,
+} from './router-stage.js';

@@ -271,3 +271,11 @@ export {
   openSubscriptionConnectorStore,
   type SubscriptionConnectorStore,
 } from './subscription-connector-store.js';
+
+export {
+  openRoutingDecisionStore,
+  RoutingDecisionStoreError,
+  type RoutingDecisionKey,
+  type RoutingDecisionRecord,
+  type RoutingDecisionStore,
+} from './routing-decision-store.js';
