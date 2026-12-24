@@ -8,8 +8,10 @@ const help =
   'Usage: ctr-planner --config /absolute/private.json process <outbox-uuid>\n' +
   '       ctr-planner --config /absolute/private.json preview <repository-uuid> <issue-number> /absolute/preview.json\n' +
   '       ctr-planner --config /absolute/private.json register-round <repository-uuid> <issue-number> /absolute/round.json\n' +
-  '       ctr-planner setup issue-form > issue-form.patch\n' +
-  'In the target checkout run git apply --check issue-form.patch, then git apply issue-form.patch and review the change.\n' +
+  '       ctr-planner setup issue-form > /absolute/issue-form.patch\n' +
+  'Choose an unused absolute patch path outside both checkouts. Run the next command in the target checkout.\n' +
+  '  git apply --check /absolute/issue-form.patch && git apply /absolute/issue-form.patch\n' +
+  'Review the new issue form before committing it.\n' +
   'The setup command runs offline. Configured comment operations require plannerWrites:false.\n';
 
 async function main(): Promise<void> {

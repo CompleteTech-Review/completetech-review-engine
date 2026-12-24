@@ -109,10 +109,16 @@ describe('issue form setup', () => {
 
   it('documents checking, applying and reviewing the patch', async () => {
     const result = await runCli(['--help']);
-    expect(result.out).toContain('ctr-planner setup issue-form');
-    expect(result.out).toContain('git apply --check');
-    expect(result.out).toContain('git apply issue-form.patch');
-    expect(result.out).toContain('review');
+    const example = '/absolute/issue-form.patch';
+    expect(result.out).toContain(`ctr-planner setup issue-form > ${example}`);
+    expect(result.out).toContain(`git apply --check ${example} && git apply ${example}`);
+    expect(result.out).toContain('Review the new issue form');
     expect(result.err).toBe('');
+    const patch = join(await rootDir(), 'issue-form.patch');
+    const target = await rootDir();
+    await writeFile(patch, issueFormPatch());
+    expect(git(target, ['--check', patch], '').status).toBe(0);
+    expect(git(target, [patch], '').status).toBe(0);
+    expect(await readFile(join(target, formPath), 'utf8')).toContain('name: Scope a project');
   });
 });
