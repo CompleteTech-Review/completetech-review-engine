@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CHECK = ROOT / 'scripts/check_tenant_isolation.mjs'
 FILES = {
-    'sql.json': {'packages/db/test/tenant-table-matrix.pg.test.ts': 'organizations rejects both directions of cross-tenant SELECT/INSERT/UPDATE/DELETE'},
+    'sql.json': {'packages/db/test/tenant-table-matrix.pg.test.ts': 'requires an explicit fixture for every tenant table and a justified global exception for every other table'},
     'cache.json': {
         'packages/github-app/test/token-cache.test.ts': 'isolates a different installation scope',
         'packages/github-app/test/installation-client.test.ts': 'caches only until the exact 60-second margin and isolates bindings',
@@ -32,8 +32,24 @@ class ReportGuardTest(unittest.TestCase):
                  'assertionResults': [{'status': 'passed', 'title': title}]}
                 for path, title in files.items()
             ]
-            self.write(name, {'success': True, 'numTotalTests': len(results),
-                              'numPassedTests': len(results), 'numFailedTests': 0,
+            if name == 'sql.json':
+                baseline = ROOT / 'packages/db/test/fixtures/migration-catalog-pg16.json'
+                columns = json.loads(baseline.read_text())['catalog']
+                tables = ['tenants'] + [
+                    row['name'].removesuffix('.tenant_id') for row in columns
+                    if row['kind'] == 'column' and row['name'].endswith('.tenant_id')
+                ]
+                results[0]['assertionResults'].extend(
+                    {'status': 'passed', 'title': f'{table} rejects both directions of cross-tenant SELECT/INSERT/UPDATE/DELETE'}
+                    for table in tables
+                )
+                results[0]['assertionResults'].append({
+                    'status': 'passed',
+                    'title': 'uses a non-owner, non-bypass role with real PostgreSQL row security active',
+                })
+            count = sum(len(result['assertionResults']) for result in results)
+            self.write(name, {'success': True, 'numTotalTests': count,
+                              'numPassedTests': count, 'numFailedTests': 0,
                               'numPendingTests': 0, 'numTodoTests': 0, 'testResults': results})
 
     def write(self, name, report):
@@ -47,6 +63,26 @@ class ReportGuardTest(unittest.TestCase):
 
     def test_passes_complete_reports(self):
         self.assertEqual(self.check().returncode, 0)
+
+    def test_rejects_partial_or_duplicate_matrix_even_when_totals_agree(self):
+        report = self.read('sql.json')
+        result = report['testResults'][0]
+        cases = result['assertionResults']
+        for name, mutated in {
+            'one table only': cases[2:3],
+            'no inventory': cases[1:],
+            'no tenant root': cases[:1] + cases[2:],
+            'no restricted role': cases[:-1],
+            'one missing table': cases[:2] + cases[3:],
+            'duplicate table': cases + cases[1:2],
+            'duplicate replaces a missing table': cases[:2] + cases[1:2] + cases[3:],
+            'unexpected table': cases + [dict(cases[1], title='unknown_' + cases[1]['title'])],
+        }.items():
+            with self.subTest(name=name):
+                result['assertionResults'] = mutated
+                report['numPassedTests'] = report['numTotalTests'] = len(mutated)
+                self.write('sql.json', report)
+                self.assertNotEqual(self.check().returncode, 0)
 
     def test_rejects_missing_and_invalid_reports(self):
         (self.directory / 'sql.json').unlink()

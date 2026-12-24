@@ -6,7 +6,11 @@ The **Tenant isolation nightly** workflow runs at 03:17 UTC daily and can be run
 manually. It exercises the restricted PostgreSQL role's cross-tenant table matrix,
 installation token cache scopes, worker task routing, identity denial and the
 telemetry privacy projection. The report guard requires every selected file to
-contain passing tests, no skips, and the named isolation assertions. The **Evidence
+contain passing tests, no skips, and the named isolation assertions. For SQL it
+requires the live inventory and restricted role assertions plus one cross-tenant CRUD case for
+`tenants` and every table with a `tenant_id` column in the committed migration
+catalog. Missing, duplicate or unexpected table cases fail the check.
+The **Evidence
 operator contract** workflow runs at 03:37 UTC daily and can also be run manually.
 It requires PostgreSQL and LocalStack evidence storage, signed download and KMS
 context checks. Check both workflow histories for a completed run each day. Scheduled
