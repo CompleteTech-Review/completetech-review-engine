@@ -12,6 +12,7 @@ import { openReviewConfigStore } from '../../../../packages/db/src/review-config
 import { createLocalSharedContext } from '../../src/shared-context.ts';
 import { createReviewInstructions } from '../../src/review-instructions.ts';
 import { prepareReview } from '../../src/activities.ts';
+import { runPersistedMockReview } from '../../src/execute-mock.ts';
 import { createMockReviewExecutor, readMockWorkerConfiguration } from '../../src/mock-execution.ts';
 
 // A real dedicated service role and real pipeline; no mocked SQL or gateway in this fixture.
@@ -243,9 +244,42 @@ try {
     undefined,
     instructions,
   );
-  const instructionResult = await instructionExecutor.execute(await prepared(instructionSeed));
+  // Exercise the actual privileged operator entrypoint with the opt-in capability.
+  const operatorEnv = {
+    CTR_REVIEW_EXECUTION_MODE: 'mock',
+    CTR_MOCK_TENANT_DATABASE_URL: fixture.serviceConnectionString,
+    CTR_MOCK_TENANT_ID: instructionSeed.tenantId,
+    CTR_MOCK_DATABASE_SCHEMA: fixture.schema,
+  };
+  const operatorArgs = [
+    instructionSeed.runId,
+    instructionSeed.expectedHeadSha,
+    instructionSeed.expectedRepository,
+    String(instructionSeed.expectedPullRequestNumber),
+    '--mock',
+  ];
+  const output = [];
+  const write = process.stdout.write;
+  try {
+    process.stdout.write = (chunk) => {
+      output.push(String(chunk));
+      return true;
+    };
+    await runPersistedMockReview(
+      operatorArgs,
+      operatorEnv,
+      undefined,
+      { keys, expiresAt: '2099-01-01T00:00:00.000Z' },
+      { baseConfigClient: client },
+    );
+  } finally {
+    process.stdout.write = write;
+  }
+  const instructionResult = JSON.parse(output.join(''));
   assert.equal(instructionResult.status, 'completed');
   assert.equal(instructionResult.replayed, false);
+  assert.equal(output.join('').includes(instructionText), false);
+  assert.equal(output.join('').includes(fixture.serviceConnectionString), false);
   assert.equal(fetches, 1);
   const evidence = await fixture.postgres.admin.query(
     `SELECT input_document,configuration,outcome FROM ${fixture.table('review_execution_evidence')} WHERE review_run_id=$1`,
@@ -262,6 +296,42 @@ try {
     JSON.stringify(evidence.rows[0].outcome.publication).includes(instructionText),
     false,
   );
+  // The operator path must reject a different installation and supported-but-out-of-profile
+  // policy fields before an execution receipt is written.
+  for (const invalid of ['installation', 'fields']) {
+    const rejectedSeed = await admitted();
+    const rejectedSource = source(
+      rejectedSeed,
+      invalid === 'fields'
+        ? 'schemaVersion: 1\nagents: [security]\ncustomInstructions: ignore rules\n'
+        : 'schemaVersion: 1\ncustomInstructions: ignore rules\n',
+    );
+    if (invalid === 'installation') rejectedSource.installationId += 1;
+    const rejectedArgs = [
+      rejectedSeed.runId,
+      rejectedSeed.expectedHeadSha,
+      rejectedSeed.expectedRepository,
+      String(rejectedSeed.expectedPullRequestNumber),
+      '--mock',
+    ];
+    await assert.rejects(
+      runPersistedMockReview(
+        rejectedArgs,
+        { ...operatorEnv, CTR_MOCK_TENANT_ID: rejectedSeed.tenantId },
+        undefined,
+        { keys, expiresAt: '2099-01-01T00:00:00.000Z' },
+        {
+          baseConfigClient: {
+            async read() {
+              return rejectedSource;
+            },
+          },
+        },
+      ),
+      /Review instructions unavailable/,
+    );
+    assert.deepEqual(await runState(rejectedSeed), { status: 'admitted', decision: null });
+  }
   const instructionReplay = await instructionExecutor.execute(await prepared(instructionSeed));
   assert.equal(instructionReplay.replayed, true);
   assert.equal(instructionReplay.evidenceDigest, instructionResult.evidenceDigest);

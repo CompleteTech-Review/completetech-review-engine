@@ -19,3 +19,9 @@ A retry rechecks admission and the configuration binding before reading prior ex
 Deploy the worker and storage changes together. In addition to existing admission and execution permissions the restricted role needs SELECT, INSERT and UPDATE (id) on the config table. The column grant allows the binding trigger's row lock. Verified rows are immutable. To roll back, stop new opt-ins, drain bound work with this version and preserve the snapshots and receipts. No schema change is required.
 
 The restricted PostgreSQL worker test uses a synthetic base client and the real parser, worker thread and dry-run publisher. It exercises concurrent-safe binding, redaction, replay and an installation suspension. Deployment of the live base reader and the full repository policy profile remains separate from this engineering contract for #620.
+
+### Privileged persisted operator opt-in
+
+A trusted in-process operator may pass a fifth argument, `{ baseConfigClient }`, to `runPersistedMockReview(args, environment, signal, sharedContext, instructionProfile)`. The fourth argument supplies the key service and expiration for the shared context. The server must authorize the client for the review installation and repository. The loader checks the returned identity against the admitted capture and reads the capture's base commit. The operator owns and closes the client. The command line and ordinary worker leave this profile disabled. Never accept this capability from public requests or queue messages.
+
+This profile accepts only `schemaVersion` and `customInstructions`. The loader rejects additional policy fields before execution, even if those fields are valid under the full repository schema. The operator also rejects the observed-agent profile and missing shared context. Full repository policy enforcement and live worker deployment remain separate work.
