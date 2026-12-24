@@ -119,7 +119,67 @@ export type PlannerClaim =
       readonly receipt: PlannerReceipt;
       readonly epoch: string;
     };
+export interface PlannerInterviewQuestionInput {
+  readonly question: number;
+  readonly position: number;
+  readonly specialistId: string;
+  readonly prompt: string;
+  readonly options: readonly { readonly key: string; readonly text: string }[];
+}
+export interface PlannerInterviewRegistration {
+  readonly tenantId: string;
+  readonly repositoryId: string;
+  readonly issueNumber: number;
+  readonly sessionKey: string;
+  readonly roundLimit: number;
+  readonly roundNumber: number;
+  readonly commentId: number;
+  readonly body: string;
+  readonly bodyHash: string;
+  readonly questions: readonly PlannerInterviewQuestionInput[];
+  readonly engagements: readonly { readonly specialistId: string; readonly reason: string }[];
+  readonly liveAppId: number;
+  readonly liveActorId: number;
+  readonly liveCommentHash: string;
+  readonly verifiedAt: string;
+}
+export interface PlannerInterviewRound {
+  readonly roundId: string;
+  readonly body: string;
+  readonly questions: readonly { readonly question: number; readonly options: readonly string[] }[];
+}
+export interface PlannerInterviewDecisionInput {
+  readonly tenantId: string;
+  readonly referenceId: string;
+  readonly observationFence: string;
+  readonly actorId: number;
+  readonly actorLogin: string;
+  readonly liveCommentHash?: string;
+  readonly liveAppId?: number;
+  readonly liveActorId?: number;
+  readonly liveUpdatedAt?: string;
+  readonly permission: PlannerPermission;
+  readonly permissionSource: 'github_live' | 'unresolved';
+  readonly permissionCheckedAt: string;
+}
+export type PlannerInterviewOutcome = 'accepted' | 'denied' | 'unavailable' | 'invalid' | 'stale';
 export interface PlannerStore {
+  registerInterviewRound(
+    input: PlannerInterviewRegistration,
+    signal?: AbortSignal,
+  ): Promise<{ readonly roundId: string }>;
+  getInterviewRound(
+    input: {
+      readonly tenantId: string;
+      readonly referenceId: string;
+      readonly observationFence: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<PlannerInterviewRound | null>;
+  recordInterviewDecision(
+    input: PlannerInterviewDecisionInput,
+    signal?: AbortSignal,
+  ): Promise<{ readonly id: string; readonly outcome: PlannerInterviewOutcome }>;
   ignoreDelivery(
     input: {
       readonly tenantId: string;
@@ -497,6 +557,95 @@ function leaseInput(input: PlannerLeaseInput): PlannerLeaseInput {
   return x;
 }
 
+type InterviewQuestion = { id: string; question: number; options: { key: string; text: string }[] };
+// Every registered option appears exactly once. All other bytes must match the
+// sealed baseline, including line endings and non-option checkboxes.
+function interviewChoices(
+  body: string,
+  edited: string,
+  questions: readonly InterviewQuestion[],
+): Map<string, string> | null {
+  if (Buffer.byteLength(body) > 65536 || Buffer.byteLength(edited) > 65536) return null;
+  const expected = new Map<string, { questionId: string; key: string }>();
+  for (const q of questions)
+    for (const option of q.options) {
+      const line = `- [ ] ${q.question}${option.key} ${option.text}`;
+      if (expected.has(line)) return null;
+      expected.set(line, { questionId: q.id, key: option.key });
+    }
+  if (!questions.length || !expected.size) return null;
+  const base = body.split('\n'),
+    incoming = edited.split('\n');
+  if (base.length !== incoming.length) return null;
+  const seen = new Set<string>(),
+    choices = new Map<string, string>();
+  for (let n = 0; n < base.length; n++) {
+    const line = base[n]!,
+      next = incoming[n]!;
+    const option = expected.get(line);
+    if (option) {
+      if (seen.has(line)) return null;
+      seen.add(line);
+      if (next === line) continue;
+      if (
+        next !== line.slice(0, 3) + 'x' + line.slice(4) &&
+        next !== line.slice(0, 3) + 'X' + line.slice(4)
+      )
+        return null;
+      if (choices.has(option.questionId)) return null;
+      choices.set(option.questionId, option.key);
+    } else if (line !== next || /^- \[[ xX]\]/u.test(line)) return null;
+  }
+  return seen.size === expected.size ? choices : null;
+}
+async function interviewQuestions(
+  q: TenantQueries,
+  tenantId: string,
+  roundId: string,
+): Promise<InterviewQuestion[]> {
+  const rows = (
+    await q.query<Row>(
+      `SELECT q.id,q.question_number,o.option_key,o.option_text
+    FROM planner_interview_questions q JOIN planner_interview_options o ON o.tenant_id=q.tenant_id AND o.question_id=q.id
+    WHERE q.tenant_id=$1 AND q.round_id=$2 ORDER BY q.position,o.option_key`,
+      [tenantId, roundId],
+    )
+  ).rows;
+  const result: InterviewQuestion[] = [];
+  for (const row of rows) {
+    let item = result.find((v) => v.id === row.id);
+    if (!item) {
+      item = { id: String(row.id), question: Number(row.question_number), options: [] };
+      result.push(item);
+    }
+    item.options.push({ key: String(row.option_key), text: String(row.option_text) });
+  }
+  return result;
+}
+function validGithubTime(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u.test(value))
+    return false;
+  const at = Date.parse(value);
+  return Number.isFinite(at) && new Date(at).toISOString() === value.replace('Z', '.000Z');
+}
+function validFence(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    epoch.test(value) &&
+    BigInt(value) > 0n &&
+    BigInt(value) <= 9223372036854775807n
+  );
+}
+async function recentObservation(q: TenantQueries, timestamp: string): Promise<boolean> {
+  const row = (
+    await q.query<{ recent: boolean }>(
+      "SELECT ($1::timestamptz <= clock_timestamp()+interval '1 second' AND $1::timestamptz >= clock_timestamp()-interval '15 seconds') AS recent",
+      [timestamp],
+    )
+  ).rows[0];
+  return row?.recent === true;
+}
+
 /** Server-owned commands only. Preview authorization never grants object writes. */
 export function createPlannerStore(database: TenantDatabase): PlannerStore {
   async function run<T>(
@@ -594,6 +743,484 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
     );
   }
   return {
+    async registerInterviewRound(input, signal) {
+      const x = snapshot(() => JSON.parse(JSON.stringify(input)) as PlannerInterviewRegistration);
+      requireInput(object(x) !== null);
+      tenantReference(x.tenantId, x.repositoryId);
+      const bounded = (v: unknown, max: number) =>
+        typeof v === 'string' &&
+        Buffer.byteLength(v) > 0 &&
+        Buffer.byteLength(v) <= max &&
+        v.trim().length > 0 &&
+        !v.includes('\0') &&
+        !v.includes('\r') &&
+        !v.includes('\n');
+      requireInput(
+        positive(x.issueNumber) &&
+          x.issueNumber <= 2147483647 &&
+          bounded(x.sessionKey, 200) &&
+          Number.isInteger(x.roundLimit) &&
+          x.roundLimit >= 1 &&
+          x.roundLimit <= 100 &&
+          Number.isInteger(x.roundNumber) &&
+          x.roundNumber >= 1 &&
+          x.roundNumber <= x.roundLimit &&
+          positive(x.commentId) &&
+          positive(x.liveAppId) &&
+          positive(x.liveActorId) &&
+          typeof x.body === 'string' &&
+          Buffer.byteLength(x.body) > 0 &&
+          Buffer.byteLength(x.body) <= 65536 &&
+          Buffer.from(x.body).toString('utf8') === x.body &&
+          !x.body.includes('\0') &&
+          typeof x.bodyHash === 'string' &&
+          hash.test(x.bodyHash) &&
+          digest(x.body) === x.bodyHash &&
+          x.liveCommentHash === x.bodyHash &&
+          typeof x.verifiedAt === 'string' &&
+          Number.isFinite(Date.parse(x.verifiedAt)) &&
+          Array.isArray(x.engagements) &&
+          x.engagements.length > 0 &&
+          x.engagements.length <= 100 &&
+          Array.isArray(x.questions) &&
+          x.questions.length > 0 &&
+          x.questions.length <= 3,
+      );
+      requireInput(
+        x.engagements.every(
+          (e) => object(e) !== null && bounded(e.specialistId, 200) && bounded(e.reason, 4000),
+        ) && new Set(x.engagements.map((e) => e.specialistId)).size === x.engagements.length,
+      );
+      requireInput(
+        x.questions.every(
+          (v) =>
+            object(v) !== null &&
+            Number.isInteger(v.question) &&
+            v.question >= 1 &&
+            v.question <= 999 &&
+            Number.isInteger(v.position) &&
+            v.position >= 1 &&
+            v.position <= 3 &&
+            x.engagements.some((e) => e.specialistId === v.specialistId) &&
+            bounded(v.prompt, 4000) &&
+            Array.isArray(v.options) &&
+            v.options.length >= 2 &&
+            v.options.length <= 26 &&
+            v.options.every(
+              (o: { key: string; text: string }) =>
+                object(o) !== null &&
+                typeof o.key === 'string' &&
+                /^[A-Z]$/u.test(o.key) &&
+                bounded(o.text, 1000),
+            ) &&
+            new Set(v.options.map((o: { key: string; text: string }) => o.key)).size ===
+              v.options.length,
+        ) &&
+          new Set(x.questions.map((v) => v.question)).size === x.questions.length &&
+          new Set(x.questions.map((v) => v.position)).size === x.questions.length,
+      );
+      const parsed = interviewChoices(
+        x.body,
+        x.body,
+        x.questions.map((v) => ({
+          id: String(v.question),
+          question: v.question,
+          options: v.options.map((o: { key: string; text: string }) => ({
+            key: o.key,
+            text: o.text,
+          })),
+        })),
+      );
+      requireInput(parsed !== null && parsed.size === 0);
+      return run(
+        x.tenantId,
+        async (q) => {
+          const current = await binding(q, x.tenantId, x.repositoryId);
+          if (!current || current.githubAppId !== x.liveAppId) return bad('unavailable');
+          await lock(q, sessionKey(x.tenantId, x.repositoryId, x.issueNumber));
+          const saved = await session(q, x.tenantId, x.repositoryId, x.issueNumber, current);
+          if (!saved || !(await recentObservation(q, x.verifiedAt))) return bad('conflict');
+          let interview = (
+            await q.query<Row>(
+              'SELECT * FROM planner_interviews WHERE tenant_id=$1 AND session_id=$2',
+              [x.tenantId, saved.id],
+            )
+          ).rows[0];
+          if (
+            interview &&
+            (interview.session_key !== x.sessionKey ||
+              Number(interview.round_limit) !== x.roundLimit)
+          )
+            return bad('conflict');
+          if (interview) {
+            const engagements = (
+              await q.query<Row>(
+                'SELECT specialist_id,reason FROM planner_interview_engagements WHERE tenant_id=$1 AND interview_id=$2 ORDER BY specialist_id',
+                [x.tenantId, interview.id],
+              )
+            ).rows
+              .map((e) => ({ specialistId: String(e.specialist_id), reason: e.reason }))
+              .sort((a, b) => a.specialistId.localeCompare(b.specialistId));
+            if (
+              !isDeepStrictEqual(
+                engagements,
+                [...x.engagements].sort((a, b) => a.specialistId.localeCompare(b.specialistId)),
+              )
+            )
+              return bad('conflict');
+            const prior = (
+              await q.query<Row>(
+                'SELECT * FROM planner_interview_rounds WHERE tenant_id=$1 AND interview_id=$2 AND round_number=$3',
+                [x.tenantId, interview.id, x.roundNumber],
+              )
+            ).rows[0];
+            if (prior) {
+              const rows = (
+                await q.query<Row>(
+                  'SELECT question_number,position,specialist_id,prompt,id FROM planner_interview_questions WHERE tenant_id=$1 AND round_id=$2 ORDER BY position',
+                  [x.tenantId, prior.id],
+                )
+              ).rows;
+              const existing = await Promise.all(
+                rows.map(async (r) => ({
+                  question: Number(r.question_number),
+                  position: Number(r.position),
+                  specialistId: r.specialist_id,
+                  prompt: r.prompt,
+                  options: (
+                    await q.query<Row>(
+                      'SELECT option_key,option_text FROM planner_interview_options WHERE tenant_id=$1 AND question_id=$2 ORDER BY option_key',
+                      [x.tenantId, r.id],
+                    )
+                  ).rows.map((o) => ({ key: o.option_key, text: o.option_text })),
+                })),
+              );
+              const wanted = [...x.questions]
+                .sort((a, b) => a.position - b.position)
+                .map((v) => ({
+                  ...v,
+                  options: [...v.options].sort((a, b) => a.key.localeCompare(b.key)),
+                }));
+              const sealed =
+                (
+                  await q.query(
+                    'SELECT 1 FROM planner_interview_round_seals WHERE tenant_id=$1 AND round_id=$2',
+                    [x.tenantId, prior.id],
+                  )
+                ).rows.length > 0;
+              return sealed &&
+                Number(prior.comment_id) === x.commentId &&
+                Number(prior.bot_actor_id) === x.liveActorId &&
+                prior.body === x.body &&
+                prior.body_hash === x.bodyHash &&
+                isDeepStrictEqual(existing, wanted)
+                ? ok({ roundId: String(prior.id) })
+                : bad('conflict');
+            }
+            const count = (
+              await q.query<{ count: string }>(
+                'SELECT count(*)::text AS count FROM planner_interview_rounds WHERE tenant_id=$1 AND interview_id=$2',
+                [x.tenantId, interview.id],
+              )
+            ).rows[0];
+            if (Number(count?.count) + 1 !== x.roundNumber) return bad('conflict');
+          } else if (x.roundNumber !== 1) return bad('conflict');
+          if (!interview) {
+            interview = (
+              await q.query<Row>(
+                'INSERT INTO planner_interviews (tenant_id,session_id,repository_id,session_key,round_limit) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+                [x.tenantId, saved.id, x.repositoryId, x.sessionKey, x.roundLimit],
+              )
+            ).rows[0];
+            if (!interview) throw new Error('Interview unavailable');
+            for (const e of x.engagements)
+              await q.query(
+                'INSERT INTO planner_interview_engagements (tenant_id,interview_id,specialist_id,reason) VALUES ($1,$2,$3,$4)',
+                [x.tenantId, interview.id, e.specialistId, e.reason],
+              );
+          }
+          const round = (
+            await q.query<Row>(
+              'INSERT INTO planner_interview_rounds (tenant_id,interview_id,round_number,comment_id,body,body_hash,bot_actor_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+              [
+                x.tenantId,
+                interview.id,
+                x.roundNumber,
+                x.commentId,
+                x.body,
+                x.bodyHash,
+                x.liveActorId,
+              ],
+            )
+          ).rows[0];
+          if (!round) throw new Error('Interview round unavailable');
+          for (const v of x.questions) {
+            const question = (
+              await q.query<Row>(
+                'INSERT INTO planner_interview_questions (tenant_id,interview_id,round_id,question_number,position,specialist_id,prompt) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+                [
+                  x.tenantId,
+                  interview.id,
+                  round.id,
+                  v.question,
+                  v.position,
+                  v.specialistId,
+                  v.prompt,
+                ],
+              )
+            ).rows[0];
+            if (!question) throw new Error('Interview question unavailable');
+            for (const o of v.options)
+              await q.query(
+                'INSERT INTO planner_interview_options (tenant_id,question_id,option_key,option_text) VALUES ($1,$2,$3,$4)',
+                [x.tenantId, question.id, o.key, o.text],
+              );
+          }
+          await q.query(
+            'INSERT INTO planner_interview_round_seals (tenant_id,interview_id,round_id) VALUES ($1,$2,$3)',
+            [x.tenantId, interview.id, round.id],
+          );
+          return ok({ roundId: String(round.id) });
+        },
+        signal,
+      );
+    },
+    async getInterviewRound(input, signal) {
+      const x = snapshot(() => ({
+        tenantId: input.tenantId,
+        referenceId: input.referenceId,
+        observationFence: input.observationFence,
+      }));
+      tenantReference(x.tenantId, x.referenceId);
+      requireInput(validFence(x.observationFence));
+      return run(
+        x.tenantId,
+        async (q) => {
+          const item = await delivery(q, x.tenantId, x.referenceId);
+          if (!item || item.action !== 'edited') return ok(null);
+          await lock(q, sessionKey(x.tenantId, item.binding.repositoryId, item.issueNumber));
+          const checked = await delivery(q, x.tenantId, x.referenceId);
+          if (!checked) return ok(null);
+          const saved = await session(
+            q,
+            x.tenantId,
+            checked.binding.repositoryId,
+            checked.issueNumber,
+            checked.binding,
+          );
+          if (!saved) return ok(null);
+          const fence = (
+            await q.query<Row>(
+              "SELECT id::text,reference_id,(created_at>clock_timestamp()-interval '15 seconds' AND created_at<=clock_timestamp()) AS recent FROM planner_comment_fences f WHERE f.tenant_id=$1 AND f.session_id=$2 AND f.comment_id=$3 ORDER BY f.id DESC LIMIT 1",
+              [x.tenantId, saved.id, checked.commentId],
+            )
+          ).rows[0];
+          if (
+            !fence ||
+            fence.id !== x.observationFence ||
+            fence.reference_id !== x.referenceId ||
+            fence.recent !== true
+          )
+            return bad('conflict');
+          const round = (
+            await q.query<Row>(
+              `SELECT r.* FROM planner_interview_rounds r JOIN planner_interviews i ON i.tenant_id=r.tenant_id AND i.id=r.interview_id JOIN planner_interview_round_seals s ON s.tenant_id=r.tenant_id AND s.round_id=r.id WHERE r.tenant_id=$1 AND i.session_id=$2 AND r.comment_id=$3`,
+              [x.tenantId, saved.id, checked.commentId],
+            )
+          ).rows[0];
+          if (
+            !round ||
+            typeof round.body !== 'string' ||
+            typeof round.body_hash !== 'string' ||
+            digest(round.body) !== round.body_hash
+          )
+            return ok(null);
+          const questions = await interviewQuestions(q, x.tenantId, String(round.id));
+          if (interviewChoices(round.body, round.body, questions) === null)
+            return bad('unavailable');
+          return ok({
+            roundId: String(round.id),
+            body: round.body,
+            questions: questions.map((v) => ({
+              question: v.question,
+              options: v.options.map((o: { key: string; text: string }) => o.key),
+            })),
+          });
+        },
+        signal,
+      );
+    },
+    async recordInterviewDecision(input, signal) {
+      const x = snapshot(() => ({
+        tenantId: input.tenantId,
+        referenceId: input.referenceId,
+        observationFence: input.observationFence,
+        actorId: input.actorId,
+        actorLogin: input.actorLogin,
+        liveCommentHash: input.liveCommentHash,
+        liveAppId: input.liveAppId,
+        liveActorId: input.liveActorId,
+        liveUpdatedAt: input.liveUpdatedAt,
+        permission: input.permission,
+        permissionSource: input.permissionSource,
+        permissionCheckedAt: input.permissionCheckedAt,
+      }));
+      tenantReference(x.tenantId, x.referenceId);
+      requireInput(
+        validFence(x.observationFence) &&
+          positive(x.actorId) &&
+          typeof x.actorLogin === 'string' &&
+          /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/u.test(x.actorLogin) &&
+          permissions.includes(x.permission) &&
+          (x.permissionSource === 'github_live' || x.permissionSource === 'unresolved') &&
+          typeof x.permissionCheckedAt === 'string' &&
+          Number.isFinite(Date.parse(x.permissionCheckedAt)) &&
+          (x.liveCommentHash === undefined ||
+            (typeof x.liveCommentHash === 'string' && hash.test(x.liveCommentHash))) &&
+          (x.liveAppId === undefined || positive(x.liveAppId)) &&
+          (x.liveActorId === undefined || positive(x.liveActorId)) &&
+          (x.liveUpdatedAt === undefined || validGithubTime(x.liveUpdatedAt)),
+      );
+      return run(
+        x.tenantId,
+        async (q) => {
+          const item = await delivery(q, x.tenantId, x.referenceId);
+          if (!item || item.action !== 'edited') return bad('unavailable');
+          await lock(q, sessionKey(x.tenantId, item.binding.repositoryId, item.issueNumber));
+          const checked = await delivery(q, x.tenantId, x.referenceId);
+          if (!checked) return bad('unavailable');
+          const saved = await session(
+            q,
+            x.tenantId,
+            checked.binding.repositoryId,
+            checked.issueNumber,
+            checked.binding,
+          );
+          if (!saved) return bad('unavailable');
+          const round = (
+            await q.query<Row>(
+              `SELECT r.* FROM planner_interview_rounds r JOIN planner_interviews i ON i.tenant_id=r.tenant_id AND i.id=r.interview_id JOIN planner_interview_round_seals s ON s.tenant_id=r.tenant_id AND s.round_id=r.id WHERE r.tenant_id=$1 AND i.session_id=$2 AND r.comment_id=$3`,
+              [x.tenantId, saved.id, checked.commentId],
+            )
+          ).rows[0];
+          if (
+            !round ||
+            typeof round.body !== 'string' ||
+            typeof round.body_hash !== 'string' ||
+            digest(round.body) !== round.body_hash
+          )
+            return bad('unavailable');
+          // Share the schema's completion lock so the audit outcome and answers
+          // observe completion in the same serialization order.
+          await lock(q, 'planner-interview:' + x.tenantId + ':' + String(round.interview_id));
+          const existing = (
+            await q.query<Row>(
+              'SELECT id,outcome FROM planner_interview_observations WHERE tenant_id=$1 AND reference_id=$2',
+              [x.tenantId, x.referenceId],
+            )
+          ).rows[0];
+          if (existing)
+            return ok({
+              id: String(existing.id),
+              outcome: existing.outcome as PlannerInterviewOutcome,
+            });
+          const fence = (
+            await q.query<Row>(
+              "SELECT id::text,reference_id,(created_at>clock_timestamp()-interval '15 seconds' AND created_at<=clock_timestamp()) AS recent FROM planner_comment_fences f WHERE f.tenant_id=$1 AND f.session_id=$2 AND f.comment_id=$3 ORDER BY f.id DESC LIMIT 1",
+              [x.tenantId, saved.id, checked.commentId],
+            )
+          ).rows[0];
+          if (
+            !fence ||
+            fence.id !== x.observationFence ||
+            fence.reference_id !== x.referenceId ||
+            fence.recent !== true
+          )
+            return bad('conflict');
+          const sender = object(checked.payload.sender),
+            comment = object(checked.payload.comment),
+            author = object(comment?.user);
+          const actorLogin =
+            typeof sender?.login === 'string' &&
+            /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/u.test(sender.login)
+              ? sender.login
+              : 'unresolved';
+          const identityMatches =
+            checked.senderId === x.actorId &&
+            sender?.login === x.actorLogin &&
+            sender?.type === 'User' &&
+            author?.type === 'Bot' &&
+            checked.commentAuthorId === Number(round.bot_actor_id);
+          const eventTime = validGithubTime(comment?.updated_at) ? comment.updated_at : null;
+          const prior = (
+            await q.query<Row>(
+              'SELECT max(event_updated_at)::text AS latest FROM planner_interview_observations WHERE tenant_id=$1 AND round_id=$2',
+              [x.tenantId, round.id],
+            )
+          ).rows[0];
+          const live =
+            identityMatches &&
+            x.liveCommentHash === digest(checked.commentBody) &&
+            x.liveAppId === checked.binding.githubAppId &&
+            x.liveActorId === checked.commentAuthorId &&
+            eventTime !== null &&
+            x.liveUpdatedAt === eventTime;
+          const questions = await interviewQuestions(q, x.tenantId, String(round.id));
+          const choices = interviewChoices(round.body, checked.commentBody, questions);
+          const completed =
+            (
+              await q.query(
+                'SELECT 1 FROM planner_interview_completions WHERE tenant_id=$1 AND interview_id=$2',
+                [x.tenantId, round.interview_id],
+              )
+            ).rows.length > 0;
+          let outcome: PlannerInterviewOutcome;
+          if (
+            !(await recentObservation(q, x.permissionCheckedAt)) ||
+            x.permissionSource !== 'github_live'
+          )
+            outcome = 'unavailable';
+          else if (
+            !live ||
+            completed ||
+            (prior?.latest && Date.parse(String(prior.latest)) >= Date.parse(eventTime!))
+          )
+            outcome = 'stale';
+          else if (!['admin', 'maintain', 'write'].includes(x.permission)) outcome = 'denied';
+          else if (!choices || choices.size !== questions.length) outcome = 'invalid';
+          else outcome = 'accepted';
+          const observed = (
+            await q.query<Row>(
+              'INSERT INTO planner_interview_observations (tenant_id,interview_id,round_id,reference_id,fence_id,actor_id,actor_login,permission,permission_source,permission_checked_at,live_body_hash,event_updated_at,outcome) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id',
+              [
+                x.tenantId,
+                round.interview_id,
+                round.id,
+                x.referenceId,
+                x.observationFence,
+                checked.senderId,
+                actorLogin,
+                x.permission,
+                x.permissionSource,
+                x.permissionCheckedAt,
+                x.liveCommentHash ?? null,
+                eventTime,
+                outcome,
+              ],
+            )
+          ).rows[0];
+          if (!observed) throw new Error('Interview observation unavailable');
+          if (outcome === 'accepted' && choices)
+            for (const [questionId, optionKey] of choices)
+              await q.query(
+                'INSERT INTO planner_interview_answers (tenant_id,interview_id,round_id,question_id,observation_id,option_key) VALUES ($1,$2,$3,$4,$5,$6)',
+                [x.tenantId, round.interview_id, round.id, questionId, observed.id, optionKey],
+              );
+          return ok({ id: String(observed.id), outcome });
+        },
+        signal,
+      );
+    },
     async putPreview(input, signal) {
       const x = snapshot(() => ({
         tenantId: input.tenantId,

@@ -1,8 +1,10 @@
 # Planner comment runtime
 
-**Source integration only:** migration 0037 is allocated for this planner contract. PostgreSQL, role, retention and loopback HTTP validation and catalog capture remain pending; the command and processor are not runtime-ready or merge-ready.
+**Source integration only:** migrations 0037 and 0053 provide the planner persistence
+contract. Deployment, retention validation and catalog capture remain pending; source
+tests alone do not establish production readiness or merge acceptance.
 
-Refs #660, #662, #680 and #844; CTR-REQ-038/039/040/052. This is a bounded
+Refs #660, #661, #662, #680 and #844; CTR-REQ-038/039/040/052. This is a bounded
 replacement engineering contract. The original Product Spec section 19A was not
 available. It does not establish generated-plan or independent-verifier acceptance.
 
@@ -60,14 +62,65 @@ origin or accepts an installation ID from a queue message.
 
 ```bash
 ctr-planner --config /run/secrets/planner.json preview REPOSITORY_UUID 42 /absolute/preview.json
+ctr-planner --config /run/secrets/planner.json register-round REPOSITORY_UUID 42 /absolute/round.json
 ctr-planner --config /run/secrets/planner.json process OUTBOX_UUID
 ```
 
 `preview` prints only an unverified-preview status, session ID, version and hash.
 `process` prints a bounded categorical result with receipt IDs, never source text,
 commands, App tokens or database credentials. It exits unsuccessfully for busy,
-unavailable or uncertain work. A receipt is ackable only after durable persistence
-and remote read-back. The command itself does not delete queue messages.
+unavailable or uncertain work. A command reply is ackable only after durable
+persistence and remote read-back; an interview edit is ackable after its durable
+decision. The command itself does not delete queue messages.
+
+## Checkbox answers
+
+An operator may register an already existing round comment against a session with a
+stored preview. Registration reads the current issue and comment using the bound
+planner App and requires the exact supplied body, comment ID, issue, bot author and
+App identity. It does not create or edit the comment. The round JSON has this shape
+(all values below are synthetic):
+
+```json
+{
+  "sessionKey": "example-interview",
+  "roundLimit": 2,
+  "roundNumber": 1,
+  "commentId": 12345,
+  "body": "Choose one:\n- [ ] 5A Alpha\n- [ ] 5B Beta",
+  "engagements": [{ "specialistId": "writer", "reason": "Example scope" }],
+  "questions": [
+    {
+      "question": 5,
+      "position": 1,
+      "specialistId": "writer",
+      "prompt": "Choose one",
+      "options": [
+        { "key": "A", "text": "Alpha" },
+        { "key": "B", "text": "Beta" }
+      ]
+    }
+  ]
+}
+```
+
+One to three questions and two to 26 options per question are supported. Each option
+must have exactly one baseline line `- [ ] <question><option> <text>`; option keys
+are uppercase letters. An edit can change only these checkbox markers and must check
+exactly one option for every question. The durable transaction retains accepted
+choices and audits rejected or unavailable attempts. It rechecks the current session,
+registered round, signed delivery, latest acquisition fence, live bot comment and
+the editing sender's current repository permission. The sender is taken from the
+signed event, not from the bot comment author. Replays are idempotent; stale,
+conflicting or unorderable edits cannot grant authority. No checkbox answer approves
+a preview, creates a draft, posts a reply or enables any object write.
+
+The signed event's comment update timestamp must equal the live GitHub timestamp and
+be strictly newer than previously observed edits. GitHub timestamps have one-second
+precision: a later, as-yet-unobserved edit in the same second that restores the same
+body cannot be distinguished from the earlier event using these facts. Observed
+timestamp collisions are rejected, and the retained sender is the sender of the
+signed event, not an assertion about the identity of an unseen later edit.
 
 ## Persistence, retry and isolation
 
@@ -139,7 +192,7 @@ and required CI run, this source is not merge acceptance. Prepared cases are not
 passing evidence.
 
 Live registered planner-App credentials, deployed tenant roles, interview and
-draft generation, checkbox edits, independent-verifier proof, actual object writes
+draft generation, independent-verifier proof, actual object writes
 and complete shared-queue planner routing remain open. The review-only reference
 consumer explicitly refuses planner work until composed with this processor and
 validated as a whole. Keep parent planning and M4 issues open.

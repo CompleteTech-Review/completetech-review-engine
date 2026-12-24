@@ -254,6 +254,21 @@ describe('planner-only scoped comments transport', () => {
   });
 
   it.each([
+    ['2026-12-24T10:12:13Z', '2026-12-24T10:12:13Z'],
+    ['2026-02-30T10:12:13Z', undefined],
+    ['2026-12-24T10:12:13.000Z', undefined],
+    ['2026-12-24T10:12:13+00:00', undefined],
+    [null, undefined],
+  ])(
+    'only exposes canonical, valid GitHub comment update timestamps %#',
+    async (source, expected) => {
+      const { client } = harness(() => json(comment(90, { updated_at: source })));
+      expect((await client.getComment(90)).updatedAt).toBe(expected);
+      client.close();
+    },
+  );
+
+  it.each([
     { id: 91 },
     { issue_url: 'https://evil.test/repos/owner/repo/issues/7' },
     { issue_url: 'https://api.github.com/repos/other/repo/issues/7' },

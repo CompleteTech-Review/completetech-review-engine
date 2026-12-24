@@ -19,6 +19,7 @@ describe.skipIf(!enabled)('actual planner store and owned GitHub HTTP protocol',
     });
     expect(JSON.parse(result.stdout)).toEqual({
       passed: [
+        'interview_registration_answers_denial_replay',
         'verified_receipt_and_replay',
         'lost_response_reconciliation',
         'uncertain_absent_marker',

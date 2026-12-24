@@ -32,6 +32,13 @@ export type PlannerProcessResult =
       plannerWrites: false;
     }>
   | Readonly<{
+      kind: 'interview_answer';
+      ackable: true;
+      auditId: string;
+      decision: 'accepted' | 'denied' | 'unavailable' | 'invalid' | 'stale';
+      plannerWrites: false;
+    }>
+  | Readonly<{
       kind: 'ignored_delivery';
       ackable: true;
       auditId: string;
@@ -51,6 +58,22 @@ export interface PlannerProcessorOptions {
   readonly plannerWrites?: false;
   /** Trusted implementation seam; the production CLI always uses the fixed-origin client. */
   readonly clientFactory?: (binding: PlannerBinding) => PlannerCommentClient;
+}
+
+interface RoundImport {
+  readonly sessionKey: string;
+  readonly roundLimit: number;
+  readonly roundNumber: number;
+  readonly commentId: number;
+  readonly body: string;
+  readonly questions: readonly Readonly<{
+    question: number;
+    position: number;
+    specialistId: string;
+    prompt: string;
+    options: readonly Readonly<{ key: string; text: string }>[];
+  }>[];
+  readonly engagements: readonly Readonly<{ specialistId: string; reason: string }>[];
 }
 
 export class PlannerRuntimeError extends Error {
@@ -182,6 +205,88 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
       if (delivery.retryBlocked) return unavailable('busy');
       const sender = record(delivery.payload.sender);
       const author = record(record(delivery.payload.comment).user);
+      // Round edits are handled before command routing: their author is the bot,
+      // but the actor to authorize is the human who edited the comment.
+      if (delivery.action === 'edited' && delivery.observationFence) {
+        const round = await store.getInterviewRound(
+          { ...input, observationFence: delivery.observationFence },
+          signal,
+        );
+        if (signal.aborted) return unavailable();
+        if (round) {
+          client = createClient(transportBinding(delivery.binding));
+          const actorLogin =
+            typeof sender.login === 'string' && login.test(sender.login)
+              ? sender.login
+              : 'unresolved';
+          let permission: 'admin' | 'maintain' | 'write' | 'read' | 'none' = 'none';
+          let permissionSource: 'github_live' | 'unresolved' = 'unresolved';
+          let permissionCheckedAt = new Date().toISOString();
+          let liveCommentHash: string | undefined;
+          let liveAppId: number | undefined;
+          let liveActorId: number | undefined;
+          let liveUpdatedAt: string | undefined;
+          try {
+            const live = await client.getComment(delivery.commentId, signal);
+            if (
+              live.id === delivery.commentId &&
+              live.issueNumber === delivery.issueNumber &&
+              live.actorType === 'Bot' &&
+              live.appId === delivery.binding.githubAppId &&
+              live.actorId === delivery.commentAuthorId &&
+              live.body === delivery.commentBody &&
+              author.type === 'Bot'
+            ) {
+              const issue = await client.getIssue(delivery.issueNumber, signal);
+              if (issue.number === delivery.issueNumber) {
+                liveCommentHash = hash(live.body);
+                liveAppId = live.appId;
+                liveActorId = live.actorId;
+                liveUpdatedAt = live.updatedAt;
+                if (
+                  sender.type === 'User' &&
+                  typeof sender.login === 'string' &&
+                  login.test(sender.login)
+                ) {
+                  const checked = await client.getPermission(actorLogin, delivery.senderId, signal);
+                  if (checked.actorId === delivery.senderId) {
+                    permission = checked.permission;
+                    permissionSource = 'github_live';
+                    permissionCheckedAt = checked.checkedAt;
+                  }
+                }
+              }
+            }
+          } catch {
+            // Unavailable live identity or permission cannot grant authority.
+          }
+          if (signal.aborted) return unavailable();
+          const decision = await store.recordInterviewDecision(
+            {
+              ...input,
+              observationFence: delivery.observationFence,
+              actorId: delivery.senderId,
+              actorLogin,
+              permission,
+              permissionSource,
+              permissionCheckedAt,
+              ...(liveCommentHash === undefined ? {} : { liveCommentHash }),
+              ...(liveAppId === undefined ? {} : { liveAppId }),
+              ...(liveActorId === undefined ? {} : { liveActorId }),
+              ...(liveUpdatedAt === undefined ? {} : { liveUpdatedAt }),
+            },
+            signal,
+          );
+          if (signal.aborted) return unavailable();
+          return Object.freeze({
+            kind: 'interview_answer',
+            ackable: true,
+            auditId: decision.id,
+            decision: decision.outcome,
+            plannerWrites: false,
+          });
+        }
+      }
       const ignoredReason =
         sender.type === 'Bot' && author.type === 'Bot'
           ? 'bot'
@@ -473,6 +578,97 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
         hash: draft.contentHash,
         plannerWrites: false as const,
       });
+    },
+    async registerInterviewRound(
+      input: Readonly<{
+        tenantId: string;
+        repositoryId: string;
+        issueNumber: number;
+        roundText: string;
+      }>,
+      signal?: AbortSignal,
+    ) {
+      let snapshot: typeof input;
+      let round: RoundImport;
+      try {
+        snapshot = Object.freeze({
+          tenantId: input.tenantId,
+          repositoryId: input.repositoryId,
+          issueNumber: input.issueNumber,
+          roundText: input.roundText,
+        });
+        if (
+          !allowed(snapshot.tenantId) ||
+          !uuid.test(snapshot.repositoryId) ||
+          !Number.isSafeInteger(snapshot.issueNumber) ||
+          snapshot.issueNumber < 1 ||
+          typeof snapshot.roundText !== 'string' ||
+          Buffer.byteLength(snapshot.roundText, 'utf8') > 262144
+        )
+          throw new Error('invalid');
+        round = JSON.parse(snapshot.roundText) as RoundImport;
+        if (
+          !round ||
+          typeof round !== 'object' ||
+          typeof round.body !== 'string' ||
+          !Number.isSafeInteger(round.commentId) ||
+          round.commentId < 1 ||
+          !Array.isArray(round.questions) ||
+          !Array.isArray(round.engagements)
+        )
+          throw new Error('invalid');
+      } catch {
+        throw new PlannerRuntimeError('invalid_input');
+      }
+      return bounded(async (operationSignal) => {
+        if (operationSignal.aborted) throw new PlannerRuntimeError('unavailable');
+        const draft = await store.getDraft(snapshot, operationSignal);
+        if (!draft || operationSignal.aborted) throw new PlannerRuntimeError('unavailable');
+        const client = createClient(transportBinding(draft.binding));
+        try {
+          const issue = await client.getIssue(snapshot.issueNumber, operationSignal);
+          const live = await client.getComment(round.commentId, operationSignal);
+          if (
+            operationSignal.aborted ||
+            issue.number !== snapshot.issueNumber ||
+            live.id !== round.commentId ||
+            live.issueNumber !== snapshot.issueNumber ||
+            live.actorType !== 'Bot' ||
+            live.appId !== draft.binding.githubAppId ||
+            live.body !== round.body
+          )
+            throw new PlannerRuntimeError('unavailable');
+          const verifiedAt = new Date().toISOString();
+          const saved = await store.registerInterviewRound(
+            {
+              tenantId: snapshot.tenantId,
+              repositoryId: snapshot.repositoryId,
+              issueNumber: snapshot.issueNumber,
+              sessionKey: round.sessionKey,
+              roundLimit: round.roundLimit,
+              roundNumber: round.roundNumber,
+              commentId: round.commentId,
+              body: round.body,
+              questions: round.questions,
+              engagements: round.engagements,
+              bodyHash: hash(round.body),
+              liveCommentHash: hash(live.body),
+              liveAppId: live.appId,
+              liveActorId: live.actorId,
+              verifiedAt,
+            },
+            operationSignal,
+          );
+          if (operationSignal.aborted) throw new PlannerRuntimeError('unavailable');
+          return Object.freeze({
+            status: 'interview_round_registered' as const,
+            roundId: saved.roundId,
+            plannerWrites: false as const,
+          });
+        } finally {
+          client.close();
+        }
+      }, signal);
     },
     async close() {
       closed = true;
