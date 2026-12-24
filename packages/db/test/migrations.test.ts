@@ -79,6 +79,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
       '0052',
       '0053',
       '0054',
+      '0055',
     ]);
   });
 
@@ -318,6 +319,7 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
         'subscriptions',
         'entitlements',
         'agent_manifests',
+        'agent_manifest_retention',
         'agent_configurations',
         'fusion_groups',
         'fusion_group_members',
@@ -354,6 +356,8 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
           'schema_migrations',
           'plans',
           'agent_manifests',
+          // Catalog-wide retention markers reveal no tenant or run identities.
+          'agent_manifest_retention',
           'security_audit_events',
           'webhook_installation_routes',
           'webhook_dispatch_routes',

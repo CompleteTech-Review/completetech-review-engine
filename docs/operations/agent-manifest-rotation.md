@@ -2,7 +2,8 @@
 
 `agent_manifests` is a global catalog shared by every tenant. A manifest row becomes
 immutable while any `agent_configurations`, `review_run_agents`, `fusion_group_members`,
-`findings`, `finding_votes` or `model_invocations` row references it. This runbook records
+`findings`, `finding_votes` or `model_invocations` row references it. Once a run
+agent or direct model invocation uses it, migration 0055 permanently retains the version even if the originating row is deleted. This runbook records
 how to rotate a manifest without updating or deleting history.
 
 ## Why a manifest is frozen
@@ -14,7 +15,10 @@ keys also use `ON DELETE RESTRICT`. There is no unfreeze path while a reference 
 manifest that is still referenced must stay in place so historical runs, findings, votes
 and model invocations remain attributable. A review run can cascade to its run agents and
 fusion groups, but other references may remain; do not rely on a cascade to unfreeze a
-manifest.
+manifest. Migration 0055 adds a durable global marker for every committed run-agent
+binding or model invocation and backfills existing rows of both kinds. Catalog
+mutation, run-agent writes and manifest-bearing invocation inserts require READ
+COMMITTED isolation. The down migration refuses to discard markers.
 
 ## Rotation procedure
 
@@ -26,8 +30,9 @@ manifest.
    at the new manifest id.
 4. Verify a new review run records the new id and that historical rows still resolve to
    the old id.
-5. Do not delete the old row while any reference exists. Retention and purge are a
-   separate owner/legal decision; see issue #986 and the retention section in
+5. Do not delete a version used by a run; the permanent marker prevents it. For
+   other versions, do not delete the old row while any reference exists. Retention
+   and purge are a separate owner/legal decision; see issue #986 and the retention section in
    [finding provenance](../architecture/finding-provenance.md#retention).
 
 If an update or delete is attempted on a referenced row, the trigger fails closed. Treat

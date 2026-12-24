@@ -25,9 +25,10 @@ registry, executable rubrics, runtime, thirty specialists or evaluation floors.
   must deliberately select the new parser and resolve its references before use.
   Passing v1 through the legacy parser is not a supported migration.
 
-No database migration is needed for the JSON document column. The v1 key and
-version shapes fit the existing `agent_manifests` constraints. Persistence,
-reference resolution, immutability and runtime enforcement remain separate work.
+The v1 key and version shapes fit the existing `agent_manifests` constraints.
+The trusted registry and run binding are described in the
+[registry contract](agent-manifest-registry.md); migration 0055 retains committed
+run bindings. Reference resolution and runtime enforcement remain separate work.
 
 ## Derivation and bounded acceptance for #419
 

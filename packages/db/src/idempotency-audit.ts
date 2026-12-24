@@ -370,6 +370,12 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'Agent manifest identity is the key and version pair.',
   },
   {
+    table: 'agent_manifest_retention',
+    mechanism: 'natural_key',
+    keyColumns: ['agent_manifest_id'],
+    note: 'A manifest retains one permanent marker across all run bindings.',
+  },
+  {
     table: 'agent_configurations',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'repository_id', 'agent_manifest_id', 'version'],

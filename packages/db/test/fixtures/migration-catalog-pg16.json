@@ -220,6 +220,11 @@
       "version": "0054",
       "name": "0054_review_lineage.sql",
       "checksum": "e3cb108baca0240d024a692f913ef3e0e9430188ccbb187b98e876e7c27c0545"
+    },
+    {
+      "version": "0055",
+      "name": "0055_agent_manifest_retention.sql",
+      "checksum": "9c43c43d1baf18fd98286dbaff65e2a968a0b653148deeee9a42986496028218"
     }
   ],
   "catalog": [
@@ -227,6 +232,11 @@
       "kind": "array_type",
       "name": "_agent_configurations",
       "definition": ["agent_configurations", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_agent_manifest_retention",
+      "definition": ["agent_manifest_retention", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -921,6 +931,29 @@
       "definition": [
         5,
         "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "agent_manifest_retention.agent_manifest_id",
+      "definition": [
+        1,
+        "uuid",
         true,
         null,
         "",
@@ -22174,6 +22207,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "agent_manifest_retention",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "agent_manifests",
       "definition": ["ctr", null, null]
     },
@@ -22715,6 +22753,22 @@
       "kind": "constraint",
       "name": "agent_configurations.agent_configurations_version_check",
       "definition": ["CHECK (version > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "agent_manifest_retention.agent_manifest_retention_agent_manifest_id_fkey",
+      "definition": [
+        "FOREIGN KEY (agent_manifest_id) REFERENCES agent_manifests(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "agent_manifest_retention.agent_manifest_retention_pkey",
+      "definition": ["PRIMARY KEY (agent_manifest_id)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -30532,6 +30586,16 @@
     },
     {
       "kind": "function",
+      "name": "prevent_agent_manifest_retention_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_agent_manifest_retention_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'agent manifest retention is immutable';\nEND;\n$function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "prevent_audit_event_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_audit_event_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'audit_events are append-only';\n  RETURN NULL;\nEND;\n$function$\n",
@@ -30682,6 +30746,16 @@
     },
     {
       "kind": "function",
+      "name": "prevent_retained_agent_manifest_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_retained_agent_manifest_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE retained boolean;\nBEGIN\n  IF TG_TABLE_NAME <> 'agent_manifests' OR TG_TABLE_SCHEMA IS DISTINCT FROM (\n    SELECT n.nspname FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid\n    JOIN pg_namespace n ON n.oid=p.pronamespace WHERE t.tgrelid=TG_RELID AND t.tgname=TG_NAME\n  ) THEN\n    RAISE EXCEPTION 'invalid retention trigger target';\n  END IF;\n  IF current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'manifest retention requires read committed isolation';\n  END IF;\n  EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.agent_manifest_retention WHERE agent_manifest_id=$1)', TG_TABLE_SCHEMA)\n    INTO retained USING OLD.id;\n  IF retained THEN\n    RAISE EXCEPTION 'agent manifest % is retained and is immutable', OLD.id;\n  END IF;\n  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "prevent_review_execution_evidence_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_execution_evidence_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review execution evidence is immutable' USING ERRCODE = '23514';\nEND;\n$function$\n",
@@ -30802,6 +30876,16 @@
     },
     {
       "kind": "function",
+      "name": "reject_duplicate_run_agent_binding()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.reject_duplicate_run_agent_binding()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE matches bigint;\nBEGIN\n  IF NEW.configuration_id IS NULL AND NEW.fusion_group_id IS NULL THEN\n    EXECUTE format('SELECT count(*) FROM %I.review_run_agents WHERE tenant_id=$1 AND review_run_id=$2 AND agent_manifest_id=$3 AND stage=$4 AND configuration_id IS NULL AND fusion_group_id IS NULL', TG_TABLE_SCHEMA)\n      INTO matches USING NEW.tenant_id, NEW.review_run_id, NEW.agent_manifest_id, NEW.stage;\n    IF matches > 1 THEN\n      RAISE EXCEPTION 'duplicate run agent binding' USING ERRCODE = '23505';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "repository_external_identity_guard()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.repository_external_identity_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF ROW(NEW.id,NEW.tenant_id,NEW.organization_id,NEW.installation_id,NEW.github_repo_id,NEW.full_name,NEW.archived)\n    IS DISTINCT FROM ROW(OLD.id,OLD.tenant_id,OLD.organization_id,OLD.installation_id,OLD.github_repo_id,OLD.full_name,OLD.archived)\n    AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c ON c.oid=TG_RELID WHERE r.rolname=current_user AND (r.rolsuper OR r.oid=c.relowner))\n  THEN RAISE EXCEPTION 'repository source identity requires operator provisioning' USING ERRCODE='42501'; END IF;\n  RETURN NEW;\nEND $function$\n",
@@ -30867,6 +30951,16 @@
         "CREATE OR REPLACE FUNCTION <fixture_schema>.reserve_usage(p_tenant_id uuid, p_account_id uuid, p_review_run_id uuid, p_idempotency_key text, p_units numeric, p_cost_micros bigint)\n RETURNS uuid\n LANGUAGE plpgsql\n SET search_path TO '<fixture_schema>', 'public'\nAS $function$\nDECLARE\n  existing uuid;\nBEGIN\n  PERFORM pg_advisory_xact_lock(\n    hashtext(p_tenant_id::text || ':' || p_idempotency_key)::bigint\n  );\n  SELECT id INTO existing\n    FROM usage_reservations\n   WHERE tenant_id = p_tenant_id AND idempotency_key = p_idempotency_key;\n  IF existing IS NOT NULL THEN\n    RETURN existing;\n  END IF;\n\n  INSERT INTO usage_reservations\n    (tenant_id, account_id, review_run_id, idempotency_key, requested_units, requested_cost_micros)\n  VALUES\n    (p_tenant_id, p_account_id, p_review_run_id, p_idempotency_key, p_units, p_cost_micros)\n  RETURNING id INTO existing;\n  RETURN existing;\nEND;\n$function$\n",
         "ctr",
         null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "retain_run_agent_manifest()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.retain_run_agent_manifest()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE locked_id uuid;\nBEGIN\n  IF TG_TABLE_NAME NOT IN ('review_run_agents', 'model_invocations') OR TG_TABLE_SCHEMA IS DISTINCT FROM (\n    SELECT n.nspname FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid\n    JOIN pg_namespace n ON n.oid=p.pronamespace WHERE t.tgrelid=TG_RELID AND t.tgname=TG_NAME\n  ) THEN\n    RAISE EXCEPTION 'invalid retention trigger target';\n  END IF;\n  IF current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'manifest retention requires read committed isolation';\n  END IF;\n  IF TG_TABLE_NAME = 'review_run_agents' AND TG_OP = 'UPDATE' THEN\n    IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id\n      OR NEW.review_run_id IS DISTINCT FROM OLD.review_run_id\n      OR NEW.agent_manifest_id IS DISTINCT FROM OLD.agent_manifest_id\n      OR NEW.configuration_id IS DISTINCT FROM OLD.configuration_id\n      OR NEW.fusion_group_id IS DISTINCT FROM OLD.fusion_group_id\n      OR NEW.stage IS DISTINCT FROM OLD.stage THEN\n      RAISE EXCEPTION 'run agent binding is immutable';\n    END IF;\n    RETURN NEW;\n  END IF;\n  -- Invocation changes to other fields do not create a new manifest use.\n  IF TG_TABLE_NAME = 'model_invocations' AND TG_OP = 'UPDATE'\n      AND NEW.agent_manifest_id IS NOT DISTINCT FROM OLD.agent_manifest_id THEN\n    RETURN NEW;\n  END IF;\n  IF NEW.agent_manifest_id IS NULL THEN RETURN NEW; END IF;\n  IF TG_WHEN = 'BEFORE' THEN\n    IF TG_TABLE_NAME = 'review_run_agents' THEN\n      PERFORM pg_advisory_xact_lock(hashtextextended(\n        'ctr-run-agent-v1:' || TG_TABLE_SCHEMA || ':' || NEW.tenant_id::text || ':' || NEW.review_run_id::text, 0));\n    END IF;\n    EXECUTE format('SELECT id FROM %I.agent_manifests WHERE id=$1 FOR UPDATE', TG_TABLE_SCHEMA)\n      INTO locked_id USING NEW.agent_manifest_id;\n    IF locked_id IS NULL THEN\n      RAISE EXCEPTION 'agent manifest missing';\n    END IF;\n  ELSE\n    EXECUTE format('INSERT INTO %I.agent_manifest_retention(agent_manifest_id) VALUES ($1) ON CONFLICT DO NOTHING', TG_TABLE_SCHEMA)\n      USING NEW.agent_manifest_id;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
         null
       ]
     },
@@ -31105,6 +31199,21 @@
       "name": "agent_configurations_tenant_repository_idx",
       "definition": [
         "CREATE INDEX agent_configurations_tenant_repository_idx ON <fixture_schema>.agent_configurations USING btree (tenant_id, repository_id, agent_manifest_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "agent_manifest_retention_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX agent_manifest_retention_pkey ON <fixture_schema>.agent_manifest_retention USING btree (agent_manifest_id)",
         true,
         true,
         true,
@@ -36433,6 +36542,29 @@
     {
       "kind": "index_column",
       "name": "agent_configurations_tenant_repository_idx.3",
+      "definition": [
+        "agent_manifest_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "agent_manifest_retention_pkey.1",
       "definition": [
         "agent_manifest_id",
         "uuid",
@@ -53745,12 +53877,32 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"agent_manifest_retention\", \"agent_manifest_retention_agent_manifest_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"agent_manifest_retention\", \"agent_manifest_retention_agent_manifest_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"agent_manifests\", \"agent_configurations_agent_manifest_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
     {
       "kind": "internal_trigger",
       "name": "[\"agent_manifests\", \"agent_configurations_agent_manifest_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"agent_manifests\", \"agent_manifest_retention_agent_manifest_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"agent_manifests\", \"agent_manifest_retention_agent_manifest_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -60325,6 +60477,26 @@
     },
     {
       "kind": "relation",
+      "name": "agent_manifest_retention",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        false,
+        false,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "agent_manifests",
       "definition": [
         "r",
@@ -62318,9 +62490,36 @@
     },
     {
       "kind": "trigger",
+      "name": "agent_manifest_retention.agent_manifest_retention_no_truncate",
+      "definition": [
+        "CREATE TRIGGER agent_manifest_retention_no_truncate BEFORE TRUNCATE ON agent_manifest_retention FOR EACH STATEMENT EXECUTE FUNCTION prevent_agent_manifest_retention_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "agent_manifest_retention.agent_manifest_retention_no_update_delete",
+      "definition": [
+        "CREATE TRIGGER agent_manifest_retention_no_update_delete BEFORE DELETE OR UPDATE ON agent_manifest_retention FOR EACH ROW EXECUTE FUNCTION prevent_agent_manifest_retention_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "agent_manifests.agent_manifests_immutable_when_referenced",
       "definition": [
         "CREATE TRIGGER agent_manifests_immutable_when_referenced BEFORE DELETE OR UPDATE ON agent_manifests FOR EACH ROW EXECUTE FUNCTION prevent_referenced_agent_manifest_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "agent_manifests.agent_manifests_immutable_when_retained",
+      "definition": [
+        "CREATE TRIGGER agent_manifests_immutable_when_retained BEFORE DELETE OR UPDATE ON agent_manifests FOR EACH ROW EXECUTE FUNCTION prevent_retained_agent_manifest_mutation()",
         "O",
         null
       ]
@@ -62870,6 +63069,24 @@
       "name": "model_invocations.model_invocations_feed_ledger",
       "definition": [
         "CREATE TRIGGER model_invocations_feed_ledger AFTER INSERT ON model_invocations FOR EACH ROW EXECUTE FUNCTION record_model_invocation_usage()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_invocations.model_invocations_retain_manifest",
+      "definition": [
+        "CREATE TRIGGER model_invocations_retain_manifest BEFORE INSERT OR UPDATE OF agent_manifest_id ON model_invocations FOR EACH ROW EXECUTE FUNCTION retain_run_agent_manifest()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_invocations.model_invocations_retain_manifest_after",
+      "definition": [
+        "CREATE TRIGGER model_invocations_retain_manifest_after AFTER INSERT OR UPDATE OF agent_manifest_id ON model_invocations FOR EACH ROW EXECUTE FUNCTION retain_run_agent_manifest()",
         "O",
         null
       ]
@@ -63581,6 +63798,33 @@
       "name": "review_run_agents.review_run_agents_key_immutable",
       "definition": [
         "CREATE TRIGGER review_run_agents_key_immutable BEFORE UPDATE ON review_run_agents FOR EACH ROW EXECUTE FUNCTION prevent_idempotency_key_change()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_run_agents.review_run_agents_no_duplicate_binding",
+      "definition": [
+        "CREATE TRIGGER review_run_agents_no_duplicate_binding AFTER INSERT ON review_run_agents FOR EACH ROW EXECUTE FUNCTION reject_duplicate_run_agent_binding()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_run_agents.review_run_agents_retain_manifest",
+      "definition": [
+        "CREATE TRIGGER review_run_agents_retain_manifest BEFORE INSERT OR UPDATE ON review_run_agents FOR EACH ROW EXECUTE FUNCTION retain_run_agent_manifest()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_run_agents.review_run_agents_retain_manifest_after",
+      "definition": [
+        "CREATE TRIGGER review_run_agents_retain_manifest_after AFTER INSERT ON review_run_agents FOR EACH ROW EXECUTE FUNCTION retain_run_agent_manifest()",
         "O",
         null
       ]
