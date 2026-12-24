@@ -29,18 +29,19 @@ persisted row's `finding_id` corresponds to `findingId`. Its `vote`,
 assessment fields, while core accepts omission of severity, evidence level,
 confidence and rationale for existing callers.
 
-Core requires a nonempty `agentId`. The vote row holds run-agent and manifest
-UUIDs, but does not directly define the core agent identifier. A future reader
-must obtain the intended identifier from an established runtime contract. It
-must not infer it from a UUID or substitute a placeholder. The row's `id`,
-`tenant_id`, `review_run_id`, `review_run_agent_id`, `agent_manifest_id`,
-`model_invocation_id`, `idempotency_key`, `details` and `created_at` have
-no direct fields in `ModelVoteSchema`. Their omission from a decision input
-does not remove the need to retain and validate provenance at the persistence
-boundary.
+Core requires a nonempty `agentId`. `readDecisionVotes` validates a trusted catalog
+record, checks its identity against the tenant's same-run specialist assignment and
+head, and uses the validated manifest key. It returns the mapped vote alongside its
+row identity, tenant, run, agent, manifest, invocation, idempotency key, details and
+creation time. The persisted finding UUID is the decision finding ID; callers must
+use that same ID for their decision findings. A missing or mismatched binding fails
+closed. The checked transaction and catalog capability are supplied by a separately
+authorized caller; the mock execution role has no vote read or write grant.
 
-The synthetic decision test illustrates the assessment field correspondence.
-The runtime reader and persisted-row integration remain future work.
+The PostgreSQL integration test exercises a persisted vote through
+`computeAgentDecision`. This bounded reader does not activate a production caller or
+produce votes. The M1 gateway/agent runtime's persisted mandatory-tool results and vote
+producer remain open work; the caller must supply mandatory-tool status separately.
 
 ## Duplicate findings
 

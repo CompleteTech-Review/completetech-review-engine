@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { EvidenceRecord, Finding } from '@ctr/core';
+import { computeAgentDecision, type EvidenceRecord, type Finding } from '@ctr/core';
+import { readDecisionVotes } from '../src/decision-votes.js';
+import type { AgentManifestLoader } from '../src/agent-manifest-binding.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { persistNormalizedFindings, verifyNormalizedFindings } from '../src/normalized-findings.js';
 import { openTenantDatabase, type TenantQueries } from '../src/tenant-database.js';
@@ -608,6 +610,104 @@ describe.runIf(enabled)(
       );
       expect(retained.rows).toEqual([{ model_invocation_id: sameRun, review_run_id: b.runId }]);
       expect(await counts(b)).toEqual({ findings: 1, evidence: 1, votes: 1 });
+    });
+
+    it('reads a persisted vote with validated specialist identity into the decision', async () => {
+      const b = await f.seed();
+      const other = await f.seed();
+      const finding = observation(b).finding;
+      const [receipt] = await persist(b);
+      const voteId = randomUUID();
+      await f.postgres.admin.query(
+        `INSERT INTO ${f.table('finding_votes')}
+         (id,tenant_id,finding_id,review_run_id,review_run_agent_id,agent_manifest_id,idempotency_key,vote,severity,evidence_level,confidence,rationale,details)
+         VALUES($1,$2,$3,$4,$5,$6,'vote-1','disagree','medium','static_tool',0.8,'Fixture rationale', '{"source":"fixture"}')`,
+        [voteId, b.tenantId, receipt!.persistedFindingId, b.runId, b.runAgentId, b.agentManifestId],
+      );
+      const manifest = f.manifests.get(b.agentManifestId)!;
+      const registry = { load: async () => manifest };
+      const binding = {
+        tenantId: b.tenantId,
+        runId: b.runId,
+        runAgentId: b.runAgentId,
+        headSha: b.headSha,
+        manifestKey: manifest.key,
+        manifestVersion: manifest.version,
+      };
+      const read = (
+        tenantId = b.tenantId,
+        value = binding,
+        loader: AgentManifestLoader = registry,
+      ) => f.voteDatabase.transaction(tenantId, (q) => readDecisionVotes(q, loader, value));
+      const votes = await read();
+      expect(votes).toHaveLength(1);
+      // A catalog adapter may recycle its result while the SQL query is in flight.
+      // Never relabel a persisted assessment with a later catalog identity.
+      const mutable = { ...manifest };
+      const observed = await f.voteDatabase.transaction(b.tenantId, (q) =>
+        readDecisionVotes(
+          {
+            query(sql, values) {
+              mutable.key = 'different-specialist';
+              mutable.id = other.agentManifestId;
+              return q.query(sql, values);
+            },
+          },
+          { load: async () => mutable },
+          binding,
+        ),
+      );
+      expect(observed).toEqual(votes);
+      expect(votes[0]!.vote).toEqual({
+        agentId: b.agentKey,
+        findingId: receipt!.persistedFindingId,
+        vote: 'disagree',
+        severity: 'medium',
+        evidenceLevel: 'static_tool',
+        confidence: 0.8,
+        rationale: 'Fixture rationale',
+      });
+      expect(votes[0]!.provenance).toMatchObject({
+        id: voteId,
+        tenantId: b.tenantId,
+        runId: b.runId,
+        runAgentId: b.runAgentId,
+        agentManifestId: b.agentManifestId,
+        modelInvocationId: null,
+        idempotencyKey: 'vote-1',
+        details: { source: 'fixture' },
+      });
+      const decision = computeAgentDecision({
+        findings: [{ ...finding, id: receipt!.persistedFindingId }],
+        votes: votes.map((v) => v.vote),
+      });
+      expect(decision.voteSummaries).toEqual([
+        { findingId: receipt!.persistedFindingId, agree: 0, disagree: 1, abstain: 0, total: 1 },
+      ]);
+      for (const [tenantId, value, loader] of [
+        [other.tenantId, binding, registry],
+        [b.tenantId, { ...binding, runId: other.runId }, registry],
+        [b.tenantId, { ...binding, runAgentId: other.runAgentId }, registry],
+        [b.tenantId, { ...binding, headSha: 'b'.repeat(40) }, registry],
+        [b.tenantId, binding, { load: async () => undefined }],
+        [b.tenantId, binding, { load: async () => ({ ...manifest, id: other.agentManifestId }) }],
+      ] as const)
+        await expect(read(tenantId, value, loader)).rejects.toThrow();
+      const empty = await f.voteDatabase.transaction(other.tenantId, (q) =>
+        readDecisionVotes(
+          q,
+          { load: async () => f.manifests.get(other.agentManifestId) },
+          {
+            tenantId: other.tenantId,
+            runId: other.runId,
+            runAgentId: other.runAgentId,
+            headSha: other.headSha,
+            manifestKey: other.agentKey,
+            manifestVersion: f.manifests.get(other.agentManifestId)!.version,
+          },
+        ),
+      );
+      expect(empty).toEqual([]);
     });
 
     it('enforces tenant isolation and denies catalog and vote reads to the restricted role', async () => {
