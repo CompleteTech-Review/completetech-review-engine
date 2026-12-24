@@ -84,14 +84,15 @@ jobs:
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
-    services:
+      INGRESS_PROFILE: direct
+    services: &ingress-services
       localstack:
         image: localstack/localstack:4.2.0
         env:
           SERVICES: sqs
         ports:
           - 4566:4566
-    steps:
+    steps: &ingress-steps
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,6 +128,7 @@ jobs:
           exit 1
 
       - name: Local SQS contract
+        if: ${{ env.INGRESS_PROFILE == 'direct' }}
         run: pnpm --filter @ctr/queue test:contract
         env:
           CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
@@ -146,7 +148,7 @@ jobs:
 
       - name: Joined durable ingress integration
         id: joined-ingress
-        run: pnpm --filter @ctr/api test:integration
+        run: pnpm --filter @ctr/api "test:integration:$INGRESS_PROFILE"
         env:
           CTR_INGRESS_INTEGRATION: '1'
           CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
@@ -157,28 +159,34 @@ jobs:
         if: ${{ failure() && steps.joined-ingress.outcome == 'failure' }}
         run: |
           staging_dir="$(mktemp -d "$RUNNER_TEMP/ingress-validated.XXXXXXXX")"
-          for variant in direct finite-send-latency; do
-            checkpoint="${CTR_REFERENCE_FAILURE_FILE}.${variant}.json"
-            if [ -e "$checkpoint" ] || [ -L "$checkpoint" ]; then
-              node apps/api/test/support/validate-reference-checkpoint.mjs "$checkpoint" "$staging_dir/$variant.json"
-            fi
-          done
+          checkpoint="${CTR_REFERENCE_FAILURE_FILE}.${INGRESS_PROFILE}.json"
+          if [ -e "$checkpoint" ] || [ -L "$checkpoint" ]; then
+            node apps/api/test/support/validate-reference-checkpoint.mjs "$checkpoint" "$staging_dir/$INGRESS_PROFILE.json"
+          fi
           printf 'staging-dir=%s\n' "$staging_dir" >> "$GITHUB_OUTPUT"
 
       - name: Retain sanitized ingress failure checkpoints
         if: ${{ failure() && steps.validate-ingress-failure.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ingress-gating-failure-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ steps.validate-ingress-failure.outputs.staging-dir }}/direct.json
-            ${{ steps.validate-ingress-failure.outputs.staging-dir }}/finite-send-latency.json
+          name: ingress-gating-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.INGRESS_PROFILE }}
+          path: ${{ steps.validate-ingress-failure.outputs.staging-dir }}/${{ env.INGRESS_PROFILE }}.json
           if-no-files-found: ignore
           retention-days: 3
 
+  durable-ingress-latency:
+    name: Durable ingress integration (finite send latency)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
+      INGRESS_PROFILE: finite-send-latency
+    services: *ingress-services
+    steps: *ingress-steps
+
   verify:
     name: Lint, typecheck, test, build
-    needs: [verify-core, durable-ingress]
+    needs: [verify-core, durable-ingress, durable-ingress-latency]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -188,8 +196,9 @@ jobs:
         env:
           VERIFY_CORE_RESULT: ${{ needs.verify-core.result }}
           DURABLE_INGRESS_RESULT: ${{ needs.durable-ingress.result }}
+          DURABLE_INGRESS_LATENCY_RESULT: ${{ needs.durable-ingress-latency.result }}
         run: |
-          test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success
+          test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success && test "$DURABLE_INGRESS_LATENCY_RESULT" = success
 
   workflow-lint:
     name: Workflow lint
@@ -249,8 +258,12 @@ jobs:
       - name: Required checks match workflow job names
         run: python3 scripts/check_required_checks.py
 
-      - name: Ruleset script regression tests
-        run: python3 -m unittest discover -s scripts/tests -p 'test_ruleset_scripts.py' -v
+      - name: Repository script regression tests
+        # Planning and Image policy each run their own suites.
+        run: |
+          find scripts/tests -type f -name 'test_*.py' \
+            ! -name test_ctr_plan.py ! -name 'test_image_*.py' \
+            -exec python3 -m unittest -v {} +
 
   policy-examples:
     name: OPA policy examples
@@ -341,7 +354,7 @@ jobs:
 
       - name: Run migration tests
         # The complementary required job runs shard 2/2; preserve bounded workers.
-        run: pnpm --filter @ctr/db test --maxWorkers=2 --shard=1/2
+        run: pnpm --filter @ctr/db test --config vitest.service.config.ts --maxWorkers=2 --shard=1/2
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
@@ -438,12 +451,9 @@ jobs:
       - name: Build database test dependencies
         run: pnpm --filter @ctr/db^... -r build
 
-      - name: Verify database shard discovery and synthetic dispatch
-        run: node --test scripts/database-shards.test.mjs
-
       - name: Run migration tests
         # The complementary required job runs shard 1/2; preserve bounded workers.
-        run: pnpm --filter @ctr/db test --maxWorkers=2 --shard=2/2
+        run: pnpm --filter @ctr/db test --config vitest.service.config.ts --maxWorkers=2 --shard=2/2
         env:
           DATABASE_URL: postgres://ctr:ctr@localhost:5432/ctr
           DB_TESTS_REQUIRED: '1'
@@ -478,8 +488,10 @@ jobs:
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
 
       - name: Build operator integration dependencies
@@ -592,9 +604,6 @@ jobs:
       - name: Build database verification dependencies
         run: pnpm --filter @ctr/db^... -r build
 
-      - name: Verify database shard discovery and synthetic dispatch
-        run: node --test scripts/database-shards.test.mjs
-
       - name: Run all seven owned PostgreSQL verification phases (shard 1/2)
         env:
           CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
@@ -647,9 +656,6 @@ jobs:
 
       - name: Build database verification dependencies
         run: pnpm --filter @ctr/db^... -r build
-
-      - name: Verify database shard discovery and synthetic dispatch
-        run: node --test scripts/database-shards.test.mjs
 
       - name: Run owned PostgreSQL verification suite (shard 2/2)
         env:

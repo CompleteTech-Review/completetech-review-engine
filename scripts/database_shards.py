@@ -68,11 +68,11 @@ SETUP = COMMON_BOOTSTRAP + [
         "run": "pnpm --filter @ctr/db exec tsx test/support/catalog-baseline.ts --inventory",
     },
     {"name": "Build database test dependencies", "run": "pnpm --filter @ctr/db^... -r build"},
-    {
-        "name": "Verify database shard discovery and synthetic dispatch",
-        "run": "node --test scripts/database-shards.test.mjs",
-    },
 ]
+SHARD_DISCOVERY = {
+    "name": "Verify database shard discovery and synthetic dispatch",
+    "run": "node --test scripts/database-shards.test.mjs",
+}
 OWNED_SETUP = COMMON_BOOTSTRAP + [
     {
         "name": "Install disposable fixture PostgreSQL binaries",
@@ -81,10 +81,6 @@ OWNED_SETUP = COMMON_BOOTSTRAP + [
     {
         "name": "Build database verification dependencies",
         "run": "pnpm --filter @ctr/db^... -r build",
-    },
-    {
-        "name": "Verify database shard discovery and synthetic dispatch",
-        "run": "node --test scripts/database-shards.test.mjs",
     },
 ]
 SMOKE_TAIL = [
@@ -184,9 +180,9 @@ def database_shard_problems(jobs: dict, workflow: dict) -> list[str]:
             "runs-on": "ubuntu-24.04",
             "timeout-minutes": 10,
             "services": SERVICE,
-            "steps": SETUP + [{
+            "steps": SETUP + ([SHARD_DISCOVERY] if index == 1 else []) + [{
                 "name": "Run migration tests",
-                "run": f"pnpm --filter @ctr/db test --maxWorkers=2 --shard={index}/2",
+                "run": f"pnpm --filter @ctr/db test --config vitest.service.config.ts --maxWorkers=2 --shard={index}/2",
                 "env": DATABASE_ENV,
             }] + (SMOKE_TAIL if index == 1 else []),
         }
