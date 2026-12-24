@@ -215,6 +215,11 @@
       "version": "0053",
       "name": "0053_planner_interview.sql",
       "checksum": "c33438bc44a3e74a6232ab7c72b91bb5e10fc4c659785209a5918cf9f203d6a3"
+    },
+    {
+      "version": "0054",
+      "name": "0054_review_lineage.sql",
+      "checksum": "2416d2fb722e948bb23ebd4392f3759ca2581b434ac053e12728aeb1167be404"
     }
   ],
   "catalog": [
@@ -262,6 +267,11 @@
       "kind": "array_type",
       "name": "_consensus_decisions",
       "definition": ["consensus_decisions", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_context_snapshots",
+      "definition": ["context_snapshots", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -372,6 +382,11 @@
       "kind": "array_type",
       "name": "_members",
       "definition": ["members", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_model_invocation_lineage",
+      "definition": ["model_invocation_lineage", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -622,6 +637,11 @@
       "kind": "array_type",
       "name": "_tier_mapping_versions",
       "definition": ["tier_mapping_versions", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_tool_executions",
+      "definition": ["tool_executions", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -2697,6 +2717,167 @@
         "integer",
         true,
         "0",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "context_snapshots.content_hash",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "context_snapshots.created_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "context_snapshots.head_sha",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "context_snapshots.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "context_snapshots.parent_id",
+      "definition": [
+        5,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "context_snapshots.review_run_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "context_snapshots.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
         "",
         "",
         null,
@@ -7435,6 +7616,190 @@
         "timestamp with time zone",
         true,
         "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_invocation_lineage.context_snapshot_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_invocation_lineage.created_at",
+      "definition": [
+        8,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_invocation_lineage.endpoint_fingerprint",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_invocation_lineage.head_sha",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_invocation_lineage.model_invocation_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_invocation_lineage.review_run_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_invocation_lineage.template_version",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_invocation_lineage.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
         "",
         "",
         null,
@@ -18722,6 +19087,213 @@
     },
     {
       "kind": "column",
+      "name": "tool_executions.context_snapshot_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tool_executions.created_at",
+      "definition": [
+        9,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tool_executions.evidence_artifact_id",
+      "definition": [
+        6,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tool_executions.head_sha",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tool_executions.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tool_executions.review_run_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tool_executions.status",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tool_executions.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "tool_executions.tool_name",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "usage_events.cost_micros",
       "definition": [
         7,
@@ -21527,6 +22099,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "context_snapshots",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "credit_ledger_entries",
       "definition": ["ctr", null, null]
     },
@@ -21633,6 +22210,11 @@
     {
       "kind": "composite_type",
       "name": "members",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "model_invocation_lineage",
       "definition": ["ctr", null, null]
     },
     {
@@ -21883,6 +22465,11 @@
     {
       "kind": "composite_type",
       "name": "tier_mapping_versions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "tool_executions",
       "definition": ["ctr", null, null]
     },
     {
@@ -22521,6 +23108,64 @@
       "kind": "constraint",
       "name": "consensus_decisions.consensus_decisions_votes_for_check",
       "definition": ["CHECK (votes_for >= 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_check",
+      "definition": ["CHECK (parent_id IS NULL OR parent_id <> id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_content_hash_check",
+      "definition": ["CHECK (content_hash ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_id_review_run_id_head_sha_tenant_id_key",
+      "definition": ["UNIQUE (id, review_run_id, head_sha, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_parent_id_review_run_id_head_sha_tenant__fkey",
+      "definition": [
+        "FOREIGN KEY (parent_id, review_run_id, head_sha, tenant_id) REFERENCES context_snapshots(id, review_run_id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_pkey",
+      "definition": ["PRIMARY KEY (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_review_run_id_head_sha_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, head_sha, tenant_id) REFERENCES review_runs(id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -23235,6 +23880,11 @@
       "kind": "constraint",
       "name": "evidence_artifacts.evidence_artifacts_head_sha_check",
       "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_artifacts.evidence_artifacts_lineage_key",
+      "definition": ["UNIQUE (id, review_run_id, head_sha, tenant_id)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -24442,6 +25092,71 @@
       "kind": "constraint",
       "name": "members.members_tenant_id_organization_id_login_key",
       "definition": ["UNIQUE (tenant_id, organization_id, login)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_invocation_lineage.model_invocation_lineage_context_snapshot_id_review_run_id_fkey",
+      "definition": [
+        "FOREIGN KEY (context_snapshot_id, review_run_id, head_sha, tenant_id) REFERENCES context_snapshots(id, review_run_id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_invocation_lineage.model_invocation_lineage_endpoint_fingerprint_check",
+      "definition": [
+        "CHECK (endpoint_fingerprint ~ '^[0-9a-f]{64}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_invocation_lineage.model_invocation_lineage_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_invocation_lineage.model_invocation_lineage_model_invocation_id_review_run_id_fkey",
+      "definition": [
+        "FOREIGN KEY (model_invocation_id, review_run_id, tenant_id) REFERENCES model_invocations(id, review_run_id, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_invocation_lineage.model_invocation_lineage_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, model_invocation_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_invocation_lineage.model_invocation_lineage_template_version_check",
+      "definition": [
+        "CHECK (octet_length(template_version) >= 1 AND octet_length(template_version) <= 512 AND template_version ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_invocation_lineage.model_invocation_lineage_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -28407,6 +29122,71 @@
     },
     {
       "kind": "constraint",
+      "name": "tool_executions.tool_executions_context_snapshot_id_review_run_id_head_sha_fkey",
+      "definition": [
+        "FOREIGN KEY (context_snapshot_id, review_run_id, head_sha, tenant_id) REFERENCES context_snapshots(id, review_run_id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "tool_executions.tool_executions_evidence_artifact_id_review_run_id_head_sh_fkey",
+      "definition": [
+        "FOREIGN KEY (evidence_artifact_id, review_run_id, head_sha, tenant_id) REFERENCES evidence_artifacts(id, review_run_id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "tool_executions.tool_executions_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "tool_executions.tool_executions_pkey",
+      "definition": ["PRIMARY KEY (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "tool_executions.tool_executions_status_check",
+      "definition": [
+        "CHECK (status = ANY (ARRAY['completed'::text, 'failed'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "tool_executions.tool_executions_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "tool_executions.tool_executions_tool_name_check",
+      "definition": [
+        "CHECK (octet_length(tool_name) >= 1 AND octet_length(tool_name) <= 512 AND tool_name ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "usage_events.usage_events_cost_micros_check",
       "definition": ["CHECK (cost_micros >= 0)", false, false, true, null]
     },
@@ -29723,6 +30503,16 @@
     },
     {
       "kind": "function",
+      "name": "prevent_review_lineage_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_lineage_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review lineage is immutable' USING ERRCODE = '23514';\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "prevent_review_run_change_area_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_run_change_area_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review run change areas are immutable' USING ERRCODE = '23514';\nEND $function$\n",
@@ -29846,6 +30636,16 @@
       "name": "require_finding_evidence()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.require_finding_evidence()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n  has_evidence boolean;\nBEGIN\n  EXECUTE format(\n    'SELECT EXISTS (\n       SELECT 1 FROM %I.finding_evidence\n       WHERE tenant_id = $1 AND finding_id = $2 AND evidence_level = $3\n     )',\n    TG_TABLE_SCHEMA\n  ) INTO has_evidence USING NEW.tenant_id, NEW.id, NEW.evidence_level;\n\n  IF NOT has_evidence THEN\n    RAISE EXCEPTION 'finding % requires evidence at level %', NEW.id, NEW.evidence_level;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "require_prior_context_parent()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.require_prior_context_parent()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE found_parent boolean;\nBEGIN\n  IF NEW.parent_id IS NOT NULL THEN\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.context_snapshots WHERE id=$1 AND review_run_id=$2 AND head_sha=$3 AND tenant_id=$4)', TG_TABLE_SCHEMA)\n      INTO found_parent USING NEW.parent_id, NEW.review_run_id, NEW.head_sha, NEW.tenant_id;\n    IF NOT found_parent THEN\n      RAISE EXCEPTION 'context parent must already exist in the same run' USING ERRCODE = '23503';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -30553,6 +31353,36 @@
     },
     {
       "kind": "index",
+      "name": "context_snapshots_id_review_run_id_head_sha_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX context_snapshots_id_review_run_id_head_sha_tenant_id_key ON <fixture_schema>.context_snapshots USING btree (id, review_run_id, head_sha, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "context_snapshots_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX context_snapshots_pkey ON <fixture_schema>.context_snapshots USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "credit_ledger_entries_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX credit_ledger_entries_id_tenant_id_key ON <fixture_schema>.credit_ledger_entries USING btree (id, tenant_id)",
@@ -30781,6 +31611,21 @@
       "name": "evidence_artifacts_expiry_idx",
       "definition": [
         "CREATE INDEX evidence_artifacts_expiry_idx ON <fixture_schema>.evidence_artifacts USING btree (expires_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_artifacts_lineage_key",
+      "definition": [
+        "CREATE UNIQUE INDEX evidence_artifacts_lineage_key ON <fixture_schema>.evidence_artifacts USING btree (id, review_run_id, head_sha, tenant_id)",
         true,
         true,
         true,
@@ -31801,6 +32646,21 @@
       "name": "members_tenant_organization_idx",
       "definition": [
         "CREATE INDEX members_tenant_organization_idx ON <fixture_schema>.members USING btree (tenant_id, organization_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "model_invocation_lineage_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX model_invocation_lineage_pkey ON <fixture_schema>.model_invocation_lineage USING btree (tenant_id, model_invocation_id)",
         true,
         true,
         true,
@@ -34408,6 +35268,21 @@
     },
     {
       "kind": "index",
+      "name": "tool_executions_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX tool_executions_pkey ON <fixture_schema>.tool_executions USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "usage_events_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX usage_events_id_tenant_id_key ON <fixture_schema>.usage_events USING btree (id, tenant_id)",
@@ -36831,6 +37706,144 @@
     },
     {
       "kind": "index_column",
+      "name": "context_snapshots_id_review_run_id_head_sha_tenant_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "context_snapshots_id_review_run_id_head_sha_tenant_id_key.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "context_snapshots_id_review_run_id_head_sha_tenant_id_key.3",
+      "definition": [
+        "head_sha",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "context_snapshots_id_review_run_id_head_sha_tenant_id_key.4",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "context_snapshots_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "context_snapshots_pkey.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "credit_ledger_entries_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -37571,6 +38584,98 @@
       "definition": [
         "expires_at",
         "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_lineage_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_lineage_key.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_lineage_key.3",
+      "definition": [
+        "head_sha",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_artifacts_lineage_key.4",
+      "definition": [
+        "tenant_id",
+        "uuid",
         false,
         "",
         "",
@@ -40997,6 +42102,52 @@
       "name": "members_tenant_organization_idx.2",
       "definition": [
         "organization_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_invocation_lineage_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_invocation_lineage_pkey.2",
+      "definition": [
+        "model_invocation_id",
         "uuid",
         false,
         "",
@@ -49964,6 +51115,52 @@
     },
     {
       "kind": "index_column",
+      "name": "tool_executions_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "tool_executions_pkey.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "usage_events_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -52305,6 +53502,66 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"context_snapshots_parent_id_review_run_id_head_sha_tenant__fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"context_snapshots_parent_id_review_run_id_head_sha_tenant__fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"context_snapshots_parent_id_review_run_id_head_sha_tenant__fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"context_snapshots_parent_id_review_run_id_head_sha_tenant__fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"context_snapshots_review_run_id_head_sha_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"context_snapshots_review_run_id_head_sha_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"context_snapshots_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"context_snapshots_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"model_invocation_lineage_context_snapshot_id_review_run_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"model_invocation_lineage_context_snapshot_id_review_run_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"tool_executions_context_snapshot_id_review_run_id_head_sha_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"tool_executions_context_snapshot_id_review_run_id_head_sha_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"credit_ledger_entries\", \"credit_ledger_entries_account_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -52472,6 +53729,16 @@
       "kind": "internal_trigger",
       "name": "[\"evidence_artifacts\", \"evidence_artifacts_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_artifacts\", \"tool_executions_evidence_artifact_id_review_run_id_head_sh_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_artifacts\", \"tool_executions_evidence_artifact_id_review_run_id_head_sh_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -53055,12 +54322,52 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"model_invocation_lineage\", \"model_invocation_lineage_context_snapshot_id_review_run_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_invocation_lineage\", \"model_invocation_lineage_context_snapshot_id_review_run_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_invocation_lineage\", \"model_invocation_lineage_model_invocation_id_review_run_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_invocation_lineage\", \"model_invocation_lineage_model_invocation_id_review_run_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_invocation_lineage\", \"model_invocation_lineage_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_invocation_lineage\", \"model_invocation_lineage_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"model_invocations\", \"finding_votes_model_invocation_id_review_run_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
     {
       "kind": "internal_trigger",
       "name": "[\"model_invocations\", \"finding_votes_model_invocation_id_review_run_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_invocations\", \"model_invocation_lineage_model_invocation_id_review_run_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_invocations\", \"model_invocation_lineage_model_invocation_id_review_run_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -54585,6 +55892,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"context_snapshots_review_run_id_head_sha_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"context_snapshots_review_run_id_head_sha_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"review_runs\", \"evidence_artifacts_review_run_id_head_sha_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -55025,6 +56342,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"tenants\", \"context_snapshots_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"context_snapshots_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"tenants\", \"credit_ledger_entries_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -55202,6 +56529,16 @@
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"members_tenant_id_fkey\", 9, \"\\\"RI_FKey_cascade_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"model_invocation_lineage_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"model_invocation_lineage_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -55635,6 +56972,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"tenants\", \"tool_executions_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"tool_executions_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"tenants\", \"usage_events_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -55751,6 +57098,36 @@
     {
       "kind": "internal_trigger",
       "name": "[\"tier_mapping_versions\", \"tier_mapping_versions_tenant_id_pool_id_pool_version_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tool_executions\", \"tool_executions_context_snapshot_id_review_run_id_head_sha_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tool_executions\", \"tool_executions_context_snapshot_id_review_run_id_head_sha_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tool_executions\", \"tool_executions_evidence_artifact_id_review_run_id_head_sh_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tool_executions\", \"tool_executions_evidence_artifact_id_review_run_id_head_sh_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tool_executions\", \"tool_executions_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tool_executions\", \"tool_executions_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -56377,6 +57754,30 @@
     },
     {
       "kind": "policy",
+      "name": "context_snapshots.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "context_snapshots.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "credit_ledger_entries.ctr_tenant_access",
       "definition": [
         "*",
@@ -56870,6 +58271,30 @@
     {
       "kind": "policy",
       "name": "members.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_invocation_lineage.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_invocation_lineage.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -58033,6 +59458,30 @@
     },
     {
       "kind": "policy",
+      "name": "tool_executions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "tool_executions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "usage_events.ctr_tenant_access",
       "definition": [
         "*",
@@ -58434,6 +59883,26 @@
     {
       "kind": "relation",
       "name": "consensus_decisions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "context_snapshots",
       "definition": [
         "r",
         null,
@@ -58874,6 +60343,26 @@
     {
       "kind": "relation",
       "name": "members",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "model_invocation_lineage",
       "definition": [
         "r",
         null,
@@ -59933,6 +61422,26 @@
     },
     {
       "kind": "relation",
+      "name": "tool_executions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "usage_events",
       "definition": [
         "r",
@@ -60388,6 +61897,33 @@
     },
     {
       "kind": "trigger",
+      "name": "context_snapshots.context_parent_must_exist",
+      "definition": [
+        "CREATE TRIGGER context_parent_must_exist BEFORE INSERT ON context_snapshots FOR EACH ROW EXECUTE FUNCTION require_prior_context_parent()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "context_snapshots.review_lineage_immutable",
+      "definition": [
+        "CREATE TRIGGER review_lineage_immutable BEFORE DELETE OR UPDATE ON context_snapshots FOR EACH ROW EXECUTE FUNCTION prevent_review_lineage_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "context_snapshots.review_lineage_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_lineage_prevent_truncate BEFORE TRUNCATE ON context_snapshots FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_lineage_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "credit_ledger_entries.billing_history_append_only",
       "definition": [
         "CREATE TRIGGER billing_history_append_only BEFORE DELETE OR UPDATE ON credit_ledger_entries FOR EACH ROW EXECUTE FUNCTION prevent_billing_history_mutation()",
@@ -60697,6 +62233,24 @@
       "name": "member_roles.member_roles_set_key",
       "definition": [
         "CREATE TRIGGER member_roles_set_key BEFORE INSERT ON member_roles FOR EACH ROW EXECUTE FUNCTION set_member_role_key()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_invocation_lineage.review_lineage_immutable",
+      "definition": [
+        "CREATE TRIGGER review_lineage_immutable BEFORE DELETE OR UPDATE ON model_invocation_lineage FOR EACH ROW EXECUTE FUNCTION prevent_review_lineage_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_invocation_lineage.review_lineage_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_lineage_prevent_truncate BEFORE TRUNCATE ON model_invocation_lineage FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_lineage_mutation()",
         "O",
         null
       ]
@@ -61624,6 +63178,24 @@
       "name": "tier_mapping_versions.no_truncate",
       "definition": [
         "CREATE TRIGGER no_truncate BEFORE TRUNCATE ON tier_mapping_versions FOR EACH STATEMENT EXECUTE FUNCTION guard_registry_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "tool_executions.review_lineage_immutable",
+      "definition": [
+        "CREATE TRIGGER review_lineage_immutable BEFORE DELETE OR UPDATE ON tool_executions FOR EACH ROW EXECUTE FUNCTION prevent_review_lineage_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "tool_executions.review_lineage_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_lineage_prevent_truncate BEFORE TRUNCATE ON tool_executions FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_lineage_mutation()",
         "O",
         null
       ]

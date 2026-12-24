@@ -105,6 +105,18 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     commit_snapshot_id: id('commit_snapshots'),
     head_sha: head,
   });
+  add('context_snapshots', {
+    review_run_id: id('review_runs'),
+    head_sha: head,
+    content_hash: digest,
+  });
+  add('tool_executions', {
+    review_run_id: id('review_runs'),
+    head_sha: head,
+    context_snapshot_id: id('context_snapshots'),
+    tool_name: 'synthetic',
+    status: 'completed',
+  });
   const classification = { taxonomyVersion: 'ctr-areas-v1', files: [], areas: [] };
   add(
     'review_run_change_areas',
@@ -219,6 +231,7 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
   });
   add('model_invocations', {
     reservation_id: id('usage_reservations'),
+    review_run_id: id('review_runs'),
     provider: 'mock',
     model: 'synthetic',
     input_tokens: 0,
@@ -227,6 +240,18 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     status: 'completed',
     idempotency_key: id('invocation-key'),
   });
+  add(
+    'model_invocation_lineage',
+    {
+      model_invocation_id: id('model_invocations'),
+      review_run_id: id('review_runs'),
+      head_sha: head,
+      context_snapshot_id: id('context_snapshots'),
+      endpoint_fingerprint: digest,
+      template_version: 'v1',
+    },
+    false,
+  );
   add('usage_settlements', { reservation_id: id('usage_reservations'), currency: 'USD' });
   const finding = {
     review_run_id: id('review_runs'),
@@ -254,6 +279,7 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
   add('finding_votes', {
     ...finding,
     finding_id: id('findings'),
+    model_invocation_id: id('model_invocations'),
     idempotency_key: id('vote-key'),
     vote: 'agree',
     rationale: 'Synthetic',

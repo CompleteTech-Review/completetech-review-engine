@@ -69,6 +69,9 @@ const immutable = new Map<string, string>([
     'planner_interview_answers',
   ].map((name): [string, string] => [name, 'P0001']),
   ...[
+    'context_snapshots',
+    'tool_executions',
+    'model_invocation_lineage',
     'review_execution_evidence',
     'review_run_change_areas',
     'review_unit_quotes',

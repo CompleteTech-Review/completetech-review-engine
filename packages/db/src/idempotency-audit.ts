@@ -16,6 +16,24 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'context_snapshots',
+    mechanism: 'natural_key',
+    keyColumns: ['id', 'tenant_id'],
+    note: 'Caller-assigned identity retains an immutable context digest and same-run parent; a retry must compare the retained record.',
+  },
+  {
+    table: 'tool_executions',
+    mechanism: 'natural_key',
+    keyColumns: ['id', 'tenant_id'],
+    note: 'Caller-assigned identity retains an immutable tool result; a retry must compare the retained record.',
+  },
+  {
+    table: 'model_invocation_lineage',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'model_invocation_id'],
+    note: 'One immutable lineage record per invocation; a retry must compare the retained record.',
+  },
+  {
     table: 'model_use_grant_locks',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'actor_type', 'actor_id'],
