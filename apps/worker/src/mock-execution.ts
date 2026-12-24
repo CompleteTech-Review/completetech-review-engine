@@ -5,9 +5,12 @@ import {
   type MockExecutionConfiguration,
   type ReviewExecutionReceipt,
   type TenantDatabase,
+  type ObservedExecutionBinding,
+  type createMockAgentBinding,
 } from '@ctr/db';
+import { MOCK_AGENT } from '@ctr/review';
 import type { createLocalSharedContext } from './shared-context.js';
-import { executeMockStage, type MockStageResult } from './mock-stage.js';
+import { executeMockStage, executeObservedMockStage, type MockStageResult } from './mock-stage.js';
 import type { PreparedReview, ReviewWorkflowResult } from './types.js';
 import { reviewIdentity } from './activities.js';
 
@@ -116,11 +119,19 @@ export function createMockReviewExecutor(
   configuration: MockWorkerConfiguration,
   database: TenantDatabase,
   sharedContext?: ReturnType<typeof createLocalSharedContext>,
+  observed?: ReturnType<typeof createMockAgentBinding>,
 ): MockReviewExecutor {
-  const store = openReviewExecutionStore(database);
+  const binding: ObservedExecutionBinding | undefined = observed && {
+    bind: (queries, input) => observed.bind(queries, { ...input, executedAgent: MOCK_AGENT }),
+    verify: (queries, input) => observed.verify(queries, { ...input, executedAgent: MOCK_AGENT }),
+  };
+  const store = openReviewExecutionStore(database, binding);
   // Copy trusted startup values; mutable caller objects cannot retarget later requests.
   const tenantId = configuration.tenantId;
-  const execution = Object.freeze({ ...configuration.execution });
+  const execution = Object.freeze({
+    ...configuration.execution,
+    configurationVersion: observed ? ('mock-observed-v1' as const) : ('mock-v1' as const),
+  });
   return {
     async execute(prepared, signal) {
       const persisted = prepared.persisted ? { ...prepared.persisted } : undefined;
@@ -208,7 +219,7 @@ export function createMockReviewExecutor(
             ) {
               throw new Error('Mock review shared context capture mismatch');
             }
-            ownedStage = executeMockStage(
+            ownedStage = (observed ? executeObservedMockStage : executeMockStage)(
               {
                 tenantId: snapshot.tenantId,
                 repository: snapshot.repository,
@@ -226,12 +237,14 @@ export function createMockReviewExecutor(
                   decision: stage.decision,
                   result: stage.evidence.result!,
                   publication: stage.evidence.publication!,
+                  ...(observed ? { observations: stage.evidence.observations! } : {}),
                 }
               : {
                   status: stage.executionStatus,
                   decision: 'incomplete',
                   result: null,
                   publication: null,
+                  ...(observed ? { observations: [] } : {}),
                   reason:
                     stage.executionStatus === 'failed'
                       ? 'execution_failed'

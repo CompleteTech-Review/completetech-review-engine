@@ -1,0 +1,20 @@
+// Offline fixtures only. The declared preset and workflow are not executed.
+export const observedManifest = {
+  schemaVersion: 1,
+  key: 'mock-reviewer',
+  name: 'Mock Reviewer',
+  version: '1.0.0',
+  scope: 'offline mock',
+  disciplines: ['correctness', 'security', 'tests'],
+  applicability: { paths: ['**/*.ts', '**/*.tsx'], languages: ['typescript'], changeSignals: [] },
+  evidenceByTier: { 0: [], 1: [], 2: [] },
+  rubricRef: { key: 'test-rubric', version: '1.0.0' },
+  interviewRubricRef: null,
+  severityMap: { 'security/no-eval': 'blocker', 'tests/missing': 'medium' },
+  budgetWeight: 1,
+  budget: { maxTurns: 1, maxInputTokens: 1, maxOutputTokens: 1, timeoutMs: 1 },
+  fusion: { eligible: false, attribution: 'per-agent' },
+  defaultPreset: { key: 'test-preset', version: '1.0.0' },
+  workflowRef: { key: 'test-workflow', version: '1.0.0' },
+  outputs: ['findings'],
+};

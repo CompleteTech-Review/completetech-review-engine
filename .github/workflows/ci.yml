@@ -527,7 +527,7 @@ jobs:
           CTR_FIXTURE_TESTS: '1'
 
       - name: Exercise persisted mock worker execution with real tenant roles
-        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts --maxWorkers=1
+        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts test/mock-ledger.test.mjs test/observed-mock.pg.test.mjs --maxWorkers=1
         env:
           CTR_FIXTURE_TESTS: '1'
 
