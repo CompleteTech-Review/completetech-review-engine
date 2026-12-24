@@ -10,7 +10,11 @@ import {
 } from './runtime.js';
 
 const HELP =
-  'Usage: ctr-evaluate --root DIRECTORY --manifest RELATIVE_PATH --run-id UUID [--baseline-run-id UUID]\nRequires trusted CTR_EVALUATION_DATABASE_URL and CTR_EVALUATION_TENANT_ID; supports synthetic mock-default-v1 only.\n';
+  'Usage: ctr-evaluate --root DIRECTORY --manifest RELATIVE_PATH --run-id UUID [--baseline-run-id UUID]\n' +
+  '       ctr-evaluate --feedback-replay\n' +
+  'Database evaluation requires trusted CTR_EVALUATION_DATABASE_URL and CTR_EVALUATION_TENANT_ID and supports synthetic mock-default-v1 only.\n' +
+  'Feedback replay runs offline with synthetic records and needs no database configuration.\n';
+const FEEDBACK_REPLAY = '--feedback-replay';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function evaluationCommand(
@@ -129,7 +133,14 @@ async function main(): Promise<void> {
   process.once('SIGTERM', terminated);
   let database: ReturnType<typeof openTenantDatabase> | undefined;
   try {
-    const command = evaluationCommand(process.argv.slice(2), process.env);
+    const argv = process.argv.slice(2);
+    if (argv.length === 1 && argv[0] === FEEDBACK_REPLAY) {
+      const { runSyntheticFeedbackReplay } = await import('./synthetic-feedback-replay.js');
+      const report = runSyntheticFeedbackReplay();
+      process.stdout.write(`${JSON.stringify(report)}\n`);
+      return;
+    }
+    const command = evaluationCommand(argv, process.env);
     database = openTenantDatabase({
       connectionString: command.connectionString,
       schema: command.schema,
