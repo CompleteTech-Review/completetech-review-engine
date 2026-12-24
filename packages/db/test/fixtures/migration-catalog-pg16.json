@@ -214,7 +214,7 @@
     {
       "version": "0053",
       "name": "0053_planner_interview.sql",
-      "checksum": "67aad8543378a87dd2e6a14561c274fce89067f1f90b669a6d688aafc3fb5353"
+      "checksum": "c3ca0972441e7795286e188db0d1a0d6267b9689b5af62486c0c7b9fc981f748"
     }
   ],
   "catalog": [
@@ -25747,11 +25747,6 @@
     },
     {
       "kind": "constraint",
-      "name": "planner_interview_observations.planner_interview_observations_tenant_id_reference_id_key",
-      "definition": ["UNIQUE (tenant_id, reference_id)", false, false, true, null]
-    },
-    {
-      "kind": "constraint",
       "name": "planner_interview_options.planner_interview_options_option_key_check",
       "definition": ["CHECK (option_key ~ '^[A-Z]$'::text)", false, false, true, null]
     },
@@ -29960,7 +29955,7 @@
       "kind": "function",
       "name": "validate_planner_interview_record()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_planner_interview_record()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE interview uuid; round uuid; existing boolean; round_count integer; lim integer; fence_ok boolean;\nBEGIN\n  IF TG_TABLE_NAME = 'planner_interview_rounds' THEN\n    PERFORM pg_advisory_xact_lock(hashtextextended('planner-interview:' || NEW.tenant_id::text || ':' || NEW.interview_id::text, 0));\n    EXECUTE format('SELECT round_limit FROM %I.planner_interviews WHERE tenant_id=$1 AND id=$2',TG_TABLE_SCHEMA)\n      INTO lim USING NEW.tenant_id,NEW.interview_id;\n    EXECUTE format('SELECT count(*) FROM %I.planner_interview_rounds WHERE tenant_id=$1 AND interview_id=$2',TG_TABLE_SCHEMA)\n      INTO round_count USING NEW.tenant_id,NEW.interview_id;\n    IF lim IS NULL OR NEW.round_number <> round_count+1 OR NEW.round_number > lim THEN\n      RAISE EXCEPTION 'invalid interview round number';\n    END IF;\n    interview := NEW.interview_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_engagements' OR TG_TABLE_NAME = 'planner_interview_completions' THEN\n    interview := NEW.interview_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_questions' OR TG_TABLE_NAME = 'planner_interview_round_seals' THEN\n    round := NEW.round_id;\n    interview := NEW.interview_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_options' THEN\n    EXECUTE format('SELECT round_id,interview_id FROM %I.planner_interview_questions WHERE tenant_id=$1 AND id=$2',TG_TABLE_SCHEMA)\n      INTO round,interview USING NEW.tenant_id,NEW.question_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_answers' THEN\n    interview := NEW.interview_id;\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_interview_observations WHERE tenant_id=$1 AND id=$2 AND interview_id=$3 AND round_id=$4 AND outcome=''accepted'')',TG_TABLE_SCHEMA)\n      INTO existing USING NEW.tenant_id,NEW.observation_id,NEW.interview_id,NEW.round_id;\n    IF NOT existing THEN RAISE EXCEPTION 'accepted interview observation required'; END IF;\n  ELSIF TG_TABLE_NAME = 'planner_interview_observations' THEN\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %1$I.planner_comment_fences f JOIN %1$I.planner_interviews i ON i.tenant_id=f.tenant_id AND i.session_id=f.session_id JOIN %1$I.planner_interview_rounds r ON r.tenant_id=i.tenant_id AND r.interview_id=i.id AND r.comment_id=f.comment_id WHERE f.tenant_id=$1 AND f.id=$2 AND f.reference_id=$3 AND i.id=$4 AND r.id=$5)',TG_TABLE_SCHEMA)\n      INTO fence_ok USING NEW.tenant_id,NEW.fence_id,NEW.reference_id,NEW.interview_id,NEW.round_id;\n    IF NOT fence_ok THEN RAISE EXCEPTION 'interview observation fence mismatch'; END IF;\n    IF NEW.outcome = 'accepted' THEN interview := NEW.interview_id; END IF;\n  END IF;\n  IF interview IS NOT NULL THEN\n    PERFORM pg_advisory_xact_lock(hashtextextended('planner-interview:' || NEW.tenant_id::text || ':' || interview::text, 0));\n  END IF;\n  IF round IS NOT NULL THEN\n    EXECUTE format('SELECT id FROM %I.planner_interview_rounds WHERE tenant_id=$1 AND id=$2',TG_TABLE_SCHEMA)\n      INTO round USING NEW.tenant_id,round;\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_interview_round_seals WHERE tenant_id=$1 AND round_id=$2)',TG_TABLE_SCHEMA)\n      INTO existing USING NEW.tenant_id,round;\n    IF existing THEN RAISE EXCEPTION 'interview round is sealed'; END IF;\n    IF TG_TABLE_NAME = 'planner_interview_round_seals' THEN\n      EXECUTE format('SELECT count(*) FROM %I.planner_interview_questions WHERE tenant_id=$1 AND round_id=$2',TG_TABLE_SCHEMA)\n        INTO round_count USING NEW.tenant_id,round;\n      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %1$I.planner_interview_questions q WHERE q.tenant_id=$1 AND q.round_id=$2 AND NOT EXISTS (SELECT 1 FROM %1$I.planner_interview_options o WHERE o.tenant_id=q.tenant_id AND o.question_id=q.id))',TG_TABLE_SCHEMA)\n        INTO existing USING NEW.tenant_id,round;\n      IF round_count < 1 OR round_count > 3 OR existing THEN RAISE EXCEPTION 'interview round requires questions and options'; END IF;\n    END IF;\n  END IF;\n  IF interview IS NOT NULL THEN\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_interview_completions WHERE tenant_id=$1 AND interview_id=$2)',TG_TABLE_SCHEMA)\n      INTO existing USING NEW.tenant_id,interview;\n    IF existing THEN RAISE EXCEPTION 'interview is complete'; END IF;\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_planner_interview_record()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE interview uuid; round uuid; existing boolean; round_count integer; lim integer; fence_ok boolean;\nBEGIN\n  -- Advisory-lock waiters need a new snapshot for each subsequent read. A\n  -- repeatable-read or serializable snapshot may predate the sealed/completed\n  -- record even after its writer releases the lock.\n  IF current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'planner interview mutations require read committed isolation' USING ERRCODE='25001';\n  END IF;\n  IF TG_TABLE_NAME = 'planner_interview_rounds' THEN\n    PERFORM pg_advisory_xact_lock(hashtextextended('planner-interview:' || NEW.tenant_id::text || ':' || NEW.interview_id::text, 0));\n    EXECUTE format('SELECT round_limit FROM %I.planner_interviews WHERE tenant_id=$1 AND id=$2',TG_TABLE_SCHEMA)\n      INTO lim USING NEW.tenant_id,NEW.interview_id;\n    EXECUTE format('SELECT count(*) FROM %I.planner_interview_rounds WHERE tenant_id=$1 AND interview_id=$2',TG_TABLE_SCHEMA)\n      INTO round_count USING NEW.tenant_id,NEW.interview_id;\n    IF lim IS NULL OR NEW.round_number <> round_count+1 OR NEW.round_number > lim THEN\n      RAISE EXCEPTION 'invalid interview round number';\n    END IF;\n    interview := NEW.interview_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_engagements' OR TG_TABLE_NAME = 'planner_interview_completions' THEN\n    interview := NEW.interview_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_questions' OR TG_TABLE_NAME = 'planner_interview_round_seals' THEN\n    round := NEW.round_id;\n    interview := NEW.interview_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_options' THEN\n    EXECUTE format('SELECT round_id,interview_id FROM %I.planner_interview_questions WHERE tenant_id=$1 AND id=$2',TG_TABLE_SCHEMA)\n      INTO round,interview USING NEW.tenant_id,NEW.question_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_answers' THEN\n    interview := NEW.interview_id;\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_interview_observations WHERE tenant_id=$1 AND id=$2 AND interview_id=$3 AND round_id=$4 AND outcome=''accepted'')',TG_TABLE_SCHEMA)\n      INTO existing USING NEW.tenant_id,NEW.observation_id,NEW.interview_id,NEW.round_id;\n    IF NOT existing THEN RAISE EXCEPTION 'accepted interview observation required'; END IF;\n  ELSIF TG_TABLE_NAME = 'planner_interview_observations' THEN\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %1$I.planner_comment_fences f JOIN %1$I.planner_interviews i ON i.tenant_id=f.tenant_id AND i.session_id=f.session_id JOIN %1$I.planner_interview_rounds r ON r.tenant_id=i.tenant_id AND r.interview_id=i.id AND r.comment_id=f.comment_id WHERE f.tenant_id=$1 AND f.id=$2 AND f.reference_id=$3 AND i.id=$4 AND r.id=$5)',TG_TABLE_SCHEMA)\n      INTO fence_ok USING NEW.tenant_id,NEW.fence_id,NEW.reference_id,NEW.interview_id,NEW.round_id;\n    IF NOT fence_ok THEN RAISE EXCEPTION 'interview observation fence mismatch'; END IF;\n    IF NEW.outcome = 'accepted' THEN interview := NEW.interview_id; END IF;\n  END IF;\n  IF interview IS NOT NULL THEN\n    PERFORM pg_advisory_xact_lock(hashtextextended('planner-interview:' || NEW.tenant_id::text || ':' || interview::text, 0));\n  END IF;\n  IF round IS NOT NULL THEN\n    EXECUTE format('SELECT id FROM %I.planner_interview_rounds WHERE tenant_id=$1 AND id=$2',TG_TABLE_SCHEMA)\n      INTO round USING NEW.tenant_id,round;\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_interview_round_seals WHERE tenant_id=$1 AND round_id=$2)',TG_TABLE_SCHEMA)\n      INTO existing USING NEW.tenant_id,round;\n    IF existing THEN RAISE EXCEPTION 'interview round is sealed'; END IF;\n    IF TG_TABLE_NAME = 'planner_interview_round_seals' THEN\n      EXECUTE format('SELECT count(*) FROM %I.planner_interview_questions WHERE tenant_id=$1 AND round_id=$2',TG_TABLE_SCHEMA)\n        INTO round_count USING NEW.tenant_id,round;\n      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %1$I.planner_interview_questions q WHERE q.tenant_id=$1 AND q.round_id=$2 AND NOT EXISTS (SELECT 1 FROM %1$I.planner_interview_options o WHERE o.tenant_id=q.tenant_id AND o.question_id=q.id))',TG_TABLE_SCHEMA)\n        INTO existing USING NEW.tenant_id,round;\n      IF round_count < 1 OR round_count > 3 OR existing THEN RAISE EXCEPTION 'interview round requires questions and options'; END IF;\n    END IF;\n  END IF;\n  IF interview IS NOT NULL THEN\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_interview_completions WHERE tenant_id=$1 AND interview_id=$2)',TG_TABLE_SCHEMA)\n      INTO existing USING NEW.tenant_id,interview;\n    IF existing THEN RAISE EXCEPTION 'interview is complete'; END IF;\n  END IF;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -32643,9 +32638,9 @@
     },
     {
       "kind": "index",
-      "name": "planner_interview_observations_tenant_id_reference_id_key",
+      "name": "planner_interview_observations_terminal_reference",
       "definition": [
-        "CREATE UNIQUE INDEX planner_interview_observations_tenant_id_reference_id_key ON <fixture_schema>.planner_interview_observations USING btree (tenant_id, reference_id)",
+        "CREATE UNIQUE INDEX planner_interview_observations_terminal_reference ON <fixture_schema>.planner_interview_observations USING btree (tenant_id, reference_id) WHERE (outcome <> 'unavailable'::text)",
         true,
         true,
         true,
@@ -43782,7 +43777,7 @@
     },
     {
       "kind": "index_column",
-      "name": "planner_interview_observations_tenant_id_reference_id_key.1",
+      "name": "planner_interview_observations_terminal_reference.1",
       "definition": [
         "tenant_id",
         "uuid",
@@ -43805,7 +43800,7 @@
     },
     {
       "kind": "index_column",
-      "name": "planner_interview_observations_tenant_id_reference_id_key.2",
+      "name": "planner_interview_observations_terminal_reference.2",
       "definition": [
         "reference_id",
         "uuid",
@@ -61170,6 +61165,15 @@
       "name": "planner_interviews.prevent_truncate",
       "definition": [
         "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_interviews FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interviews.validate_interview_record",
+      "definition": [
+        "CREATE TRIGGER validate_interview_record BEFORE INSERT ON planner_interviews FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()",
         "O",
         null
       ]

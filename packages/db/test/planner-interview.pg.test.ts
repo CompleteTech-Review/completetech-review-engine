@@ -111,7 +111,26 @@ describe.skipIf(!enabled)('durable planner interview schema', () => {
       q(`UPDATE ${t('planner_interview_rounds')} SET body='changed' WHERE id=$1`, [round]),
     ).rejects.toThrow();
     const delivery = await f.seedDelivery({ binding: b, body, commentId: 1001, action: 'edited' });
-    const loaded = await f.store.loadDelivery({
+    let loaded = await f.store.loadDelivery({
+      tenantId: b.tenantId,
+      referenceId: delivery.referenceId,
+    });
+    const unavailable = `INSERT INTO ${t('planner_interview_observations')} (tenant_id,interview_id,round_id,reference_id,fence_id,actor_id,actor_login,permission,permission_source,permission_checked_at,outcome) VALUES ($1,$2,$3,$4,$5,123,'actor','none','unresolved',now(),'unavailable')`;
+    const observationParams = () => [
+      b.tenantId,
+      interview,
+      round,
+      delivery.referenceId,
+      loaded!.observationFence,
+    ];
+    await q(unavailable, observationParams());
+    await expect(q(unavailable, observationParams())).rejects.toThrow();
+    loaded = await f.store.loadDelivery({
+      tenantId: b.tenantId,
+      referenceId: delivery.referenceId,
+    });
+    await q(unavailable, observationParams());
+    loaded = await f.store.loadDelivery({
       tenantId: b.tenantId,
       referenceId: delivery.referenceId,
     });
@@ -128,6 +147,25 @@ describe.skipIf(!enabled)('durable planner interview schema', () => {
         ],
       )
     ).rows[0].id as string;
+    loaded = await f.store.loadDelivery({
+      tenantId: b.tenantId,
+      referenceId: delivery.referenceId,
+    });
+    await expect(
+      q(
+        `INSERT INTO ${t('planner_interview_observations')} (tenant_id,interview_id,round_id,reference_id,fence_id,actor_id,actor_login,permission,permission_source,permission_checked_at,outcome) VALUES ($1,$2,$3,$4,$5,123,'actor','read','github_live',now(),'denied')`,
+        observationParams(),
+      ),
+    ).rejects.toThrow();
+    const attempts = await q(
+      `SELECT outcome FROM ${t('planner_interview_observations')} WHERE tenant_id=$1 AND reference_id=$2 ORDER BY fence_id`,
+      [b.tenantId, delivery.referenceId],
+    );
+    expect(attempts.rows.map((row) => row.outcome)).toEqual([
+      'unavailable',
+      'unavailable',
+      'accepted',
+    ]);
     await q(
       `INSERT INTO ${t('planner_interview_answers')} (tenant_id,interview_id,round_id,question_id,observation_id,option_key) VALUES ($1,$2,$3,$4,$5,'A')`,
       [b.tenantId, interview, round, question, observation],
@@ -237,6 +275,124 @@ describe.skipIf(!enabled)('durable planner interview schema', () => {
       await first.query('ROLLBACK');
       first.release();
       second.release();
+    }
+  });
+
+  it('rejects stale repeatable-read snapshots across sealing and completion', async () => {
+    const b = await f.seedBinding();
+    const draft = await f.store.putPreview(f.previewInput(b));
+    const q = (sql: string, values: unknown[] = []) => f.postgres.admin.query(sql, values);
+    const t = f.table;
+    const interview = (
+      await q(
+        `INSERT INTO ${t('planner_interviews')} (tenant_id,session_id,repository_id,session_key,round_limit) VALUES ($1,$2,$3,'snapshot',1) RETURNING id`,
+        [b.tenantId, draft.sessionId, b.repositoryId],
+      )
+    ).rows[0].id as string;
+    await q(
+      `INSERT INTO ${t('planner_interview_engagements')} (tenant_id,interview_id,specialist_id,reason) VALUES ($1,$2,'security','Review')`,
+      [b.tenantId, interview],
+    );
+    const body = '- [ ] A';
+    const round = (
+      await q(
+        `INSERT INTO ${t('planner_interview_rounds')} (tenant_id,interview_id,round_number,comment_id,bot_actor_id,body,body_hash) VALUES ($1,$2,1,99123,777,$3,$4) RETURNING id`,
+        [b.tenantId, interview, body, plannerHash(body)],
+      )
+    ).rows[0].id as string;
+    const question = (
+      await q(
+        `INSERT INTO ${t('planner_interview_questions')} (tenant_id,interview_id,round_id,question_number,position,specialist_id,prompt) VALUES ($1,$2,$3,1,1,'security','Which?') RETURNING id`,
+        [b.tenantId, interview, round],
+      )
+    ).rows[0].id as string;
+    await q(
+      `INSERT INTO ${t('planner_interview_options')} (tenant_id,question_id,option_key,option_text) VALUES ($1,$2,'A','First')`,
+      [b.tenantId, question],
+    );
+    const stale = await f.postgres.admin.connect();
+    try {
+      await stale.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await stale.query(`SELECT * FROM ${t('planner_interview_round_seals')} WHERE round_id=$1`, [
+        round,
+      ]);
+      await q(
+        `INSERT INTO ${t('planner_interview_round_seals')} (tenant_id,round_id,interview_id) VALUES ($1,$2,$3)`,
+        [b.tenantId, round, interview],
+      );
+      for (const [sql, params] of [
+        [
+          `INSERT INTO ${t('planner_interview_options')} (tenant_id,question_id,option_key,option_text) VALUES ($1,$2,'B','Late')`,
+          [b.tenantId, question],
+        ],
+        [
+          `INSERT INTO ${t('planner_interview_questions')} (tenant_id,interview_id,round_id,question_number,position,specialist_id,prompt) VALUES ($1,$2,$3,2,2,'security','Late?')`,
+          [b.tenantId, interview, round],
+        ],
+      ] as const) {
+        await stale.query('SAVEPOINT before_insert');
+        await expect(stale.query(sql, [...params])).rejects.toThrow(
+          'require read committed isolation',
+        );
+        await stale.query('ROLLBACK TO SAVEPOINT before_insert');
+      }
+      await stale.query('ROLLBACK');
+
+      const delivery = await f.seedDelivery({
+        binding: b,
+        body,
+        commentId: 99123,
+        action: 'edited',
+      });
+      const loaded = await f.store.loadDelivery({
+        tenantId: b.tenantId,
+        referenceId: delivery.referenceId,
+      });
+      const observation = (
+        await q(
+          `INSERT INTO ${t('planner_interview_observations')} (tenant_id,interview_id,round_id,reference_id,fence_id,event_updated_at,actor_id,actor_login,permission,permission_source,permission_checked_at,live_body_hash,outcome) VALUES ($1,$2,$3,$4,$5,now(),123,'actor','write','github_live',now(),$6,'accepted') RETURNING id`,
+          [
+            b.tenantId,
+            interview,
+            round,
+            delivery.referenceId,
+            loaded!.observationFence,
+            plannerHash(body),
+          ],
+        )
+      ).rows[0].id as string;
+      await stale.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await stale.query(
+        `SELECT * FROM ${t('planner_interview_completions')} WHERE interview_id=$1`,
+        [interview],
+      );
+      await q(
+        `INSERT INTO ${t('planner_interview_completions')} (tenant_id,interview_id) VALUES ($1,$2)`,
+        [b.tenantId, interview],
+      );
+      await expect(
+        stale.query(
+          `INSERT INTO ${t('planner_interview_answers')} (tenant_id,interview_id,round_id,question_id,observation_id,option_key) VALUES ($1,$2,$3,$4,$5,'A')`,
+          [b.tenantId, interview, round, question, observation],
+        ),
+      ).rejects.toThrow('require read committed isolation');
+      await stale.query('ROLLBACK');
+      await expect(
+        q(
+          `INSERT INTO ${t('planner_interview_answers')} (tenant_id,interview_id,round_id,question_id,observation_id,option_key) VALUES ($1,$2,$3,$4,$5,'A')`,
+          [b.tenantId, interview, round, question, observation],
+        ),
+      ).rejects.toThrow('interview is complete');
+      await stale.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+      await expect(
+        stale.query(
+          `INSERT INTO ${t('planner_interviews')} (tenant_id,session_id,repository_id,session_key,round_limit) VALUES ($1,$2,$3,'other',1)`,
+          [b.tenantId, draft.sessionId, b.repositoryId],
+        ),
+      ).rejects.toThrow('require read committed isolation');
+    } finally {
+      await stale.query('ROLLBACK');
+      stale.release();
     }
   });
 

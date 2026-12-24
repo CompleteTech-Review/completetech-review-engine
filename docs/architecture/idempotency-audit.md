@@ -28,7 +28,7 @@ history rather than mutating one row.
 | `planner_interview_options`      | natural_key     | `tenant_id`, `question_id`, `option_key`                     | Duplicate keys reject; retained payload comparison is needed for retry equivalence.                                  |
 | `planner_interview_round_seals`  | natural_key     | `tenant_id`, `round_id`                                      | Duplicate keys reject; retained payload comparison is needed for retry equivalence.                                  |
 | `planner_interview_completions`  | natural_key     | `tenant_id`, `interview_id`                                  | Duplicate keys reject; retained payload comparison is needed for retry equivalence.                                  |
-| `planner_interview_observations` | natural_key     | `tenant_id`, `reference_id`                                  | Duplicate keys reject; retained payload comparison is needed for retry equivalence.                                  |
+| `planner_interview_observations` | natural_key     | `tenant_id`, `fence_id`                                      | Each fence has one immutable observation; repeated unavailable attempts use distinct fences.                         |
 | `planner_interview_answers`      | natural_key     | `tenant_id`, `observation_id`, `question_id`                 | Duplicate keys reject; retained payload comparison is needed for retry equivalence.                                  |
 | `eval_corpora`                   | natural_key     | `tenant_id`, `corpus_digest`                                 | Insert-on-conflict followed by a provenance comparison converges for equal data and rejects a mismatch.              |
 | `eval_runs`                      | natural_key     | `tenant_id`, `run_id`                                        | Serialized claims compare identity, replay terminal receipts and fence lease reclaim with an epoch.                  |
@@ -102,3 +102,8 @@ engagements, rounds, questions, options, seals, completions, observations and
 answers. Their natural keys prevent duplicate identities; treating a conflict as
 a successful retry requires comparing the retained payload. Catalog checks do not
 prove payload equivalence or external GitHub identity and permission claims.
+
+Interview observations may retain multiple unavailable attempts for the same delivery
+reference on distinct fences. A partial unique index permits one terminal observation
+per tenant and reference; treating a conflict as an equivalent retry still requires
+payload comparison.

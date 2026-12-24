@@ -96,10 +96,13 @@ CREATE TABLE planner_interview_observations (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   CHECK (outcome <> 'accepted' OR (permission_source='github_live' AND permission IN ('admin','maintain','write') AND live_body_hash IS NOT NULL AND event_updated_at IS NOT NULL)),
   UNIQUE (id, tenant_id, interview_id, round_id),
-  UNIQUE (tenant_id, reference_id), UNIQUE (tenant_id, fence_id),
+  UNIQUE (tenant_id, fence_id),
   FOREIGN KEY (round_id, tenant_id, interview_id) REFERENCES planner_interview_round_seals(round_id, tenant_id, interview_id),
   FOREIGN KEY (fence_id, tenant_id, reference_id) REFERENCES planner_comment_fences(id, tenant_id, reference_id)
 );
+-- A transient failure may be retried with a fresh acquisition fence.
+CREATE UNIQUE INDEX planner_interview_observations_terminal_reference
+  ON planner_interview_observations (tenant_id, reference_id) WHERE outcome <> 'unavailable';
 CREATE TABLE planner_interview_answers (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants(id),
@@ -121,6 +124,12 @@ CREATE FUNCTION validate_planner_interview_record() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE interview uuid; round uuid; existing boolean; round_count integer; lim integer; fence_ok boolean;
 BEGIN
+  -- Advisory-lock waiters need a new snapshot for each subsequent read. A
+  -- repeatable-read or serializable snapshot may predate the sealed/completed
+  -- record even after its writer releases the lock.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'planner interview mutations require read committed isolation' USING ERRCODE='25001';
+  END IF;
   IF TG_TABLE_NAME = 'planner_interview_rounds' THEN
     PERFORM pg_advisory_xact_lock(hashtextextended('planner-interview:' || NEW.tenant_id::text || ':' || NEW.interview_id::text, 0));
     EXECUTE format('SELECT round_limit FROM %I.planner_interviews WHERE tenant_id=$1 AND id=$2',TG_TABLE_SCHEMA)
@@ -185,7 +194,7 @@ BEGIN
     EXECUTE format('CREATE POLICY ctr_tenant_access ON %I AS PERMISSIVE FOR ALL TO PUBLIC USING (tenant_id=tenant_context_id()) WITH CHECK (tenant_id=tenant_context_id())',relation);
     EXECUTE format('CREATE POLICY ctr_tenant_guard ON %I AS RESTRICTIVE FOR ALL TO PUBLIC USING (tenant_id=tenant_context_id()) WITH CHECK (tenant_id=tenant_context_id())',relation);
   END LOOP;
-  FOREACH relation IN ARRAY ARRAY['planner_interview_engagements','planner_interview_rounds','planner_interview_questions','planner_interview_options','planner_interview_round_seals','planner_interview_completions','planner_interview_observations','planner_interview_answers'] LOOP
+  FOREACH relation IN ARRAY ARRAY['planner_interviews','planner_interview_engagements','planner_interview_rounds','planner_interview_questions','planner_interview_options','planner_interview_round_seals','planner_interview_completions','planner_interview_observations','planner_interview_answers'] LOOP
     EXECUTE format('CREATE TRIGGER validate_interview_record BEFORE INSERT ON %I FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()',relation);
   END LOOP;
 END $$;

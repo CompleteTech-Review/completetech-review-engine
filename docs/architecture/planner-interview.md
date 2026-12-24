@@ -27,7 +27,10 @@ outcome. Accepted observations require a live write-level permission and an exac
 body hash; answers reference an accepted observation and an option in the same
 round. Denials, stale edits, invalid edits and unavailable permission must also be
 recorded without changing answers. The checked service is trusted to attest remote
-facts; RLS and table constraints alone do not perform authorization.
+facts; RLS and table constraints alone do not perform authorization. Each
+unavailable attempt is retained under its own acquisition fence; the same delivery
+can be reverified, but can have at most one terminal observation. The processor
+must return an existing terminal outcome on replay rather than reapply its effects.
 
 Answers are append-only revisions, unique per question and observation. The
 processor must apply all answers for an accepted edit atomically, deduplicate
@@ -40,7 +43,11 @@ recording denied or stale observations. This schema does not grant approval for 
 draft or authorize any non-comment GitHub write.
 
 All nine new tables have forced tenant RLS, update/delete protection and truncate
-protection. Downgrade requires the actual owning login, locks every affected table,
+protection. Interview inserts require PostgreSQL `READ COMMITTED` isolation, enforced
+by a database trigger. Advisory-lock waiters then see a fresh snapshot when checking
+for a seal or completion. A `REPEATABLE READ` or `SERIALIZABLE` transaction is
+rejected even for an otherwise valid insert; retry the complete operation in a
+new read-committed transaction. Downgrade requires the actual owning login, locks every affected table,
 disables forced RLS inside the migration transaction, and refuses any retained
 interview record across tenants. Disable writers before downgrade. Never delete
 history merely to make rollback succeed; application rollback can leave the schema

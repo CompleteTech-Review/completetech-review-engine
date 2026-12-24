@@ -144,8 +144,8 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
     table: 'planner_interview_observations',
     mechanism: 'natural_key',
-    keyColumns: ['tenant_id', 'reference_id'],
-    note: 'One immutable observation per tenant delivery reference. Unique keys reject duplicates; retry equivalence requires payload comparison.',
+    keyColumns: ['tenant_id', 'fence_id'],
+    note: 'One immutable observation per fence; unavailable attempts can repeat across fences for one reference, while only one terminal observation per reference is retained. Retry equivalence requires payload comparison.',
   },
   {
     table: 'planner_interview_answers',
