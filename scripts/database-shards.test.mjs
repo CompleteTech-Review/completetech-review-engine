@@ -327,8 +327,14 @@ if (process.argv.includes('--discover')) {
   test('standalone audit retains the exact package script chain', async () => {
     const rootPackage = JSON.parse(await readFile(join(repository, 'package.json'), 'utf8'));
     const dbPackage = JSON.parse(await readFile(join(database, 'package.json'), 'utf8'));
-    assert.equal(rootPackage.scripts['idempotency:audit'], 'pnpm --filter @ctr/db audit:idempotency');
-    assert.equal(dbPackage.scripts['audit:idempotency'], 'vitest run test/idempotency-audit.test.ts');
+    assert.equal(
+      rootPackage.scripts['idempotency:audit'],
+      'pnpm --filter @ctr/db audit:idempotency',
+    );
+    assert.equal(
+      dbPackage.scripts['audit:idempotency'],
+      'vitest run test/idempotency-audit.test.ts',
+    );
   });
 
   test('owned and service configs each discover their complete complementary partitions', () => {

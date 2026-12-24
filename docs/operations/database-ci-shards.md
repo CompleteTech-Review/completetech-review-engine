@@ -11,17 +11,17 @@ are unchanged.
 The service jobs (`database-work` and `database-work-2`) run
 `vitest.service.config.ts` with `--maxWorkers=2 --shard=1/2` and
 `--maxWorkers=2 --shard=2/2`. The required owned shards run the full database
-suite. The service config excludes 90 files covered there. In addition to
-44 isolated suites, 37 unit and diagnostic suites exercise pure
-functions, mocks or synthetic subprocesses without using the service, and
-eight suites enable their tests only in the owned fixture environment, and the
-idempotency audit runs in a separate service step.
+suite. The service config excludes 90 files covered there. These include
+44 isolated suites and 37 unit and diagnostic suites that exercise pure
+functions, mocks or synthetic subprocesses without using the service.
+Eight more suites enable their tests only in the owned fixture environment.
+The idempotency audit runs in a separate service step.
 The shard proof checks the presence of each exclusion in the full owned
 partition and checks that the nine shared suites remain in both configurations.
 New files enter both configurations by default.
 Keep any other suite that reads the service database in both, even if some of its
 tests also start their own clusters. The audit exclusion relies on the unconditional
-standalone service step using the same database environment; the workflow guard pins
+standalone service step using the same database environment. The workflow guard pins
 that step and the shard proof pins its package script chain. Before adding an
 exclusion, confirm the same cases run on the owned shards and update the independently reviewed list
 in `scripts/database-shards.test.mjs` alongside the service config.
