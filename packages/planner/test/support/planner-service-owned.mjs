@@ -289,7 +289,7 @@ try {
   }
   // Registration and delivery share a per-comment acquisition boundary.
   // Hold each side before its durable decision to exercise both orderings.
-  for (const ordering of ['edit-before-seal', 'seal-before-ignore']) {
+  for (const ordering of ['edit-before-seal', 'seal-before-ignore', 'seal-before-command']) {
     const race = await scenario();
     const baseline = 'Question 5: Choose\n- [ ] 5A Yes\n- [ ] 5B No';
     const botComment = {
@@ -398,7 +398,7 @@ try {
       assert.equal((await race.processor.process(recovered)).decision, 'accepted');
     } else {
       botComment.updated_at = eventTime;
-      const edit = await seedEdit(baseline);
+      const edit = await seedEdit(ordering === 'seal-before-command' ? '/answer 5A' : baseline);
       const pending = race
         .makeProcessor({
           ...fixture.store,
@@ -406,6 +406,11 @@ try {
             announce();
             await gate;
             return fixture.store.ignoreDelivery(...args);
+          },
+          async recordDecision(...args) {
+            announce();
+            await gate;
+            return fixture.store.recordDecision(...args);
           },
         })
         .process(edit);
@@ -420,7 +425,7 @@ try {
       }
       assert.equal((await pending).ackable, false);
       const retried = await race.processor.process(edit);
-      assert.equal(retried.decision, 'invalid');
+      assert.equal(retried.decision, ordering === 'seal-before-command' ? 'stale' : 'invalid');
       assert.equal(retried.ackable, true);
     }
     passed.push(`registration_${ordering}`);

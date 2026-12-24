@@ -110,6 +110,26 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
         observationFence: acquired!.observationFence!,
       }),
     ).toBeNull();
+    // A stale lookup for a command-shaped edit must likewise not produce a
+    // command receipt if registration wins before its decision transaction.
+    const command = await fixture.seedDelivery({
+      binding: r.binding,
+      body: '/answer 1A',
+      commentId: r.scope.commentId,
+      authorId: 333,
+      senderId: 333,
+      userType: 'User',
+      senderType: 'User',
+      action: 'edited',
+      updatedAt: r.updatedAt,
+    });
+    const commandAcquired = await fixture.store.loadDelivery(command);
+    expect(
+      await fixture.store.getInterviewRound({
+        ...command,
+        observationFence: commandAcquired!.observationFence!,
+      }),
+    ).toBeNull();
     // This checkpoint follows acquisition; the still-unfinished handler must not
     // acknowledge its stale null lookup once the registration wins the lock.
     const checkpoint = await fixture.store.beginInterviewRegistration(r.scope);
@@ -156,6 +176,19 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
         [r.binding.tenantId, r.event.referenceId],
       );
       expect(ignored.rowCount).toBe(0);
+      const draft = await fixture.store.getDraft(r.scope);
+      const commandInput = fixture.decision(command, draft!, { command: 'help' });
+      await expect(
+        fixture.store.recordDecision({
+          ...commandInput,
+          observationFence: commandAcquired!.observationFence!,
+        }),
+      ).rejects.toMatchObject({ reason: 'conflict' });
+      const attempts = await fixture.postgres.admin.query(
+        `SELECT id FROM ${fixture.table('planner_attempts')} WHERE tenant_id=$1`,
+        [r.binding.tenantId],
+      );
+      expect(attempts.rowCount).toBe(0);
       const next = await fixture.store.loadDelivery(r.event);
       expect(
         await fixture.store.getInterviewRound({

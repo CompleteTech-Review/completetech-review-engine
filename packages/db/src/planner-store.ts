@@ -711,6 +711,24 @@ async function registrationFence(
   ).rows[0];
   return row?.id ?? '0';
 }
+async function sealedInterviewRound(
+  q: TenantQueries,
+  tenantId: string,
+  sessionId: unknown,
+  commentId: number,
+): Promise<boolean> {
+  return (
+    (
+      await q.query(
+        `SELECT 1 FROM planner_interview_rounds r
+    JOIN planner_interviews i ON i.tenant_id=r.tenant_id AND i.id=r.interview_id
+    JOIN planner_interview_round_seals s ON s.tenant_id=r.tenant_id AND s.round_id=r.id
+    WHERE r.tenant_id=$1 AND i.session_id=$2 AND r.comment_id=$3`,
+        [tenantId, sessionId, commentId],
+      )
+    ).rows.length > 0
+  );
+}
 function validFence(value: unknown): value is string {
   return (
     typeof value === 'string' &&
@@ -1511,18 +1529,12 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           // Registration and ignore share the session lock. If the round was
           // sealed after the earlier lookup, do not acknowledge the edit as
           // unrelated; a fresh delivery will acquire a fence and authorize it.
-          if (saved && checked.action === 'edited') {
-            const registered = (
-              await q.query(
-                `SELECT 1 FROM planner_interview_rounds r
-              JOIN planner_interviews i ON i.tenant_id=r.tenant_id AND i.id=r.interview_id
-              JOIN planner_interview_round_seals s ON s.tenant_id=r.tenant_id AND s.round_id=r.id
-              WHERE r.tenant_id=$1 AND i.session_id=$2 AND r.comment_id=$3`,
-                [x.tenantId, saved.id, checked.commentId],
-              )
-            ).rows[0];
-            if (registered) return bad('conflict');
-          }
+          if (
+            saved &&
+            checked.action === 'edited' &&
+            (await sealedInterviewRound(q, x.tenantId, saved.id, checked.commentId))
+          )
+            return bad('conflict');
           if (saved)
             await q.query(
               'INSERT INTO planner_comment_fences (tenant_id,session_id,comment_id,reference_id) VALUES($1,$2,$3,$4)',
@@ -1633,6 +1645,14 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             item.issueNumber,
             item.binding,
           );
+          // A slash-command-shaped edit can also have been routed using a stale
+          // pre-seal lookup. Force a fresh round lookup before any receipt.
+          if (
+            saved &&
+            item.action === 'edited' &&
+            (await sealedInterviewRound(q, x.tenantId, saved.id, item.commentId))
+          )
+            return bad('conflict');
           const draft = saved ? await currentDraft(q, x.tenantId, saved, item.binding) : null;
           if (!saved || !draft) return bad('unavailable');
           const latestFence = (

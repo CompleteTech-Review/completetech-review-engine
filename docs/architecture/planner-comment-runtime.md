@@ -140,9 +140,10 @@ as unrelated before the seal is therefore not silently lost under a successful
 registration. If registration fails because the comment changed, the operator must
 inspect the live comment and preserve any selections, restore an unchecked baseline
 or use a new unchecked bot comment, and retry registration. The user can then reapply
-the selections. If the seal commits before an in-flight edit is audited as unrelated,
-the processor leaves that delivery unacknowledged so a retry routes it to the round.
-This ordering is per comment and does not block unrelated comments.
+the selections. If the seal commits before an in-flight edit is processed as a command
+or audited as unrelated, the processor leaves that delivery unacknowledged so a retry
+routes it to the round. This ordering is per comment and does not block unrelated
+comments.
 
 The signed event's comment update timestamp must equal the live GitHub timestamp and
 be strictly newer than previously observed edits. GitHub timestamps have one-second
