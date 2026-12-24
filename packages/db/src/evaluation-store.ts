@@ -6,7 +6,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HASH = /^[0-9a-f]{64}$/;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 export type EvaluationStatus = 'completed' | 'failed' | 'cancelled' | 'timed_out' | 'incomplete';
-export interface EvaluationConfiguration {
+export interface MockEvaluationConfiguration {
   readonly mode: 'mock-default-v1';
   readonly agent: 'mock-reviewer';
   readonly agentVersion: '1.0.0';
@@ -15,6 +15,19 @@ export interface EvaluationConfiguration {
   readonly perCaseTimeoutMs: number;
   readonly totalTimeoutMs: number;
 }
+/** References describe recorded configurations; this store does not execute them. */
+export interface RecordedEvaluationConfiguration {
+  readonly mode: 'recorded-reference-v1';
+  readonly agent: string;
+  readonly agentVersion: string;
+  readonly preset: string;
+  readonly presetVersion: string;
+  readonly model: string;
+  readonly modelVersion: string;
+  readonly perCaseTimeoutMs: number;
+  readonly totalTimeoutMs: number;
+}
+export type EvaluationConfiguration = MockEvaluationConfiguration | RecordedEvaluationConfiguration;
 export interface EvaluationCaseProvenance {
   readonly id: string;
   readonly caseDigest: string;
@@ -31,7 +44,7 @@ export interface EvaluationCorpusProvenance {
   readonly cases: readonly EvaluationCaseProvenance[];
 }
 export interface EvaluationRuntimeProvenance {
-  readonly runnerVersion: 'ctr-eval/mock-default-v1';
+  readonly runnerVersion: 'ctr-eval/mock-default-v1' | 'ctr-eval/recorded-reference-v1';
   readonly nodeVersion: string;
   readonly executableDigest: string;
 }
@@ -100,6 +113,7 @@ export interface EvaluationReceipt {
   readonly runId: string;
   readonly corpusDigest: string;
   readonly configurationDigest: string;
+  readonly configuration: EvaluationConfiguration;
   readonly runtimeProvenance: EvaluationRuntimeProvenance;
   readonly baselineRunId: string | null;
   readonly epoch: string;
@@ -212,26 +226,40 @@ function text(v: unknown, max: number): v is string {
     ![...v].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
   );
 }
+const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9_.\x2f-]{0,127}$/;
 function validConfiguration(v: unknown): v is EvaluationConfiguration {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const config = v as Record<string, unknown>;
+  const shared = [
+    'mode',
+    'agent',
+    'agentVersion',
+    'model',
+    'preset',
+    'perCaseTimeoutMs',
+    'totalTimeoutMs',
+  ];
+  if (
+    !integer(config['perCaseTimeoutMs'], 10000) ||
+    config['perCaseTimeoutMs'] < 1 ||
+    !integer(config['totalTimeoutMs'], 60000) ||
+    config['totalTimeoutMs'] < 1
+  )
+    return false;
+  if (config['mode'] === 'mock-default-v1')
+    return (
+      object(v, shared) &&
+      config['agent'] === 'mock-reviewer' &&
+      config['agentVersion'] === '1.0.0' &&
+      config['model'] === 'ctr-mock/heuristic-v1' &&
+      config['preset'] === 'default'
+    );
   return (
-    object(v, [
-      'mode',
-      'agent',
-      'agentVersion',
-      'model',
-      'preset',
-      'perCaseTimeoutMs',
-      'totalTimeoutMs',
-    ]) &&
-    v['mode'] === 'mock-default-v1' &&
-    v['agent'] === 'mock-reviewer' &&
-    v['agentVersion'] === '1.0.0' &&
-    v['model'] === 'ctr-mock/heuristic-v1' &&
-    v['preset'] === 'default' &&
-    integer(v['perCaseTimeoutMs'], 10000) &&
-    v['perCaseTimeoutMs'] > 0 &&
-    integer(v['totalTimeoutMs'], 60000) &&
-    v['totalTimeoutMs'] > 0
+    config['mode'] === 'recorded-reference-v1' &&
+    object(v, [...shared, 'presetVersion', 'modelVersion']) &&
+    ['agent', 'agentVersion', 'preset', 'presetVersion', 'model', 'modelVersion'].every(
+      (key) => typeof config[key] === 'string' && REFERENCE.test(config[key]),
+    )
   );
 }
 function validProvenance(v: unknown): v is EvaluationCorpusProvenance {
@@ -275,7 +303,8 @@ function validProvenance(v: unknown): v is EvaluationCorpusProvenance {
 function validRuntime(v: unknown): v is EvaluationRuntimeProvenance {
   return (
     object(v, ['runnerVersion', 'nodeVersion', 'executableDigest']) &&
-    v['runnerVersion'] === 'ctr-eval/mock-default-v1' &&
+    (v['runnerVersion'] === 'ctr-eval/mock-default-v1' ||
+      v['runnerVersion'] === 'ctr-eval/recorded-reference-v1') &&
     text(v['nodeVersion'], 128) &&
     typeof v['executableDigest'] === 'string' &&
     HASH.test(v['executableDigest'])
@@ -394,6 +423,7 @@ interface RunRow {
   run_id: string;
   corpus_digest: string;
   configuration_digest: string;
+  configuration: EvaluationConfiguration;
   runtime_provenance: EvaluationRuntimeProvenance;
   baseline_run_id: string | null;
   lease_epoch: string;
@@ -413,6 +443,7 @@ function receipt(
     runId: row.run_id,
     corpusDigest: row.corpus_digest,
     configurationDigest: row.configuration_digest,
+    configuration: row.configuration,
     runtimeProvenance: row.runtime_provenance,
     baselineRunId: row.baseline_run_id,
     epoch: row.lease_epoch,
@@ -456,6 +487,9 @@ export function openEvaluationStore(database: TenantDatabase) {
         !validProvenance(r.corpusProvenance) ||
         !validConfiguration(r.configuration) ||
         !validRuntime(r.runtimeProvenance) ||
+        (r.configuration.mode === 'mock-default-v1'
+          ? r.runtimeProvenance.runnerVersion !== 'ctr-eval/mock-default-v1'
+          : r.runtimeProvenance.runnerVersion !== 'ctr-eval/recorded-reference-v1') ||
         !integer(r.leaseMs, 65000) ||
         r.leaseMs < 1 ||
         (r.baselineRunId !== undefined &&
@@ -480,6 +514,7 @@ export function openEvaluationStore(database: TenantDatabase) {
             if (
               row.corpus_digest !== r.corpusDigest ||
               row.configuration_digest !== r.configurationDigest ||
+              document(row.configuration) !== document(r.configuration) ||
               row.baseline_run_id !== (r.baselineRunId ?? null)
             )
               return { error: 'conflict' as const };
@@ -509,8 +544,14 @@ export function openEvaluationStore(database: TenantDatabase) {
           }
           if (r.baselineRunId) {
             const baseline = await q.query(
-              "SELECT 1 FROM eval_runs WHERE tenant_id=$1 AND run_id=$2 AND corpus_digest=$3 AND configuration_digest=$4 AND status='completed' FOR SHARE",
-              [r.tenantId, r.baselineRunId, r.corpusDigest, r.configurationDigest],
+              "SELECT 1 FROM eval_runs WHERE tenant_id=$1 AND run_id=$2 AND corpus_digest=$3 AND configuration_digest=$4 AND configuration=$5::jsonb AND status='completed' FOR SHARE",
+              [
+                r.tenantId,
+                r.baselineRunId,
+                r.corpusDigest,
+                r.configurationDigest,
+                document(r.configuration),
+              ],
             );
             if (!baseline.rowCount) return { error: 'invalid_baseline' as const };
           }

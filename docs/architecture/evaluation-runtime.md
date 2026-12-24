@@ -111,3 +111,15 @@ verification and actual owned PostgreSQL/CLI acceptance are separate required ga
 prepared tests alone are not evidence of execution.
 
 Migration 0041 depends on the reserved registry migration 0040 being accepted and the combined current chain being qualified; this source is not merge approval.
+
+Migration 0051 extends the evaluation store with `recorded-reference-v1` records.
+These records identify an agent, preset and model by bounded names and separate
+version strings. Their `ctr-eval/recorded-reference-v1` provenance identifies a
+recording path, not an executable runner or proof that a provider ran. The caller
+is responsible for the truth and provenance of recorded evidence. This storage
+interface does not enable providers or extend the CLI's fixed mock executor. The
+mock runner's provenance remains bound to its fixed configuration. Baseline pins
+require the same tenant, completed run, corpus, digest and stored configuration;
+a caller-supplied digest alone is not proof of configuration equality. Downgrading
+migration 0051 refuses retained reference records; disable the recording path while
+preserving evidence instead.
