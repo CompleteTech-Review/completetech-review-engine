@@ -525,6 +525,23 @@ describe('offline synthetic suggestions', () => {
     expect(payload.review.comments[0]).toMatchObject({ path, line: 1, side: 'RIGHT' });
   });
 
+  it.each(['suggestions', 'get'])(
+    'retains the ordinary comment when the %s accessor fails',
+    async (property) => {
+      const source = await inertResult(1);
+      const ordinary = composeConsolidatedReview(source, { snapshot }).review.comments;
+      expect(ordinary).toHaveLength(1);
+      const suggestions = new Map([[0, { expected, replacement }]]);
+      const input = { snapshot, suggestions };
+      Object.defineProperty(property === 'get' ? suggestions : input, property, {
+        get() {
+          throw new Error('unavailable');
+        },
+      });
+      expect(composeConsolidatedReview(source, input).review.comments).toEqual(ordinary);
+    },
+  );
+
   it('omits a suggestion when candidate lookup fails', async () => {
     const suggestions = new Map<number, { expected: string; replacement: string }>();
     suggestions.get = () => {
