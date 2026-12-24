@@ -89,6 +89,7 @@ const serviceExclusions = [
   'test/evaluation-store.test.ts',
   'test/evidence-artifacts.test.ts',
   'test/evidence-upload-admission.pg.test.ts',
+  'test/file-analysis-store.pg.test.ts',
   'test/fixture-catalog-boundary.test.ts',
   'test/fixture-controller-stages.test.ts',
   'test/fixture-phases-postgres.test.ts',

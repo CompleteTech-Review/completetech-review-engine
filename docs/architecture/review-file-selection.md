@@ -4,8 +4,8 @@
 
 `selectReviewFiles` prepares optional content selection from resolved Git attributes.
 It is a pure component, not a Git client, attribute evaluator, authenticated snapshot,
-routing runtime or completed review. Parent #349 remains open for trusted metadata
-acquisition, immutable provenance and supported routing/execution integration.
+routing runtime or completed review. The worker's [admitted file analysis](admitted-file-analysis.md)
+binds this selection to Git metadata, a retained score and a required review plan.
 
 This is a new `ctr-review-files-v1` replacement derivation under the
 [replacement contract](../spec/replacement-contract-v1.md), not a reconstruction

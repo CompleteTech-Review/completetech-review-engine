@@ -151,3 +151,7 @@ write requires the same snapshot, head, input digest, model version, depth floor
 and decision. A different input or result conflicts. This storage guarantee cannot
 prevent concurrent model calls. A caller must serialize work and reserve the
 required budget before allowing a paid invocation.
+
+Migration 0067 stores one immutable diff analysis per tenant and review run.
+A retry must reproduce the admitted snapshot, head, pinned inputs and normalized
+selection and score. A conflicting plan is rejected before a caller can use it.

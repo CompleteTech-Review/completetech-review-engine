@@ -25,6 +25,8 @@ to its run's snapshot, head SHA, and tenant with a matching `ctr-areas-v1`
 classification document and digest.
 Migration `0066` adds a routing decision for the same run, snapshot and head
 with a model version belonging to the same tenant.
+Migration `0067` retains the tenant's review file analysis for that exact
+run, snapshot and head, keyed by tenant and review run.
 
 | Non-tenant table              | Reason for separate capability                           |
 | ----------------------------- | -------------------------------------------------------- |

@@ -15,6 +15,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./base-review-file-attributes": {
+      "types": "./dist/base-review-file-attributes.d.ts",
+      "default": "./dist/base-review-file-attributes.js"
+    },
     "./planner": {
       "types": "./dist/planner.d.ts",
       "default": "./dist/planner.js"

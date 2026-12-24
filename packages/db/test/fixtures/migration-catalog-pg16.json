@@ -280,6 +280,11 @@
       "version": "0066",
       "name": "0066_review_run_routing.sql",
       "checksum": "242f39136b5ae2ca630a55dc2ac5f763c56b8e27d5a2ee59dcd71447350f8123"
+    },
+    {
+      "version": "0067",
+      "name": "0067_review_run_file_analysis.sql",
+      "checksum": "367707a1b80f8a3af032b060627d105f227383cf19ace68bee8f69cdc3c7b90f"
     }
   ],
   "catalog": [
@@ -742,6 +747,11 @@
       "kind": "array_type",
       "name": "_review_run_change_areas",
       "definition": ["review_run_change_areas", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_review_run_file_analysis",
+      "definition": ["review_run_file_analysis", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -19842,6 +19852,167 @@
     },
     {
       "kind": "column",
+      "name": "review_run_file_analysis.analysis",
+      "definition": [
+        6,
+        "jsonb",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_file_analysis.created_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_file_analysis.head_sha",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_file_analysis.input_digest",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_file_analysis.review_run_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_file_analysis.snapshot_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_run_file_analysis.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "review_run_routing.created_at",
       "definition": [
         10,
@@ -26577,6 +26748,11 @@
     {
       "kind": "composite_type",
       "name": "review_run_change_areas",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "review_run_file_analysis",
       "definition": ["ctr", null, null]
     },
     {
@@ -33456,6 +33632,53 @@
     },
     {
       "kind": "constraint",
+      "name": "review_run_file_analysis.review_run_file_analysis_analysis_check",
+      "definition": ["CHECK (jsonb_typeof(analysis) = 'object'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_file_analysis.review_run_file_analysis_analysis_check1",
+      "definition": ["CHECK (octet_length(analysis::text) <= 8388608)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_file_analysis.review_run_file_analysis_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_file_analysis.review_run_file_analysis_input_digest_check",
+      "definition": ["CHECK (input_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_file_analysis.review_run_file_analysis_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, review_run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_file_analysis.review_run_file_analysis_review_run_id_snapshot_id_head_sh_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, snapshot_id, head_sha, tenant_id) REFERENCES review_runs(id, commit_snapshot_id, head_sha, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_file_analysis.review_run_file_analysis_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "review_run_routing.review_run_routing_check",
       "definition": [
         "CHECK ((jsonb_typeof(decision -> 'depth'::text) = 'number'::text AND ((decision ->> 'depth'::text)::numeric) >= floor_depth::numeric AND ((decision ->> 'depth'::text)::numeric) <= '9007199254740991'::bigint::numeric AND trunc((decision ->> 'depth'::text)::numeric) = ((decision ->> 'depth'::text)::numeric)) IS TRUE)",
@@ -36159,6 +36382,16 @@
       "name": "prevent_review_run_change_area_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_run_change_area_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review run change areas are immutable' USING ERRCODE = '23514';\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_review_run_file_analysis_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_run_file_analysis_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review run file analysis is immutable' USING ERRCODE = '23514';\nEND $function$\n",
         "ctr",
         null,
         null
@@ -40964,6 +41197,21 @@
       "name": "review_run_change_areas_pkey",
       "definition": [
         "CREATE UNIQUE INDEX review_run_change_areas_pkey ON <fixture_schema>.review_run_change_areas USING btree (tenant_id, review_run_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_run_file_analysis_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX review_run_file_analysis_pkey ON <fixture_schema>.review_run_file_analysis USING btree (tenant_id, review_run_id)",
         true,
         true,
         true,
@@ -57605,6 +57853,52 @@
     },
     {
       "kind": "index_column",
+      "name": "review_run_file_analysis_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_run_file_analysis_pkey.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "review_run_routing_pkey.1",
       "definition": [
         "tenant_id",
@@ -65383,6 +65677,26 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"review_run_file_analysis\", \"review_run_file_analysis_review_run_id_snapshot_id_head_sh_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_run_file_analysis\", \"review_run_file_analysis_review_run_id_snapshot_id_head_sh_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_run_file_analysis\", \"review_run_file_analysis_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_run_file_analysis\", \"review_run_file_analysis_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"review_run_routing\", \"review_run_routing_review_run_id_snapshot_id_head_sha_tena_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -65539,6 +65853,16 @@
     {
       "kind": "internal_trigger",
       "name": "[\"review_runs\", \"review_run_change_areas_review_run_id_snapshot_id_head_sha_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"review_run_file_analysis_review_run_id_snapshot_id_head_sh_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"review_run_file_analysis_review_run_id_snapshot_id_head_sh_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -66659,6 +66983,16 @@
     {
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"review_run_change_areas_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"review_run_file_analysis_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"review_run_file_analysis_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -69475,6 +69809,30 @@
     },
     {
       "kind": "policy",
+      "name": "review_run_file_analysis.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_run_file_analysis.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "review_run_routing.ctr_tenant_access",
       "definition": [
         "*",
@@ -71955,6 +72313,26 @@
     },
     {
       "kind": "relation",
+      "name": "review_run_file_analysis",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "review_run_routing",
       "definition": [
         "r",
@@ -74380,6 +74758,24 @@
       "name": "review_run_change_areas.review_run_change_areas_prevent_truncate",
       "definition": [
         "CREATE TRIGGER review_run_change_areas_prevent_truncate BEFORE TRUNCATE ON review_run_change_areas FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_run_change_area_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_run_file_analysis.review_run_file_analysis_immutable",
+      "definition": [
+        "CREATE TRIGGER review_run_file_analysis_immutable BEFORE DELETE OR UPDATE ON review_run_file_analysis FOR EACH ROW EXECUTE FUNCTION prevent_review_run_file_analysis_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_run_file_analysis.review_run_file_analysis_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_run_file_analysis_prevent_truncate BEFORE TRUNCATE ON review_run_file_analysis FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_run_file_analysis_mutation()",
         "O",
         null
       ]

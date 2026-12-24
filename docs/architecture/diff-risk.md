@@ -29,8 +29,9 @@ areas and full rubric. Both weight tables have a stable order for replay
 independent of the input order. The tests supply their own weights and use
 synthetic paths and sensitivity keys.
 
-Applying a rubric in the review runtime requires approval of the scoring policy
+The worker's [admitted file analysis](admitted-file-analysis.md) records the
+score with the inputs and rubric before planning required agents. Using this
+in production requires approval of the scoring policy
 and sensitivity source, comparison with Product Spec v1.2 when recovered in
-#236, and a durable score record tied to the admitted snapshot and approved
-base policy. Runtime routing must preserve mandatory disciplines under
+#236, and an approved base policy. Runtime routing must preserve mandatory disciplines under
 CTR-REQ-003 and the [replacement contract](../spec/replacement-contract-v1.md).
