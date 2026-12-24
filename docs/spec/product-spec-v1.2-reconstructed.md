@@ -1,166 +1,78 @@
-# Product Spec v1.2 (reconstructed)
+# CompleteTech Review · Product Spec v1.2
 
-> Rebuilt on 2026-12-14 because the approved original could not be located. This
-> is not the approved original or a substitute for an accepted ADR. Corrections
-> are welcome. The figure numbers are historical references; the diagrams are new.
+<!-- ctr-key: CTR-E01-F01-T04 -->
 
-## Scope and source of authority
+**Recreated edition 2 · 24 December 2026**
+[Review lifecycle](review.md) · [Specialists](specialists.md) · [Dashboard and planning](dashboard-and-planning.md) · [Models and commerce](models-and-commerce.md) · [Quality and rollout](quality-and-rollout.md) · [Figures](../figures/README.md)
 
-CompleteTech Review has two distinct jobs: review repository changes with attributable evidence,
-and help authorized maintainers turn an agreed draft into a traceable GitHub plan. Both must
-report incomplete work honestly. This document reconstructs working requirements from tracked
-sources; it does not certify implementation, conformance, product approval, or rollout readiness.
-Use the source register if sources conflict. Treat a proposed or superseded ADR as historical,
-not binding. Scope or authority changes require the repository's ordinary decision process.
+CompleteTech Review helps developers decide whether a change is ready to merge. For each reviewed commit, the service must explain what it checked, which evidence supports each finding, what remains uncertain and which policy determined the outcome. A separate, optional Planner App helps maintainers turn an idea into an approved GitHub plan.
 
-Sources: [#236](https://github.com/CompleteTech-Review/completetech-review-engine/issues/236),
-[charter](../governance/01-charter.md), [source register](../governance/03-register.md),
-[replacement engineering contract](replacement-contract-v1.md), [#1068](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1068).
+This working edition expands the [first reconstruction](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1406) from the repository's requirements, manifest, architecture decisions and component contracts. The original wording and drawings remain unavailable. [#236](https://github.com/CompleteTech-Review/completetech-review-engine/issues/236) tracks their import and comparison with this edition. The outcomes below are requirements. A release needs separate evidence that it meets them.
 
-## Review admission and recovery
+## Who uses the product
 
-Bind a run to the App, tenant, installation, repository, exact reviewed head and policy/config
-revision. Review policy comes from the base branch; a proposed change cannot decide its own
-review rules. Authenticate ingress, deduplicate deliveries, durably persist the handoff before
-acknowledging success, and recover interruption without duplicating effects. Read worker outcomes
-and pending operations before retrying. Keep transport retries distinct from permission to publish
-to a newer head. Verify these outcomes using supported storage and authentic run receipts; the
-presence of a local fixture or a building block does not establish hosted behavior.
+| Person                | Task                                                    | Observable result                                                                                                                          |
+| --------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Developer             | Submit a pull request and address feedback              | One consolidated review identifies the commit, actionable findings and missing checks. A later push preserves the history of each finding. |
+| Engineering lead      | Set repository policy, limits and mandatory disciplines | A proposed change cannot weaken its own rules. The review explains how the effective policy selected the work.                             |
+| Security reviewer     | Inspect a decision or an override                       | The record identifies evidence, provenance, policy version, authorization and any missing work within the tenant boundary.                 |
+| Account administrator | Configure models, connections and spending              | Unavailable routes are visibly blocked. Quotes and actual usage reconcile across retries.                                                  |
+| Maintainer            | Plan work with the optional Planner App                 | A writer approves a specific draft. The final receipt matches the objects read back from GitHub.                                           |
 
-Sources: [requirements](../../planning/requirements.md) CTR-REQ-001/017/020/022/023,
-[review lifecycle](../architecture/review-run-lifecycle.md),
-[durable ingress](../architecture/durable-webhook-ingress.md),
-[ADR 0014](../adr/0014-parallel-durable-ingress-verification.md),
-[ingress integration test](../../apps/api/test/durable-ingress.integration.test.ts).
+## A change from submission to merge
 
-## Routing, models and review execution
+1. **Admit the exact revision.** Authenticate the delivery, resolve the tenant and installation, persist a recoverable handoff and bind the run to the pull request, snapshot and head. Read review policy from the base commit. A redelivery must leave one logical review.
+2. **Select the work.** Build bounded shared context once. Apply the [routing floor](review.md#routing-floor), including mandatory disciplines, linked requirements and the verified bot exception. Record the choice, its reasons and the budget. An additive router cannot remove required work.
+3. **Gather attributable evidence.** Use the [30 specialist definitions](specialists.md#inventory-and-evidence-sources) and authorized tools. Record model steps, tool observations, costs, missing evidence and failures. An inferred concern alone cannot block by default.
+4. **Make and publish a decision.** Policy evaluates the evidence. Recheck the target before writing a sanitized COMMENT review and a stable aggregate check. Missing required work cannot produce a clean pass. Reconcile uncertain writes before retrying.
+5. **Explain and recover.** Show the result, cost and gaps on the review page. Preserve identity across worker retries. If the head changes, reconsider the work for the new revision. Never reuse an old decision as evidence that the new commit passed.
 
-Use a versioned workflow and model catalog. Select relevant disciplines and add mandatory
-disciplines to the floor; a linked issue's specialist list can add, not remove, a required check.
-Emit a decision record that distinguishes configured, selected and completed work. Preserve each
-specialist's role and each model step's context mode, findings, vote, latency and cost.
-Bound attempts and runtime limits. A canceled required stage, an exhausted budget or missing
-required evidence produces a non-passing outcome, not a fallback approval. The documented
-30-specialist catalog is a target; require separate evidence of complete manifest conformance
-before asserting it.
+For example, a developer changes a login endpoint and its tests. The area table adds API, security and testing disciplines. An unavailable mandatory security check leaves the review incomplete even if the tests pass. The developer sees which evidence is missing. A policy-authorized override records the actor and reason separately. When the developer pushes a fix, the new run must reassess the new head without duplicating an earlier comment or charge.
 
-Sources: [requirements](../../planning/requirements.md) CTR-REQ-002–006/010/016/024/042–046,
-[agent manifest contract](../architecture/agent-manifest-contract.md),
-[workflow schema](../architecture/workflow-schema.md),
-[routing floor](../architecture/routing-floor.md),
-[routing-floor regression](../../packages/core/test/routing-floor.test.ts),
-[#1322](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1322).
+## Reading the specification
 
-## Evidence, decisions and publication
+| Chapter                                                        | Questions it answers                                                                         | Source references carried by the planning records |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| [Review lifecycle and decision contract](review.md)            | How is a delivery authorized, routed, evaluated, published and recovered?                    | §§1, 4, 4A, 7, 8, 11, 16–18, 31                   |
+| [Specialist disciplines and evidence](specialists.md)          | Which sources may each discipline use? Which tools need isolation or customer authorization? | §§6, 6A and Agent 01–30                           |
+| [Dashboard and planning experience](dashboard-and-planning.md) | What can a user see and change? Which approval permits a plan write?                         | §§18A, 19, 19A and the planning requirements      |
+| [Models, usage and commerce](models-and-commerce.md)           | Which capabilities, terms, limits, quotes and state transitions govern a run?                | §§9, 10, 20–24, 26–29                             |
+| [Quality, operations and rollout](quality-and-rollout.md)      | What evidence establishes safety, quality, recovery and readiness at each milestone?         | §§30–33, 36 and CTR-OPS-001 through CTR-OPS-006   |
+| [Unified v1 figures](../figures/README.md)                     | How do sources, taxonomy, views, reconciliation and readiness fit together?                  | Figures 00, 05 and 08–16                          |
 
-Keep specialist advice, deterministic policy results and GitHub actions distinct. Every finding
-has an evidence level. A model-inferred finding does not block by default. Bind published
-material to the current head; apply sanitization, allowed publication scope, noise budgets and
-fingerprint deduplication. The reviewed project ADR selects COMMENT plus an aggregate check for v1
-and excludes automated APPROVE; older general requirements must not be read as enabling it.
-An authorized, auditable incomplete-state override remains distinct from a clean review. Verify
-quality with versioned comparisons by preset before claiming a measured quality floor.
+The section numbers are locators from the [planning manifest](../../planning/manifest.yaml). Some tasks cite several sections together. This guide groups requirements by the decisions a reader needs to make. The [requirements register](../../planning/requirements.md) records the §37 acceptance requirements and product outcomes. The [coverage matrix](../../planning/coverage.md) maps them to tasks. A trace identifies the work to verify. It cannot establish that the work passed.
 
-Sources: [requirements](../../planning/requirements.md) CTR-REQ-008/009/025–030/049–051,
-[ADR 0003](../adr/0003-approve-capability.md),
-[finding provenance](../architecture/finding-provenance.md),
-[publication sanitization](../architecture/publication-sanitization.md),
-[policy resolution tests](../../packages/core/test/policy-resolution.test.ts).
+## Decisions carried forward from §38
 
-## Tech Writer and planning reconciliation
+| Requirement | Decision                                                                                                                                     | Controlling record                                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| CTR-REQ-053 | Launch for security-sensitive and regulated engineering teams.                                                                               | [ADR 0001](../adr/0001-launch-market.md)                                                                                  |
+| CTR-REQ-054 | Use Anthropic API, OpenAI API and an open-weights path through Amazon Bedrock. Activation depends on separate terms and capability evidence. | [ADR 0002](../adr/0002-managed-inference-providers.md) and [ADR 0012](../adr/0012-provider-source-activation-boundary.md) |
+| CTR-REQ-055 | Publish COMMENT and one required aggregate check. Automated APPROVE is excluded from v1.                                                     | [ADR 0003](../adr/0003-approve-capability.md)                                                                             |
+| CTR-REQ-056 | Use CompleteTech Review under CompleteTech-Review.                                                                                           | [ADR 0004](../adr/0004-product-name.md)                                                                                   |
+| CTR-REQ-057 | Deliver Tech Writer as an optional, separate Planner App in M4.                                                                              | [ADR 0005](../adr/0005-tech-writer-delivery.md)                                                                           |
+| CTR-REQ-058 | Quote a fixed number of planning units for each session before it begins.                                                                    | [ADR 0006](../adr/0006-tech-writer-pricing.md)                                                                            |
 
-The Review App must not write issues, milestones or Projects. Use the separate Planner App for
-authorized planning changes. Ask at most three questions per round, show reasons for options,
-and record how answers change the actual participating experts. A different-vendor verifier
-checks the scope, corrects contradictions, and marks unsupported assertions proposed. The
-reported specialist count counts only attributable questions or recommendations. Require a user
-with write access to approve the exact draft version before non-comment writes. Use stable keys
-to resume cleanly, re-read authoritative state, and verify every created object before presenting
-a receipt whose counts agree with the approved draft. Drift alerts must remain distinct from
-authorized repairs.
+## Scope and unresolved decisions
 
-Sources: [requirements](../../planning/requirements.md) CTR-REQ-034–041/052,
-[manifest](../../planning/manifest.yaml) CTR-E01-F04,
-[ADR 0005](../adr/0005-tech-writer-delivery.md),
-[comment runtime](../architecture/planner-comment-runtime.md),
-[planner write receipt](../architecture/planner-write-receipt.md).
+The [charter](../governance/01-charter.md), [source register](../governance/03-register.md), [accepted decisions](../adr/README.md) and [replacement engineering contract](replacement-contract-v1.md) govern interpretation. This reconstruction creates no additional authority over those sources. The manifest keeps its existing version and approval process.
 
-## Deployment, isolation and capacity
+- The §6A inventory and §7 table come from versioned declarations and code. Specialist activation and evaluation floors still require the evidence described in [quality and rollout](quality-and-rollout.md).
+- Figure 13 illustrates the path from a criterion to evidence. No direct historical trace establishes its subject. The split between Figures 08 and 09 and between 05, 10 and 14 follows the responsibilities traced in the manifest.
+- A design or local test cannot establish deployed isolation, provider approval, successful publication, planner readback or a billing entitlement. Verify each in its authorized environment.
+- The [trial deletion and retention requirements](models-and-commerce.md#trial-cancellation-and-retention) need a decision on overlapping records and holds. The source register also identifies the missing roadmap, brand inputs and mockups.
 
-Treat managed inference, approved customer API-key connections, and supported self-hosted
-connections as distinct routes. The managed product cannot require a customer AI subscription.
-A provider appearing in a catalog or an adapter passing offline tests does not authorize live
-activation. Keep repository-controlled execution isolated, without mounted credentials and
-with explicit resource and network policy. Use the accepted hosting, workflow, storage and
-retention decisions. Validate those boundaries in the selected environment before claiming
-operational proof; this document neither provisions resources nor changes current permissions.
+## Versioning and change control
 
-Sources: [requirements](../../planning/requirements.md) CTR-REQ-007/012/018/031/033/046/047,
-[ADR 0002](../adr/0002-managed-inference-providers.md),
-[ADR 0008](../adr/0008-hosting-platform-and-iac.md),
-[ADR 0009](../adr/0009-temporal-deployment.md),
-[ADR 0010](../adr/0010-enforced-tenant-database-sessions.md),
-[ADR 0012](../adr/0012-provider-source-activation-boundary.md),
-[ADR 0013](../adr/0013-history-table-retention-and-purge.md).
+Change this specification and its figures only through a reviewed pull request. Identify the affected requirements, sources, acceptance evidence and diagrams. Regenerate related exports from the same Mermaid source. Keep a dated entry here and in the [figure index](../figures/README.md) when it changes.
 
-## Entitlements, usage and spending
+- **Editorial changes** preserve the product version and increment the recreated edition. This includes wording, links and equivalent diagram redraws.
+- **Compatible changes to behavior** require a minor product version increase and the applicable ADR. **Incompatible changes** require a major version increase and the applicable ADR. A figure that changes meaning must identify the changed product version and advance its own version.
+- Keep the [manifest approval](../governance/manifest-change-control.md) independent. Record the decision and exact version before applying a changed manifest. If originals later surface, preserve their provenance and review differences side by side before changing a requirement.
 
-Keep billing disabled as a supported mode with seeded entitlements and mock inference.
-When an approved billing mode is enabled, quote before admission where required, enforce tenant
-limits at admission and runtime, and reconcile usage and entitlement changes idempotently.
-Do not turn an estimated charge, a skipped check or an exhausted budget into a success.
-This reconstruction sets neither pricing nor provider entitlements and does not enable billing.
+### Change history
 
-Sources: [requirements](../../planning/requirements.md) CTR-REQ-011/013–016/021/032/048,
-[ADR 0006](../adr/0006-tech-writer-pricing.md),
-[billing mode](../architecture/billing-mode.md),
-[spend caps](../architecture/spend-caps.md),
-[spend-cap regression](../../packages/core/test/spend-caps.test.ts).
-
-## Planning figures and change control
-
-Figures [00](figures/00.md), [05](figures/05.md), [08](figures/08.md),
-[09](figures/09.md), [10](figures/10.md), [11](figures/11.md), [12](figures/12.md),
-[13](figures/13.md), [14](figures/14.md), [15](figures/15.md), and [16](figures/16.md)
-are editable reconstructions. Figure 13 is a proposed placeholder, not a confirmed historical
-mapping. Treat the diagrams as explanatory views of traced requirements, not new product rules.
-
-Edit this reconstruction only through reviewed pull requests. Include source traces, affected
-criteria and a dated change note. As a proposed convention, use a major revision for incompatible behavior and a minor
-revision for compatible clarification; this draft's historical label is not an approved version
-number. Version the manifest on its own approval path; a change to architecture or authority
-requires the applicable accepted ADR. If the original surfaces, preserve both versions, record
-the original's provenance, and review a side-by-side reconciliation before changing requirements.
-The reconstruction PR references #236; it does not claim that original files were imported.
-
-Sources: [source register](../governance/03-register.md),
-[manifest change control](../governance/manifest-change-control.md),
-[definition of done](../governance/definition-of-done.md),
-[ADR process](../adr/README.md),
-[#236](https://github.com/CompleteTech-Review/completetech-review-engine/issues/236).
-
-## Open questions
-
-1. Where are the approved original Markdown and editable/exported figure files, and which
-   revision and approval receipt identify them?
-2. What wording, requirements and table contents outside the available excerpts must be
-   reconciled, especially the original §6/§6A inventory and §7 routing rows?
-3. What was Figure 13's actual subject, and should the proposed acceptance diagram be replaced
-   or moved out of the historical figure sequence?
-4. Which nodes and captions in the other ten redrawn figures differ from their original
-   equivalents? The 08/09 split and the 05/10/14 distinctions are inferred from overlapping
-   manifest traces.
-5. Which maintained evidence proves the full specialist catalog, evaluation baselines and
-   per-agent floors on supported runtime entry points?
-6. Which current environment and acceptance owner can prove durable ingress, isolation and
-   end-to-end review publication, separately from the existing offline proofs?
-7. Which current owner and receipt establish authorized provider terms, inventory and activation
-   for each enabled route? No entitlement, approval or billing activation is inferred here.
-8. Which remaining Planner App outcomes have actual read-back receipts on the approved GitHub
-   target, and which are only checked in contracts or local fixtures?
-9. Who will record acceptance of the reconstruction or amend #236's original-file criterion?
-   The charter, ADRs and manifest approval boundaries remain independent.
-
-Sources: [#236](https://github.com/CompleteTech-Review/completetech-review-engine/issues/236),
-[replacement engineering contract](replacement-contract-v1.md), [manifest](../../planning/manifest.yaml),
-[requirements](../../planning/requirements.md), [ADR index](../adr/README.md).
+| Date       | Edition                   | Scope                                                                                                                                      |
+| ---------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-24 | v1.2, recreated edition 2 | Added five detailed chapters, the decision index, explicit version rules and eleven editable diagrams with SVG and PNG exports.            |
+| 2026-12-14 | v1.2, reconstruction 1    | [Initial traced reconstruction and explanatory SVG sketches](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1406). |

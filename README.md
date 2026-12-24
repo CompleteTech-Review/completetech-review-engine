@@ -8,6 +8,10 @@ The product is a TypeScript monorepo. The API receives GitHub webhooks, the work
 runs durable review workflows, and the web app is the operator and customer
 dashboard. Shared domain rules live in `packages/`.
 
+Read the [recreated Product Spec v1.2](docs/spec/product-spec-v1.2-reconstructed.md)
+for product requirements and acceptance criteria. The [figure index](docs/figures/README.md)
+links to editable diagrams and their SVG and PNG exports.
+
 ## Layout
 
 | Path              | Purpose                                                         |

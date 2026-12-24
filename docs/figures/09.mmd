@@ -1,0 +1,16 @@
+flowchart TB
+  accTitle: Figure 09 — Drift detection and authorized repair
+  accDescr: Compare the approved version with the current GitHub state. Report drift without writing unless the proposed repair is authorized. Verify the result after a permitted update.
+  A("Approved manifest"):::start --> C["Compare fields and links"]
+  B("GitHub readback"):::start --> C
+  C --> D{"Drift found?"}:::choice
+  D -->|No| E("Record a match"):::done
+  D -->|Yes| F["Record the difference"]
+  F --> G{"Repair allowed?"}:::choice
+  G -->|No| H("Report for review"):::hold
+  G -->|Yes| I["Apply only the authorized change"]
+  I --> J("Read back and verify"):::done
+  classDef start fill:#183957,color:#ffffff,stroke:#183957,stroke-width:1.5px
+  classDef choice fill:#fff4da,color:#643d08,stroke:#b27720,stroke-width:1.5px
+  classDef done fill:#dcf6ec,color:#065747,stroke:#167760,stroke-width:1.5px
+  classDef hold fill:#fff0e9,color:#883620,stroke:#bd6243,stroke-width:1.5px

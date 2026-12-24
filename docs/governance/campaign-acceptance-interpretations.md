@@ -12,9 +12,15 @@ security requirement.
 
 ## Original-source boundary and disposition
 
-Product Spec v1.2 and the Unified figures have not been recovered. Their import
-and subsequent comparison remain open under #236. Neither the implemented schema
-nor passing policy tests proves equivalence to unknown original sections.
+On 24 December 2026 the owner approved recording the recreations as supplemental
+working documentation in the [source register](03-register.md#supplemental-working-sources).
+The replacement engineering contract remains in force. The
+[recreated specification](../spec/product-spec-v1.2-reconstructed.md) and
+[Unified figures](../figures/README.md) record the requirements, sources,
+inferred mappings and change controls. The original files remain unavailable.
+Their import, provenance and comparison in a reviewed pull request remain open
+under #236. The recreation leaves the existing authority order and the earlier
+issue dispositions below intact.
 
 The original issue wording and approved planning manifest remain unchanged as
 historical evidence. For the current engineering contract, the three literal
