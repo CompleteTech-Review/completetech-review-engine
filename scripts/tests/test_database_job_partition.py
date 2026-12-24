@@ -78,7 +78,13 @@ class DatabasePartitionTests(unittest.TestCase):
                              f'pnpm --filter @ctr/db test --maxWorkers=2 --shard={index}/2')
             self.assertEqual(suites[0]['env'], {
                 'DATABASE_URL': 'postgres://ctr:ctr@localhost:5432/ctr', 'DB_TESTS_REQUIRED': '1'})
-            self.assertEqual(steps[8]['run'], 'node --test scripts/database-shards.test.mjs')
+            self.assertEqual(steps[9]['run'], 'node --test scripts/database-shards.test.mjs')
+            # The disposable service database is made non-durable before anything uses it.
+            self.assertEqual(steps[5]['name'], 'Make the disposable CI database non-durable')
+            for setting in ('fsync', 'synchronous_commit', 'full_page_writes'):
+                self.assertIn(f"-c 'ALTER SYSTEM SET {setting} = off'", steps[5]['run'])
+            self.assertTrue(steps[5]['run'].endswith("-c 'SELECT pg_reload_conf()'"))
+            self.assertEqual(steps[6]['name'], 'Provision shared database extension')
             self.assertNotIn('if', first_job if index == 1 else second_job)
             for step in steps:
                 self.assertNotIn('if', step)

@@ -20,13 +20,27 @@ failures and therefore needs an external probe before it represents service
 availability. Missing data is unknown, never 100% available.
 
 Acknowledgement measures receipt in the API `onRequest` hook to completion of the
-response. For accepted webhook requests, divide cumulative histogram observations
-at the 8-second bucket by count over the same window. A success percentile by itself
-hides rejected deliveries: report 5xx/disconnect counts and availability alongside
-it. Ingress rejection, duplicate handling, signature failures and validation errors
-are distinct outcomes, not completed reviews. Export loss and restarts must be
-accounted for by the collector; cumulative SDK observations are not a ledger.
-Collector naming/prefix conventions must be verified before writing backend queries.
+response. `summarizeHttpWindow` accepts sanitized delta points for a complete,
+aligned window established by the caller. For accepted POST webhook observations
+with `2xx/ok`, divide the inclusive ≤8-second histogram bucket's window count by
+the accepted duration count for that same window. For example, 3 observations at
+or below 8 seconds out of 4 accepted durations yields 3/4 (75%). This is a
+synthetic calculation, not a service result.
+
+Do not feed raw cumulative totals to the delta adapter. The exporter uses
+cumulative observations, but service name and version do not establish a unique
+unchanged stream; privacy projection can omit series. Numeric values alone cannot
+prove complete aligned endpoints or correct handling of resets and export loss.
+The caller must establish those properties and supply window deltas; the adapter
+does not do so. It returns unavailable for positive eligible categories without a
+documented classification or for partial accepted duration counts; an empty
+denominator yields null. It does not classify unknown cases or establish adoption.
+
+A success percentile by itself hides rejected deliveries: report 5xx/disconnect
+counts and process-observed availability alongside it. Ingress rejection, duplicate
+handling, signature failures and validation errors are distinct outcomes, not
+completed reviews. Collector naming/prefix conventions must be verified before
+writing backend queries.
 
 ## Authoritative first-review contract
 
@@ -76,3 +90,24 @@ Issue #719 is closed in GitHub. That historical disposition does not establish
 production telemetry coverage for this new SDK host. This slice adds API and mock
 CLI instrumentation; worker/publisher instrumentation, external probes, operational
 adoption and production qualification remain acceptance work under #711 and #721.
+
+The offline `summarizeFirstReviewCohort` entry point summarizes pre-validated
+run and receipt inputs. It selects admissions in a half-open window and receipts
+observed by the supplied cutoff, deduplicates retries by taking the earliest receipt
+per run, and reports nearest-rank p50/p95 of completed runs alongside pending,
+failed and late counts. Late overlaps those status counts; the caller supplies the
+deadline. Empty completed cohorts have null percentiles. This calculation does not
+verify receipt authenticity, collect telemetry, or establish production adoption.
+
+The offline `summarizeWindowCounts` helper accepts complete, preclassified window
+counts and returns process-observed availability and the accepted webhook
+acknowledgement fraction. Callers exclude other routes and 4xx observations and
+must account for collection gaps and counter resets before providing counts. Empty
+denominators return null. This helper does not collect telemetry or establish
+service availability or operational acceptance.
+
+The offline HTTP window adapter accepts sanitized delta counts from a complete
+window supplied by its caller. It returns unavailable for nonzero eligible
+categories without a documented classification or incomplete accepted duration
+counts. It does not decide their classification, verify collection completeness,
+handle counter resets, or establish operational adoption.

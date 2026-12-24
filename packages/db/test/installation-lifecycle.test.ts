@@ -454,6 +454,11 @@ describe.skipIf(!enabled)('installation control with actual restricted PostgreSQ
   });
   it('handles a rename and reuse in one complete snapshot', async () => {
     const store = await active();
+    const original = await fixture.admin.query(
+      `SELECT id,tenant_id FROM "${fixture.schema}".repositories WHERE github_repo_id=301`,
+    );
+    expect(original.rows).toHaveLength(1);
+    expect(original.rows[0].tenant_id).toBe(fixture.tenantId);
     const expectedBinding = await store.read();
     await store.apply({
       deliveryId: randomUUID(),
@@ -485,6 +490,10 @@ describe.skipIf(!enabled)('installation control with actual restricted PostgreSQ
       { github_repo_id: '301', full_name: 'installation-org/renamed' },
       { github_repo_id: '302', full_name: 'installation-org/example' },
     ]);
+    const renamed = await fixture.admin.query(
+      `SELECT id,tenant_id FROM "${fixture.schema}".repositories WHERE github_repo_id=301`,
+    );
+    expect(renamed.rows).toEqual(original.rows);
   });
   it('rejects database ownership despite revoked CREATE privilege', async () => {
     const db = await fixture.admin.query<{ name: string; owner: string }>(

@@ -136,6 +136,32 @@ describe('aggregate check-run lifecycle', () => {
     ]);
   });
 
+  it('bounds oversized Unicode output before passing it to the writer', async () => {
+    const { writer, calls } = fakeWriter();
+    const lifecycle = createAggregateCheckLifecycle(writer, {
+      runId,
+      headSha,
+      dashboardOrigin: origin,
+      existing: { id: 9, status: 'in_progress' },
+      now: fixed,
+    });
+    const summary = '🌱'.repeat(65_536);
+    const text = 'b'.repeat(65_536);
+    await lifecycle.complete({
+      ...composed,
+      check: { ...composed.check, output: { title: 'Unchanged title', summary, text } },
+    });
+    const request = calls[0]?.request;
+    expect(request?.status).toBe('completed');
+    if (request?.status !== 'completed') throw new Error('expected completed update');
+    expect(request.output.title).toBe('Unchanged title');
+    expect(request.output.summary).toBe('🌱'.repeat(65_521) + '\n… [truncated]');
+    expect(Array.from(request.output.summary)).toHaveLength(65_535);
+    expect(request.output.text).toBe('b'.repeat(65_521) + '\n… [truncated]');
+    expect(Array.from(request.output.text)).toHaveLength(65_535);
+    expect(lifecycle.status).toBe('completed');
+  });
+
   it('refuses to skip or repeat a step', async () => {
     const { writer, calls } = fakeWriter();
     const lifecycle = createAggregateCheckLifecycle(writer, {
