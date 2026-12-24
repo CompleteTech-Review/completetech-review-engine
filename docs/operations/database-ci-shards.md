@@ -51,6 +51,13 @@ omit skipped files without timings and take each median. Keep the separate
 idempotency audit out of the sample. The initial sample includes 129 observations
 over 43 files. New and untimed files receive the median file weight of 23 ms.
 
+The billing fixture tests now run in three files so the two longest groups
+can start on separate runners. Their initial weights divide the former
+27,359 ms median in proportion to the number of full schema migrations.
+Runtime uses eight, safety uses seven, and reference uses three including
+its shared setup. These are estimates until the next hosted timing refresh.
+The split retains all 28 cases and all 18 migrations.
+
 The service sequencer assigns the longest files first, using path order to break
 ties. It starts each shard with a file, then gives the next file to the shard
 with less estimated work. The first shard carries an extra 22 worker-seconds

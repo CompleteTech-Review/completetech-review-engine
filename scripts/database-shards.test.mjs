@@ -194,6 +194,14 @@ async function verifyPartition({ BaseSequencer, createVitest }, configFile, sour
         Math.abs(loads[0] + 22_000 - loads[1]) < 2_000,
         'service shards must balance measured work including smoke checks',
       );
+      const billingFiles = ['runtime', 'safety'].map((name) =>
+        join(database, `test/billing-fixtures-${name}.test.ts`),
+      );
+      assert.deepEqual(
+        shards.map((group) => group.filter((spec) => billingFiles.includes(spec.moduleId)).length),
+        [1, 1],
+        'schedule the largest billing fixture suites on separate service runners',
+      );
     }
     const shardedModules = new Set(shards.flat().map((spec) => spec.moduleId));
     for (const fixtureFile of [

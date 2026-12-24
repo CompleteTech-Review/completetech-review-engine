@@ -2,7 +2,7 @@ import { relative, sep } from 'node:path';
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
 import durations from './service-durations.json' with { type: 'json' };
 
-// Median Vitest file times from the three hosted runs in docs/operations/database-ci-shards.md.
+// Hosted Vitest timings and split estimates in docs/operations/database-ci-shards.md.
 // A missing timing (including a newly added file) must never exclude a specification.
 const milliseconds = new Map(Object.entries(durations));
 const typicalFileMs = 23;
