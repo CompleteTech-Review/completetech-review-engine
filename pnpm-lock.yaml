@@ -353,6 +353,9 @@ importers:
       '@ctr/review':
         specifier: workspace:*
         version: link:../review
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^24.19.5

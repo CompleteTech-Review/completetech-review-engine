@@ -105,6 +105,7 @@ const serviceExclusions = [
   'test/review-execution-store.test.ts',
   'test/review-lineage-pr.pg.test.ts',
   'test/review-lineage.pg.test.ts',
+  'test/routing-decision-store.pg.test.ts',
   'test/security-audit.test.ts',
   'test/shared-context-artifact-store.pg.test.ts',
   'test/shared-migration-cluster.test.ts',

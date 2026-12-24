@@ -764,6 +764,26 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     prompt_compatibility: 'ctr-review/v1',
   });
   add('model_registry_states', { id: id('model_registry_versions'), version: 1 });
+  add(
+    'review_run_routing',
+    {
+      review_run_id: id('review_runs'),
+      snapshot_id: id('commit_snapshots'),
+      head_sha: head,
+      input_digest: digest,
+      floor_depth: 1,
+      model_id: id('model_registry_versions'),
+      model_version: 1,
+      decision: {
+        tableVersion: 'ctr-routing-floor-v1',
+        mandatoryAgents: ['security-reviewer'],
+        selectedAgents: ['security-reviewer'],
+        depth: 1,
+        justification: 'Retain the synthetic security floor.',
+      },
+    },
+    false,
+  );
   add('model_probe_receipts', {
     model_id: id('model_registry_versions'),
     model_version: 1,

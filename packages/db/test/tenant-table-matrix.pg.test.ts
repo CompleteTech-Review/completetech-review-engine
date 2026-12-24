@@ -96,6 +96,7 @@ const immutable = new Map<string, string>([
     'model_invocation_lineage',
     'review_execution_evidence',
     'review_run_change_areas',
+    'review_run_routing',
     'review_unit_quotes',
     'credit_ledger_entries',
     'webhook_workflow_receipts',
@@ -328,6 +329,10 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
     expect(inventory.filter((t) => t.tenant).every((t) => t.keys.length > 0)).toBe(true);
     expect(inventory.find((t) => t.name === 'tenants')?.keys).toEqual(['id']);
     expect(inventory.find((t) => t.name === 'review_run_change_areas')?.keys).toEqual([
+      'tenant_id',
+      'review_run_id',
+    ]);
+    expect(inventory.find((t) => t.name === 'review_run_routing')?.keys).toEqual([
       'tenant_id',
       'review_run_id',
     ]);
