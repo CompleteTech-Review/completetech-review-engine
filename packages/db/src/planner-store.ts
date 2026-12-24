@@ -134,6 +134,7 @@ export interface PlannerInterviewRegistration {
   readonly roundLimit: number;
   readonly roundNumber: number;
   readonly commentId: number;
+  readonly registrationFence: string;
   readonly body: string;
   readonly bodyHash: string;
   readonly questions: readonly PlannerInterviewQuestionInput[];
@@ -167,6 +168,15 @@ export interface PlannerInterviewDecisionInput {
 }
 export type PlannerInterviewOutcome = 'accepted' | 'denied' | 'unavailable' | 'invalid' | 'stale';
 export interface PlannerStore {
+  beginInterviewRegistration(
+    input: {
+      readonly tenantId: string;
+      readonly repositoryId: string;
+      readonly issueNumber: number;
+      readonly commentId: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<{ readonly registrationFence: string }>;
   registerInterviewRound(
     input: PlannerInterviewRegistration,
     signal?: AbortSignal,
@@ -684,6 +694,41 @@ function validGithubTime(value: unknown): value is string {
   const at = Date.parse(value);
   return Number.isFinite(at) && new Date(at).toISOString() === value.replace('Z', '.000Z');
 }
+function validRegistrationFence(value: unknown): value is string {
+  return typeof value === 'string' && epoch.test(value) && BigInt(value) <= 9223372036854775807n;
+}
+async function registrationFence(
+  q: TenantQueries,
+  tenantId: string,
+  sessionId: unknown,
+  commentId: number,
+): Promise<string> {
+  const row = (
+    await q.query<{ id: string }>(
+      'SELECT f.id::text FROM planner_comment_fences f WHERE f.tenant_id=$1 AND f.session_id=$2 AND f.comment_id=$3 ORDER BY f.id DESC LIMIT 1',
+      [tenantId, sessionId, commentId],
+    )
+  ).rows[0];
+  return row?.id ?? '0';
+}
+async function sealedInterviewRound(
+  q: TenantQueries,
+  tenantId: string,
+  sessionId: unknown,
+  commentId: number,
+): Promise<boolean> {
+  return (
+    (
+      await q.query(
+        `SELECT 1 FROM planner_interview_rounds r
+    JOIN planner_interviews i ON i.tenant_id=r.tenant_id AND i.id=r.interview_id
+    JOIN planner_interview_round_seals s ON s.tenant_id=r.tenant_id AND s.round_id=r.id
+    WHERE r.tenant_id=$1 AND i.session_id=$2 AND r.comment_id=$3`,
+        [tenantId, sessionId, commentId],
+      )
+    ).rows.length > 0
+  );
+}
 function validFence(value: unknown): value is string {
   return (
     typeof value === 'string' &&
@@ -799,6 +844,30 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
     );
   }
   return {
+    async beginInterviewRegistration(input, signal) {
+      const x = snapshot(() => ({
+        tenantId: input.tenantId,
+        repositoryId: input.repositoryId,
+        issueNumber: input.issueNumber,
+        commentId: input.commentId,
+      }));
+      tenantReference(x.tenantId, x.repositoryId);
+      requireInput(positive(x.issueNumber) && x.issueNumber <= 2147483647 && positive(x.commentId));
+      return run(
+        x.tenantId,
+        async (q) => {
+          const current = await binding(q, x.tenantId, x.repositoryId);
+          if (!current) return bad('unavailable');
+          await lock(q, sessionKey(x.tenantId, x.repositoryId, x.issueNumber));
+          const saved = await session(q, x.tenantId, x.repositoryId, x.issueNumber, current);
+          if (!saved) return bad('unavailable');
+          return ok({
+            registrationFence: await registrationFence(q, x.tenantId, saved.id, x.commentId),
+          });
+        },
+        signal,
+      );
+    },
     async registerInterviewRound(input, signal) {
       const x = snapshot(() => JSON.parse(JSON.stringify(input)) as PlannerInterviewRegistration);
       requireInput(object(x) !== null);
@@ -823,6 +892,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           x.roundNumber >= 1 &&
           x.roundNumber <= x.roundLimit &&
           positive(x.commentId) &&
+          validRegistrationFence(x.registrationFence) &&
           positive(x.liveAppId) &&
           positive(x.liveActorId) &&
           typeof x.body === 'string' &&
@@ -899,6 +969,12 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           await lock(q, sessionKey(x.tenantId, x.repositoryId, x.issueNumber));
           const saved = await session(q, x.tenantId, x.repositoryId, x.issueNumber, current);
           if (!saved || !(await recentObservation(q, x.verifiedAt))) return bad('conflict');
+          // The checkpoint was acquired before the live GitHub read. A newer
+          // acquisition means an edit may have been ignored before this seal.
+          if (
+            (await registrationFence(q, x.tenantId, saved.id, x.commentId)) !== x.registrationFence
+          )
+            return bad('conflict');
           let interview = (
             await q.query<Row>(
               'SELECT * FROM planner_interviews WHERE tenant_id=$1 AND session_id=$2',
@@ -1450,6 +1526,15 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             checked.issueNumber,
             checked.binding,
           );
+          // Registration and ignore share the session lock. If the round was
+          // sealed after the earlier lookup, do not acknowledge the edit as
+          // unrelated; a fresh delivery will acquire a fence and authorize it.
+          if (
+            saved &&
+            checked.action === 'edited' &&
+            (await sealedInterviewRound(q, x.tenantId, saved.id, checked.commentId))
+          )
+            return bad('conflict');
           if (saved)
             await q.query(
               'INSERT INTO planner_comment_fences (tenant_id,session_id,comment_id,reference_id) VALUES($1,$2,$3,$4)',
@@ -1560,6 +1645,14 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             item.issueNumber,
             item.binding,
           );
+          // A slash-command-shaped edit can also have been routed using a stale
+          // pre-seal lookup. Force a fresh round lookup before any receipt.
+          if (
+            saved &&
+            item.action === 'edited' &&
+            (await sealedInterviewRound(q, x.tenantId, saved.id, item.commentId))
+          )
+            return bad('conflict');
           const draft = saved ? await currentDraft(q, x.tenantId, saved, item.binding) : null;
           if (!saved || !draft) return bad('unavailable');
           const latestFence = (

@@ -134,6 +134,17 @@ acknowledging the delivery; a retry acquires a new fence and rechecks authority.
 Only a terminal decision can be acknowledged, and replay cannot create another
 terminal answer.
 
+Registration obtains a per-comment fence before reading GitHub and refuses to seal
+the round if a newer acquisition occurs before persistence. An edit that was routed
+as unrelated before the seal is therefore not silently lost under a successful
+registration. If registration fails because the comment changed, the operator must
+inspect the live comment and preserve any selections, restore an unchecked baseline
+or use a new unchecked bot comment, and retry registration. The user can then reapply
+the selections. If the seal commits before an in-flight edit is processed as a command
+or audited as unrelated, the processor leaves that delivery unacknowledged so a retry
+routes it to the round. This ordering is per comment and does not block unrelated
+comments.
+
 The signed event's comment update timestamp must equal the live GitHub timestamp and
 be strictly newer than previously observed edits. GitHub timestamps have one-second
 precision: a later, as-yet-unobserved edit in the same second that restores the same

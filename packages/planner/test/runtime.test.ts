@@ -108,6 +108,10 @@ function harness(command = `/approve-plan 1 ${preview.hash}`) {
     ignoreGate: undefined as ReturnType<typeof deferred<void>> | undefined,
   };
   const store: PlannerStore = {
+    async beginInterviewRegistration() {
+      events.push('registration:fence');
+      return { registrationFence: '7' };
+    },
     async getInterviewRound() {
       return null;
     },
@@ -331,10 +335,13 @@ describe('actual planner processor with protocol doubles', () => {
         liveAppId: 12,
         liveActorId: 420,
         liveCommentHash: sha256(body),
+        registrationFence: '7',
       }),
       expect.any(AbortSignal),
     );
     expect(h.events).not.toContain('post');
+    expect(h.events.indexOf('registration:fence')).toBeLessThan(h.events.indexOf('issue'));
+    expect(h.events.indexOf('registration:fence')).toBeLessThan(h.events.indexOf('get:91'));
     await h.processor.close();
   });
 
@@ -365,11 +372,44 @@ describe('actual planner processor with protocol doubles', () => {
       });
       await expect(
         h.processor.registerInterviewRound({ tenantId, repositoryId, issueNumber: 7, roundText }),
-      ).rejects.toThrow('Planner runtime unavailable');
+      ).rejects.toThrow(
+        field === 'body' ? 'Planner runtime registration_conflict' : 'Planner runtime unavailable',
+      );
       expect(register).not.toHaveBeenCalled();
       await h.processor.close();
     },
   );
+
+  it('reports a fixed registration conflict when the store fences a concurrent change', async () => {
+    const h = harness();
+    const body = 'Question 5: Choose\n- [ ] 5A Yes\n- [ ] 5B No';
+    Object.assign(h.live, {
+      actorType: 'Bot',
+      actorId: 420,
+      actorLogin: 'planner[bot]',
+      appId: 12,
+      body,
+    });
+    vi.spyOn(h.store, 'registerInterviewRound').mockRejectedValue(
+      Object.assign(new Error('private detail'), { reason: 'conflict' }),
+    );
+    const roundText = JSON.stringify({
+      sessionKey: 'synthetic',
+      roundLimit: 1,
+      roundNumber: 1,
+      commentId: 91,
+      body,
+      questions: [],
+      engagements: [],
+    });
+    await expect(
+      h.processor.registerInterviewRound({ tenantId, repositoryId, issueNumber: 7, roundText }),
+    ).rejects.toMatchObject({
+      reason: 'registration_conflict',
+      message: 'Planner runtime registration_conflict',
+    });
+    await h.processor.close();
+  });
 
   it('checks the human editor, app-owned round, live content and live timestamp before recording', async () => {
     const h = harness('- [x] 5A Yes\n- [ ] 5B No');
@@ -606,6 +646,15 @@ describe('actual planner processor with protocol doubles', () => {
       await h.processor.close();
     },
   );
+
+  it('does not acknowledge an edit if its ignore audit conflicts with registration', async () => {
+    const h = harness('Ordinary discussion');
+    Object.assign(h.delivery, { action: 'edited' });
+    vi.spyOn(h.store, 'ignoreDelivery').mockRejectedValue(new Error('registration conflict'));
+    expect(await h.processor.process(input)).toMatchObject({ kind: 'unavailable', ackable: false });
+    expect(h.events).not.toContain('post');
+    await h.processor.close();
+  });
 
   it('does not claim answer regeneration or non-comment writes for recognized interview input', async () => {
     const h = harness('/answer 5A');

@@ -19,6 +19,9 @@ describe.skipIf(!enabled)('actual planner store and owned GitHub HTTP protocol',
     });
     expect(JSON.parse(result.stdout)).toEqual({
       passed: [
+        'registration_edit-before-seal',
+        'registration_seal-before-ignore',
+        'registration_seal-before-command',
         'interview_registration_answers_denial_replay',
         'verified_receipt_and_replay',
         'lost_response_reconciliation',
