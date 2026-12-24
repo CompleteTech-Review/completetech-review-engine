@@ -23,6 +23,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Only Docker's .dockerbuild archives expire early. Published digests use the repository default.
+  DOCKER_BUILD_RECORD_RETENTION_DAYS: '14'
+
 concurrency:
   group: images-${{ github.workflow }}-${{ github.ref }}
   # Only pull request runs cancel an in-progress build. A running publish is never cancelled,
