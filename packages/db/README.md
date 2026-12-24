@@ -53,8 +53,9 @@ rows, and a second run must insert none. Both paths use the same loader
 `src/fixtures/billing-scenarios.ts`.
 
 The named states hold at the reference instant `FIXTURE_TIMELINE.asOf` (2026-11-10 00:00
-UTC). The fixture periods are fixed in time, so a wall-clock read after 2026-12-01 sees the
-same rows with their periods ended. Consumers must evaluate entitlements as of an instant.
+UTC). The fixture periods are fixed in time. The five historical scenarios use a
+2026-12-01 period boundary. The developer grant runs until 2030-01-01 UTC, exclusive.
+Consumers must evaluate entitlements as of an instant.
 
 | Scenario         | Tenant slug                  | State at the reference instant                                                                                                        |
 | ---------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -63,9 +64,11 @@ same rows with their periods ended. Consumers must evaluate entitlements as of a
 | `trial`          | `ctr-fixture-trial`          | Trialing paid plan, terminal at the trial end (2026-11-15); no subscription is in force after it                                      |
 | `pending-change` | `ctr-fixture-pending-change` | Paid plan with status `pending_change`: a scheduled downgrade to free at 2026-12-01; the free successor is `active` from that instant |
 | `cancelled`      | `ctr-fixture-cancelled`      | Paid plan cancelled 2026-11-05; entitlements end at the cancellation                                                                  |
+| `developer`      | `ctr-fixture-developer`      | Active free plan with an override for 100 local mock reviews and one additional safety unit                                           |
 
 Each tenant has one open, authoritative `disabled` billing channel, a billing account, a
-usage-ledger account, and reservation, event and settlement rows. The plans
+usage-ledger account and a subscription. Only the historical scenarios start with
+reservation, event and settlement rows. The plans
 `ctr-fixture-free` and `ctr-fixture-paid` are private (`is_public = false`) with zero
 prices. Names, limits and balances are synthetic. They are not prices or production
 entitlement policy.
@@ -159,9 +162,11 @@ Stale fixture versions. Rows written by an earlier fixture version, whose keys d
 delete them. To clear a local database, run `pnpm dev:infra:reset` (this deletes its volumes),
 then `pnpm seed`.
 
-Not covered. The review runtime does not read `entitlements`, `subscriptions` or the usage
-ledger yet, so these fixtures do not change review behaviour. They prepare data for the work
-that will consume them.
+The developer tenant's local mock review path checks the seeded entitlement,
+subscription, disabled channel and operator-provisioned credential. It reserves one
+unit per admitted run. Reseeding preserves these reservations. See the
+[developer fixture setup and limits](../../docs/architecture/billing-mode.md#synthetic-fixtures).
+The five historical scenarios do not grant review permissions.
 
 ## Adding a migration
 
