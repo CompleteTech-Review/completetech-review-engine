@@ -136,3 +136,5 @@ export {
   batchCheckAnnotations,
   boundCheckOutputText,
 } from './check-output-bounds.js';
+
+export { MockReviewPublisher, type MockPublishedReview } from './mock-review-publisher.js';

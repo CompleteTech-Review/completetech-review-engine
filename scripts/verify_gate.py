@@ -14,7 +14,7 @@ VERIFY_CONTEXT = "Lint, typecheck, test, build"
 
 VERIFY_AGGREGATE = {
     "name": VERIFY_CONTEXT,
-    "needs": ["verify-core", "durable-ingress"],
+    "needs": ["verify-core", "durable-ingress", "durable-ingress-latency"],
     "if": "${{ always() }}",
     "runs-on": "ubuntu-24.04",
     "timeout-minutes": 10,
@@ -25,8 +25,12 @@ VERIFY_AGGREGATE = {
             "env": {
                 "VERIFY_CORE_RESULT": "${{ needs.verify-core.result }}",
                 "DURABLE_INGRESS_RESULT": "${{ needs.durable-ingress.result }}",
+                "DURABLE_INGRESS_LATENCY_RESULT": "${{ needs.durable-ingress-latency.result }}",
             },
-            "run": 'test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success\n',
+            "run": (
+                'test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success '
+                '&& test "$DURABLE_INGRESS_LATENCY_RESULT" = success\n'
+            ),
         }
     ],
 }
@@ -113,12 +117,10 @@ INGRESS_FAILURE_VALIDATE = {
     "if": "${{ failure() && steps.joined-ingress.outcome == 'failure' }}",
     "run": (
         'staging_dir="$(mktemp -d "$RUNNER_TEMP/ingress-validated.XXXXXXXX")"\n'
-        "for variant in direct finite-send-latency; do\n"
-        '  checkpoint="${CTR_REFERENCE_FAILURE_FILE}.${variant}.json"\n'
-        '  if [ -e "$checkpoint" ] || [ -L "$checkpoint" ]; then\n'
-        '    node apps/api/test/support/validate-reference-checkpoint.mjs "$checkpoint" "$staging_dir/$variant.json"\n'
-        "  fi\n"
-        "done\n"
+        'checkpoint="${CTR_REFERENCE_FAILURE_FILE}.${INGRESS_PROFILE}.json"\n'
+        'if [ -e "$checkpoint" ] || [ -L "$checkpoint" ]; then\n'
+        '  node apps/api/test/support/validate-reference-checkpoint.mjs "$checkpoint" "$staging_dir/$INGRESS_PROFILE.json"\n'
+        "fi\n"
         "printf 'staging-dir=%s\\n' \"$staging_dir\" >> \"$GITHUB_OUTPUT\"\n"
     ),
 }
@@ -128,11 +130,8 @@ INGRESS_FAILURE_ARCHIVE = {
     "if": "${{ failure() && steps.validate-ingress-failure.outcome == 'success' }}",
     "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
     "with": {
-        "name": "ingress-gating-failure-${{ github.run_id }}-${{ github.run_attempt }}",
-        "path": (
-            "${{ steps.validate-ingress-failure.outputs.staging-dir }}/direct.json\n"
-            "${{ steps.validate-ingress-failure.outputs.staging-dir }}/finite-send-latency.json\n"
-        ),
+        "name": "ingress-gating-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.INGRESS_PROFILE }}",
+        "path": "${{ steps.validate-ingress-failure.outputs.staging-dir }}/${{ env.INGRESS_PROFILE }}.json",
         "if-no-files-found": "ignore",
         "retention-days": 3,
     },
@@ -142,7 +141,7 @@ DURABLE_INGRESS_JOB = {
     "name": "Durable ingress integration",
     "runs-on": "ubuntu-24.04",
     "timeout-minutes": 20,
-    "env": OWNED_ENV,
+    "env": {**OWNED_ENV, "INGRESS_PROFILE": "direct"},
     "services": INGRESS_LOCALSTACK_SERVICE,
     "steps": [
         *COMMON_SETUP,
@@ -166,6 +165,7 @@ DURABLE_INGRESS_JOB = {
         },
         {
             "name": "Local SQS contract",
+            "if": "${{ env.INGRESS_PROFILE == 'direct' }}",
             "run": "pnpm --filter @ctr/queue test:contract",
             "env": {"CTR_SQS_TEST_ENDPOINT": "http://127.0.0.1:4566"},
         },
@@ -184,7 +184,7 @@ DURABLE_INGRESS_JOB = {
         {
             "name": "Joined durable ingress integration",
             "id": "joined-ingress",
-            "run": "pnpm --filter @ctr/api test:integration",
+            "run": 'pnpm --filter @ctr/api "test:integration:$INGRESS_PROFILE"',
             "env": {
                 "CTR_INGRESS_INTEGRATION": "1",
                 "CTR_SQS_TEST_ENDPOINT": "http://127.0.0.1:4566",
@@ -199,6 +199,11 @@ DURABLE_INGRESS_JOB = {
 VERIFY_PREREQUISITES = {
     "verify-core": VERIFY_CORE_JOB,
     "durable-ingress": DURABLE_INGRESS_JOB,
+    "durable-ingress-latency": {
+        **DURABLE_INGRESS_JOB,
+        "name": "Durable ingress integration (finite send latency)",
+        "env": {**OWNED_ENV, "INGRESS_PROFILE": "finite-send-latency"},
+    },
 }
 
 
@@ -231,23 +236,17 @@ def verify_aggregate_problems(
         if not isinstance(steps, list) or not steps:
             problems.append(f"verify prerequisite {need!r} has no steps")
             continue
-        if need == "durable-ingress":
+        if need in ("durable-ingress", "durable-ingress-latency"):
             if len(steps) < 2 or not _exact(steps[-2], INGRESS_FAILURE_VALIDATE):
                 problems.append(
-                    "durable-ingress prerequisite is missing its exact failure checkpoint validation step"
+                    f"{need} prerequisite is missing its exact failure checkpoint validation step"
                 )
             if not _exact(steps[-1], INGRESS_FAILURE_ARCHIVE):
                 problems.append(
-                    "durable-ingress prerequisite is missing its exact failure checkpoint archive step"
+                    f"{need} prerequisite is missing its exact failure checkpoint archive step"
                 )
-        for index, step in enumerate(steps):
-            if need == "durable-ingress" and index >= len(steps) - 2 and (
-                (index == len(steps) - 2 and _exact(step, INGRESS_FAILURE_VALIDATE))
-                or (index == len(steps) - 1 and _exact(step, INGRESS_FAILURE_ARCHIVE))
-            ):
-                continue
-            if not isinstance(step, dict) or "if" in step or "continue-on-error" in step:
-                problems.append(f"verify prerequisite {need!r} has conditional or tolerant steps")
+        # Exact comparison includes every step's position, condition, command and environment.
+        # Only the direct profile runs the SQS contract; both profiles must run their own tests.
         if dependency.keys() != expected.keys():
             problems.append(f"verify prerequisite {need!r} has altered job keys")
         for key, value in expected.items():

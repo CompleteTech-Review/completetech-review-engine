@@ -7,6 +7,23 @@ name: Image policy
 
 on:
   pull_request:
+    paths: &image-policy-paths
+      - '.github/dependabot.yml'
+      - '.github/workflows/image-policy.yml'
+      - '.github/workflows/images.yml'
+      - 'apps/*/Dockerfile'
+      - 'apps/*/package.json'
+      - 'packages/*/package.json'
+      - 'patches/**'
+      - 'pnpm-workspace.yaml'
+      - 'scripts/tests/test_image_*.py'
+      - 'scripts/verify-image-attestation.sh'
+      - 'docs/operations/branch-protection.md'
+      - 'docs/operations/container-images.md'
+      - 'docs/operations/image-verification.md'
+  push:
+    branches: [main]
+    paths: *image-policy-paths
   workflow_dispatch:
 
 permissions:

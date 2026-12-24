@@ -260,11 +260,28 @@ class ImagesWorkflowTests(unittest.TestCase):
 
 
 class ImagePolicyWorkflowTests(unittest.TestCase):
+    def test_policy_runs_for_image_inputs_on_pull_requests_and_main_pushes(self) -> None:
+        events = triggers(load_yaml(IMAGE_POLICY))
+        self.assertEqual(set(events), {"pull_request", "push", "workflow_dispatch"})
+        self.assertIsNone(events["workflow_dispatch"])
+        self.assertEqual(set(events["pull_request"]), {"paths"})
+        paths = events["pull_request"]["paths"]
+        self.assertEqual(events["push"], {"branches": ["main"], "paths": paths})
+        files = (DEPENDABOT, IMAGE_POLICY, IMAGES, VERIFY_SCRIPT, VERIFY_DOC, IMAGES_DOC, BRANCH_DOC)
+        expected = {path.relative_to(REPO_ROOT).as_posix() for path in files}
+        expected.update({
+            "apps/*/Dockerfile",
+            "apps/*/package.json",
+            "packages/*/package.json",
+            "patches/**",
+            "pnpm-workspace.yaml",
+            "scripts/tests/test_image_*.py",
+        })
+        self.assertCountEqual(paths, expected)
+
     def test_policy_workflow_is_read_only_and_offline(self) -> None:
         data = load_yaml(IMAGE_POLICY)
         self.assertEqual(data["permissions"], {"contents": "read"})
-        self.assertEqual(set(triggers(data)), {"pull_request", "workflow_dispatch"})
-        self.assertNotIn("pull_request_target", triggers(data))
         text = IMAGE_POLICY.read_text(encoding="utf-8")
         self.assertNotIn("secrets.", text)
         self.assertNotIn("id-token", text)

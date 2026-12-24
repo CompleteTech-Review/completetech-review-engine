@@ -7,6 +7,10 @@
 - **Superseded by:** none
 - **Tracking issue:** #1266, #1277, #1296, #1297, #1278, #1279 (Epic #1262; cross-ref #3, #195, #751, #1171; `CTR-OPS-003`)
 
+The implemented gate now runs the direct and finite-send-latency profiles on
+separate runners. Both feed the required verification check. The current jobs
+and their responsibilities are documented in the [branch-protection runbook](../operations/branch-protection.md).
+
 ## Authority and context
 
 The current program instruction delegates documented CI/platform engineering decisions and

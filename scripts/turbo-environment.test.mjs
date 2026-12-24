@@ -125,6 +125,23 @@ function childMessage(message, result) {
   return `${message}\n${childDiagnostics(result)}`;
 }
 
+test('core build cache excludes only files outside the TypeScript build', () => {
+  const { tasks } = JSON.parse(readFileSync(join(root, 'turbo.json'), 'utf8'));
+  const compiler = JSON.parse(
+    readFileSync(join(root, 'packages/core/tsconfig.build.json'), 'utf8'),
+  );
+  const coreBuild = tasks['@ctr/core#build'];
+
+  assert.deepEqual(coreBuild.dependsOn, tasks.build.dependsOn);
+  assert.deepEqual(coreBuild.outputs, tasks.build.outputs);
+  assert.ok(coreBuild.inputs.includes('$TURBO_DEFAULT$'));
+  assert.ok(coreBuild.inputs.includes('!test/**'));
+  for (const input of coreBuild.inputs.filter((pattern) => pattern.startsWith('!'))) {
+    const path = input.slice(1).replace(/\/\*\*$/, '');
+    assert.ok(compiler.exclude.includes(path), `the compiler must also exclude ${path}`);
+  }
+});
+
 test('child failure diagnostics retain causes while bounding and redacting output', () => {
   const previous = process.env.CTR_DIAGNOSTIC_SECRET;
   process.env.CTR_DIAGNOSTIC_SECRET = 'synthetic-private-value';

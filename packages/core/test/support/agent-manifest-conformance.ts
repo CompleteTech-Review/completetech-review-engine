@@ -13,11 +13,24 @@ export interface Validators {
 const filename = /^agent-[a-z0-9]+(?:-[a-z0-9]+)*\.v1\.json(?![\s\S])/;
 const label = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, '?').slice(0, 80);
 
-export function validateInventory(directory: string, validators: Validators): string[] {
+export function validateInventory(
+  directory: string,
+  expectedNames: readonly string[],
+  validators: Validators,
+): string[] {
   const entries = readdirSync(directory, { withFileTypes: true })
     .filter((entry) => /^agent/i.test(entry.name))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  if (entries.length === 0) throw new Error('agent inventory: empty');
+  const names = entries.map((entry) => entry.name);
+  const expected = [...expectedNames].sort();
+  if (new Set(expected).size !== expected.length || expected.length === 0)
+    throw new Error('agent inventory: invalid expected inventory');
+  const missing = expected.filter((name) => !names.includes(name));
+  const unexpected = names.filter((name) => !expected.includes(name));
+  if (missing.length || unexpected.length)
+    throw new Error(
+      `agent inventory mismatch: missing [${missing.map(label).join(', ')}]; unexpected [${unexpected.map(label).join(', ')}]`,
+    );
   for (const entry of entries) {
     const name = label(entry.name);
     if (!filename.test(entry.name) || !entry.isFile())
