@@ -1,4 +1,4 @@
-import { Pool, type PoolClient, type QueryResultRow } from 'pg';
+import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
 import { assertTenantRole, type TenantQueries } from './tenant-database.js';
 import { verifyStoredCapture } from './stored-capture-verifier.js';
 
@@ -6,6 +6,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
 const DIGEST = /^[0-9a-f]{64}$/;
 const SCHEMA = /^[a-z_][a-z0-9_]{0,62}$/;
+const CONNECTION_TIMEOUT_MS = 1_000;
+const QUERY_TIMEOUT_MS = 5_000;
 const SEGMENT = /^[A-Za-z0-9_.-]{1,100}$/;
 export class AdmittedCaptureReaderError extends Error {
   constructor(readonly reason: 'invalid_input' | 'not_ready' | 'unavailable') {
@@ -136,7 +138,7 @@ async function openCaptureReader(
   }
   let pool: Pool | undefined;
   try {
-    pool = new Pool({ connectionString, max: 1 });
+    pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: CONNECTION_TIMEOUT_MS });
     pool.on('error', () => {});
   } catch {
     if (pool) {
@@ -161,7 +163,8 @@ async function openCaptureReader(
       began = false,
       broken = false,
       finished = false,
-      releaseAttempted = false;
+      releaseAttempted = false,
+      interrupted = false;
     let output: AdmittedCaptureRead | undefined,
       notReady = false;
     const onError = () => {
@@ -170,30 +173,55 @@ async function openCaptureReader(
     const onEnd = () => {
       broken = true;
     };
+    const query = async <R extends QueryResultRow = QueryResultRow>(
+      sql: string,
+      values?: unknown[],
+      querySignal: AbortSignal | undefined = signal,
+    ): Promise<QueryResult<R>> => {
+      querySignal?.throwIfAborted();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let onAbort: (() => void) | undefined;
+      const stopped = new Promise<never>((_, reject) => {
+        const stop = () => {
+          interrupted = true;
+          reject(new Error('Database operation interrupted'));
+        };
+        onAbort = stop;
+        querySignal?.addEventListener('abort', stop, { once: true });
+        timer = setTimeout(stop, QUERY_TIMEOUT_MS);
+      });
+      try {
+        return await Promise.race([
+          values === undefined ? client!.query<R>(sql) : client!.query<R>(sql, values),
+          stopped,
+        ]);
+      } finally {
+        clearTimeout(timer);
+        if (onAbort) querySignal?.removeEventListener('abort', onAbort);
+      }
+    };
     try {
       client = await ownedPool.connect();
       client.on('error', onError);
       client.on('end', onEnd);
       signal?.throwIfAborted();
-      const initialReset = await client.query('DISCARD ALL');
+      const initialReset = await query('DISCARD ALL');
       if (initialReset.command !== 'DISCARD') throw 0;
-      const queries: TenantQueries = { query: client.query.bind(client) };
+      const queries: TenantQueries = { query };
       await assertTenantRole(queries, schema);
       signal?.throwIfAborted();
-      const begun = await client.query('BEGIN READ ONLY');
+      const begun = await query('BEGIN READ ONLY');
       if (begun.command !== 'BEGIN') throw 0;
       began = true;
-      const searchPath = await client.query(
-        `SET LOCAL search_path TO pg_catalog, "${schema}", pg_temp`,
-      );
+      const searchPath = await query(`SET LOCAL search_path TO pg_catalog, "${schema}", pg_temp`);
       if (searchPath.command !== 'SET') throw 0;
-      const setting = await client.query<{ value: string }>(
+      const setting = await query<{ value: string }>(
         "SELECT set_config('app.tenant_id',$1,true) AS value",
         [request.tenantId],
       );
       if (setting.rows.length !== 1 || setting.rows[0]?.value !== request.tenantId) throw 0;
       signal?.throwIfAborted();
-      const result = await client.query<Row>(
+      const result = await query<Row>(
         `SELECT s.id::text AS snapshot_id,r.repository_id::text AS repository_id,
         s.capture_installation_id::text AS installation_id,r.head_sha,p.github_pr_number AS pull_number,
         s.capture_github_app_id::text AS github_app_id,i.github_installation_id::text AS github_installation_id,
@@ -302,11 +330,11 @@ async function openCaptureReader(
           notReady = true;
         }
       }
-      const committed = await client.query('COMMIT');
+      const committed = await query('COMMIT');
       if (committed.command !== 'COMMIT') throw 0;
       began = false;
       finished = true;
-      const finalReset = await client.query('DISCARD ALL');
+      const finalReset = await query('DISCARD ALL');
       if (finalReset.command !== 'DISCARD' || broken) throw 0;
       releaseAttempted = true;
       client.release();
@@ -318,9 +346,9 @@ async function openCaptureReader(
       return output;
     } catch (error) {
       if (client) {
-        if (began && !finished) {
+        if (began && !finished && !interrupted && !signal?.aborted) {
           try {
-            const rollback = await client.query('ROLLBACK');
+            const rollback = await query('ROLLBACK', undefined, undefined);
             if (rollback.command !== 'ROLLBACK') broken = true;
           } catch {
             broken = true;

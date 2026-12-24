@@ -137,6 +137,8 @@ export function createMockReviewExecutor(
       }
       let artifact: Awaited<ReturnType<NonNullable<typeof sharedContext>['load']>> | undefined;
       if (sharedContext) {
+        // Loading also checks capture authority. Failure here remains retryable: it
+        // cannot safely be turned into a terminal receipt before that check succeeds.
         const contextStop = new AbortController();
         const contextSignal = signal
           ? AbortSignal.any([signal, contextStop.signal])

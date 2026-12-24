@@ -43,6 +43,17 @@ reader, symbol observer and artifact transaction. The worker starts no review
 stage on a failed context load. The database checks cancellation before
 committing. A transaction already committing can still retain its immutable
 record. A read or key operation already in flight may finish during cleanup.
+The reader allows one second to connect and five seconds per query. It
+discards interrupted connections instead of sending another query on a busy
+connection. If a client cannot be released safely, the reader preserves its
+existing quarantine behavior.
+
+Loading the context is an authorization check before execution. A rejected
+or timed-out load can mean the capture is missing or its grant was revoked.
+The worker propagates the failure without recording a review decision or
+execution receipt. Retrying the same admitted run must recheck authority.
+The [snapshot retry contract](../operations/snapshot-admission.md#execution-retries-and-retention)
+applies even if the snapshot was retained during an earlier attempt.
 
 The artifact and its context lineage are immutable, and their foreign keys pin
 the linked history. Retention and any future archive-before-purge process follow

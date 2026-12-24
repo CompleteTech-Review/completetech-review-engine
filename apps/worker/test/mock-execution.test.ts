@@ -242,6 +242,33 @@ describe('mock executor and persistence boundary (mocked store unit seam)', () =
     expect(seam.run).not.toHaveBeenCalled();
   });
 
+  it('leaves a failed context preflight retryable and executes after a successful retry', async () => {
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('context unavailable'))
+      .mockResolvedValueOnce({
+        formatVersion: 1 as const,
+        encodedContext:
+          'ctr-shared-pr-context-v1\n' +
+          JSON.stringify({
+            headFiles: [
+              { filename: 'safe.txt', availability: 'head-only', content: 'plain input\n' },
+            ],
+          }),
+        contextHash: 'a'.repeat(64),
+        byteLength: 1,
+      });
+    seam.run.mockImplementation(async (_request, operation) => receipt(await operation(snapshot)));
+    const executor = createMockReviewExecutor(configuration(), database, { load });
+    const prepared = await prepareReview(binding);
+
+    await expect(executor.execute(prepared)).rejects.toThrow('context unavailable');
+    expect(seam.run).not.toHaveBeenCalled();
+    expect((await executor.execute(prepared)).status).toBe('completed');
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(seam.run).toHaveBeenCalledTimes(1);
+  }, 15000);
+
   it('does not invoke a stage for a repository or PR binding mismatch', async () => {
     seam.run.mockImplementation(
       async (
