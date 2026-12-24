@@ -79,13 +79,6 @@ jobs:
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
       INGRESS_PROFILE: direct
-    services: &ingress-services
-      localstack:
-        image: localstack/localstack:4.2.0
-        env:
-          SERVICES: sqs
-        ports:
-          - 4566:4566
     steps: &ingress-steps
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,16 +97,25 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build ingress integration dependencies
-        run: pnpm --filter @ctr/api^... build
-
-      - name: Wait for LocalStack
+      - name: Install dependencies and pull LocalStack
         run: |
+          timeout 120s docker pull localstack/localstack:4.2.0 &
+          pull_pid=$!
+          cleanup_pull() {
+            kill "$pull_pid" 2>/dev/null || true
+            wait "$pull_pid" 2>/dev/null || true
+          }
+          trap cleanup_pull EXIT
+          pnpm install --frozen-lockfile
+          pnpm --filter @ctr/api^... build
+          wait "$pull_pid"
+          trap - EXIT
+
+      - name: Start and wait for LocalStack
+        run: |
+          docker run -d --name "ctr-ingress-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${INGRESS_PROFILE}" -p 127.0.0.1:4566:4566 -e SERVICES=sqs localstack/localstack:4.2.0
           for attempt in {1..60}; do
-            if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
+            if curl --fail --silent --max-time 2 http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
               exit 0
             fi
             echo "Waiting for LocalStack ($attempt/60)"
@@ -168,6 +170,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+      - name: Remove LocalStack
+        if: ${{ always() }}
+        run: |
+          name="ctr-ingress-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${INGRESS_PROFILE}"
+          container_id="$(docker ps -aq --filter "name=^/${name}$")"
+          if [ -n "$container_id" ]; then
+            docker rm -f "$container_id"
+          fi
+
   durable-ingress-latency:
     name: Durable ingress integration (finite send latency)
     runs-on: ubuntu-24.04
@@ -175,7 +186,6 @@ jobs:
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
       INGRESS_PROFILE: finite-send-latency
-    services: *ingress-services
     steps: *ingress-steps
 
   verify:

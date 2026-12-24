@@ -784,7 +784,7 @@ class RequiredChecksTests(unittest.TestCase):
         # verify-core must never reintroduce services.localstack.
         workflow = copy.deepcopy(original)
         workflow["jobs"]["verify-core"]["services"] = copy.deepcopy(
-            original["jobs"]["durable-ingress"]["services"]
+            {"localstack": {"image": "localstack/localstack:4.2.0"}}
         )
         self.assert_verify_workflow_rejected(workflow)
         for job_id, wrong_profile in (("durable-ingress", "finite-send-latency"),
@@ -793,23 +793,61 @@ class RequiredChecksTests(unittest.TestCase):
                 workflow = copy.deepcopy(original)
                 workflow["jobs"][job_id]["env"]["INGRESS_PROFILE"] = wrong_profile
                 self.assert_verify_workflow_rejected(workflow)
-        # LocalStack service and gating env mutations must fail closed.
+        # Container lifecycle and gating env mutations must fail closed.
         for mutation, edit in (
-            ("empty services", lambda j: j.update(services={})),
-            (
-                "wrong localstack image",
-                lambda j: j["services"]["localstack"].update(image="localstack/localstack:latest"),
-            ),
-            ("wrong localstack port", lambda j: j["services"]["localstack"].update(ports=["4567:4566"])),
-            ("missing SQS env", lambda j: j["steps"][6].update(env={})),
-            ("missing ingress flag", lambda j: j["steps"][9]["env"].update(CTR_INGRESS_INTEGRATION="0")),
-            ("missing PG bindir", lambda j: j["steps"][9]["env"].pop("CTR_TEST_PG_BINDIR")),
-            ("wrong joined step id", lambda j: j["steps"][9].update(id="other-id")),
+            ("unexpected services", lambda j: j.update(services={})),
+            ("wrong localstack image", lambda j: j["steps"][3].update(run=j["steps"][3]["run"].replace("4.2.0", "latest"))),
+            ("public localstack port", lambda j: j["steps"][4].update(run=j["steps"][4]["run"].replace("127.0.0.1:4566:4566", "4566:4566"))),
+            ("missing cleanup", lambda j: j["steps"].pop()),
+            ("missing SQS env", lambda j: j["steps"][5].update(env={})),
+            ("missing ingress flag", lambda j: j["steps"][8]["env"].update(CTR_INGRESS_INTEGRATION="0")),
+            ("missing PG bindir", lambda j: j["steps"][8]["env"].pop("CTR_TEST_PG_BINDIR")),
+            ("wrong joined step id", lambda j: j["steps"][8].update(id="other-id")),
         ):
             with self.subTest(durable_ingress_mutation=mutation):
                 workflow = copy.deepcopy(original)
                 edit(workflow["jobs"]["durable-ingress"])
                 self.assert_verify_workflow_rejected(workflow)
+
+    def test_ingress_pull_overlap_and_failure_cleanup(self) -> None:
+        workflow = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        script = workflow["jobs"]["durable-ingress"]["steps"][3]["run"]
+        for scenario in ("success", "pull-fails", "install-fails"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                docker = root / "docker"
+                docker.write_text(textwrap.dedent("""\
+                    #!/bin/bash
+                    echo $$ > "$FAKE_STATE/docker-pid"
+                    if [ "$SCENARIO" = pull-fails ]; then exit 42; fi
+                    if [ "$SCENARIO" = install-fails ]; then exec sleep 30; fi
+                    for attempt in {1..100}; do
+                      [ -f "$FAKE_STATE/install-started" ] && exit 0
+                      sleep 0.01
+                    done
+                    exit 1
+                """))
+                pnpm = root / "pnpm"
+                pnpm.write_text(textwrap.dedent("""\
+                    #!/bin/bash
+                    for attempt in {1..100}; do
+                      [ -f "$FAKE_STATE/docker-pid" ] && break
+                      sleep 0.01
+                    done
+                    [ -f "$FAKE_STATE/docker-pid" ] || exit 1
+                    touch "$FAKE_STATE/install-started"
+                    [ "$SCENARIO" != install-fails ]
+                """))
+                docker.chmod(0o755)
+                pnpm.chmod(0o755)
+                env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}",
+                       "FAKE_STATE": directory, "SCENARIO": scenario}
+                result = subprocess.run(["bash", "-eo", "pipefail", "-c", script], env=env,
+                                        capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode == 0, scenario == "success", result.stderr)
+                pid = int((root / "docker-pid").read_text())
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(pid, 0)
 
     def test_ingress_failure_checkpoint_steps_are_exact(self) -> None:
         path = self.workflows / "ci.yml"
