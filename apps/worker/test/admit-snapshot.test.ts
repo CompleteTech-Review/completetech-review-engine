@@ -1,3 +1,4 @@
+import type * as Database from '@ctr/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TenantDatabase } from '@ctr/db';
 import {
@@ -18,7 +19,7 @@ const seam = vi.hoisted(() => ({
   execute: vi.fn(),
 }));
 vi.mock('@ctr/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@ctr/db')>()),
+  ...(await importOriginal<typeof Database>()),
   openChangeAreaStore: () => ({ record: seam.recordAreas }),
   openCommitSnapshotStore: () => ({ admit: seam.admit }),
   openTenantDatabase: seam.openDatabase,

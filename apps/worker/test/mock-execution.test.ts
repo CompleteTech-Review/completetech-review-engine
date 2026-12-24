@@ -1,3 +1,4 @@
+import type * as Database from '@ctr/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   ReviewExecutionOutcome,
@@ -11,7 +12,7 @@ import { createMockReviewExecutor, readMockWorkerConfiguration } from '../src/mo
 // Unit seam only: real PostgreSQL commit/rollback and RLS evidence lives in the DB suite.
 const seam = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock('@ctr/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@ctr/db')>()),
+  ...(await importOriginal<typeof Database>()),
   openReviewExecutionStore: () => ({ run: seam.run }),
 }));
 
