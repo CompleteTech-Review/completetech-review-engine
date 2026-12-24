@@ -134,8 +134,11 @@ jobs:
           exit 1
 
       - name: Execute required real PostgreSQL, queue and workflow integration
-        run: pnpm --filter @ctr/worker exec vitest run test/queue-temporal.integration.test.ts --maxWorkers=1
+        run: |
+          pnpm --filter @ctr/worker exec vitest run test/queue-temporal.integration.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$JOIN_REPORT"
+          node -e 'const r = require(process.env.JOIN_REPORT); if (!r.success || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) process.exit(1)'
         env:
+          JOIN_REPORT: ${{ runner.temp }}/ctr-queue-join-result.json
           CTR_QUEUE_JOIN_TESTS: '1'
           CTR_QUEUE_JOIN_SQS_ENDPOINT: http://127.0.0.1:4566
           CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
