@@ -34,8 +34,17 @@ export type CheckRunMetadata = Readonly<{
 export type CheckRunClient = Readonly<{
   create(request: CheckRunCreate, signal?: AbortSignal): Promise<CheckRunMetadata>;
   get(id: number, signal?: AbortSignal): Promise<CheckRunMetadata>;
+  readAnnotations(id: number, headSha: string, signal?: AbortSignal): Promise<CheckRunAnnotations>;
   update(id: number, request: CheckRunUpdate, signal?: AbortSignal): Promise<CheckRunMetadata>;
   close(): void;
+}>;
+export type CheckRunAnnotations = Readonly<{
+  installationId: number;
+  repositoryId: number;
+  headSha: string;
+  appId: number;
+  checkRunId: number;
+  annotations: readonly unknown[];
 }>;
 export type CheckRunReason =
   | 'configuration'
@@ -123,7 +132,12 @@ function validateUpdate(id: number, request: CheckRunUpdate): void {
   } else fail('request');
 }
 
-function tokenResponse(value: unknown, repositoryId: number): { value: string; expires: number } {
+type CheckPermission = 'read' | 'write';
+function tokenResponse(
+  value: unknown,
+  repositoryId: number,
+  permission: CheckPermission,
+): { value: string; expires: number } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return fail('response');
   const v = value as Record<string, unknown>;
   if (
@@ -147,9 +161,9 @@ function tokenResponse(value: unknown, repositoryId: number): { value: string; e
     !permissions ||
     typeof permissions !== 'object' ||
     Array.isArray(permissions) ||
-    permissions.checks !== 'write' ||
+    permissions.checks !== permission ||
     Object.entries(permissions).some(
-      ([key, level]) => !(key === 'checks' && level === 'write') && key !== 'metadata',
+      ([key, level]) => !(key === 'checks' && level === permission) && key !== 'metadata',
     ) ||
     (permissions.metadata !== undefined && permissions.metadata !== 'read')
   )
@@ -242,6 +256,8 @@ export function createCheckRunClientInternal(
     repositories: [binding.repositoryId],
     permissions: { checks: 'write' },
   };
+  const readScope: TokenScope = { ...scope, permissions: { checks: 'read' } };
+  const scopeFor = (permission: CheckPermission) => (permission === 'read' ? readScope : scope);
   const installationId = String(binding.installationId);
   let closed = false;
   const lifetime = new AbortController();
@@ -253,6 +269,7 @@ export function createCheckRunClientInternal(
     body: object | undefined,
     expected: number,
     signal: AbortSignal | undefined,
+    permission: CheckPermission = 'write',
   ): Promise<unknown> {
     if (closed) return fail('closed');
     if (signal?.aborted) return fail('cancelled');
@@ -287,7 +304,7 @@ export function createCheckRunClientInternal(
       if (method !== 'GET' && retry !== undefined) queue.pause(installationId, retry * 1000);
       if (response.status !== expected) {
         await response.body?.cancel().catch(() => {});
-        if (response.status === 401) invalidateToken(transport, scope, credential);
+        if (response.status === 401) invalidateToken(transport, scopeFor(permission), credential);
         return fail('http', response.status, retryAfter(response.headers));
       }
       return await readJson(response, controller.signal);
@@ -322,7 +339,7 @@ export function createCheckRunClientInternal(
     }
   }
 
-  async function mint(signal: AbortSignal): Promise<string> {
+  async function mint(signal: AbortSignal, permission: CheckPermission = 'write'): Promise<string> {
     let jwt: string;
     try {
       jwt = await createAppJwt(binding.app, env);
@@ -334,24 +351,29 @@ export function createCheckRunClientInternal(
         'POST',
         `/app/installations/${binding.installationId}/access_tokens`,
         jwt,
-        { repository_ids: [binding.repositoryId], permissions: { checks: 'write' } },
+        { repository_ids: [binding.repositoryId], permissions: { checks: permission } },
         201,
         signal,
+        permission,
       ),
       binding.repositoryId,
+      permission,
     );
     if (closed) return fail('closed');
     if (signal.aborted) return fail('cancelled');
-    storeToken(transport, scope, minted);
+    storeToken(transport, scopeFor(permission), minted);
     return minted.value;
   }
 
-  async function credential(signal: AbortSignal | undefined): Promise<string> {
+  async function credential(
+    signal: AbortSignal | undefined,
+    permission: CheckPermission = 'write',
+  ): Promise<string> {
     if (closed) return fail('closed');
     if (signal?.aborted) return fail('cancelled');
-    const existing = cachedToken(transport, scope);
+    const existing = cachedToken(transport, scopeFor(permission));
     if (existing) return existing;
-    return scheduled('POST', (dispatchSignal) => mint(dispatchSignal), signal);
+    return scheduled('POST', (dispatchSignal) => mint(dispatchSignal, permission), signal);
   }
 
   async function write(
@@ -445,6 +467,61 @@ export function createCheckRunClientInternal(
         undefined,
         id,
       );
+    },
+    async readAnnotations(
+      id: number,
+      headSha: string,
+      signal?: AbortSignal,
+    ): Promise<CheckRunAnnotations> {
+      if (closed) return fail('closed');
+      if (!positive(id) || typeof headSha !== 'string' || !SHA.test(headSha))
+        return fail('request');
+      const read = async (path: string) =>
+        exchange('GET', path, await credential(signal, 'read'), undefined, 200, signal, 'read');
+      const readMetadata = async () => {
+        const value = await read(`${base}/${id}`);
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return fail('response');
+        const record = value as Record<string, unknown>;
+        const app = record.app as Record<string, unknown> | null;
+        const output = record.output as Record<string, unknown> | null;
+        if (
+          record.id !== id ||
+          record.head_sha !== headSha ||
+          record.status !== 'completed' ||
+          !app ||
+          !positive(app.id) ||
+          !output ||
+          !Number.isSafeInteger(output.annotations_count) ||
+          (output.annotations_count as number) < 0 ||
+          (output.annotations_count as number) > 2000
+        )
+          return fail('response');
+        return { appId: app.id, count: output.annotations_count as number };
+      };
+      const first = await readMetadata();
+      const annotations: unknown[] = [];
+      let totalBytes = 0;
+      for (let page = 1; annotations.length < first.count; page++) {
+        const value = await read(`${base}/${id}/annotations?per_page=100&page=${page}`);
+        if (
+          !Array.isArray(value) ||
+          value.length !== Math.min(100, first.count - annotations.length)
+        )
+          return fail('response');
+        totalBytes += Buffer.byteLength(JSON.stringify(value));
+        if (totalBytes > 2 * 1024 * 1024) return fail('response');
+        annotations.push(...value);
+      }
+      const last = await readMetadata();
+      if (last.appId !== first.appId || last.count !== first.count) return fail('response');
+      return Object.freeze({
+        installationId: binding.installationId,
+        repositoryId: binding.repositoryId,
+        headSha,
+        appId: first.appId,
+        checkRunId: id,
+        annotations: Object.freeze(annotations),
+      });
     },
     async update(
       id: number,

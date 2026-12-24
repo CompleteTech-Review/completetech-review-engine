@@ -62,6 +62,7 @@ export { CheckRunError } from './check-client.js';
 export type {
   CheckRunBinding,
   CheckRunClient,
+  CheckRunAnnotations,
   CheckRunCreate,
   CheckRunMetadata,
   CheckRunOutput,

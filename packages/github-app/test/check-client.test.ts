@@ -362,3 +362,169 @@ describe('check-run client over loopback HTTP', () => {
     );
   });
 });
+
+describe('reading check annotations from other apps', () => {
+  function mintReadToken(seen: Seen, response: ServerResponse) {
+    if (seen.path !== '/app/installations/42/access_tokens') return false;
+    response.writeHead(201).end(JSON.stringify(token({ checks: 'read', metadata: 'read' })));
+    return true;
+  }
+
+  it('rejects a write credential for an annotation read', async () => {
+    const { client, requests } = await loopback();
+    await expect(client.readAnnotations(5001, head)).rejects.toMatchObject({ reason: 'response' });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.body).toEqual({ repository_ids: [123], permissions: { checks: 'read' } });
+  });
+
+  it('keeps annotation credentials separate from the publisher on the same installation', async () => {
+    const { client, requests } = await loopback((seen, response) => {
+      if (seen.path === '/app/installations/42/access_tokens') {
+        const { checks } = (seen.body as { permissions: { checks: string } }).permissions;
+        response
+          .writeHead(201)
+          .end(JSON.stringify({ ...token({ checks }), token: 'scoped-' + checks }));
+        return true;
+      }
+      if (seen.method === 'GET' && seen.path.endsWith('/5002')) {
+        response.end(
+          JSON.stringify({
+            id: 5002,
+            head_sha: head,
+            status: 'completed',
+            app: { id: 77 },
+            output: { annotations_count: 0 },
+          }),
+        );
+        return true;
+      }
+      return false;
+    });
+    await client.create(create);
+    await client.readAnnotations(5002, head);
+    await client.update(5001, inProgress);
+    expect(
+      requests.filter((r) => r.path.startsWith('/repos/')).map((r) => r.authorization),
+    ).toEqual([
+      'Bearer scoped-write',
+      'Bearer scoped-read',
+      'Bearer scoped-read',
+      'Bearer scoped-write',
+    ]);
+    expect(requests.filter((r) => r.path.includes('/access_tokens'))).toHaveLength(2);
+  });
+
+  it('invalidates only the annotation credential after a read returns 401', async () => {
+    let readMints = 0;
+    const { client, requests } = await loopback((seen, response) => {
+      if (seen.path === '/app/installations/42/access_tokens') {
+        const { checks } = (seen.body as { permissions: { checks: string } }).permissions;
+        if (checks !== 'read') return false;
+        response
+          .writeHead(201)
+          .end(JSON.stringify({ ...token({ checks }), token: 'read-' + ++readMints }));
+        return true;
+      }
+      if (seen.method === 'GET' && seen.path.endsWith('/5002')) {
+        if (seen.authorization === 'Bearer read-1') response.writeHead(401).end('{}');
+        else
+          response.end(
+            JSON.stringify({
+              id: 5002,
+              head_sha: head,
+              status: 'completed',
+              app: { id: 77 },
+              output: { annotations_count: 0 },
+            }),
+          );
+        return true;
+      }
+      return false;
+    });
+    await client.create(create);
+    await expect(client.readAnnotations(5002, head)).rejects.toMatchObject({ reason: 'http' });
+    expect(readMints).toBe(1);
+    await client.update(5001, inProgress);
+    await client.readAnnotations(5002, head);
+    expect(readMints).toBe(2);
+    expect(requests.filter((r) => r.path.includes('/access_tokens'))).toHaveLength(3);
+    expect(requests.filter((r) => r.method === 'GET').map((r) => r.authorization)).toEqual([
+      'Bearer read-1',
+      'Bearer read-2',
+      'Bearer read-2',
+    ]);
+  });
+
+  it('reads bounded pages for the admitted repository and head with app attribution', async () => {
+    const annotation = {
+      path: 'src/a.ts',
+      start_line: 1,
+      end_line: 1,
+      annotation_level: 'warning',
+      message: 'diagnostic',
+    };
+    const { client, requests } = await loopback((seen, response) => {
+      if (mintReadToken(seen, response)) return true;
+      if (seen.path === '/repos/owner/repo/check-runs/5001') {
+        response.end(
+          JSON.stringify({
+            id: 5001,
+            head_sha: head,
+            status: 'completed',
+            app: { id: 77 },
+            output: { annotations_count: 101 },
+          }),
+        );
+        return true;
+      }
+      if (seen.path.startsWith('/repos/owner/repo/check-runs/5001/annotations?')) {
+        response.end(
+          JSON.stringify(seen.path.endsWith('page=1') ? Array(100).fill(annotation) : [annotation]),
+        );
+        return true;
+      }
+      return false;
+    });
+    const result = await client.readAnnotations(5001, head);
+    expect(result).toMatchObject({
+      installationId: 42,
+      repositoryId: 123,
+      headSha: head,
+      appId: 77,
+      checkRunId: 5001,
+    });
+    expect(result.annotations).toHaveLength(101);
+    expect(requests[0]?.body).toEqual({ repository_ids: [123], permissions: { checks: 'read' } });
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(1);
+    expect(requests.filter((r) => r.path.includes('/annotations?'))).toHaveLength(2);
+  });
+  it('rejects mismatched head, incomplete pages and changed metadata', async () => {
+    for (const scenario of ['head', 'page', 'changed']) {
+      let reads = 0;
+      const { client } = await loopback((seen, response) => {
+        if (mintReadToken(seen, response)) return true;
+        if (seen.path === '/repos/owner/repo/check-runs/5001') {
+          reads++;
+          response.end(
+            JSON.stringify({
+              id: 5001,
+              head_sha: scenario === 'head' ? 'b'.repeat(40) : head,
+              status: 'completed',
+              app: { id: scenario === 'changed' && reads > 1 ? 78 : 77 },
+              output: { annotations_count: 1 },
+            }),
+          );
+          return true;
+        }
+        if (seen.path.includes('/annotations?')) {
+          response.end(JSON.stringify(scenario === 'page' ? [] : [{}]));
+          return true;
+        }
+        return false;
+      });
+      await expect(client.readAnnotations(5001, head)).rejects.toMatchObject({
+        reason: 'response',
+      });
+    }
+  });
+});
