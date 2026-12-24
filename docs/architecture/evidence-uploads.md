@@ -77,3 +77,9 @@ the underlying operation settles. Ports must honor cancellation and bound their
 own work; a port that ignores cancellation can exhaust all 32 slots until it
 recovers. A commit or storage write may already have completed at cancellation,
 so a 503 does not imply that no durable side effect occurred.
+
+The owned PostgreSQL integration test composes a locally signed OIDC fixture, two
+admission stores, and the real evidence runtime with in-memory encrypted object
+storage. It checks successful ingestion, SHA and repository mismatches, token
+replay, and the shared installation quota. This test uses fixture-provisioned
+approvals and does not establish current-head authority or close the storage race.
