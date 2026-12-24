@@ -3,7 +3,7 @@
   "key": "model-guard",
   "name": "ModelGuard",
   "version": "0.2.0",
-  "scope": "Review model calls, prompts, RAG pipelines, retrieval permissions, tool invocation and output handling.",
+  "scope": "Review model calls, prompts, RAG pipelines, retrieval permissions, tool invocation and output handling. Enhanced promptfoo, DeepEval and garak evidence requires customer keys.",
   "disciplines": ["model-guard"],
   "applicability": {
     "paths": ["**/*"],

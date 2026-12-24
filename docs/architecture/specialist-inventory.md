@@ -131,6 +131,15 @@ at execution, while DataGuard, ThreatSentinel and TrustKeeper require dedicated
 calls. ShipReady is deterministic and dedicated. None of these declarations
 proves that the runtime enforces these constraints or that a review occurred.
 
+## Evidence prerequisites
+
+On forks, CleanCode uses platform-controlled ESLint configuration (#483).
+ModelGuard's enhanced promptfoo, DeepEval and garak results require authorized
+customer keys (#574). If the keys are unavailable, those sources remain
+unavailable. No key is part of a declaration. CostWise requires the platform
+proxy for Infracost pricing and read-only access for cloud billing inputs (#578).
+Source resolution and actual enforcement remain separate from registration.
+
 ## Inventory and unresolved evidence-source identifiers
 
 Every identifier in the following table is a **planned, unresolved reference** in

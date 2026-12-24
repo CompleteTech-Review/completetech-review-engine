@@ -13,38 +13,178 @@ const load = (key: string) =>
     JSON.parse(readFileSync(`${directory}agent-${key}.v1.json`, 'utf8')) as unknown,
   );
 
-// Representative baseline and enhanced sources from each linked manifest task.
+// Expected source IDs by tier from the task-by-task replacement inventory.
 const taskEvidence = [
-  ['spec-trace', 'linked-issues', 'business-invariant-test-results'],
-  ['arch-guard', 'dependency-cruiser', 'archunit'],
-  ['clean-code', 'ruff', 'clippy'],
-  ['visual-guard', 'stylelint', 'storybook-playwright-screenshots'],
-  ['journey-wise', 'flow-ui-state-review', 'playwright-journey'],
-  ['access-first', 'static-semantics-aria-lint', 'axe-core'],
-  ['frontend-forge', 'eslint-framework-plugins', 'typescript-compiler'],
-  ['api-shield', 'spectral', 'schemathesis'],
-  ['data-guard', 'sqlfluff', 'temporary-database-migration'],
-  ['threat-sentinel', 'semgrep', 'codeql'],
-  ['trust-keeper', 'opa-rego', 'cross-tenant-api-tests'],
-  ['perf-lens', 'complexity-review', 'k6'],
-  ['scale-architect', 'hpa-manifest-validation', 'k6-stress'],
-  ['resilience-guard', 'retry-policy-validator', 'toxiproxy'],
-  ['race-watch', 'shared-state-review', 'go-race-detector'],
-  ['test-pilot', 'changed-code-test-mapping', 'coverage'],
-  ['platform-scout', 'browserslist', 'playwright-browser-projects'],
-  ['pipeline-guard', 'actionlint', 'disposable-deployment-smoke-tests'],
-  ['infra-sentry', 'tflint', 'terraform-plan'],
-  ['signal-watch', 'promtool', 'telemetry-integration-tests'],
-  ['supply-shield', 'osv-scanner', 'cosign-verification'],
-  ['data-steward', 'data-classification-rules', 'retention-harness'],
-  ['doc-smith', 'vale', 'example-tests'],
-  ['locale-guard', 'formatjs-validation', 'playwright-rtl-tests'],
-  ['policy-audit', 'scancode', 'ci-license-report'],
-  ['model-guard', 'prompt-template-diff', 'promptfoo'],
-  ['cost-wise', 'infracost-platform-proxy', 'opencost'],
-  ['release-guard', 'oasdiff', 'cargo-semver-checks'],
-  ['recovery-guard', 'restic-config-review', 'isolated-restore-drill'],
-  ['ship-ready', 'checks-api', 'artifact-provenance'],
+  [
+    'spec-trace',
+    'linked-issues project-fields gherkin-files requirement-trace',
+    'business-invariant-test-results',
+    '',
+  ],
+  [
+    'arch-guard',
+    'dependency-cruiser madge go-list cargo-metadata tree-sitter-import-graph mermaid',
+    'archunit',
+    '',
+  ],
+  [
+    'clean-code',
+    'ruff eslint-platform-config radon jscpd',
+    'clippy golangci-lint sonarqube-import sonarcloud-import',
+    '',
+  ],
+  [
+    'visual-guard',
+    'stylelint design-token-check',
+    'storybook-playwright-screenshots pixelmatch chromatic',
+    '',
+  ],
+  [
+    'journey-wise',
+    'flow-ui-state-review analytics-event-schema',
+    'playwright-journey screenshot trace',
+    '',
+  ],
+  [
+    'access-first',
+    'static-semantics-aria-lint wcag-rule-mapping',
+    'axe-core pa11y playwright-keyboard-focus',
+    '',
+  ],
+  [
+    'frontend-forge',
+    'eslint-framework-plugins',
+    'typescript-compiler vitest-testing-library jest-testing-library framework-build',
+    '',
+  ],
+  ['api-shield', 'spectral openapi-diff', 'schemathesis pact newman', ''],
+  ['data-guard', 'sqlfluff migration-diff', 'temporary-database-migration explain pgtap', ''],
+  [
+    'threat-sentinel',
+    'semgrep gitleaks threat-model-template',
+    'codeql code-scanning-alerts owasp-zap',
+    '',
+  ],
+  [
+    'trust-keeper',
+    'opa-rego asvs-mapping presidio-text',
+    'oauth-oidc-harness cross-tenant-api-tests',
+    '',
+  ],
+  [
+    'perf-lens',
+    'complexity-review data-access-pattern-review',
+    'k6 lighthouse-ci hyperfine criterion-rs jmh profiler',
+    '',
+  ],
+  [
+    'scale-architect',
+    'hpa-manifest-validation queue-config-review cache-config-review',
+    'k6-stress toxiproxy broker-diagnostics',
+    '',
+  ],
+  [
+    'resilience-guard',
+    'retry-policy-validator error-taxonomy-validator',
+    'toxiproxy chaos-mesh litmus fault-hook-tests',
+    '',
+  ],
+  [
+    'race-watch',
+    'shared-state-review locking-review',
+    'go-race-detector thread-sanitizer loom jcstress',
+    '',
+  ],
+  [
+    'test-pilot',
+    'changed-code-test-mapping check-run-results',
+    'test-runs coverage hypothesis fast-check stryker',
+    '',
+  ],
+  [
+    'platform-scout',
+    'browserslist caniuse-lite',
+    'playwright-browser-projects actions-matrix-builds emulators browserstack sauce-labs',
+    '',
+  ],
+  [
+    'pipeline-guard',
+    'actionlint zizmor hadolint actions-run-history',
+    'disposable-deployment-smoke-tests',
+    '',
+  ],
+  [
+    'infra-sentry',
+    'tflint checkov trivy-config kubeconform helm-lint helm-template conftest',
+    'terraform-validate terraform-plan opentofu-validate opentofu-plan',
+    '',
+  ],
+  [
+    'signal-watch',
+    'promtool structured-log-schema-validation',
+    'telemetry-integration-tests grafana-comparison prometheus-comparison',
+    '',
+  ],
+  [
+    'supply-shield',
+    'osv-scanner dependency-review-api trivy-filesystem syft',
+    'cosign-verification built-image-scan',
+    '',
+  ],
+  [
+    'data-steward',
+    'data-classification-rules retention-deletion-review dbt-project-parser',
+    'great-expectations pandera dbt-tests retention-harness',
+    '',
+  ],
+  [
+    'doc-smith',
+    'vale markdownlint internal-link-check',
+    'external-link-check typedoc-build sphinx-build example-tests',
+    '',
+  ],
+  [
+    'locale-guard',
+    'formatjs-validation i18next-validation icu-messageformat cldr-data hardcoded-string-detection',
+    'playwright-pseudolocalization playwright-rtl-tests',
+    '',
+  ],
+  [
+    'policy-audit',
+    'scancode reuse spdx-normalization opa-control-mapping',
+    'ci-sbom-report ci-license-report',
+    '',
+  ],
+  [
+    'model-guard',
+    'prompt-template-diff output-schema-check token-cost-estimate',
+    'promptfoo deepeval garak',
+    '',
+  ],
+  [
+    'cost-wise',
+    'infracost-platform-proxy model-token-cost-estimator',
+    'opencost read-only-cloud-billing resource-profiler',
+    '',
+  ],
+  [
+    'release-guard',
+    'oasdiff buf-breaking changesets-check semantic-release-check export-surface-diff',
+    'cargo-semver-checks migration-compatibility-tests',
+    '',
+  ],
+  [
+    'recovery-guard',
+    'restic-config-review borg-config-review pgbackrest-config-review velero-config-review',
+    'isolated-restore-drill rpo-rto-measurements',
+    '',
+  ],
+  [
+    'ship-ready',
+    'checks-api rulesets-api findings-database policy-engine',
+    'artifact-provenance',
+    'deployment-health-api',
+  ],
 ] as const;
 
 describe('specialist declaration boundaries', () => {
@@ -145,14 +285,33 @@ describe('specialist declaration boundaries', () => {
     }
   });
 
-  it('covers the catalog with the task-specific evidence examples', () => {
+  it('checks every declared evidence source against the task inventory by tier', () => {
     expect(taskEvidence.map(([key]) => key).sort()).toEqual(
       AGENT_CATALOG.map(({ key }) => key).sort(),
     );
-    for (const [key, baseline, enhanced] of taskEvidence) {
+    for (const [key, baseline, enhanced, runtime] of taskEvidence) {
       const declaration = load(key);
-      expect(declaration.evidenceByTier['0'], key).toContain(baseline);
-      expect(declaration.evidenceByTier['1'], key).toContain(enhanced);
+      for (const [level, expected] of [
+        ['0', baseline],
+        ['1', enhanced],
+        ['2', runtime],
+      ] as const) {
+        expect([...declaration.evidenceByTier[level]].sort(), key).toEqual(
+          expected === '' ? [] : expected.split(' ').sort(),
+        );
+      }
+    }
+    expect(load('model-guard').scope).toContain('requires customer keys');
+  });
+
+  it('recognizes scope-specific documentation and configuration changes', () => {
+    for (const [key, path] of [
+      ['arch-guard', 'docs/architecture.md'],
+      ['visual-guard', 'styles/design-tokens.yaml'],
+      ['journey-wise', 'analytics/event-schema.yaml'],
+      ['frontend-forge', 'tsconfig.json'],
+    ] as const) {
+      expect(selectSpecialistCandidates([load(key)], [path]), path).toContain(key);
     }
   });
 

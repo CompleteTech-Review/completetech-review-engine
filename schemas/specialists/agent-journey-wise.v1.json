@@ -8,7 +8,7 @@
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": ["api", "frontend", "general", "localization"]
+    "changeSignals": ["api", "configuration", "frontend", "general", "localization"]
   },
   "evidenceByTier": {
     "0": ["flow-ui-state-review", "analytics-event-schema"],

@@ -8,7 +8,7 @@
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": ["frontend", "general", "source"]
+    "changeSignals": ["configuration", "frontend", "general", "source"]
   },
   "evidenceByTier": {
     "0": ["eslint-framework-plugins"],

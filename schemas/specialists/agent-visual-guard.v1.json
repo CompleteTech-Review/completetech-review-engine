@@ -8,7 +8,7 @@
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": ["frontend", "general", "localization"]
+    "changeSignals": ["configuration", "frontend", "general", "localization"]
   },
   "evidenceByTier": {
     "0": ["stylelint", "design-token-check"],

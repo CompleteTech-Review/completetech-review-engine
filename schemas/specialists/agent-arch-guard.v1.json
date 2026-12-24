@@ -8,7 +8,14 @@
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": ["api", "configuration", "general", "infrastructure", "source"]
+    "changeSignals": [
+      "api",
+      "configuration",
+      "documentation",
+      "general",
+      "infrastructure",
+      "source"
+    ]
   },
   "evidenceByTier": {
     "0": [
