@@ -68,13 +68,15 @@ Recovery attempts on 2026-11-12 found no original source:
   scoped search returned access denied. This is bounded access evidence, not a
   claim that no private or inaccessible originals exist.
 
-The original files remain unavailable. On 24 December 2026 the owner directed
-that #236 proceed by recreation. See [Product Spec v1.2](product-spec-v1.2-reconstructed.md)
-and the [eleven editable figures and exports](../figures/README.md). This source
-update leaves the engineering boundaries above unchanged. Mockups, Brand
-Standard v2, the delivery playbook and the external roadmap remain separate.
+The original files remain unavailable. Mockups, Brand Standard v2, the delivery
+playbook and the external roadmap remain separate.
 
 ## Version and change control
+
+**2026-12-24 · Source update for version 1.2.** The owner directed that #236
+proceed by recreation. See [Product Spec v1.2](product-spec-v1.2-reconstructed.md)
+and the [eleven editable figures and exports](../figures/README.md). This
+editorial update leaves the engineering boundaries above unchanged.
 
 Version 1.2 (2026-11-14): recognize accepted ADR 0012 and its provider source and
 activation boundary; existing requirements and activation approvals are unchanged.
