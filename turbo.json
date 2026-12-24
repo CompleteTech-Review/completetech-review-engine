@@ -49,6 +49,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.dependency-cruiser.cjs",
         "$TURBO_ROOT$/schemas/examples/**",
+        "$TURBO_ROOT$/schemas/specialists/**",
         "$TURBO_ROOT$/docs/operations/**",
         "$TURBO_ROOT$/infra/observability/**",
         "$TURBO_ROOT$/packages/queue/src/**"

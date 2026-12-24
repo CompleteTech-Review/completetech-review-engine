@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "clean-code",
   "name": "CleanCode",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review functions, classes, naming, complexity, duplication and code smells.",
   "disciplines": ["clean-code"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["general", "source", "tests"]
   },
   "evidenceByTier": {
     "0": ["ruff", "eslint-platform-config", "radon", "jscpd"],

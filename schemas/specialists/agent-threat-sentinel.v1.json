@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "key": "threat-sentinel",
   "name": "ThreatSentinel",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review untrusted inputs, data flows, injection surfaces, deserialization and secrets exposure.",
   "disciplines": ["threat-sentinel"],
   "applicability": {

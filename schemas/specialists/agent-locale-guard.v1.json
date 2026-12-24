@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "locale-guard",
   "name": "LocaleGuard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review translation resources, locale handling, formats, Unicode and right-to-left layouts.",
   "disciplines": ["locale-guard"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["frontend", "general", "localization", "source"]
   },
   "evidenceByTier": {
     "0": [

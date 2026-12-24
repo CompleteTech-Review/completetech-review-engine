@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "signal-watch",
   "name": "SignalWatch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review logs, metrics, distributed traces, health endpoints and alert rules.",
   "disciplines": ["signal-watch"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["configuration", "general", "infrastructure", "observability", "source"]
   },
   "evidenceByTier": {
     "0": ["promtool", "structured-log-schema-validation"],

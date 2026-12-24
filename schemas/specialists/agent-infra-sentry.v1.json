@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "infra-sentry",
   "name": "InfraSentry",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review Terraform/OpenTofu, Kubernetes, Helm, containers and environment configuration.",
   "disciplines": ["infra-sentry"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["ci-cd", "configuration", "general", "infrastructure"]
   },
   "evidenceByTier": {
     "0": [

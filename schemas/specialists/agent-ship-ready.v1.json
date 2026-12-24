@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "key": "ship-ready",
   "name": "ShipReady",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Compute readiness from policy results, required specialist coverage and unresolved blockers; narrative explains the computed decision and cannot change it.",
   "disciplines": ["ship-ready"],
   "applicability": {

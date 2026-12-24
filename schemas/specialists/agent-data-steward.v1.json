@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "data-steward",
   "name": "DataSteward",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review ingestion, transformations, lineage, classification, retention and deletion.",
   "disciplines": ["data-steward"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["configuration", "database", "general", "source"]
   },
   "evidenceByTier": {
     "0": ["data-classification-rules", "retention-deletion-review", "dbt-project-parser"],

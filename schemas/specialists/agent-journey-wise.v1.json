@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "journey-wise",
   "name": "JourneyWise",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review navigation, forms, onboarding, interaction flows and loading, empty and error states.",
   "disciplines": ["journey-wise"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["api", "configuration", "frontend", "general", "localization"]
   },
   "evidenceByTier": {
     "0": ["flow-ui-state-review", "analytics-event-schema"],

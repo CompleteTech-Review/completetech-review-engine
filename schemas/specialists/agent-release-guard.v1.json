@@ -2,13 +2,21 @@
   "schemaVersion": 1,
   "key": "release-guard",
   "name": "ReleaseGuard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review public APIs, package exports, schema changes, versioning, migrations and rollout plans.",
   "disciplines": ["release-guard"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": [
+      "api",
+      "ci-cd",
+      "configuration",
+      "database",
+      "dependencies",
+      "general",
+      "source"
+    ]
   },
   "evidenceByTier": {
     "0": [

@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "trust-keeper",
   "name": "TrustKeeper",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review login flows, sessions, OAuth/OIDC, roles, tenant isolation and personal-data exposure.",
   "disciplines": ["trust-keeper"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["api", "auth-security", "configuration", "general", "source"]
   },
   "evidenceByTier": {
     "0": ["opa-rego", "asvs-mapping", "presidio-text"],

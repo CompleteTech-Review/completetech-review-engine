@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "visual-guard",
   "name": "VisualGuard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review components, styling, layouts, themes, typography, colors and spacing.",
   "disciplines": ["visual-guard"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["configuration", "frontend", "general", "localization"]
   },
   "evidenceByTier": {
     "0": ["stylelint", "design-token-check"],

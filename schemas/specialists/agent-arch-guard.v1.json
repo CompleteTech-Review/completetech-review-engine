@@ -2,13 +2,20 @@
   "schemaVersion": 1,
   "key": "arch-guard",
   "name": "ArchGuard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review modules, packages, dependency graphs, architectural boundaries and service interfaces.",
   "disciplines": ["arch-guard"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": [
+      "api",
+      "configuration",
+      "documentation",
+      "general",
+      "infrastructure",
+      "source"
+    ]
   },
   "evidenceByTier": {
     "0": [

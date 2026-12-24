@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "platform-scout",
   "name": "PlatformScout",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review browsers, operating systems, runtime versions, devices and platform APIs.",
   "disciplines": ["platform-scout"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["ci-cd", "configuration", "dependencies", "frontend", "general", "source"]
   },
   "evidenceByTier": {
     "0": ["browserslist", "caniuse-lite"],

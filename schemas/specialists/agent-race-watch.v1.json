@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "race-watch",
   "name": "RaceWatch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review threads, async tasks, worker pools, locks, jobs and event handlers.",
   "disciplines": ["race-watch"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["database", "general", "source", "tests"]
   },
   "evidenceByTier": {
     "0": ["shared-state-review", "locking-review"],

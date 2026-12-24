@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "resilience-guard",
   "name": "ResilienceGuard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review timeouts, retries, backoff, circuit breakers, fallbacks and partial failures.",
   "disciplines": ["resilience-guard"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["api", "configuration", "general", "infrastructure", "source"]
   },
   "evidenceByTier": {
     "0": ["retry-policy-validator", "error-taxonomy-validator"],
