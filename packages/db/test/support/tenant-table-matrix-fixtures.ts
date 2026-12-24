@@ -195,6 +195,21 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     requested_cost_micros: 10000,
     idempotency_key: id('reservation-key'),
   });
+  add('review_unit_quotes', {
+    account_id: id('usage_ledger_accounts'),
+    review_run_id: id('review_runs'),
+    idempotency_key: id('quote-key'),
+    quoted_units: 100,
+    quoted_cost_micros: 10000,
+    formula_version: 'matrix-v1',
+  });
+  add('credit_ledger_entries', {
+    account_id: id('usage_ledger_accounts'),
+    reservation_id: id('usage_reservations'),
+    idempotency_key: id('credit-key'),
+    units_delta: 1,
+    reason: 'synthetic grant',
+  });
   add('usage_events', {
     reservation_id: id('usage_reservations'),
     kind: 'review',

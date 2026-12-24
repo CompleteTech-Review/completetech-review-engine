@@ -364,6 +364,18 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'Usage events persist the derived idempotency key.',
   },
   {
+    table: 'review_unit_quotes',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'A retained quote key is unique per tenant. Conflicts reject; callers must compare the retained payload to validate a retry.',
+  },
+  {
+    table: 'credit_ledger_entries',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'A retained credit entry key is unique per tenant. Conflicts reject; callers must compare the retained payload to validate a retry.',
+  },
+  {
     table: 'usage_settlements',
     mechanism: 'natural_key',
     keyColumns: ['reservation_id'],

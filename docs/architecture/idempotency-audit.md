@@ -19,6 +19,8 @@ history rather than mutating one row.
 
 | Table                         | Mechanism       | Key columns                                                  | Why a retry is safe                                                                                                  |
 | ----------------------------- | --------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `review_unit_quotes`          | idempotency_key | `tenant_id`, `idempotency_key`                               | Duplicate keys conflict; callers must compare the retained quote before treating a retry as equal.                   |
+| `credit_ledger_entries`       | idempotency_key | `tenant_id`, `idempotency_key`                               | Duplicate keys conflict; callers must compare the retained entry before treating a retry as equal.                   |
 | `eval_corpora`                | natural_key     | `tenant_id`, `corpus_digest`                                 | Insert-on-conflict followed by a provenance comparison converges for equal data and rejects a mismatch.              |
 | `eval_runs`                   | natural_key     | `tenant_id`, `run_id`                                        | Serialized claims compare identity, replay terminal receipts and fence lease reclaim with an epoch.                  |
 | `eval_results`                | natural_key     | `tenant_id`, `run_id`, `case_id`                             | A fenced finish commits results with the terminal run; same-epoch replay compares the evidence digest.               |
@@ -80,3 +82,8 @@ and truncation are refused; terminal run evidence is retained. These retention p
 preserve replay evidence but do not themselves make an insert idempotent. The catalog audit
 checks key existence, not the store's comparisons, transaction boundaries or fencing; those
 behaviors require the evaluation store and runtime tests.
+
+The quote and credit-entry paths are immutable, but a unique key alone does not prove
+that two attempted payloads agree. No posting service or conflict comparison is supplied
+by migration 0052. The catalog audit verifies their non-null unique keys; the ledger and
+tenant matrix PostgreSQL tests verify mutation guards, foreign keys and row isolation.

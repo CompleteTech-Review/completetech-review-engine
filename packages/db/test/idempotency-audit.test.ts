@@ -3,10 +3,12 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../src/index.js';
 import { WRITE_PATH_AUDIT } from '../src/idempotency-audit.js';
+import { startDisposablePostgres, type DisposablePostgres } from './support/disposable-postgres.js';
 
 const connectionString = process.env['DATABASE_URL'];
 const hasDatabase = typeof connectionString === 'string' && connectionString.length > 0;
 const databaseTestsRequired = Boolean(process.env['DB_TESTS_REQUIRED']);
+const ownedDatabase = Boolean(process.env['CTR_FIXTURE_TESTS']) && !hasDatabase;
 const migrationsDirectory = fileURLToPath(new URL('../migrations', import.meta.url));
 const schema = `audit_${Math.random().toString(36).slice(2, 10)}`;
 
@@ -17,6 +19,7 @@ if (databaseTestsRequired && !hasDatabase) {
 }
 
 let pool: Pool | undefined;
+let postgres: DisposablePostgres | undefined;
 
 function indexColumns(definition: string): string[] {
   const match = /\(([^)]*)\)/.exec(definition);
@@ -44,17 +47,26 @@ function preventsMutation(definition: string): boolean {
   return /BEFORE (?:UPDATE OR )?DELETE/i.test(definition);
 }
 
-describe.skipIf(!hasDatabase)('idempotency audit', () => {
+describe.skipIf(!hasDatabase && !ownedDatabase)('idempotency audit', () => {
   beforeAll(async () => {
-    pool = new Pool({ connectionString });
+    if (ownedDatabase) {
+      postgres = await startDisposablePostgres();
+      pool = postgres.admin;
+    } else {
+      pool = new Pool({ connectionString });
+    }
     await pool.query(`CREATE SCHEMA "${schema}"`);
     await runMigrations(pool, { directory: migrationsDirectory, schema });
   });
 
   afterAll(async () => {
     if (pool !== undefined) {
-      await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
-      await pool.end();
+      try {
+        await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      } finally {
+        if (postgres !== undefined) await postgres.close();
+        else await pool.end();
+      }
     }
   });
 
