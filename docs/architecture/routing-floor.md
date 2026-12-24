@@ -54,6 +54,34 @@ effective policy or a matching condition. Executable manifest resolution is a
 separate step. The existing docs-only default applies to condition verdicts.
 Independent table selections and policy requirements still enter the union.
 
+## Dependency bot floor
+
+For #355, `evaluateRoutingFloor` optionally accepts `dependencyBot` facts from a
+trusted admission boundary. On GitHub.com only, the exact GitHub user ID, login
+and account type identify Dependabot (`49699333`, `dependabot[bot]`, `Bot`) or
+Renovate (`29139614`, `renovate[bot]`, `Bot`). Names, branch names, labels and
+PR text do not identify bots. Unknown identities and absent facts use the normal
+area table. These identities cover the GitHub-hosted bots, not self-hosted
+Renovate or accounts on GitHub Enterprise Server.
+
+For either recognized author, `release-guard` and `supply-shield` replace the
+area-table selection. Matching mandatory conditions and every effective policy
+key are still unioned; they can require more specialists. A full review selects
+the normal area table when a request contains the exact `/review full` command,
+the command actor's GitHub user ID, live `write`, `maintain` or `admin` repository
+permission, and the same repository ID, pull request number and head SHA as the routed scope. A missing, malformed, unauthorized or
+stale request cannot select the normal table. Full routing still retains all
+matching conditions and effective policy requirements.
+
+The function is pure and cannot authenticate its input. Its caller must obtain
+the PR author from authenticated GitHub metadata, independently resolve the live
+command actor's repository permission, bind that request to the exact pull request and current head,
+and supply the effective policy from trusted base-branch configuration. Never
+populate these facts from PR text or an untrusted API request. Command recognition
+alone grants no permission. The existing runtime has no production consumer of
+this floor, so this component does not establish webhook integration, live
+permission checks, command handling, or execution of reviews.
+
 For example, Markdown formatting changes to `README.md` and
 `docs/locales/formatting.md` contribute both documentation and localization.
 If the handbook editor condition matches and the effective policy requires
