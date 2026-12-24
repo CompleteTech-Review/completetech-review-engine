@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { discoverMigrations } from '../src/migrations.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
 import { insertStep, matrixSteps } from './support/tenant-table-matrix-fixtures.js';
 
@@ -11,13 +12,18 @@ const directory = fileURLToPath(new URL('../migrations/', import.meta.url));
 describe.runIf(enabled)('review lineage migration', () => {
   it('upgrades existing invocation data, binds lineage to tenant and head, and retains it', async () => {
     await withMigrationFixture(directory, async (f) => {
+      // Seed legacy rows before 0054 even when newer migrations are present.
+      const migrations = discoverMigrations(directory);
+      const index = migrations.findIndex((migration) => migration.version === '0054');
+      expect(index).toBeGreaterThanOrEqual(0);
+      const suffix = migrations.length - index;
       await f.up();
       const finalCatalog = await f.catalog();
-      await f.down(1);
+      await f.down(suffix);
       const priorCatalog = await f.catalog();
       await f.up();
       expect(await f.catalog()).toEqual(finalCatalog);
-      await f.down(1);
+      await f.down(suffix);
       expect(await f.catalog()).toEqual(priorCatalog);
       const client = await f.admin.connect();
       const tenants = [randomUUID(), randomUUID()];
