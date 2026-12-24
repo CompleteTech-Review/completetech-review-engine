@@ -285,6 +285,11 @@
       "version": "0067",
       "name": "0067_review_run_file_analysis.sql",
       "checksum": "367707a1b80f8a3af032b060627d105f227383cf19ace68bee8f69cdc3c7b90f"
+    },
+    {
+      "version": "0068",
+      "name": "0068_permission_snapshots.sql",
+      "checksum": "0a17e313efe96093241b936cf35ea528e85e25775844ffd6a7a7fdcb36d6b74b"
     }
   ],
   "catalog": [
@@ -7537,6 +7542,75 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.permission_observed_at",
+      "definition": [
+        17,
+        "timestamp with time zone",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.permission_refresh_id",
+      "definition": [
+        16,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "identity_sessions.permission_repositories",
+      "definition": [
+        18,
+        "jsonb",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -29306,6 +29380,17 @@
       "name": "identity_sessions.identity_sessions_member_id_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (member_id, tenant_id) REFERENCES members(id, tenant_id) ON DELETE CASCADE",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "identity_sessions.identity_sessions_permission_snapshot_check",
+      "definition": [
+        "CHECK (permission_refresh_id IS NULL AND permission_observed_at IS NULL AND permission_repositories IS NULL OR permission_refresh_id IS NOT NULL AND permission_observed_at IS NOT NULL AND isfinite(permission_observed_at) AND (permission_repositories IS NULL OR jsonb_typeof(permission_repositories) = 'array'::text))",
         false,
         false,
         true,

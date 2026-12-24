@@ -54,6 +54,137 @@ async function server<T>(
 }
 
 describe('GitHub App user transport', () => {
+  it('enumerates only requested, active installations of the configured app and readable repositories', async () => {
+    await server(
+      (request, response) => {
+        expect(request.headers.authorization).toBe(`Bearer ${accessToken}`);
+        if (request.url === '/user/installations?per_page=100&page=1')
+          send(response, {
+            total_count: 4,
+            installations: [
+              { id: 1, app_id: 9, suspended_at: null },
+              { id: 2, app_id: 9, suspended_at: '2026-01-01' },
+              { id: 3, app_id: 8, suspended_at: null },
+              { id: 4, app_id: 9, suspended_at: null },
+            ],
+          });
+        else {
+          expect(request.url).toBe('/user/installations/1/repositories?per_page=100&page=1');
+          send(response, {
+            total_count: 2,
+            repositories: [
+              { id: 10, full_name: 'Owner/Repo', permissions: { pull: true } },
+              { id: 11, full_name: 'Owner/Other', permissions: { pull: false } },
+            ],
+          });
+        }
+      },
+      async (transport, seen) => {
+        const client = createGitHubUserClient({ ...options, fetch: transport });
+        expect(await client.accessibleRepositories!(accessToken, '9', ['1', '2', '3'])).toEqual([
+          { githubInstallationId: '1', githubRepoId: '10', fullName: 'Owner/Repo' },
+        ]);
+        expect(seen).toHaveLength(2);
+      },
+    );
+  });
+
+  it('paginates using constructed URLs and rejects changing totals or duplicates', async () => {
+    for (const mode of ['valid', 'total', 'duplicate'] as const) {
+      const transport = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+        const url = new URL(String(input));
+        const page = Number(url.searchParams.get('page'));
+        const installations =
+          page === 1
+            ? Array.from({ length: 100 }, (_, index) => ({
+                id: index + 1,
+                app_id: 8,
+                suspended_at: null,
+              }))
+            : [{ id: mode === 'duplicate' ? 1 : 101, app_id: 8, suspended_at: null }];
+        return new Response(
+          JSON.stringify({
+            total_count: page === 2 && mode === 'total' ? 102 : 101,
+            installations,
+          }),
+          { headers: { 'content-type': 'application/json' } },
+        );
+      });
+      const client = createGitHubUserClient({ ...options, fetch: transport });
+      if (mode === 'valid')
+        expect(await client.accessibleRepositories!(accessToken, '9', ['1'])).toEqual([]);
+      else
+        await expect(client.accessibleRepositories!(accessToken, '9', ['1'])).rejects.toThrow(
+          'unavailable',
+        );
+      expect(transport).toHaveBeenCalledTimes(2);
+      expect(String(transport.mock.calls[1]?.[0])).toBe(
+        'https://api.github.com/user/installations?per_page=100&page=2',
+      );
+    }
+  });
+
+  it.each([
+    {
+      total_count: 2,
+      repositories: [{ id: 10, full_name: 'owner/repo', permissions: { pull: true } }],
+    },
+    { total_count: 1, repositories: [{ id: 10, full_name: 'owner/repo' }] },
+    {
+      total_count: 1,
+      repositories: [{ id: 10, full_name: 'owner/..', permissions: { pull: true } }],
+    },
+    {
+      total_count: 2,
+      repositories: [
+        { id: 10, full_name: 'owner/repo', permissions: { pull: true } },
+        { id: 10, full_name: 'owner/other', permissions: { pull: true } },
+      ],
+    },
+  ])('rejects incomplete or ambiguous repository observations %#', async (result) => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockImplementation(
+        async (input) =>
+          new Response(
+            JSON.stringify(
+              String(input).includes('/1/repositories')
+                ? result
+                : { total_count: 1, installations: [{ id: 1, app_id: 9, suspended_at: null }] },
+            ),
+            { headers: { 'content-type': 'application/json' } },
+          ),
+      );
+    const client = createGitHubUserClient({ ...options, fetch: transport });
+    await expect(client.accessibleRepositories!(accessToken, '9', ['1'])).rejects.toThrow(
+      'unavailable',
+    );
+  });
+
+  it('rejects unsafe enumeration inputs before transport and fails closed on rate limits and redirects', async () => {
+    const transport = vi.fn<typeof fetch>();
+    const client = createGitHubUserClient({ ...options, fetch: transport });
+    for (const ids of [['01'], ['1', '1'], ['9007199254740992'], ['1/../../user']])
+      await expect(client.accessibleRepositories!(accessToken, '9', ids)).rejects.toThrow(
+        'invalid_input',
+      );
+    await expect(client.accessibleRepositories!(accessToken, '0', ['1'])).rejects.toThrow(
+      'invalid_input',
+    );
+    expect(transport).not.toHaveBeenCalled();
+    for (const status of [302, 403, 429]) {
+      transport.mockResolvedValueOnce(
+        new Response('{}', {
+          status,
+          headers: { location: 'https://evil.invalid', 'retry-after': '5' },
+        }),
+      );
+      await expect(client.accessibleRepositories!(accessToken, '9', ['1'])).rejects.toThrow(
+        'unavailable',
+      );
+    }
+  });
+
   it('uses state and S256 with the fixed registered callback and no OAuth scope request', () => {
     const client = createGitHubUserClient(options);
     const state = 's'.repeat(43);

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Agent, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { AuthorizationAuditStore } from '@ctr/db';
+import type { AuthorizationAuditStore, IdentitySessionStore } from '@ctr/db';
 import { parseConfig } from '@ctr/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
@@ -139,7 +139,284 @@ const reviewsUrl = (tenant = IDENTITY_TENANT) =>
 const sessionUrl = `/tenants/${IDENTITY_TENANT}/auth/session`;
 const logoutUrl = `/tenants/${IDENTITY_TENANT}/auth/logout`;
 
+function snapshotPorts(fixture: Fixture) {
+  const candidate = {
+    repositoryId: IDENTITY_REPOSITORY,
+    installationId: '50000000-0000-4000-8000-000000000001',
+    githubRepoId: '1234',
+    githubInstallationId: '5678',
+    fullName: 'trusted/repository',
+  };
+  let revision = 0;
+  let saved: Awaited<ReturnType<NonNullable<IdentitySessionStore['permissionSnapshot']>>> = null;
+  const begin = vi.fn<NonNullable<IdentitySessionStore['beginPermissionRefresh']>>(async () => {
+    saved = null;
+    return { refreshId: String(++revision), repositories: [candidate] };
+  });
+  const complete = vi.fn<NonNullable<IdentitySessionStore['completePermissionRefresh']>>(
+    async (input) => {
+      if (input.refreshId !== String(revision)) return false;
+      const observedAtMs = Date.now();
+      saved = {
+        refreshId: input.refreshId,
+        observedAtMs,
+        expiresAtMs: observedAtMs + 300_000,
+        repositories: input.repositories,
+      };
+      return true;
+    },
+  );
+  const read = vi.fn<NonNullable<IdentitySessionStore['permissionSnapshot']>>(async () => saved);
+  const list = vi.fn<NonNullable<GitHubUserClient['accessibleRepositories']>>().mockResolvedValue([
+    { githubInstallationId: '5678', githubRepoId: '1234', fullName: 'trusted/repository' },
+    { githubInstallationId: '5678', githubRepoId: '9999', fullName: 'other/repository' },
+  ]);
+  Object.assign(fixture.memory.store, {
+    beginPermissionRefresh: begin,
+    completePermissionRefresh: complete,
+    permissionSnapshot: read,
+  });
+  Object.assign(fixture.client, { accessibleRepositories: list });
+  return { begin, complete, read, list };
+}
+
 describe('identity session service', () => {
+  it('returns only current locally bound repositories and fails closed on expiration', async () => {
+    const fixture = setup();
+    const ports = snapshotPorts(fixture);
+    const { sessionCookie } = await login(fixture);
+    const url = `/tenants/${IDENTITY_TENANT}/auth/repositories`;
+    const first = await fixture.app.inject({ url, headers: { cookie: sessionCookie } });
+    expect(first.statusCode).toBe(200);
+    expect(first.headers['cache-control']).toBe('no-store');
+    expect(first.json()).toEqual({
+      state: 'ready',
+      observedAtMs: expect.any(Number),
+      expiresAtMs: expect.any(Number),
+      repositories: [{ repositoryId: IDENTITY_REPOSITORY, fullName: 'trusted/repository' }],
+    });
+    expect(ports.list).toHaveBeenCalledWith(TOKEN, '9001', ['5678'], expect.any(AbortSignal));
+    vi.spyOn(Date, 'now').mockReturnValue(first.json().expiresAtMs);
+    expect((await fixture.app.inject({ url, headers: { cookie: sessionCookie } })).json()).toEqual({
+      state: 'unavailable',
+      repositories: [],
+    });
+    expect(
+      (await fixture.app.inject({ url: reviewsUrl(), headers: { cookie: sessionCookie } }))
+        .statusCode,
+    ).toBe(403);
+  });
+
+  it('invalidates on failed refresh, requires CSRF, and does not let an older refresh restore access', async () => {
+    const fixture = setup();
+    const ports = snapshotPorts(fixture);
+    const { sessionCookie } = await login(fixture);
+    const info = await fixture.app.inject({ url: sessionUrl, headers: { cookie: sessionCookie } });
+    const url = `/tenants/${IDENTITY_TENANT}/auth/repositories`;
+    const headers = {
+      cookie: sessionCookie,
+      origin: ORIGIN,
+      'x-ctr-csrf': info.json().csrf as string,
+    };
+    expect(
+      (
+        await fixture.app.inject({
+          method: 'POST',
+          url: `${url}/refresh`,
+          headers: { cookie: sessionCookie, origin: ORIGIN },
+        })
+      ).statusCode,
+    ).toBe(403);
+    let release!: (
+      value: readonly { githubInstallationId: string; githubRepoId: string; fullName: string }[],
+    ) => void;
+    ports.list.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const older = Promise.resolve(
+      fixture.app.inject({ method: 'POST', url: `${url}/refresh`, headers }),
+    );
+    try {
+      await vi.waitFor(() => expect(release).toBeDefined());
+      ports.list.mockRejectedValueOnce(new Error('provider failed'));
+      const newer = await fixture.app.inject({ method: 'POST', url: `${url}/refresh`, headers });
+      expect(newer.json()).toEqual({ state: 'unavailable', repositories: [] });
+      release([
+        { githubInstallationId: '5678', githubRepoId: '1234', fullName: 'trusted/repository' },
+      ]);
+      expect((await older).json()).toEqual({ state: 'unavailable', repositories: [] });
+      expect(
+        (await fixture.app.inject({ url, headers: { cookie: sessionCookie } })).json(),
+      ).toEqual({ state: 'unavailable', repositories: [] });
+      expect(
+        (await fixture.app.inject({ url: reviewsUrl(), headers: { cookie: sessionCookie } }))
+          .statusCode,
+      ).toBe(403);
+    } finally {
+      release?.([]);
+      await Promise.allSettled([older]);
+    }
+  });
+
+  it('denies review reads when the snapshot port is missing', async () => {
+    const fixture = setup();
+    Object.assign(fixture.memory.store, { permissionSnapshot: undefined });
+    const { sessionCookie } = await login(fixture);
+    const response = await fixture.app.inject({
+      url: reviewsUrl(),
+      headers: { cookie: sessionCookie },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(fixture.memory.store.reviews).not.toHaveBeenCalled();
+  });
+
+  it('invalidates a snapshot before manual refresh user lookup fails, only with valid CSRF', async () => {
+    const fixture = setup();
+    const ports = snapshotPorts(fixture);
+    const { sessionCookie } = await login(fixture);
+    const info = await fixture.app.inject({ url: sessionUrl, headers: { cookie: sessionCookie } });
+    const url = `/tenants/${IDENTITY_TENANT}/auth/repositories`;
+    const calls = ports.begin.mock.calls.length;
+    await fixture.app.inject({
+      method: 'POST',
+      url: `${url}/refresh`,
+      headers: { cookie: sessionCookie, origin: ORIGIN },
+    });
+    expect(ports.begin).toHaveBeenCalledTimes(calls);
+    expect(
+      (await fixture.app.inject({ url, headers: { cookie: sessionCookie } })).json().state,
+    ).toBe('ready');
+    fixture.client.user.mockRejectedValueOnce(new Error('lookup failed'));
+    const failed = await fixture.app.inject({
+      method: 'POST',
+      url: `${url}/refresh`,
+      headers: {
+        cookie: sessionCookie,
+        origin: ORIGIN,
+        'x-ctr-csrf': info.json().csrf as string,
+      },
+    });
+    expect(failed.statusCode).toBe(503);
+    expect((await fixture.app.inject({ url, headers: { cookie: sessionCookie } })).json()).toEqual({
+      state: 'unavailable',
+      repositories: [],
+    });
+    expect(
+      (await fixture.app.inject({ url: reviewsUrl(), headers: { cookie: sessionCookie } }))
+        .statusCode,
+    ).toBe(403);
+  });
+
+  it('finishes login without publishing a stalled repository lookup after the callback deadline', async () => {
+    const fixture = setup();
+    const ports = snapshotPorts(fixture);
+    const started = await start(fixture);
+    function gate() {
+      let resolve!: () => void;
+      const promise = new Promise<void>((release) => {
+        resolve = release;
+      });
+      return { promise, resolve };
+    }
+    const exchanging = gate();
+    const listing = gate();
+    const slow = gate();
+    fixture.client.exchange.mockImplementationOnce(async () => {
+      exchanging.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 2600));
+      return { accessToken: TOKEN, expiresIn: 28800 };
+    });
+    fixture.client.user.mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2600));
+      return IDENTITY_USER;
+    });
+    ports.list.mockImplementationOnce(async () => {
+      listing.resolve();
+      await slow.promise;
+      return [
+        { githubInstallationId: '5678', githubRepoId: '1234', fullName: 'trusted/repository' },
+      ];
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const callback = finish(fixture, started);
+      await exchanging.promise;
+      await vi.advanceTimersByTimeAsync(5200);
+      await listing.promise;
+      await vi.advanceTimersByTimeAsync(2800);
+      const response = await callback;
+      expect(response.statusCode).toBe(302);
+      expect(ports.list.mock.calls[0]![3]?.aborted).toBe(true);
+      slow.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ports.complete).not.toHaveBeenCalled();
+      const result = await fixture.app.inject({
+        url: `/tenants/${IDENTITY_TENANT}/auth/repositories`,
+        headers: { cookie: cookie(response.headers, 'session') },
+      });
+      expect(result.json()).toEqual({ state: 'unavailable', repositories: [] });
+    } finally {
+      slow.resolve();
+      vi.useRealTimers();
+    }
+  });
+
+  it('hides a prior observation across workers if invalidation cannot commit', async () => {
+    const fixture = setup();
+    const ports = snapshotPorts(fixture);
+    const { sessionCookie } = await login(fixture);
+    const url = `/tenants/${IDENTITY_TENANT}/auth/repositories`;
+    const info = await fixture.app.inject({ url: sessionUrl, headers: { cookie: sessionCookie } });
+    const headers = {
+      cookie: sessionCookie,
+      origin: ORIGIN,
+      'x-ctr-csrf': info.json().csrf as string,
+    };
+    const previous = ports.complete.mock.calls[0]![0].refreshId;
+    const session = [...fixture.memory.sessions.values()][0]!;
+    fixture.memory.store.session.mockResolvedValueOnce({
+      ...session,
+      permissionRefreshId: previous,
+    });
+    ports.begin.mockRejectedValueOnce(new Error('invalidation failed before commit'));
+    const failed = await fixture.app.inject({ method: 'POST', url: `${url}/refresh`, headers });
+    expect(failed.statusCode).toBe(503);
+    const cookies = [failed.headers['set-cookie']].flat();
+    const denied = cookies.find((entry) => entry?.startsWith('__Host-ctr_review_unavailable_'));
+    expect(denied).toContain('HttpOnly; Secure; SameSite=Lax; Max-Age=300');
+    const blocked = { ...headers, cookie: `${sessionCookie}; ${denied!.split(';')[0]}` };
+    // A second worker sees the same committed session and observation.
+    const other = setup();
+    Object.assign(other.memory.store, fixture.memory.store);
+    const hidden = await other.app.inject({ url, headers: blocked });
+    expect(hidden.json()).toEqual({ state: 'unavailable', repositories: [] });
+    expect((await other.app.inject({ url: reviewsUrl(), headers: blocked })).statusCode).toBe(403);
+    // A later successful refresh supersedes the failed observation even if
+    // the failure response was delayed in transit.
+    const recovered = await fixture.app.inject({
+      method: 'POST',
+      url: `${url}/refresh`,
+      headers: blocked,
+    });
+    expect(recovered.json().state).toBe('ready');
+    expect((await other.app.inject({ url, headers: blocked })).json().state).toBe('ready');
+  });
+
+  it('establishes a session when the repository provider fails', async () => {
+    const fixture = setup();
+    const ports = snapshotPorts(fixture);
+    ports.list.mockRejectedValueOnce(new Error('provider failed'));
+    const { sessionCookie } = await login(fixture);
+    const result = await fixture.app.inject({
+      url: `/tenants/${IDENTITY_TENANT}/auth/repositories`,
+      headers: { cookie: sessionCookie },
+    });
+    expect(result.json()).toEqual({ state: 'unavailable', repositories: [] });
+  });
+
   it('joins PKCE login, encrypted session, current membership and an audited scoped read', async () => {
     const fixture = setup();
     const signedIn = await login(fixture);

@@ -82,3 +82,73 @@ describe.skipIf(!enabled)('identity migration rollback retention', () => {
     }, 30_000);
   }
 });
+
+describe.skipIf(!enabled)('permission snapshot migration', () => {
+  it('enforces snapshot states and rolls back only the disposable columns', async () => {
+    const fixture = await startIdentitySessionFixture();
+    try {
+      const { admin, schema, tenantA, memberA } = fixture;
+      const id = randomUUID();
+      await admin.query(
+        `INSERT INTO "${schema}".identity_sessions (id,tenant_id,app_namespace,github_app_id,session_hash,csrf_hash,member_id,github_user_id,login,encrypted_token,privilege_fingerprint,token_expires_at,absolute_expires_at) VALUES ($1,$2,'review',8001,$3,$4,$5,1001,'alice',$6,$7,now()+interval '7 minutes',now()+interval '5 minutes')`,
+        [id, tenantA, 'a'.repeat(64), 'b'.repeat(64), memberA, ciphertext, 'c'.repeat(64)],
+      );
+      const update = (idValue: string | null, observed: string | null, repos: string | null) =>
+        admin.query(
+          `UPDATE "${schema}".identity_sessions SET permission_refresh_id=$2, permission_observed_at=$3, permission_repositories=$4::jsonb WHERE id=$1`,
+          [id, idValue, observed, repos],
+        );
+      const refreshId = randomUUID();
+      const observed = '2026-01-01T00:00:00Z';
+      await update(refreshId, observed, null);
+      await update(refreshId, observed, '[]');
+      for (const [idValue, timestamp, repositories] of [
+        [null, null, '[]'],
+        [refreshId, null, null],
+        [null, observed, null],
+        [refreshId, 'infinity', null],
+        [refreshId, '-infinity', null],
+        [refreshId, observed, '{}'],
+        [refreshId, observed, 'null'],
+      ] as const) {
+        await expect(update(idValue, timestamp, repositories)).rejects.toMatchObject({
+          code: '23514',
+        });
+      }
+      await update(null, null, null);
+      await update(refreshId, observed, '[]');
+
+      const sql = await readFile(
+        new URL('../migrations/0068_permission_snapshots.down.sql', import.meta.url),
+        'utf8',
+      );
+      const client = await fixture.worker.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL search_path TO "${schema}", pg_catalog`);
+        await client.query(sql);
+        await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantA]);
+        const retained = await client.query(
+          `SELECT id FROM "${schema}".identity_sessions WHERE id=$1`,
+          [id],
+        );
+        expect(retained.rows).toEqual([{ id }]);
+        const columns = await client.query(
+          `SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name='identity_sessions' AND column_name LIKE 'permission_%'`,
+          [schema],
+        );
+        expect(columns.rows).toEqual([]);
+        const flags = await client.query(
+          `SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid=$1::regclass`,
+          [`"${schema}".identity_sessions`],
+        );
+        expect(flags.rows).toEqual([{ relrowsecurity: true, relforcerowsecurity: true }]);
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+    } finally {
+      await fixture.close();
+    }
+  }, 30_000);
+});

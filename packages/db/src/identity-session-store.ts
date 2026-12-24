@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { openTenantDatabase, type TenantQueries } from './tenant-database.js';
 
 export interface IdentitySessionStoreOptions {
@@ -24,6 +24,7 @@ export interface IdentityMembership {
   };
 }
 export interface IdentitySessionRecord {
+  readonly permissionRefreshId?: string | null;
   readonly id: string;
   readonly tenantId: string;
   readonly sessionHash: string;
@@ -50,7 +51,39 @@ export interface IdentityCreateSession {
   readonly tokenExpiresAt: number;
   readonly absoluteExpiresAt: number;
 }
+export interface IdentityPermissionScope {
+  readonly tenantId: string;
+  readonly sessionHash: string;
+  readonly githubUserId: string;
+}
+export interface IdentityPermissionRepository {
+  readonly repositoryId: string;
+  readonly installationId: string;
+  readonly githubRepoId: string;
+  readonly githubInstallationId: string;
+  readonly fullName: string;
+}
 export interface IdentitySessionStore {
+  beginPermissionRefresh?(
+    input: IdentityPermissionScope,
+    signal?: AbortSignal,
+  ): Promise<{ refreshId: string; repositories: readonly IdentityPermissionRepository[] } | null>;
+  completePermissionRefresh?(
+    input: IdentityPermissionScope & {
+      readonly refreshId: string;
+      readonly repositories: readonly IdentityPermissionRepository[];
+    },
+    signal?: AbortSignal,
+  ): Promise<boolean>;
+  permissionSnapshot?(
+    input: IdentityPermissionScope,
+    signal?: AbortSignal,
+  ): Promise<{
+    refreshId: string;
+    observedAtMs: number;
+    expiresAtMs: number;
+    repositories: readonly IdentityPermissionRepository[];
+  } | null>;
   putState(
     input: {
       readonly tenantId: string;
@@ -143,7 +176,15 @@ const READ_TABLES = [
   'review_runs',
 ];
 const OWN_TABLES = ['identity_oauth_states', 'identity_sessions'];
-const MUTABLE_COLUMNS = ['session_hash', 'csrf_hash', 'privilege_fingerprint', 'last_seen_at'];
+const MUTABLE_COLUMNS = [
+  'session_hash',
+  'csrf_hash',
+  'privilege_fingerprint',
+  'last_seen_at',
+  'permission_refresh_id',
+  'permission_observed_at',
+  'permission_repositories',
+];
 const REVIEW_ROLES = [
   'platform_operator',
   'org_owner_admin',
@@ -225,6 +266,10 @@ async function assertSessionRole(queries: TenantQueries, schema: string): Promis
   if (!result.rows[0]?.safe) throw unavailable();
 }
 
+// Keep the ordered grant identities and timestamps identical across all membership checks.
+const MEMBER_GRANTS = `COALESCE((SELECT jsonb_agg(jsonb_build_array(role.id::text,role.key,extract(epoch FROM mr.granted_at)::text) ORDER BY role.key,role.id)
+        FROM member_roles mr JOIN roles role ON role.id=mr.role_id AND role.tenant_id=mr.tenant_id
+        WHERE mr.tenant_id=m.tenant_id AND mr.member_id=m.id),'[]'::jsonb)`;
 const CURRENT_SESSION = `token_expires_at > statement_timestamp()
   AND absolute_expires_at > statement_timestamp()
   AND last_seen_at > statement_timestamp() - interval '30 minutes'`;
@@ -306,8 +351,189 @@ export function openIdentitySessionStore(
       throw unavailable();
     }
   };
+  const validScope = (input: IdentityPermissionScope): boolean =>
+    !!input &&
+    typeof input === 'object' &&
+    validId(input.tenantId) &&
+    validHash(input.sessionHash) &&
+    validNumberId(input.githubUserId);
+  const validPermissionRepository = (repo: IdentityPermissionRepository): boolean =>
+    !!repo &&
+    typeof repo === 'object' &&
+    validId(repo.repositoryId) &&
+    validId(repo.installationId) &&
+    validNumberId(repo.githubRepoId) &&
+    validNumberId(repo.githubInstallationId) &&
+    validRepositoryName(repo.fullName);
+  const repositoryKey = (repo: IdentityPermissionRepository): string =>
+    JSON.stringify([
+      repo.repositoryId,
+      repo.installationId,
+      repo.githubRepoId,
+      repo.githubInstallationId,
+      repo.fullName,
+    ]);
+  // Bound both the provider request and persisted JSON. Overflow fails closed.
+  const maxPermissionRepositories = 1000;
+  const eligibility = async (queries: TenantQueries, input: IdentityPermissionScope) => {
+    const result = await queries.query<{
+      member_id: string;
+      organization_id: string;
+      privilege_fingerprint: string;
+      grants: [string, string, string][];
+      repositories: IdentityPermissionRepository[];
+      permission_refresh_id: string | null;
+      permission_observed_at: Date | null;
+      permission_repositories: IdentityPermissionRepository[] | null;
+      permission_current: boolean | null;
+    }>(
+      `SELECT m.id AS member_id,m.organization_id,s.privilege_fingerprint,
+      s.permission_refresh_id,s.permission_observed_at,s.permission_repositories,
+      (s.permission_observed_at<=statement_timestamp() AND s.permission_observed_at>statement_timestamp()-interval '5 minutes') AS permission_current,
+      ${MEMBER_GRANTS} AS grants,
+      COALESCE((SELECT jsonb_agg(candidate.repository ORDER BY candidate.id) FROM (
+        SELECT r.id,jsonb_build_object('repositoryId',r.id::text,'installationId',i.id::text,
+          'githubRepoId',r.github_repo_id::text,'githubInstallationId',i.github_installation_id::text,'fullName',r.full_name) AS repository
+        FROM repositories r
+        JOIN repository_installation_bindings b ON b.tenant_id=r.tenant_id AND b.repository_id=r.id AND b.organization_id=r.organization_id AND b.app_namespace=$2 AND b.github_app_id=$3
+        JOIN installations i ON i.id=b.installation_id AND i.tenant_id=r.tenant_id AND i.organization_id=r.organization_id AND i.suspended_at IS NULL AND i.app_namespace=$2 AND i.github_app_id=$3
+        WHERE r.tenant_id=m.tenant_id AND r.organization_id=m.organization_id AND NOT r.archived ORDER BY r.id LIMIT 1001
+      ) candidate),'[]'::jsonb) AS repositories
+      FROM identity_sessions s JOIN members m ON m.id=s.member_id AND m.tenant_id=s.tenant_id AND m.github_user_id=s.github_user_id
+      WHERE s.tenant_id=$1 AND s.app_namespace=$2 AND s.github_app_id=$3 AND s.session_hash=$4 AND s.github_user_id=$5
+        AND s.token_expires_at>statement_timestamp() AND s.absolute_expires_at>statement_timestamp() AND s.last_seen_at>statement_timestamp()-interval '30 minutes'`,
+      [input.tenantId, appNamespace, githubAppId, input.sessionHash, input.githubUserId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    if (
+      !Array.isArray(row.grants) ||
+      row.grants.some(
+        (g) => !Array.isArray(g) || g.length !== 3 || g.some((v) => typeof v !== 'string'),
+      ) ||
+      !Array.isArray(row.repositories) ||
+      row.repositories.some((r) => !validPermissionRepository(r))
+    )
+      throw unavailable();
+    // A bounded overflow is an expected denial.
+    if (row.repositories.length > maxPermissionRepositories) return null;
+    const fingerprint = createHash('sha256')
+      .update(JSON.stringify([row.member_id, row.organization_id, input.githubUserId, row.grants]))
+      .digest('hex');
+    if (
+      fingerprint !== row.privilege_fingerprint ||
+      !row.grants.some((g) => REVIEW_ROLES.includes(g[1]))
+    )
+      return null;
+    return row;
+  };
   let closing: Promise<void> | undefined;
   const store: IdentityCleanupStore = {
+    async beginPermissionRefresh(input, signal) {
+      if (!validScope(input)) throw invalid();
+      const { tenantId, sessionHash, githubUserId } = input;
+      const scope = { tenantId, sessionHash, githubUserId };
+      const refreshId = randomUUID();
+      // Commit invalidation separately. Errors reading candidates must never roll it back.
+      const started = await run(
+        tenantId,
+        async (queries) => {
+          const updated = await queries.query(
+            `UPDATE identity_sessions SET permission_refresh_id=$6,
+          permission_observed_at=statement_timestamp(),permission_repositories=NULL
+          WHERE tenant_id=$1 AND app_namespace=$2 AND github_app_id=$3 AND session_hash=$4 AND github_user_id=$5 AND ${CURRENT_SESSION}`,
+            [tenantId, appNamespace, githubAppId, sessionHash, githubUserId, refreshId],
+          );
+          return updated.rowCount === 1;
+        },
+        signal,
+      );
+      if (!started) return null;
+      return run(
+        tenantId,
+        async (queries) => {
+          const eligible = await eligibility(queries, scope);
+          return eligible?.permission_current && eligible.permission_refresh_id === refreshId
+            ? { refreshId, repositories: eligible.repositories }
+            : null;
+        },
+        signal,
+      );
+    },
+    async completePermissionRefresh(input, signal) {
+      if (!input || typeof input !== 'object') throw invalid();
+      const { tenantId, sessionHash, githubUserId, refreshId } = input;
+      const supplied = input.repositories;
+      const scope = { tenantId, sessionHash, githubUserId };
+      if (
+        !validScope(scope) ||
+        !validId(refreshId) ||
+        !Array.isArray(supplied) ||
+        supplied.length > maxPermissionRepositories
+      )
+        throw invalid();
+      // Copy primitive fields before the first await; never serialize caller-owned objects or toJSON hooks.
+      const repositories = Array.from(supplied, (repo) => {
+        if (!repo || typeof repo !== 'object') throw invalid();
+        const { repositoryId, installationId, githubRepoId, githubInstallationId, fullName } = repo;
+        const copy = { repositoryId, installationId, githubRepoId, githubInstallationId, fullName };
+        if (!validPermissionRepository(copy)) throw invalid();
+        return copy;
+      });
+      if (new Set(repositories.map(repositoryKey)).size !== repositories.length) throw invalid();
+      const serialized = JSON.stringify(repositories);
+      return run(
+        tenantId,
+        async (queries) => {
+          const eligible = await eligibility(queries, scope);
+          if (!eligible) return false;
+          const keys = new Set(eligible.repositories.map(repositoryKey));
+          if (repositories.some((r) => !keys.has(repositoryKey(r)))) return false;
+          const result = await queries.query(
+            `UPDATE identity_sessions SET permission_repositories=$7::jsonb
+          WHERE tenant_id=$1 AND app_namespace=$2 AND github_app_id=$3 AND session_hash=$4 AND github_user_id=$5
+            AND permission_refresh_id=$6 AND permission_repositories IS NULL
+            AND permission_observed_at<=statement_timestamp()
+            AND permission_observed_at>statement_timestamp()-interval '5 minutes' AND ${CURRENT_SESSION}`,
+            [tenantId, appNamespace, githubAppId, sessionHash, githubUserId, refreshId, serialized],
+          );
+          return result.rowCount === 1;
+        },
+        signal,
+      );
+    },
+    async permissionSnapshot(input, signal) {
+      if (!validScope(input)) throw invalid();
+      return run(
+        input.tenantId,
+        async (queries) => {
+          const row = await eligibility(queries, input);
+          if (
+            !row ||
+            !row.permission_current ||
+            !row.permission_refresh_id ||
+            !row.permission_repositories
+          )
+            return null;
+          if (
+            !validId(row.permission_refresh_id) ||
+            !Array.isArray(row.permission_repositories) ||
+            row.permission_repositories.length > maxPermissionRepositories ||
+            row.permission_repositories.some((r) => !validPermissionRepository(r))
+          )
+            throw unavailable();
+          const keys = new Set(row.repositories.map(repositoryKey));
+          const observedAtMs = date(row.permission_observed_at);
+          return {
+            refreshId: row.permission_refresh_id,
+            observedAtMs,
+            expiresAtMs: observedAtMs + 300_000,
+            repositories: row.permission_repositories.filter((r) => keys.has(repositoryKey(r))),
+          };
+        },
+        signal,
+      );
+    },
     async putState(input, signal) {
       if (!input || typeof input !== 'object') throw invalid();
       const { tenantId, stateHash, encryptedVerifier, expiresAt } = input;
@@ -401,9 +627,7 @@ export function openIdentitySessionStore(
             installation_id: string | null;
           }>(
             `SELECT m.id,m.organization_id,
-          COALESCE((SELECT jsonb_agg(jsonb_build_array(r.id::text,r.key,extract(epoch FROM mr.granted_at)::text) ORDER BY r.key,r.id)
-            FROM member_roles mr JOIN roles r ON r.id=mr.role_id AND r.tenant_id=mr.tenant_id
-            WHERE mr.tenant_id=m.tenant_id AND mr.member_id=m.id),'[]'::jsonb) AS grants,
+          ${MEMBER_GRANTS} AS grants,
           CASE WHEN installation.id IS NOT NULL THEN repo.id END AS repository_id,repo.github_repo_id::text,repo.full_name,installation.id AS installation_id
           FROM members m
           LEFT JOIN repositories repo ON repo.tenant_id=m.tenant_id AND repo.organization_id=m.organization_id AND repo.id=$3 AND NOT repo.archived
@@ -549,8 +773,9 @@ export function openIdentitySessionStore(
             token_expires_at: Date;
             absolute_expires_at: Date;
             last_seen_at: Date;
+            permission_refresh_id: string | null;
           }>(
-            `SELECT s.id,s.tenant_id,s.session_hash,s.csrf_hash,s.member_id,s.github_user_id::text,s.login,s.encrypted_token,s.privilege_fingerprint,s.token_expires_at,s.absolute_expires_at,s.last_seen_at
+            `SELECT s.id,s.tenant_id,s.session_hash,s.csrf_hash,s.member_id,s.github_user_id::text,s.login,s.encrypted_token,s.privilege_fingerprint,s.token_expires_at,s.absolute_expires_at,s.last_seen_at,s.permission_refresh_id
           FROM identity_sessions s JOIN members m ON m.id=s.member_id AND m.tenant_id=s.tenant_id AND m.github_user_id=s.github_user_id
           WHERE s.tenant_id=$1 AND s.app_namespace=$2 AND s.github_app_id=$3 AND s.session_hash=$4
             AND s.token_expires_at>statement_timestamp() AND s.absolute_expires_at>statement_timestamp() AND s.last_seen_at>statement_timestamp()-interval '30 minutes'`,
@@ -571,6 +796,7 @@ export function openIdentitySessionStore(
                 tokenExpiresAt: date(row.token_expires_at),
                 absoluteExpiresAt: date(row.absolute_expires_at),
                 lastSeenAt: date(row.last_seen_at),
+                permissionRefreshId: row.permission_refresh_id,
               }
             : null;
         },
@@ -602,7 +828,10 @@ export function openIdentitySessionStore(
         tenantId,
         async (queries) => {
           const result = await queries.query(
-            `UPDATE identity_sessions SET session_hash=$5,csrf_hash=$6,privilege_fingerprint=$8,last_seen_at=statement_timestamp()
+            `UPDATE identity_sessions SET session_hash=$5,csrf_hash=$6,privilege_fingerprint=$8,last_seen_at=statement_timestamp(),
+            permission_refresh_id=CASE WHEN session_hash<>$5 OR privilege_fingerprint<>$8 THEN NULL ELSE permission_refresh_id END,
+            permission_observed_at=CASE WHEN session_hash<>$5 OR privilege_fingerprint<>$8 THEN NULL ELSE permission_observed_at END,
+            permission_repositories=CASE WHEN session_hash<>$5 OR privilege_fingerprint<>$8 THEN NULL ELSE permission_repositories END
           WHERE tenant_id=$1 AND app_namespace=$2 AND github_app_id=$3 AND session_hash=$4 AND privilege_fingerprint=$7 AND ${CURRENT_SESSION}
           AND EXISTS (SELECT 1 FROM members m WHERE m.id=identity_sessions.member_id AND m.tenant_id=$1 AND m.github_user_id=identity_sessions.github_user_id)`,
             [
@@ -687,6 +916,15 @@ export function openIdentitySessionStore(
       return run(
         tenantId,
         async (queries) => {
+          const eligible = await eligibility(queries, { tenantId, sessionHash, githubUserId });
+          if (
+            !eligible?.permission_current ||
+            !eligible.permission_refresh_id ||
+            !eligible.permission_repositories
+          )
+            return { allowed: false, reviews: [] };
+          // Match the exact grant generation just fingerprinted in eligibility, even when
+          // an allowed role was revoked and re-granted during the request.
           const result = await queries.query<{
             allowed: boolean;
             reviews: { id: string; headSha: string; status: string; decision: string | null }[];
@@ -696,10 +934,16 @@ export function openIdentitySessionStore(
           JOIN members m ON m.id=s.member_id AND m.tenant_id=s.tenant_id AND m.github_user_id=s.github_user_id
           JOIN repositories r ON r.tenant_id=m.tenant_id AND r.organization_id=m.organization_id AND r.id=$6 AND NOT r.archived AND r.github_repo_id=$7 AND r.full_name=$8
           JOIN repository_installation_bindings b ON b.tenant_id=r.tenant_id AND b.repository_id=r.id AND b.organization_id=r.organization_id AND b.app_namespace=$2 AND b.github_app_id=$3
-          JOIN installations i ON i.id=b.installation_id AND i.tenant_id=r.tenant_id AND i.suspended_at IS NULL AND i.app_namespace=$2 AND i.github_app_id=$3
+          JOIN installations i ON i.id=b.installation_id AND i.tenant_id=r.tenant_id AND i.organization_id=r.organization_id AND i.suspended_at IS NULL AND i.app_namespace=$2 AND i.github_app_id=$3
           WHERE s.tenant_id=$1 AND s.app_namespace=$2 AND s.github_app_id=$3 AND s.session_hash=$4 AND s.github_user_id=$5
             AND s.token_expires_at>statement_timestamp() AND s.absolute_expires_at>statement_timestamp() AND s.last_seen_at>statement_timestamp()-interval '30 minutes'
-            AND EXISTS (SELECT 1 FROM member_roles mr JOIN roles role ON role.id=mr.role_id AND role.tenant_id=mr.tenant_id WHERE mr.tenant_id=m.tenant_id AND mr.member_id=m.id AND role.key=ANY($9::text[]))
+            AND s.permission_refresh_id IS NOT NULL AND s.permission_observed_at<=statement_timestamp()
+            AND s.permission_observed_at>statement_timestamp()-interval '5 minutes'
+            AND s.permission_repositories @> jsonb_build_array(jsonb_build_object(
+              'repositoryId',r.id::text,'installationId',i.id::text,'githubRepoId',r.github_repo_id::text,
+              'githubInstallationId',i.github_installation_id::text,'fullName',r.full_name))
+            AND s.privilege_fingerprint=$9 AND m.id=$10 AND m.organization_id=$11
+            AND ${MEMBER_GRANTS}=$12::jsonb AND s.permission_refresh_id=$13
         ) SELECT EXISTS(SELECT 1 FROM authorized) AS allowed,
           COALESCE((SELECT jsonb_agg(jsonb_build_object('id',rr.id,'headSha',rr.head_sha,'status',rr.status,'decision',rr.decision) ORDER BY rr.created_at DESC,rr.id)
             FROM (SELECT id,head_sha,status,decision,created_at FROM review_runs WHERE tenant_id=$1 AND repository_id=$6 AND EXISTS(SELECT 1 FROM authorized) ORDER BY created_at DESC,id LIMIT 50) rr),'[]'::jsonb) AS reviews`,
@@ -712,7 +956,11 @@ export function openIdentitySessionStore(
               repositoryId,
               githubRepoId,
               fullName,
-              REVIEW_ROLES,
+              eligible.privilege_fingerprint,
+              eligible.member_id,
+              eligible.organization_id,
+              JSON.stringify(eligible.grants),
+              eligible.permission_refresh_id,
             ],
           );
           return result.rows[0] ?? { allowed: false, reviews: [] };

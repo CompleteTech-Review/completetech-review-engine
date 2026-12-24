@@ -53,7 +53,8 @@ change membership, role grants, repository/installation authority, session
 identity or ciphertext. A separate tenant audit role and global unresolved-denial
 role persist authorization decisions. Administrators provision credentials and
 complete migrations, including the app-qualified repository binding from 0023 and
-identity tables from 0036; this entry point does not provision them.
+identity tables from 0036 and [permission snapshots](permission-snapshot.md)
+from 0068. The entry point does not provision them.
 
 ## Authentication and authorization
 
@@ -66,7 +67,8 @@ ciphertext and hashes, never plaintext OAuth tokens or cookie secrets.
 Every protected request checks token/session absolute expiry, 30-minute idle
 expiry, current GitHub user identity and current tenant membership. Repository
 reads require the active app-qualified local installation/repository binding and
-live GitHub read permission for the exact repository ID/name. Local grants are
+live GitHub read permission for the exact repository ID/name. A fresh session
+snapshot must include the same repository and installation. Local grants are
 rechecked before retrieving at most 50 scoped review metadata rows. Stored
 authorization must commit before the handler executes; unavailable persistence
 never authorizes a read.
@@ -84,8 +86,9 @@ requests and delayed identity/membership denials revoke only their presented
 server credential without clearing a newer rotation or login cookie. Logout requires the
 configured Origin and a session-bound CSRF nonce and revokes the stored session
 before clearing the cookie. GitHub identity failure, expiry or lost membership
-fails closed. Webhook-driven revoke-all and complete permission snapshots remain
-separate acceptance work.
+fails closed. The session stores the current permission observation for at most
+five minutes. Webhook-driven revocation of all sessions and the dashboard tenant
+switcher remain separate acceptance work.
 
 ## Limits and verification
 

@@ -56,7 +56,7 @@ export async function startIdentitySessionFixture() {
       `GRANT SELECT,INSERT,DELETE ON "${schema}".identity_oauth_states,"${schema}".identity_sessions TO identity_service`,
     );
     await cluster.admin.query(
-      `GRANT UPDATE (session_hash,csrf_hash,privilege_fingerprint,last_seen_at) ON "${schema}".identity_sessions TO identity_service`,
+      `GRANT UPDATE (session_hash,csrf_hash,privilege_fingerprint,last_seen_at,permission_refresh_id,permission_observed_at,permission_repositories) ON "${schema}".identity_sessions TO identity_service`,
     );
     await cluster.admin.query(`GRANT SELECT,INSERT ON "${schema}".audit_events TO identity_audit`);
     await cluster.admin.query(
