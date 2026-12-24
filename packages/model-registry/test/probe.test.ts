@@ -13,6 +13,7 @@ import type {
   RegistryConnectionRecord,
   RegistryHealthInput,
   RegistryModelReference,
+  RegistryProbeInput,
   RegistrySelection,
 } from '@ctr/db';
 import { MockProviderAdapter } from '@ctr/review';
@@ -125,9 +126,26 @@ function harness(initial = selection(), timeoutMs = 5000) {
         };
     },
   );
+  const recordProbe = vi.fn(
+    async (tenant: string, input: RegistryProbeInput, signal?: AbortSignal) => {
+      await recordHealth(
+        tenant,
+        {
+          modelId: input.modelId,
+          modelVersion: input.modelVersion,
+          status: input.outcome === 'passed' ? 'healthy' : 'unhealthy',
+          checkedAt: input.checkedAt,
+          validUntil: new Date(Date.parse(input.checkedAt) + 300_000).toISOString(),
+        },
+        signal,
+      );
+    },
+  );
   const store: ModelRegistryStore = {
     getSelection,
     recordHealth,
+    recordProbe,
+    listProbes: unused,
     registerConnection: unused,
     registerModel: unused,
     setConnectionEnabled: unused,
@@ -211,6 +229,7 @@ function harness(initial = selection(), timeoutMs = 5000) {
     store,
     getSelection,
     recordHealth,
+    recordProbe,
     healthObservations,
     respond,
     delegate,
@@ -281,6 +300,17 @@ describe('registry capability probe and health receipt', () => {
       notExercised: ['live_error_conditions', 'cache_hit', 'terms_eligibility', 'retention'],
       usage: { inputTokens: 6, outputTokens: 4 },
     });
+    expect(h.recordProbe).toHaveBeenCalledWith(
+      TENANT,
+      {
+        ...REFERENCE,
+        id: receipt.receiptId,
+        outcome: 'passed',
+        checkedAt: receipt.checkedAt,
+        usage: { inputTokens: 6, outputTokens: 4 },
+      },
+      expect.any(AbortSignal),
+    );
     expect(h.delegatedInvoke).toHaveBeenCalledTimes(3);
     expect(h.delegatedStream).toHaveBeenCalledTimes(1);
     expect(h.respond).toHaveBeenCalledTimes(2);

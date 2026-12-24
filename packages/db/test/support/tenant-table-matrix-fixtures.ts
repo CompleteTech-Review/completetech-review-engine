@@ -764,6 +764,17 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     prompt_compatibility: 'ctr-review/v1',
   });
   add('model_registry_states', { id: id('model_registry_versions'), version: 1 });
+  add('model_probe_receipts', {
+    model_id: id('model_registry_versions'),
+    model_version: 1,
+    checked_at: sql("date_trunc('milliseconds',clock_timestamp())"),
+    outcome: 'passed',
+    profile: 'ctr-provider-text-json/v1',
+    evidence: 'adapter-invocation',
+    transport_provenance: 'unattested',
+    input_tokens: 8,
+    output_tokens: 3,
+  });
   add('provider_activation_reviews', {
     connection_id: id('provider_connection_versions'),
     connection_version: 1,

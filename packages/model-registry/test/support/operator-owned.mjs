@@ -170,6 +170,7 @@ try {
     'provider_connection_states',
     'model_registry_versions',
     'model_registry_states',
+    'model_probe_receipts',
   ]) {
     await fixture.admin.query(
       `GRANT SELECT,INSERT,UPDATE,DELETE ON "${fixture.schema}"."${table}" TO "${role}"`,
@@ -463,6 +464,13 @@ try {
   assert.equal(managedProbe.receipt.evidence, 'adapter-invocation');
   assert.equal(managedProbe.receipt.model, managedModel.modelAlias);
   assert.deepEqual(managedProbe.receipt.usage, { inputTokens: 4, outputTokens: 6 });
+  const storedProbe = await fixture.admin.query(
+    `SELECT outcome,evidence,transport_provenance FROM "${fixture.schema}".model_probe_receipts WHERE tenant_id=$1 AND id=$2`,
+    [tenantA, managedProbe.receipt.receiptId],
+  );
+  assert.deepEqual(storedProbe.rows, [
+    { outcome: 'passed', evidence: 'adapter-invocation', transport_provenance: 'unattested' },
+  ]);
   assert.deepEqual(received, ['structured', 'stream']);
   assert.equal(requestCount, 2, 'capability probe must make exactly two HTTP requests');
   const healthy = await success('read', managedReference, managedOptions);

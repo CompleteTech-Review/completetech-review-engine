@@ -270,6 +270,11 @@
       "version": "0064",
       "name": "0064_planning_manifest.sql",
       "checksum": "2dcaf709c8f6a9c7525a63bb70d8a18fd46015f413e004c920c19d24459803b2"
+    },
+    {
+      "version": "0065",
+      "name": "0065_model_probe_receipts.sql",
+      "checksum": "b0225556500c82f5e626082250e1a3f949e1ab2f5c5a1df2598ee9cb8405d454"
     }
   ],
   "catalog": [
@@ -467,6 +472,11 @@
       "kind": "array_type",
       "name": "_model_invocations",
       "definition": ["model_invocations", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_model_probe_receipts",
+      "definition": ["model_probe_receipts", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -9255,6 +9265,259 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.checked_at",
+      "definition": [
+        5,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.evidence",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.input_tokens",
+      "definition": [
+        10,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.model_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.model_version",
+      "definition": [
+        4,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.outcome",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.output_tokens",
+      "definition": [
+        11,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.profile",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "model_probe_receipts.transport_provenance",
+      "definition": [
+        9,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -25813,6 +26076,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "model_probe_receipts",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "model_registry_states",
       "definition": ["ctr", null, null]
     },
@@ -29207,6 +29475,76 @@
       "kind": "constraint",
       "name": "model_invocations.model_invocations_tenant_id_idempotency_key_key",
       "definition": ["UNIQUE (tenant_id, idempotency_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_probe_receipts.model_probe_receipts_check",
+      "definition": [
+        "CHECK (outcome = 'failed'::text AND input_tokens IS NULL AND output_tokens IS NULL OR outcome = 'passed'::text AND input_tokens IS NOT NULL AND output_tokens IS NOT NULL AND input_tokens >= 0 AND input_tokens <= '9007199254740991'::bigint AND output_tokens >= 0 AND output_tokens <= 128)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_probe_receipts.model_probe_receipts_checked_at_check",
+      "definition": [
+        "CHECK (isfinite(checked_at) AND date_trunc('milliseconds'::text, checked_at) = checked_at)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_probe_receipts.model_probe_receipts_evidence_check",
+      "definition": ["CHECK (evidence = 'adapter-invocation'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_probe_receipts.model_probe_receipts_outcome_check",
+      "definition": [
+        "CHECK (outcome = ANY (ARRAY['passed'::text, 'failed'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_probe_receipts.model_probe_receipts_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_probe_receipts.model_probe_receipts_profile_check",
+      "definition": [
+        "CHECK (profile = 'ctr-provider-text-json/v1'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_probe_receipts.model_probe_receipts_tenant_id_model_id_model_version_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, model_id, model_version) REFERENCES model_registry_versions(tenant_id, id, version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "model_probe_receipts.model_probe_receipts_transport_provenance_check",
+      "definition": ["CHECK (transport_provenance = 'unattested'::text)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -35012,6 +35350,16 @@
     },
     {
       "kind": "function",
+      "name": "guard_model_probe_receipts()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_model_probe_receipts()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'probe receipts are append-only' USING ERRCODE = '23514';\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "guard_model_use_grant_identity()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_model_use_grant_identity()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'model use grant identities cannot be deleted' USING ERRCODE = '23514';\n  END IF;\n  IF TG_TABLE_NAME = 'model_use_grants' THEN\n    IF (NEW.tenant_id, NEW.actor_type, NEW.actor_id, NEW.model_id, NEW.model_version)\n       IS DISTINCT FROM (OLD.tenant_id, OLD.actor_type, OLD.actor_id, OLD.model_id, OLD.model_version) THEN\n      RAISE EXCEPTION 'model use grant identity is immutable' USING ERRCODE = '23514';\n    END IF;\n  ELSE\n    IF (NEW.tenant_id, NEW.actor_type, NEW.actor_id)\n       IS DISTINCT FROM (OLD.tenant_id, OLD.actor_type, OLD.actor_id) THEN\n      RAISE EXCEPTION 'model use grant lock identity is immutable' USING ERRCODE = '23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
@@ -37980,6 +38328,36 @@
       "name": "model_invocations_tenant_reservation_idx",
       "definition": [
         "CREATE INDEX model_invocations_tenant_reservation_idx ON <fixture_schema>.model_invocations USING btree (tenant_id, reservation_id, occurred_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "model_probe_receipts_model_idx",
+      "definition": [
+        "CREATE INDEX model_probe_receipts_model_idx ON <fixture_schema>.model_probe_receipts USING btree (tenant_id, model_id, model_version, checked_at DESC, id DESC)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "model_probe_receipts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX model_probe_receipts_pkey ON <fixture_schema>.model_probe_receipts USING btree (tenant_id, id)",
         true,
         true,
         true,
@@ -48672,6 +49050,167 @@
       "definition": [
         "occurred_at",
         "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_probe_receipts_model_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_probe_receipts_model_idx.2",
+      "definition": [
+        "model_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_probe_receipts_model_idx.3",
+      "definition": [
+        "model_version",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_probe_receipts_model_idx.4",
+      "definition": [
+        "checked_at",
+        "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_probe_receipts_model_idx.5",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_probe_receipts_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "model_probe_receipts_pkey.2",
+      "definition": [
+        "id",
+        "uuid",
         false,
         "",
         "",
@@ -62467,6 +63006,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"model_probe_receipts\", \"model_probe_receipts_tenant_id_model_id_model_version_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_probe_receipts\", \"model_probe_receipts_tenant_id_model_id_model_version_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"model_registry_states\", \"model_registry_states_tenant_id_id_version_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -62483,6 +63032,16 @@
     {
       "kind": "internal_trigger",
       "name": "[\"model_registry_versions\", \"allowed_model_pool_members_tenant_id_model_id_model_versio_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_registry_versions\", \"model_probe_receipts_tenant_id_model_id_model_version_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"model_registry_versions\", \"model_probe_receipts_tenant_id_model_id_model_version_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
@@ -67191,6 +67750,30 @@
     },
     {
       "kind": "policy",
+      "name": "model_probe_receipts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "model_probe_receipts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "model_registry_states.ctr_tenant_access",
       "definition": [
         "*",
@@ -69771,6 +70354,26 @@
     },
     {
       "kind": "relation",
+      "name": "model_probe_receipts",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "model_registry_states",
       "definition": [
         "r",
@@ -72158,6 +72761,24 @@
       "name": "model_invocations.model_invocations_retain_manifest_after",
       "definition": [
         "CREATE TRIGGER model_invocations_retain_manifest_after AFTER INSERT OR UPDATE OF agent_manifest_id ON model_invocations FOR EACH ROW EXECUTE FUNCTION retain_run_agent_manifest()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_probe_receipts.model_probe_receipts_immutable",
+      "definition": [
+        "CREATE TRIGGER model_probe_receipts_immutable BEFORE DELETE OR UPDATE ON model_probe_receipts FOR EACH ROW EXECUTE FUNCTION guard_model_probe_receipts()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "model_probe_receipts.model_probe_receipts_no_truncate",
+      "definition": [
+        "CREATE TRIGGER model_probe_receipts_no_truncate BEFORE TRUNCATE ON model_probe_receipts FOR EACH STATEMENT EXECUTE FUNCTION guard_model_probe_receipts()",
         "O",
         null
       ]

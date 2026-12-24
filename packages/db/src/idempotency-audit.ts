@@ -700,6 +700,12 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'One mutable state per model revision; monotonic bounded health observations and stable enable operations retain identity.',
   },
   {
+    table: 'model_probe_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id'],
+    note: 'One immutable receipt per tenant and probe invocation. Duplicate IDs reject the whole health transaction.',
+  },
+  {
     table: 'provider_activation_reviews',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'id'],

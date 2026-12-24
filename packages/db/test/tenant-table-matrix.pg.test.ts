@@ -101,6 +101,7 @@ const immutable = new Map<string, string>([
     'webhook_workflow_receipts',
     'provider_connection_versions',
     'model_registry_versions',
+    'model_probe_receipts',
     'allowed_model_pool_versions',
     'allowed_model_pool_members',
     'tier_mapping_versions',
