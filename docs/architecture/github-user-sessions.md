@@ -56,6 +56,44 @@ complete migrations, including the app-qualified repository binding from 0023 an
 identity tables from 0036 and [permission snapshots](permission-snapshot.md)
 from 0068. The entry point does not provision them.
 
+## Sign in from the dashboard
+
+Serve the Next.js app and identity API under the same configured HTTPS origin.
+Route `/auth/github/callback` and `/tenants/*` to the identity server and
+`/dashboard/*` and `/_next/*` to the web server. Preserve Origin, the query,
+cookies and the no-store response headers. Keep session routes out of caches.
+Apply the [permission snapshot rollout](permission-snapshot.md) before
+enabling the web client.
+
+Share `/dashboard/<tenant UUID>` through the organization's onboarding
+process. A link identifies where to sign in. It grants no access and the
+page never lists tenant IDs supplied by the browser. The sign-in button
+submits an empty text/plain form to
+`POST /tenants/:tenantId/auth/login?destination=dashboard`. The encrypted
+one-use state records that fixed choice. After GitHub login the callback
+returns to the validated tenant's dashboard. Ordinary API logins continue
+to return to the session endpoint. No return URL is accepted.
+
+The dashboard checks the current session and uses the
+[repository snapshot](permission-snapshot.md). **Refresh access** repeats
+the lookup with the session's CSRF token. An expired, unavailable or
+invalid observation hides the list. The client discards superseded responses,
+clears the view when hidden, and checks again on return. A ready response
+includes the server time in `servedAtMs`. The browser counts the remaining
+lifetime from the start of the request using the shorter of the monotonic
+and wall-clock deadlines. It checks on focus, resume and at least once per
+second while visible and running, including after a sleep that paused the
+monotonic clock. Network time or a forward clock jump can shorten the
+display period. A backward clock change cannot extend it.
+Sign-out and refresh tell other dashboard tabs to clear their views in
+browsers with BroadcastChannel. Loading the dashboard after login triggers a
+fresh session check in visible sibling tabs. Messages carry no account data.
+The server checks each request independently.
+
+Only one tenant session is active in a browser for a given App. This view
+does not enumerate other tenants. Multi-tenant switching remains open
+under #632. The separate dashboard preview still uses synthetic data.
+
 ## Authentication and authorization
 
 Login uses a random browser-bound, single-use state and S256 verifier. Token

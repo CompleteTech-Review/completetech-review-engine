@@ -24,8 +24,8 @@ export default function HomePage() {
         </div>
       </dl>
       <p className="note">
-        This is the M0 shell. Sign-in, tenant selection and live review data arrive with the
-        dashboard milestone.
+        To check repository access, open the workspace link from your organization and sign in with
+        GitHub. The preview uses example data only.
       </p>
       <Link className="home-link" href="/docs">
         Read the documentation

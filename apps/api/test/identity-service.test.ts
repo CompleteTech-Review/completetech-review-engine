@@ -192,6 +192,7 @@ describe('identity session service', () => {
     expect(first.json()).toEqual({
       state: 'ready',
       observedAtMs: expect.any(Number),
+      servedAtMs: expect.any(Number),
       expiresAtMs: expect.any(Number),
       repositories: [{ repositoryId: IDENTITY_REPOSITORY, fullName: 'trusted/repository' }],
     });
@@ -503,6 +504,68 @@ describe('identity session service', () => {
       }),
       expect.any(AbortSignal),
     );
+  });
+
+  it('completes an empty browser form login at the fixed tenant dashboard', async () => {
+    const fixture = setup();
+    const ports = snapshotPorts(fixture);
+    const response = await fixture.app.inject({
+      method: 'POST',
+      url: `/tenants/${IDENTITY_TENANT}/auth/login?destination=dashboard`,
+      headers: { origin: ORIGIN, 'content-type': 'text/plain' },
+      payload: '',
+    });
+    expect(response.statusCode).toBe(302);
+    expect(response.headers['cache-control']).toBe('no-store');
+    const started = {
+      response,
+      state: new URL(response.headers.location!).searchParams.get('state')!,
+      stateCookie: cookie(response.headers, 'oauth'),
+    };
+    const sealed = started.stateCookie.split('=')[1]!.slice(37);
+    const decoded = JSON.parse(
+      fixture.cipher.open('state_cookie', `${ORIGIN}|test-client|review|9001`, sealed),
+    );
+    expect(decoded.destination).toBe('dashboard');
+    expect(fixture.memory.store.putState.mock.calls[0]![0]).not.toHaveProperty('destination');
+    const callback = await finish(fixture, started);
+    expect(callback.statusCode).toBe(302);
+    expect(callback.headers.location).toBe(`/dashboard/${IDENTITY_TENANT}`);
+    expect(callback.headers['cache-control']).toBe('no-store');
+    expect(cookie(callback.headers, 'session')).toBeTruthy();
+    expect(ports.list).toHaveBeenCalled();
+    expect((await finish(fixture, started)).statusCode).toBe(400);
+    expect(fixture.client.exchange).toHaveBeenCalledOnce();
+  });
+
+  it('rejects invalid dashboard destinations and nonempty form submissions before creating state', async () => {
+    const fixture = setup();
+    for (const [query, contentType, payload] of [
+      ['destination=dashboard&destination=dashboard', 'text/plain', ''],
+      ['destination=https%3A%2F%2Fevil.example', 'text/plain', ''],
+      ['destination=', 'text/plain', ''],
+      ['destination=dashboard', 'text/plain', 'destination=other'],
+      ['destination=dashboard', 'application/json', '{}'],
+    ] as const) {
+      const response = await fixture.app.inject({
+        method: 'POST',
+        url: `/tenants/${IDENTITY_TENANT}/auth/login?${query}`,
+        headers: { origin: ORIGIN, 'content-type': contentType },
+        payload,
+      });
+      expect(response.statusCode).toBe(400);
+    }
+    expect(fixture.memory.store.putState).not.toHaveBeenCalled();
+  });
+
+  it('does not accept a dashboard destination from the callback query', async () => {
+    const fixture = setup();
+    const started = await start(fixture);
+    const callback = await fixture.app.inject({
+      url: `/auth/github/callback?state=${started.state}&code=${CODE}&destination=dashboard`,
+      headers: { cookie: started.stateCookie },
+    });
+    expect(callback.headers.location).toBe(sessionUrl);
   });
 
   it('waits for committed authorization before invoking the read store', async () => {
