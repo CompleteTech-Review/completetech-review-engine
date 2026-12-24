@@ -7,7 +7,7 @@
 
 CompleteTech Review helps developers decide whether a change is ready to merge. For each reviewed commit, the service must explain what it checked, which evidence supports each finding, what remains uncertain and which policy determined the outcome. A separate, optional Planner App helps maintainers turn an idea into an approved GitHub plan.
 
-This edition fulfills the request to recreate the missing specification and figures in [#236](https://github.com/CompleteTech-Review/completetech-review-engine/issues/236). It expands the [first reconstruction](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1406) from the repository's requirements, manifest, architecture decisions and component contracts. The original wording and drawings remain unavailable. The outcomes below are requirements. A release needs separate evidence that it meets them.
+This working edition expands the [first reconstruction](https://github.com/CompleteTech-Review/completetech-review-engine/pull/1406) from the repository's requirements, manifest, architecture decisions and component contracts. The original wording and drawings remain unavailable. [#236](https://github.com/CompleteTech-Review/completetech-review-engine/issues/236) tracks their import and comparison with this edition. The outcomes below are requirements. A release needs separate evidence that it meets them.
 
 ## Who uses the product
 
