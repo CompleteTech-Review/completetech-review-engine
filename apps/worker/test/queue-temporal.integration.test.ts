@@ -1,4 +1,5 @@
 import { fork } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
@@ -27,7 +28,11 @@ describe.skipIf(!enabled)('owned PostgreSQL, SQS and Temporal queue handoff', ()
     const checkpoint = new Promise<void>((resolve) => {
       leaseReady = resolve;
     });
+    // Both fixtures share the same deadline. Even a late checkpoint leaves
+    // 60 seconds for concurrent child cleanup before Vitest's 330 s timeout.
+    const deadline = performance.now() + 240_000;
     const start = (mode: 'roundtrip' | 'lease-retry') => {
+      if (performance.now() >= deadline) throw new Error('Owned queue handoff deadline exceeded');
       let stopChild: (message: string) => void = () => {};
       const result = new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
         const child = fork(script, [mode], {
@@ -65,7 +70,10 @@ describe.skipIf(!enabled)('owned PostgreSQL, SQS and Temporal queue handoff', ()
           escalation = setTimeout(() => child.kill('SIGKILL'), 60_000);
         };
         stopChild = stop;
-        const timer = setTimeout(() => stop('Owned queue handoff deadline exceeded'), 240_000);
+        const timer = setTimeout(
+          () => stop('Owned queue handoff deadline exceeded'),
+          Math.max(1, deadline - performance.now()),
+        );
         child.stdout!.on('data', (chunk: Buffer) => {
           if (failure) return;
           const remaining = 128_000 - stdoutBytes;
