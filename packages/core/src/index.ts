@@ -419,3 +419,11 @@ export {
 export { evaluateSpecialistFusion, type SpecialistFusionResult } from './specialist-eligibility.js';
 
 export { selectSpecialistCandidates } from './specialist-applicability.js';
+
+export { evaluateAdditiveRouter, type AdditiveRouterInput } from './additive-router.js';
+
+export {
+  PassiveRoutingRecordSchema,
+  recordRoutingDecision,
+  type PassiveRoutingRecord,
+} from './passive-routing-record.js';

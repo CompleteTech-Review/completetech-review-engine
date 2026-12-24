@@ -13,6 +13,10 @@
     "./interview-rubrics": {
       "types": "./dist/interview-rubrics.d.ts",
       "default": "./dist/interview-rubrics.js"
+    },
+    "./additive-router": {
+      "types": "./dist/additive-router.d.ts",
+      "default": "./dist/additive-router.js"
     }
   },
   "files": [
