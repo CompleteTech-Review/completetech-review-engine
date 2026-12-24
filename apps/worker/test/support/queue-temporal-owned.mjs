@@ -459,9 +459,8 @@ async function waitForApi(address) {
   throw new Error('Owned ingress executable did not become ready');
 }
 
-async function produceReference(binding, apiAddress, secret) {
+async function produceReference(binding, apiAddress, secret, deliveryId = randomUUID()) {
   bindings.set(binding.githubInstallationId, binding);
-  const deliveryId = randomUUID();
   const raw = Buffer.from(
     JSON.stringify({
       action: 'opened',
@@ -958,13 +957,44 @@ try {
     temporal,
   });
   phase = 'roundtrip';
-  firstReference = await produceReference(firstBinding, apiAddress, webhookSecret);
+  const firstDeliveryId = randomUUID();
+  firstReference = await produceReference(firstBinding, apiAddress, webhookSecret, firstDeliveryId);
   const first = await consumer.pollOnce(stop.signal);
   assert.equal(first.kind, 'handed_off');
+  assert.equal(first.replayed, false);
   assert.equal((await store.find(firstReference.id)).state, 'started');
   const firstEvidence = await completed(client, first);
   assert.ok(acquisitionRequests >= 8);
+  const reviewCounts = async () => {
+    const result = await fixture.postgres.admin.query(
+      `SELECT
+        (SELECT count(*)::int FROM ${fixture.table('webhook_deliveries')} WHERE tenant_id=$1) AS deliveries,
+        (SELECT count(*)::int FROM ${fixture.table('webhook_outbox')} WHERE tenant_id=$1) AS outbox,
+        (SELECT count(*)::int FROM ${fixture.table('review_runs')} WHERE tenant_id=$1) AS runs,
+        (SELECT count(*)::int FROM ${fixture.table('review_workflow_handoffs')} WHERE tenant_id=$1) AS handoffs,
+        (SELECT count(*)::int FROM ${fixture.table('review_execution_evidence')} WHERE tenant_id=$1) AS evidence`,
+      [firstBinding.tenantId],
+    );
+    return result.rows[0];
+  };
+  const oneReview = { deliveries: 1, outbox: 1, runs: 1, handoffs: 1, evidence: 1 };
+  assert.deepEqual(await reviewCounts(), oneReview);
   phase = 'replay';
+  const readsBeforeHttpReplay = acquisitionRequests;
+  const httpReplay = await produceReference(
+    firstBinding,
+    apiAddress,
+    webhookSecret,
+    firstDeliveryId,
+  );
+  assert.deepEqual(httpReplay, firstReference);
+  assert.deepEqual(await reviewCounts(), oneReview);
+  assert.equal(acquisitionRequests, readsBeforeHttpReplay);
+  const afterHttpReplay = await localQueue.queue.receive(
+    { maxMessages: 1, waitSeconds: 0, visibilitySeconds: 1 },
+    stop.signal,
+  );
+  assert.deepEqual(afterHttpReplay, { deliveries: [], rejected: [] });
   const readsBeforeReplay = acquisitionRequests;
   await localQueue.queue.send(firstReference, stop.signal);
   const replay = await consumer.pollOnce(stop.signal);
@@ -973,6 +1003,9 @@ try {
   assert.equal(replay.replayed, true);
   assert.equal(acquisitionRequests, readsBeforeReplay);
   assert.equal((await completed(client, replay)).evidence_digest, firstEvidence.evidence_digest);
+  assert.equal(replay.runId, first.runId);
+  assert.equal(replay.workflowId, first.workflowId);
+  assert.deepEqual(await reviewCounts(), oneReview);
   await localQueue.queue.send(firstReference, stop.signal);
   phase = 'command-replay';
   const commandReplay = executable(
