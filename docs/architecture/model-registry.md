@@ -23,7 +23,7 @@ field is represented.
 records to admit an invocation through an explicitly approved
 [provider adapter](provider-adapter.md). Its operator command uses the same
 store and invocation path. Registering a record does not approve a vendor adapter.
-[ADR 0011](../adr/0011-provider-source-activation-boundary.md) accepts a delegated
+[ADR 0012](../adr/0012-provider-source-activation-boundary.md) accepts a delegated
 engineering decision permitting disabled-by-default provider source and protocol
 verification. It is not a separate human or legal approval.
 [ADR 0002](../adr/0002-managed-inference-providers.md) launch selection and terms
@@ -55,6 +55,15 @@ capability requires a new version.
 Statement-level guards reject TRUNCATE on all five registry tables, including by the owner.
 Equal-time health observations resolve in favor of unhealthy; a newer observation can
 restore health.
+
+The [PostgreSQL registry tests](../../packages/db/test/model-registry.test.ts)
+exercise two versions of the same model and connection in one tenant. They read
+each model by its exact version after both exist and check the connection version,
+alias, capabilities, context and output limits, prompt compatibility, enablement
+and health. The operator can update the state of one version independently.
+Both selections have no activation review. This scenario checks version
+selection and isolation of the listed fields. Comparison with the original
+section 9 remains open under #328 and #236.
 
 New connections and models are disabled. Model health starts as `unknown` with no
 timestamps. Enabling a record does not establish health. Revocation is distinct
