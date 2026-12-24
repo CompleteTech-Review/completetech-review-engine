@@ -17,6 +17,8 @@ export interface MockExecutionConfiguration {
   readonly model: 'ctr-mock/heuristic-v1';
   readonly timeoutMs: number;
   readonly configurationVersion: 'mock-v1' | 'mock-observed-v1';
+  /** Bound by the trusted worker after loading the admitted base policy. */
+  readonly repositoryConfig?: { readonly configId: string; readonly digest: string };
 }
 
 export interface ReviewExecutionRequest {
@@ -196,6 +198,7 @@ function checkOutcome(value: unknown, snapshot: ReviewExecutionSnapshot): Review
 
 interface RunRow {
   id: string;
+  repository_config_snapshot_id: string | null;
   status: string;
   decision: string | null;
   head_sha: string;
@@ -335,6 +338,19 @@ export function openReviewExecutionStore(
         throw new ReviewExecutionStoreError('invalid_input');
       const configText = json(request.configuration, 1024);
       const config = record(JSON.parse(configText) as unknown, 'invalid_input');
+      const pinned =
+        config['repositoryConfig'] === undefined
+          ? undefined
+          : record(config['repositoryConfig'], 'invalid_input');
+      if (
+        pinned &&
+        (Object.keys(pinned).length !== 2 ||
+          typeof pinned['configId'] !== 'string' ||
+          !UUID.test(pinned['configId']) ||
+          typeof pinned['digest'] !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(pinned['digest']))
+      )
+        throw new ReviewExecutionStoreError('invalid_input');
       if (
         config['mode'] !== 'mock' ||
         (config['configurationVersion'] !== 'mock-v1' &&
@@ -344,7 +360,7 @@ export function openReviewExecutionStore(
         !Number.isInteger(config['timeoutMs']) ||
         Number(config['timeoutMs']) < 1 ||
         Number(config['timeoutMs']) > 10_000 ||
-        Object.keys(config).length !== 4
+        Object.keys(config).length !== (pinned ? 5 : 4)
       )
         throw new ReviewExecutionStoreError('invalid_input');
       const configurationDigest = digest(configText);
@@ -395,7 +411,7 @@ export function openReviewExecutionStore(
             }
             const selected = await queries.query<RunRow>(
               `SELECT r.id,r.status,r.decision,r.head_sha,s.files,p.github_pr_number AS pull_request_number,
-                  repo.full_name AS repository,r.repository_id,r.commit_snapshot_id,
+                  repo.full_name AS repository,r.repository_id,r.commit_snapshot_id,r.repository_config_snapshot_id,
                   (s.capture_document IS NOT NULL) AS capture_verified,
                   s.capture_installation_id,s.capture_app_namespace,s.capture_github_app_id::text
            FROM review_runs r JOIN commit_snapshots s ON s.id=r.commit_snapshot_id AND s.tenant_id=r.tenant_id
@@ -413,6 +429,18 @@ export function openReviewExecutionStore(
             );
             const row = selected.rows[0];
             if (!row) throw new ReviewExecutionStoreError('missing_run');
+            // A default worker cannot claim a run that requires pinned instructions.
+            // Check under the same run lock as execution and replay.
+            if ((pinned?.['configId'] ?? null) !== row.repository_config_snapshot_id)
+              throw new ReviewExecutionStoreError('conflict');
+            if (pinned) {
+              const verified = await queries.query(
+                `SELECT 1 FROM repository_config_snapshots
+                 WHERE tenant_id=$1 AND repository_id=$2 AND id=$3 AND canonical_digest=$4`,
+                [request.tenantId, row.repository_id, pinned['configId'], pinned['digest']],
+              );
+              if (verified.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
+            }
             if (
               row.repository_id !== coordinate.repository_id ||
               row.capture_installation_id !== coordinate.capture_installation_id
