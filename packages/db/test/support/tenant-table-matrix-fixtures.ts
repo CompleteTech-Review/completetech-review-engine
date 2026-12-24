@@ -520,11 +520,24 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     repository_full_name: 'synthetic/repo',
     issue_number: 1,
   });
+  const scope = JSON.stringify({
+    interview_id: id('planner_interviews'),
+    summary: 'Synthetic scope',
+    requirements: [
+      { key: 'R1', description: 'Requirement', source: 'Interview', status: 'proposed' },
+    ],
+    recommendations: [
+      { key: 'REC1', specialist_id: 'synthetic-specialist', body: 'Recommendation' },
+    ],
+    verifier_checks: [{ key: 'V1', verifier: 'verifier', result: 'Recorded' }],
+  });
+  // Use PostgreSQL's exact jsonb output for both the immutable bytes and their digest.
+  const document = `'${scope.replaceAll("'", "''")}'::jsonb::text`;
   add('planner_drafts', {
     session_id: id('planner_sessions'),
     version: 1,
-    document_json: '{}',
-    content_hash: hash('{}'),
+    document_json: sql(document),
+    content_hash: sql(`encode(sha256(convert_to(${document},'UTF8')),'hex')`),
   });
   add('planner_attempts', {
     session_id: id('planner_sessions'),
@@ -551,6 +564,48 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     session_key: 'matrix-interview',
     round_limit: 3,
   });
+  add(
+    'planner_scope_drafts',
+    {
+      draft_id: id('planner_drafts'),
+      session_id: id('planner_sessions'),
+      interview_id: id('planner_interviews'),
+      summary: 'Synthetic scope',
+    },
+    false,
+  );
+  add(
+    'planner_scope_requirements',
+    {
+      draft_id: id('planner_drafts'),
+      requirement_key: 'R1',
+      description: 'Requirement',
+      source: 'Interview',
+      status: 'proposed',
+    },
+    false,
+  );
+  add(
+    'planner_scope_recommendations',
+    {
+      draft_id: id('planner_drafts'),
+      recommendation_key: 'REC1',
+      specialist_id: 'synthetic-specialist',
+      body: 'Recommendation',
+    },
+    false,
+  );
+  add(
+    'planner_scope_verifier_checks',
+    {
+      draft_id: id('planner_drafts'),
+      check_key: 'V1',
+      verifier: 'verifier',
+      result: 'Recorded',
+    },
+    false,
+  );
+  add('planner_scope_posts', { draft_id: id('planner_drafts'), kind: 'seal' }, false);
   add('planner_interview_engagements', {
     interview_id: id('planner_interviews'),
     specialist_id: 'synthetic-specialist',

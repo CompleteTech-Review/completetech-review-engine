@@ -208,6 +208,36 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'One immutable app-bound planning session per tenant repository issue.',
   },
   {
+    table: 'planner_scope_drafts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'draft_id'],
+    note: 'Immutable scope record; duplicate keys reject and retry equivalence requires payload comparison.',
+  },
+  {
+    table: 'planner_scope_requirements',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'draft_id', 'requirement_key'],
+    note: 'Immutable scope record; duplicate keys reject and retry equivalence requires payload comparison.',
+  },
+  {
+    table: 'planner_scope_recommendations',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'draft_id', 'recommendation_key'],
+    note: 'Immutable scope record; duplicate keys reject and retry equivalence requires payload comparison.',
+  },
+  {
+    table: 'planner_scope_verifier_checks',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'draft_id', 'check_key'],
+    note: 'Immutable scope record; duplicate keys reject and retry equivalence requires payload comparison.',
+  },
+  {
+    table: 'planner_scope_posts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'draft_id', 'kind'],
+    note: 'Immutable scope record; duplicate keys reject and retry equivalence requires payload comparison.',
+  },
+  {
     table: 'planner_drafts',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'session_id', 'version'],
