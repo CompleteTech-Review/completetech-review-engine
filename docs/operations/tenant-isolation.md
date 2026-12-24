@@ -1,0 +1,21 @@
+# Tenant isolation checks
+
+<!-- ctr-key: CTR-E21-F03-T01 -->
+
+The **Tenant isolation nightly** workflow runs at 03:17 UTC daily and can be run
+manually. It exercises the restricted PostgreSQL role's cross-tenant table matrix,
+installation token cache scopes, worker task routing, identity denial and the
+telemetry privacy projection. The report guard requires every selected file to
+contain passing tests, no skips, and the named isolation assertions. The **Evidence
+operator contract** workflow runs at 03:37 UTC daily and can also be run manually.
+It requires PostgreSQL and LocalStack evidence storage, signed download and KMS
+context checks. Check both workflow histories for a completed run each day. Scheduled
+GitHub Actions can be delayed or missed. Run a missed check manually.
+
+The cache checks use mocked token transport. Routing checks exercise task
+selection. Broker access controls and per-tenant log query authorization
+need independent coverage.
+LocalStack does not establish deployed AWS IAM or production storage policy.
+Queue handoff identity is separately tracked in draft PR #1387. Additional
+negative tests and production-like validation are needed before claiming all
+cross-tenant access is prevented.
