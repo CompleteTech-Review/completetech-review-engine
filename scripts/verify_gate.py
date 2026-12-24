@@ -90,7 +90,7 @@ VERIFY_CORE_JOB = {
         {"name": "Check formatting", "run": "pnpm format:check"},
         {"name": "Lint", "run": "pnpm lint"},
         {"name": "Typecheck", "run": "pnpm typecheck"},
-        {"name": "Unit tests", "run": "pnpm test"},
+        {"name": "Unit tests", "run": "pnpm test", "env": {"CTR_DB_CORE_PARTITION": "1"}},
         {"name": "Build", "run": "pnpm build"},
         {"name": "Enforce package boundaries", "run": "pnpm boundaries"},
     ],
