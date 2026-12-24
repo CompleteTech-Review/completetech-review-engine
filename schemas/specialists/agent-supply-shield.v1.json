@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "supply-shield",
   "name": "SupplyShield",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review manifests, lockfiles, transitive dependencies, container images, SBOMs and third-party actions.",
   "disciplines": ["supply-shield"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["ci-cd", "configuration", "dependencies", "general", "infrastructure"]
   },
   "evidenceByTier": {
     "0": ["osv-scanner", "dependency-review-api", "trivy-filesystem", "syft"],

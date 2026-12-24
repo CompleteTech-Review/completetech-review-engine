@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "key": "test-pilot",
   "name": "TestPilot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review unit, integration, E2E, regression, property-based and mutation tests.",
   "disciplines": ["test-pilot"],
   "applicability": {

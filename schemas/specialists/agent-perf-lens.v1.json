@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "perf-lens",
   "name": "PerfLens",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review algorithms, rendering cost, memory, CPU, database access patterns and request latency.",
   "disciplines": ["perf-lens"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["database", "frontend", "general", "infrastructure", "source"]
   },
   "evidenceByTier": {
     "0": ["complexity-review", "data-access-pattern-review"],

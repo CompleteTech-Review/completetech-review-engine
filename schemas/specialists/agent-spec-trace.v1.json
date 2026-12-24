@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "key": "spec-trace",
   "name": "SpecTrace",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review domain services, business workflows, validation logic, state transitions and acceptance criteria.",
   "disciplines": ["spec-trace"],
   "applicability": {

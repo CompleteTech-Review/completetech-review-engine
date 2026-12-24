@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "scale-architect",
   "name": "ScaleArchitect",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review horizontal scaling, queues, partitioning, caches and consistency models.",
   "disciplines": ["scale-architect"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["configuration", "database", "general", "infrastructure", "source"]
   },
   "evidenceByTier": {
     "0": ["hpa-manifest-validation", "queue-config-review", "cache-config-review"],

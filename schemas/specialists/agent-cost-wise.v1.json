@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "cost-wise",
   "name": "CostWise",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review cloud resources, compute, storage, bandwidth, sizing and inference spend.",
   "disciplines": ["cost-wise"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["ai-ml", "configuration", "general", "infrastructure", "source"]
   },
   "evidenceByTier": {
     "0": ["infracost-platform-proxy", "model-token-cost-estimator"],

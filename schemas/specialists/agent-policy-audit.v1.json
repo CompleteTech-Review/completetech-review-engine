@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "policy-audit",
   "name": "PolicyAudit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review license notices, source attribution, policy controls and regulatory obligations.",
   "disciplines": ["policy-audit"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["configuration", "dependencies", "documentation", "general", "source"]
   },
   "evidenceByTier": {
     "0": ["scancode", "reuse", "spdx-normalization", "opa-control-mapping"],

@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "frontend-forge",
   "name": "FrontendForge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review components, state management, hooks, rendering, routing and client-side data handling.",
   "disciplines": ["frontend-forge"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["frontend", "general", "source"]
   },
   "evidenceByTier": {
     "0": ["eslint-framework-plugins"],

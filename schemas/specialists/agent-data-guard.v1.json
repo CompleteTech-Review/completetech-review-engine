@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "data-guard",
   "name": "DataGuard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review SQL, migrations, schema definitions, constraints, transactions and indexes.",
   "disciplines": ["data-guard"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["configuration", "database", "general", "source"]
   },
   "evidenceByTier": {
     "0": ["sqlfluff", "migration-diff"],

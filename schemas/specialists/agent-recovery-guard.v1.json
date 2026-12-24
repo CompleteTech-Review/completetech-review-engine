@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "recovery-guard",
   "name": "RecoveryGuard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review backups, snapshots, restore procedures, DR automation and failover.",
   "disciplines": ["recovery-guard"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["ci-cd", "configuration", "database", "general", "infrastructure"]
   },
   "evidenceByTier": {
     "0": [

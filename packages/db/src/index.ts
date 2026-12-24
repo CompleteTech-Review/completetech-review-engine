@@ -233,3 +233,5 @@ export {
   AgentManifestBindingError,
   type AgentManifestLoader,
 } from './agent-manifest-binding.js';
+
+export { registerSpecialists } from './register-specialists.js';

@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "doc-smith",
   "name": "DocSmith",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review READMEs, API documentation, examples, setup instructions and contributor guides.",
   "disciplines": ["doc-smith"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["api", "documentation", "general", "source"]
   },
   "evidenceByTier": {
     "0": ["vale", "markdownlint", "internal-link-check"],

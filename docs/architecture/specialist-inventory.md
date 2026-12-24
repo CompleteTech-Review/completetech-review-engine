@@ -2,14 +2,15 @@
 
 Refs #790, #419 and #236; CTR-REQ-002, CTR-REQ-024 and CTR-REQ-043.
 
-This directory contains **30 versioned replacement V1 specialist declarations**,
-one for each canonical `AGENT_CATALOG` entry. They are input data for the #790
-conformance harness, not registry records or evidence of agent execution. The
+The [inventory](../../schemas/specialists) contains **30 versioned replacement
+V1 specialist declarations**, one for each canonical `AGENT_CATALOG` entry.
+The #790 conformance harness checks every declaration. A trusted operator can
+[register the complete inventory](../operations/register-specialists.md). The
 [replacement engineering contract](../spec/replacement-contract-v1.md) permits
 explicit engineering decisions from available requirements and issue acceptance;
 Product Spec §6 and §6A are unavailable. These files do not establish coverage
-of the original sections, policy approval, or completion of #236 or the
-individual specialist tasks. The [V1 field contract](agent-manifest-contract.md)
+of the original sections, policy approval, or completion of #236.
+The [V1 field contract](agent-manifest-contract.md)
 explains the schema and its limits.
 
 ## Derivation and engineering choices
@@ -22,20 +23,22 @@ acceptance criteria, and #605 for ShipReady. The linked issue acceptance is
 planning evidence, not the missing original table. A prior SupplyShield draft
 (`origin/dot/424-supplyshield-example`) was consulted as an illustrative source;
 its sample paths, placeholder references, budget and tier assumptions do not
-constitute approval. These entries use `0.1.0` as their initial engineering
-version and the V1 schema version is separately `1`.
+constitute approval. The initial inventory was `0.1.0`. Version `0.2.0` introduces
+changed-area selection and registration as a complete set. The schema stays
+at V1 and existing registry rows remain intact.
 
-Applicability is deliberately conservative: `**/*` with no language or signal
-filter for every specialist. The V1 contract combines populated dimensions with
-AND, so speculative narrow filters could omit relevant cross-cutting changes.
-These declarations are candidate routing inputs, not an approved routing floor;
-matching semantics and mandatory routing remain separate runtime work. Empty tier
-2 arrays mean no declared preview/specialist-tool source, not that no enhanced
-evidence exists. The enhanced evidence named by each task is assigned tier 1 as
-customer-CI evidence; ShipReady's deployment health API is assigned tier 2 as a
-runtime source. The schema itself does not verify tier placement or identify an
-actual observation. A tool or evidence-source name does not grant permissions,
-pin a tool version, run a tool, or establish an evidence level.
+Applicability uses universal `**/*` paths and unrestricted languages. For 26
+disciplines, `changeSignals` contains OR alternatives from the replacement
+`ctr-areas-v1` taxonomy, plus `general`; SpecTrace, ThreatSentinel, TestPilot and
+ShipReady remain unrestricted because their scope crosses all change areas.
+The selector described below treats these as optional candidates, never as a
+routing floor. Empty tier 2 arrays mean no declared preview/specialist-tool
+source, not that no enhanced evidence exists. The enhanced evidence named by each
+task is assigned tier 1 as customer-CI evidence; ShipReady's deployment health API
+is assigned tier 2 as a runtime source. The schema itself does not verify tier
+placement or identify an actual observation. A tool or evidence-source name does
+not grant permissions, pin a tool version, run a tool, or establish an evidence
+level.
 
 The per-specialist severity rule IDs are candidate finding categories derived
 from the named rubric scope and actionable outputs. Their uniform `medium` values
@@ -48,9 +51,85 @@ approval; tighter tenant and runtime limits must prevail. Fusion is disabled for
 DataGuard, ThreatSentinel and TrustKeeper as the tasks require dedicated calls,
 and for deterministic ShipReady. The other entries declare eligibility only: the
 issues restrict fusion to low-risk changes when not mandatory, a condition V1's
-boolean cannot express. Consumers must enforce that separate restriction and
-preserve per-agent attribution. ShipReady's scope is deterministic; a narrative
+boolean cannot express. The [eligibility check](specialist-eligibility.md)
+enforces that restriction and requires per-agent attribution. A caller must
+provide trusted inputs and apply the result. ShipReady's scope is deterministic. A narrative
 must explain the policy result and cannot override it.
+
+## Discipline triggers and V1 applicability limits
+
+The V1 contract intersects populated dimensions and treats signals within a
+dimension as alternatives. To avoid excluding a language or repository layout,
+only the changed-area dimension is narrowed. The task-specific examples below
+explain the reasoning, not an exhaustive classifier: authorization, for example,
+can change in ordinary application code. Source is therefore among TrustKeeper's
+signals, while unrecognized files select every candidate through `general`.
+
+`selectSpecialistCandidates` in `@ctr/core` classifies trusted, complete changed
+paths using `ctr-areas-v1` and returns a sorted, deduplicated list of optional
+candidate keys. A matching signal, including any matching area of a multi-area
+file, selects a declaration. Empty, missing, invalid or unclassified paths select
+all candidates. Unknown signal values and declarations with unsupported path or
+language dimensions also select broadly. The selector consumes validated,
+trusted registry declarations; it does not resolve registry references. For
+example, a CSS change selects VisualGuard, a dependency manifest selects
+SupplyShield, and a prompt file selects ModelGuard. A prompt-only change need
+not select VisualGuard, while an unknown file selects it as a fallback.
+
+This path classifier is heuristic: an apparently recognized file can still
+contain a concern outside its areas. Candidate absence is not evidence of
+irrelevance. Callers must obtain the effective routing floor and mandatory
+requirements independently and preserve them; they must also preserve the
+separate dependency-bot restrictions. This function does not execute or modify
+routing, prove coverage, or grant authorization. Callers must supply complete
+trusted paths, including both sides of renames where relevant; diff collection,
+metadata completeness and runtime integration remain separate work. The schema
+only validates the glob string and does not establish its matching behavior.
+
+| Discipline      | Examples of relevant change or review context                                   |
+| --------------- | ------------------------------------------------------------------------------- |
+| SpecTrace       | Requirements, acceptance criteria, feature files or business rules              |
+| ArchGuard       | Module boundaries, imports, component interactions or architecture descriptions |
+| CleanCode       | Code structure, duplication, complexity or maintainability                      |
+| VisualGuard     | Layout, styles, components, visual tokens or visual regressions                 |
+| JourneyWise     | User flows, UI states, navigation or analytics events                           |
+| AccessFirst     | Semantics, ARIA, keyboard interaction, focus or accessible content              |
+| FrontendForge   | Client components, framework configuration, state or frontend builds            |
+| APIShield       | Server behavior, endpoints, API schemas or client contracts                     |
+| DataGuard       | Database schema, migrations, queries or integrity constraints                   |
+| ThreatSentinel  | Trust boundaries, secrets, exposed inputs or security-sensitive code            |
+| TrustKeeper     | Identity, authorization, privacy, tenant isolation or policy                    |
+| PerfLens        | Algorithms, data access, latency, resource use or benchmarks                    |
+| ScaleArchitect  | Distributed workloads, queues, caching, autoscaling or capacity                 |
+| ResilienceGuard | Retries, failure handling, dependencies or fault recovery                       |
+| RaceWatch       | Shared state, locking, asynchronous tasks or concurrent execution               |
+| TestPilot       | Changed behavior, tests, coverage or existing check results                     |
+| PlatformScout   | Browser features, platform APIs, supported environments or build matrices       |
+| PipelineGuard   | Workflows, build scripts, container builds or deployment procedures             |
+| InfraSentry     | Infrastructure definitions, deployment configuration or cluster resources       |
+| SignalWatch     | Logs, metrics, traces, dashboards or alert rules                                |
+| SupplyShield    | Dependencies, lockfiles, build images, actions or provenance                    |
+| DataSteward     | Data classification, retention, deletion, transformations or data quality       |
+| DocSmith        | Documentation, examples, public interfaces or developer workflows               |
+| LocaleGuard     | Translatable text, formatting, locale handling or right-to-left UI              |
+| PolicyAudit     | Licenses, dependency attribution, standards or control mappings                 |
+| ModelGuard      | Prompts, model integration, output schemas or AI safety controls                |
+| CostWise        | Infrastructure resources, usage patterns, model tokens or cost controls         |
+| ReleaseGuard    | Public APIs, versioning, release configuration or migration compatibility       |
+| RecoveryGuard   | Backups, restore procedures, recovery objectives or continuity plans            |
+| ShipReady       | Required checks, policy results, specialist coverage and incomplete work        |
+
+Each declaration has a candidate-selection test and a registration and
+read-back test on PostgreSQL 16. The evidence criterion on the first 29
+names the unavailable §6A table. The listed issue descriptions support the
+replacement evidence declarations. Original-table equivalence remains unverified.
+ShipReady's baseline has the four sources explicitly listed in #434. All 30
+still need executable reference resolution, activation and runtime evidence;
+local registration and schema conformance alone do not establish those outcomes.
+The 26 conditional-fusion criteria also need low-risk and non-mandatory checks
+at execution, while DataGuard, ThreatSentinel and TrustKeeper require dedicated
+calls. ShipReady is deterministic and dedicated. None of these declarations
+proves that the runtime enforces these constraints or that a review occurred.
 
 ## Inventory and unresolved evidence-source identifiers
 

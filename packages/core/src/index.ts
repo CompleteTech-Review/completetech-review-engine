@@ -415,3 +415,7 @@ export {
   type HistoryRetentionRow,
   type HistoryRetentionSnapshot,
 } from './history-retention.js';
+
+export { evaluateSpecialistFusion, type SpecialistFusionResult } from './specialist-eligibility.js';
+
+export { selectSpecialistCandidates } from './specialist-applicability.js';

@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "access-first",
   "name": "AccessFirst",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review HTML semantics, ARIA, keyboard navigation, focus management and contrast.",
   "disciplines": ["access-first"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["frontend", "general", "localization"]
   },
   "evidenceByTier": {
     "0": ["static-semantics-aria-lint", "wcag-rule-mapping"],

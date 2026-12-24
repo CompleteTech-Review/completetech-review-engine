@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "key": "pipeline-guard",
   "name": "PipelineGuard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scope": "Review GitHub Actions workflows, build definitions, deployment scripts and release automation.",
   "disciplines": ["pipeline-guard"],
   "applicability": {
     "paths": ["**/*"],
     "languages": [],
-    "changeSignals": []
+    "changeSignals": ["ci-cd", "configuration", "general", "infrastructure"]
   },
   "evidenceByTier": {
     "0": ["actionlint", "zizmor", "hadolint", "actions-run-history"],
