@@ -73,6 +73,14 @@ can perform the same compare-and-set inside its own checked transaction. An
 attempted/started workflow, a missing Temporal description or an uncertain response
 does not prove that work never started and cannot authorize a refund.
 
+Cancellation before receipt deletion leaves the message available for retry
+after the visibility timeout. Once deletion begins, a shutdown or processing
+deadline can leave its outcome unknown. The launcher reports
+`{"kind":"unavailable","reason":"acknowledgement_unknown"}` and still exits
+unsuccessfully. Allow normal redelivery to reconcile against the committed
+handoff or planner disposition. An ambiguous acknowledgement does not prove
+that processing failed or that a retry will arrive.
+
 Consumer shutdown retains pending durable work. Workflow retries revalidate the
 canonical admitted references and execution authority. A failed or cancelled
 business review remains incomplete; neither replay nor a successful SQS delete

@@ -35,7 +35,11 @@ export async function runQueueReference(
     }
     do {
       const result = await runtime.pollOnce(signal);
-      if (signal?.aborted) throw new Error('Local reference command cancelled');
+      if (signal?.aborted) {
+        if (result.kind === 'unavailable' && result.reason === 'acknowledgement_unknown')
+          console.info(JSON.stringify({ kind: result.kind, reason: result.reason }));
+        throw new Error('Local reference command cancelled');
+      }
       if (result.kind !== 'idle' || command === 'once') console.info(JSON.stringify(result));
       // Fail health rather than silently lease unsupported planner/tenant work
       // repeatedly or label an unconfirmed handoff a success.
