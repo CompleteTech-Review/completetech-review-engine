@@ -12,3 +12,4 @@ export {
 export { createMockRegistryRuntime, runRegistryOperator } from './operator-command.js';
 export { createAnthropicRegistryRuntime } from './anthropic-runtime.js';
 export { mountedCredentialResolver } from './mounted-credential.js';
+export { validateFallbackList } from './fallback-list.js';

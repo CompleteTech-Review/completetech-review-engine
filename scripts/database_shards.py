@@ -51,6 +51,14 @@ SETUP = COMMON_BOOTSTRAP + [
                + 'echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"\n',
     },
     {
+        "name": "Make the disposable CI database non-durable",
+        "run": 'psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 '
+               "-c 'ALTER SYSTEM SET fsync = off' "
+               "-c 'ALTER SYSTEM SET synchronous_commit = off' "
+               "-c 'ALTER SYSTEM SET full_page_writes = off' "
+               "-c 'SELECT pg_reload_conf()'",
+    },
+    {
         "name": "Provision shared database extension",
         "run": 'psql "postgres://ctr:ctr@localhost:5432/ctr" -v ON_ERROR_STOP=1 '
                "-c 'CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public'",
