@@ -549,7 +549,28 @@ describe('dashboardRunUrl', () => {
 });
 
 describe('completed check output validation', () => {
-  it.each([
+  it.each<[string, unknown]>([
+    ['empty title', { ...composed.check, output: { ...composed.check.output, title: '' } }],
+    ['empty summary', { ...composed.check, output: { ...composed.check.output, summary: '' } }],
+    [
+      'long ASCII title',
+      { ...composed.check, output: { ...composed.check.output, title: 'a'.repeat(256) } },
+    ],
+    [
+      'long Unicode title',
+      { ...composed.check, output: { ...composed.check.output, title: '🌱'.repeat(256) } },
+    ],
+    ...(['title', 'summary', 'text'] as const).map(
+      (field) =>
+        [
+          `NUL in ${field}`,
+          { ...composed.check, output: { ...composed.check.output, [field]: 'before\0after' } },
+        ] as [string, unknown],
+    ),
+    [
+      'NUL past truncation',
+      { ...composed.check, output: { ...composed.check.output, text: `${'x'.repeat(65_536)}\0` } },
+    ],
     ['invalid conclusion', { ...composed.check, conclusion: 'made_up' }],
     ['missing output', { ...composed.check, output: undefined }],
     [
@@ -575,5 +596,55 @@ describe('completed check output validation', () => {
     expect(calls).toEqual([]);
     expect(lifecycle.status).toBe('in_progress');
     await expect(lifecycle.complete(composed)).resolves.toMatchObject({ status: 'completed' });
+  });
+});
+
+describe('check request timestamps', () => {
+  it.each(['start', 'complete'] as const)(
+    'rejects an invalid %s clock before I/O and permits retry',
+    async (operation) => {
+      const { writer, calls, reads } = fakeWriter();
+      let clockValid = false;
+      const lifecycle = createAggregateCheckLifecycle(writer, {
+        runId,
+        headSha,
+        dashboardOrigin: origin,
+        ...(operation === 'complete'
+          ? { existing: { id: 77, status: 'in_progress' as const } }
+          : {}),
+        now: () => (clockValid ? fixed() : new Date('+010000-01-01T00:00:00.000Z')),
+      });
+      if (operation === 'start') await lifecycle.queue();
+      const previousCalls = calls.length;
+      const attempt = () =>
+        operation === 'start' ? lifecycle.start() : lifecycle.complete(composed);
+      await expect(attempt()).rejects.toMatchObject({ reason: 'configuration' });
+      expect(reads).toEqual([]);
+      expect(calls).toHaveLength(previousCalls);
+      expect(lifecycle.status).toBe(operation === 'start' ? 'queued' : 'in_progress');
+      clockValid = true;
+      await expect(attempt()).resolves.toMatchObject({
+        status: operation === 'start' ? 'in_progress' : 'completed',
+      });
+    },
+  );
+
+  it('accepts 255 Unicode code points in a title and empty optional text', async () => {
+    const { writer, calls } = fakeWriter();
+    const lifecycle = createAggregateCheckLifecycle(writer, {
+      runId,
+      headSha,
+      dashboardOrigin: origin,
+      existing: { id: 77, status: 'in_progress' },
+      now: fixed,
+    });
+    await lifecycle.complete({
+      ...composed,
+      check: { ...composed.check, output: { title: '🌱'.repeat(255), summary: 'ok', text: '' } },
+    });
+    expect(calls[0]?.request).toMatchObject({
+      status: 'completed',
+      output: { title: '🌱'.repeat(255), summary: 'ok', text: '' },
+    });
   });
 });

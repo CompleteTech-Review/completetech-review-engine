@@ -243,8 +243,10 @@ interpolates, then validates the completed review and check structures, text bou
 shared head SHA before returning them. The dry-run file writer and local mock review
 publisher validate those output structures again before creating a file. The aggregate
 check lifecycle validates the completed check before any read or write and validates its
-bounded output after truncation. Invalid output fails closed; it does not advance the
-check lifecycle. These schemas validate structure and bounds, not whether arbitrary text
+bounded output after truncation. Check output follows the transport's non-empty title
+and summary, 255-code-point title, and NUL-free field rules. Invalid output or a
+clock timestamp that the transport would reject fails before I/O and does not advance
+the check lifecycle. These schemas validate structure and bounds, not whether arbitrary text
 is sanitized. The lifecycle's caller must supply the composer's sanitized check output;
 it is not safe to pass untrusted text directly to the writer. A future live review
 publisher must validate its outgoing payload and preserve the same sanitization boundary.

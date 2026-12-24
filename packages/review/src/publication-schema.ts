@@ -7,14 +7,32 @@ export const AGGREGATE_CHECK_NAME = 'CompleteTech Review' as const;
 
 const sha = z.string().regex(/^[0-9a-f]{40}$/);
 const positiveInteger = z.number().int().positive().safe();
-const boundedText = z.string().refine((value) => {
-  if (value.length <= MAX_PUBLISHED_TEXT_LIMIT) return true;
+const withinCodePoints = (value: string, limit: number): boolean => {
+  if (value.length <= limit) return true;
   let count = 0;
   for (const _point of value) {
-    if (++count > MAX_PUBLISHED_TEXT_LIMIT) return false;
+    if (++count > limit) return false;
   }
   return true;
-});
+};
+const boundedText = z.string().refine((value) => withinCodePoints(value, MAX_PUBLISHED_TEXT_LIMIT));
+// Match the check transport's output validation; title and summary are required,
+// text may be empty, and no field may contain NUL.
+const checkTitle = z
+  .string()
+  .min(1)
+  .refine((value) => !value.includes('\0') && withinCodePoints(value, 255));
+const checkSummary = z
+  .string()
+  .min(1)
+  .refine((value) => !value.includes('\0'));
+const checkText = z.string().refine((value) => !value.includes('\0'));
+const boundedCheckSummary = checkSummary.refine((value) =>
+  withinCodePoints(value, MAX_PUBLISHED_TEXT_LIMIT),
+);
+const boundedCheckText = checkText.refine((value) =>
+  withinCodePoints(value, MAX_PUBLISHED_TEXT_LIMIT),
+);
 const position = z
   .strictObject({
     path: z.string().refine(validPath),
@@ -46,13 +64,13 @@ export const ComposedCheckSchema = z.strictObject({
   head_sha: sha,
   status: z.literal('completed'),
   conclusion: CheckConclusionSchema,
-  output: z.strictObject({ title: boundedText, summary: z.string(), text: z.string() }),
+  output: z.strictObject({ title: checkTitle, summary: checkSummary, text: checkText }),
 });
 
 export const BoundedCheckOutputSchema = z.strictObject({
-  title: boundedText,
-  summary: boundedText,
-  text: boundedText,
+  title: checkTitle,
+  summary: boundedCheckSummary,
+  text: boundedCheckText,
 });
 
 const identity = z.strictObject({
