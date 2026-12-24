@@ -15,7 +15,7 @@ export interface VerifiedPrincipal {
   readonly actions: readonly ProtectedAction[];
 }
 export type RouteAuthorization =
-  | { readonly kind: 'public' | 'webhook' }
+  | { readonly kind: 'public' | 'webhook' | 'actions-oidc' }
   | {
       readonly kind: 'protected';
       readonly action: ProtectedAction;
@@ -47,6 +47,13 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
     if (!request.routeOptions.url) return; // No handler exists; retain the ordinary 404 path.
     const route = request.routeOptions.config.authorization;
     if (route?.kind === 'public' || route?.kind === 'webhook') return;
+    // Only the signed upload endpoint can use the Actions token verifier.
+    if (
+      route?.kind === 'actions-oidc' &&
+      request.method === 'POST' &&
+      request.routeOptions.url === '/evidence/uploads'
+    )
+      return;
     if (!options || active >= MAX_CONCURRENT) {
       return reply.code(503).send({ error: 'authorization_unavailable' });
     }

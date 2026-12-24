@@ -16,6 +16,24 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'evidence_upload_admission_roles',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'role_oid'],
+    note: 'One login binding per tenant and database role.',
+  },
+  {
+    table: 'evidence_upload_approvals',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One operator approval per tenant and review run.',
+  },
+  {
+    table: 'evidence_upload_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'token_digest'],
+    note: 'One admission per tenant and verified token during the replay and quota windows.',
+  },
+  {
     table: 'subscription_connector_configurations',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'connector_id'],

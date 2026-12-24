@@ -144,6 +144,35 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     commit_snapshot_id: id('commit_snapshots'),
     head_sha: head,
   });
+  add('evidence_upload_admission_roles', { role_oid: ordinal, role_name: 'fixture' }, false);
+  add(
+    'evidence_upload_approvals',
+    {
+      review_run_id: id('review_runs'),
+      installation_id: id('installations'),
+      repository_id: id('repositories'),
+      head_sha: head,
+      workflow_ref: 'fixture',
+      workflow_sha: head,
+      github_run_id: '1',
+      github_run_attempt: '1',
+      tool_name: 'fixture',
+      tool_version: 'v1',
+      tier: 0,
+      expires_at: later,
+    },
+    false,
+  );
+  add(
+    'evidence_upload_receipts',
+    {
+      installation_id: id('installations'),
+      token_digest: digest,
+      token_expires_at: later,
+      admitted_at: now,
+    },
+    false,
+  );
   add('context_snapshots', {
     review_run_id: id('review_runs'),
     head_sha: head,

@@ -6,6 +6,7 @@ import { registerWebhookIngress } from './webhook-ingress.js';
 import { openAuthorizationAuditStore } from '@ctr/db';
 import { registerAuthorization, type AuthorizationOptions } from './authorization.js';
 import { registerStripeWebhook, type StripeEventSink } from './stripe-webhook.js';
+import { registerEvidenceUploads, type EvidenceUploadOptions } from './evidence-upload.js';
 import { LOCAL_REFERENCE_INGRESS_LIMITS, type DurableIngressRuntime } from './durable-ingress.js';
 
 const SERVICE_NAME = 'completetech-review-api';
@@ -32,6 +33,8 @@ export interface BuildAppOptions {
    * `BILLING_MODE=stripe`; without a sink or secret it answers 503 so Stripe retries.
    */
   readonly paymentEvents?: StripeEventSink;
+  /** Trusted server composition. No upload route exists without verification and storage. */
+  readonly evidenceUploads?: EvidenceUploadOptions;
   /**
    * Optional log destination. When omitted, Fastify writes to its default
    * destination. The sink receives log output only and cannot change request
@@ -131,6 +134,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       : undefined;
   registerAuthorization(app, options.authorization ?? (audit ? { audit } : undefined));
   if (audit) app.addHook('onClose', () => audit.close());
+  if (options.evidenceUploads) registerEvidenceUploads(app, options.evidenceUploads);
 
   const publicRoute = { config: { authorization: { kind: 'public' as const } } };
   app.get('/healthz', publicRoute, async () => ({
