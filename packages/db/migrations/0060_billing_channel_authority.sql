@@ -3,6 +3,7 @@ ALTER TABLE billing_accounts NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE billing_channels NO FORCE ROW LEVEL SECURITY;
 SET LOCAL row_security = off;
 DO $$
+DECLARE coverage_from timestamptz := clock_timestamp();
 BEGIN
   IF EXISTS (
     SELECT 1 FROM billing_channels a JOIN billing_channels b
@@ -15,7 +16,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM billing_accounts a
     WHERE NOT COALESCE((SELECT range_agg(tstzrange(c.effective_from, c.effective_to, '[)'))
-      @> tstzrange(now(), NULL, '[)') FROM billing_channels c
+      @> tstzrange(coverage_from, NULL, '[)') FROM billing_channels c
       WHERE c.billing_account_id = a.id AND c.authoritative), false)
   ) THEN
     RAISE EXCEPTION 'billing channel authority migration: account lacks continuous current and future authority';
@@ -69,6 +70,9 @@ CREATE FUNCTION check_billing_channel_authority() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE old_tenant uuid; new_tenant uuid; target uuid; valid boolean;
   saved_context text := current_setting('app.tenant_id', true);
+  -- The first channel may have been provisioned after BEGIN. Take one
+  -- validation instant for both affected tenants, after acquiring their locks.
+  coverage_from timestamptz := clock_timestamp();
 BEGIN
   IF TG_TABLE_SCHEMA IS DISTINCT FROM (SELECT n.nspname FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace WHERE t.tgrelid=TG_RELID AND t.tgname=TG_NAME) THEN
     RAISE EXCEPTION 'invalid billing authority trigger target';
@@ -77,8 +81,8 @@ BEGIN
   IF TG_OP <> 'DELETE' THEN new_tenant := NEW.tenant_id; END IF;
   FOR target IN SELECT DISTINCT t FROM unnest(ARRAY[old_tenant, new_tenant]) AS t WHERE t IS NOT NULL LOOP
     PERFORM set_config('app.tenant_id', target::text, true);
-    EXECUTE format('SELECT NOT EXISTS (SELECT 1 FROM %I.billing_accounts a WHERE a.tenant_id=$1 AND NOT COALESCE((SELECT range_agg(tstzrange(c.effective_from,c.effective_to,''[)'')) @> tstzrange(now(),NULL,''[)'') FROM %I.billing_channels c WHERE c.billing_account_id=a.id AND c.authoritative),false))', TG_TABLE_SCHEMA, TG_TABLE_SCHEMA)
-      INTO valid USING target;
+    EXECUTE format('SELECT NOT EXISTS (SELECT 1 FROM %I.billing_accounts a WHERE a.tenant_id=$1 AND NOT COALESCE((SELECT range_agg(tstzrange(c.effective_from,c.effective_to,''[)'')) @> tstzrange($2,NULL,''[)'') FROM %I.billing_channels c WHERE c.billing_account_id=a.id AND c.authoritative),false))', TG_TABLE_SCHEMA, TG_TABLE_SCHEMA)
+      INTO valid USING target, coverage_from;
     IF NOT valid THEN
       RAISE EXCEPTION 'tenant % must have exactly one authoritative billing channel continuously from now onward', target;
     END IF;

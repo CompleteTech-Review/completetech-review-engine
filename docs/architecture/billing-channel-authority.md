@@ -9,7 +9,9 @@ next begins. Non-authoritative channels do not contribute to coverage.
 Create an account and its first channel in one transaction. Schedule transitions by
 closing the current open channel and inserting adjacent authoritative intervals in
 the same transaction. The constraints are deferred to permit these transitions;
-clients can force validation early with `SET CONSTRAINTS ALL IMMEDIATE`. Mutations
+clients can force validation early with `SET CONSTRAINTS ALL IMMEDIATE`. Coverage
+starts at the instant the check runs. A first channel that becomes effective
+after the transaction begins can therefore satisfy the check at commit. Mutations
 require read committed isolation and serialize per tenant. Deleting an account
 removes the requirement, including when a tenant deletion cascades. The channel
 table cannot be truncated because truncation bypasses the row-level checks.

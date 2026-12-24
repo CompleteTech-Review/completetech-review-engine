@@ -75,6 +75,20 @@ describe.skipIf(!enabled)('effective billing authority', () => {
       }),
     ).rejects.toThrow('exactly one authoritative billing channel');
   });
+  it('accepts authority starting at onboarding after the transaction began', async () => {
+    const t = await tenant();
+    await transaction(async (c) => {
+      const a = await account(c, t);
+      const result = await c.query<{ effective: boolean }>(
+        `INSERT INTO "${schema}".billing_channels
+           (tenant_id,billing_account_id,channel,authoritative,effective_from,idempotency_key)
+         VALUES($1,$2,'invoice',true,statement_timestamp(),$3)
+         RETURNING effective_from > transaction_timestamp() AS effective`,
+        [t, a, randomUUID()],
+      );
+      expect(result.rows[0]?.effective).toBe(true);
+    });
+  });
   it('permits adjacent transitions and rejects gaps and overlaps', async () => {
     const t = await tenant();
     let a = '';
