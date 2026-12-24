@@ -672,6 +672,47 @@ class RequiredChecksTests(unittest.TestCase):
                 workflow["jobs"]["verify"]["steps"][0]["env"][variable] = "success"
                 self.assert_verify_workflow_rejected(workflow)
 
+    def test_core_cache_rejects_broader_keys_and_restore_prefixes(self) -> None:
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        steps = original["jobs"]["verify-core"]["steps"]
+        cache_index = next(i for i, step in enumerate(steps) if step["name"] == "Restore Turborepo cache")
+        cache = steps[cache_index]["with"]
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+        for field in ("key", "restore-keys"):
+            for boundary in ("runner.os", ".node-version", "pnpm-lock.yaml", "tsconfig.base.json", "eslint.config.mjs"):
+                with self.subTest(field=field, boundary=boundary):
+                    workflow = copy.deepcopy(original)
+                    candidate = workflow["jobs"]["verify-core"]["steps"][cache_index]["with"]
+                    self.assertIn(boundary, cache[field])
+                    candidate[field] = cache[field].replace(boundary, "missing-boundary")
+                    self.assert_verify_workflow_rejected(workflow)
+        for extra in ("turbo-verify-v2-", "turbo-verify-v2-${{ runner.os }}-"):
+            with self.subTest(extra_restore=extra):
+                workflow = copy.deepcopy(original)
+                candidate = workflow["jobs"]["verify-core"]["steps"][cache_index]["with"]
+                candidate["restore-keys"] += extra + "\n"
+                self.assert_verify_workflow_rejected(workflow)
+        prefixes = cache["restore-keys"].splitlines()
+        self.assertEqual(len(prefixes), 2)
+        for replacement in (prefixes[0] + "\n", prefixes[1] + "\n", "\n".join(reversed(prefixes)) + "\n"):
+            with self.subTest(restore_order=replacement):
+                workflow = copy.deepcopy(original)
+                workflow["jobs"]["verify-core"]["steps"][cache_index]["with"]["restore-keys"] = replacement
+                self.assert_verify_workflow_rejected(workflow)
+        for field, old in (("key", "turbo.json"), ("key", "github.sha"), ("restore-keys", "turbo.json")):
+            with self.subTest(field=field, modified=old):
+                workflow = copy.deepcopy(original)
+                candidate = workflow["jobs"]["verify-core"]["steps"][cache_index]["with"]
+                self.assertIn(old, cache[field])
+                candidate[field] = cache[field].replace(old, "other")
+                self.assert_verify_workflow_rejected(workflow)
+        for field in ("path", "key", "restore-keys"):
+            with self.subTest(missing=field):
+                workflow = copy.deepcopy(original)
+                del workflow["jobs"]["verify-core"]["steps"][cache_index]["with"][field]
+                self.assert_verify_workflow_rejected(workflow)
+
     def test_verify_prerequisites_reject_command_env_and_setup_mutations(self) -> None:
         original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         for job_id in ("verify-core", "durable-ingress"):
