@@ -32,6 +32,54 @@ describe.skipIf(!enabled)('durable planner interview schema', () => {
     }
   });
 
+  it('rejects whitespace-only interview text and preserves nonblank text', async () => {
+    const b = await f.seedBinding();
+    const draft = await f.store.putPreview(f.previewInput(b));
+    const q = (sql: string, values: unknown[] = []) => f.postgres.admin.query(sql, values);
+    const t = f.table;
+    const makeInterview = `INSERT INTO ${t('planner_interviews')} (tenant_id,session_id,repository_id,session_key,round_limit) VALUES ($1,$2,$3,$4,1) RETURNING id`;
+    for (const blank of ['\t', ' \n\r\t', '\f']) {
+      await expect(
+        q(makeInterview, [b.tenantId, draft.sessionId, b.repositoryId, blank]),
+      ).rejects.toMatchObject({ code: '23514' });
+    }
+    const interview = (
+      await q(makeInterview, [b.tenantId, draft.sessionId, b.repositoryId, ' \tkey '])
+    ).rows[0].id as string;
+    const engage = `INSERT INTO ${t('planner_interview_engagements')} (tenant_id,interview_id,specialist_id,reason) VALUES ($1,$2,$3,$4)`;
+    for (const blank of ['\t', ' \n\r\t', '\f']) {
+      await expect(q(engage, [b.tenantId, interview, 'security', blank])).rejects.toMatchObject({
+        code: '23514',
+      });
+      await expect(q(engage, [b.tenantId, interview, blank, 'reason'])).rejects.toMatchObject({
+        code: '23514',
+      });
+    }
+    await q(engage, [b.tenantId, interview, 'security', ' \treason ']);
+    const body = 'Question';
+    const round = (
+      await q(
+        `INSERT INTO ${t('planner_interview_rounds')} (tenant_id,interview_id,round_number,comment_id,bot_actor_id,body,body_hash) VALUES ($1,$2,1,99124,777,$3,$4) RETURNING id`,
+        [b.tenantId, interview, body, plannerHash(body)],
+      )
+    ).rows[0].id as string;
+    const makeQuestion = `INSERT INTO ${t('planner_interview_questions')} (tenant_id,interview_id,round_id,question_number,position,specialist_id,prompt) VALUES ($1,$2,$3,1,1,'security',$4) RETURNING id`;
+    for (const blank of ['\t', ' \n\r\t', '\f']) {
+      await expect(q(makeQuestion, [b.tenantId, interview, round, blank])).rejects.toMatchObject({
+        code: '23514',
+      });
+    }
+    const question = (await q(makeQuestion, [b.tenantId, interview, round, ' \tprompt '])).rows[0]
+      .id as string;
+    const makeOption = `INSERT INTO ${t('planner_interview_options')} (tenant_id,question_id,option_key,option_text) VALUES ($1,$2,'A',$3)`;
+    for (const blank of ['\t', ' \n\r\t', '\f']) {
+      await expect(q(makeOption, [b.tenantId, question, blank])).rejects.toMatchObject({
+        code: '23514',
+      });
+    }
+    await q(makeOption, [b.tenantId, question, ' \toption ']);
+  });
+
   it('binds immutable rounds, options and accepted answers to their tenant and fence', async () => {
     const b = await f.seedBinding();
     const other = await f.seedBinding();

@@ -8,7 +8,7 @@ CREATE TABLE planner_interviews (
   tenant_id uuid NOT NULL REFERENCES tenants(id),
   session_id uuid NOT NULL,
   repository_id uuid NOT NULL,
-  session_key text NOT NULL CHECK (octet_length(session_key) BETWEEN 1 AND 200 AND btrim(session_key) <> ''),
+  session_key text NOT NULL CHECK (octet_length(session_key) BETWEEN 1 AND 200 AND session_key ~ '[^[:space:]]'),
   round_limit integer NOT NULL CHECK (round_limit BETWEEN 1 AND 100),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   UNIQUE (id, tenant_id), UNIQUE (tenant_id, session_id),
@@ -19,8 +19,8 @@ CREATE TABLE planner_interview_engagements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants(id),
   interview_id uuid NOT NULL,
-  specialist_id text NOT NULL CHECK (octet_length(specialist_id) BETWEEN 1 AND 200 AND btrim(specialist_id) <> ''),
-  reason text NOT NULL CHECK (octet_length(reason) BETWEEN 1 AND 4000 AND btrim(reason) <> ''),
+  specialist_id text NOT NULL CHECK (octet_length(specialist_id) BETWEEN 1 AND 200 AND specialist_id ~ '[^[:space:]]'),
+  reason text NOT NULL CHECK (octet_length(reason) BETWEEN 1 AND 4000 AND reason ~ '[^[:space:]]'),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   UNIQUE (tenant_id, interview_id, specialist_id),
   FOREIGN KEY (interview_id, tenant_id) REFERENCES planner_interviews(id, tenant_id)
@@ -47,7 +47,7 @@ CREATE TABLE planner_interview_questions (
   question_number integer NOT NULL CHECK (question_number BETWEEN 1 AND 999),
   position integer NOT NULL CHECK (position BETWEEN 1 AND 3),
   specialist_id text NOT NULL,
-  prompt text NOT NULL CHECK (octet_length(prompt) BETWEEN 1 AND 4000 AND btrim(prompt) <> ''),
+  prompt text NOT NULL CHECK (octet_length(prompt) BETWEEN 1 AND 4000 AND prompt ~ '[^[:space:]]'),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   UNIQUE (id, tenant_id), UNIQUE (id, tenant_id, interview_id, round_id),
   UNIQUE (tenant_id, interview_id, question_number), UNIQUE (tenant_id, round_id, position),
@@ -58,7 +58,7 @@ CREATE TABLE planner_interview_options (
   tenant_id uuid NOT NULL REFERENCES tenants(id),
   question_id uuid NOT NULL,
   option_key text NOT NULL CHECK (option_key ~ '^[A-Z]$'),
-  option_text text NOT NULL CHECK (octet_length(option_text) BETWEEN 1 AND 1000 AND btrim(option_text) <> ''),
+  option_text text NOT NULL CHECK (octet_length(option_text) BETWEEN 1 AND 1000 AND option_text ~ '[^[:space:]]'),
   PRIMARY KEY (tenant_id, question_id, option_key),
   FOREIGN KEY (question_id, tenant_id) REFERENCES planner_interview_questions(id, tenant_id)
 );

@@ -214,7 +214,7 @@
     {
       "version": "0053",
       "name": "0053_planner_interview.sql",
-      "checksum": "c3ca0972441e7795286e188db0d1a0d6267b9689b5af62486c0c7b9fc981f748"
+      "checksum": "c33438bc44a3e74a6232ab7c72b91bb5e10fc4c659785209a5918cf9f203d6a3"
     }
   ],
   "catalog": [
@@ -25610,7 +25610,7 @@
       "kind": "constraint",
       "name": "planner_interview_engagements.planner_interview_engagements_reason_check",
       "definition": [
-        "CHECK (octet_length(reason) >= 1 AND octet_length(reason) <= 4000 AND btrim(reason) <> ''::text)",
+        "CHECK (octet_length(reason) >= 1 AND octet_length(reason) <= 4000 AND reason ~ '[^[:space:]]'::text)",
         false,
         false,
         true,
@@ -25621,7 +25621,7 @@
       "kind": "constraint",
       "name": "planner_interview_engagements.planner_interview_engagements_specialist_id_check",
       "definition": [
-        "CHECK (octet_length(specialist_id) >= 1 AND octet_length(specialist_id) <= 200 AND btrim(specialist_id) <> ''::text)",
+        "CHECK (octet_length(specialist_id) >= 1 AND octet_length(specialist_id) <= 200 AND specialist_id ~ '[^[:space:]]'::text)",
         false,
         false,
         true,
@@ -25754,7 +25754,7 @@
       "kind": "constraint",
       "name": "planner_interview_options.planner_interview_options_option_text_check",
       "definition": [
-        "CHECK (octet_length(option_text) >= 1 AND octet_length(option_text) <= 1000 AND btrim(option_text) <> ''::text)",
+        "CHECK (octet_length(option_text) >= 1 AND octet_length(option_text) <= 1000 AND option_text ~ '[^[:space:]]'::text)",
         false,
         false,
         true,
@@ -25806,7 +25806,7 @@
       "kind": "constraint",
       "name": "planner_interview_questions.planner_interview_questions_prompt_check",
       "definition": [
-        "CHECK (octet_length(prompt) >= 1 AND octet_length(prompt) <= 4000 AND btrim(prompt) <> ''::text)",
+        "CHECK (octet_length(prompt) >= 1 AND octet_length(prompt) <= 4000 AND prompt ~ '[^[:space:]]'::text)",
         false,
         false,
         true,
@@ -25995,7 +25995,7 @@
       "kind": "constraint",
       "name": "planner_interviews.planner_interviews_session_key_check",
       "definition": [
-        "CHECK (octet_length(session_key) >= 1 AND octet_length(session_key) <= 200 AND btrim(session_key) <> ''::text)",
+        "CHECK (octet_length(session_key) >= 1 AND octet_length(session_key) <= 200 AND session_key ~ '[^[:space:]]'::text)",
         false,
         false,
         true,
