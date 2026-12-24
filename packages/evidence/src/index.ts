@@ -44,3 +44,13 @@ export {
   type NormalizedJsonResult,
 } from './json-normalizer.js';
 export { normalizeCheckAnnotations, type CheckRunProvenance } from './check-annotations.js';
+export {
+  reconcileCheckAnnotations,
+  ingestCheckAnnotations,
+  type CheckAnnotationReader,
+  type AnnotationScope,
+  type CheckAnnotationRun,
+  type AnnotationUpload,
+  type CheckAnnotationSnapshot,
+  type ReconciledCheckAnnotations,
+} from './check-annotation-ingestion.js';
