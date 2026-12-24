@@ -13,6 +13,9 @@ tables. The two readers lock and check the login's authorization before returnin
 any configuration or reviewer details. The writer checks authority before looking
 up the connector. The database enforces trimmed identifiers with the same
 256 UTF-16 code unit limit as the operator guard and rejects nonfinite dates.
+Use read committed isolation for all four calls. Effective-state checks reject
+older snapshots, lock the records that establish authority and compare expiry
+against the database clock after any lock wait.
 
 The guard accepts a matching approved review only during `[reviewedAt, expiresAt)`. Missing, malformed, revoked, rejected, expired, future-dated or mismatched records deny enablement. A decision is a preflight snapshot. The write rechecks the revisions and current time under database locks. Effective state must be checked afresh before any future subscription use. Changes in the configuration, review or operator authorization invalidate it. This change provides no subscription provider adapter or invocation path and does not change managed API activation.
 

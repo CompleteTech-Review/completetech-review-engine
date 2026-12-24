@@ -102,6 +102,22 @@ describe.runIf(enabled)('subscription connector authority', () => {
           );
           expect(result.rows[0]?.allowed).toBe(true);
           await client.query('ROLLBACK');
+          // A transaction pinned to a snapshot from before revocation must
+          // never authorize the previously effective activation.
+          await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+          await client.query("SELECT set_config('app.tenant_id',$1,true),pg_current_snapshot()", [
+            tenantId,
+          ]);
+          await admin.query(
+            `UPDATE ${f.table('subscription_terms_reviews')} SET decision='revoked', revision=2 WHERE tenant_id=$1`,
+            [tenantId],
+          );
+          const stale = await client.query<{ allowed: boolean }>(
+            `SELECT "${f.schema}".subscription_connector_effective($1,'c') AS allowed`,
+            [tenantId],
+          );
+          expect(stale.rows[0]?.allowed).toBe(false);
+          await client.query('ROLLBACK');
         } finally {
           client.release();
         }
@@ -111,10 +127,6 @@ describe.runIf(enabled)('subscription connector authority', () => {
           `REVOKE INSERT ON ${f.table('subscription_connector_activations')} FROM snapshot_admission_service`,
         );
       }
-      await admin.query(
-        `UPDATE ${f.table('subscription_terms_reviews')} SET decision='revoked', revision=2 WHERE tenant_id=$1`,
-        [tenantId],
-      );
       expect(await store.readEffective(tenantId, 'c')).toBe(false);
       await expect(store.enable(tenantId, 'c', '1', '1', 'key')).rejects.toThrow();
       await expect(

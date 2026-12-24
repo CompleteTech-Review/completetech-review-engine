@@ -161,17 +161,21 @@ BEGIN
 END $$;
 CREATE FUNCTION subscription_connector_effective(p_tenant uuid,p_connector text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE instant timestamptz;
+DECLARE instant timestamptz; reviewed timestamptz; expiry timestamptz;
 BEGIN
   PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);
-  instant := clock_timestamp();
-  IF tenant_context_id() IS DISTINCT FROM p_tenant THEN RETURN false; END IF;
-  RETURN EXISTS (SELECT 1 FROM subscription_connector_activations x
+  IF current_setting('transaction_isolation') <> 'read committed' OR tenant_context_id() IS DISTINCT FROM p_tenant THEN RETURN false; END IF;
+  SELECT r.reviewed_at,r.expires_at INTO reviewed,expiry FROM subscription_connector_activations x
     JOIN subscription_connector_configurations c ON (c.tenant_id,c.connector_id)=(x.tenant_id,x.connector_id) AND c.revision=x.config_revision
     JOIN subscription_terms_reviews r ON (r.tenant_id,r.connector_id)=(c.tenant_id,c.connector_id) AND r.revision=x.review_revision AND r.connector_revision=c.revision AND r.provider=c.provider AND r.terms_version=c.terms_version
     JOIN subscription_operator_authorizations a ON a.tenant_id=x.tenant_id AND a.role_oid=x.role_oid AND a.role_name=x.role_name AND a.enabled AND a.generation=x.authorization_generation
     JOIN pg_catalog.pg_roles actor ON actor.oid=x.role_oid AND actor.rolname=x.role_name AND actor.rolcanlogin
-    WHERE x.tenant_id=p_tenant AND x.connector_id=p_connector AND actor.rolname=session_user AND r.decision='approved' AND r.reviewed_at<=instant AND r.expires_at>instant);
+    WHERE x.tenant_id=p_tenant AND x.connector_id=p_connector AND actor.rolname=session_user AND r.decision='approved'
+    FOR SHARE OF x,c,r,a;
+  IF NOT FOUND THEN RETURN false; END IF;
+  -- Read the wall clock after any lock wait and use only the locked approval.
+  instant := clock_timestamp();
+  RETURN reviewed<=instant AND expiry>instant;
 END $$;
 -- Pin the owner-controlled schema at installation; each function explicitly adds pg_catalog
 -- first and pg_temp last before resolving any unqualified object.
