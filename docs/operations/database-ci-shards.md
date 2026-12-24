@@ -38,6 +38,26 @@ Service shard 2 (`database-work-2`) ends after its suite. Normal implicit step
 success scheduling applies: a failed step stops later smoke steps and fails its
 job. No gating step is conditional or tolerant.
 
+### Service shard timing
+
+For #1481, the two service shards use the median file durations in
+[`service-durations.json`](../../packages/db/service-durations.json).
+The initial measurements come from the **Run migration tests** steps of
+the two service jobs in main CI runs 51490112021, 51491161693, 51491810744,
+51492382979 and 51495041830. When refreshing the file, collect the reported
+Vitest milliseconds for each relative test path across recent matching runs,
+omit skipped files without timings and take each median. Keep the separate
+idempotency audit out of the sample. The initial sample includes 399 observations
+over 80 files. New and untimed files receive the typical file weight of 1,224 ms.
+
+The service sequencer assigns the longest files first, using path order to break
+ties. It starts each shard with a file, then gives the next file to the shard
+with less estimated work. The first shard carries an extra 24 worker-seconds
+for about 12 seconds of serial verification and smoke steps at two workers.
+Both jobs compute the same partition from the discovered files. The timing
+table supplies weights only. The owned PostgreSQL suite keeps the default
+Vitest partition and separate verification phases.
+
 The service suites preserve `DATABASE_URL` and `DB_TESTS_REQUIRED=1`, with
 `CTR_FIXTURE_TESTS` absent. File completeness does not imply that optional assertion
 modes ran. In particular, `workflow-handoff.integration.test.ts` and the disposable
@@ -79,7 +99,9 @@ cover every test file and the service shards cover every file outside the
 reviewed exclusions. Removing or renaming an excluded suite fails the proof until
 its coverage is reconciled. It checks the PostgreSQL preflight on both configs
 and the presence of the `CTR_FIXTURE_TESTS`-gated suites in the shard union.
-The default sequencer must select nonempty, disjoint shards for each config.
+Each configured sequencer must select nonempty, disjoint shards. The service
+partition must also reproduce the weighted assignment under reversed discovery
+order and balance the measured load including smoke checks.
 A separate private temporary package runs real Vitest CLI shards against
 passing synthetic assertions, including nested paths and whitespace in filenames.
 Markers prove each file executes exactly once in the expected shard. A deliberately
@@ -93,8 +115,8 @@ production behavior. `vitest list --shard` alone is insufficient in pinned 5.1.2
 listing bypasses runtime execution sharding. Obtain actual hosted success of all
 shards, every aggregate prerequisite, and all exact-head required contexts, plus
 the required final-head independent reviews and protected merge with green main,
-before closing the issue. Hash-based file counts do not guarantee equal runtime;
-other CI jobs may still determine total workflow duration.
+before closing the issue. Compare both service job durations and full PR wall
+time. Other CI jobs may still determine total workflow duration.
 
 The guard (`scripts/database_shards.py` + `scripts/check_required_checks.py`) uses
 committed reviewed setup/command/service/archive expectations for all four sharded

@@ -1,10 +1,12 @@
 import { defaultExclude, mergeConfig } from 'vitest/config';
 import databaseConfig from './vitest.config.js';
+import { ServiceSequencer } from './service-sequencer.js';
 
 // Only exclude suites that use their own clusters and run on the required owned shards.
 // Keep service and mixed suites here. New files run in both modes by default.
 export default mergeConfig(databaseConfig, {
   test: {
+    sequence: { sequencer: ServiceSequencer },
     exclude: [
       ...defaultExclude,
       'test/admitted-capture-reader.pg.test.ts',
