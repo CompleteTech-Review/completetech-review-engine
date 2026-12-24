@@ -288,6 +288,7 @@ describe('reconcileStripeSubscriptions', () => {
     const { sink, records } = fakeSink();
     const { client, calls } = processor({});
     for (const invalid of [
+      local({ quantity: 0 }),
       local({ quantity: -1 }),
       local({ quantity: NaN }),
       local({ processorSubscriptionId: '../private' }),
@@ -304,6 +305,22 @@ describe('reconcileStripeSubscriptions', () => {
     }
     expect(records.size).toBe(0);
     expect(calls).toEqual([]);
+  });
+
+  it('records zero processor quantity as drift against a positive local quantity', async () => {
+    const { sink, records } = fakeSink();
+    const { client } = processor({ sub_1: { id: 'sub_1', status: 'active', quantity: 0 } });
+    const summary = await reconcileStripeSubscriptions({
+      runId: 'zero-remote',
+      subscriptions: [local({ quantity: 1 })],
+      processor: client,
+      sink,
+    });
+    expect(summary).toMatchObject({ mismatched: 1, failed: 0 });
+    expect(records.get('stripe:subscription:sub_1:zero-remote')).toMatchObject({
+      outcome: 'mismatched',
+      details: { differences: ['quantity'] },
+    });
   });
 
   it('maps Stripe statuses onto local statuses and leaves unknown ones unmapped', () => {

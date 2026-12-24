@@ -251,6 +251,55 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
       ).toEqual([]);
     }
   });
+  it('retains exact pool references across opaque mapping versions', async () => {
+    const { createModelPoolStore: createStore } = await import('../src/index.js');
+    const store = createStore(db);
+    const id = randomUUID();
+    const mapping = randomUUID();
+    const firstPool = { id, version: 1, members: [{ modelId, modelVersion: 1 }] };
+    const secondPool = { id, version: 2, members: [{ modelId: secondModelId, modelVersion: 1 }] };
+    const first = { id: mapping, version: 1, tierKey: 'opaque', poolId: id, poolVersion: 1 };
+    const second = { ...first, version: 2, poolVersion: 2 };
+    await store.registerPool(a, firstPool);
+    await store.registerPool(a, secondPool);
+    await store.registerTierMapping(a, first);
+
+    const history = () =>
+      db.transaction(a, async (q) => {
+        const result = await q.query<{
+          id: string;
+          version: number;
+          tierKey: string;
+          poolId: string;
+          poolVersion: number;
+          modelId: string;
+          modelVersion: number;
+        }>(
+          `SELECT t.id, t.version, t.tier_key AS "tierKey", t.pool_id AS "poolId",
+                  t.pool_version AS "poolVersion", m.model_id AS "modelId",
+                  m.model_version AS "modelVersion"
+             FROM tier_mapping_versions t
+             JOIN allowed_model_pool_members m
+               ON m.tenant_id = t.tenant_id AND m.pool_id = t.pool_id
+              AND m.pool_version = t.pool_version
+            WHERE t.id = $1 ORDER BY t.version, m.ordinal`,
+          [mapping],
+        );
+        return result.rows;
+      });
+    const firstRow = { ...first, modelId, modelVersion: 1 };
+    expect(await history()).toEqual([firstRow]);
+    await store.registerTierMapping(a, second);
+    expect(await history()).toEqual([
+      firstRow,
+      { ...second, modelId: secondModelId, modelVersion: 1 },
+    ]);
+    expect(await store.registerTierMapping(a, first)).toEqual(first);
+    expect(await history()).toEqual([
+      firstRow,
+      { ...second, modelId: secondModelId, modelVersion: 1 },
+    ]);
+  });
   it('attributes deferred completeness, parent and cross-tenant model failures', async () => {
     const client = await fixture.worker.connect();
     const rejectedIds: string[] = [];

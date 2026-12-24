@@ -18,7 +18,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "dispatch:ingress": "tsx src/dispatch-ingress.ts",
-    "test:integration": "vitest run test/durable-ingress.integration.test.ts --maxWorkers=1",
+    "test:integration": "vitest run test/durable-ingress.integration.test.ts test/durable-ingress-latency.integration.test.ts test/ingress-fault-proxy.test.ts --maxWorkers=1",
+    "test:integration:direct": "vitest run test/durable-ingress.integration.test.ts --maxWorkers=1",
+    "test:integration:finite-send-latency": "vitest run test/durable-ingress-latency.integration.test.ts --maxWorkers=1",
     "identity:serve": "tsx src/serve-identity.ts"
   },
   "dependencies": {
@@ -31,7 +33,7 @@
     "fastify": "^5.12.8"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"

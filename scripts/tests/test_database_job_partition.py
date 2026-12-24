@@ -70,15 +70,26 @@ class DatabasePartitionTests(unittest.TestCase):
         first_job, second_job = parsed['database-work'], parsed['database-work-2']
         self.assertEqual(first_job['services'], second_job['services'])
         first_steps, second_steps = first_job['steps'], second_job['steps']
-        self.assertEqual(first_steps[:-6], second_steps[:-1])
+        proof = {'name': 'Verify database shard discovery and synthetic dispatch',
+                 'run': 'node --test scripts/database-shards.test.mjs'}
+        self.assertEqual(first_steps[:len(second_steps)], [*second_steps[:-1], proof])
+        self.assertEqual(first_steps[len(second_steps)]['name'], 'Run migration tests')
+        proof_owners = [job_id for job_id, definition in parsed.items()
+                        for step in definition.get('steps', []) if step.get('run') == proof['run']]
+        self.assertEqual(proof_owners, ['database-work'])
         for index, steps in enumerate((first_steps, second_steps), 1):
             suites = [step for step in steps if step['name'] == 'Run migration tests']
             self.assertEqual(len(suites), 1)
             self.assertEqual(suites[0]['run'],
-                             f'pnpm --filter @ctr/db test --maxWorkers=2 --shard={index}/2')
+                             f'pnpm --filter @ctr/db test --config vitest.service.config.ts --maxWorkers=2 --shard={index}/2')
             self.assertEqual(suites[0]['env'], {
                 'DATABASE_URL': 'postgres://ctr:ctr@localhost:5432/ctr', 'DB_TESTS_REQUIRED': '1'})
-            self.assertEqual(steps[8]['run'], 'node --test scripts/database-shards.test.mjs')
+            # The disposable service database is made non-durable before anything uses it.
+            self.assertEqual(steps[5]['name'], 'Make the disposable CI database non-durable')
+            for setting in ('fsync', 'synchronous_commit', 'full_page_writes'):
+                self.assertIn(f"-c 'ALTER SYSTEM SET {setting} = off'", steps[5]['run'])
+            self.assertTrue(steps[5]['run'].endswith("-c 'SELECT pg_reload_conf()'"))
+            self.assertEqual(steps[6]['name'], 'Provision shared database extension')
             self.assertNotIn('if', first_job if index == 1 else second_job)
             for step in steps:
                 self.assertNotIn('if', step)
@@ -127,7 +138,6 @@ class DatabasePartitionTests(unittest.TestCase):
                 self.assertIn('sudo apt-get install -y postgresql-16 postgresql-contrib util-linux', owned)
                 self.assertIn('CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin', owned)
                 self.assertIn('pnpm --filter @ctr/db^... -r build', owned)
-                self.assertIn('node --test scripts/database-shards.test.mjs', owned)
                 self.assertIn(
                     f'pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification" --shard {index}/2',
                     owned,

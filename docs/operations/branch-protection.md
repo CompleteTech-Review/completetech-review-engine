@@ -31,14 +31,13 @@ pass the security audit.
 `Database migrations` runs the migration runner against a real Postgres service and
 exercises the tenancy constraints. It is required for every pull request.
 
-`Lint, typecheck, test, build` (`verify`) is a fail-closed `always()` aggregate over two
-parallel unconditional prerequisites — `verify-core` (`Core lint, typecheck, test, build`,
-without LocalStack) and `durable-ingress` (`Durable ingress integration`, with LocalStack
-4.2.0, `Local SQS contract`, PostgreSQL 16 ingress fixture, `Joined durable ingress
-integration`, and validated failure-checkpoint retention) — following
-[ADR-0014](../adr/0014-parallel-durable-ingress-verification.md) and the same fail-closed
-aggregate model as `Database migrations`. Required check names and `.github/rulesets/main-protection.json`
-remain unchanged.
+`Lint, typecheck, test, build` (`verify`) requires success from three parallel
+jobs. `verify-core` runs the workspace checks. `durable-ingress` runs the SQS
+contract, recovery tests and direct load profile. `durable-ingress-latency` runs
+the finite-send-latency profile. Each ingress job owns its LocalStack 4.2.0 service
+and PostgreSQL 16 fixtures and validates its failure checkpoints before upload.
+The aggregate uses `always()` to report failures from any prerequisite, following
+[ADR-0014](../adr/0014-parallel-durable-ingress-verification.md).
 
 The export also pins the values read from the live ruleset, so re-applying it does not
 silently change policy:
@@ -123,8 +122,9 @@ exactly one producing job that can run for pull requests into `main`:
 Jobs that are not required may use forms the check cannot expand, and duplicate names
 are rejected only when they affect a required context. A workflow rename therefore
 fails CI instead of leaving a merge blocked with no alarm. The same job runs shellcheck
-over `scripts/` and the offline regression tests in `scripts/tests/test_ruleset_scripts.py`
-(which use a mocked `gh`; they never reach GitHub).
+over `scripts/` and runs the repository script regression tests, including the
+ruleset tests with a mocked `gh`. Planning runs the manifest validator tests,
+and Image policy runs the image tests when their inputs change.
 
 `Ruleset guard` is not a required check: adding a required context is a change to the
 ruleset export and must be made there. A scheduled live drift alarm is not wired; it
