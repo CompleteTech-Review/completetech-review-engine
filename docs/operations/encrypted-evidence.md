@@ -1,6 +1,6 @@
-# Encrypted SARIF evidence operator runtime
+# Encrypted evidence operator runtime
 
-> Code preparation only: migration 0039 is source-only and has not been verified with owned PostgreSQL or installed. This candidate is not runtime- or merge-ready. The operator profile does not establish live provisioning authority. Product identity and live authorization, audit integration, trusted execution provenance, key rotation and physical retention remain open requirements.
+> Test-owned PostgreSQL role and service checks have passed; they do not establish live provisioning authority or installation outside the fixture. Product identity and live authorization, audit integration, trusted execution provenance, key rotation and physical retention remain open requirements.
 
 This is a bounded replacement engineering contract for parts of #371, #315,
 #316 and #778 (`CTR-E08-F05-T01`, `CTR-REQ-018`, `CTR-REQ-025`,
@@ -20,7 +20,7 @@ reusable runtime. SARIF contents, a selected tenant slug, a filename, and a clai
 tool name do not establish authority. The operator profile explicitly attests the
 tool identity/version/tier; normalization alone does not prove execution.
 
-Only SARIF 2.1.0 with 1–10 runs and at most 2,000 total results is accepted. Input
+The SARIF path accepts version 2.1.0 with 1–10 runs and at most 2,000 total results. Its input
 is UTF-8, at most 4 MiB and structural depth 24. The runtime checks the byte limit
 before copying caller-owned input. Each run must match the trusted
 tool name and version. Results require a rule ID, literal `message.text`, explicit
@@ -33,7 +33,12 @@ record carries format, source, tier and tool provenance; its evidence level is
 Absolute/remote/traversing paths, URI base/index indirection, suppressed results,
 non-fail result kinds and alternate message representations are rejected. This
 subset does not silently resolve default rule severity, external locations or
-artifact indices. #777's tool-specific JSON adapters remain separate work.
+artifact indices. These restrictions describe SARIF, not the other supported formats.
+
+The explicit non-SARIF paths support JUnit XML, LCOV and Cobertura coverage,
+and ESLint and Vitest JSON. They use the caller-supplied changed lines and, for
+JSON, the caller's explicit origin. Their bounds and schemas are implemented by
+the respective normalizers; selection does not attest execution.
 
 ## Stored identity and completion
 
@@ -44,10 +49,10 @@ operator supplies binding and attestation; neither SQL nor mock receipts establi
 actual external tool execution. The disposable down migration must run as the table
 owner in a single transaction and refuses any retained pending or ready metadata,
 including expired rows from any tenant. Object bytes require separate retention.
-The migration catalog and real role/rollback tests remain unverified until an owned
-PostgreSQL run, so this source remains not runtime- or merge-ready.
+Owned PostgreSQL role and rollback tests run in the test fixture; this does not
+assert that migration 0039 has been installed in a live environment.
 
-The normalized document includes the digest of the original SARIF bytes. Its
+The normalized document includes the digest of the original report bytes. Its
 canonical JSON plaintext digest, length and expiry are immutable metadata.
 `evidence_artifacts` binds the artifact UUID to the actual tenant/run/head foreign
 key under forced row security. The checked tenant database factory rejects
@@ -99,6 +104,21 @@ pnpm --filter @ctr/evidence evidence issue /trusted/profile.json private.cap
 pnpm --filter @ctr/evidence evidence serve /trusted/profile.json
 # Or redeem locally without an HTTP client; writes private.cap.json exclusively.
 pnpm --filter @ctr/evidence evidence download /trusted/profile.json private.cap
+```
+
+For non-SARIF reports, explicitly select the parser and provide a trusted JSON
+file containing the head-side changed lines (repository-relative paths and inclusive
+ranges). Supported formats are `junit`, `lcov`, `cobertura-xml`, `eslint-json`,
+and `vitest-json`. JSON formats additionally require the trusted operator to state
+`caller_claimed`, `model_inferred`, or `executed`; use `executed` only when execution
+is independently established. The report does not select its own evidence origin.
+For example, with a `changes.json` containing
+`[{"path":"src/example.ts","lines":[{"start":7,"end":7}]}]`:
+
+```bash
+pnpm --filter @ctr/evidence evidence ingest /trusted/profile.json report.xml junit changes.json
+pnpm --filter @ctr/evidence evidence ingest /trusted/profile.json coverage.lcov lcov changes.json
+pnpm --filter @ctr/evidence evidence ingest /trusted/profile.json report.json eslint-json changes.json caller_claimed
 ```
 
 The config has the following reference-only shape. Replace the illustrative ARNs,
@@ -172,6 +192,17 @@ pending or failed tests. The local command above does not apply those JSON guard
 The database fixture and loopback HTTP/proxy processes are owned by the test;
 only uniquely named local test buckets/keys/secrets may be removed. A fault proxy
 can drop the response after a real accepted S3 PUT to exercise uncertainty.
+The signed service-test changes and exact successful hosted jobs are recorded for
+[Cobertura and Vitest](https://github.com/CompleteTech-Review/completetech-review-engine/commit/7fb794110932e23eb2d07254debca397cf7c4a77)
+([job](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/49387900934/job/152003842251)),
+[JUnit](https://github.com/CompleteTech-Review/completetech-review-engine/commit/46cbf66692d9af283813df8c32949b0c6204bd6f)
+([job](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/49405914433/job/152067936572)),
+and [LCOV and ESLint JSON](https://github.com/CompleteTech-Review/completetech-review-engine/commit/4426980d663a827e7b24484ade277fafcb05a872)
+([job](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/49409374589/job/152080156213)).
+The last job also includes the SARIF control and enforces twelve service cases with
+no failures or skips. These are test-owned PostgreSQL and loopback LocalStack
+results, not proof of live AWS operation or production acceptance.
+
 Actual test results and skips belong in the PR evidence, not assumptions from this
 runbook. LocalStack semantics do not demonstrate AWS IAM/KMS isolation, retention
 erasure, or persistence across host restart.

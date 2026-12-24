@@ -113,6 +113,13 @@ try {
       'timezone=UTC',
       '-c',
       'datestyle=ISO,MDY',
+      // Disposable cluster, removed after use: durability only costs fsync latency.
+      '-c',
+      'fsync=off',
+      '-c',
+      'synchronous_commit=off',
+      '-c',
+      'full_page_writes=off',
     ],
     { stdio: 'ignore' },
   );
