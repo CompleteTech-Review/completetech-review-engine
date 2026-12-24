@@ -48,6 +48,13 @@ The receipt distinguishes a timeout from other failures. A disagreement between
 the receipt and the run's status or decision stops replay before invoking the
 worker. The store never replaces a committed outcome with a later transport result.
 
+The [reference activity](../../apps/worker/src/reference-activities.ts) returns
+an incomplete execution receipt with the fixed reason `execution_incomplete` and
+an inconclusive decision. A replay returns the same outcome without another review.
+The unconfigured worker response lacks a persisted receipt and cannot establish
+this outcome. A completed evaluation with an incomplete decision retains its
+completed status.
+
 An abort that rolls back the transaction leaves no committed review outcome.
 Recording an authoritative service timeout or final cancellation after rollback,
 reconciling Temporal state across restarts and handling competing transport events

@@ -67,7 +67,8 @@ function safeResult(result: ReviewWorkflowResult, prepared: PreparedReview): Rev
     result.reviewId !== prepared.reviewId ||
     result.headSha !== prepared.headSha ||
     result.persistedRunId !== prepared.persisted.runId ||
-    !['completed', 'failed', 'cancelled', 'timed_out'].includes(result.status) ||
+    !['completed', 'failed', 'cancelled', 'timed_out', 'incomplete'].includes(result.status) ||
+    (result.status === 'incomplete' && result.reason !== 'execution_incomplete') ||
     !['blocking', 'non_blocking', 'incomplete'].includes(result.decision ?? '') ||
     typeof result.evidenceDigest !== 'string' ||
     !DIGEST.test(result.evidenceDigest) ||

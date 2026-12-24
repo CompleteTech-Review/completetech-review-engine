@@ -204,7 +204,16 @@ describe('reference activity with fake executor and checked-database ports', () 
     ['review id', { reviewId: 'another-review' }],
     ['head', { headSha: 'c'.repeat(40) }],
     ['run', { persistedRunId: '44444444-4444-4444-8444-444444444444' }],
-    ['status', { status: 'incomplete' as const }],
+    ['status', { status: 'unknown' }],
+    ['incomplete pass', { status: 'incomplete' as const }],
+    [
+      'unconfigured execution',
+      {
+        status: 'incomplete' as const,
+        decision: 'incomplete' as const,
+        reason: 'review_execution_not_configured',
+      },
+    ],
     ['decision', { decision: undefined }],
     ['digest', { evidenceDigest: 'bad' }],
     ['replay', { replayed: undefined }],
@@ -220,6 +229,22 @@ describe('reference activity with fake executor and checked-database ports', () 
       nonRetryable: false,
     });
   });
+
+  it.each([true, false])(
+    'preserves an incomplete receipt without retrying (replayed=%s)',
+    async (replayed) => {
+      const { activity } = fixture();
+      const expected = result(await prepared(), {
+        status: 'incomplete',
+        decision: 'incomplete',
+        reason: 'execution_incomplete',
+        replayed,
+      });
+      executor.execute.mockResolvedValue({ ...expected, secret: CANARY });
+      expect(await activity.completeReferenceReview(input)).toEqual(expected);
+      expect(executor.execute).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it.each(['failed', 'cancelled', 'timed_out'] as const)(
     'preserves persisted %s as incomplete with a fixed reason',
