@@ -1,0 +1,15 @@
+flowchart TB
+  accTitle: Figure 16 — Manifest version and traceability
+  accDescr: Trace a proposed version to requirements, coverage and Project views. Validate the graph, obtain approval for the exact version and digest, then reconcile and verify the resulting state.
+  A("Change to the planning manifest"):::start --> B["Update coverage and requirements"]
+  A --> C["Check affected views and dependencies"]
+  B --> D["Validate the version and graph"]
+  C --> D
+  D --> E{"Approval matches?"}:::choice
+  E -->|No| F("Stop and request approval"):::hold
+  E -->|Yes| G["Apply the approved version"]
+  G --> H("Verify GitHub state and record changes"):::done
+  classDef start fill:#183957,color:#ffffff,stroke:#183957,stroke-width:1.5px
+  classDef choice fill:#fff4da,color:#643d08,stroke:#b27720,stroke-width:1.5px
+  classDef done fill:#dcf6ec,color:#065747,stroke:#167760,stroke-width:1.5px
+  classDef hold fill:#fff0e9,color:#883620,stroke:#bd6243,stroke-width:1.5px

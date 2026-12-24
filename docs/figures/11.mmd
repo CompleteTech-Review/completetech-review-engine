@@ -1,0 +1,15 @@
+flowchart TB
+  accTitle: Figure 11 — Issue and pull request intake
+  accDescr: Trace the issue to a requirement and state its acceptance criteria. Run the readiness checks before development. Review the exact revision and preserve acceptance evidence before closure.
+  A("Issue form or triaged report"):::start --> B["Identify owner, trace and acceptance"]
+  B --> C["Apply the Definition of Ready"]
+  C --> D["Open a scoped pull request"]
+  D --> E["Test and independently review the revision"]
+  E --> F{"Gaps remain?"}:::choice
+  F -->|Yes| G["Correct the change"]
+  G --> E
+  F -->|No| H("Merge and verify completion"):::done
+  classDef start fill:#183957,color:#ffffff,stroke:#183957,stroke-width:1.5px
+  classDef choice fill:#fff4da,color:#643d08,stroke:#b27720,stroke-width:1.5px
+  classDef done fill:#dcf6ec,color:#065747,stroke:#167760,stroke-width:1.5px
+  classDef hold fill:#fff0e9,color:#883620,stroke:#bd6243,stroke-width:1.5px

@@ -1,12 +1,41 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+const matrixSuffix = ' rejects both directions of cross-tenant SELECT/INSERT/UPDATE/DELETE';
+const roleCheck = 'uses a non-owner, non-bypass role with real PostgreSQL row security active';
+
+// Mirror the live inventory query in tenant-table-matrix.pg.test.ts. Derive the
+// expected names independently of the test result, including the tenant root.
+async function checkTableMatrix(assertions) {
+  if (!assertions.some(({ title }) => title === roleCheck)) {
+    throw new Error('Missing restricted PostgreSQL role check');
+  }
+  const baseline = new URL(
+    '../packages/db/test/fixtures/migration-catalog-pg16.json',
+    import.meta.url,
+  );
+  const { catalog } = JSON.parse(await readFile(baseline, 'utf8'));
+  const expected = new Set(['tenants']);
+  for (const { kind, name } of catalog) {
+    if (kind === 'column' && name.endsWith('.tenant_id')) {
+      expected.add(name.slice(0, -'.tenant_id'.length));
+    }
+  }
+  if (expected.size < 2) throw new Error('Missing tenant columns in migration catalog');
+  for (const { title } of assertions) {
+    if (title.endsWith(matrixSuffix) && !expected.delete(title.slice(0, -matrixSuffix.length))) {
+      throw new Error('Unexpected or duplicate tenant table check');
+    }
+  }
+  if (expected.size) throw new Error(`Missing tenant table checks: ${expected.size}`);
+}
+
 // Require the relevant assertions as well as a nonempty, fully passing report for
 // every selected file. A fixture accidentally disabled by its environment must fail.
 const reports = {
   'sql.json': {
     'packages/db/test/tenant-table-matrix.pg.test.ts':
-      'rejects both directions of cross-tenant SELECT/INSERT/UPDATE/DELETE',
+      'requires an explicit fixture for every tenant table and a justified global exception for every other table',
   },
   'cache.json': {
     'packages/github-app/test/token-cache.test.ts': 'isolates a different installation scope',
@@ -55,10 +84,11 @@ async function main() {
         !Array.isArray(matches[0].assertionResults) ||
         matches[0].assertionResults.length === 0 ||
         matches[0].assertionResults.some((test) => test.status !== 'passed') ||
-        !matches[0].assertionResults.some((test) => test.title?.includes(title))
+        !matches[0].assertionResults.some((test) => test.title === title)
       ) {
         throw new Error(`Missing or incomplete required checks: ${path}`);
       }
+      if (name === 'sql.json') await checkTableMatrix(matches[0].assertionResults);
       count += matches[0].assertionResults.length;
     }
     if (count !== report.numTotalTests) throw new Error(`Inconsistent assertion count: ${name}`);

@@ -8,24 +8,23 @@ and version. When two sources disagree, the authority order in section 3 decides
 
 ## 1. Level 1 — authoritative product inputs
 
-| Source                                | Owner            | Location                                                                          | Version                   | State                                                                  |
-| ------------------------------------- | ---------------- | --------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------- |
-| Product Spec v1.2                     | CompleteTech LLC | `docs/spec/` (import tracked by #236)                                             | 1.2                       | **Not yet imported**; the manifest was generated from it               |
-| Figures 00, 05 and 08–16 (Unified v1) | CompleteTech LLC | `docs/figures/` (import tracked by #236)                                          | Unified v1                | **Not yet imported**; figure references appear throughout the manifest |
-| Tech Writer mockups 1–3               | CompleteTech LLC | external design source; references in the manifest                                | 1–3                       | **Not in repository**; mockup-derived tasks cite `source:mockup`       |
-| Roadmap and WBS (06)                  | Program owner    | external                                                                          | **absent**                | Seed WBS in use; Program issue #1 carries `needs:decision`             |
-| Delivery playbook                     | Engineering      | external                                                                          | unknown                   | **Not in repository**; referenced by process tasks                     |
-| Brand Standard v2                     | Design           | external design source                                                            | v2                        | **Not in repository**; dashboard tasks cite it                         |
-| Approved planning manifest            | Program owner    | `planning/manifest.yaml` (canonical), `planning/manifest.json` (generated mirror) | v1, sha256 `c80c8cb7805f` | Committed; changes bind to a version (#241)                            |
-| Taxonomy                              | Program owner    | `planning/taxonomy.md`                                                            | v1                        | Committed                                                              |
-| View registry                         | Program owner    | `planning/views.yaml`                                                             | v1                        | Committed                                                              |
+| Source                                | Owner            | Location                                                                          | Version                   | State                                                            |
+| ------------------------------------- | ---------------- | --------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------- |
+| Product Spec v1.2                     | CompleteTech LLC | Original unavailable                                                              | 1.2                       | **Not yet imported**. Original import tracked by #236.           |
+| Figures 00, 05 and 08–16 (Unified v1) | CompleteTech LLC | Originals unavailable                                                             | Unified v1                | **Not yet imported**. Original import tracked by #236.           |
+| Tech Writer mockups 1–3               | CompleteTech LLC | external design source; references in the manifest                                | 1–3                       | **Not in repository**; mockup-derived tasks cite `source:mockup` |
+| Roadmap and WBS (06)                  | Program owner    | external                                                                          | **absent**                | Seed WBS in use; Program issue #1 carries `needs:decision`       |
+| Delivery playbook                     | Engineering      | external                                                                          | unknown                   | **Not in repository**; referenced by process tasks               |
+| Brand Standard v2                     | Design           | external design source                                                            | v2                        | **Not in repository**; dashboard tasks cite it                   |
+| Approved planning manifest            | Program owner    | `planning/manifest.yaml` (canonical), `planning/manifest.json` (generated mirror) | v1, sha256 `c80c8cb7805f` | Committed; changes bind to a version (#241)                      |
+| Taxonomy                              | Program owner    | `planning/taxonomy.md`                                                            | v1                        | Committed                                                        |
+| View registry                         | Program owner    | `planning/views.yaml`                                                             | v1                        | Committed                                                        |
 
-The spec, figures and mockups are level 1 but not yet present in the repository.
-Until #236 is resolved, the manifest and the issues generated from it are the
-practical source for day-to-day work. This gap is recorded, not hidden. The separately authored
-[replacement engineering contract v1.2](../spec/replacement-contract-v1.md)
-provides traced integration and acceptance boundaries without claiming to import
-the originals or complete #236.
+The original specification, figures and mockups remain unavailable.
+[#236](https://github.com/CompleteTech-Review/completetech-review-engine/issues/236)
+tracks import of the original specification and figures with provenance and
+comparison against the recreations. The level 1 positions in section 3 apply
+to the originals once imported.
 
 ## 2. Level 2 — derived and governance sources
 
@@ -40,6 +39,20 @@ the originals or complete #236.
 | ADRs                             | CompleteTech LLC | `docs/adr/`                              | 0007 superseded; 0001–0006, 0008–0010 and 0012–0014 accepted | Accepted ADRs bind decisions                                                       |
 | Runbooks and SLOs                | Operations       | `docs/operations/README.md`              | Individual documents                                         | Operational guides present; completeness and drills remain tracked by their issues |
 | Replacement engineering contract | Engineering      | `docs/spec/replacement-contract-v1.md`   | 1.2                                                          | New derivation; original spec and figures remain unavailable                       |
+
+### Supplemental working sources
+
+On 24 December 2026 the owner approved recording two recreations as supplemental
+documentation for engineering work. Both derive from the approved manifest,
+requirements and accepted decisions.
+
+- [Product Spec v1.2, recreated edition 2](../spec/product-spec-v1.2-reconstructed.md)
+- [Unified v1 figures 00, 05 and 08–16, recreated edition 2](../figures/README.md).
+  Figure 13 is inferred.
+
+The [replacement engineering contract v1.2](../spec/replacement-contract-v1.md)
+remains in force for integration and acceptance. The working sources leave the
+precedence of accepted ADRs, owner decisions and the approved manifest unchanged.
 
 ## 3. Authority order
 

@@ -1,0 +1,14 @@
+flowchart TB
+  accTitle: Figure 10 — Project view rollout
+  accDescr: Use the view registry and current Project fields for the initial seven views. Introduce the V2 groups after the M1 exit gate. The roadmap needs approved dates.
+  A("View registry"):::start --> C["Configure the seven V1 views"]
+  B("Project fields"):::start --> C
+  C --> D["Verify filters, grouping and sort order"]
+  D --> E{"M1 exit met?"}:::choice
+  E -->|No| F("Keep the V1 views"):::hold
+  E -->|Yes| G["Add the V2 groups"]
+  G --> H("Defer roadmap until dates are set"):::done
+  classDef start fill:#183957,color:#ffffff,stroke:#183957,stroke-width:1.5px
+  classDef choice fill:#fff4da,color:#643d08,stroke:#b27720,stroke-width:1.5px
+  classDef done fill:#dcf6ec,color:#065747,stroke:#167760,stroke-width:1.5px
+  classDef hold fill:#fff0e9,color:#883620,stroke:#bd6243,stroke-width:1.5px
