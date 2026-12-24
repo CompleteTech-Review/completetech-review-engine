@@ -24,7 +24,7 @@ const flags = {
   CTR_TEST_PG_BINDIR: '/configured/postgresql/bin',
 };
 
-const dbFlags = { ...flags, CTR_REFERENCE_EXPERIMENTS: '1' };
+const dbFlags = { ...flags, CTR_REFERENCE_EXPERIMENTS: '1', CTR_DB_CORE_PARTITION: '1' };
 
 const apiFlags = {
   ...flags,

@@ -64,6 +64,8 @@ jobs:
 
       - name: Unit tests
         run: pnpm test
+        env:
+          CTR_DB_CORE_PARTITION: '1'
 
       - name: Build
         run: pnpm build

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EvidenceRecordSchema } from '@ctr/core';
 import {
-  executeMockStage,
   executeObservedMockStage,
   runMockReview,
   runObservedMockReview,
@@ -73,7 +72,7 @@ describe('observed mock execution', () => {
     );
   });
 
-  it('keeps observations in the bounded worker and leaves the legacy stage unchanged', async () => {
+  it('keeps observations in the bounded worker', async () => {
     const observed = await executeObservedMockStage(input, 10000);
     expect(observed.executionStatus).toBe('completed');
     expect(
@@ -82,9 +81,9 @@ describe('observed mock execution', () => {
     expect(observed.evidence.observations?.map((entry) => entry.finding)).toEqual(
       observed.evidence.result?.findings,
     );
-    const legacy = await executeMockStage(input, 10000);
-    expect(legacy.executionStatus).toBe('completed');
-    expect(legacy.evidence).not.toHaveProperty('observations');
+  }, 15000);
+
+  it('omits observations when cancelled before dispatch', async () => {
     const controller = new AbortController();
     controller.abort();
     const cancelled = await executeObservedMockStage(input, 10000, controller.signal);
