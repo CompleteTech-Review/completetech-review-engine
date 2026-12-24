@@ -92,6 +92,14 @@ class ImagesWorkflowTests(unittest.TestCase):
     def test_top_level_permissions_are_read_only(self) -> None:
         self.assertEqual(self.data["permissions"], {"contents": "read"})
 
+    def test_build_records_expire_after_14_days_and_digests_keep_default_retention(self) -> None:
+        for job, name in ((self.build, "Build"), (self.publish, "Build and push")):
+            with self.subTest(step=name):
+                step = steps_named(job)[name]
+                env = {**self.data.get("env", {}), **job.get("env", {}), **step.get("env", {})}
+                self.assertEqual(env.get("DOCKER_BUILD_RECORD_RETENTION_DAYS"), "14")
+        self.assertNotIn("retention-days", steps_named(self.publish)["Upload digest"]["with"])
+
     def test_concurrency_group_is_unchanged_and_cancels_only_pull_requests(self) -> None:
         concurrency = self.data["concurrency"]
         self.assertEqual(concurrency["group"], "images-${{ github.workflow }}-${{ github.ref }}")
