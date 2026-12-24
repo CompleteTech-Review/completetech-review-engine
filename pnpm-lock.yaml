@@ -144,6 +144,9 @@ importers:
       '@ctr/github-app':
         specifier: workspace:*
         version: link:../../packages/github-app
+      '@ctr/planner':
+        specifier: workspace:*
+        version: link:../../packages/planner
       '@ctr/queue':
         specifier: workspace:*
         version: link:../../packages/queue
