@@ -16,7 +16,8 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
   it('seals a verified baseline and atomically audits authorized, denied, invalid and replayed edits', async () => {
     const binding = await fixture.seedBinding();
     await fixture.store.putPreview(fixture.previewInput(binding));
-    const body = 'Round one\n- [ ] 5A Alpha\n- [ ] 5B Beta\n- [ ] 6A Yes\n- [ ] 6B No';
+    const body =
+      'Round one\n- [ ] Background task\nQuestion 5: First?\n- [ ] 5A Alpha\n- [ ] 5B Beta\nQuestion 6: Second?\n- [ ] 6A Yes\n- [ ] 6B No';
     const registration = {
       tenantId: binding.tenantId,
       repositoryId: binding.repositoryId,
@@ -58,8 +59,51 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
         },
       ],
     };
-    const round = await fixture.store.registerInterviewRound(registration);
+    await expect(
+      fixture.store.registerInterviewRound({
+        ...registration,
+        questions: registration.questions.map((q, i) => (i ? q : { ...q, prompt: 'Wrong?' })),
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid_input' });
+    const dupBody = body.replace('Question 5: First?', 'Question 5: First?\nQuestion 5: First?');
+    await expect(
+      fixture.store.registerInterviewRound({
+        ...registration,
+        body: dupBody,
+        bodyHash: plannerHash(dupBody),
+        liveCommentHash: plannerHash(dupBody),
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid_input' });
+    const hidden = body.replace('Question 5: First?', 'Question 5: First?<!-- hidden -->');
+    await expect(
+      fixture.store.registerInterviewRound({
+        ...registration,
+        body: hidden,
+        bodyHash: plannerHash(hidden),
+        liveCommentHash: plannerHash(hidden),
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid_input' });
+    await expect(
+      fixture.store.registerInterviewRound({ ...registration, sessionKey: 'bad\ud800' }),
+    ).rejects.toMatchObject({ reason: 'invalid_input' });
+    await expect(
+      fixture.store.registerInterviewRound({
+        ...registration,
+        questions: registration.questions.map((q, i) => (i ? q : { ...q, prompt: 'bad\ud800' })),
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid_input' });
+    const withExtras = {
+      ...registration,
+      questions: registration.questions.map((q) => ({
+        ...q,
+        extra: 'ignored',
+        options: q.options.map((o) => ({ ...o, extra: 'ignored' })),
+      })),
+      engagements: registration.engagements.map((e) => ({ ...e, extra: 'ignored' })),
+    };
+    const round = await fixture.store.registerInterviewRound(withExtras);
     expect(await fixture.store.registerInterviewRound(registration)).toEqual(round);
+    expect(await fixture.store.registerInterviewRound(withExtras)).toEqual(round);
     await expect(
       fixture.store.registerInterviewRound({ ...registration, liveActorId: 334 }),
     ).rejects.toMatchObject({ reason: 'conflict' });
@@ -94,6 +138,9 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
         permission,
         permissionSource: 'github_live' as const,
         permissionCheckedAt: new Date().toISOString(),
+        liveReadConfirmed: true,
+        liveScopeMatches: true,
+        liveActorIsBot: true,
         liveCommentHash: plannerHash(content),
         liveAppId: binding.githubAppId,
         liveActorId: 333,
@@ -126,12 +173,60 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
         )
       ).result.outcome,
     ).toBe('invalid');
-    expect((await edit(answer, 6, 'write', { liveAppId: 999 })).result.outcome).toBe('stale');
-    expect((await edit(answer, 7, 'write', { actorId: 456 })).result.outcome).toBe('stale');
     expect(
-      (await edit(answer, 8, 'write', { permissionSource: 'unresolved', permission: 'none' }))
-        .result.outcome,
-    ).toBe('unavailable');
+      (await edit(answer.replace('[ ] Background task', '[x] Background task'), 6)).result.outcome,
+    ).toBe('invalid');
+    expect(
+      (
+        await edit(answer, 7, 'write', {
+          liveAppId: null,
+          permissionSource: 'unresolved',
+          permission: 'none',
+        })
+      ).result.outcome,
+    ).toBe('stale');
+    expect((await edit(answer, 8, 'write', { actorId: 456 })).result.outcome).toBe('stale');
+    const unavailable = await edit(answer, 9, 'write', {
+      liveReadConfirmed: false,
+      permissionSource: 'unresolved',
+      permission: 'none',
+    });
+    expect(unavailable.result.outcome).toBe('unavailable');
+    // One acquisition cannot be upgraded, but a redelivery gets a new fence and fresh permission.
+    expect(
+      await fixture.store.recordInterviewDecision({
+        ...unavailable.input,
+        permission: 'write',
+        permissionSource: 'github_live',
+      }),
+    ).toEqual(unavailable.result);
+    const retry = await fixture.store.loadDelivery(unavailable.input);
+    const retryInput = {
+      ...unavailable.input,
+      observationFence: retry!.observationFence!,
+      liveReadConfirmed: true,
+      permission: 'write' as const,
+      permissionSource: 'github_live' as const,
+      permissionCheckedAt: new Date().toISOString(),
+    };
+    const retried = await fixture.store.recordInterviewDecision(retryInput);
+    expect(retried.outcome).toBe('accepted');
+    expect(await fixture.store.recordInterviewDecision(retryInput)).toEqual(retried);
+    const delayed = await edit(answer, 10, 'write', {
+      permissionSource: 'unresolved',
+      permission: 'none',
+    });
+    expect(delayed.result.outcome).toBe('unavailable');
+    expect((await edit(answer + '\nchanged', 11)).result.outcome).toBe('invalid');
+    const delayedFence = await fixture.store.loadDelivery(delayed.input);
+    const staleRetry = await fixture.store.recordInterviewDecision({
+      ...delayed.input,
+      observationFence: delayedFence!.observationFence!,
+      permission: 'write',
+      permissionSource: 'github_live',
+      permissionCheckedAt: new Date().toISOString(),
+    });
+    expect(staleRetry.outcome).toBe('stale');
     const pending = await fixture.seedDelivery({
       binding,
       body: answer,
@@ -141,7 +236,7 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
       userType: 'Bot',
       senderType: 'User',
       action: 'edited',
-      updatedAt: time(9),
+      updatedAt: time(12),
     });
     const acquired = await fixture.store.loadDelivery(pending);
     const superseding = await fixture.store.loadDelivery(pending);
@@ -151,28 +246,28 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
         ...first.input,
         referenceId: pending.referenceId,
         observationFence: acquired!.observationFence!,
-        liveUpdatedAt: time(9),
+        liveUpdatedAt: time(12),
       }),
     ).rejects.toMatchObject({ reason: 'conflict' });
     await fixture.postgres.admin.query(
       `INSERT INTO ${fixture.table('planner_interview_completions')} (tenant_id,interview_id) SELECT tenant_id,id FROM ${fixture.table('planner_interviews')} WHERE tenant_id=$1`,
       [binding.tenantId],
     );
-    expect((await edit(answer, 10)).result.outcome).toBe('stale');
+    expect((await edit(answer, 13)).result.outcome).toBe('stale');
     const rows = await fixture.postgres.admin.query(
       `SELECT outcome,count(*)::int AS count FROM ${fixture.table('planner_interview_observations')} GROUP BY outcome`,
     );
     expect(Object.fromEntries(rows.rows.map((r) => [r.outcome, r.count]))).toEqual({
-      accepted: 1,
+      accepted: 2,
       denied: 1,
-      invalid: 3,
-      stale: 5,
-      unavailable: 1,
+      invalid: 5,
+      stale: 6,
+      unavailable: 2,
     });
     const answers = await fixture.postgres.admin.query(
       `SELECT option_key FROM ${fixture.table('planner_interview_answers')} ORDER BY option_key`,
     );
-    expect(answers.rows.map((r) => r.option_key)).toEqual(['A', 'B']);
+    expect(answers.rows.map((r) => r.option_key)).toEqual(['A', 'A', 'B', 'B']);
     await expect(
       fixture.database.transaction(binding.tenantId, async (q) =>
         q.query(

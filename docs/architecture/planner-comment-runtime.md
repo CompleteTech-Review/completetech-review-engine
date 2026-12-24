@@ -87,7 +87,7 @@ App identity. It does not create or edit the comment. The round JSON has this sh
   "roundLimit": 2,
   "roundNumber": 1,
   "commentId": 12345,
-  "body": "Choose one:\n- [ ] 5A Alpha\n- [ ] 5B Beta",
+  "body": "Question 5: Choose one\n- [ ] 5A Alpha\n- [ ] 5B Beta",
   "engagements": [{ "specialistId": "writer", "reason": "Example scope" }],
   "questions": [
     {
@@ -104,9 +104,10 @@ App identity. It does not create or edit the comment. The round JSON has this sh
 }
 ```
 
-One to three questions and two to 26 options per question are supported. Each option
-must have exactly one baseline line `- [ ] <question><option> <text>`; option keys
-are uppercase letters. An edit can change only these checkbox markers and must check
+One to three questions and two to 26 options per question are supported. Each question
+has exactly one visible plain-text line `Question <number>: <prompt>` immediately
+followed by its option lines in key order. Each option has exactly one baseline line
+`- [ ] <question><option> <text>`; option keys are uppercase letters. An edit can change only these checkbox markers and must check
 exactly one option for every question. The durable transaction retains accepted
 choices and audits rejected or unavailable attempts. It rechecks the current session,
 registered round, signed delivery, latest acquisition fence, live bot comment and
@@ -114,6 +115,12 @@ the editing sender's current repository permission. The sender is taken from the
 signed event, not from the bot comment author. Replays are idempotent; stale,
 conflicting or unorderable edits cannot grant authority. No checkbox answer approves
 a preview, creates a draft, posts a reply or enables any object write.
+
+A successful live read that differs from the signed edit is stale. A temporary
+comment, issue or permission read failure records an unavailable attempt without
+acknowledging the delivery; a retry acquires a new fence and rechecks authority.
+Only a terminal decision can be acknowledged, and replay cannot create another
+terminal answer.
 
 The signed event's comment update timestamp must equal the live GitHub timestamp and
 be strictly newer than previously observed edits. GitHub timestamps have one-second

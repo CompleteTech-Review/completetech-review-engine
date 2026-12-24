@@ -285,7 +285,7 @@ function harness(command = `/approve-plan 1 ${preview.hash}`) {
 describe('actual planner processor with protocol doubles', () => {
   it('registers an operator round only after reading the exact app-owned issue comment', async () => {
     const h = harness();
-    const body = '- [ ] 5A Yes\n- [ ] 5B No';
+    const body = 'Question 5: Choose\n- [ ] 5A Yes\n- [ ] 5B No';
     Object.assign(h.live, {
       actorType: 'Bot',
       actorId: 420,
@@ -408,6 +408,9 @@ describe('actual planner processor with protocol doubles', () => {
         liveAppId: 12,
         liveCommentHash: sha256(h.delivery.commentBody),
         liveUpdatedAt: '2026-12-24T10:00:00Z',
+        liveReadConfirmed: true,
+        liveScopeMatches: true,
+        liveActorIsBot: true,
         permission: 'write',
         permissionSource: 'github_live',
       }),
@@ -445,16 +448,64 @@ describe('actual planner processor with protocol doubles', () => {
       });
       const decision = vi
         .spyOn(h.store, 'recordInterviewDecision')
-        .mockResolvedValue({ id: receiptId, outcome: 'unavailable' });
+        .mockResolvedValue({ id: receiptId, outcome: 'stale' });
       expect(await h.processor.process(input)).toMatchObject({
-        decision: 'unavailable',
+        decision: 'stale',
         ackable: true,
       });
       expect(decision).toHaveBeenCalledWith(
-        expect.objectContaining({ permissionSource: 'unresolved' }),
+        expect.objectContaining({ permissionSource: 'unresolved', liveReadConfirmed: true }),
         expect.any(AbortSignal),
       );
       expect(h.events).not.toContain('permission');
+      await h.processor.close();
+    },
+  );
+
+  it.each(['comment', 'issue', 'permission'] as const)(
+    'leaves the edited round unacknowledged when the live %s read fails',
+    async (failure) => {
+      const h = harness('Question 5: Choose\n- [x] 5A Yes\n- [ ] 5B No');
+      Object.assign(h.delivery, {
+        action: 'edited',
+        commentAuthorId: 420,
+        payload: {
+          sender: { id: 42, type: 'User', login: 'actor' },
+          comment: { user: { id: 420, type: 'Bot' } },
+        },
+      });
+      Object.assign(h.live, {
+        actorType: 'Bot',
+        actorId: 420,
+        actorLogin: 'planner[bot]',
+        appId: 12,
+        updatedAt: '2026-12-24T10:00:00Z',
+      });
+      vi.spyOn(h.store, 'getInterviewRound').mockResolvedValue({
+        roundId: sessionId,
+        body: 'baseline',
+        questions: [],
+      });
+      const decision = vi
+        .spyOn(h.store, 'recordInterviewDecision')
+        .mockResolvedValue({ id: receiptId, outcome: 'unavailable' });
+      if (failure === 'comment')
+        vi.spyOn(h.client, 'getComment').mockRejectedValue(new Error('outage'));
+      if (failure === 'issue')
+        vi.spyOn(h.client, 'getIssue').mockRejectedValue(new Error('outage'));
+      if (failure === 'permission') h.flags.permissionUnavailable = true;
+      expect(await h.processor.process(input)).toMatchObject({
+        kind: 'interview_answer',
+        decision: 'unavailable',
+        ackable: false,
+      });
+      expect(decision).toHaveBeenCalledWith(
+        expect.objectContaining({
+          permissionSource: 'unresolved',
+          liveReadConfirmed: failure !== 'comment',
+        }),
+        expect.any(AbortSignal),
+      );
       await h.processor.close();
     },
   );

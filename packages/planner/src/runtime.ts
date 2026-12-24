@@ -35,7 +35,14 @@ export type PlannerProcessResult =
       kind: 'interview_answer';
       ackable: true;
       auditId: string;
-      decision: 'accepted' | 'denied' | 'unavailable' | 'invalid' | 'stale';
+      decision: 'accepted' | 'denied' | 'invalid' | 'stale';
+      plannerWrites: false;
+    }>
+  | Readonly<{
+      kind: 'interview_answer';
+      ackable: false;
+      auditId: string;
+      decision: 'unavailable';
       plannerWrites: false;
     }>
   | Readonly<{
@@ -223,37 +230,42 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
           let permissionSource: 'github_live' | 'unresolved' = 'unresolved';
           let permissionCheckedAt = new Date().toISOString();
           let liveCommentHash: string | undefined;
-          let liveAppId: number | undefined;
+          let liveAppId: number | null | undefined;
           let liveActorId: number | undefined;
           let liveUpdatedAt: string | undefined;
+          let liveReadConfirmed = false;
+          let liveScopeMatches: boolean | undefined;
+          let liveActorIsBot: boolean | undefined;
           try {
             const live = await client.getComment(delivery.commentId, signal);
+            liveReadConfirmed = true;
+            if (live.id !== delivery.commentId || live.issueNumber !== delivery.issueNumber)
+              liveScopeMatches = false;
+            liveActorIsBot = live.actorType === 'Bot';
+            liveCommentHash = hash(live.body);
+            liveAppId = live.appId;
+            liveActorId = live.actorId;
+            liveUpdatedAt = live.updatedAt;
+            const issue = await client.getIssue(delivery.issueNumber, signal);
+            liveScopeMatches = liveScopeMatches !== false && issue.number === delivery.issueNumber;
             if (
-              live.id === delivery.commentId &&
-              live.issueNumber === delivery.issueNumber &&
-              live.actorType === 'Bot' &&
+              liveScopeMatches &&
+              liveActorIsBot &&
               live.appId === delivery.binding.githubAppId &&
               live.actorId === delivery.commentAuthorId &&
               live.body === delivery.commentBody &&
               author.type === 'Bot'
             ) {
-              const issue = await client.getIssue(delivery.issueNumber, signal);
-              if (issue.number === delivery.issueNumber) {
-                liveCommentHash = hash(live.body);
-                liveAppId = live.appId;
-                liveActorId = live.actorId;
-                liveUpdatedAt = live.updatedAt;
-                if (
-                  sender.type === 'User' &&
-                  typeof sender.login === 'string' &&
-                  login.test(sender.login)
-                ) {
-                  const checked = await client.getPermission(actorLogin, delivery.senderId, signal);
-                  if (checked.actorId === delivery.senderId) {
-                    permission = checked.permission;
-                    permissionSource = 'github_live';
-                    permissionCheckedAt = checked.checkedAt;
-                  }
+              if (
+                sender.type === 'User' &&
+                typeof sender.login === 'string' &&
+                login.test(sender.login)
+              ) {
+                const checked = await client.getPermission(actorLogin, delivery.senderId, signal);
+                if (checked.actorId === delivery.senderId) {
+                  permission = checked.permission;
+                  permissionSource = 'github_live';
+                  permissionCheckedAt = checked.checkedAt;
                 }
               }
             }
@@ -270,6 +282,9 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
               permission,
               permissionSource,
               permissionCheckedAt,
+              liveReadConfirmed,
+              ...(liveScopeMatches === undefined ? {} : { liveScopeMatches }),
+              ...(liveActorIsBot === undefined ? {} : { liveActorIsBot }),
               ...(liveCommentHash === undefined ? {} : { liveCommentHash }),
               ...(liveAppId === undefined ? {} : { liveAppId }),
               ...(liveActorId === undefined ? {} : { liveActorId }),
@@ -278,6 +293,14 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
             signal,
           );
           if (signal.aborted) return unavailable();
+          if (decision.outcome === 'unavailable')
+            return Object.freeze({
+              kind: 'interview_answer',
+              ackable: false,
+              auditId: decision.id,
+              decision: 'unavailable',
+              plannerWrites: false,
+            });
           return Object.freeze({
             kind: 'interview_answer',
             ackable: true,

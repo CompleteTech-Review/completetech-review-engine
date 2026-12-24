@@ -105,6 +105,10 @@ const server = createServer((request, response) => {
       return;
     }
     if (suffix === '/issues/7') {
+      if (state.issueUnavailable) {
+        json(response, { message: 'Synthetic issue outage' }, 500);
+        return;
+      }
       json(response, {
         id: 5007,
         number: 7,
@@ -127,6 +131,10 @@ const server = createServer((request, response) => {
     }
     const comment = /^\/issues\/comments\/(\d+)$/.exec(suffix);
     if (comment) {
+      if (state.commentUnavailable) {
+        json(response, { message: 'Synthetic comment outage' }, 500);
+        return;
+      }
       const item = state.comments.find((value) => value.id === Number(comment[1]));
       assert.ok(item);
       if (state.holdComment === item.id) {
@@ -283,7 +291,8 @@ try {
   // against the same owned PostgreSQL and loopback GitHub protocol as commands.
   {
     const interview = await scenario();
-    const roundBody = 'Synthetic round\n- [ ] 5A Alpha\n- [ ] 5B Beta\n- [ ] 6A One\n- [ ] 6B Two';
+    const roundBody =
+      'Synthetic round\nQuestion 5: Pick one\n- [ ] 5A Alpha\n- [ ] 5B Beta\nQuestion 6: Pick another\n- [ ] 6A One\n- [ ] 6B Two';
     const roundComment = {
       id: interview.delivery.commentId + 1_000_000,
       issue_url: `https://api.github.com/repos/${interview.binding.owner}/${interview.binding.repo}/issues/7`,
@@ -323,6 +332,16 @@ try {
       ],
     });
     const postsBeforeInterview = postCount;
+    const mismatchedPrompt = JSON.parse(roundText);
+    mismatchedPrompt.questions[0].prompt = 'A different question';
+    await assert.rejects(() =>
+      interview.processor.registerInterviewRound({
+        tenantId: interview.binding.tenantId,
+        repositoryId: interview.binding.repositoryId,
+        issueNumber: 7,
+        roundText: JSON.stringify(mismatchedPrompt),
+      }),
+    );
     const registration = await interview.processor.registerInterviewRound({
       tenantId: interview.binding.tenantId,
       repositoryId: interview.binding.repositoryId,
@@ -387,17 +406,31 @@ try {
     assert.equal((await interview.processor.process(collision)).decision, 'stale');
     const older = await editRound(selected, 20);
     assert.equal((await interview.processor.process(older)).decision, 'stale');
-    roundComment.performed_via_github_app = { id: 999 };
-    const wrongApp = await editRound(selected, 16);
-    assert.equal((await interview.processor.process(wrongApp)).decision, 'unavailable');
-    roundComment.performed_via_github_app = { id: 42 };
-    interview.state.permissionUnavailable = true;
-    const permissionUnavailable = await editRound(selected, 15);
-    assert.equal(
-      (await interview.processor.process(permissionUnavailable)).decision,
-      'unavailable',
+    const invalidPrompt = await editRound(
+      selected.replace('Question 5: Pick one', 'Question 5: Different'),
+      16,
     );
-    interview.state.permissionUnavailable = false;
+    assert.equal((await interview.processor.process(invalidPrompt)).decision, 'invalid');
+    roundComment.performed_via_github_app = { id: 999 };
+    const wrongApp = await editRound(selected, 15);
+    assert.equal((await interview.processor.process(wrongApp)).decision, 'stale');
+    roundComment.performed_via_github_app = { id: 42 };
+    for (const [field, secondsAgo] of [
+      ['commentUnavailable', 14],
+      ['issueUnavailable', 13],
+      ['permissionUnavailable', 12],
+    ]) {
+      interview.state[field] = true;
+      const pending = await editRound(selected, secondsAgo);
+      const unavailable = await interview.processor.process(pending);
+      assert.equal(unavailable.decision, 'unavailable');
+      assert.equal(unavailable.ackable, false);
+      interview.state[field] = false;
+      const recovered = await interview.processor.process(pending);
+      assert.equal(recovered.decision, 'accepted');
+      assert.equal(recovered.ackable, true);
+      assert.deepEqual(await interview.processor.process(pending), recovered);
+    }
 
     // An older acquisition cannot commit after a newer one observed a different edit.
     let releaseOld;
@@ -418,27 +451,29 @@ try {
     });
     const oldInput = await editRound(
       roundBody.replace('[ ] 5A', '[x] 5A').replace('[ ] 6A', '[x] 6A'),
-      14,
+      11,
     );
     const oldWork = holding.process(oldInput);
     try {
       await deadline(oldHeld);
       const newerInput = await editRound(
         roundBody.replace('[ ] 5B', '[x] 5B').replace('[ ] 6B', '[x] 6B'),
-        13,
+        10,
       );
       assert.equal((await interview.processor.process(newerInput)).decision, 'accepted');
     } finally {
       releaseOld();
     }
     assert.equal((await deadline(oldWork)).ackable, false);
-    assert.equal((await interview.processor.process(oldInput)).decision, 'unavailable');
+    const staleReplay = await interview.processor.process(oldInput);
+    assert.equal(staleReplay.decision, 'stale');
+    assert.equal(staleReplay.ackable, true);
     const retainedAnswers = await fixture.database.transaction(interview.binding.tenantId, (q) =>
       q.query('SELECT count(*)::int AS count FROM planner_interview_answers WHERE tenant_id=$1', [
         interview.binding.tenantId,
       ]),
     );
-    assert.equal(retainedAnswers.rows[0].count, 4);
+    assert.equal(retainedAnswers.rows[0].count, 10);
     const observations = await fixture.database.transaction(interview.binding.tenantId, (q) =>
       q.query(
         'SELECT outcome, count(*)::int AS count FROM planner_interview_observations WHERE tenant_id=$1 GROUP BY outcome ORDER BY outcome',
@@ -446,10 +481,10 @@ try {
       ),
     );
     assert.deepEqual(observations.rows, [
-      { outcome: 'accepted', count: 2 },
+      { outcome: 'accepted', count: 5 },
       { outcome: 'denied', count: 1 },
-      { outcome: 'invalid', count: 2 },
-      { outcome: 'stale', count: 2 },
+      { outcome: 'invalid', count: 3 },
+      { outcome: 'stale', count: 4 },
       { outcome: 'unavailable', count: 3 },
     ]);
     assert.equal(postCount, postsBeforeInterview);

@@ -154,8 +154,11 @@ export interface PlannerInterviewDecisionInput {
   readonly observationFence: string;
   readonly actorId: number;
   readonly actorLogin: string;
+  readonly liveReadConfirmed?: boolean;
+  readonly liveScopeMatches?: boolean;
+  readonly liveActorIsBot?: boolean;
   readonly liveCommentHash?: string;
-  readonly liveAppId?: number;
+  readonly liveAppId?: number | null;
   readonly liveActorId?: number;
   readonly liveUpdatedAt?: string;
   readonly permission: PlannerPermission;
@@ -594,9 +597,44 @@ function interviewChoices(
         return null;
       if (choices.has(option.questionId)) return null;
       choices.set(option.questionId, option.key);
-    } else if (line !== next || /^- \[[ xX]\]/u.test(line)) return null;
+    } else if (line !== next) return null;
   }
   return seen.size === expected.size ? choices : null;
+}
+// The structured question is the text people actually see above its options.
+// Keep this representation plain so Markdown cannot hide or alter the prompt.
+function validInterviewBaseline(
+  body: string,
+  questions: readonly PlannerInterviewQuestionInput[],
+): boolean {
+  const lines = body.split('\n');
+  const expectedPrompts = new Set<string>();
+  let previous = -1;
+  for (const q of [...questions].sort((a, b) => a.position - b.position)) {
+    if (
+      q.prompt.trim() !== q.prompt ||
+      / {2}|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}*_`~\\<>[\]&#]/u.test(q.prompt)
+    )
+      return false;
+    const prompt = `Question ${q.question}: ${q.prompt}`;
+    const index = lines.indexOf(prompt);
+    if (index <= previous || lines.lastIndexOf(prompt) !== index) return false;
+    expectedPrompts.add(prompt);
+    const options = [...q.options].sort((a, b) => a.key.localeCompare(b.key));
+    for (const [offset, option] of options.entries())
+      if (lines[index + offset + 1] !== `- [ ] ${q.question}${option.key} ${option.text}`)
+        return false;
+    previous = index + options.length;
+  }
+  const registeredNumbers = new Set(questions.map((q) => String(q.question)));
+  return lines.every((line) => {
+    if (/^Question [0-9]+:/u.test(line) && !expectedPrompts.has(line)) return false;
+    const checkbox = /^- \[[ xX]\] ([0-9]+)[A-Z] /u.exec(line);
+    if (!checkbox || !registeredNumbers.has(checkbox[1]!)) return true;
+    return questions.some((q) =>
+      q.options.some((o) => line === `- [ ] ${q.question}${o.key} ${o.text}`),
+    );
+  });
 }
 async function interviewQuestions(
   q: TenantQueries,
@@ -754,7 +792,8 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
         v.trim().length > 0 &&
         !v.includes('\0') &&
         !v.includes('\r') &&
-        !v.includes('\n');
+        !v.includes('\n') &&
+        Buffer.from(v).toString('utf8') === v;
       requireInput(
         positive(x.issueNumber) &&
           x.issueNumber <= 2147483647 &&
@@ -831,7 +870,9 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           })),
         })),
       );
-      requireInput(parsed !== null && parsed.size === 0);
+      requireInput(
+        parsed !== null && parsed.size === 0 && validInterviewBaseline(x.body, x.questions),
+      );
       return run(
         x.tenantId,
         async (q) => {
@@ -864,7 +905,9 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             if (
               !isDeepStrictEqual(
                 engagements,
-                [...x.engagements].sort((a, b) => a.specialistId.localeCompare(b.specialistId)),
+                x.engagements
+                  .map((e) => ({ specialistId: e.specialistId, reason: e.reason }))
+                  .sort((a, b) => a.specialistId.localeCompare(b.specialistId)),
               )
             )
               return bad('conflict');
@@ -898,8 +941,13 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
               const wanted = [...x.questions]
                 .sort((a, b) => a.position - b.position)
                 .map((v) => ({
-                  ...v,
-                  options: [...v.options].sort((a, b) => a.key.localeCompare(b.key)),
+                  question: v.question,
+                  position: v.position,
+                  specialistId: v.specialistId,
+                  prompt: v.prompt,
+                  options: v.options
+                    .map((o) => ({ key: o.key, text: o.text }))
+                    .sort((a, b) => a.key.localeCompare(b.key)),
                 }));
               const sealed =
                 (
@@ -1057,6 +1105,9 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
         observationFence: input.observationFence,
         actorId: input.actorId,
         actorLogin: input.actorLogin,
+        liveReadConfirmed: input.liveReadConfirmed,
+        liveScopeMatches: input.liveScopeMatches,
+        liveActorIsBot: input.liveActorIsBot,
         liveCommentHash: input.liveCommentHash,
         liveAppId: input.liveAppId,
         liveActorId: input.liveActorId,
@@ -1075,9 +1126,12 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           (x.permissionSource === 'github_live' || x.permissionSource === 'unresolved') &&
           typeof x.permissionCheckedAt === 'string' &&
           Number.isFinite(Date.parse(x.permissionCheckedAt)) &&
+          (x.liveReadConfirmed === undefined || typeof x.liveReadConfirmed === 'boolean') &&
+          (x.liveScopeMatches === undefined || typeof x.liveScopeMatches === 'boolean') &&
+          (x.liveActorIsBot === undefined || typeof x.liveActorIsBot === 'boolean') &&
           (x.liveCommentHash === undefined ||
             (typeof x.liveCommentHash === 'string' && hash.test(x.liveCommentHash))) &&
-          (x.liveAppId === undefined || positive(x.liveAppId)) &&
+          (x.liveAppId === undefined || x.liveAppId === null || positive(x.liveAppId)) &&
           (x.liveActorId === undefined || positive(x.liveActorId)) &&
           (x.liveUpdatedAt === undefined || validGithubTime(x.liveUpdatedAt)),
       );
@@ -1115,8 +1169,9 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           await lock(q, 'planner-interview:' + x.tenantId + ':' + String(round.interview_id));
           const existing = (
             await q.query<Row>(
-              'SELECT id,outcome FROM planner_interview_observations WHERE tenant_id=$1 AND reference_id=$2',
-              [x.tenantId, x.referenceId],
+              `SELECT id,outcome FROM planner_interview_observations WHERE tenant_id=$1 AND reference_id=$2
+               AND (outcome <> 'unavailable' OR fence_id=$3) ORDER BY (outcome <> 'unavailable') DESC LIMIT 1`,
+              [x.tenantId, x.referenceId, x.observationFence],
             )
           ).rows[0];
           if (existing)
@@ -1154,17 +1209,29 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           const eventTime = validGithubTime(comment?.updated_at) ? comment.updated_at : null;
           const prior = (
             await q.query<Row>(
-              'SELECT max(event_updated_at)::text AS latest FROM planner_interview_observations WHERE tenant_id=$1 AND round_id=$2',
-              [x.tenantId, round.id],
+              'SELECT max(event_updated_at)::text AS latest FROM planner_interview_observations WHERE tenant_id=$1 AND round_id=$2 AND reference_id<>$3',
+              [x.tenantId, round.id, x.referenceId],
             )
           ).rows[0];
-          const live =
-            identityMatches &&
-            x.liveCommentHash === digest(checked.commentBody) &&
-            x.liveAppId === checked.binding.githubAppId &&
-            x.liveActorId === checked.commentAuthorId &&
-            eventTime !== null &&
-            x.liveUpdatedAt === eventTime;
+          const confirmedMismatch =
+            x.liveReadConfirmed === true &&
+            (x.liveScopeMatches === false ||
+              x.liveActorIsBot === false ||
+              (x.liveCommentHash !== undefined &&
+                x.liveCommentHash !== digest(checked.commentBody)) ||
+              (x.liveAppId !== undefined && x.liveAppId !== checked.binding.githubAppId) ||
+              (x.liveActorId !== undefined && x.liveActorId !== checked.commentAuthorId) ||
+              (x.liveUpdatedAt !== undefined &&
+                eventTime !== null &&
+                x.liveUpdatedAt !== eventTime));
+          const liveComplete =
+            x.liveReadConfirmed === true &&
+            x.liveScopeMatches === true &&
+            x.liveActorIsBot === true &&
+            x.liveCommentHash !== undefined &&
+            x.liveAppId !== undefined &&
+            x.liveActorId !== undefined &&
+            x.liveUpdatedAt !== undefined;
           const questions = await interviewQuestions(q, x.tenantId, String(round.id));
           const choices = interviewChoices(round.body, checked.commentBody, questions);
           const completed =
@@ -1176,16 +1243,19 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             ).rows.length > 0;
           let outcome: PlannerInterviewOutcome;
           if (
+            !identityMatches ||
+            eventTime === null ||
+            completed ||
+            confirmedMismatch ||
+            (prior?.latest && Date.parse(String(prior.latest)) >= Date.parse(eventTime))
+          )
+            outcome = 'stale';
+          else if (
+            !liveComplete ||
             !(await recentObservation(q, x.permissionCheckedAt)) ||
             x.permissionSource !== 'github_live'
           )
             outcome = 'unavailable';
-          else if (
-            !live ||
-            completed ||
-            (prior?.latest && Date.parse(String(prior.latest)) >= Date.parse(eventTime!))
-          )
-            outcome = 'stale';
           else if (!['admin', 'maintain', 'write'].includes(x.permission)) outcome = 'denied';
           else if (!choices || choices.size !== questions.length) outcome = 'invalid';
           else outcome = 'accepted';
