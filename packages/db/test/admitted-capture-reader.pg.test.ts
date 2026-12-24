@@ -109,6 +109,9 @@ describe.skipIf(!enabled)('admitted capture reader with restricted PostgreSQL ro
     ]);
   });
   it('returns the admitted bytes and real lineage under a nonowner SELECT-only role', async () => {
+    await expect(
+      reader.read({ tenantId, runId, expectedHeadSha: head }, AbortSignal.abort()),
+    ).rejects.toMatchObject({ reason: 'unavailable' });
     const actual = await reader.read({ tenantId, runId, expectedHeadSha: head });
     expect(actual.capture).toMatchObject({
       tenantId,

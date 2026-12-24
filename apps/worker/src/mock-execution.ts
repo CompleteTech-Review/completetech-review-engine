@@ -135,9 +135,35 @@ export function createMockReviewExecutor(
       ) {
         throw new Error('Mock review trusted run binding rejected');
       }
-      const artifact = sharedContext
-        ? await sharedContext.load(tenantId, persisted.runId, headSha)
-        : undefined;
+      let artifact: Awaited<ReturnType<NonNullable<typeof sharedContext>['load']>> | undefined;
+      if (sharedContext) {
+        const contextStop = new AbortController();
+        const contextSignal = signal
+          ? AbortSignal.any([signal, contextStop.signal])
+          : contextStop.signal;
+        contextSignal.throwIfAborted();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let onAbort: (() => void) | undefined;
+        try {
+          const stopped = new Promise<never>((_resolve, reject) => {
+            onAbort = () => reject(contextSignal.reason);
+            contextSignal.addEventListener('abort', onAbort, { once: true });
+            timer = setTimeout(
+              () => contextStop.abort(new Error('Shared context load timed out')),
+              execution.timeoutMs,
+            );
+          });
+          artifact = await Promise.race([
+            sharedContext.load(tenantId, persisted.runId, headSha, contextSignal),
+            stopped,
+          ]);
+          contextSignal.throwIfAborted();
+        } finally {
+          if (timer) clearTimeout(timer);
+          if (onAbort) contextSignal.removeEventListener('abort', onAbort);
+          contextStop.abort();
+        }
+      }
       const contextFiles = artifact
         ? (
             JSON.parse(artifact.encodedContext.slice('ctr-shared-pr-context-v1\n'.length)) as {

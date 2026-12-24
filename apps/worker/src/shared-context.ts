@@ -22,13 +22,18 @@ export function createLocalSharedContext(
     expiresAt,
   );
   return {
-    async load(tenantId: string, runId: string, expectedHeadSha: string) {
-      return consumeSharedPrContext(reader, repository, {
-        tenantId,
-        runId,
-        expectedHeadSha,
-        budgetBytes: 4 * 1024 * 1024,
-      });
+    async load(tenantId: string, runId: string, expectedHeadSha: string, signal?: AbortSignal) {
+      return consumeSharedPrContext(
+        reader,
+        repository,
+        {
+          tenantId,
+          runId,
+          expectedHeadSha,
+          budgetBytes: 4 * 1024 * 1024,
+        },
+        signal,
+      );
     },
   };
 }

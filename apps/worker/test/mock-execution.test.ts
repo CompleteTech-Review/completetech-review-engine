@@ -187,7 +187,7 @@ describe('mock executor and persistence boundary (mocked store unit seam)', () =
       await prepareReview(binding),
     );
     expect(result.status).toBe('completed');
-    expect(load).toHaveBeenCalledWith(tenantId, runId, headSha);
+    expect(load).toHaveBeenCalledWith(tenantId, runId, headSha, expect.any(AbortSignal));
   }, 15000);
 
   it('rejects context files that do not match the independently checked snapshot', async () => {
@@ -207,7 +207,39 @@ describe('mock executor and persistence boundary (mocked store unit seam)', () =
         await prepareReview(binding),
       ),
     ).rejects.toThrow('shared context capture mismatch');
-    expect(load).toHaveBeenCalledWith(tenantId, runId, headSha);
+    expect(load).toHaveBeenCalledWith(tenantId, runId, headSha, expect.any(AbortSignal));
+  });
+
+  it('stops context loading on cancellation and timeout without starting persistence', async () => {
+    const prepared = await prepareReview(binding);
+    const controller = new AbortController();
+    const load = vi.fn(
+      (_tenant: string, _run: string, _head: string, _signal?: AbortSignal) =>
+        new Promise<never>(() => {}),
+    );
+    const executor = createMockReviewExecutor(configuration(), database, { load });
+    controller.abort(new Error('cancelled context'));
+    await expect(executor.execute(prepared, controller.signal)).rejects.toThrow(
+      'cancelled context',
+    );
+    expect(load).not.toHaveBeenCalled();
+
+    const active = new AbortController();
+    const pending = executor.execute(prepared, active.signal);
+    const contextSignal = load.mock.calls[0]![3]!;
+    active.abort(new Error('cancelled while loading'));
+    await expect(pending).rejects.toThrow('cancelled while loading');
+    expect(contextSignal.aborted).toBe(true);
+
+    const config = configuration();
+    const timed = createMockReviewExecutor(
+      { ...config, execution: { ...config.execution, timeoutMs: 1 } },
+      database,
+      { load },
+    );
+    await expect(timed.execute(prepared)).rejects.toThrow('Shared context load timed out');
+    expect(load.mock.calls[1]![3]!.aborted).toBe(true);
+    expect(seam.run).not.toHaveBeenCalled();
   });
 
   it('does not invoke a stage for a repository or PR binding mismatch', async () => {

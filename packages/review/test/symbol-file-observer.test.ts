@@ -11,6 +11,16 @@ const base = {
   content: 'function f() {}',
 };
 describe('one-file syntax observation', () => {
+  it('terminates an active observation on cancellation and releases its slot', async () => {
+    const controller = new AbortController();
+    const pending = observeSymbolFile(base, controller.signal);
+    controller.abort(new Error('cancelled observation'));
+    await expect(pending).rejects.toThrow('cancelled observation');
+    expect((await observeSymbolFile(base)).symbols).toHaveLength(1);
+    await expect(observeSymbolFile(base, controller.signal)).rejects.toThrow(
+      'cancelled observation',
+    );
+  });
   it('uses the literal LF-domain ID oracle and freezes detached output', async () => {
     const data = { ...base };
     const pending = observeSymbolFile(data);

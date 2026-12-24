@@ -49,7 +49,7 @@ export interface AdmittedCaptureRead {
   }>;
 }
 export interface AdmittedCaptureReader {
-  read(request: AdmittedCaptureRequest): Promise<AdmittedCaptureRead>;
+  read(request: AdmittedCaptureRequest, signal?: AbortSignal): Promise<AdmittedCaptureRead>;
   close(): Promise<void>;
 }
 function plain(value: unknown, names: readonly string[]): Record<string, unknown> {
@@ -153,7 +153,10 @@ async function openCaptureReader(
     active: Promise<AdmittedCaptureRead> | undefined,
     closeWork: Promise<void> | undefined,
     quarantined: PoolClient | undefined;
-  const execute = async (request: AdmittedCaptureRequest): Promise<AdmittedCaptureRead> => {
+  const execute = async (
+    request: AdmittedCaptureRequest,
+    signal?: AbortSignal,
+  ): Promise<AdmittedCaptureRead> => {
     let client: PoolClient | undefined,
       began = false,
       broken = false,
@@ -171,10 +174,12 @@ async function openCaptureReader(
       client = await ownedPool.connect();
       client.on('error', onError);
       client.on('end', onEnd);
+      signal?.throwIfAborted();
       const initialReset = await client.query('DISCARD ALL');
       if (initialReset.command !== 'DISCARD') throw 0;
       const queries: TenantQueries = { query: client.query.bind(client) };
       await assertTenantRole(queries, schema);
+      signal?.throwIfAborted();
       const begun = await client.query('BEGIN READ ONLY');
       if (begun.command !== 'BEGIN') throw 0;
       began = true;
@@ -187,6 +192,7 @@ async function openCaptureReader(
         [request.tenantId],
       );
       if (setting.rows.length !== 1 || setting.rows[0]?.value !== request.tenantId) throw 0;
+      signal?.throwIfAborted();
       const result = await client.query<Row>(
         `SELECT s.id::text AS snapshot_id,r.repository_id::text AS repository_id,
         s.capture_installation_id::text AS installation_id,r.head_sha,p.github_pr_number AS pull_number,
@@ -218,6 +224,7 @@ async function openCaptureReader(
           AND s.capture_document IS NOT NULL AND octet_length(repo.full_name)<=201 LIMIT 2`,
         [request.tenantId, request.runId, request.expectedHeadSha],
       );
+      signal?.throwIfAborted();
       if (result.rows.length !== 1) notReady = true;
       else {
         const row = result.rows[0]!;
@@ -306,6 +313,7 @@ async function openCaptureReader(
       client.removeListener('error', onError);
       client.removeListener('end', onEnd);
       client = undefined;
+      signal?.throwIfAborted();
       if (notReady || !output) throw new AdmittedCaptureReaderError('not_ready');
       return output;
     } catch (error) {
@@ -343,7 +351,7 @@ async function openCaptureReader(
     }
   };
   return {
-    async read(provided) {
+    async read(provided, signal) {
       let request: AdmittedCaptureRequest;
       try {
         const v = plain(provided, ['tenantId', 'runId', 'expectedHeadSha']);
@@ -360,8 +368,8 @@ async function openCaptureReader(
       } catch {
         throw new AdmittedCaptureReaderError('invalid_input');
       }
-      if (closing || active) throw new AdmittedCaptureReaderError('unavailable');
-      const work = execute(request);
+      if (closing || active || signal?.aborted) throw new AdmittedCaptureReaderError('unavailable');
+      const work = execute(request, signal);
       active = work;
       try {
         return await work;

@@ -112,6 +112,28 @@ describe.runIf(enabled)('encrypted shared context repository', () => {
           throw failure;
         }),
       ).rejects.toBe(failure);
+      const cancelled = new AbortController();
+      const cancelledSeal = createSharedContextArtifactRepository(
+        f.database,
+        {
+          open: codec.open,
+          async seal(plaintext, binding) {
+            const result = await codec.seal(plaintext, binding);
+            cancelled.abort();
+            return result;
+          },
+        },
+        '2099-01-01T00:00:00.000Z',
+      );
+      const cancelledCreate = vi.fn(async () => artifact);
+      await expect(
+        cancelledSeal.getOrCreate(runKey, cancelledCreate, cancelled.signal),
+      ).rejects.toThrow('Shared context store unavailable');
+      expect(cancelledCreate).toHaveBeenCalledTimes(1);
+      await expect(
+        cancelledSeal.getOrCreate(runKey, cancelledCreate, cancelled.signal),
+      ).rejects.toThrow('Shared context store unavailable');
+      expect(cancelledCreate).toHaveBeenCalledTimes(1);
       const expiresAt = Date.parse('2099-01-01T00:00:00.000Z');
       const sealClock = vi.spyOn(Date, 'now').mockReturnValue(expiresAt - 1);
       try {

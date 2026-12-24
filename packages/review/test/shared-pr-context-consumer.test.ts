@@ -111,6 +111,42 @@ describe('trusted shared context consumer', () => {
     ]);
   });
 
+  it('stops after a cancelled capture read without creating an artifact', async () => {
+    const controller = new AbortController();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reader = {
+      read: vi.fn(async (_request, _signal?: AbortSignal) => {
+        await gate;
+        return { binding, capture: admittedCapture };
+      }),
+    };
+    const repo = { getOrCreate: vi.fn(repository().getOrCreate) };
+    const pending = consumeSharedPrContext(reader, repo, request, controller.signal);
+    expect(reader.read.mock.calls[0]![1]).toBe(controller.signal);
+    controller.abort(new Error('cancelled capture'));
+    release();
+    await expect(pending).rejects.toThrow('cancelled capture');
+    expect(repo.getOrCreate).not.toHaveBeenCalled();
+  });
+
+  it('does not build an artifact after cancellation during source loading', async () => {
+    const controller = new AbortController();
+    const reader = { read: async () => ({ binding, capture: admittedCapture }) };
+    const repo: SharedPrContextArtifactRepository = {
+      async getOrCreate(_key, create, signal) {
+        expect(signal).toBe(controller.signal);
+        controller.abort(new Error('cancelled artifact'));
+        return create();
+      },
+    };
+    await expect(consumeSharedPrContext(reader, repo, request, controller.signal)).rejects.toThrow(
+      'cancelled artifact',
+    );
+  });
+
   it('rejects stale capture on reuse and a different run binding', async () => {
     const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
     const repo = repository();

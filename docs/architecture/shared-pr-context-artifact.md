@@ -36,6 +36,14 @@ stored expiry. It checks the deadline after sealing and opening and again
 after the database transaction returns. A commit that crosses the deadline
 may retain ciphertext, but the caller receives no plaintext. A later
 configuration cannot extend an existing artifact's lifetime.
+
+The worker gives context loading its own wait limit equal to the configured
+mock stage timeout. A cancellation or timeout stops the wait and signals the
+reader, symbol observer and artifact transaction. The worker starts no review
+stage on a failed context load. The database checks cancellation before
+committing. A transaction already committing can still retain its immutable
+record. A read or key operation already in flight may finish during cleanup.
+
 The artifact and its context lineage are immutable, and their foreign keys pin
 the linked history. Retention and any future archive-before-purge process follow
 [ADR-0013](../adr/0013-history-table-retention-and-purge.md), including holds
