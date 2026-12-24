@@ -8,6 +8,7 @@ import { connect as connectSocket, createServer as createTcpServer } from 'node:
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -1053,8 +1054,10 @@ try {
   if (mode === 'lease-retry') {
     const binding = await fixture.seedBinding({ tenantId: firstBinding.tenantId });
     const reference = await produceReference(binding, apiAddress, webhookSecret);
-    const startedAt = Date.now();
     const checkpoint = await crashAtCheckpoint(crashConfiguration, 'before-request');
+    // Only the crash checkpoint proves that SQS has leased the message. Process
+    // startup time must not shorten the visibility wait on a busy runner.
+    const startedAt = performance.now();
     assert.equal(checkpoint.referenceId, reference.id);
     const handoff = await store.find(reference.id);
     assert.equal(handoff.state, 'starting');
@@ -1070,13 +1073,13 @@ try {
     process.send({ queueLeaseReady: true }, () => {});
     // Keep the real queue's normal lease. No artificial clock or visibility
     // shortening can turn this into the fake-port 120-second regression.
-    await delay(Math.max(0, 121_000 - (Date.now() - startedAt)), undefined, {
+    await delay(Math.max(0, 121_000 - (performance.now() - startedAt)), undefined, {
       signal: stop.signal,
     });
     const retried = await consumer.pollOnce(stop.signal);
     assert.equal(retried.kind, 'handed_off');
     assert.equal(retried.runId, checkpoint.runId);
-    assert.ok(Date.now() - startedAt >= 120_000);
+    assert.ok(performance.now() - startedAt >= 120_000);
     await completed(client, retried);
   } else {
     const additional = await Promise.all([
