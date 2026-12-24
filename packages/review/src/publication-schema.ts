@@ -33,22 +33,18 @@ const boundedCheckSummary = checkSummary.refine((value) =>
 const boundedCheckText = checkText.refine((value) =>
   withinCodePoints(value, MAX_PUBLISHED_TEXT_LIMIT),
 );
-const position = z
-  .strictObject({
-    path: z.string().refine(validPath),
-    line: positiveInteger,
-    side: z.enum(['LEFT', 'RIGHT']),
-    start_line: positiveInteger.optional(),
-    start_side: z.enum(['LEFT', 'RIGHT']).optional(),
-    body: boundedText,
-  })
-  .refine(
-    (value) =>
-      (value.start_line === undefined && value.start_side === undefined) ||
-      (value.start_line !== undefined &&
-        value.start_side === value.side &&
-        value.start_line <= value.line),
-  );
+const comment = z.strictObject({
+  path: z.string().refine(validPath),
+  line: positiveInteger,
+  side: z.enum(['LEFT', 'RIGHT']),
+  body: boundedText,
+});
+const position = z.union([
+  comment,
+  comment
+    .extend({ start_line: positiveInteger, start_side: z.enum(['LEFT', 'RIGHT']) })
+    .refine((value) => value.start_side === value.side && value.start_line <= value.line),
+]);
 
 export const ReviewOutputSchema = z.strictObject({
   event: ReviewEventSchema,
@@ -85,18 +81,35 @@ export function assertPublicationIdentity(value: unknown): void {
   identity.parse(value);
 }
 
+// The dry-run artifact contains additional diagnostic fields. Only these
+// publication fields can be passed to a writer.
+const publication = z.object({
+  ...identity.shape,
+  dryRun: z.literal(true),
+  writes: z.array(z.never()).length(0),
+  repository: z.string().min(1),
+  pullRequestNumber: positiveInteger,
+  summary: z.object({
+    reviewKey: z.string(),
+    runId: identity.shape.runId,
+    headSha: sha,
+    reviewEvent: ReviewEventSchema,
+    checkConclusion: CheckConclusionSchema,
+  }),
+  review: ReviewOutputSchema,
+  check: ComposedCheckSchema,
+});
+
 /** Validate the exact rendered review and check fields plus their shared identity. */
-export function assertPublicationOutputs(value: {
-  readonly runId: string;
-  readonly headSha: string;
-  readonly review: unknown;
-  readonly check: unknown;
-}): void {
-  assertPublicationIdentity({ runId: value.runId, headSha: value.headSha });
-  const review = ReviewOutputSchema.parse(value.review);
-  const check = ComposedCheckSchema.parse(value.check);
+export function parsePublicationOutputs(value: unknown) {
+  const parsed = publication.parse(value);
+  const { runId, headSha, summary, review, check } = parsed;
   BoundedCheckOutputSchema.parse(check.output);
-  if (review.commit_id !== value.headSha || check.head_sha !== value.headSha) {
+  if (review.commit_id !== headSha || check.head_sha !== headSha || summary.headSha !== headSha)
     throw new Error('publication outputs do not match the run head');
-  }
+  if (summary.reviewKey !== `run:${runId}` || summary.runId !== runId)
+    throw new Error('invalid review key');
+  if (summary.reviewEvent !== review.event || summary.checkConclusion !== check.conclusion)
+    throw new Error('publication outputs do not match the summary');
+  return parsed;
 }

@@ -29,7 +29,7 @@ import type {
 } from '@ctr/core';
 import { AGGREGATE_CHECK_NAME, type ComposedCheck } from './check-run.js';
 import type { MockReviewResult } from './types.js';
-import { assertPublicationIdentity, assertPublicationOutputs } from './publication-schema.js';
+import { assertPublicationIdentity, parsePublicationOutputs } from './publication-schema.js';
 import {
   createDiffPositionResolver,
   type DiffPosition,
@@ -615,7 +615,7 @@ export function renderDryRunPayload(
     },
     writes: [],
   };
-  assertPublicationOutputs(payload);
+  parsePublicationOutputs(payload);
   return payload;
 }
 
@@ -629,11 +629,12 @@ export function composeConsolidatedReview(
 
 /** Persist the payload under `<directory>/<review-key>.json`; no network is used. */
 export function storeDryRunPayload(payload: DryRunPayload, directory: string): string {
-  assertPublicationOutputs(payload);
-  if (payload.summary.reviewKey !== `run:${payload.runId}`) throw new Error('invalid review key');
+  // Validate the actual JSON, including any serialization hooks, before I/O.
+  const json = JSON.stringify(payload, null, 2);
+  const { summary } = parsePublicationOutputs(JSON.parse(json));
   mkdirSync(directory, { recursive: true });
-  const key = payload.summary.reviewKey.replace(/[^a-zA-Z0-9._-]/g, '-');
+  const key = summary.reviewKey.replace(/[^a-zA-Z0-9._-]/g, '-');
   const path = join(directory, `${key}.json`);
-  writeFileSync(path, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  writeFileSync(path, `${json}\n`, 'utf8');
   return path;
 }

@@ -20,6 +20,15 @@ it('validates rendered review and check output before either local writer create
   });
   const payload = composeConsolidatedReview(result);
   const invalid: unknown[] = [
+    { ...payload, dryRun: false },
+    { ...payload, writes: ['sent'] },
+    { ...payload, repository: '' },
+    { ...payload, pullRequestNumber: 0 },
+    { ...payload, summary: { ...payload.summary, headSha: 'b'.repeat(40) } },
+    { ...payload, summary: { ...payload.summary, runId: 'other' } },
+    { ...payload, summary: { ...payload.summary, reviewEvent: 'APPROVE' } },
+    { ...payload, summary: { ...payload.summary, checkConclusion: 'failure' } },
+    { ...payload, toJSON: () => ({ ...payload, review: { ...payload.review, event: 'INVALID' } }) },
     { ...payload, review: { ...payload.review, event: 'APPROVED' } },
     { ...payload, review: { ...payload.review, commit_id: 'b'.repeat(40) } },
     {

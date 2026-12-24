@@ -241,7 +241,9 @@ proof for all inputs.
 The consolidated composer validates its run identity and the enum and numeric fields it
 interpolates, then validates the completed review and check structures, text bounds and
 shared head SHA before returning them. The dry-run file writer and local mock review
-publisher validate those output structures again before creating a file. The aggregate
+publisher validate the serialized fields before creating a file. The run key, head,
+event and conclusion must agree with the summary. A dry run must identify a repository
+and pull request and report zero writes. The aggregate
 check lifecycle validates the completed check before any read or write and validates its
 bounded output after truncation. Check output follows the transport's non-empty title
 and summary, 255-code-point title, and NUL-free field rules. Invalid output or a

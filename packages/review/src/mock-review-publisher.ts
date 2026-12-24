@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DryRunPayload } from './publisher.js';
-import { assertPublicationOutputs } from './publication-schema.js';
+import { parsePublicationOutputs } from './publication-schema.js';
 
 /** A local-only review record used to exercise retry behavior without GitHub writes. */
 export interface MockPublishedReview {
@@ -20,13 +20,12 @@ export class MockReviewPublisher {
   constructor(private readonly directory: string) {}
 
   publish(payload: DryRunPayload): MockPublishedReview {
-    assertPublicationOutputs(payload);
-    if (payload.summary.reviewKey !== `run:${payload.runId}`) throw new Error('invalid review key');
+    const output = parsePublicationOutputs(JSON.parse(JSON.stringify(payload)));
     const record: MockPublishedReview = {
-      reviewKey: payload.summary.reviewKey,
-      repository: payload.repository,
-      pullRequestNumber: payload.pullRequestNumber,
-      review: payload.review,
+      reviewKey: output.summary.reviewKey,
+      repository: output.repository,
+      pullRequestNumber: output.pullRequestNumber,
+      review: output.review,
     };
     mkdirSync(this.directory, { recursive: true });
     const path = this.recordPath(record.repository, record.pullRequestNumber, record.reviewKey);
