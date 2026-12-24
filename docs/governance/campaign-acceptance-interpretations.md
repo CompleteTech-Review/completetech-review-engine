@@ -12,8 +12,9 @@ security requirement.
 
 ## Original-source boundary and disposition
 
-On 24 December 2026 the owner approved recording the recreation as working
-sources in the [source register](03-register.md). The
+On 24 December 2026 the owner approved recording the recreations as supplemental
+working documentation in the [source register](03-register.md#supplemental-working-sources).
+The replacement engineering contract remains in force. The
 [recreated specification](../spec/product-spec-v1.2-reconstructed.md) and
 [Unified figures](../figures/README.md) record the requirements, sources,
 inferred mappings and change controls. The original files remain unavailable.

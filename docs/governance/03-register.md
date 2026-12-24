@@ -10,8 +10,8 @@ and version. When two sources disagree, the authority order in section 3 decides
 
 | Source                                | Owner            | Location                                                                          | Version                   | State                                                            |
 | ------------------------------------- | ---------------- | --------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------- |
-| Product Spec v1.2                     | CompleteTech LLC | [Recreated spec](../spec/product-spec-v1.2-reconstructed.md)                      | 1.2                       | Working source, edition 2. Original unavailable (#236).          |
-| Figures 00, 05 and 08–16 (Unified v1) | CompleteTech LLC | [Recreated figures](../figures/README.md)                                         | Unified v1                | Working sources, edition 2. Originals unavailable (#236).        |
+| Product Spec v1.2                     | CompleteTech LLC | Original unavailable                                                              | 1.2                       | **Not yet imported**. Original import tracked by #236.           |
+| Figures 00, 05 and 08–16 (Unified v1) | CompleteTech LLC | Originals unavailable                                                             | Unified v1                | **Not yet imported**. Original import tracked by #236.           |
 | Tech Writer mockups 1–3               | CompleteTech LLC | external design source; references in the manifest                                | 1–3                       | **Not in repository**; mockup-derived tasks cite `source:mockup` |
 | Roadmap and WBS (06)                  | Program owner    | external                                                                          | **absent**                | Seed WBS in use; Program issue #1 carries `needs:decision`       |
 | Delivery playbook                     | Engineering      | external                                                                          | unknown                   | **Not in repository**; referenced by process tasks               |
@@ -20,18 +20,11 @@ and version. When two sources disagree, the authority order in section 3 decides
 | Taxonomy                              | Program owner    | `planning/taxonomy.md`                                                            | v1                        | Committed                                                        |
 | View registry                         | Program owner    | `planning/views.yaml`                                                             | v1                        | Committed                                                        |
 
-On 24 December 2026 the owner approved recording the recreated specification
-and figures as working sources. They derive from the approved manifest,
-requirements and accepted decisions. Figure 13 is inferred. The original files
-and mockups remain unavailable. [#236](https://github.com/CompleteTech-Review/completetech-review-engine/issues/236)
+The original specification, figures and mockups remain unavailable.
+[#236](https://github.com/CompleteTech-Review/completetech-review-engine/issues/236)
 tracks import of the original specification and figures with provenance and
-comparison against this edition.
-
-The level 1 positions in section 3 apply to the originals once imported. The
-working sources leave the precedence of accepted ADRs, owner decisions and the
-approved manifest unchanged. Use the
-[replacement engineering contract v1.2](../spec/replacement-contract-v1.md)
-for the current integration and acceptance boundaries.
+comparison against the recreations. The level 1 positions in section 3 apply
+to the originals once imported.
 
 ## 2. Level 2 — derived and governance sources
 
@@ -46,6 +39,20 @@ for the current integration and acceptance boundaries.
 | ADRs                             | CompleteTech LLC | `docs/adr/`                              | 0007 superseded; 0001–0006, 0008–0010 and 0012–0014 accepted | Accepted ADRs bind decisions                                                       |
 | Runbooks and SLOs                | Operations       | `docs/operations/README.md`              | Individual documents                                         | Operational guides present; completeness and drills remain tracked by their issues |
 | Replacement engineering contract | Engineering      | `docs/spec/replacement-contract-v1.md`   | 1.2                                                          | New derivation; original spec and figures remain unavailable                       |
+
+### Supplemental working sources
+
+On 24 December 2026 the owner approved recording two recreations as supplemental
+documentation for engineering work. Both derive from the approved manifest,
+requirements and accepted decisions.
+
+- [Product Spec v1.2, recreated edition 2](../spec/product-spec-v1.2-reconstructed.md)
+- [Unified v1 figures 00, 05 and 08–16, recreated edition 2](../figures/README.md).
+  Figure 13 is inferred.
+
+The [replacement engineering contract v1.2](../spec/replacement-contract-v1.md)
+remains in force for integration and acceptance. The working sources leave the
+precedence of accepted ADRs, owner decisions and the approved manifest unchanged.
 
 ## 3. Authority order
 
