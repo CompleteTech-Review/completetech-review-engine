@@ -65,14 +65,14 @@ function useDependencyBotFloor(context: z.infer<typeof DependencyBotContextSchem
   return recognized && !fullRequested;
 }
 
-/** Union the selected floor, condition verdicts and effective policy requirements. */
-export function evaluateRoutingFloor(input: RoutingFloorInput) {
+/** Compute the floor and whether the dependency-bot restriction is in force. */
+export function evaluateRoutingFloorWithMode(input: RoutingFloorInput) {
   const { classification, context, conditions, policy, dependencyBot } =
     RoutingFloorInputSchema.parse(input);
-  const tableAgents =
-    dependencyBot && useDependencyBotFloor(dependencyBot)
-      ? ['release-guard', 'supply-shield']
-      : classification.areas.flatMap(({ area }) => ROUTING_FLOOR_TABLE_V1.rows[area]);
+  const restrictedBot = dependencyBot !== undefined && useDependencyBotFloor(dependencyBot);
+  const tableAgents = restrictedBot
+    ? ['release-guard', 'supply-shield']
+    : classification.areas.flatMap(({ area }) => ROUTING_FLOOR_TABLE_V1.rows[area]);
   const conditionDecision = buildRoutingDecision(
     conditions,
     { ...context, changedPaths: classification.files.map(({ path }) => path) },
@@ -80,9 +80,16 @@ export function evaluateRoutingFloor(input: RoutingFloorInput) {
   );
 
   return {
+    restrictedBot,
     tableVersion: ROUTING_FLOOR_TABLE_V1.version,
     mandatoryAgents: [
       ...new Set([...tableAgents, ...conditionDecision.mandatoryAgents, ...policy.mandatoryAgents]),
     ].sort(),
   };
+}
+
+/** Union the selected floor, condition verdicts and effective policy requirements. */
+export function evaluateRoutingFloor(input: RoutingFloorInput) {
+  const { restrictedBot: _restrictedBot, ...floor } = evaluateRoutingFloorWithMode(input);
+  return floor;
 }

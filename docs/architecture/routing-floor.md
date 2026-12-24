@@ -88,7 +88,7 @@ If the handbook editor condition matches and the effective policy requires
 `house-style`, the sorted floor is `doc-smith`, `handbook-editor`, `house-style`
 and `locale-guard`.
 
-The core module is a pure operation over supplied data. Runtime wiring, policy
-provenance, generated and vendored file filtering (#349), model additions and
-depth (#351), and every-run decision presentation and persistence (#352) remain
-separate work.
+The core module is a pure operation over supplied data. Runtime wiring, policy provenance, generated and vendored file filtering (#349),
+and every-run decision presentation and persistence (#352) remain separate work.
+The [additive routing operation](additive-router.md) applies proposals to this same
+floor while preserving dependency-bot restrictions.
