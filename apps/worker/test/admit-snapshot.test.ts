@@ -17,8 +17,8 @@ const seam = vi.hoisted(() => ({
   openDatabase: vi.fn(),
   execute: vi.fn(),
 }));
-vi.mock('@ctr/db', () => ({
-  DEVELOPER_FIXTURE_TENANT_ID: '4bceca2b-8246-84fa-be81-1d9a5f874e6e',
+vi.mock('@ctr/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@ctr/db')>()),
   openChangeAreaStore: () => ({ record: seam.recordAreas }),
   openCommitSnapshotStore: () => ({ admit: seam.admit }),
   openTenantDatabase: seam.openDatabase,
@@ -124,6 +124,28 @@ describe('explicit operator admission configuration', () => {
       'Snapshot admission configuration',
     );
     expect(seam.openDatabase).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { CTR_SNAPSHOT_TENANT_DATABASE_URL: 'postgresql://operator:secret@remote.example/db' },
+    {
+      CTR_SNAPSHOT_TENANT_DATABASE_URL:
+        'postgres://operator:secret@127.0.0.1/db?host=remote.example',
+    },
+    { PGHOSTADDR: '192.0.2.1' },
+    { NODE_ENV: 'production' },
+  ])('rejects nonlocal developer targets before opening a database', (overrides) => {
+    const fixture = {
+      ...environment,
+      CTR_SNAPSHOT_TENANT_ID: '4bceca2b-8246-84fa-be81-1d9a5f874e6e',
+      ...overrides,
+    };
+    expect(() => readSnapshotAdmissionConfiguration(fixture)).toThrow(
+      'Snapshot admission configuration',
+    );
+    expect(readSnapshotAdmissionConfiguration({ ...environment, ...overrides })?.tenantId).toBe(
+      tenantId,
+    );
   });
 
   it('rejects live billing for the developer fixture without changing other tenants', () => {

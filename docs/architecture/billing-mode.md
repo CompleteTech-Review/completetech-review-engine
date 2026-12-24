@@ -54,6 +54,9 @@ admission for the deterministic developer fixture tenant always requires its gra
 includes the standalone snapshot command and other callers of the shared admission store;
 omitting the flag cannot bypass the check. The standalone admission and mock commands
 reject an explicitly live `BILLING_MODE` for this tenant; unset and blank mean disabled.
+For this fixture, both standalone commands apply the seed loader's local PostgreSQL
+target checks, including query-string host overrides, and reject `NODE_ENV=production`.
+Callers that inject an existing database pool must supply a trusted local pool.
 Other synthetic tenants retain their existing reference behavior.
 
 The admission transaction checks the actual login's operator-owned

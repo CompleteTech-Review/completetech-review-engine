@@ -1,4 +1,5 @@
 import {
+  assertLocalFixtureDatabase,
   DEVELOPER_FIXTURE_TENANT_ID,
   openReviewExecutionStore,
   type MockExecutionConfiguration,
@@ -60,6 +61,8 @@ export function readMockWorkerConfiguration(
   }
   // Validate URL without echoing credentials through a native parser error.
   try {
+    if (tenantId === DEVELOPER_FIXTURE_TENANT_ID)
+      assertLocalFixtureDatabase(connectionString, environment);
     const url = new URL(connectionString);
     if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname) throw 0;
   } catch {

@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  assertLocalFixtureDatabase,
   DEVELOPER_FIXTURE_TENANT_ID,
   openChangeAreaStore,
   openCommitSnapshotStore,
@@ -60,6 +61,8 @@ export function readSnapshotAdmissionConfiguration(
   )
     throw new SnapshotAdmissionRuntimeError('configuration');
   try {
+    if (tenantId === DEVELOPER_FIXTURE_TENANT_ID)
+      assertLocalFixtureDatabase(connectionString, environment);
     const url = new URL(connectionString);
     if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname) throw 0;
   } catch {
