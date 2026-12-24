@@ -180,18 +180,45 @@ adapter must explicitly resolve and validate each one before use. The tier 0 and
 | 29  | [RecoveryGuard](../../schemas/specialists/agent-recovery-guard.v1.json) ([#588](https://github.com/CompleteTech-Review/completetech-review-engine/issues/588))     | `restic-config-review`, `borg-config-review`, `pgbackrest-config-review`, `velero-config-review`            | `isolated-restore-drill`, `rpo-rto-measurements`                                                  | —                       |
 | 30  | [ShipReady](../../schemas/specialists/agent-ship-ready.v1.json) ([#434](https://github.com/CompleteTech-Review/completetech-review-engine/issues/434))             | `checks-api`, `rulesets-api`, `findings-database`, `policy-engine`                                          | `artifact-provenance`                                                                             | `deployment-health-api` |
 
+## Interview rubrics
+
+Each specialist now has a [question bank](../../packages/core/src/interview-rubrics)
+at the `K-interview-rubric@0.1.0` reference declared by its manifest. Use the
+specialist key `K` to find its source file. Each bank describes when to engage
+the specialist, the decisions to ask about, the consequences of those decisions
+and the recommendations available to the Tech Writer during drafting.
+
+The `@ctr/core/interview-rubrics` entry point exposes two operations.
+`resolveInterviewRubric(manifest)` returns the frozen bank for a valid manifest
+and a matching specialist key and rubric version. It returns `null` when it
+cannot resolve that pairing. Resolve a trusted manifest through the
+[registry](agent-manifest-registry.md) before using its rubric in a session.
+Matching a reference supplies no authority to act on behalf of a user.
+
+`renderInterviewRound(manifest, firstQuestionNumber)` prepares one round of
+up to three questions. Choose the first free question number in the session.
+The whole round must fit between 1 and 999. Each question has a reason to ask
+it, a recommended option, an alternative marked Standard practice, an option
+marked Caution and a Not sure response with a way to resolve the uncertainty.
+Every option includes its reason. None is selected by default.
+
+The returned `body` and `questions` belong together. The PostgreSQL integration
+test registers every generated round with the [planner store](planner-interview.md)
+and reads back the prompts, specialist IDs and exact option text. A real planner
+must still choose applicable specialists, enforce the session round limit,
+post the comment, verify the live identity and body, then seal the registration
+with its current fence. The renderer performs no writes or provider calls.
+Draft recommendations remain proposals until a person accepts them.
+
 ## Unresolved executable references and separate prerequisites
 
-All review rubric and interview rubric references are unresolved. For each key
-`K` in the inventory, they are `K-review-rubric@0.1.0` and
-`K-interview-rubric@0.1.0`. The shared `specialist-review-preset@0.1.0`,
+The `K-review-rubric@0.1.0` review rubrics remain unresolved.
+The shared `specialist-review-preset@0.1.0`,
 `specialist-review-workflow@0.1.0`, ShipReady's
 `readiness-policy-workflow@0.1.0`, and output identifiers `specialist-finding` and
 `readiness-summary` are also unresolved. Their presence is a declaration of
-intended dependencies, not an installed rubric, interview question bank, model
-preset, workflow, output contract, or proof of support. These names must be
-resolved to compatible versioned definitions or activation rejected; no fallback
-is authorized here.
+intended dependencies. Activation requires compatible versioned definitions
+for all of them. Reject activation if any are missing.
 
 The [registry and binding API](agent-manifest-registry.md) can pin a validated
 version to a run. Separate work must integrate that API into execution,

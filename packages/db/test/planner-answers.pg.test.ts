@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import { AGENT_CATALOG } from '@ctr/core';
+import { renderInterviewRound, resolveInterviewRubric } from '@ctr/core/interview-rubrics';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PlannerInterviewDecisionInput } from '../src/planner-store.js';
 import { plannerHash, startPlannerFixture } from './support/planner-fixture.js';
@@ -12,6 +15,64 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
   afterAll(async () => {
     await fixture?.close();
   }, 15_000);
+
+  it('registers all 30 manifest-bound specialist rounds with exact checkbox text', async () => {
+    expect(AGENT_CATALOG).toHaveLength(30);
+    for (const { key, number } of AGENT_CATALOG) {
+      const manifest: unknown = JSON.parse(
+        await readFile(
+          new URL(`../../../schemas/specialists/agent-${key}.v1.json`, import.meta.url),
+          'utf8',
+        ),
+      );
+      const rubric = resolveInterviewRubric(manifest);
+      const round = renderInterviewRound(manifest, 1);
+      if (!round || !rubric) throw new Error(`Missing interview rubric for ${key}`);
+      const binding = await fixture.seedBinding();
+      await fixture.store.putPreview(fixture.previewInput(binding));
+      const scope = {
+        tenantId: binding.tenantId,
+        repositoryId: binding.repositoryId,
+        issueNumber: 7,
+        commentId: 90000 + number,
+      };
+      const verified = await fixture.store.beginInterviewRegistration(scope);
+      const hash = plannerHash(round.body);
+      const saved = await fixture.store.registerInterviewRound({
+        ...scope,
+        ...verified,
+        ...round,
+        sessionKey: `rubric-${key}`,
+        roundLimit: 1,
+        roundNumber: 1,
+        bodyHash: hash,
+        liveCommentHash: hash,
+        liveAppId: binding.githubAppId,
+        liveActorId: 333,
+        verifiedAt: new Date().toISOString(),
+        engagements: [{ specialistId: key, reason: rubric.scopeSignals[0]! }],
+      });
+      const stored = await fixture.postgres.admin.query(
+        `SELECT q.question_number, q.specialist_id, q.prompt, o.option_key, o.option_text
+           FROM ${fixture.table('planner_interview_questions')} q
+           JOIN ${fixture.table('planner_interview_options')} o
+             ON (o.tenant_id,o.question_id)=(q.tenant_id,q.id)
+          WHERE q.tenant_id=$1 AND q.round_id=$2 ORDER BY q.position, o.option_key`,
+        [binding.tenantId, saved.roundId],
+      );
+      expect(stored.rows, key).toEqual(
+        round.questions.flatMap((question) =>
+          question.options.map((option) => ({
+            question_number: question.question,
+            specialist_id: key,
+            prompt: question.prompt,
+            option_key: option.key,
+            option_text: option.text,
+          })),
+        ),
+      );
+    }
+  }, 30_000);
 
   async function raceFixture() {
     const binding = await fixture.seedBinding();

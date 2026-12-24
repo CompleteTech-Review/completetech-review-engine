@@ -4,6 +4,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     alias: {
+      '@ctr/core/interview-rubrics': fileURLToPath(
+        new URL('../core/src/interview-rubrics.ts', import.meta.url),
+      ),
       // The DB tests exercise the core lifecycle reconstructor. Resolve it from source
       // so the dedicated `pnpm --filter @ctr/db test` CI job does not need a prior
       // `@ctr/core` build (dist/ is gitignored).
