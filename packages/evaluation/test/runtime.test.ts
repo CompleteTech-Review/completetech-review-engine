@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as DatabaseModule from '@ctr/db';
 import type {
   EvaluationBeginRequest,
@@ -95,7 +95,7 @@ async function fixture() {
   return root;
 }
 
-beforeEach(() => {
+function resetStore() {
   state.begin.mockReset().mockResolvedValue({ kind: 'claimed', epoch: '1' });
   state.baseline.mockReset();
   state.finish.mockReset().mockImplementation(async (request: EvaluationFinishRequest) => {
@@ -114,7 +114,8 @@ beforeEach(() => {
       replayed: false,
     } satisfies EvaluationReceipt;
   });
-});
+}
+beforeEach(resetStore);
 afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
@@ -191,83 +192,114 @@ describe('actual bounded evaluation pipeline with controlled storage boundary', 
     expect(JSON.stringify(output)).not.toContain('synthetic-private-password');
   }, 20000);
 
-  it('preserves replayed metrics and baseline, including null precision and positive usage', async () => {
-    const root = await fixture();
-    const runId = randomUUID();
-    const first = await runEvaluation(
-      { tenantId, runId, root, manifestPath: 'manifest.json' },
-      database,
-    );
-    const metrics = {
-      ...first.receipt.outcome.metrics!,
-      precision: null,
-      meanLatencyMs: 12,
-      inputTokens: 42,
-      outputTokens: 7,
-    };
-    const replay = {
-      ...first.receipt,
-      replayed: true,
-      outcome: { status: 'completed' as const, metrics },
-    };
-    state.begin.mockResolvedValue({ kind: 'replayed', receipt: replay });
-    const baselineRunId = randomUUID();
-    state.baseline.mockResolvedValue({ ...replay, runId: baselineRunId });
-    const report = await runEvaluation(
-      { tenantId, runId, root, manifestPath: 'manifest.json', baselineRunId },
-      database,
-    );
-    expect(report.receipt).toBe(replay);
-    expect(report.receipt.evidenceDigest).toBe(first.receipt.evidenceDigest);
-    expect(report.presetReport.metrics).toBe(metrics);
-    expect(report.presetReport.metrics?.precision).toBeNull();
-    expect(report.presetReport.timeToFirstReview).toBeNull();
-    expect(report.presetReport.costPerPr).toBeNull();
-    expect(report.baseline).toEqual({ status: 'not_comparable', runId: baselineRunId });
-    expect(state.finish).toHaveBeenCalledOnce();
-  }, 20000);
+  describe('replayed receipts', () => {
+    let seedReceipt: EvaluationReceipt;
 
-  it.each(['failed', 'cancelled', 'timed_out', 'incomplete'] as const)(
-    'reports no metrics for a replayed %s run',
-    async (status) => {
+    beforeAll(async () => {
+      resetStore();
+      try {
+        const root = await fixture();
+        const report = await runEvaluation(
+          { tenantId, runId: randomUUID(), root, manifestPath: 'manifest.json' },
+          database,
+        );
+        expect(report.receipt.outcome.status).toBe('completed');
+        expect(state.finish).toHaveBeenCalledOnce();
+        seedReceipt = report.receipt;
+      } finally {
+        for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+      }
+    }, 20000);
+
+    function replaySeed(runId: string): EvaluationReceipt {
+      return { ...structuredClone(seedReceipt), runId };
+    }
+
+    function expectMatchingDigests(receipt: EvaluationReceipt) {
+      const begin = state.begin.mock.calls[0]![0] as EvaluationBeginRequest;
+      expect(begin.corpusDigest).toBe(receipt.corpusDigest);
+      expect(begin.configurationDigest).toBe(receipt.configurationDigest);
+    }
+
+    it('preserves replayed metrics and baseline, including null precision and positive usage', async () => {
       const root = await fixture();
       const runId = randomUUID();
-      const first = await runEvaluation(
-        { tenantId, runId, root, manifestPath: 'manifest.json' },
-        database,
-      );
-      const replay = { ...first.receipt, replayed: true, outcome: { status, metrics: null } };
+      const first = replaySeed(runId);
+      const metrics = {
+        ...first.outcome.metrics!,
+        precision: null,
+        meanLatencyMs: 12,
+        inputTokens: 42,
+        outputTokens: 7,
+      };
+      const baselineRunId = randomUUID();
+      const replay = {
+        ...first,
+        baselineRunId,
+        replayed: true,
+        outcome: { status: 'completed' as const, metrics },
+      };
       state.begin.mockResolvedValue({ kind: 'replayed', receipt: replay });
+      state.baseline.mockResolvedValue({
+        ...structuredClone(replay),
+        runId: baselineRunId,
+        baselineRunId: null,
+      });
       const report = await runEvaluation(
-        { tenantId, runId, root, manifestPath: 'manifest.json' },
+        { tenantId, runId, root, manifestPath: 'manifest.json', baselineRunId },
         database,
       );
-      expect(report.presetReport).toMatchObject({
-        status,
-        metrics: null,
-        timeToFirstReview: null,
-        costPerPr: null,
-      });
-      expect(evaluationOutput(report).status).toBe(status);
-    },
-    20000,
-  );
+      expect(report.receipt).toBe(replay);
+      expect(report.receipt.evidenceDigest).toBe(first.evidenceDigest);
+      expect(report.presetReport.metrics).toBe(metrics);
+      expect(report.presetReport.metrics?.precision).toBeNull();
+      expect(report.presetReport.timeToFirstReview).toBeNull();
+      expect(report.presetReport.costPerPr).toBeNull();
+      expect(report.baseline).toEqual({ status: 'not_comparable', runId: baselineRunId });
+      expectMatchingDigests(first);
+      expect(state.finish).not.toHaveBeenCalled();
+    }, 20000);
 
-  it('rejects a receipt with a mismatched configuration digest instead of labelling it', async () => {
-    const root = await fixture();
-    const runId = randomUUID();
-    const first = await runEvaluation(
-      { tenantId, runId, root, manifestPath: 'manifest.json' },
-      database,
+    it.each(['failed', 'cancelled', 'timed_out', 'incomplete'] as const)(
+      'reports no metrics for a replayed %s run',
+      async (status) => {
+        const root = await fixture();
+        const runId = randomUUID();
+        const first = replaySeed(runId);
+        const replay = { ...first, replayed: true, outcome: { status, metrics: null } };
+        state.begin.mockResolvedValue({ kind: 'replayed', receipt: replay });
+        const report = await runEvaluation(
+          { tenantId, runId, root, manifestPath: 'manifest.json' },
+          database,
+        );
+        expect(report.presetReport).toMatchObject({
+          status,
+          metrics: null,
+          timeToFirstReview: null,
+          costPerPr: null,
+        });
+        expect(evaluationOutput(report).status).toBe(status);
+        expectMatchingDigests(first);
+        expect(state.finish).not.toHaveBeenCalled();
+      },
+      20000,
     );
-    state.begin.mockResolvedValue({
-      kind: 'replayed',
-      receipt: { ...first.receipt, configurationDigest: '0'.repeat(64) },
-    });
-    await expect(
-      runEvaluation({ tenantId, runId, root, manifestPath: 'manifest.json' }, database),
-    ).rejects.toMatchObject({ reason: 'conflict' });
-  }, 20000);
+
+    it('rejects a receipt with a mismatched configuration digest instead of labelling it', async () => {
+      const root = await fixture();
+      const runId = randomUUID();
+      const first = replaySeed(runId);
+      state.begin.mockResolvedValue({
+        kind: 'replayed',
+        receipt: { ...first, configurationDigest: '0'.repeat(64) },
+      });
+      await expect(
+        runEvaluation({ tenantId, runId, root, manifestPath: 'manifest.json' }, database),
+      ).rejects.toMatchObject({ reason: 'conflict' });
+      expectMatchingDigests(first);
+      expect(state.finish).not.toHaveBeenCalled();
+    }, 20000);
+  });
 
   it('does not report successful evaluation when persistence fails after actual execution', async () => {
     const root = await fixture();
