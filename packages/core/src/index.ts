@@ -240,6 +240,7 @@ export {
   type ChangedAreaSummary,
   type ChangedAreaClassification,
 } from './routing-areas.js';
+export { scoreDiffRisk, type DiffRiskInput, type DiffRiskRubric } from './diff-risk.js';
 export { evaluateRoutingFloor, type RoutingFloorInput } from './routing-floor.js';
 export {
   ROUTING_FLOOR_TABLE_V1,
@@ -408,3 +409,9 @@ export {
 } from './permission-snapshot.js';
 
 export { selectEntitlementAt, type EntitlementInterval } from './entitlement-interval.js';
+
+export {
+  isOperationalArchiveCandidate,
+  type HistoryRetentionRow,
+  type HistoryRetentionSnapshot,
+} from './history-retention.js';
