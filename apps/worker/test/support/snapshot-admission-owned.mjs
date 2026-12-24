@@ -1640,7 +1640,10 @@ try {
   for (const [table, privilege, recipient] of [
     ['review_runs', 'DELETE', 'snapshot_admission_service'],
     ['commit_snapshots', 'TRUNCATE', 'snapshot_admission_service'],
+    ['pull_requests', 'DELETE', 'snapshot_admission_service'],
     ['repositories', 'DELETE', 'snapshot_admission_service'],
+    ['installations', 'DELETE', 'snapshot_admission_service'],
+    ['organizations', 'DELETE', 'snapshot_admission_service'],
     ['billing_accounts', 'DELETE', 'snapshot_admission_service'],
     ['tenants', 'DELETE', 'snapshot_admission_service'],
     ['review_runs', 'DELETE', 'PUBLIC'],
