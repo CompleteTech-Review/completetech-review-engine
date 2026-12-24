@@ -8,6 +8,7 @@ import { connect as connectSocket, createServer as createTcpServer } from 'node:
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -459,9 +460,8 @@ async function waitForApi(address) {
   throw new Error('Owned ingress executable did not become ready');
 }
 
-async function produceReference(binding, apiAddress, secret) {
+async function produceReference(binding, apiAddress, secret, deliveryId = randomUUID()) {
   bindings.set(binding.githubInstallationId, binding);
-  const deliveryId = randomUUID();
   const raw = Buffer.from(
     JSON.stringify({
       action: 'opened',
@@ -957,40 +957,82 @@ try {
     admission,
     temporal,
   });
-  phase = 'roundtrip';
-  firstReference = await produceReference(firstBinding, apiAddress, webhookSecret);
-  const first = await consumer.pollOnce(stop.signal);
-  assert.equal(first.kind, 'handed_off');
-  assert.equal((await store.find(firstReference.id)).state, 'started');
-  const firstEvidence = await completed(client, first);
-  assert.ok(acquisitionRequests >= 8);
-  phase = 'replay';
-  const readsBeforeReplay = acquisitionRequests;
-  await localQueue.queue.send(firstReference, stop.signal);
-  const replay = await consumer.pollOnce(stop.signal);
-  assert.equal(replay.kind, 'handed_off');
-  assert.equal(replay.temporalRunId, first.temporalRunId);
-  assert.equal(replay.replayed, true);
-  assert.equal(acquisitionRequests, readsBeforeReplay);
-  assert.equal((await completed(client, replay)).evidence_digest, firstEvidence.evidence_digest);
-  await localQueue.queue.send(firstReference, stop.signal);
-  phase = 'command-replay';
-  const commandReplay = executable(
-    '../../dist/run-queue-orchestrator.js',
-    ['once'],
-    referenceEnvironment,
-    { mayComplete: true },
-  );
-  const cliResult = await completedChild(commandReplay);
-  assert.equal(cliResult.kind, 'handed_off');
-  assert.equal(cliResult.runId, first.runId);
-  assert.equal(cliResult.temporalRunId, first.temporalRunId);
-  assert.equal(cliResult.replayed, true);
-  assert.equal(
-    acquisitionRequests,
-    readsBeforeReplay,
-    'The actual replay command must not need external GitHub acquisition',
-  );
+  let first;
+  if (mode === 'roundtrip') {
+    phase = 'roundtrip';
+    const firstDeliveryId = randomUUID();
+    firstReference = await produceReference(
+      firstBinding,
+      apiAddress,
+      webhookSecret,
+      firstDeliveryId,
+    );
+    first = await consumer.pollOnce(stop.signal);
+    assert.equal(first.kind, 'handed_off');
+    assert.equal(first.replayed, false);
+    assert.equal((await store.find(firstReference.id)).state, 'started');
+    const firstEvidence = await completed(client, first);
+    assert.ok(acquisitionRequests >= 8);
+    const reviewCounts = async () => {
+      const result = await fixture.postgres.admin.query(
+        `SELECT
+        (SELECT count(*)::int FROM ${fixture.table('webhook_deliveries')} WHERE tenant_id=$1) AS deliveries,
+        (SELECT count(*)::int FROM ${fixture.table('webhook_outbox')} WHERE tenant_id=$1) AS outbox,
+        (SELECT count(*)::int FROM ${fixture.table('review_runs')} WHERE tenant_id=$1) AS runs,
+        (SELECT count(*)::int FROM ${fixture.table('review_workflow_handoffs')} WHERE tenant_id=$1) AS handoffs,
+        (SELECT count(*)::int FROM ${fixture.table('review_execution_evidence')} WHERE tenant_id=$1) AS evidence`,
+        [firstBinding.tenantId],
+      );
+      return result.rows[0];
+    };
+    const oneReview = { deliveries: 1, outbox: 1, runs: 1, handoffs: 1, evidence: 1 };
+    assert.deepEqual(await reviewCounts(), oneReview);
+    phase = 'replay';
+    const readsBeforeHttpReplay = acquisitionRequests;
+    const httpReplay = await produceReference(
+      firstBinding,
+      apiAddress,
+      webhookSecret,
+      firstDeliveryId,
+    );
+    assert.deepEqual(httpReplay, firstReference);
+    assert.deepEqual(await reviewCounts(), oneReview);
+    assert.equal(acquisitionRequests, readsBeforeHttpReplay);
+    const afterHttpReplay = await localQueue.queue.receive(
+      { maxMessages: 1, waitSeconds: 0, visibilitySeconds: 1 },
+      stop.signal,
+    );
+    assert.deepEqual(afterHttpReplay, { deliveries: [], rejected: [] });
+    const readsBeforeReplay = acquisitionRequests;
+    await localQueue.queue.send(firstReference, stop.signal);
+    const replay = await consumer.pollOnce(stop.signal);
+    assert.equal(replay.kind, 'handed_off');
+    assert.equal(replay.temporalRunId, first.temporalRunId);
+    assert.equal(replay.replayed, true);
+    assert.equal(acquisitionRequests, readsBeforeReplay);
+    assert.equal((await completed(client, replay)).evidence_digest, firstEvidence.evidence_digest);
+    assert.equal(replay.runId, first.runId);
+    assert.equal(replay.workflowId, first.workflowId);
+    assert.deepEqual(await reviewCounts(), oneReview);
+    await localQueue.queue.send(firstReference, stop.signal);
+    phase = 'command-replay';
+    const commandReplay = executable(
+      '../../dist/run-queue-orchestrator.js',
+      ['once'],
+      referenceEnvironment,
+      { mayComplete: true },
+    );
+    const cliResult = await completedChild(commandReplay);
+    assert.equal(cliResult.kind, 'handed_off');
+    assert.equal(cliResult.runId, first.runId);
+    assert.equal(cliResult.temporalRunId, first.temporalRunId);
+    assert.equal(cliResult.replayed, true);
+    assert.equal(
+      acquisitionRequests,
+      readsBeforeReplay,
+      'The actual replay command must not need external GitHub acquisition',
+    );
+  }
   const crashConfiguration = {
     databaseUrl,
     metadataUrl,
@@ -1012,8 +1054,10 @@ try {
   if (mode === 'lease-retry') {
     const binding = await fixture.seedBinding({ tenantId: firstBinding.tenantId });
     const reference = await produceReference(binding, apiAddress, webhookSecret);
-    const startedAt = Date.now();
     const checkpoint = await crashAtCheckpoint(crashConfiguration, 'before-request');
+    // Only the crash checkpoint proves that SQS has leased the message. Process
+    // startup time must not shorten the visibility wait on a busy runner.
+    const startedAt = performance.now();
     assert.equal(checkpoint.referenceId, reference.id);
     const handoff = await store.find(reference.id);
     assert.equal(handoff.state, 'starting');
@@ -1023,15 +1067,19 @@ try {
       ),
       (error) => error?.name === 'WorkflowNotFoundError',
     );
+    // The wrapper starts the independently owned roundtrip only after the real
+    // lease and crash checkpoint exist. Both fixtures retain their own queues.
+    if (!process.connected || !process.send) throw new Error('Missing owned parent');
+    process.send({ queueLeaseReady: true }, () => {});
     // Keep the real queue's normal lease. No artificial clock or visibility
     // shortening can turn this into the fake-port 120-second regression.
-    await delay(Math.max(0, 121_000 - (Date.now() - startedAt)), undefined, {
+    await delay(Math.max(0, 121_000 - (performance.now() - startedAt)), undefined, {
       signal: stop.signal,
     });
     const retried = await consumer.pollOnce(stop.signal);
     assert.equal(retried.kind, 'handed_off');
     assert.equal(retried.runId, checkpoint.runId);
-    assert.ok(Date.now() - startedAt >= 120_000);
+    assert.ok(performance.now() - startedAt >= 120_000);
     await completed(client, retried);
   } else {
     const additional = await Promise.all([

@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ServiceSequencer } from '../packages/db/service-sequencer.ts';
+import durations from '../packages/db/service-durations.json' with { type: 'json' };
 
 const script = fileURLToPath(import.meta.url);
 const repository = resolve(dirname(script), '..');
@@ -95,10 +97,10 @@ function unique(values) {
   return [...values].sort();
 }
 
-async function selections(BaseSequencer, root, specs) {
+async function selections(Sequencer, root, specs) {
   const shards = [];
   for (const index of [1, 2]) {
-    const sequencer = new BaseSequencer({ config: { root, shard: { index, count: 2 } } });
+    const sequencer = new Sequencer({ config: { root, shard: { index, count: 2 } } });
     shards.push(await sequencer.shard([...specs]));
   }
   const ids = shards.map((shard) => unique(shard.map(identity)));
@@ -139,7 +141,10 @@ async function verifyPartition({ BaseSequencer, createVitest }, configFile, sour
     { envFile: false, envDir: false },
   );
   try {
-    assert.equal(ctx.config.sequence.sequencer, BaseSequencer, 'custom sequencer needs review');
+    const Sequencer = ctx.config.sequence.sequencer;
+    if (configFile === 'vitest.config.ts') {
+      assert.equal(Sequencer, BaseSequencer, 'owned shard selection must use Vitest defaults');
+    }
     assert.ok(!ctx.config.sequence.shuffle, 'shuffled selection needs review');
     assert.equal(ctx.projects.length, 1, 'unexpected test projects');
     const project = ctx.projects[0];
@@ -171,7 +176,25 @@ async function verifyPartition({ BaseSequencer, createVitest }, configFile, sour
       source.filter((file) => !excludedFiles.includes(file)),
       `${configFile} discovery omits or adds source test files`,
     );
-    const shards = await selections(BaseSequencer, database, specs);
+    const shards = await selections(Sequencer, database, specs);
+    if (configFile === 'vitest.service.config.ts') {
+      // Vite bundles the config, so compare its partition with the reviewed class directly.
+      const expected = await selections(ServiceSequencer, database, [...specs].reverse());
+      assert.deepEqual(
+        shards.map((group) => group.map(identity)),
+        expected.map((group) => group.map(identity)),
+      );
+      const loads = shards.map((group) =>
+        group.reduce((total, spec) => {
+          const path = spec.moduleId.slice(database.length + 1).replaceAll('\\', '/');
+          return total + (durations[path] ?? 23);
+        }, 0),
+      );
+      assert.ok(
+        Math.abs(loads[0] + 22_000 - loads[1]) < 2_000,
+        'service shards must balance measured work including smoke checks',
+      );
+    }
     const shardedModules = new Set(shards.flat().map((spec) => spec.moduleId));
     for (const fixtureFile of [
       join(database, 'test/workflow-handoff.integration.test.ts'),
@@ -233,8 +256,19 @@ if (process.argv.includes('--discover')) {
     console.log(result.stdout.trim());
   });
 
-  test('actual pinned Vitest CLI dispatches each synthetic file once and retains failures', async () => {
+  test('pinned Vitest CLI dispatches each owned file once and retains failures', () =>
+    verifyDispatch(false));
+  test('pinned Vitest CLI dispatches each service file once and retains failures', () =>
+    verifyDispatch(true));
+
+  async function verifyDispatch(service) {
     const { BaseSequencer } = await pinnedVitest();
+    const Sequencer = service ? ServiceSequencer : BaseSequencer;
+    const servicePath = join(database, 'service-sequencer.ts');
+    const imports = service
+      ? `import { ServiceSequencer } from ${JSON.stringify(servicePath)};`
+      : '';
+    const sequence = service ? 'sequence: { sequencer: ServiceSequencer },' : '';
     const temporary = await mkdtemp(join(tmpdir(), 'ctr-db-shards-'));
     try {
       const files = [
@@ -249,7 +283,9 @@ if (process.argv.includes('--discover')) {
       const config = join(temporary, 'vitest.config.mjs');
       await writeFile(
         config,
-        `export default { envDir: false, test: {
+        `${imports}
+        export default { envDir: false, test: {
+        ${sequence}
         environment: 'node', include: ['test/**/*.test.mjs'], globalSetup: []
       } };\n`,
       );
@@ -270,7 +306,7 @@ if (process.argv.includes('--discover')) {
         pool: 'forks',
         moduleId: join(temporary, 'test', file),
       }));
-      const selected = await selections(BaseSequencer, temporary, specs);
+      const selected = await selections(Sequencer, temporary, specs);
       const executions = [];
       for (const index of [1, 2]) {
         const markers = join(temporary, `shard-${index}.log`);
@@ -309,7 +345,9 @@ if (process.argv.includes('--discover')) {
       const failureConfig = join(temporary, 'failure.config.mjs');
       await writeFile(
         failureConfig,
-        `export default { envDir: false, test: {
+        `${imports}
+        export default { envDir: false, test: {
+        ${sequence}
         include: ['failure*.test.mjs'], environment: 'node', globalSetup: []
       } };\n`,
       );
@@ -335,5 +373,5 @@ if (process.argv.includes('--discover')) {
     } finally {
       await rm(temporary, { recursive: true, force: true });
     }
-  });
+  }
 }
