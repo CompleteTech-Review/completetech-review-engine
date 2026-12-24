@@ -10,8 +10,14 @@ DO $$ BEGIN
   END IF;
 END $$;
 DROP TABLE model_invocation_lineage;
+DROP FUNCTION validate_lineage_invocation();
+DROP TRIGGER model_invocations_accounting_guard ON model_invocations;
+DROP FUNCTION guard_invocation_accounting();
+ALTER TABLE usage_reservations DROP CONSTRAINT usage_reservations_lineage_key;
 DROP TABLE tool_executions;
 DROP TABLE context_snapshots;
 DROP FUNCTION prevent_review_lineage_mutation();
 DROP FUNCTION require_prior_context_parent();
+DROP FUNCTION capture_context_run_identity();
+ALTER TABLE review_runs DROP CONSTRAINT review_runs_lineage_identity_key;
 ALTER TABLE evidence_artifacts DROP CONSTRAINT evidence_artifacts_lineage_key;

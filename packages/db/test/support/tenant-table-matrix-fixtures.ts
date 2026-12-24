@@ -202,6 +202,7 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
   });
   add('usage_ledger_accounts', { review_unit_balance: 1000, monetary_balance_micros: 100000 });
   add('usage_reservations', {
+    review_run_id: id('review_runs'),
     account_id: id('usage_ledger_accounts'),
     requested_units: 100,
     requested_cost_micros: 10000,

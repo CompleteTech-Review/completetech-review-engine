@@ -25,3 +25,21 @@ retry as equivalent; the database does not perform this comparison. Rollback is
 for disposable schemas only and refuses to discard retained lineage from any tenant.
 This is a bounded schema contract, not an import of the unavailable original
 specification or evidence of an end-to-end review; #236 remains open.
+
+A retained context also binds the run's repository, pull request and commit snapshot.
+The insert copies those identities from the visible run, or checks caller-supplied
+identities as assertions. A composite foreign key prevents later reassignment,
+including concurrent reassignment, while status and decision remain mutable.
+
+Invocation insertion already emits an append-only usage event and accepts only
+terminal `completed` or `failed` statuses. Migration 0054 therefore rejects changes
+to invocation accounting and provenance fields for all invocations, including
+legacy unlinked rows; a no-op update is allowed. The legacy run reference retains
+its prior behavior until a lineage record binds it. On attachment the database
+requires an existing event whose tenant, reservation, run, units, cost, provider,
+model and token details match the invocation, and a reservation explicitly bound
+to the same run. Missing, unassigned or another-run reservations and inconsistent
+legacy accounting fail closed. The reservation and run links remain protected
+by foreign keys. This check cannot authenticate legacy fields absent from the
+ledger event, such as status, currency, request ID, agent and timestamp; it retains
+their values from attachment onward without claiming their earlier history.

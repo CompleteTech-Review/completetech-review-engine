@@ -91,6 +91,8 @@ const immutable = new Map<string, string>([
 // BEFORE INSERT invoker triggers consult parent rows through the parent's RLS.
 // These explicit failures are not claimed to prove the target's WITH CHECK.
 const parentHidden: Record<string, string> = {
+  context_snapshots: '23514',
+  model_invocation_lineage: '23514',
   member_roles: '23503',
   usage_reservations: '23503',
   usage_events: '23503',
@@ -414,6 +416,16 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
 
   it.each([
     {
+      table: 'context_snapshots',
+      parents: ['review_runs'],
+      message: 'context run identity unavailable or changed',
+    },
+    {
+      table: 'model_invocation_lineage',
+      parents: ['model_invocations', 'usage_events', 'usage_reservations'],
+      message: 'lineage invocation unavailable or changed',
+    },
+    {
       table: 'planner_interview_rounds',
       parents: ['planner_interviews'],
       message: 'invalid interview round number',
@@ -465,7 +477,8 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
           });
           const result = await probe(client, foreign, candidate.text, candidate.values, (error) => {
             const failure = error as { code?: string; message?: string };
-            if (mode === 'all-active') expect(failure).toMatchObject({ code: 'P0001', message });
+            if (mode === 'all-active')
+              expect(failure).toMatchObject({ code: parentHidden[table], message });
             if (mode === 'parents-disabled')
               expect(failure).toMatchObject({
                 code: '42501',
@@ -474,7 +487,7 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
           });
           expect(result).toEqual(
             mode === 'all-active'
-              ? { count: null, code: 'P0001' }
+              ? { count: null, code: parentHidden[table] }
               : mode === 'parents-disabled'
                 ? { count: null, code: '42501' }
                 : { count: 1, code: undefined },
