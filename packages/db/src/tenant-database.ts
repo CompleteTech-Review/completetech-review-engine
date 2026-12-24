@@ -47,6 +47,14 @@ export interface TenantDatabase {
  * This is a runtime guard, not a substitute for administrator-owned provisioning.
  */
 export async function assertTenantRole(queries: TenantQueries, schema: string): Promise<void> {
+  return assertTenantRoleForCapability(queries, schema, false);
+}
+
+async function assertTenantRoleForCapability(
+  queries: TenantQueries,
+  schema: string,
+  subscription: boolean,
+): Promise<void> {
   const result = await queries.query<{ safe: boolean }>(
     `WITH protected AS (
       SELECT c.* FROM pg_catalog.pg_class c
@@ -70,6 +78,11 @@ export async function assertTenantRole(queries: TenantQueries, schema: string): 
       AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname = $1)
       AND NOT pg_catalog.has_schema_privilege(current_user, $1, 'CREATE')
       AND EXISTS (SELECT 1 FROM protected WHERE relname = 'tenants')
+      AND NOT EXISTS (SELECT 1 FROM protected c
+        WHERE $2::boolean AND c.relname IN ('subscription_connector_configurations', 'subscription_terms_reviews',
+          'subscription_operator_authorizations', 'subscription_connector_activations')
+          AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')))
       AND NOT EXISTS (SELECT 1 FROM protected c WHERE c.relowner = r.oid
         OR NOT c.relrowsecurity OR NOT c.relforcerowsecurity
         OR pg_catalog.has_table_privilege(current_user, c.oid, 'TRUNCATE,TRIGGER')
@@ -88,20 +101,39 @@ export async function assertTenantRole(queries: TenantQueries, schema: string): 
             OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')))
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
-          AND p.prosecdef AND pg_catalog.has_function_privilege(current_user, p.oid, 'EXECUTE'))
+          AND p.prosecdef AND pg_catalog.has_function_privilege(current_user, p.oid, 'EXECUTE')
+          AND NOT COALESCE(($2::boolean AND n.nspname = $1 AND p.oid IN (
+            pg_catalog.to_regprocedure(pg_catalog.format('%I.subscription_read_configuration(uuid,text)', $1)),
+            pg_catalog.to_regprocedure(pg_catalog.format('%I.subscription_read_review(uuid,text)', $1)),
+            pg_catalog.to_regprocedure(pg_catalog.format('%I.subscription_enable_connector(uuid,text,bigint,bigint,text)', $1)),
+            pg_catalog.to_regprocedure(pg_catalog.format('%I.subscription_connector_effective(uuid,text)', $1)))), false))
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = $1 AND c.relkind IN ('r', 'p')
           AND NOT EXISTS (SELECT 1 FROM protected tenant_table WHERE tenant_table.oid = c.oid)
           AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
             OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES'))) AS safe
     FROM pg_catalog.pg_roles r WHERE r.rolname = current_user`,
-    [schema],
+    [schema, subscription],
   );
   if (!result.rows[0]?.safe) throw new TenantDatabaseError('unsafe_role');
 }
 
 /** Create the only application-facing PostgreSQL pool for tenant operations. */
 export function openTenantDatabase(options: TenantDatabaseOptions): TenantDatabase {
+  return openTenantDatabaseForCapability(options, false);
+}
+
+/** Internal: the caller must expose only the guarded subscription operations. */
+export function openSubscriptionTenantDatabaseInternal(
+  options: TenantDatabaseOptions,
+): TenantDatabase {
+  return openTenantDatabaseForCapability(options, true);
+}
+
+function openTenantDatabaseForCapability(
+  options: TenantDatabaseOptions,
+  subscription: boolean,
+): TenantDatabase {
   if (!options || typeof options !== 'object' || typeof options.connectionString !== 'string')
     throw new TenantDatabaseError('invalid_options');
   const schema = options.schema ?? 'public';
@@ -217,7 +249,7 @@ export function openTenantDatabase(options: TenantDatabaseOptions): TenantDataba
         };
         try {
           await queries.query('DISCARD ALL');
-          await assertTenantRole(queries, schema);
+          await assertTenantRoleForCapability(queries, schema, subscription);
           await queries.query('BEGIN ISOLATION LEVEL READ COMMITTED');
           // pg_temp must be explicit and last: when omitted PostgreSQL searches it
           // first for relations, which could shadow a tenant table.

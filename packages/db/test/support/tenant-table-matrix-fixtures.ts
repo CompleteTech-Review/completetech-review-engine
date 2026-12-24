@@ -28,6 +28,45 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     table: 'tenants',
     row: { id: tenant, slug: `matrix-${tenant}`, name: 'Synthetic matrix' },
   });
+  add(
+    'subscription_connector_configurations',
+    { connector_id: 'connector', provider: 'fixture', terms_version: 'v1', revision: 1 },
+    false,
+  );
+  add(
+    'subscription_terms_reviews',
+    {
+      connector_id: 'connector',
+      id: 'review',
+      connector_revision: 1,
+      provider: 'fixture',
+      terms_version: 'v1',
+      decision: 'approved',
+      reviewed_by: 'reviewer',
+      reviewed_at: now,
+      expires_at: later,
+      revision: 1,
+    },
+    false,
+  );
+  add(
+    'subscription_operator_authorizations',
+    { role_oid: ordinal, role_name: 'fixture', enabled: true },
+    false,
+  );
+  add(
+    'subscription_connector_activations',
+    {
+      idempotency_key: 'fixture',
+      connector_id: 'connector',
+      config_revision: 1,
+      review_revision: 1,
+      role_oid: ordinal,
+      role_name: 'fixture',
+      authorization_generation: 1,
+    },
+    false,
+  );
   add('organizations', { github_org_id: ordinal, login: `org-${ordinal}` });
   add('roles', { key: 'owner', name: 'Synthetic owner' });
   add('members', {
