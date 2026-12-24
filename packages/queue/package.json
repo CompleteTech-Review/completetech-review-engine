@@ -24,10 +24,10 @@
     "test:contract": "vitest run test/contract.test.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-sqs": "^3.1184.0"
+    "@aws-sdk/client-sqs": "^3.1189.0"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

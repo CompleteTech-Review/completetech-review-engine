@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "lazy-loader-startup",
+  "source": {
+    "repo": "synthetic/synthetic-review-example",
+    "pr": 0,
+    "captured_at": "2026-12-14",
+    "synthetic": true
+  },
+  "snapshot": {
+    "base": {
+      "path": "base.ts",
+      "repo_path": "src/start.ts",
+      "sha256": "b336e1c1d4a0efcf50b00cb7987e6355e08d3cd3155d6eaf79a56f0f47ec5ea1"
+    },
+    "head": {
+      "path": "head.ts",
+      "repo_path": "src/start.ts",
+      "sha256": "2d45d45b159e9bddafc77eebd6b4035aa3572d562603c13f7ba0947adf5fc799"
+    }
+  },
+  "diff_path": "change.diff",
+  "expected_findings": [
+    {
+      "path": "src/start.ts",
+      "severity": "major",
+      "rationale": "Calling the loader during startup defeats deferred initialization and can raise before the server is ready."
+    }
+  ],
+  "labels": ["synthetic", "behavioral-regression", "testpilot"]
+}
