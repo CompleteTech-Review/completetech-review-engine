@@ -64,14 +64,19 @@
         grid-template-columns: 1fr 2fr;
         gap: 1rem;
       }
+      .content > *,
+      .states > * {
+        min-width: 0;
+      }
       .panel {
+        overflow-x: auto;
         border: 1px solid #8998a9;
         padding: 0.8rem;
         margin-top: 1rem;
       }
       .states {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
         gap: 0.7rem;
       }
       .states div {
@@ -114,6 +119,17 @@
         margin: 0 0 0.5rem;
       }
       @media (max-width: 40rem) {
+        header,
+        main,
+        footer,
+        section,
+        .frame,
+        .panel {
+          padding: 0.75rem;
+        }
+        body {
+          overflow-wrap: anywhere;
+        }
         .content {
           grid-template-columns: 1fr;
         }
@@ -121,6 +137,7 @@
     </style>
   </head>
   <body>
+    <a href="#main-content">Skip to main content</a>
     <header id="top">
       <h1>Dashboard design review</h1>
       <p class="notice">
@@ -145,7 +162,7 @@
         </ul>
       </nav>
     </header>
-    <main>
+    <main id="main-content" tabindex="-1">
       <section id="overview">
         <h2>Organization overview</h2>
         <div class="frame">

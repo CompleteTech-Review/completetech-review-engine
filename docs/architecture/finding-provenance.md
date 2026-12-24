@@ -20,6 +20,28 @@ The database tests pin this decision:
 - an invocation linked to a retained vote cannot be deleted or moved to another or a
   null review run while that vote remains.
 
+## Decision input correspondence
+
+Migration 0011 and the core `ModelVoteSchema` describe different boundaries. A
+persisted row's `finding_id` corresponds to `findingId`. Its `vote`,
+`severity`, `confidence` and `rationale` retain their names, while
+`evidence_level` corresponds to `evidenceLevel`. The database requires these
+assessment fields, while core accepts omission of severity, evidence level,
+confidence and rationale for existing callers.
+
+Core requires a nonempty `agentId`. The vote row holds run-agent and manifest
+UUIDs, but does not directly define the core agent identifier. A future reader
+must obtain the intended identifier from an established runtime contract. It
+must not infer it from a UUID or substitute a placeholder. The row's `id`,
+`tenant_id`, `review_run_id`, `review_run_agent_id`, `agent_manifest_id`,
+`model_invocation_id`, `idempotency_key`, `details` and `created_at` have
+no direct fields in `ModelVoteSchema`. Their omission from a decision input
+does not remove the need to retain and validate provenance at the persistence
+boundary.
+
+The synthetic decision test illustrates the assessment field correspondence.
+The runtime reader and persisted-row integration remain future work.
+
 ## Duplicate findings
 
 Findings that share a fingerprint are the same review item seen by more than one model
