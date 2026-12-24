@@ -11,8 +11,8 @@ are unchanged.
 The service jobs (`database-work` and `database-work-2`) run
 `vitest.service.config.ts` with `--maxWorkers=2 --shard=1/2` and
 `--maxWorkers=2 --shard=2/2`. The required owned shards run the full database
-suite. The service config excludes 88 files covered there. In addition to
-43 previously isolated suites, 37 unit and diagnostic suites exercise pure
+suite. The service config excludes 89 files covered there. In addition to
+44 isolated suites, 37 unit and diagnostic suites exercise pure
 functions, mocks or synthetic subprocesses without using the service, and
 eight suites enable their tests only in the owned fixture environment.
 The shard proof checks the presence of each exclusion in the full owned
