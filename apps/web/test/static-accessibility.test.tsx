@@ -167,6 +167,20 @@ describe('public static accessibility', () => {
       (element) => permissions && element.ancestors.includes(permissions),
     );
     expect(textOf(within.find((element) => element.tag === 'h2'))).toMatch(/planned/i);
+    expect(textOf(permissions)).toMatch(/personal account.*choose which repositories/i);
+    expect(textOf(permissions)).toContain('Organization owners can install');
+    expect(textOf(permissions)).toMatch(/repository admins.*repositories they administer/i);
+    expect(textOf(permissions)).toContain('organization policy allows');
+    expect(textOf(permissions)).toContain(
+      'neither organization permissions nor repository administration',
+    );
+    expect(textOf(permissions)).toContain('ask an organization owner to install');
+    const requirements = within.find(
+      (element) =>
+        element.attributes.get('href') ===
+        'https://docs.github.com/en/apps/using-github-apps/installing-a-github-app-from-a-third-party#requirements-to-install-a-github-app',
+    );
+    expect(textOf(requirements)).toContain('GitHub App installation requirements');
     const items = within.filter((element) => element.tag === 'li').map(textOf);
     expect(items).toHaveLength(2);
     expect(items[0]).toMatch(/Review.*read.*pull requests.*checks/i);

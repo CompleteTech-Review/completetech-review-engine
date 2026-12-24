@@ -45,6 +45,20 @@ const reports = {
   'queue.json': {
     'apps/worker/test/task-routing.test.ts':
       'routes producer and worker together, separate from other tenants and unconfigured workers',
+    'apps/worker/test/queue-orchestrator.test.ts': [
+      'rejects a routed delivery with a different tenant',
+      'rejects admission with a different tenant',
+      'rejects a retained handoff with a different tenant',
+    ],
+  },
+  'snapshot.json': {
+    'packages/core/test/permission-snapshot.test.ts': [
+      'returns an empty filter for another tenant',
+      'returns an empty filter for another session',
+      'returns an empty filter for another user',
+      'returns an empty filter for another app namespace',
+      'returns an empty filter for another app ID',
+    ],
   },
   'identity.json': {
     'apps/api/test/identity-service.test.ts':
@@ -76,7 +90,8 @@ async function main() {
       throw new Error(`Invalid or incomplete report: ${name}`);
     }
     let count = 0;
-    for (const [path, title] of Object.entries(expected)) {
+    for (const [path, required] of Object.entries(expected)) {
+      const titles = Array.isArray(required) ? required : [required];
       const matches = report.testResults.filter((file) => file.name?.endsWith(`/${path}`));
       if (
         matches.length !== 1 ||
@@ -84,7 +99,10 @@ async function main() {
         !Array.isArray(matches[0].assertionResults) ||
         matches[0].assertionResults.length === 0 ||
         matches[0].assertionResults.some((test) => test.status !== 'passed') ||
-        !matches[0].assertionResults.some((test) => test.title === title)
+        titles.some(
+          (title) =>
+            matches[0].assertionResults.filter((test) => test.title === title).length !== 1,
+        )
       ) {
         throw new Error(`Missing or incomplete required checks: ${path}`);
       }

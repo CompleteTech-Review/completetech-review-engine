@@ -98,8 +98,21 @@ pnpm dev`}</code>
       <section id="app-permissions">
         <h2>Planned GitHub App permissions</h2>
         <p>
-          Hosted installation and the Marketplace listing are still in development. You will choose
-          which repositories each app can access. Installing Review will not install Tech Writer.
+          Hosted installation and the Marketplace listing are still in development. Installing
+          Review will not install Tech Writer.
+        </p>
+        <p>
+          On your personal account, you choose which repositories each app can access. Organization
+          owners can install apps and select repositories for their organization.
+        </p>
+        <p>
+          If organization policy allows it, repository admins can install an app for repositories
+          they administer only when it requests neither organization permissions nor repository
+          administration. Otherwise, ask an organization owner to install it. See the{' '}
+          <a href="https://docs.github.com/en/apps/using-github-apps/installing-a-github-app-from-a-third-party#requirements-to-install-a-github-app">
+            GitHub App installation requirements
+          </a>
+          .
         </p>
         <ul className="docs-list">
           <li>

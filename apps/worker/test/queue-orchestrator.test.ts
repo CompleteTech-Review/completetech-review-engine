@@ -451,62 +451,60 @@ describe('server authority and immutable inputs', () => {
     },
   );
 
-  it.each([{ tenantId: otherId }, { referenceId: otherId }])(
-    'rejects a routed delivery that contradicts configured authority: %j',
-    async (wrong) => {
-      const h = fixture();
-      h.store.resolve.mockResolvedValueOnce({
-        kind: 'ready',
-        delivery: { ...h.delivery, ...wrong },
-      });
-      expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
-        kind: 'unavailable',
-        reason: 'handoff_failed',
-      });
-      expect(h.store.find).not.toHaveBeenCalled();
-      expect(h.admission.admit).not.toHaveBeenCalled();
-      expect(h.queue.delete).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([{ tenantId: otherId }, { headSha: 'd'.repeat(40) }, { pullNumber: 8 }])(
-    'rejects contradictory admission identity: %j',
-    async (wrong) => {
-      const h = fixture();
-      h.admission.admit.mockResolvedValueOnce({ ...h.captured, ...wrong });
-      expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
-        kind: 'unavailable',
-        reason: 'handoff_failed',
-      });
-      expect(h.store.prepare).not.toHaveBeenCalled();
-      expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
-      expect(h.queue.delete).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    ['tenant', { tenantId: otherId }],
+    ['reference', { referenceId: otherId }],
+  ] as const)('rejects a routed delivery with a different %s', async (_field, wrong) => {
+    const h = fixture();
+    h.store.resolve.mockResolvedValueOnce({
+      kind: 'ready',
+      delivery: { ...h.delivery, ...wrong },
+    });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'unavailable',
+      reason: 'handoff_failed',
+    });
+    expect(h.store.find).not.toHaveBeenCalled();
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
 
   it.each([
-    { tenantId: otherId },
-    { referenceId: otherId },
-    { headSha: 'd'.repeat(40) },
-    { pullNumber: 8 },
-    { namespace: 'another-namespace' },
-    { orchestratorQueue: 'another-orchestrator' },
-    { agentQueue: 'another-agent-queue' },
-  ])(
-    'refuses a retained handoff with different authority, identity or topology: %j',
-    async (wrong) => {
-      const h = fixture();
-      h.seed({ ...h.prepared, ...wrong });
-      expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
-        kind: 'unavailable',
-        reason: 'handoff_failed',
-      });
-      expect(h.admission.admit).not.toHaveBeenCalled();
-      expect(h.store.markAttempted).not.toHaveBeenCalled();
-      expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
-      expect(h.queue.delete).not.toHaveBeenCalled();
-    },
-  );
+    ['tenant', { tenantId: otherId }],
+    ['head SHA', { headSha: 'd'.repeat(40) }],
+    ['pull request number', { pullNumber: 8 }],
+  ] as const)('rejects admission with a different %s', async (_field, wrong) => {
+    const h = fixture();
+    h.admission.admit.mockResolvedValueOnce({ ...h.captured, ...wrong });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'unavailable',
+      reason: 'handoff_failed',
+    });
+    expect(h.store.prepare).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['tenant', { tenantId: otherId }],
+    ['reference', { referenceId: otherId }],
+    ['head SHA', { headSha: 'd'.repeat(40) }],
+    ['pull request number', { pullNumber: 8 }],
+    ['namespace', { namespace: 'another-namespace' }],
+    ['orchestrator queue', { orchestratorQueue: 'another-orchestrator' }],
+    ['agent queue', { agentQueue: 'another-agent-queue' }],
+  ] as const)('rejects a retained handoff with a different %s', async (_field, wrong) => {
+    const h = fixture();
+    h.seed({ ...h.prepared, ...wrong });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'unavailable',
+      reason: 'handoff_failed',
+    });
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.store.markAttempted).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
 
   it('snapshots admission fields once before the next store await', async () => {
     const h = fixture();
