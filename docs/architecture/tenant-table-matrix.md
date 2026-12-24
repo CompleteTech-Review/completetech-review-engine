@@ -23,6 +23,8 @@ channel fixtures provide an explicit idempotency key as required by migration
 The graph includes migration `0047`'s immutable `review_run_change_areas`, bound
 to its run's snapshot, head SHA, and tenant with a matching `ctr-areas-v1`
 classification document and digest.
+Migration `0066` adds a routing decision for the same run, snapshot and head
+with a model version belonging to the same tenant.
 
 | Non-tenant table              | Reason for separate capability                           |
 | ----------------------------- | -------------------------------------------------------- |

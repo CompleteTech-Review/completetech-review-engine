@@ -145,3 +145,9 @@ registry assigns a fresh ID to each invocation and retains it for the store
 operation. Reusing the ID rejects the transaction, including its health update.
 Inspect the stored result before treating a duplicate as an equivalent retry.
 Repeating the provider call is a new invocation.
+
+Migration 0066 stores one routing decision per tenant and review run. Replaying a
+write requires the same snapshot, head, input digest, model version, depth floor
+and decision. A different input or result conflicts. This storage guarantee cannot
+prevent concurrent model calls. A caller must serialize work and reserve the
+required budget before allowing a paid invocation.
