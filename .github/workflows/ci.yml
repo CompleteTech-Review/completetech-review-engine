@@ -54,7 +54,7 @@ jobs:
             turbo-verify-v2-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'tsconfig.base.json', 'eslint.config.mjs') }}-
 
       - name: Check formatting
-        run: pnpm format:check
+        run: pnpm format:check --cache --cache-strategy content --cache-location .turbo/cache/prettier-check
 
       - name: Lint
         run: pnpm lint

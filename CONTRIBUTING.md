@@ -105,6 +105,12 @@ when `python` is on your PATH).
 Run `pnpm verify` before opening a pull request. It runs format, lint, typecheck,
 tests, build and boundaries in the same order as CI.
 
+CI checks the whole tree with Prettier's content cache inside the existing
+`.turbo/cache` archive. It can reuse a passing result when the file contents,
+resolved options, Node version and Prettier version match. A missing cache
+triggers a full check. If you add a formatting plugin, invalidate the cache
+when the plugin changes. Local `pnpm format:check` stays uncached.
+
 `pnpm test` and `pnpm typecheck` each limit Turbo to two concurrent package tasks,
 including dependency builds. Test runners can create multiple Vitest workers and
 owned parser or fixture children; typecheck tasks run separate compiler processes.

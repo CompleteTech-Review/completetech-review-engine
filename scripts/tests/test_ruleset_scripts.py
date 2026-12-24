@@ -743,6 +743,27 @@ class RequiredChecksTests(unittest.TestCase):
                 del workflow["jobs"]["verify-core"]["steps"][cache_index]["with"][field]
                 self.assert_verify_workflow_rejected(workflow)
 
+    def test_format_check_requires_content_cache_in_existing_archive(self) -> None:
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        steps = original["jobs"]["verify-core"]["steps"]
+        index = next(i for i, step in enumerate(steps) if step["name"] == "Check formatting")
+        archive = next(step for step in steps if step["name"] == "Restore Turborepo cache")
+        self.assertEqual(archive["with"]["path"], ".turbo/cache")
+        command = steps[index]["run"]
+        self.assertEqual(
+            command,
+            "pnpm format:check --cache --cache-strategy content --cache-location .turbo/cache/prettier-check",
+        )
+        for altered in (
+            command.replace("content", "metadata"),
+            command.replace(".turbo/cache/", ""),
+            command.replace("format:check", "format"),
+        ):
+            with self.subTest(command=altered):
+                workflow = copy.deepcopy(original)
+                workflow["jobs"]["verify-core"]["steps"][index]["run"] = altered
+                self.assert_verify_workflow_rejected(workflow)
+
     def test_verify_prerequisites_reject_command_env_and_setup_mutations(self) -> None:
         original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         for job_id in ("verify-core", "durable-ingress"):
