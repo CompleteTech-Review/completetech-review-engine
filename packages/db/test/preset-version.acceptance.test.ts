@@ -172,38 +172,46 @@ it('expands exact versioned fixture recipes to repeatable graph bytes', () => {
   );
 });
 
-it('enforces workflow identity uniqueness and reads the exact fixture version from PostgreSQL', async () => {
-  await withMigrationFixture(migrations, async (fixture) => {
-    await fixture.up();
-    const tenantA = await insertTenant(fixture, 'fixture-a');
-    const tenantB = await insertTenant(fixture, 'fixture-b');
-    const templateA = await insertTemplate(fixture, tenantA, 'Fixture A');
-    const templateB = await insertTemplate(fixture, tenantB, 'Fixture B');
+const fixtureTestsEnabled = Boolean(
+  process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS'],
+);
 
-    await expect(insertTemplate(fixture, tenantA, 'Duplicate')).rejects.toMatchObject({
-      code: '23505',
-      constraint: 'workflow_templates_tenant_id_slug_key',
+it.runIf(fixtureTestsEnabled)(
+  'enforces workflow identity uniqueness and reads the exact fixture version from PostgreSQL',
+  async () => {
+    await withMigrationFixture(migrations, async (fixture) => {
+      await fixture.up();
+      const tenantA = await insertTenant(fixture, 'fixture-a');
+      const tenantB = await insertTenant(fixture, 'fixture-b');
+      const templateA = await insertTemplate(fixture, tenantA, 'Fixture A');
+      const templateB = await insertTemplate(fixture, tenantB, 'Fixture B');
+
+      await expect(insertTemplate(fixture, tenantA, 'Duplicate')).rejects.toMatchObject({
+        code: '23505',
+        constraint: 'workflow_templates_tenant_id_slug_key',
+      });
+      const first = expandFixture(1, [10]);
+      await insertVersion(fixture, tenantA, templateA, first);
+      expect(await readVersion(fixture, tenantA, 1)).toEqual(first);
+      await expect(
+        insertVersion(fixture, tenantA, templateA, expandFixture(1, [50])),
+      ).rejects.toMatchObject({
+        code: '23505',
+        constraint: 'workflow_versions_tenant_id_template_id_version_key',
+      });
+
+      const second = expandFixture(2, [10, 5]);
+      const otherTenant = expandFixture(1, [20]);
+      await insertVersion(fixture, tenantA, templateA, second);
+      await insertVersion(fixture, tenantB, templateB, otherTenant);
+
+      expect(await readVersion(fixture, tenantA, 2)).toEqual(second);
+      const firstAfter = await readVersion(fixture, tenantA, 1);
+      expect(JSON.stringify(firstAfter)).toBe(JSON.stringify(first));
+      expect(await readVersion(fixture, tenantB, 1)).toEqual(otherTenant);
+      expect(await readVersion(fixture, tenantA, 3)).toBeUndefined();
+      expect(await readVersion(fixture, tenantB, 2)).toBeUndefined();
     });
-    const first = expandFixture(1, [10]);
-    await insertVersion(fixture, tenantA, templateA, first);
-    expect(await readVersion(fixture, tenantA, 1)).toEqual(first);
-    await expect(
-      insertVersion(fixture, tenantA, templateA, expandFixture(1, [50])),
-    ).rejects.toMatchObject({
-      code: '23505',
-      constraint: 'workflow_versions_tenant_id_template_id_version_key',
-    });
-
-    const second = expandFixture(2, [10, 5]);
-    const otherTenant = expandFixture(1, [20]);
-    await insertVersion(fixture, tenantA, templateA, second);
-    await insertVersion(fixture, tenantB, templateB, otherTenant);
-
-    expect(await readVersion(fixture, tenantA, 2)).toEqual(second);
-    const firstAfter = await readVersion(fixture, tenantA, 1);
-    expect(JSON.stringify(firstAfter)).toBe(JSON.stringify(first));
-    expect(await readVersion(fixture, tenantB, 1)).toEqual(otherTenant);
-    expect(await readVersion(fixture, tenantA, 3)).toBeUndefined();
-    expect(await readVersion(fixture, tenantB, 2)).toBeUndefined();
-  });
-}, 30_000);
+  },
+  30_000,
+);
