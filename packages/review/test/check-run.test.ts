@@ -136,6 +136,32 @@ describe('aggregate check-run lifecycle', () => {
     ]);
   });
 
+  it('bounds oversized Unicode output before passing it to the writer', async () => {
+    const { writer, calls } = fakeWriter();
+    const lifecycle = createAggregateCheckLifecycle(writer, {
+      runId,
+      headSha,
+      dashboardOrigin: origin,
+      existing: { id: 9, status: 'in_progress' },
+      now: fixed,
+    });
+    const summary = '🌱'.repeat(65_536);
+    const text = 'b'.repeat(65_536);
+    await lifecycle.complete({
+      ...composed,
+      check: { ...composed.check, output: { title: 'Unchanged title', summary, text } },
+    });
+    const request = calls[0]?.request;
+    expect(request?.status).toBe('completed');
+    if (request?.status !== 'completed') throw new Error('expected completed update');
+    expect(request.output.title).toBe('Unchanged title');
+    expect(request.output.summary).toBe('🌱'.repeat(65_521) + '\n… [truncated]');
+    expect(Array.from(request.output.summary)).toHaveLength(65_535);
+    expect(request.output.text).toBe('b'.repeat(65_521) + '\n… [truncated]');
+    expect(Array.from(request.output.text)).toHaveLength(65_535);
+    expect(lifecycle.status).toBe('completed');
+  });
+
   it('refuses to skip or repeat a step', async () => {
     const { writer, calls } = fakeWriter();
     const lifecycle = createAggregateCheckLifecycle(writer, {
@@ -349,6 +375,63 @@ describe('aggregate check-run lifecycle', () => {
     expect(reads).toEqual([9]);
     expect(pending).toHaveLength(1);
     await expect(pending[0]!()).resolves.toMatchObject({ status: 'completed' });
+  });
+
+  it('keeps a reconciled completed check terminal after a restart', async () => {
+    const { writer, calls, reads } = fakeWriter();
+    const checkRunId = 9;
+    const lifecycle = createAggregateCheckLifecycle(
+      {
+        ...writer,
+        async update(id, request, signal) {
+          await writer.update(id, request, signal);
+          throw new Error('completion response lost');
+        },
+      },
+      {
+        runId,
+        headSha,
+        dashboardOrigin: origin,
+        existing: { id: checkRunId, status: 'in_progress' },
+      },
+    );
+    await expect(lifecycle.complete(composed)).rejects.toThrow('completion response lost');
+    expect(lifecycle.status).toBe('update_uncertain');
+    expect(lifecycle.checkRunId).toBe(checkRunId);
+
+    const reconciled = await writer.get(checkRunId);
+    expect(reconciled).toEqual({
+      id: checkRunId,
+      name: AGGREGATE_CHECK_NAME,
+      headSha,
+      externalId: `run:${runId}`,
+      status: 'completed',
+      conclusion: composed.check.conclusion,
+      detailsUrl,
+    });
+    const resumed = createAggregateCheckLifecycle(writer, {
+      runId,
+      headSha,
+      dashboardOrigin: origin,
+      existing: { id: reconciled.id, status: reconciled.status },
+    });
+    expect(resumed.checkRunId).toBe(checkRunId);
+    await expect(resumed.queue()).rejects.toMatchObject({ reason: 'transition' });
+    await expect(resumed.start()).rejects.toMatchObject({ reason: 'transition' });
+    await expect(resumed.complete(composed)).rejects.toMatchObject({ reason: 'transition' });
+    expect(resumed.status).toBe('completed');
+    expect(reads).toEqual([checkRunId, checkRunId]);
+    expect(calls).toMatchObject([
+      {
+        kind: 'update',
+        id: checkRunId,
+        request: {
+          status: 'completed',
+          conclusion: composed.check.conclusion,
+          details_url: detailsUrl,
+        },
+      },
+    ]);
   });
 
   it('rejects one concurrent step while another is in flight', async () => {

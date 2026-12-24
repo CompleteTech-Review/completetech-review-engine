@@ -73,6 +73,31 @@ export interface MockReviewExecutor {
   execute(prepared: PreparedReview, signal?: AbortSignal): Promise<ReviewWorkflowResult>;
 }
 
+/** Project a validated store receipt without treating execution termination as approval. */
+export function projectMockReviewReceipt(
+  reviewId: string,
+  receipt: ReviewExecutionReceipt,
+): ReviewWorkflowResult {
+  const { status, decision } = receipt.outcome;
+  const terminationReason = {
+    failed: 'execution_failed',
+    cancelled: 'execution_cancelled',
+    timed_out: 'execution_timed_out',
+    incomplete: 'execution_incomplete',
+  } as const;
+  return {
+    reviewId,
+    headSha: receipt.headSha,
+    status,
+    ...(status === 'completed'
+      ? { decision }
+      : { decision: 'incomplete' as const, reason: terminationReason[status] }),
+    evidenceDigest: receipt.evidenceDigest,
+    persistedRunId: receipt.runId,
+    replayed: receipt.replayed,
+  };
+}
+
 /** A fixed tenant per worker is operator authority; queue messages cannot choose another tenant. */
 export function createMockReviewExecutor(
   configuration: MockWorkerConfiguration,
@@ -165,17 +190,7 @@ export function createMockReviewExecutor(
         // A late callback after an outer database failure cannot start new work.
         stopping.abort();
       }
-      const status = receipt.outcome.status;
-      return {
-        reviewId,
-        headSha: receipt.headSha,
-        status,
-        ...(status === 'completed' ? {} : { reason: receipt.outcome.reason ?? 'execution_failed' }),
-        decision: receipt.outcome.decision,
-        evidenceDigest: receipt.evidenceDigest,
-        persistedRunId: receipt.runId,
-        replayed: receipt.replayed,
-      };
+      return projectMockReviewReceipt(reviewId, receipt);
     },
   };
 }
