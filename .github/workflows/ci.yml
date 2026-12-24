@@ -29,13 +29,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate webhook queue module
-        run: |
-          curl --retry 3 --retry-connrefused -fsSLo "$RUNNER_TEMP/terraform.zip" https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip
-          echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  $RUNNER_TEMP/terraform.zip" | sha256sum -c -
-          unzip -j "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/terraform-bin"
-          PATH="$RUNNER_TEMP/terraform-bin:$PATH" infra/terraform/webhook-queue-validation/check.sh
-
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -187,19 +180,20 @@ jobs:
 
   verify:
     name: Lint, typecheck, test, build
-    needs: [verify-core, durable-ingress, durable-ingress-latency]
+    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Require core verification and durable ingress success
+      - name: Require workspace, ingress and policy checks
         shell: bash
         env:
           VERIFY_CORE_RESULT: ${{ needs.verify-core.result }}
           DURABLE_INGRESS_RESULT: ${{ needs.durable-ingress.result }}
           DURABLE_INGRESS_LATENCY_RESULT: ${{ needs.durable-ingress-latency.result }}
+          POLICY_EXAMPLES_RESULT: ${{ needs.policy-examples.result }}
         run: |
-          test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success && test "$DURABLE_INGRESS_LATENCY_RESULT" = success
+          test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success && test "$DURABLE_INGRESS_LATENCY_RESULT" = success && test "$POLICY_EXAMPLES_RESULT" = success
 
   workflow-lint:
     name: Workflow lint
@@ -268,13 +262,20 @@ jobs:
 
   policy-examples:
     name: OPA policy examples
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Validate webhook queue module
+        run: |
+          curl --retry 3 --retry-connrefused -fsSLo "$RUNNER_TEMP/terraform.zip" https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip
+          echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  $RUNNER_TEMP/terraform.zip" | sha256sum -c -
+          unzip -j "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/terraform-bin"
+          PATH="$RUNNER_TEMP/terraform-bin:$PATH" infra/terraform/webhook-queue-validation/check.sh
 
       - name: Install OPA
         run: |

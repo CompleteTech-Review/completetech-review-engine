@@ -552,8 +552,8 @@ class RequiredChecksTests(unittest.TestCase):
         workflow = yaml.safe_load((self.workflows / "ci.yml").read_text())
         step = workflow["jobs"]["verify"]["steps"][0]
         statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected", None)
-        for core, ingress, latency in itertools.product(statuses, repeat=3):
-            with self.subTest(verify_core=core, durable_ingress=ingress, finite_latency=latency):
+        for core, ingress, latency, policy in itertools.product(statuses, repeat=4):
+            with self.subTest(verify_core=core, durable_ingress=ingress, finite_latency=latency, policy=policy):
                 env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
                 if core is not None:
                     env["VERIFY_CORE_RESULT"] = core
@@ -561,25 +561,27 @@ class RequiredChecksTests(unittest.TestCase):
                     env["DURABLE_INGRESS_RESULT"] = ingress
                 if latency is not None:
                     env["DURABLE_INGRESS_LATENCY_RESULT"] = latency
+                if policy is not None:
+                    env["POLICY_EXAMPLES_RESULT"] = policy
                 result = subprocess.run(
                     ["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False
                 )
-                self.assertEqual(result.returncode == 0, core == ingress == latency == "success")
+                self.assertEqual(result.returncode == 0, core == ingress == latency == policy == "success")
 
     def test_verify_aggregate_rejects_relaxed_controls(self) -> None:
         path = self.workflows / "ci.yml"
         original = path.read_text(encoding="utf-8")
         changes = [
             (
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n    if: ${{ always() }}\n",
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]\n    if: ${{ always() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]\n",
             ),
             (
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n    if: ${{ always() }}\n",
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n    if: ${{ success() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]\n    if: ${{ always() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]\n    if: ${{ success() }}\n",
             ),
-            ("    needs: [verify-core, durable-ingress, durable-ingress-latency]", "    needs: [verify-core]"),
-            ("    needs: [verify-core, durable-ingress, durable-ingress-latency]", "    needs: [durable-ingress]"),
+            ("    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]", "    needs: [verify-core]"),
+            ("    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]", "    needs: [durable-ingress]"),
             (
                 'test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success',
                 'test "$VERIFY_CORE_RESULT" = success || test "$DURABLE_INGRESS_RESULT" = success',
@@ -670,6 +672,32 @@ class RequiredChecksTests(unittest.TestCase):
             with self.subTest(masked_result=variable):
                 workflow = copy.deepcopy(original)
                 workflow["jobs"]["verify"]["steps"][0]["env"][variable] = "success"
+                self.assert_verify_workflow_rejected(workflow)
+
+    def test_policy_prerequisite_rejects_validation_and_policy_mutations(self) -> None:
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        for mutation in ("drop", "duplicate", "skip", "weaken", "dynamic", "conditional_job", "masked_job", "drop_opa"):
+            with self.subTest(mutation=mutation):
+                workflow = copy.deepcopy(original)
+                job = workflow["jobs"]["policy-examples"]
+                steps = job["steps"]
+                validation = next(step for step in steps if step["name"] == "Validate webhook queue module")
+                if mutation == "drop":
+                    steps.remove(validation)
+                elif mutation == "duplicate":
+                    steps.append(copy.deepcopy(validation))
+                elif mutation == "skip":
+                    validation["if"] = "${{ false }}"
+                elif mutation == "weaken":
+                    validation["continue-on-error"] = True
+                elif mutation == "dynamic":
+                    validation["run"] = "${{ inputs.validation_command }}"
+                elif mutation == "conditional_job":
+                    job["if"] = "${{ false }}"
+                elif mutation == "masked_job":
+                    job["continue-on-error"] = True
+                else:
+                    steps.pop()
                 self.assert_verify_workflow_rejected(workflow)
 
     def test_core_cache_rejects_broader_keys_and_restore_prefixes(self) -> None:
@@ -1361,10 +1389,12 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertIn("is in a needs cycle", err)
 
     def test_unrelated_dynamic_matrix_in_a_non_required_job_passes(self) -> None:
-        self.edit_workflow(
-            "ci.yml",
-            "  policy-examples:\n    name: OPA policy examples\n",
-            "  policy-examples:\n    name: OPA policy examples\n    strategy:\n      matrix: \"${{ fromJSON('[1]') }}\"\n",
+        path = self.workflows / "ci.yml"
+        path.write_text(
+            path.read_text(encoding="utf-8")
+            + "  unrelated:\n    runs-on: ubuntu-latest\n    strategy:\n"
+            + "      matrix: \"${{ fromJSON('[1]') }}\"\n    steps: [{run: 'true'}]\n",
+            encoding="utf-8",
         )
         code, _, err = self.run_check()
         self.assertEqual(code, 0, err)
