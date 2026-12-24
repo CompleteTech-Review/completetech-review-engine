@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { AgentManifestV1 } from '@ctr/core';
 import type { ValidatedAgentManifestRecord } from '../../src/agent-manifest-registry.js';
 import { canonicalManifest } from '../../src/agent-manifest-canonical.js';
-import { openTenantDatabase } from '../../src/tenant-database.js';
+import { openDecisionVoteDatabaseInternal } from '../../src/tenant-database.js';
 import { startReviewExecutionFixture } from './review-execution-fixture.js';
 
 /** Synthetic authority is seeded only through the disposable cluster administrator. */
@@ -22,10 +22,14 @@ export async function startNormalizedFindingsFixture() {
     await f.postgres.admin.query(
       `GRANT SELECT ON ${f.table('review_runs')}, ${f.table('review_run_agents')}, ${f.table('finding_votes')} TO vote_reader`,
     );
+    await f.postgres.admin.query(
+      `GRANT SELECT (id, key, version, checksum) ON ${f.table('agent_manifests')} TO vote_reader`,
+    );
     const url = new URL(f.serviceConnectionString);
     url.username = 'vote_reader';
     url.password = password;
-    const voteDatabase = openTenantDatabase({ connectionString: url.toString(), schema: f.schema });
+    const voteOptions = { connectionString: url.toString(), schema: f.schema };
+    const voteDatabase = openDecisionVoteDatabaseInternal(voteOptions);
     const manifests = new Map<string, ValidatedAgentManifestRecord>();
     const source = 'export const a = 1;';
     async function seed(files: unknown = [{ filename: 'src/a.ts', content: source }]) {
@@ -84,6 +88,7 @@ export async function startNormalizedFindingsFixture() {
       ...f,
       seed,
       voteDatabase,
+      voteOptions,
       manifests,
       async close() {
         try {

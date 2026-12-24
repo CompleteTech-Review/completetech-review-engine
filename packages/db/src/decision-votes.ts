@@ -1,7 +1,11 @@
 import { AgentManifestV1Schema, ModelVoteSchema, type ModelVote } from '@ctr/core';
 import { canonicalManifest } from './agent-manifest-canonical.js';
 import type { AgentManifestLoader } from './agent-manifest-binding.js';
-import type { TenantQueries } from './tenant-database.js';
+import {
+  openDecisionVoteDatabaseInternal,
+  type TenantDatabaseOptions,
+  type TenantQueries,
+} from './tenant-database.js';
 
 export class DecisionVoteReadError extends Error {
   constructor(readonly reason: 'invalid_input' | 'binding_mismatch' | 'too_many') {
@@ -34,14 +38,27 @@ export interface DecisionVote {
   };
 }
 
-/** Read one authorized specialist's votes in a checked tenant transaction. A caller
- * must separately be granted the narrow reads and must abort on error. This does not
- * authorize a caller, populate votes, or establish mandatory-tool completeness. */
-export async function readDecisionVotes(
-  q: TenantQueries,
+/** Provision a dedicated read-only role and a trusted loader. The caller must authorize
+ * the binding before reading. The reader grants no execution or publication authority. */
+export function openDecisionVoteReader(
+  options: TenantDatabaseOptions,
   registry: AgentManifestLoader,
-  input: DecisionVoteBinding,
-): Promise<readonly DecisionVote[]> {
+) {
+  const db = openDecisionVoteDatabaseInternal(options);
+  return {
+    async read(input: DecisionVoteBinding, signal?: AbortSignal): Promise<readonly DecisionVote[]> {
+      const binding = checkedBinding(input);
+      return db.transaction(
+        binding.tenantId,
+        (q) => readDecisionVotes(q, registry, binding),
+        signal,
+      );
+    },
+    close: () => db.close(),
+  };
+}
+
+function checkedBinding(input: DecisionVoteBinding): DecisionVoteBinding {
   let b: DecisionVoteBinding;
   try {
     b = canonicalManifest(input).snapshot as DecisionVoteBinding;
@@ -62,8 +79,18 @@ export async function readDecisionVotes(
   } catch {
     throw new DecisionVoteReadError('invalid_input');
   }
+  return b;
+}
+
+/** Internal transaction operation. Only the fixed reader is exported from the package. */
+export async function readDecisionVotes(
+  q: TenantQueries,
+  registry: AgentManifestLoader,
+  b: DecisionVoteBinding,
+): Promise<readonly DecisionVote[]> {
   const loaded = await registry.load({ key: b.manifestKey, version: b.manifestVersion });
   let manifestId: string;
+  let manifestChecksum: string;
   try {
     const manifest = loaded && { ...loaded };
     if (!manifest) throw new Error('missing');
@@ -82,6 +109,7 @@ export async function readDecisionVotes(
     )
       throw new Error('invalid');
     manifestId = manifest.id;
+    manifestChecksum = encoded.checksum;
   } catch {
     throw new DecisionVoteReadError('binding_mismatch');
   }
@@ -92,12 +120,23 @@ export async function readDecisionVotes(
        v.severity, v.evidence_level, v.confidence, v.rationale, v.details, v.created_at
      FROM review_run_agents a
      JOIN review_runs r ON r.id=a.review_run_id AND r.tenant_id=a.tenant_id
+     JOIN agent_manifests m ON m.id=a.agent_manifest_id
+       AND m.key=$6 AND m.version=$7 AND m.checksum=$8
      LEFT JOIN finding_votes v ON v.tenant_id=a.tenant_id AND v.review_run_id=a.review_run_id
        AND v.review_run_agent_id=a.id AND v.agent_manifest_id=a.agent_manifest_id
      WHERE a.tenant_id=$1 AND a.review_run_id=$2 AND a.id=$3 AND a.agent_manifest_id=$4
        AND a.stage='specialist' AND r.head_sha=$5
      ORDER BY v.id LIMIT 1001`,
-    [b.tenantId, b.runId, b.runAgentId, manifestId, b.headSha],
+    [
+      b.tenantId,
+      b.runId,
+      b.runAgentId,
+      manifestId,
+      b.headSha,
+      b.manifestKey,
+      b.manifestVersion,
+      manifestChecksum,
+    ],
   );
   if (!result.rows.length) throw new DecisionVoteReadError('binding_mismatch');
   if (result.rows.length > 1000) throw new DecisionVoteReadError('too_many');

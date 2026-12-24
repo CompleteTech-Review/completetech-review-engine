@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { computeAgentDecision, type EvidenceRecord, type Finding } from '@ctr/core';
-import { readDecisionVotes } from '../src/decision-votes.js';
+import {
+  AgentManifestV1Schema,
+  computeAgentDecision,
+  type EvidenceRecord,
+  type Finding,
+} from '@ctr/core';
+import { canonicalManifest } from '../src/agent-manifest-canonical.js';
+import { openDecisionVoteReader, readDecisionVotes } from '../src/decision-votes.js';
 import type { AgentManifestLoader } from '../src/agent-manifest-binding.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { persistNormalizedFindings, verifyNormalizedFindings } from '../src/normalized-findings.js';
@@ -639,8 +645,32 @@ describe.runIf(enabled)(
         value = binding,
         loader: AgentManifestLoader = registry,
       ) => f.voteDatabase.transaction(tenantId, (q) => readDecisionVotes(q, loader, value));
-      const votes = await read();
+      const reader = openDecisionVoteReader(f.voteOptions, registry);
+      const votes = await reader.read(binding).finally(() => reader.close());
       expect(votes).toHaveLength(1);
+      // A different catalog can return a valid document with the same UUID, key and version.
+      const alternate = AgentManifestV1Schema.parse({
+        ...manifest.document,
+        name: 'Alternate specialist',
+      });
+      const foreignRecord = {
+        ...manifest,
+        name: alternate.name,
+        document: alternate,
+        checksum: canonicalManifest(alternate).checksum,
+      };
+      expect(foreignRecord.checksum).not.toBe(manifest.checksum);
+      const wrong = { load: async () => foreignRecord };
+      const otherCatalog = openDecisionVoteReader(f.voteOptions, wrong);
+      await expect(
+        otherCatalog.read(binding).finally(() => otherCatalog.close()),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      // The checked transaction redacts errors. Confirm the precise rejection inside it.
+      await f.voteDatabase.transaction(b.tenantId, async (q) => {
+        await expect(readDecisionVotes(q, wrong, binding)).rejects.toMatchObject({
+          reason: 'binding_mismatch',
+        });
+      });
       // A catalog adapter may recycle its result while the SQL query is in flight.
       // Never relabel a persisted assessment with a later catalog identity.
       const mutable = { ...manifest };
@@ -710,6 +740,34 @@ describe.runIf(enabled)(
       expect(empty).toEqual([]);
     });
 
+    it('rejects a vote login for ordinary transactions and rejects excess vote reader grants', async () => {
+      const b = await f.seed();
+      const ordinary = openTenantDatabase(f.voteOptions);
+      try {
+        await expect(ordinary.transaction(b.tenantId, async () => 1)).rejects.toMatchObject({
+          reason: 'unsafe_role',
+        });
+      } finally {
+        await ordinary.close();
+      }
+      for (const grant of [
+        `SELECT (document) ON ${f.table('agent_manifests')}`,
+        `UPDATE (key) ON ${f.table('agent_manifests')}`,
+        `SELECT ON ${f.table('findings')}`,
+        `INSERT ON ${f.table('finding_votes')}`,
+      ]) {
+        await f.postgres.admin.query(`GRANT ${grant} TO vote_reader`);
+        try {
+          await expect(f.voteDatabase.transaction(b.tenantId, async () => 1)).rejects.toMatchObject(
+            { reason: 'unsafe_role' },
+          );
+        } finally {
+          await f.postgres.admin.query(`REVOKE ${grant} FROM vote_reader`);
+        }
+      }
+      expect(await f.voteDatabase.transaction(b.tenantId, async () => 1)).toBe(1);
+    });
+
     it('enforces tenant isolation and denies catalog and vote reads to the restricted role', async () => {
       const a = await f.seed(),
         b = await f.seed();
@@ -727,6 +785,20 @@ describe.runIf(enabled)(
           { current_user: 'mock_execution_service', rolsuper: false, rolbypassrls: false },
         ]);
       });
+      const columns = await f.voteDatabase.transaction(a.tenantId, (q) =>
+        q.query(
+          `SELECT attname FROM pg_catalog.pg_attribute
+         WHERE attrelid='agent_manifests'::regclass AND attnum > 0 AND NOT attisdropped
+           AND pg_catalog.has_column_privilege(current_user, attrelid, attnum, 'SELECT')
+         ORDER BY attname`,
+        ),
+      );
+      expect(columns.rows.map((row) => row['attname'])).toEqual([
+        'checksum',
+        'id',
+        'key',
+        'version',
+      ]);
       for (const sql of ['SELECT * FROM agent_manifests', 'SELECT * FROM finding_votes']) {
         await expect(transaction(a.tenantId, (q) => q.query(sql))).rejects.toMatchObject({
           code: '42501',

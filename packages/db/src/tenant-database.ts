@@ -50,10 +50,12 @@ export async function assertTenantRole(queries: TenantQueries, schema: string): 
   return assertTenantRoleForCapability(queries, schema, 'none');
 }
 
+type TenantCapability = 'none' | 'subscription' | 'evidence_upload' | 'decision_votes';
+
 async function assertTenantRoleForCapability(
   queries: TenantQueries,
   schema: string,
-  capability: 'none' | 'subscription' | 'evidence_upload',
+  capability: TenantCapability,
 ): Promise<void> {
   const result = await queries.query<{ safe: boolean }>(
     `WITH protected AS (
@@ -78,6 +80,12 @@ async function assertTenantRoleForCapability(
       AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname = $1)
       AND NOT pg_catalog.has_schema_privilege(current_user, $1, 'CREATE')
       AND EXISTS (SELECT 1 FROM protected WHERE relname = 'tenants')
+      AND NOT EXISTS (SELECT 1 FROM protected c
+        WHERE $2::text = 'decision_votes' AND (
+          pg_catalog.has_table_privilege(current_user, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+          OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'INSERT,UPDATE,REFERENCES')
+          OR (c.relname NOT IN ('review_runs','review_run_agents','finding_votes')
+            AND pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT'))))
       AND NOT EXISTS (SELECT 1 FROM protected c
         WHERE $2::text = 'subscription' AND c.relname IN ('subscription_connector_configurations', 'subscription_terms_reviews',
           'subscription_operator_authorizations', 'subscription_connector_activations')
@@ -113,6 +121,13 @@ async function assertTenantRoleForCapability(
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = $1 AND c.relkind IN ('r', 'p')
           AND NOT EXISTS (SELECT 1 FROM protected tenant_table WHERE tenant_table.oid = c.oid)
+          AND NOT ($2::text = 'decision_votes' AND c.relname = 'agent_manifests'
+            AND NOT pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            AND NOT pg_catalog.has_any_column_privilege(current_user, c.oid, 'INSERT,UPDATE,REFERENCES')
+            AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid
+              AND a.attnum > 0 AND NOT a.attisdropped
+              AND a.attname NOT IN ('id','key','version','checksum')
+              AND pg_catalog.has_column_privilege(current_user, c.oid, a.attnum, 'SELECT')))
           AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
             OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES'))) AS safe
     FROM pg_catalog.pg_roles r WHERE r.rolname = current_user`,
@@ -140,9 +155,14 @@ export function openEvidenceUploadTenantDatabaseInternal(
   return openTenantDatabaseForCapability(options, 'evidence_upload');
 }
 
+/** Internal only. The public vote reader exposes a fixed read, never this pool or its queries. */
+export function openDecisionVoteDatabaseInternal(options: TenantDatabaseOptions): TenantDatabase {
+  return openTenantDatabaseForCapability(options, 'decision_votes');
+}
+
 function openTenantDatabaseForCapability(
   options: TenantDatabaseOptions,
-  capability: 'none' | 'subscription' | 'evidence_upload',
+  capability: TenantCapability,
 ): TenantDatabase {
   if (!options || typeof options !== 'object' || typeof options.connectionString !== 'string')
     throw new TenantDatabaseError('invalid_options');

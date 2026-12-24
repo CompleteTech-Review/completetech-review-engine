@@ -291,7 +291,7 @@ export {
 } from './routing-decision-store.js';
 
 export {
-  readDecisionVotes,
+  openDecisionVoteReader,
   DecisionVoteReadError,
   type DecisionVote,
   type DecisionVoteBinding,
