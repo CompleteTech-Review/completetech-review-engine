@@ -6,6 +6,7 @@
 | [branch-protection.md](branch-protection.md)                   | Main ruleset, required checks, apply/verify commands and the open review gate    |
 | [container-images.md](container-images.md)                     | Image build/push, tags, digests, SBOM/provenance and registry access             |
 | [environment-substrate.md](environment-substrate.md)           | Dev/staging Terraform source, offline checks and remaining deployment acceptance |
+| [incident-control-handoff.md](incident-control-handoff.md)     | Incident escalation, source boundaries and evidence handoff (draft)              |
 | [image-verification.md](image-verification.md)                 | Verifying the signed build-provenance attestations on the GHCR images            |
 | [review-telemetry-dashboard.md](review-telemetry-dashboard.md) | Queue, agent-failure and false-positive dashboard and operator response steps    |
 | [runtime-slos.md](runtime-slos.md)                             | Engineering SLOs, telemetry limits and pending production and on-call evidence   |
@@ -16,3 +17,5 @@
 - [Snapshot admission](snapshot-admission.md): GitHub capture and immutable tenant snapshots.
 
 - [Queue-to-Temporal local reference](queue-temporal-reference.md): local consumer and verified workflow handoff.
+
+- [Incident-response tabletop](incident-response-tabletop.md) covers synthetic containment evidence and timing.

@@ -12,6 +12,8 @@ import { createAwsEvidenceAdapters, type AwsEvidenceOptions } from './aws.js';
 import { createEvidenceDownloadHandler } from './download-http.js';
 import { artifactObjectKey, createEvidenceRuntime, EvidenceRuntimeError } from './runtime.js';
 import type { TrustedToolProvenance } from './sarif.js';
+import { selectIngest, selectedReport } from './ingest-selection.js';
+import { indexChangedLines, type ChangedFile } from './changed-lines.js';
 
 interface OperatorConfig {
   aws: AwsEvidenceOptions;
@@ -66,15 +68,16 @@ export async function runEvidenceCommand(
   args: readonly string[],
   signal?: AbortSignal,
 ): Promise<{ artifactId: string; status: string }> {
-  const [command, configPath, filePath, extra] = args;
+  const [command, configPath, filePath, ...extra] = args;
   if (
     !configPath ||
-    extra ||
+    (command !== 'ingest' && extra.length > 0) ||
     !['ingest', 'issue', 'download', 'serve', 'status'].includes(command ?? '') ||
     (['ingest', 'issue', 'download'].includes(command ?? '') && !filePath) ||
     (['serve', 'status'].includes(command ?? '') && filePath)
   )
     throw new EvidenceRuntimeError('invalid');
+  const selection = command === 'ingest' ? selectIngest(extra) : undefined;
   let config: OperatorConfig;
   try {
     const raw = await readBounded(configPath, 16_384);
@@ -133,19 +136,33 @@ export async function runEvidenceCommand(
     });
     let completionStatus = 'completed';
     if (command === 'ingest') {
-      const sarif = await readBounded(filePath!, 4 * 1024 * 1024);
+      let changedFiles: readonly ChangedFile[] = [];
+      if (selection!.kind !== 'sarif') {
+        const rawChanges = await readBounded(selection!.changesPath, 1024 * 1024);
+        try {
+          changedFiles = JSON.parse(rawChanges.toString('utf8')) as ChangedFile[];
+          indexChangedLines(changedFiles);
+        } catch {
+          throw new EvidenceRuntimeError('invalid');
+        } finally {
+          rawChanges.fill(0);
+        }
+      }
+      const bytes = await readBounded(filePath!, selection!.limit);
       try {
+        const common = {
+          binding: config.binding,
+          expiresAt: config.expiresAt,
+          provenance: config.provenance,
+        };
         await runtime.ingest(
-          {
-            binding: config.binding,
-            expiresAt: config.expiresAt,
-            sarif,
-            provenance: config.provenance,
-          },
+          selection!.kind === 'sarif'
+            ? { ...common, sarif: bytes }
+            : { ...common, report: selectedReport(selection!, bytes, changedFiles) },
           signal,
         );
       } finally {
-        sarif.fill(0);
+        bytes.fill(0);
       }
       completionStatus = 'ready';
     } else if (command === 'issue') {

@@ -379,6 +379,72 @@ describe('trusted V1 manifest registry boundary', () => {
     expect(Object.isFrozen(result.document)).toBe(true);
     expect(Object.isFrozen(result.document.budget)).toBe(true);
   });
+  it('loads each exact version after a later version is registered', async () => {
+    const rows = new Map<string, Record<string, unknown>>();
+    const client = {
+      query: async (sql: string, values: unknown[] = []) => {
+        if (sql.startsWith('INSERT')) {
+          const [key, version, name, document, checksum] = values;
+          const identity = `${key}:${version}`;
+          if (!rows.has(identity))
+            rows.set(identity, {
+              id: randomUUID(),
+              key,
+              version,
+              name,
+              document: JSON.parse(document as string),
+              checksum,
+            });
+          return { rows: [] };
+        }
+        if (sql.startsWith('SELECT')) {
+          const exactSelect =
+            /^SELECT\s+id\s*,\s*key\s*,\s*version\s*,\s*name\s*,\s*document\s*,\s*checksum\s+FROM\s+"public"\.agent_manifests\s+WHERE\s+key\s*=\s*\$1\s+AND\s+version\s*=\s*\$2(?:\s+FOR\s+SHARE)?\s*$/i;
+          if (!exactSelect.test(sql.trim()) || values.length !== 2)
+            throw new Error('Expected exact key and version selection');
+          const row = rows.get(`${values[0]}:${values[1]}`);
+          return { rows: row ? [row] : [] };
+        }
+        if (sql.startsWith('BEGIN') || sql === 'COMMIT') return { rows: [] };
+        throw new Error('Unexpected fixture query');
+      },
+      release: () => {},
+    } as unknown as PoolClient;
+    const store = createAgentManifestRegistry({ connect: async () => client } as unknown as Pool, {
+      schema: 'public',
+      registrar: 'fixture',
+    });
+    const first = example();
+    const newer = { ...example(), version: '2.0.0', name: 'Later fixture' };
+    const registeredFirst = await store.register(first);
+    // This reference models an earlier caller's saved exact label, not a persisted run.
+    const earlierReference = { key: first.key, version: first.version };
+    const registeredNewer = await store.register(newer);
+    const loadedFirst = await store.load(earlierReference);
+    const loadedNewer = await store.load({ key: newer.key, version: newer.version });
+
+    await expect(
+      client.query(
+        'SELECT id,key,version,name,document,checksum FROM "public".agent_manifests WHERE key=$1',
+        [first.key, first.version],
+      ),
+    ).rejects.toThrow('Expected exact key and version selection');
+    expect(registeredFirst.id).not.toBe(registeredNewer.id);
+    expect(loadedFirst).not.toBe(registeredFirst);
+    expect(loadedFirst?.document).not.toBe(registeredFirst.document);
+    expect(loadedNewer).not.toBe(registeredNewer);
+    expect(loadedNewer?.document).not.toBe(registeredNewer.document);
+    expect(Object.isFrozen(loadedFirst)).toBe(true);
+    expect(Object.isFrozen(loadedNewer)).toBe(true);
+    expect(loadedFirst).toEqual(registeredFirst);
+    expect(loadedNewer).toEqual(registeredNewer);
+    expect(loadedFirst?.checksum).toBe(canonicalManifest(first).checksum);
+    expect(loadedNewer?.checksum).toBe(canonicalManifest(newer).checksum);
+    expect(Object.isFrozen(loadedFirst?.document)).toBe(true);
+    expect(Object.isFrozen(loadedFirst?.document.budget)).toBe(true);
+    expect(Object.isFrozen(loadedNewer?.document)).toBe(true);
+    expect(Object.isFrozen(loadedNewer?.document.budget)).toBe(true);
+  });
   it('rejects invalid input before attempting database checkout', async () => {
     let calls = 0;
     const pool = {

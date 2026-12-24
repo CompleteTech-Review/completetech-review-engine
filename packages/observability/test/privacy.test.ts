@@ -254,6 +254,18 @@ describe('telemetry export privacy projection', () => {
       valueType: ValueType.DOUBLE,
     });
     expect(first?.dataPoints[0]?.value).toBe(3);
+    const expectedAttributes = {
+      route: 'webhook_review',
+      method: 'POST',
+      status_class: '2xx',
+      outcome: 'ok',
+      blocking: false,
+      'gen_ai.system': 'ctr-mock',
+      'gen_ai.operation.name': 'chat',
+      'ctr.review.outcome': 'non_blocking',
+      'ctr.review.workflow_state': 'approved',
+    };
+    expect(first?.dataPoints[0]?.attributes).toEqual(expectedAttributes);
     expect(Object.keys(first!.dataPoints[0]!)).toEqual([
       'startTime',
       'endTime',
@@ -262,6 +274,7 @@ describe('telemetry export privacy projection', () => {
     ]);
     const projectedHistogram = output.scopeMetrics[0]?.metrics[1];
     expect(projectedHistogram?.dataPointType).toBe(DataPointType.HISTOGRAM);
+    expect(projectedHistogram?.dataPoints[0]?.attributes).toEqual(expectedAttributes);
     expect(projectedHistogram?.dataPoints[0]?.value).toEqual({
       buckets: { boundaries: [0.1, 1], counts: [1, 1, 1] },
       count: 3,
