@@ -2,17 +2,24 @@
 import { createPlannerStore, openTenantDatabase } from '@ctr/db';
 import { parsePlannerConfiguration, readPlannerFile } from './configuration.js';
 import { createPlannerProcessor, PlannerRuntimeError } from './runtime.js';
+import { issueFormPatch } from './setup-form.js';
 
 const help =
   'Usage: ctr-planner --config /absolute/private.json process <outbox-uuid>\n' +
   '       ctr-planner --config /absolute/private.json preview <repository-uuid> <issue-number> /absolute/preview.json\n' +
   '       ctr-planner --config /absolute/private.json register-round <repository-uuid> <issue-number> /absolute/round.json\n' +
-  'Only comment dry runs are supported; configuration must set plannerWrites:false.\n';
+  '       ctr-planner setup issue-form > issue-form.patch\n' +
+  'In the target checkout run git apply --check issue-form.patch, then git apply issue-form.patch and review the change.\n' +
+  'The setup command runs offline. Configured comment operations require plannerWrites:false.\n';
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
     process.stdout.write(help);
+    return;
+  }
+  if (args.length === 2 && args[0] === 'setup' && args[1] === 'issue-form') {
+    process.stdout.write(issueFormPatch());
     return;
   }
   if (
