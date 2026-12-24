@@ -62,13 +62,7 @@ jobs:
     timeout-minutes: 15
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
-    services:
-      localstack:
-        image: localstack/localstack:4.2.0
-        env:
-          SERVICES: sqs
-        ports:
-          - 4566:4566
+      LOCALSTACK_CONTAINER: ctr-queue-reference-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,8 +81,24 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
 
-      - name: Install frozen dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install dependencies, build and start LocalStack
+        env:
+          TURBO_TELEMETRY_DISABLED: '1'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          (
+            timeout 120s docker pull localstack/localstack:4.2.0
+            timeout 30s docker run -d --name "$LOCALSTACK_CONTAINER" -p 127.0.0.1:4566:4566 -e SERVICES=sqs localstack/localstack:4.2.0
+          ) &
+          localstack_pid=$!
+          wait_for_localstack() {
+            wait "$localstack_pid" || true
+          }
+          trap wait_for_localstack EXIT
+          pnpm install --frozen-lockfile
+          pnpm exec turbo run build --filter=@ctr/worker... --filter=@ctr/api... --force --concurrency=2
+          wait "$localstack_pid"
+          trap - EXIT
 
       - name: Install disposable PostgreSQL binaries
         run: |
@@ -109,12 +119,6 @@ jobs:
           tar -xzf "$TEMPORAL_DIRECTORY/temporal.tar.gz" -C "$TEMPORAL_DIRECTORY" temporal
           echo "6968c86c97d91d4b49e19c0c9b0842bfb5eb2d356f22b989006d1e09164eab5b  $TEMPORAL_DIRECTORY/temporal" | sha256sum --check -
 
-      - name: Build the actual API and worker dependency graphs
-        run: pnpm exec turbo run build --filter=@ctr/worker... --filter=@ctr/api... --force --concurrency=2
-        env:
-          TURBO_TELEMETRY_DISABLED: '1'
-          NEXT_TELEMETRY_DISABLED: '1'
-
       - name: Execute required owned PostgreSQL role qualification
         env:
           CTR_QUEUE_ROLE_PG_TESTS: '1'
@@ -127,7 +131,7 @@ jobs:
       - name: Wait for the actual local SQS service
         run: |
           for attempt in {1..60}; do
-            if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
+            if curl --fail --silent --max-time 2 http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
               exit 0
             fi
             echo "Waiting for owned SQS readiness ($attempt/60)"
@@ -151,3 +155,10 @@ jobs:
         env:
           TEMPORAL_DIRECTORY: ${{ runner.temp }}/ctr-reference-temporal
         run: rm -rf -- "$TEMPORAL_DIRECTORY"
+
+      - name: Remove this job's LocalStack container
+        if: always()
+        run: |
+          if docker container inspect "$LOCALSTACK_CONTAINER" >/dev/null 2>&1; then
+            docker rm -f "$LOCALSTACK_CONTAINER"
+          fi
