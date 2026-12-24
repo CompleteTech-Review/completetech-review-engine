@@ -190,8 +190,12 @@ pnpm --filter @ctr/api test:integration
 ```
 
 Use a supported local SQS service and short private runtime temporary directory.
-The ordinary CI verify job runs this service integration explicitly; optional
-local runs remain clearly skipped when the flag is absent. `CTR_FIXTURE_TESTS=1`
+CI runs the direct and finite-send-latency profiles on separate runners. Each
+profile owns its PostgreSQL fixtures and LocalStack service. The direct job also
+runs the recovery cases and the SQS contract. The unit suite runs the proxy test.
+The required verification check waits for the core job and both ingress jobs.
+Failure checkpoint artifacts include the profile name after the run ID and attempt.
+The command above runs both profiles locally with one worker. `CTR_FIXTURE_TESTS=1`
 also enables the owned restricted-role inbox and migration upgrade tests.
 
 The declared body mix includes JSON parsing but does not qualify eight simultaneous
