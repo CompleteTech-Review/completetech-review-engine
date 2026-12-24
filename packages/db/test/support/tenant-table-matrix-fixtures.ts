@@ -863,6 +863,54 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     },
     false,
   );
+  // These records need committed lifecycle boundaries; the matrix stages their
+  // prerequisites in separate transactions before probing each candidate.
+  add('planner_manifests', {
+    session_id: id('planner_sessions'),
+    draft_id: id('planner_drafts'),
+  });
+  add(
+    'planner_plan_items',
+    {
+      manifest_id: id('planner_manifests'),
+      item_key: 'item',
+      position: 1,
+      action: 'create',
+      expected_digest: digest,
+    },
+    false,
+  );
+  add('planner_manifest_seals', { manifest_id: id('planner_manifests') }, false);
+  add('planner_plan_approvals', {
+    manifest_id: id('planner_manifests'),
+    session_id: id('planner_sessions'),
+    draft_id: id('planner_drafts'),
+    actor_id: 1,
+    permission: 'write',
+    permission_source: 'github_live',
+    permission_checked_at: now,
+  });
+  add('planner_write_receipts', {
+    manifest_id: id('planner_manifests'),
+    approval_id: id('planner_plan_approvals'),
+    actor_id: 1,
+    permission: 'write',
+    permission_source: 'github_live',
+    permission_checked_at: now,
+  });
+  add(
+    'planner_write_receipt_items',
+    {
+      receipt_id: id('planner_write_receipts'),
+      manifest_id: id('planner_manifests'),
+      item_key: 'item',
+      object_id: 'object',
+      observed_digest: digest,
+      observed_at: now,
+    },
+    false,
+  );
+  add('planner_write_receipt_completions', { receipt_id: id('planner_write_receipts') }, false);
   // Global catalogs are prerequisites, not tenant-scoped coverage claims.
   return [
     {

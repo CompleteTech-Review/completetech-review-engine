@@ -132,3 +132,10 @@ also key on `kind`. The seal checks the complete child set against the immutable
 preview before a separate transaction can attest to posting. Duplicate keys
 reject. Callers must compare retained payloads to establish retry equivalence.
 The post record alone cannot establish remote publication.
+
+Migration 0064 retains immutable manifests, approvals and write receipts.
+Callers must retain their assigned UUIDs across retries and compare the full
+stored record. An item key identifies one item in the manifest and one
+readback in its receipt. The manifest has one seal and the receipt has one
+completion. These keys govern storage only. A trusted writer must separately
+reconcile any ambiguous remote operation before attempting another write.

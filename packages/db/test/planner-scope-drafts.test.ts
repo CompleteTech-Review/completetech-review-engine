@@ -21,6 +21,12 @@ describe.skipIf(!enabled)('structured planner scopes', () => {
     try {
       await client.query('BEGIN');
       await client.query(`SET LOCAL search_path TO "${f.schema}", public`);
+      await client.query(
+        await readFile(
+          new URL('../migrations/0064_planning_manifest.down.sql', import.meta.url),
+          'utf8',
+        ),
+      );
       await client.query(down);
       expect(
         (await client.query("SELECT to_regclass('planner_scope_drafts') AS relation")).rows[0]
@@ -170,6 +176,12 @@ describe.skipIf(!enabled)('structured planner scopes', () => {
     try {
       await client.query('BEGIN');
       await client.query(`SET LOCAL search_path TO "${f.schema}", public`);
+      await client.query(
+        await readFile(
+          new URL('../migrations/0064_planning_manifest.down.sql', import.meta.url),
+          'utf8',
+        ),
+      );
       await expect(client.query(down)).rejects.toThrow('retained planner scopes');
     } finally {
       await client.query('ROLLBACK');

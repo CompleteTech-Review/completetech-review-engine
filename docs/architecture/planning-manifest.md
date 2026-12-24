@@ -1,0 +1,9 @@
+# Planning manifest evidence
+
+Migration 0064 stores a planning manifest against one tenant, session and immutable structured draft. A manifest requires a previously committed scope seal from migration 0059. The draft's version and exact content hash are available through its immutable draft row. The manifest items are a separate ordered proposed diff; the database does not infer them from the scope document.
+
+Insert the nonempty, contiguous item set, then seal it. Sealing and item insertion serialize on the same manifest lock; after sealing no item can be added or changed. Approval pins that sealed manifest and its one draft, and records an actor and live write-permission observation. The manifest seal must commit before approval. A receipt pins that approval and records a separate write-time permission observation; the approval must commit before the receipt. Each readback records the item key, object ID, digest and observation time. The database checks the digest and, for update or no-op, the existing ID. Completion requires all items and freezes the evidence. Counts can be derived from completed items and their actions.
+
+These records are caller attestations: SQL cannot verify GitHub identity, actual permissions, the freshness of observations, remote writes or readbacks. A trusted service must verify those facts, ensure approval covers the presented draft and item set, reject stale drafts and recheck current write authority before any remote operation. No part of this migration enables a GitHub write. The read-filter permission snapshot and dry-run comment receipts have different purposes and are not write authorization.
+
+All records use forced tenant RLS and are immutable, including against truncation. Validators require SELECT on the relevant prerequisite tables and read committed transactions. Rollback requires disabled writers, the owning migration login, a transaction and no retained planning evidence.

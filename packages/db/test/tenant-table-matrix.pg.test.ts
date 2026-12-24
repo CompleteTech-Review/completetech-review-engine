@@ -81,6 +81,13 @@ const immutable = new Map<string, string>([
     'planner_interview_completions',
     'planner_interview_observations',
     'planner_interview_answers',
+    'planner_manifests',
+    'planner_plan_items',
+    'planner_manifest_seals',
+    'planner_plan_approvals',
+    'planner_write_receipts',
+    'planner_write_receipt_items',
+    'planner_write_receipt_completions',
   ].map((name): [string, string] => [name, 'P0001']),
   ...[
     'context_snapshots',
@@ -118,6 +125,12 @@ const parentHidden: Record<string, string> = {
   planner_interview_round_seals: 'P0001',
   planner_interview_observations: 'P0001',
   planner_interview_answers: 'P0001',
+  planner_manifests: 'P0001',
+  planner_manifest_seals: 'P0001',
+  planner_plan_approvals: 'P0001',
+  planner_write_receipts: 'P0001',
+  planner_write_receipt_items: 'P0001',
+  planner_write_receipt_completions: 'P0001',
   // A foreign scope seal cannot read the immutable tenant preview it must match.
   planner_scope_posts: 'P0001',
   eval_results: '23514',
@@ -243,6 +256,41 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
     await client.query('RESET ROLE');
     return result;
   }
+  const stagedTables = new Set([
+    'planner_manifests',
+    'planner_plan_items',
+    'planner_manifest_seals',
+    'planner_plan_approvals',
+    'planner_write_receipts',
+    'planner_write_receipt_items',
+    'planner_write_receipt_completions',
+  ]);
+  let stagedOrdinal = 10000;
+  async function stagePrerequisites(scenarios: MatrixStep[][], end: number) {
+    const client = await fixture.admin.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL search_path=${quote(fixture.schema)},public,pg_catalog`);
+      for (let i = 0; i < end; i++) {
+        for (const scenario of scenarios) await seed(client, scenario[i]!);
+        if (
+          ['planner_scope_posts', 'planner_manifest_seals', 'planner_plan_approvals'].includes(
+            scenarios[0]![i]!.table,
+          )
+        ) {
+          await client.query('COMMIT');
+          await client.query('BEGIN');
+          await client.query(`SET LOCAL search_path=${quote(fixture.schema)},public,pg_catalog`);
+        }
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
   async function probe(
     client: PoolClient,
     tenant: string,
@@ -324,17 +372,20 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
         ).rows;
       const originalPolicy = await policyFlags();
       for (const missingRls of [false, true]) {
+        const tenants = [randomUUID(), randomUUID()];
+        const scenarios = tenants.map((tenant) => matrixSteps(tenant, stagedOrdinal++));
+        const index = scenarios[0]!.findIndex((step) => step.table === table);
+        if (stagedTables.has(table)) await stagePrerequisites(scenarios, index);
         await transaction(async (client) => {
           // Change the owned counterfactual before seeding rows: PostgreSQL rejects
           // ALTER TABLE while their deferred constraint-trigger events are pending.
           // Each mode uses the same graph and controls; rollback restores flags/data.
           if (missingRls)
             await client.query(`ALTER TABLE ${quote(table)} DISABLE ROW LEVEL SECURITY`);
-          const tenants = [randomUUID(), randomUUID()];
-          const scenarios = tenants.map((tenant, index) => matrixSteps(tenant, index + 1));
-          const index = scenarios[0]!.findIndex((step) => step.table === table);
-          for (let i = 0; i < index; i++)
-            for (const scenario of scenarios) await seed(client, scenario[i]!);
+          if (!stagedTables.has(table)) {
+            for (let i = 0; i < index; i++)
+              for (const scenario of scenarios) await seed(client, scenario[i]!);
+          }
           const rows: Record<string, unknown>[] = [];
           for (let direction = 0; direction < 2; direction++) {
             const step = scenarios[direction]![index]!;
@@ -515,11 +566,61 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
     30_000,
   );
 
-  it('validates the complete synthetic graphs including deferred billing and pool constraints', async () => {
-    await transaction(async (client) => {
-      for (const [index, tenant] of [randomUUID(), randomUUID()].entries()) {
-        for (const step of matrixSteps(tenant, index + 1)) await seed(client, step);
+  it.each([
+    { table: 'planner_manifests', parents: ['planner_scope_posts'] },
+    { table: 'planner_manifest_seals', parents: ['planner_plan_items'] },
+    { table: 'planner_plan_approvals', parents: ['planner_manifest_seals'] },
+    { table: 'planner_write_receipts', parents: ['planner_plan_approvals'] },
+    { table: 'planner_write_receipt_items', parents: ['planner_plan_items'] },
+    {
+      table: 'planner_write_receipt_completions',
+      parents: ['planner_write_receipts', 'planner_plan_items', 'planner_write_receipt_items'],
+    },
+  ])(
+    '$table isolates its insert policy from parent visibility',
+    async ({ table, parents }) => {
+      for (const mode of ['all-active', 'parents-disabled', 'target-disabled'] as const) {
+        const tenants = [randomUUID(), randomUUID()];
+        const scenarios = tenants.map((tenant) => matrixSteps(tenant, stagedOrdinal++));
+        const index = scenarios[0]!.findIndex((step) => step.table === table);
+        await stagePrerequisites(scenarios, index);
+        await transaction(async (client) => {
+          if (mode !== 'all-active') {
+            for (const parent of parents)
+              await client.query(`ALTER TABLE ${quote(parent)} DISABLE ROW LEVEL SECURITY`);
+          }
+          if (mode === 'target-disabled')
+            await client.query(`ALTER TABLE ${quote(table)} DISABLE ROW LEVEL SECURITY`);
+          for (let direction = 0; direction < 2; direction++) {
+            const candidate = insertStep(scenarios[direction]![index]!);
+            expect(
+              await probe(client, tenants[direction]!, candidate.text, candidate.values),
+            ).toEqual({
+              count: 1,
+              code: undefined,
+            });
+            expect(
+              await probe(client, tenants[1 - direction]!, candidate.text, candidate.values),
+            ).toEqual(
+              mode === 'all-active'
+                ? { count: null, code: 'P0001' }
+                : mode === 'parents-disabled'
+                  ? { count: null, code: '42501' }
+                  : { count: 1, code: undefined },
+            );
+          }
+        });
       }
+    },
+    30_000,
+  );
+
+  it('validates the complete synthetic graphs including deferred billing and pool constraints', async () => {
+    const scenarios = [randomUUID(), randomUUID()].map((tenant) =>
+      matrixSteps(tenant, stagedOrdinal++),
+    );
+    await stagePrerequisites(scenarios, scenarios[0]!.length);
+    await transaction(async (client) => {
       await client.query('SET CONSTRAINTS ALL IMMEDIATE');
     });
   }, 30_000);
