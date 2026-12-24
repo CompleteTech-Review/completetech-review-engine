@@ -108,6 +108,15 @@ function harness(command = `/approve-plan 1 ${preview.hash}`) {
     ignoreGate: undefined as ReturnType<typeof deferred<void>> | undefined,
   };
   const store: PlannerStore = {
+    async getInterviewRound() {
+      return null;
+    },
+    async registerInterviewRound() {
+      return { roundId: sessionId };
+    },
+    async recordInterviewDecision() {
+      return { id: receiptId, outcome: 'accepted' };
+    },
     async loadDelivery() {
       events.push('load');
       return delivery;
@@ -274,6 +283,233 @@ function harness(command = `/approve-plan 1 ${preview.hash}`) {
 }
 
 describe('actual planner processor with protocol doubles', () => {
+  it('registers an operator round only after reading the exact app-owned issue comment', async () => {
+    const h = harness();
+    const body = 'Question 5: Choose\n- [ ] 5A Yes\n- [ ] 5B No';
+    Object.assign(h.live, {
+      actorType: 'Bot',
+      actorId: 420,
+      actorLogin: 'planner[bot]',
+      appId: 12,
+      body,
+    });
+    const register = vi.spyOn(h.store, 'registerInterviewRound');
+    const roundText = JSON.stringify({
+      sessionKey: 'synthetic',
+      roundLimit: 1,
+      roundNumber: 1,
+      commentId: 91,
+      body,
+      questions: [
+        {
+          question: 5,
+          position: 1,
+          specialistId: 'writer',
+          prompt: 'Choose',
+          options: [
+            { key: 'A', text: 'Yes' },
+            { key: 'B', text: 'No' },
+          ],
+        },
+      ],
+      engagements: [{ specialistId: 'writer', reason: 'Synthetic' }],
+      tenantId: 'attacker',
+    });
+    expect(
+      await h.processor.registerInterviewRound({
+        tenantId,
+        repositoryId,
+        issueNumber: 7,
+        roundText,
+      }),
+    ).toMatchObject({ status: 'interview_round_registered', plannerWrites: false });
+    expect(register).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId,
+        repositoryId,
+        issueNumber: 7,
+        liveAppId: 12,
+        liveActorId: 420,
+        liveCommentHash: sha256(body),
+      }),
+      expect.any(AbortSignal),
+    );
+    expect(h.events).not.toContain('post');
+    await h.processor.close();
+  });
+
+  it.each(['appId', 'actorType', 'issueNumber', 'body'] as const)(
+    'refuses registration when live %s is wrong',
+    async (field) => {
+      const h = harness();
+      const body = '- [ ] 5A Yes\n- [ ] 5B No';
+      Object.assign(h.live, {
+        actorType: 'Bot',
+        actorId: 420,
+        actorLogin: 'planner[bot]',
+        appId: 12,
+        body,
+      });
+      Object.assign(h.live, {
+        [field]: field === 'body' ? 'different' : field === 'actorType' ? 'User' : 999,
+      });
+      const register = vi.spyOn(h.store, 'registerInterviewRound');
+      const roundText = JSON.stringify({
+        sessionKey: 'synthetic',
+        roundLimit: 1,
+        roundNumber: 1,
+        commentId: 91,
+        body,
+        questions: [],
+        engagements: [],
+      });
+      await expect(
+        h.processor.registerInterviewRound({ tenantId, repositoryId, issueNumber: 7, roundText }),
+      ).rejects.toThrow('Planner runtime unavailable');
+      expect(register).not.toHaveBeenCalled();
+      await h.processor.close();
+    },
+  );
+
+  it('checks the human editor, app-owned round, live content and live timestamp before recording', async () => {
+    const h = harness('- [x] 5A Yes\n- [ ] 5B No');
+    Object.assign(h.delivery, {
+      action: 'edited',
+      commentAuthorId: 420,
+      payload: {
+        sender: { id: 42, type: 'User', login: 'actor' },
+        comment: { user: { id: 420, type: 'Bot' } },
+      },
+    });
+    Object.assign(h.live, {
+      actorType: 'Bot',
+      actorId: 420,
+      actorLogin: 'planner[bot]',
+      appId: 12,
+      updatedAt: '2026-12-24T10:00:00Z',
+    });
+    vi.spyOn(h.store, 'getInterviewRound').mockResolvedValue({
+      roundId: sessionId,
+      body: '- [ ] 5A Yes\n- [ ] 5B No',
+      questions: [{ question: 5, options: ['A', 'B'] }],
+    });
+    const decision = vi.spyOn(h.store, 'recordInterviewDecision');
+    expect(await h.processor.process(input)).toMatchObject({
+      kind: 'interview_answer',
+      decision: 'accepted',
+      ackable: true,
+      plannerWrites: false,
+    });
+    expect(decision).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: 42,
+        actorLogin: 'actor',
+        liveActorId: 420,
+        liveAppId: 12,
+        liveCommentHash: sha256(h.delivery.commentBody),
+        liveUpdatedAt: '2026-12-24T10:00:00Z',
+        liveReadConfirmed: true,
+        liveScopeMatches: true,
+        liveActorIsBot: true,
+        permission: 'write',
+        permissionSource: 'github_live',
+      }),
+      expect.any(AbortSignal),
+    );
+    expect(h.events).not.toContain('post');
+    await h.processor.close();
+  });
+
+  it.each(['appId', 'actorId', 'actorType', 'issueNumber', 'body'] as const)(
+    'cannot grant live permission when round comment %s differs',
+    async (field) => {
+      const h = harness('- [x] 5A Yes');
+      Object.assign(h.delivery, {
+        action: 'edited',
+        commentAuthorId: 420,
+        payload: {
+          sender: { id: 42, type: 'User', login: 'actor' },
+          comment: { user: { id: 420, type: 'Bot' } },
+        },
+      });
+      Object.assign(h.live, {
+        actorType: 'Bot',
+        actorId: 420,
+        actorLogin: 'planner[bot]',
+        appId: 12,
+      });
+      Object.assign(h.live, {
+        [field]: field === 'body' ? 'different' : field === 'actorType' ? 'User' : 999,
+      });
+      vi.spyOn(h.store, 'getInterviewRound').mockResolvedValue({
+        roundId: sessionId,
+        body: 'baseline',
+        questions: [],
+      });
+      const decision = vi
+        .spyOn(h.store, 'recordInterviewDecision')
+        .mockResolvedValue({ id: receiptId, outcome: 'stale' });
+      expect(await h.processor.process(input)).toMatchObject({
+        decision: 'stale',
+        ackable: true,
+      });
+      expect(decision).toHaveBeenCalledWith(
+        expect.objectContaining({ permissionSource: 'unresolved', liveReadConfirmed: true }),
+        expect.any(AbortSignal),
+      );
+      expect(h.events).not.toContain('permission');
+      await h.processor.close();
+    },
+  );
+
+  it.each(['comment', 'issue', 'permission'] as const)(
+    'leaves the edited round unacknowledged when the live %s read fails',
+    async (failure) => {
+      const h = harness('Question 5: Choose\n- [x] 5A Yes\n- [ ] 5B No');
+      Object.assign(h.delivery, {
+        action: 'edited',
+        commentAuthorId: 420,
+        payload: {
+          sender: { id: 42, type: 'User', login: 'actor' },
+          comment: { user: { id: 420, type: 'Bot' } },
+        },
+      });
+      Object.assign(h.live, {
+        actorType: 'Bot',
+        actorId: 420,
+        actorLogin: 'planner[bot]',
+        appId: 12,
+        updatedAt: '2026-12-24T10:00:00Z',
+      });
+      vi.spyOn(h.store, 'getInterviewRound').mockResolvedValue({
+        roundId: sessionId,
+        body: 'baseline',
+        questions: [],
+      });
+      const decision = vi
+        .spyOn(h.store, 'recordInterviewDecision')
+        .mockResolvedValue({ id: receiptId, outcome: 'unavailable' });
+      if (failure === 'comment')
+        vi.spyOn(h.client, 'getComment').mockRejectedValue(new Error('outage'));
+      if (failure === 'issue')
+        vi.spyOn(h.client, 'getIssue').mockRejectedValue(new Error('outage'));
+      if (failure === 'permission') h.flags.permissionUnavailable = true;
+      expect(await h.processor.process(input)).toMatchObject({
+        kind: 'interview_answer',
+        decision: 'unavailable',
+        ackable: false,
+      });
+      expect(decision).toHaveBeenCalledWith(
+        expect.objectContaining({
+          permissionSource: 'unresolved',
+          liveReadConfirmed: failure !== 'comment',
+        }),
+        expect.any(AbortSignal),
+      );
+      await h.processor.close();
+    },
+  );
+
   it.each([
     ['approve-plan', 'dry_run_authorized'],
     ['write', 'dry_run_ready'],

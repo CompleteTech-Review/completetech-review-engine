@@ -18,6 +18,8 @@ export interface PlannerComment {
   readonly actorType: 'User' | 'Bot';
   readonly body: string;
   readonly appId: number | null;
+  /** GitHub's second-resolution timestamp, when present and canonical. */
+  readonly updatedAt?: string;
 }
 
 export interface PlannerIssue {
@@ -342,6 +344,13 @@ export function createPlannerCommentClientInternal(
       (app !== null && !positive(app.id))
     )
       return fail('response');
+    const updatedAt =
+      typeof v.updated_at === 'string' &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u.test(v.updated_at) &&
+      Number.isFinite(Date.parse(v.updated_at)) &&
+      new Date(v.updated_at).toISOString() === v.updated_at.replace('Z', '.000Z')
+        ? v.updated_at
+        : undefined;
     return {
       id: v.id,
       issueNumber: number,
@@ -350,6 +359,7 @@ export function createPlannerCommentClientInternal(
       actorType: user.type,
       body: text(v.body, 256 * 1024),
       appId: app === null ? null : (app.id as number),
+      ...(updatedAt === undefined ? {} : { updatedAt }),
     };
   }
 

@@ -105,6 +105,10 @@ const server = createServer((request, response) => {
       return;
     }
     if (suffix === '/issues/7') {
+      if (state.issueUnavailable) {
+        json(response, { message: 'Synthetic issue outage' }, 500);
+        return;
+      }
       json(response, {
         id: 5007,
         number: 7,
@@ -127,6 +131,10 @@ const server = createServer((request, response) => {
     }
     const comment = /^\/issues\/comments\/(\d+)$/.exec(suffix);
     if (comment) {
+      if (state.commentUnavailable) {
+        json(response, { message: 'Synthetic comment outage' }, 500);
+        return;
+      }
       const item = state.comments.find((value) => value.id === Number(comment[1]));
       assert.ok(item);
       if (state.holdComment === item.id) {
@@ -279,6 +287,210 @@ try {
       input: { tenantId: binding.tenantId, referenceId: delivery.referenceId },
     };
   }
+  // Import a real app-owned round, then exercise the signed webhook processor
+  // against the same owned PostgreSQL and loopback GitHub protocol as commands.
+  {
+    const interview = await scenario();
+    const roundBody =
+      'Synthetic round\nQuestion 5: Pick one\n- [ ] 5A Alpha\n- [ ] 5B Beta\nQuestion 6: Pick another\n- [ ] 6A One\n- [ ] 6B Two';
+    const roundComment = {
+      id: interview.delivery.commentId + 1_000_000,
+      issue_url: `https://api.github.com/repos/${interview.binding.owner}/${interview.binding.repo}/issues/7`,
+      user: { id: 420, login: 'planner[bot]', type: 'Bot' },
+      performed_via_github_app: { id: 42 },
+      body: roundBody,
+    };
+    interview.state.comments.push(roundComment);
+    const roundText = JSON.stringify({
+      sessionKey: 'synthetic-interview',
+      roundLimit: 2,
+      roundNumber: 1,
+      commentId: roundComment.id,
+      body: roundBody,
+      engagements: [{ specialistId: 'writer', reason: 'Synthetic scope' }],
+      questions: [
+        {
+          question: 5,
+          position: 1,
+          specialistId: 'writer',
+          prompt: 'Pick one',
+          options: [
+            { key: 'A', text: 'Alpha' },
+            { key: 'B', text: 'Beta' },
+          ],
+        },
+        {
+          question: 6,
+          position: 2,
+          specialistId: 'writer',
+          prompt: 'Pick another',
+          options: [
+            { key: 'A', text: 'One' },
+            { key: 'B', text: 'Two' },
+          ],
+        },
+      ],
+    });
+    const postsBeforeInterview = postCount;
+    const mismatchedPrompt = JSON.parse(roundText);
+    mismatchedPrompt.questions[0].prompt = 'A different question';
+    await assert.rejects(() =>
+      interview.processor.registerInterviewRound({
+        tenantId: interview.binding.tenantId,
+        repositoryId: interview.binding.repositoryId,
+        issueNumber: 7,
+        roundText: JSON.stringify(mismatchedPrompt),
+      }),
+    );
+    const registration = await interview.processor.registerInterviewRound({
+      tenantId: interview.binding.tenantId,
+      repositoryId: interview.binding.repositoryId,
+      issueNumber: 7,
+      roundText,
+    });
+    assert.equal(registration.status, 'interview_round_registered');
+    const baseSecond = Math.floor(Date.now() / 1000) * 1000;
+    async function editRound(body, secondsAgo) {
+      const updatedAt = new Date(baseSecond - secondsAgo * 1000)
+        .toISOString()
+        .replace('.000Z', 'Z');
+      roundComment.body = body;
+      roundComment.updated_at = updatedAt;
+      const delivery = await fixture.seedDelivery({
+        binding: interview.binding,
+        commentId: roundComment.id,
+        body,
+        action: 'edited',
+        authorId: 420,
+        userType: 'Bot',
+        senderType: 'User',
+        rawTransform(payload) {
+          payload.comment.updated_at = updatedAt;
+          return payload;
+        },
+        projectionTransform(payload) {
+          payload.comment.updated_at = updatedAt;
+          return payload;
+        },
+      });
+      return { tenantId: interview.binding.tenantId, referenceId: delivery.referenceId };
+    }
+    const selected = roundBody.replace('[ ] 5A', '[x] 5A').replace('[ ] 6B', '[x] 6B');
+    const answer = await editRound(selected, 20);
+    const accepted = await interview.processor.process(answer);
+    assert.equal(accepted.decision, 'accepted');
+    assert.equal(accepted.ackable, true);
+    const answerRows = await fixture.database.transaction(interview.binding.tenantId, (q) =>
+      q.query(
+        'SELECT q.question_number,a.option_key FROM planner_interview_answers a JOIN planner_interview_questions q ON q.tenant_id=a.tenant_id AND q.id=a.question_id WHERE a.tenant_id=$1 ORDER BY q.question_number',
+        [interview.binding.tenantId],
+      ),
+    );
+    assert.deepEqual(answerRows.rows, [
+      { question_number: 5, option_key: 'A' },
+      { question_number: 6, option_key: 'B' },
+    ]);
+    assert.deepEqual(await interview.processor.process(answer), accepted);
+    interview.state.permission = 'read';
+    const denied = await editRound(
+      roundBody.replace('[ ] 5B', '[x] 5B').replace('[ ] 6A', '[x] 6A'),
+      19,
+    );
+    assert.equal((await interview.processor.process(denied)).decision, 'denied');
+    interview.state.permission = 'write';
+    const invalid = await editRound(roundBody.replace('[ ] 5A', '[x] 5A'), 18);
+    assert.equal((await interview.processor.process(invalid)).decision, 'invalid');
+    const invalidText = await editRound(selected.replace('Synthetic round', 'Changed round'), 17);
+    assert.equal((await interview.processor.process(invalidText)).decision, 'invalid');
+    const collision = await editRound(selected, 17);
+    assert.equal((await interview.processor.process(collision)).decision, 'stale');
+    const older = await editRound(selected, 20);
+    assert.equal((await interview.processor.process(older)).decision, 'stale');
+    const invalidPrompt = await editRound(
+      selected.replace('Question 5: Pick one', 'Question 5: Different'),
+      16,
+    );
+    assert.equal((await interview.processor.process(invalidPrompt)).decision, 'invalid');
+    roundComment.performed_via_github_app = { id: 999 };
+    const wrongApp = await editRound(selected, 15);
+    assert.equal((await interview.processor.process(wrongApp)).decision, 'stale');
+    roundComment.performed_via_github_app = { id: 42 };
+    for (const [field, secondsAgo] of [
+      ['commentUnavailable', 14],
+      ['issueUnavailable', 13],
+      ['permissionUnavailable', 12],
+    ]) {
+      interview.state[field] = true;
+      const pending = await editRound(selected, secondsAgo);
+      const unavailable = await interview.processor.process(pending);
+      assert.equal(unavailable.decision, 'unavailable');
+      assert.equal(unavailable.ackable, false);
+      interview.state[field] = false;
+      const recovered = await interview.processor.process(pending);
+      assert.equal(recovered.decision, 'accepted');
+      assert.equal(recovered.ackable, true);
+      assert.deepEqual(await interview.processor.process(pending), recovered);
+    }
+
+    // An older acquisition cannot commit after a newer one observed a different edit.
+    let releaseOld;
+    let announceOld;
+    const oldHeld = new Promise((resolve) => {
+      announceOld = resolve;
+    });
+    const oldGate = new Promise((resolve) => {
+      releaseOld = resolve;
+    });
+    const holding = interview.makeProcessor({
+      ...fixture.store,
+      async recordInterviewDecision(...args) {
+        announceOld();
+        await oldGate;
+        return fixture.store.recordInterviewDecision(...args);
+      },
+    });
+    const oldInput = await editRound(
+      roundBody.replace('[ ] 5A', '[x] 5A').replace('[ ] 6A', '[x] 6A'),
+      11,
+    );
+    const oldWork = holding.process(oldInput);
+    try {
+      await deadline(oldHeld);
+      const newerInput = await editRound(
+        roundBody.replace('[ ] 5B', '[x] 5B').replace('[ ] 6B', '[x] 6B'),
+        10,
+      );
+      assert.equal((await interview.processor.process(newerInput)).decision, 'accepted');
+    } finally {
+      releaseOld();
+    }
+    assert.equal((await deadline(oldWork)).ackable, false);
+    const staleReplay = await interview.processor.process(oldInput);
+    assert.equal(staleReplay.decision, 'stale');
+    assert.equal(staleReplay.ackable, true);
+    const retainedAnswers = await fixture.database.transaction(interview.binding.tenantId, (q) =>
+      q.query('SELECT count(*)::int AS count FROM planner_interview_answers WHERE tenant_id=$1', [
+        interview.binding.tenantId,
+      ]),
+    );
+    assert.equal(retainedAnswers.rows[0].count, 10);
+    const observations = await fixture.database.transaction(interview.binding.tenantId, (q) =>
+      q.query(
+        'SELECT outcome, count(*)::int AS count FROM planner_interview_observations WHERE tenant_id=$1 GROUP BY outcome ORDER BY outcome',
+        [interview.binding.tenantId],
+      ),
+    );
+    assert.deepEqual(observations.rows, [
+      { outcome: 'accepted', count: 5 },
+      { outcome: 'denied', count: 1 },
+      { outcome: 'invalid', count: 3 },
+      { outcome: 'stale', count: 4 },
+      { outcome: 'unavailable', count: 3 },
+    ]);
+    assert.equal(postCount, postsBeforeInterview);
+    passed.push('interview_registration_answers_denial_replay');
+  }
+
   const first = await scenario();
   const startPosts = postCount;
   const complete = await first.processor.process(first.input);
