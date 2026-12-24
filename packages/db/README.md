@@ -413,8 +413,10 @@ to their absolute binary directory if `pg_config --bindir` does not identify the
 intended version. The database job installs PostgreSQL 16 binaries explicitly; missing
 binaries fail configured fixture tests. The fixture provisions `btree_gist` in its own
 cluster before migrations and never drops it separately.
-Set `CTR_FIXTURE_TESTS=1` to run the fixture suites locally without a caller database;
-`DB_TESTS_REQUIRED=1` also enables them and fails if their binaries are unavailable.
+Set `CTR_FIXTURE_TESTS=1` to run all fixture suites locally without a caller database.
+`DB_TESTS_REQUIRED=1` enables the service database tests and their required fixtures.
+The owned verification jobs set both flags. The workflow handoff and ledger schema
+fixtures require `CTR_FIXTURE_TESTS=1` so the service shards avoid repeating them.
 
 To update the baseline intentionally, use PostgreSQL 16 binaries. After reviewing the
 migration and its inverse, generate a candidate explicitly, format it, inspect the diff
