@@ -34,31 +34,26 @@ describe('source anchors', () => {
     expect(a?.anchor).not.toBe(b?.anchor);
   }, 50_000);
   it('ignores body-less signatures in implementation scope uniqueness', async () => {
-    for (const [before, after] of [
+    const evalAnchor = async (content: string) => {
+      const [result] = await extractAnchors(
+        [{ path, content }],
+        [{ file: path, rule: 'security/no-eval' }],
+        true,
+      );
+      expect(result?.anchor).toBeTruthy();
+      return result?.anchor;
+    };
+    const functionAnchor = await evalAnchor('function f(x: any) { eval(x); }');
+    const methodAnchor = await evalAnchor('class C { f(x: any) { eval(x); } }');
+    for (const [expected, after] of [
+      [functionAnchor, 'declare function f(x: string): void; function f(x: any) { eval(x); }'],
+      [methodAnchor, 'class C { f(x: string): void; f(x: number): void; f(x: any) { eval(x); } }'],
       [
-        'function f(x: any) { eval(x); }',
-        'declare function f(x: string): void; function f(x: any) { eval(x); }',
-      ],
-      [
-        'class C { f(x: any) { eval(x); } }',
-        'class C { f(x: string): void; f(x: number): void; f(x: any) { eval(x); } }',
-      ],
-      [
-        'function f(x: any) { eval(x); }',
+        functionAnchor,
         'function f(x: string): void; function f(x: number): void; function f(x: any) { eval(x); }',
       ],
     ] as const) {
-      const [a] = await extractAnchors(
-        [{ path, content: before }],
-        [{ file: path, rule: 'security/no-eval' }],
-        true,
-      );
-      const [b] = await extractAnchors(
-        [{ path, content: after }],
-        [{ file: path, rule: 'security/no-eval' }],
-        true,
-      );
-      expect(a?.anchor).toBe(b?.anchor);
+      expect(await evalAnchor(after)).toBe(expected);
     }
   }, 35_000);
   it('anchors named class member implementations', async () => {
@@ -76,13 +71,14 @@ describe('source anchors', () => {
     }
   }, 20_000);
   it('counts only LF for locations while preserving lexical parsing', async () => {
+    const [expected] = await extractAnchors(
+      [{ path, content: 'bar();' }],
+      [{ file: path, rule: 'generic', line: 1 }],
+    );
+    expect(expected?.anchor).toBeTruthy();
     for (const separator of ['\r', '\u2028', '\u2029']) {
       const files = [{ path, content: `/* ${separator} */ foo();\nbar();` }];
       const [selected] = await extractAnchors(files, [{ file: path, rule: 'generic', line: 2 }]);
-      const [expected] = await extractAnchors(
-        [{ path, content: 'bar();' }],
-        [{ file: path, rule: 'generic', line: 1 }],
-      );
       expect(selected?.anchor).toBe(expected?.anchor);
       expect(selected?.line).toBe(2);
     }
