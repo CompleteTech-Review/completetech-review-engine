@@ -4,13 +4,19 @@
 SARIF normalizer. Both take the report bytes, trusted tool provenance (the same
 `TrustedToolProvenance` SARIF uses) and the pull request's changed lines, and return
 frozen records with `source: 'test'` and `evidenceLevel: 'test_reproduced'`, the
-level the core source-to-level table assigns to test evidence. Normalization does
-not prove a tool ran; the caller attests execution. Neither normalizer is wired
-into the evidence store or a runtime yet. The trusted caller must bind the actual
-tool execution, report bytes and caller-computed changed ranges to the same tenant,
-repository and immutable head before ingestion or policy use. Tool names, versions,
-LCOV source identities and literal file/line matches alone do not establish that
-provenance or head binding.
+level the core source-to-level table assigns to test evidence.
+
+`EvidenceRuntime.ingest` invokes these normalizers before encryption when
+`report.kind` is `junit` or `coverage`. The
+[encrypted evidence operator](../operations/encrypted-evidence.md#commands-and-signed-downloads)
+accepts `junit`, `lcov` and `cobertura-xml` with a separate file of changed lines.
+The normalizers report specific rejection reasons. The runtime maps a
+normalization failure to the generic `invalid` error.
+
+The caller must verify the tool execution and bind the report bytes and
+changed ranges to the same tenant, repository and immutable head before
+ingestion or policy use. Tool names, versions, LCOV source identities and literal
+file and line matches alone do not establish that provenance or head binding.
 
 ## Changed lines
 
