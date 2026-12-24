@@ -66,6 +66,101 @@ describe.runIf(enabled)('review lineage migration', () => {
         expect(await f.catalog()).toEqual(finalCatalog);
         const row = (index: number, table: string) =>
           graphs[index]!.find((x) => x.table === table)!.row;
+        // Exercise the run's full snapshot identity, using real alternate rows
+        // so that a failure cannot be explained by a missing referenced ID.
+        const run = row(0, 'review_runs');
+        const otherPr = { ...row(0, 'pull_requests'), id: randomUUID(), github_pr_number: 2 };
+        const otherPrSnapshot = {
+          ...row(0, 'commit_snapshots'),
+          id: randomUUID(),
+          pull_request_id: otherPr.id,
+        };
+        const otherHeadSnapshot = {
+          ...row(0, 'commit_snapshots'),
+          id: randomUUID(),
+          head_sha: 'b'.repeat(40),
+        };
+        await client.query(insertStep({ table: 'pull_requests', row: otherPr }));
+        await client.query(insertStep({ table: 'commit_snapshots', row: otherPrSnapshot }));
+        await client.query(insertStep({ table: 'commit_snapshots', row: otherHeadSnapshot }));
+        for (const mismatch of [
+          { pull_request_id: otherPr.id },
+          { repository_id: row(1, 'repositories')['id'] },
+          { commit_snapshot_id: otherPrSnapshot.id },
+          { commit_snapshot_id: otherHeadSnapshot.id },
+          { head_sha: otherHeadSnapshot.head_sha },
+          { tenant_id: row(1, 'review_runs')['tenant_id'] },
+        ]) {
+          await expect(
+            client.query(
+              insertStep({
+                table: 'review_runs',
+                row: { ...run, id: randomUUID(), idempotency_key: randomUUID(), ...mismatch },
+              }),
+            ),
+          ).rejects.toMatchObject({ code: '23503' });
+        }
+        await expect(
+          client.query(
+            insertStep({
+              table: 'review_runs',
+              row: { ...run, id: randomUUID(), idempotency_key: randomUUID(), head_sha: null },
+            }),
+          ),
+        ).rejects.toMatchObject({ code: '23502' });
+        // A matching alternative PR/snapshot and a matching alternative head are valid.
+        for (const match of [
+          { pull_request_id: otherPr.id, commit_snapshot_id: otherPrSnapshot.id },
+          { commit_snapshot_id: otherHeadSnapshot.id, head_sha: otherHeadSnapshot.head_sha },
+        ])
+          await client.query(
+            insertStep({
+              table: 'review_runs',
+              row: { ...run, id: randomUUID(), idempotency_key: randomUUID(), ...match },
+            }),
+          );
+
+        const delivery = row(0, 'webhook_deliveries');
+        await expect(
+          client.query(
+            insertStep({ table: 'webhook_deliveries', row: { ...delivery, id: randomUUID() } }),
+          ),
+        ).rejects.toMatchObject({ code: '23505' });
+        // App-wide delivery uniqueness also crosses tenants and normalizes GUID case.
+        for (const changes of [
+          { delivery_id: String(delivery['delivery_id']).toUpperCase() },
+          {
+            tenant_id: row(1, 'webhook_deliveries')['tenant_id'],
+            installation_id: row(1, 'installations')['id'],
+          },
+        ])
+          await expect(
+            client.query(
+              insertStep({
+                table: 'webhook_deliveries',
+                row: { ...delivery, id: randomUUID(), ...changes },
+              }),
+            ),
+          ).rejects.toMatchObject({ code: '23505' });
+        const plannerInstallation = {
+          ...row(0, 'installations'),
+          id: randomUUID(),
+          github_installation_id: 1001,
+          app_slug: 'planner',
+          app_namespace: 'planner',
+        };
+        await client.query(insertStep({ table: 'installations', row: plannerInstallation }));
+        await client.query(
+          insertStep({
+            table: 'webhook_deliveries',
+            row: {
+              ...delivery,
+              id: randomUUID(),
+              app_slug: 'planner',
+              installation_id: plannerInstallation.id,
+            },
+          }),
+        );
         const a = row(0, 'context_snapshots');
         const b = row(1, 'context_snapshots');
         const invocation = row(0, 'model_invocation_lineage');

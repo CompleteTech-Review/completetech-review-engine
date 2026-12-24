@@ -230,6 +230,11 @@
       "version": "0056",
       "name": "0056_developer_review_grants.sql",
       "checksum": "5545504929d275daf6f606748086b518261d72b436b91df657b3d3b719e69fb4"
+    },
+    {
+      "version": "0057",
+      "name": "0057_shared_context_artifacts.sql",
+      "checksum": "ba659eb235fcff81f2e6f82dc9b0fd2aa7d57bc155c79c32498c4feac12e35c5"
     }
   ],
   "catalog": [
@@ -637,6 +642,11 @@
       "kind": "array_type",
       "name": "_security_audit_events",
       "definition": ["security_audit_events", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_shared_context_artifacts",
+      "definition": ["shared_context_artifacts", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -18509,6 +18519,190 @@
     },
     {
       "kind": "column",
+      "name": "shared_context_artifacts.byte_length",
+      "definition": [
+        6,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "shared_context_artifacts.ciphertext",
+      "definition": [
+        8,
+        "bytea",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "shared_context_artifacts.content_hash",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "shared_context_artifacts.context_snapshot_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "shared_context_artifacts.expires_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "shared_context_artifacts.head_sha",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "shared_context_artifacts.review_run_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "shared_context_artifacts.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "subscriptions.billing_account_id",
       "definition": [
         3,
@@ -22778,6 +22972,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "shared_context_artifacts",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "subscriptions",
       "definition": ["ctr", null, null]
     },
@@ -23453,6 +23652,17 @@
       "kind": "constraint",
       "name": "consensus_decisions.consensus_decisions_votes_for_check",
       "definition": ["CHECK (votes_for >= 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_artifact_key",
+      "definition": [
+        "UNIQUE (id, review_run_id, head_sha, tenant_id, content_hash)",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -29260,6 +29470,54 @@
     },
     {
       "kind": "constraint",
+      "name": "shared_context_artifacts.shared_context_artifacts_byte_length_check",
+      "definition": [
+        "CHECK (byte_length >= 1 AND byte_length <= 4194304)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "shared_context_artifacts.shared_context_artifacts_ciphertext_check",
+      "definition": [
+        "CHECK (octet_length(ciphertext) >= 1 AND octet_length(ciphertext) <= 6291456)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "shared_context_artifacts.shared_context_artifacts_content_hash_check",
+      "definition": ["CHECK (content_hash ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "shared_context_artifacts.shared_context_artifacts_context_snapshot_id_review_run_id_fkey",
+      "definition": [
+        "FOREIGN KEY (context_snapshot_id, review_run_id, head_sha, tenant_id, content_hash) REFERENCES context_snapshots(id, review_run_id, head_sha, tenant_id, content_hash) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "shared_context_artifacts.shared_context_artifacts_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "shared_context_artifacts.shared_context_artifacts_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, review_run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "subscriptions.subscriptions_billing_account_id_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (billing_account_id, tenant_id) REFERENCES billing_accounts(id, tenant_id) ON DELETE CASCADE",
@@ -31887,6 +32145,21 @@
       "name": "consensus_decisions_tenant_id_finding_id_revision_key",
       "definition": [
         "CREATE UNIQUE INDEX consensus_decisions_tenant_id_finding_id_revision_key ON <fixture_schema>.consensus_decisions USING btree (tenant_id, finding_id, revision)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "context_snapshots_artifact_key",
+      "definition": [
+        "CREATE UNIQUE INDEX context_snapshots_artifact_key ON <fixture_schema>.context_snapshots USING btree (id, review_run_id, head_sha, tenant_id, content_hash)",
         true,
         true,
         true,
@@ -35604,6 +35877,21 @@
     },
     {
       "kind": "index",
+      "name": "shared_context_artifacts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX shared_context_artifacts_pkey ON <fixture_schema>.shared_context_artifacts USING btree (tenant_id, review_run_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "subscriptions_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX subscriptions_id_tenant_id_key ON <fixture_schema>.subscriptions USING btree (id, tenant_id)",
@@ -38324,6 +38612,121 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "context_snapshots_artifact_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "context_snapshots_artifact_key.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "context_snapshots_artifact_key.3",
+      "definition": [
+        "head_sha",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "context_snapshots_artifact_key.4",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "context_snapshots_artifact_key.5",
+      "definition": [
+        "content_hash",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -51192,6 +51595,52 @@
     },
     {
       "kind": "index_column",
+      "name": "shared_context_artifacts_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "shared_context_artifacts_pkey.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "subscriptions_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -54556,6 +55005,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"shared_context_artifacts_context_snapshot_id_review_run_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"shared_context_artifacts_context_snapshot_id_review_run_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"context_snapshots\", \"tool_executions_context_snapshot_id_review_run_id_head_sha_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -57242,6 +57701,16 @@
     {
       "kind": "internal_trigger",
       "name": "[\"roles\", \"roles_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"shared_context_artifacts\", \"shared_context_artifacts_context_snapshot_id_review_run_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"shared_context_artifacts\", \"shared_context_artifacts_context_snapshot_id_review_run_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -60460,6 +60929,30 @@
     },
     {
       "kind": "policy",
+      "name": "shared_context_artifacts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "shared_context_artifacts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "subscriptions.ctr_tenant_access",
       "definition": [
         "*",
@@ -62480,6 +62973,26 @@
     },
     {
       "kind": "relation",
+      "name": "shared_context_artifacts",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "subscriptions",
       "definition": [
         "r",
@@ -64370,6 +64883,24 @@
       "name": "security_audit_events.security_audit_events_prevent_truncate",
       "definition": [
         "CREATE TRIGGER security_audit_events_prevent_truncate BEFORE TRUNCATE ON security_audit_events FOR EACH STATEMENT EXECUTE FUNCTION prevent_security_audit_event_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "shared_context_artifacts.review_lineage_immutable",
+      "definition": [
+        "CREATE TRIGGER review_lineage_immutable BEFORE DELETE OR UPDATE ON shared_context_artifacts FOR EACH ROW EXECUTE FUNCTION prevent_review_lineage_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "shared_context_artifacts.review_lineage_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_lineage_prevent_truncate BEFORE TRUNCATE ON shared_context_artifacts FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_lineage_mutation()",
         "O",
         null
       ]

@@ -168,6 +168,107 @@ describe('mock executor and persistence boundary (mocked store unit seam)', () =
     expect(seam.run).not.toHaveBeenCalled();
   });
 
+  it('executes with the committed context files after checking the execution snapshot', async () => {
+    const load = vi.fn(async () => ({
+      formatVersion: 1 as const,
+      encodedContext:
+        'ctr-shared-pr-context-v1\n' +
+        JSON.stringify({
+          headFiles: [
+            { filename: 'safe.txt', availability: 'head-only', content: 'plain input\n' },
+          ],
+        }),
+      contextHash: 'a'.repeat(64),
+      byteLength: 1,
+    }));
+    const reordered = { ...snapshot, files: [{ content: 'plain input\n', path: 'safe.txt' }] };
+    seam.run.mockImplementation(async (_request, operation) => receipt(await operation(reordered)));
+    const result = await createMockReviewExecutor(configuration(), database, { load }).execute(
+      await prepareReview(binding),
+    );
+    expect(result.status).toBe('completed');
+    expect(load).toHaveBeenCalledWith(tenantId, runId, headSha, expect.any(AbortSignal));
+  }, 15000);
+
+  it('rejects context files that do not match the independently checked snapshot', async () => {
+    const load = vi.fn(async () => ({
+      formatVersion: 1 as const,
+      encodedContext:
+        'ctr-shared-pr-context-v1\n' +
+        JSON.stringify({
+          headFiles: [{ filename: 'other.txt', availability: 'head-only', content: 'other' }],
+        }),
+      contextHash: 'a'.repeat(64),
+      byteLength: 1,
+    }));
+    seam.run.mockImplementation(async (_request, operation) => operation(snapshot));
+    await expect(
+      createMockReviewExecutor(configuration(), database, { load }).execute(
+        await prepareReview(binding),
+      ),
+    ).rejects.toThrow('shared context capture mismatch');
+    expect(load).toHaveBeenCalledWith(tenantId, runId, headSha, expect.any(AbortSignal));
+  });
+
+  it('stops context loading on cancellation and timeout without starting persistence', async () => {
+    const prepared = await prepareReview(binding);
+    const controller = new AbortController();
+    const load = vi.fn(
+      (_tenant: string, _run: string, _head: string, _signal?: AbortSignal) =>
+        new Promise<never>(() => {}),
+    );
+    const executor = createMockReviewExecutor(configuration(), database, { load });
+    controller.abort(new Error('cancelled context'));
+    await expect(executor.execute(prepared, controller.signal)).rejects.toThrow(
+      'cancelled context',
+    );
+    expect(load).not.toHaveBeenCalled();
+
+    const active = new AbortController();
+    const pending = executor.execute(prepared, active.signal);
+    const contextSignal = load.mock.calls[0]![3]!;
+    active.abort(new Error('cancelled while loading'));
+    await expect(pending).rejects.toThrow('cancelled while loading');
+    expect(contextSignal.aborted).toBe(true);
+
+    const config = configuration();
+    const timed = createMockReviewExecutor(
+      { ...config, execution: { ...config.execution, timeoutMs: 1 } },
+      database,
+      { load },
+    );
+    await expect(timed.execute(prepared)).rejects.toThrow('Shared context load timed out');
+    expect(load.mock.calls[1]![3]!.aborted).toBe(true);
+    expect(seam.run).not.toHaveBeenCalled();
+  });
+
+  it('leaves a failed context preflight retryable and executes after a successful retry', async () => {
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('context unavailable'))
+      .mockResolvedValueOnce({
+        formatVersion: 1 as const,
+        encodedContext:
+          'ctr-shared-pr-context-v1\n' +
+          JSON.stringify({
+            headFiles: [
+              { filename: 'safe.txt', availability: 'head-only', content: 'plain input\n' },
+            ],
+          }),
+        contextHash: 'a'.repeat(64),
+        byteLength: 1,
+      });
+    seam.run.mockImplementation(async (_request, operation) => receipt(await operation(snapshot)));
+    const executor = createMockReviewExecutor(configuration(), database, { load });
+    const prepared = await prepareReview(binding);
+
+    await expect(executor.execute(prepared)).rejects.toThrow('context unavailable');
+    expect(seam.run).not.toHaveBeenCalled();
+    expect((await executor.execute(prepared)).status).toBe('completed');
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(seam.run).toHaveBeenCalledTimes(1);
+  }, 15000);
+
   it('does not invoke a stage for a repository or PR binding mismatch', async () => {
     seam.run.mockImplementation(
       async (

@@ -386,10 +386,40 @@ export function buildSharedPrContext(
       invalid();
     const aux = object(root.auxiliary, ['symbols', 'requirements', 'evidence']);
     const makeSection = (value: unknown, kind: 'symbols' | 'requirements' | 'evidence') => {
+      if (
+        value &&
+        typeof value === 'object' &&
+        (value as Record<string, unknown>).status === 'unknown'
+      ) {
+        const section = object(value, [
+          'formatVersion',
+          'status',
+          'tenantId',
+          'runId',
+          'snapshotId',
+          'headSha',
+        ]);
+        if (
+          section.formatVersion !== 1 ||
+          section.tenantId !== binding.tenantId ||
+          section.runId !== binding.runId ||
+          section.snapshotId !== binding.snapshotId ||
+          section.headSha !== binding.headSha
+        )
+          invalid();
+        return {
+          formatVersion: 1,
+          status: 'unknown',
+          tenantId: binding.tenantId,
+          runId: binding.runId,
+          snapshotId: binding.snapshotId,
+          headSha: binding.headSha,
+        };
+      }
       const section = object(value, SECTION);
       if (
         section.formatVersion !== 1 ||
-        section.status !== 'complete' ||
+        (section.status !== 'complete' && !(kind === 'symbols' && section.status === 'partial')) ||
         section.tenantId !== binding.tenantId ||
         section.runId !== binding.runId ||
         section.snapshotId !== binding.snapshotId ||
@@ -431,7 +461,7 @@ export function buildSharedPrContext(
         .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       return {
         formatVersion: 1,
-        status: 'complete',
+        status: section.status,
         tenantId: binding.tenantId,
         runId: binding.runId,
         snapshotId: binding.snapshotId,

@@ -160,6 +160,71 @@ describe('public reader ownership with synthetic client', () => {
     await done;
     expect(fake.end).toHaveBeenCalledOnce();
   });
+  it('discards a checkout that completes after cancellation exactly once', async () => {
+    const gate = deferred<ReturnType<typeof client>>();
+    fake.connect.mockReturnValue(gate.promise);
+    const reader = await openAdmittedCaptureReader({
+      connectionString: 'postgres://local',
+      schema: 'private_schema',
+    });
+    const controller = new AbortController();
+    const pending = reader.read(request, controller.signal);
+    controller.abort();
+    gate.resolve(client());
+    await expect(pending).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(fake.query).not.toHaveBeenCalled();
+    expect(fake.release).toHaveBeenCalledExactlyOnceWith(true);
+    await reader.close();
+  });
+  it('discards a cancelled in-flight query without issuing a concurrent rollback', async () => {
+    const gate = deferred<{ rows: never[] }>();
+    fake.query.mockImplementation(async (sql: string) => {
+      if (sql.includes('FROM "private_schema".review_runs')) return gate.promise;
+      if (sql === 'DISCARD ALL') return { command: 'DISCARD', rows: [] };
+      if (sql.startsWith('SET LOCAL')) return { command: 'SET', rows: [] };
+      if (sql === 'BEGIN READ ONLY') return { command: 'BEGIN', rows: [] };
+      if (sql.includes('set_config')) return { rows: [{ value: tenantId }] };
+      return { rows: [] };
+    });
+    const reader = await openAdmittedCaptureReader({
+      connectionString: 'postgres://local',
+      schema: 'private_schema',
+    });
+    const controller = new AbortController();
+    const pending = reader.read(request, controller.signal);
+    await vi.waitFor(() =>
+      expect(
+        fake.query.mock.calls.some(([sql]) =>
+          String(sql).includes('FROM "private_schema".review_runs'),
+        ),
+      ).toBe(true),
+    );
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(fake.query).not.toHaveBeenCalledWith('ROLLBACK');
+    expect(fake.release).toHaveBeenCalledExactlyOnceWith(true);
+    await reader.close();
+    gate.resolve({ rows: [] });
+    await Promise.resolve();
+    expect(fake.release).toHaveBeenCalledOnce();
+  });
+  it('times out a stalled query and discards its client', async () => {
+    vi.useFakeTimers();
+    try {
+      fake.query.mockReturnValue(new Promise(() => {}));
+      const reader = await openAdmittedCaptureReader({
+        connectionString: 'postgres://local',
+        schema: 'private_schema',
+      });
+      const result = reader.read(request).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(5001);
+      expect(await result).toMatchObject({ reason: 'unavailable' });
+      expect(fake.release).toHaveBeenCalledExactlyOnceWith(true);
+      await reader.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('awaits commit before reset, release and not_ready', async () => {
     const gate = deferred<{ command: string; rows: never[] }>();
     fake.query.mockImplementation(async (sql: string) => {

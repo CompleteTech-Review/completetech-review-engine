@@ -256,7 +256,11 @@ function response(value: unknown, data: SymbolFileInput): SymbolFileObservation 
     symbols: Object.freeze(symbols),
   });
 }
-export async function observeSymbolFile(value: unknown): Promise<Readonly<SymbolFileObservation>> {
+export async function observeSymbolFile(
+  value: unknown,
+  signal?: AbortSignal,
+): Promise<Readonly<SymbolFileObservation>> {
+  signal?.throwIfAborted();
   const data = input(value);
   if (admitted >= 4) return error('resource_limit');
   admitted++;
@@ -279,10 +283,11 @@ export async function observeSymbolFile(value: unknown): Promise<Readonly<Symbol
   }
   return await new Promise((resolve, reject) => {
     let settled = false;
-    const finish = (reason?: Reason, result?: SymbolFileObservation) => {
+    const finish = (reason?: Reason, result?: SymbolFileObservation, aborted = false) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
       const failed = () => {
         quarantined.add(worker);
         reject(new SymbolFileError('unavailable'));
@@ -290,14 +295,18 @@ export async function observeSymbolFile(value: unknown): Promise<Readonly<Symbol
       try {
         void worker.terminate().then(() => {
           admitted--;
-          if (reason) reject(new SymbolFileError(reason));
+          if (aborted) reject(signal!.reason);
+          else if (reason) reject(new SymbolFileError(reason));
           else resolve(result!);
         }, failed);
       } catch {
         failed();
       }
     };
+    const onAbort = () => finish(undefined, undefined, true);
     const timer = setTimeout(() => finish('unavailable'), 5000);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (signal?.aborted) onAbort();
     worker.on('error', () => finish('unavailable'));
     worker.on('exit', () => finish('unavailable'));
     worker.on('message', (message: unknown) => {
