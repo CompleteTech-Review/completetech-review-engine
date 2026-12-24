@@ -556,6 +556,17 @@ export function createIdentityService(options: IdentityServiceOptions) {
         const tenantId = params(request).tenantId;
         if (typeof tenantId !== 'string' || !UUID.test(tenantId))
           return reply.code(400).send({ error: 'invalid_identity_request' });
+        const query = request.query as Record<string, unknown>;
+        const destination = query.destination;
+        if (
+          destination !== undefined &&
+          (destination !== 'dashboard' ||
+            !/^text\/plain(?:\s*;\s*charset\s*=\s*utf-8)?\s*$/i.test(
+              request.headers['content-type'] ?? '',
+            ) ||
+            (request.body !== undefined && request.body !== ''))
+        )
+          return reply.code(400).send({ error: 'invalid_identity_request' });
         const now = Date.now();
         const current = starts.get(request.ip);
         if (current && current.until > now && current.count >= 20)
@@ -585,7 +596,7 @@ export function createIdentityService(options: IdentityServiceOptions) {
           )
             return { status: 429 as const, error: 'identity_rate_limited' };
           requireActive(signal);
-          const browser = `${tenantId}.${options.cipher.seal('state_cookie', appContext, JSON.stringify({ tenantId, state, expiresAt }))}`;
+          const browser = `${tenantId}.${options.cipher.seal('state_cookie', appContext, JSON.stringify({ tenantId, state, expiresAt, ...(destination === 'dashboard' ? { destination } : {}) }))}`;
           setCookie(request, stateName, browser, STATE_MS);
           return {
             status: 302 as const,
@@ -628,7 +639,10 @@ export function createIdentityService(options: IdentityServiceOptions) {
             return { status: 400 as const, error: 'invalid_identity_request' };
           const state = browser as Record<string, unknown>;
           if (
-            Object.keys(state).sort().join(',') !== 'expiresAt,state,tenantId' ||
+            !['expiresAt,state,tenantId', 'destination,expiresAt,state,tenantId'].includes(
+              Object.keys(state).sort().join(','),
+            ) ||
+            (state.destination !== undefined && state.destination !== 'dashboard') ||
             state.tenantId !== tenantId ||
             typeof state.state !== 'string' ||
             !NONCE.test(state.state) ||
@@ -736,7 +750,13 @@ export function createIdentityService(options: IdentityServiceOptions) {
             encodeSession(sessionCookie),
             absoluteExpiresAt - Date.now(),
           );
-          return { status: 302 as const, location: `/tenants/${tenantId}/auth/session` };
+          return {
+            status: 302 as const,
+            location:
+              state.destination === 'dashboard'
+                ? `/dashboard/${tenantId}`
+                : `/tenants/${tenantId}/auth/session`,
+          };
         });
         return 'location' in result
           ? reply.redirect(result.location)
@@ -761,6 +781,7 @@ export function createIdentityService(options: IdentityServiceOptions) {
       value.state === 'ready'
         ? {
             ...value,
+            servedAtMs: Date.now(),
             repositories: value.repositories.map(({ repositoryId, fullName }) => ({
               repositoryId,
               fullName,

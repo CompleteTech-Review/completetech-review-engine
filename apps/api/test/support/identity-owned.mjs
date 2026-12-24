@@ -107,8 +107,12 @@ async function sessionCount() {
   return result.rows[0].total;
 }
 
-async function begin(tenantId = fixture.tenantA, code = 'owned-code') {
-  const start = await call('POST', `/tenants/${tenantId}/auth/login`, { origin });
+async function begin(tenantId = fixture.tenantA, code = 'owned-code', dashboard = false) {
+  const start = await call(
+    'POST',
+    `/tenants/${tenantId}/auth/login${dashboard ? '?destination=dashboard' : ''}`,
+    { origin, ...(dashboard ? { 'content-type': 'text/plain' } : {}) },
+  );
   assert.equal(start.status, 302);
   const authorize = new URL(start.headers.location);
   assert.equal(authorize.origin + authorize.pathname, 'https://github.com/login/oauth/authorize');
@@ -123,9 +127,11 @@ async function begin(tenantId = fixture.tenantA, code = 'owned-code') {
   };
 }
 
-async function login(code) {
+async function login(code, previous) {
   const pending = await begin(fixture.tenantA, code);
-  const callback = await call('GET', pending.path, { cookie: pending.cookie });
+  const callback = await call('GET', pending.path, {
+    cookie: [pending.cookie, previous].filter(Boolean).join('; '),
+  });
   assert.equal(callback.status, 302);
   assert.equal(callback.headers.location, `/tenants/${fixture.tenantA}/auth/session`);
   assert.equal(callback.headers['cache-control'], 'no-store');
@@ -247,7 +253,14 @@ try {
   const reviewPath = `/tenants/${fixture.tenantA}/repositories/${fixture.repositoryA}/reviews`;
 
   stage = 'login-and-durable-read';
-  const signed = await login('first-code');
+  const browser = await begin(fixture.tenantA, 'browser-form-code', true);
+  const browserCallback = await call('GET', browser.path, { cookie: browser.cookie });
+  assert.equal(browserCallback.status, 302);
+  assert.equal(browserCallback.headers.location, `/dashboard/${fixture.tenantA}`);
+  assert.equal(browserCallback.headers['cache-control'], 'no-store');
+  const browserSession = cookie(browserCallback.headers, 'session');
+  assert.equal((await call('GET', browser.path, { cookie: browser.cookie })).status, 400);
+  const signed = await login('first-code', browserSession);
   const encrypted = await fixture.admin.query(
     `SELECT encrypted_token FROM "${fixture.schema}".identity_sessions`,
   );
