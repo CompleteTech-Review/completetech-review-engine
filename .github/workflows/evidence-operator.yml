@@ -36,6 +36,8 @@ on:
       - '.node-version'
       - '.npmrc'
       - '.github/workflows/evidence-operator.yml'
+  schedule:
+    - cron: '37 3 * * *'
   workflow_dispatch:
 
 permissions:
