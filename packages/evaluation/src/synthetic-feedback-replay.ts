@@ -46,7 +46,7 @@ const holdout = [
   },
 ];
 
-function scoreHoldout(
+export function scoreHoldout(
   findings: readonly { expectedFinding: boolean; simulatedExclusion: string | null }[],
 ) {
   let truePositives = 0;
@@ -112,6 +112,8 @@ export function runSyntheticFeedbackReplay() {
 
     const findings = holdout.map(({ findingId, agentId, fingerprint, expectedFinding }) => ({
       findingId,
+      agentId,
+      fingerprint,
       expectedFinding,
       simulatedExclusion:
         status === 'active' && agentId === audit.agentId && fingerprint === audit.fingerprint

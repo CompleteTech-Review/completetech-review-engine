@@ -20,6 +20,8 @@ Run the mode with the flag alone. The CLI reads the bundled fixture and writes a
 | 1 ms before expiry     | Active     | 2/3                 | 1                |
 | At expiry              | Expired    | 1/2                 | 1                |
 
-Every held-out finding and its expected label appear in every snapshot. While the rule is active, only the finding with both the matching agent and fingerprint receives a simulated exclusion annotation. The scorer excludes that finding from the simulated results and counts any excluded expected finding as a false negative. The baseline scores all four findings.
+Every snapshot lists each held-out finding's `findingId`, `agentId`, `fingerprint`, and `expectedFinding` label. To verify an exclusion, compare the finding's `agentId` and `fingerprint` with the audit record. The `simulatedExclusion` field contains the record ID only when both values match and the rule is active. Otherwise it is `null`.
+
+The baseline scores all four findings. The simulated metrics omit excluded findings from the observed results and count any excluded expected finding as a false negative.
 
 The metrics describe the bundled sample. Native child issues track command dismissal, feedback capture and learned suppression. [#389](https://github.com/CompleteTech-Review/completetech-review-engine/issues/389), [#782](https://github.com/CompleteTech-Review/completetech-review-engine/issues/782), [#783](https://github.com/CompleteTech-Review/completetech-review-engine/issues/783)

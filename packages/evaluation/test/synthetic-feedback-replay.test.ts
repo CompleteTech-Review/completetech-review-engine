@@ -1,9 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { scoreHoldout } from '../src/synthetic-feedback-replay.js';
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const recordId = 'synthetic-expiry-1';
+const agentId = 'synthetic-agent-a';
+const fingerprint = 'synthetic-noise-fingerprint';
 const baseline = {
   truePositives: 2,
   falsePositives: 2,
@@ -21,6 +24,21 @@ function runCli(...args: string[]) {
   });
 }
 
+it('counts an excluded expected finding as a false negative and reduces recall', () => {
+  expect(
+    scoreHoldout([
+      { expectedFinding: true, simulatedExclusion: null },
+      { expectedFinding: true, simulatedExclusion: recordId },
+    ]),
+  ).toEqual({
+    truePositives: 1,
+    falsePositives: 0,
+    falseNegatives: 1,
+    precision: 1,
+    recall: 0.5,
+  });
+});
+
 describe('synthetic feedback replay CLI', () => {
   it('reports the audit and simulates exclusion only inside the record window', () => {
     const result = runCli('--feedback-replay');
@@ -30,15 +48,7 @@ describe('synthetic feedback replay CLI', () => {
     expect(result.stderr).toBe('');
     expect(result.stdout).toMatch(/^\{[^\n]*\}\n$/);
 
-    const report = JSON.parse(result.stdout) as {
-      snapshots: {
-        asOf: string;
-        status: string;
-        findings: { findingId: string; simulatedExclusion: string | null }[];
-        metrics: typeof baseline;
-      }[];
-    };
-    expect(report).toMatchObject({
+    expect(JSON.parse(result.stdout)).toMatchObject({
       profile: 'synthetic-feedback-replay-v1',
       historicalPrecision: [
         { findings: 2, accepted: 1, rejected: 1, undetermined: 0, precision: 0.5 },
@@ -51,24 +61,11 @@ describe('synthetic feedback replay CLI', () => {
         occurredAt: '2026-01-01T09:00:00.000Z',
         startsAt: '2026-01-01T10:00:00.000Z',
         expiresAt: '2026-01-02T10:00:00.000Z',
-        agentId: 'synthetic-agent-a',
-        fingerprint: 'synthetic-noise-fingerprint',
+        agentId,
+        fingerprint,
       },
       baseline,
-    });
-
-    expect(
-      report.snapshots.map(({ asOf, status, findings, metrics }) => ({
-        asOf,
-        status,
-        findingCount: findings.length,
-        exclusions: Object.fromEntries(
-          findings.map(({ findingId, simulatedExclusion }) => [findingId, simulatedExclusion]),
-        ),
-        metrics,
-      })),
-    ).toEqual(
-      [
+      snapshots: [
         { asOf: '2026-01-01T09:59:59.999Z', status: 'pending' },
         { asOf: '2026-01-01T10:00:00.000Z', status: 'active' },
         { asOf: '2026-01-02T09:59:59.999Z', status: 'active' },
@@ -76,17 +73,40 @@ describe('synthetic feedback replay CLI', () => {
       ].map(({ asOf, status }) => ({
         asOf,
         status,
-        findingCount: 4,
-        exclusions: {
-          'synthetic-repeat-noise': status === 'active' ? recordId : null,
-          'synthetic-other-agent': null,
-          'synthetic-other-fingerprint': null,
-          'synthetic-unrelated-noise': null,
-        },
+        findings: [
+          {
+            findingId: 'synthetic-repeat-noise',
+            agentId,
+            fingerprint,
+            expectedFinding: false,
+            simulatedExclusion: status === 'active' ? recordId : null,
+          },
+          {
+            findingId: 'synthetic-other-agent',
+            agentId: 'synthetic-agent-b',
+            fingerprint,
+            expectedFinding: true,
+            simulatedExclusion: null,
+          },
+          {
+            findingId: 'synthetic-other-fingerprint',
+            agentId,
+            fingerprint: 'synthetic-valid-fingerprint',
+            expectedFinding: true,
+            simulatedExclusion: null,
+          },
+          {
+            findingId: 'synthetic-unrelated-noise',
+            agentId,
+            fingerprint: 'synthetic-unrelated-fingerprint',
+            expectedFinding: false,
+            simulatedExclusion: null,
+          },
+        ],
         metrics:
           status === 'active' ? { ...baseline, falsePositives: 1, precision: 2 / 3 } : baseline,
       })),
-    );
+    });
   });
 
   it('rejects a path argument without echoing it or writing a report', () => {
