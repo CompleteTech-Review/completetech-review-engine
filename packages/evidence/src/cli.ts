@@ -1,4 +1,3 @@
-import { constants } from 'node:fs';
 import { link, mkdtemp, open, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
@@ -11,6 +10,11 @@ import {
 import { createAwsEvidenceAdapters, type AwsEvidenceOptions } from './aws.js';
 import { createEvidenceDownloadHandler } from './download-http.js';
 import { artifactObjectKey, createEvidenceRuntime, EvidenceRuntimeError } from './runtime.js';
+import {
+  readBounded,
+  runWorkflowArtifactCommand,
+  type WorkflowReceipt,
+} from './workflow-artifact.js';
 import type { TrustedToolProvenance } from './sarif.js';
 import { selectIngest, selectedReport } from './ingest-selection.js';
 import { indexChangedLines, type ChangedFile } from './changed-lines.js';
@@ -24,26 +28,6 @@ interface OperatorConfig {
   binding: EvidenceArtifactBinding;
   expiresAt: string;
   provenance: TrustedToolProvenance;
-}
-
-async function readBounded(path: string, limit: number): Promise<Buffer> {
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const stat = await file.stat();
-    if (!stat.isFile() || stat.size < 1 || stat.size > limit)
-      throw new EvidenceRuntimeError('invalid');
-    const buffer = Buffer.alloc(limit + 1);
-    let total = 0;
-    while (total <= limit) {
-      const { bytesRead } = await file.read(buffer, total, buffer.length - total);
-      if (bytesRead === 0) return buffer.subarray(0, total);
-      total += bytesRead;
-    }
-    buffer.fill(0);
-    throw new EvidenceRuntimeError('invalid');
-  } finally {
-    await file.close();
-  }
 }
 
 /** Publish a private output atomically without replacing any existing path. */
@@ -67,15 +51,19 @@ async function writePrivate(path: string, bytes: Uint8Array): Promise<void> {
 export async function runEvidenceCommand(
   args: readonly string[],
   signal?: AbortSignal,
-): Promise<{ artifactId: string; status: string }> {
+): Promise<{ artifactId: string; status: string } | WorkflowReceipt> {
   const [command, configPath, filePath, ...extra] = args;
   if (
     !configPath ||
-    (command !== 'ingest' && extra.length > 0) ||
-    !['ingest', 'issue', 'download', 'serve', 'status'].includes(command ?? '') ||
-    (['ingest', 'issue', 'download'].includes(command ?? '') && !filePath) ||
+    (!['ingest', 'ingest-workflow'].includes(command ?? '') && extra.length > 0) ||
+    !['ingest', 'ingest-workflow', 'issue', 'download', 'serve', 'status'].includes(
+      command ?? '',
+    ) ||
+    (['ingest', 'ingest-workflow', 'issue', 'download'].includes(command ?? '') && !filePath) ||
     (['serve', 'status'].includes(command ?? '') && filePath)
   )
+    throw new EvidenceRuntimeError('invalid');
+  if (command === 'ingest-workflow' && (extra.length < 1 || extra.length > 2))
     throw new EvidenceRuntimeError('invalid');
   const selection = command === 'ingest' ? selectIngest(extra) : undefined;
   let config: OperatorConfig;
@@ -108,7 +96,7 @@ export async function runEvidenceCommand(
   let database: ReturnType<typeof openTenantDatabase> | undefined;
   let runtime: ReturnType<typeof createEvidenceRuntime> | undefined;
   let key: Buffer | undefined;
-  let result: { artifactId: string; status: string } | undefined;
+  let result: { artifactId: string; status: string } | WorkflowReceipt | undefined;
   let failure: EvidenceRuntimeError | undefined;
   try {
     const databaseSecret = JSON.parse(
@@ -135,7 +123,20 @@ export async function runEvidenceCommand(
       downloadOrigin: config.downloadOrigin,
     });
     let completionStatus = 'completed';
-    if (command === 'ingest') {
+    if (command === 'ingest-workflow') {
+      result = await runWorkflowArtifactCommand(
+        runtime,
+        {
+          manifestPath: filePath!,
+          reportPath: extra[0]!,
+          ...(extra[1] === undefined ? {} : { changesPath: extra[1] }),
+          binding: config.binding,
+          expiresAt: config.expiresAt,
+          provenance: config.provenance,
+        },
+        signal,
+      );
+    } else if (command === 'ingest') {
       let changedFiles: readonly ChangedFile[] = [];
       if (selection!.kind !== 'sarif') {
         const rawChanges = await readBounded(selection!.changesPath, 1024 * 1024);
@@ -215,7 +216,7 @@ export async function runEvidenceCommand(
       }
     }
     if (signal?.aborted) throw new EvidenceRuntimeError('cancelled');
-    result = { artifactId: config.binding.artifactId, status: completionStatus };
+    result ??= { artifactId: config.binding.artifactId, status: completionStatus };
   } catch (error) {
     failure = signal?.aborted
       ? new EvidenceRuntimeError('cancelled')
