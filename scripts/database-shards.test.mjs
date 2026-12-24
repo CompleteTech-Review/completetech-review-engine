@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ServiceSequencer } from '../packages/db/service-sequencer.ts';
+import { OwnedSequencer, ServiceSequencer } from '../packages/db/duration-sequencer.ts';
+import ownedDurations from '../packages/db/owned-durations.json' with { type: 'json' };
 import durations from '../packages/db/service-durations.json' with { type: 'json' };
 
 const script = fileURLToPath(import.meta.url);
@@ -196,9 +197,6 @@ async function verifyPartition({ BaseSequencer, createVitest }, configFile, sour
   );
   try {
     const Sequencer = ctx.config.sequence.sequencer;
-    if (configFile === 'vitest.config.ts') {
-      assert.equal(Sequencer, BaseSequencer, 'owned shard selection must use Vitest defaults');
-    }
     assert.ok(!ctx.config.sequence.shuffle, 'shuffled selection needs review');
     assert.equal(ctx.projects.length, 1, 'unexpected test projects');
     const project = ctx.projects[0];
@@ -231,6 +229,47 @@ async function verifyPartition({ BaseSequencer, createVitest }, configFile, sour
       `${configFile} discovery omits or adds source test files`,
     );
     const shards = await selections(Sequencer, database, specs);
+    if (configFile === 'vitest.config.ts') {
+      // Exercise the resolved config, including a newly discovered, untimed suite.
+      // Vite bundles config classes, so compare their selections with the reviewed class.
+      const newPath = 'test/__new_untimed_shard_probe__.test.ts';
+      assert.equal(ownedDurations[newPath], undefined);
+      assert.ok(!source.includes(join(database, newPath)));
+      const untimed = { project: { name: '' }, pool: 'forks', moduleId: join(database, newPath) };
+      const withNew = [...specs, untimed];
+      const actual = await selections(Sequencer, database, withNew);
+      const expected = await selections(OwnedSequencer, database, [...withNew].reverse());
+      assert.deepEqual(
+        actual.map((group) => group.map(identity)),
+        expected.map((group) => group.map(identity)),
+      );
+      const weights = Object.values(ownedDurations);
+      assert.ok(weights.length > 0, 'owned timing table must not be empty');
+      assert.ok(
+        weights.every((value) => Number.isSafeInteger(value) && value > 0),
+        'invalid owned timing',
+      );
+      const loads = actual.map((group) =>
+        group.reduce((total, spec) => {
+          const path = spec.moduleId.slice(database.length + 1).replaceAll('\\', '/');
+          return total + (ownedDurations[path] ?? 2_000);
+        }, 0),
+      );
+      assert.ok(
+        Math.abs(loads[0] + 8_000 - loads[1]) <= 2_000,
+        'owned shards must balance estimated work including verification phases',
+      );
+      for (const index of [1, 2, 3]) {
+        const config = { root: database, shard: { index, count: 3 } };
+        const selected = await new Sequencer({ config }).shard([...withNew]);
+        const defaults = await new BaseSequencer({ config }).shard([...withNew]);
+        assert.deepEqual(
+          selected.map(identity),
+          defaults.map(identity),
+          'other shard counts use Vitest defaults',
+        );
+      }
+    }
     if (configFile === 'vitest.service.config.ts') {
       // Vite bundles the config, so compare its partition with the reviewed class directly.
       const expected = await selections(ServiceSequencer, database, [...specs].reverse());
@@ -356,17 +395,16 @@ if (process.argv.includes('--discover')) {
     verifyDispatch(true));
 
   async function verifyDispatch(service) {
-    const { BaseSequencer } = await pinnedVitest();
-    const Sequencer = service ? ServiceSequencer : BaseSequencer;
-    const servicePath = join(database, 'service-sequencer.ts');
-    const imports = service
-      ? `import { ServiceSequencer } from ${JSON.stringify(servicePath)};`
-      : '';
-    const sequence = service ? 'sequence: { sequencer: ServiceSequencer },' : '';
+    await pinnedVitest();
+    const Sequencer = service ? ServiceSequencer : OwnedSequencer;
+    const className = service ? 'ServiceSequencer' : 'OwnedSequencer';
+    const sequencerPath = join(database, 'duration-sequencer.ts');
+    const imports = `import { ${className} } from ${JSON.stringify(sequencerPath)};`;
+    const sequence = `sequence: { sequencer: ${className} },`;
     const temporary = await mkdtemp(join(tmpdir(), 'ctr-db-shards-'));
     try {
       const files = [
-        'alpha.test.mjs',
+        'planner-store.test.ts',
         'beta.test.mjs',
         'with whitespace.test.mjs',
         'nested/gamma.test.mjs',
@@ -380,7 +418,7 @@ if (process.argv.includes('--discover')) {
         `${imports}
         export default { envDir: false, test: {
         ${sequence}
-        environment: 'node', include: ['test/**/*.test.mjs'], globalSetup: []
+        environment: 'node', include: ['test/**/*.test.{mjs,ts}'], globalSetup: []
       } };\n`,
       );
       for (const [id, file] of files.entries()) {
@@ -400,6 +438,17 @@ if (process.argv.includes('--discover')) {
         pool: 'forks',
         moduleId: join(temporary, 'test', file),
       }));
+      if (!service) {
+        assert.ok(
+          Object.hasOwn(ownedDurations, 'test/planner-store.test.ts'),
+          'synthetic dispatch needs a measured file',
+        );
+        assert.equal(
+          ownedDurations['test/beta.test.mjs'],
+          undefined,
+          'synthetic dispatch needs an untimed file',
+        );
+      }
       const selected = await selections(Sequencer, temporary, specs);
       const executions = [];
       for (const index of [1, 2]) {

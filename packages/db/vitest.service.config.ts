@@ -1,6 +1,6 @@
 import { defaultExclude, mergeConfig } from 'vitest/config';
 import databaseConfig from './vitest.config.js';
-import { ServiceSequencer } from './service-sequencer.js';
+import { ServiceSequencer } from './duration-sequencer.js';
 
 // Exclude reviewed unit and isolated fixture suites covered by the required owned shards.
 // The idempotency audit also runs as an explicit service job step.
