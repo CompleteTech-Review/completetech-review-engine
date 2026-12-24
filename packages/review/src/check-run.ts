@@ -1,12 +1,11 @@
 import type { CheckConclusion } from '@ctr/core';
 import { boundCheckOutputText } from './check-output-bounds.js';
-
-/**
- * The stable aggregate check name. Branch protection and rulesets match this string,
- * so preserve the current publisher contract. #392's older Multi-Agent wording
- * predates this established name and must not rename existing merge gates.
- */
-export const AGGREGATE_CHECK_NAME = 'CompleteTech Review' as const;
+import {
+  AGGREGATE_CHECK_NAME,
+  BoundedCheckOutputSchema,
+  ComposedCheckSchema,
+} from './publication-schema.js';
+export { AGGREGATE_CHECK_NAME } from './publication-schema.js';
 
 export type CheckRunStatus = 'queued' | 'in_progress' | 'completed';
 
@@ -39,6 +38,7 @@ export function assertCheckRunTransition(from: CheckRunStatus, to: CheckRunStatu
 const RUN_ID = /^[A-Za-z0-9._-]{1,128}$/;
 const SHA = /^[0-9a-f]{40}$/;
 const MAX_URL_LENGTH = 2048;
+const TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
 /**
  * Build the dashboard run page URL attached to the check as `details_url`.
@@ -169,6 +169,18 @@ export function createAggregateCheckLifecycle(
   const headSha = options.headSha;
   const externalId = `run:${runId}`;
   const now = options.now ?? (() => new Date());
+  function timestamp(): string {
+    let value: string;
+    try {
+      value = now().toISOString();
+    } catch {
+      throw new CheckRunLifecycleError('configuration', 'clock did not return a valid timestamp');
+    }
+    if (!TIMESTAMP.test(value)) {
+      throw new CheckRunLifecycleError('configuration', 'clock did not return a valid timestamp');
+    }
+    return value;
+  }
   let status: CheckRunStatus | 'unstarted' | 'create_uncertain' | 'update_uncertain' = 'unstarted';
   let checkRunId: number | undefined;
   if (options.existing) {
@@ -233,11 +245,11 @@ export function createAggregateCheckLifecycle(
     }
     busy = true;
     try {
+      const request = buildRequest();
       if (status !== 'unstarted') {
         const id = checkRunId!;
         verify(await writer.get(id, signal), status, id, null);
       }
-      const request = buildRequest();
       try {
         const response =
           request.status === 'queued'
@@ -281,12 +293,13 @@ export function createAggregateCheckLifecycle(
     start(signal) {
       return step(
         'in_progress',
-        () => ({ status: 'in_progress', started_at: now().toISOString(), details_url: detailsUrl }),
+        () => ({ status: 'in_progress', started_at: timestamp(), details_url: detailsUrl }),
         signal,
       );
     },
     complete(payload, signal) {
-      const check = payload?.check;
+      const parsedCheck = ComposedCheckSchema.safeParse(payload?.check);
+      const check = parsedCheck.success ? parsedCheck.data : undefined;
       if (
         payload?.runId !== runId ||
         !check ||
@@ -303,13 +316,14 @@ export function createAggregateCheckLifecycle(
         summary: boundCheckOutputText(check.output.summary),
         text: boundCheckOutputText(check.output.text),
       };
+      BoundedCheckOutputSchema.parse(output);
       const conclusion = check.conclusion;
       return step(
         'completed',
         () => ({
           status: 'completed',
           conclusion,
-          completed_at: now().toISOString(),
+          completed_at: timestamp(),
           details_url: detailsUrl,
           output,
         }),

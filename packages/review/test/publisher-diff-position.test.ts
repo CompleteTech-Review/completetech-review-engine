@@ -496,6 +496,47 @@ describe('offline synthetic suggestions', () => {
     expect(payload.summary.findings).toEqual({ total: 1, inline: 0, summaryOnly: 1 });
   });
 
+  it('uses the validated source when a candidate lookup mutates the caller snapshot', async () => {
+    const mutableFile = { ...snapshot.files[0]! };
+    const mutableSnapshot = { ...snapshot, files: [mutableFile] };
+    const tampered = 'export const count = 99;';
+    const suggestions = new Map([[0, { expected: tampered, replacement }]]);
+    const get = suggestions.get.bind(suggestions);
+    suggestions.get = (index) => {
+      mutableFile.content = content.replace(expected, tampered);
+      return get(index);
+    };
+    const payload = composeConsolidatedReview(await inertResult(1), {
+      snapshot: mutableSnapshot,
+      suggestions,
+    });
+    expect(payload.review.comments[0]?.body).not.toContain('```suggestion');
+    expect(payload.review.comments[0]).toMatchObject({ path, line: 1, side: 'RIGHT' });
+  });
+
+  it('omits a suggestion when candidate lookup fails', async () => {
+    const suggestions = new Map<number, { expected: string; replacement: string }>();
+    suggestions.get = () => {
+      throw new Error('unavailable');
+    };
+    const payload = composeConsolidatedReview(await inertResult(1), { snapshot, suggestions });
+    expect(payload.review.comments[0]?.body).not.toContain('```suggestion');
+  });
+
+  it('omits a suggestion when a candidate field cannot be read', async () => {
+    const candidate = {
+      get expected(): string {
+        throw new Error('unavailable');
+      },
+      replacement,
+    };
+    const payload = composeConsolidatedReview(await inertResult(1), {
+      snapshot,
+      suggestions: new Map([[0, candidate]]),
+    });
+    expect(payload.review.comments[0]?.body).not.toContain('```suggestion');
+  });
+
   it('routes a stale snapshot to the summary even when source text matches', async () => {
     const payload = composeConsolidatedReview(await inertResult(1), {
       snapshot: { ...snapshot, headSha: 'b'.repeat(40) },

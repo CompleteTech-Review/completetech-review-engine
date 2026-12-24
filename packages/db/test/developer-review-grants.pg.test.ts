@@ -57,9 +57,12 @@ describe.skipIf(!enabled)('developer review authority migration', () => {
     for (const step of steps.slice(0, end + 1)) await client.query(insertStep(step));
     return steps[end]!.row['id'];
   }
-  const insert = `INSERT INTO developer_review_credentials
+  // A statement has one start time. Separate clock reads can differ by a
+  // microsecond, turning the zero-width rejection case into a valid interval.
+  const insertWithDuration = (days: number) => `INSERT INTO developer_review_credentials
     (tenant_id,role_oid,role_name,entitlement_id,valid_from,valid_to)
-    VALUES ($1,$2,$3,$4,clock_timestamp(),clock_timestamp()+interval '1 day')`;
+    VALUES ($1,$2,$3,$4,statement_timestamp(),statement_timestamp() + ${days} * interval '1 day')`;
+  const insert = insertWithDuration(1);
 
   it('restricts authority writes even with table privileges, while RLS isolates reads', async () => {
     await transaction(async (client) => {
@@ -130,13 +133,12 @@ describe.skipIf(!enabled)('developer review authority migration', () => {
         count: null,
         code: '23503',
       });
-      expect(
-        await attempt(
-          client,
-          insert.replace("clock_timestamp()+interval '1 day'", 'clock_timestamp()'),
-          values,
-        ),
-      ).toEqual({ count: null, code: '23514' });
+      for (const days of [0, -1]) {
+        expect(await attempt(client, insertWithDuration(days), values)).toEqual({
+          count: null,
+          code: '23514',
+        });
+      }
       expect(await attempt(client, insert, [b, 123, 'reviewer', eb])).toEqual({
         count: null,
         code: '42501',

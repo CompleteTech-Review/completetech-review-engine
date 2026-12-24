@@ -235,3 +235,26 @@ without new `Default_Ignorable_Code_Point` or hardening triggers, and 20,000 mul
 bare-assignment inputs) verify zero leaked internal markers, zero length-bound violations,
 and exact compatibility on ordinary inputs; these are probe evidence rather than a formal
 proof for all inputs.
+
+## Output validation boundary
+
+The consolidated composer validates its run identity and the enum and numeric fields it
+interpolates, then validates the completed review and check structures, text bounds and
+shared head SHA before returning them. The dry-run file writer and local mock review
+publisher validate the serialized fields before creating a file. The run key, head,
+event and conclusion must agree with the summary. A dry run must identify a repository
+and pull request and report zero writes. The aggregate
+check lifecycle validates the completed check before any read or write and validates its
+bounded output after truncation. Check output follows the transport's non-empty title
+and summary, 255-code-point title, and NUL-free field rules. Invalid output or a
+clock timestamp that the transport would reject fails before I/O and does not advance
+the check lifecycle. These schemas validate structure and bounds, not whether arbitrary text
+is sanitized. The lifecycle's caller must supply the composer's sanitized check output;
+it is not safe to pass untrusted text directly to the writer. A future live review
+publisher must validate its outgoing payload and preserve the same sanitization boundary.
+
+The sanitizer and composition regressions, including independent rendered-Markdown
+oracles and deterministic fixtures, run in the normal `@ctr/core` and `@ctr/review`
+test scripts included by `pnpm test` and `pnpm verify`. Their assertions make a
+regression fail those gates; this local evidence does not replace the required GitHub
+sandbox integration tests.

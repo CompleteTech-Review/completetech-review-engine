@@ -40,10 +40,10 @@ export interface DiffPositionTarget {
 
 type DiffLine = { readonly hunk: number; readonly kind: 'context' | 'addition' | 'deletion' };
 type Lines = Map<number, DiffLine>;
-type FileLines = { LEFT: Lines; RIGHT: Lines };
+type FileLines = { LEFT: Lines; RIGHT: Lines; content: string | null };
 const sha = /^[0-9a-f]{40}$/;
 const integer = (n: number) => Number.isSafeInteger(n) && n >= 0 && !Object.is(n, -0);
-const validPath = (s: string) =>
+export const validPath = (s: string) =>
   typeof s === 'string' &&
   s.length > 0 &&
   Buffer.byteLength(s) <= 4096 &&
@@ -68,7 +68,9 @@ function indexSnapshot(snapshot: DiffPositionSnapshot): Map<string, FileLines> {
     invalid();
   const files = new Map<string, DiffPositionSnapshot['files'][number]>();
   let totalBytes = 0;
-  for (const file of snapshot.files) {
+  for (const inputFile of snapshot.files) {
+    // Copy each entry once so subsequent checks and retained content agree.
+    const file = { ...inputFile };
     if (
       !validPath(file.filename) ||
       files.has(file.filename) ||
@@ -118,7 +120,7 @@ function indexSnapshot(snapshot: DiffPositionSnapshot): Map<string, FileLines> {
     if (matches.length !== 1) invalid();
     const file = matches[0]!;
     if (result.has(file.filename)) invalid();
-    const lines: FileLines = { LEFT: new Map(), RIGHT: new Map() };
+    const lines: FileLines = { LEFT: new Map(), RIGHT: new Map(), content: file.content };
     result.set(file.filename, lines);
     const headLines = file.content?.split('\n') ?? [];
     if (headLines.at(-1) === '') headLines.pop();
@@ -285,7 +287,10 @@ export function createDiffPositionResolver(
     readonly pullRequestNumber: number;
     readonly headSha: string;
   },
-): (target: DiffPositionTarget) => DiffPosition | null {
+): ((target: DiffPositionTarget) => DiffPosition | null) & {
+  contentFor(path: string): string | null;
+} {
+  const unavailable = Object.assign(() => null, { contentFor: () => null });
   let index: Map<string, FileLines>;
   const reviewedHeadSha = reviewed.headSha;
   try {
@@ -298,12 +303,12 @@ export function createDiffPositionResolver(
       snapshot.pullNumber < 1 ||
       snapshot.pullNumber !== reviewed.pullRequestNumber
     )
-      return () => null;
+      return unavailable;
     index = indexSnapshot(snapshot);
   } catch {
-    return () => null;
+    return unavailable;
   }
-  return (target) => {
+  const resolve = (target: DiffPositionTarget): DiffPosition | null => {
     if (!target || typeof target !== 'object') return null;
     const path = target.file;
     const side = target.side === undefined ? 'RIGHT' : target.side;
@@ -338,4 +343,5 @@ export function createDiffPositionResolver(
       ...(start < end ? { start_line: start, start_side: side } : {}),
     };
   };
+  return Object.assign(resolve, { contentFor: (path: string) => index.get(path)?.content ?? null });
 }
