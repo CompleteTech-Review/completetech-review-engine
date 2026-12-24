@@ -205,6 +205,11 @@
       "version": "0051",
       "name": "0051_evaluation_configuration_references.sql",
       "checksum": "ae8e626e3ed40f8ead3400534d7b020074c635e1ab9d67404f13a2e8aeb3c9e0"
+    },
+    {
+      "version": "0052",
+      "name": "0052_billing_quote_credit_ledger.sql",
+      "checksum": "77eb70a775bf7bbfb6e553959bf3c7f57c4b95bd0fb566079d6b95c5c58c2626"
     }
   ],
   "catalog": [
@@ -252,6 +257,11 @@
       "kind": "array_type",
       "name": "_consensus_decisions",
       "definition": ["consensus_decisions", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_credit_ledger_entries",
+      "definition": ["credit_ledger_entries", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -522,6 +532,11 @@
       "kind": "array_type",
       "name": "_review_runs",
       "definition": ["review_runs", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_review_unit_quotes",
+      "definition": ["review_unit_quotes", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -2639,6 +2654,190 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "credit_ledger_entries.account_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "credit_ledger_entries.created_at",
+      "definition": [
+        8,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "credit_ledger_entries.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "credit_ledger_entries.idempotency_key",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "credit_ledger_entries.reason",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "credit_ledger_entries.reservation_id",
+      "definition": [
+        4,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "credit_ledger_entries.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "credit_ledger_entries.units_delta",
+      "definition": [
+        6,
+        "numeric(18,4)",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "m",
         "",
         null,
         true,
@@ -15069,6 +15268,213 @@
     },
     {
       "kind": "column",
+      "name": "review_unit_quotes.account_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_unit_quotes.created_at",
+      "definition": [
+        9,
+        "timestamp with time zone",
+        true,
+        "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_unit_quotes.formula_version",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_unit_quotes.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_unit_quotes.idempotency_key",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_unit_quotes.quoted_cost_micros",
+      "definition": [
+        7,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_unit_quotes.quoted_units",
+      "definition": [
+        6,
+        "numeric(18,4)",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "m",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_unit_quotes.review_run_id",
+      "definition": [
+        4,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_unit_quotes.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "review_workflow_handoffs.agent_queue",
       "definition": [
         11,
@@ -19576,6 +19982,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "credit_ledger_entries",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "delivery_reconciliations",
       "definition": ["ctr", null, null]
     },
@@ -19842,6 +20253,11 @@
     {
       "kind": "composite_type",
       "name": "review_runs",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "review_unit_quotes",
       "definition": ["ctr", null, null]
     },
     {
@@ -20515,6 +20931,81 @@
       "kind": "constraint",
       "name": "consensus_decisions.consensus_decisions_votes_for_check",
       "definition": ["CHECK (votes_for >= 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "credit_ledger_entries.credit_ledger_entries_account_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (account_id, tenant_id) REFERENCES usage_ledger_accounts(id, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "credit_ledger_entries.credit_ledger_entries_id_tenant_id_key",
+      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "credit_ledger_entries.credit_ledger_entries_idempotency_key_check",
+      "definition": [
+        "CHECK (idempotency_key ~ '[^[:space:]]'::text AND octet_length(idempotency_key) <= 512)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "credit_ledger_entries.credit_ledger_entries_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "credit_ledger_entries.credit_ledger_entries_reason_check",
+      "definition": ["CHECK (reason ~ '[^[:space:]]'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "credit_ledger_entries.credit_ledger_entries_reservation_id_tenant_id_account_id_fkey",
+      "definition": [
+        "FOREIGN KEY (reservation_id, tenant_id, account_id) REFERENCES usage_reservations(id, tenant_id, account_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "credit_ledger_entries.credit_ledger_entries_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "credit_ledger_entries.credit_ledger_entries_tenant_id_idempotency_key_key",
+      "definition": ["UNIQUE (tenant_id, idempotency_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "credit_ledger_entries.credit_ledger_entries_units_delta_check",
+      "definition": [
+        "CHECK (units_delta <> 0::numeric AND units_delta <> 'NaN'::numeric)",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -25157,6 +25648,86 @@
     },
     {
       "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_account_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (account_id, tenant_id) REFERENCES usage_ledger_accounts(id, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_formula_version_check",
+      "definition": ["CHECK (formula_version ~ '[^[:space:]]'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_id_tenant_id_key",
+      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_idempotency_key_check",
+      "definition": [
+        "CHECK (idempotency_key ~ '[^[:space:]]'::text AND octet_length(idempotency_key) <= 512)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_quoted_cost_micros_check",
+      "definition": ["CHECK (quoted_cost_micros >= 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_quoted_units_check",
+      "definition": [
+        "CHECK (quoted_units >= 0::numeric AND quoted_units <> 'NaN'::numeric)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_review_run_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, tenant_id) REFERENCES review_runs(id, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_tenant_id_idempotency_key_key",
+      "definition": ["UNIQUE (tenant_id, idempotency_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "review_workflow_handoffs.review_workflow_handoffs_agent_queue_check",
       "definition": [
         "CHECK (agent_queue ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'::text)",
@@ -26911,6 +27482,16 @@
     },
     {
       "kind": "function",
+      "name": "prevent_billing_history_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_billing_history_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION '% is append-only', TG_TABLE_NAME USING ERRCODE = '23514';\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "prevent_consensus_decision_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_consensus_decision_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'consensus_decisions are append-only';\n  RETURN NULL;\nEND;\n$function$\n",
@@ -27859,6 +28440,51 @@
       "name": "consensus_decisions_tenant_id_finding_id_revision_key",
       "definition": [
         "CREATE UNIQUE INDEX consensus_decisions_tenant_id_finding_id_revision_key ON <fixture_schema>.consensus_decisions USING btree (tenant_id, finding_id, revision)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "credit_ledger_entries_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX credit_ledger_entries_id_tenant_id_key ON <fixture_schema>.credit_ledger_entries USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "credit_ledger_entries_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX credit_ledger_entries_pkey ON <fixture_schema>.credit_ledger_entries USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "credit_ledger_entries_tenant_id_idempotency_key_key",
+      "definition": [
+        "CREATE UNIQUE INDEX credit_ledger_entries_tenant_id_idempotency_key_key ON <fixture_schema>.credit_ledger_entries USING btree (tenant_id, idempotency_key)",
         true,
         true,
         true,
@@ -30871,6 +31497,51 @@
     },
     {
       "kind": "index",
+      "name": "review_unit_quotes_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX review_unit_quotes_id_tenant_id_key ON <fixture_schema>.review_unit_quotes USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_unit_quotes_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX review_unit_quotes_pkey ON <fixture_schema>.review_unit_quotes USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_unit_quotes_tenant_id_idempotency_key_key",
+      "definition": [
+        "CREATE UNIQUE INDEX review_unit_quotes_tenant_id_idempotency_key_key ON <fixture_schema>.review_unit_quotes USING btree (tenant_id, idempotency_key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "review_workflow_handoffs_pkey",
       "definition": [
         "CREATE UNIQUE INDEX review_workflow_handoffs_pkey ON <fixture_schema>.review_workflow_handoffs USING btree (run_id)",
@@ -31354,6 +32025,21 @@
       "name": "usage_reservations_cap_window_idx",
       "definition": [
         "CREATE INDEX usage_reservations_cap_window_idx ON <fixture_schema>.usage_reservations USING btree (tenant_id, account_id, cap_window_at)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "usage_reservations_id_tenant_account_key",
+      "definition": [
+        "CREATE UNIQUE INDEX usage_reservations_id_tenant_account_key ON <fixture_schema>.usage_reservations USING btree (id, tenant_id, account_id)",
         true,
         true,
         true,
@@ -33628,6 +34314,121 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "credit_ledger_entries_id_tenant_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "credit_ledger_entries_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "credit_ledger_entries_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "credit_ledger_entries_tenant_id_idempotency_key_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "credit_ledger_entries_tenant_id_idempotency_key_key.2",
+      "definition": [
+        "idempotency_key",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -44058,6 +44859,121 @@
     },
     {
       "kind": "index_column",
+      "name": "review_unit_quotes_id_tenant_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_unit_quotes_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_unit_quotes_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_unit_quotes_tenant_id_idempotency_key_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_unit_quotes_tenant_id_idempotency_key_key.2",
+      "definition": [
+        "idempotency_key",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "review_workflow_handoffs_pkey.1",
       "definition": [
         "run_id",
@@ -45488,6 +46404,75 @@
       "definition": [
         "cap_window_at",
         "timestamp with time zone",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "usage_reservations_id_tenant_account_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "usage_reservations_id_tenant_account_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "usage_reservations_id_tenant_account_key.3",
+      "definition": [
+        "account_id",
+        "uuid",
         false,
         "",
         "",
@@ -47384,6 +48369,36 @@
     {
       "kind": "internal_trigger",
       "name": "[\"consensus_decisions\", \"consensus_decisions_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"credit_ledger_entries\", \"credit_ledger_entries_account_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"credit_ledger_entries\", \"credit_ledger_entries_account_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"credit_ledger_entries\", \"credit_ledger_entries_reservation_id_tenant_id_account_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"credit_ledger_entries\", \"credit_ledger_entries_reservation_id_tenant_id_account_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"credit_ledger_entries\", \"credit_ledger_entries_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"credit_ledger_entries\", \"credit_ledger_entries_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -49448,6 +50463,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"review_unit_quotes_review_run_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"review_unit_quotes_review_run_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"review_runs\", \"review_workflow_handoffs_run_id_snapshot_id_head_sha_tenan_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -49475,6 +50500,36 @@
       "kind": "internal_trigger",
       "name": "[\"review_runs\", \"usage_reservations_review_run_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_cascade_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_unit_quotes\", \"review_unit_quotes_account_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_unit_quotes\", \"review_unit_quotes_account_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_unit_quotes\", \"review_unit_quotes_review_run_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_unit_quotes\", \"review_unit_quotes_review_run_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_unit_quotes\", \"review_unit_quotes_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_unit_quotes\", \"review_unit_quotes_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -49684,6 +50739,16 @@
     {
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"consensus_decisions_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"credit_ledger_entries_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"credit_ledger_entries_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -50138,6 +51203,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"tenants\", \"review_unit_quotes_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"review_unit_quotes_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"tenants\", \"review_workflow_handoffs_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -50338,6 +51413,26 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"usage_ledger_accounts\", \"credit_ledger_entries_account_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"usage_ledger_accounts\", \"credit_ledger_entries_account_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"usage_ledger_accounts\", \"review_unit_quotes_account_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"usage_ledger_accounts\", \"review_unit_quotes_account_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"usage_ledger_accounts\", \"usage_ledger_accounts_billing_account_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -50365,6 +51460,16 @@
       "kind": "internal_trigger",
       "name": "[\"usage_ledger_accounts\", \"usage_reservations_account_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_cascade_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"usage_reservations\", \"credit_ledger_entries_reservation_id_tenant_id_account_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"usage_reservations\", \"credit_ledger_entries_reservation_id_tenant_id_account_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -50889,6 +51994,30 @@
     {
       "kind": "policy",
       "name": "consensus_decisions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "credit_ledger_entries.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "credit_ledger_entries.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -52148,6 +53277,30 @@
     },
     {
       "kind": "policy",
+      "name": "review_unit_quotes.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_unit_quotes.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "review_workflow_handoffs.ctr_tenant_access",
       "definition": [
         "*",
@@ -52693,6 +53846,26 @@
     {
       "kind": "relation",
       "name": "consensus_decisions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "credit_ledger_entries",
       "definition": [
         "r",
         null,
@@ -53832,6 +55005,26 @@
     },
     {
       "kind": "relation",
+      "name": "review_unit_quotes",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "review_workflow_handoffs",
       "definition": [
         "r",
@@ -54421,6 +55614,24 @@
       "name": "consensus_decisions.consensus_decisions_validate_votes",
       "definition": [
         "CREATE TRIGGER consensus_decisions_validate_votes BEFORE INSERT ON consensus_decisions FOR EACH ROW EXECUTE FUNCTION validate_consensus_vote_counts()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "credit_ledger_entries.billing_history_append_only",
+      "definition": [
+        "CREATE TRIGGER billing_history_append_only BEFORE DELETE OR UPDATE ON credit_ledger_entries FOR EACH ROW EXECUTE FUNCTION prevent_billing_history_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "credit_ledger_entries.billing_history_no_truncate",
+      "definition": [
+        "CREATE TRIGGER billing_history_no_truncate BEFORE TRUNCATE ON credit_ledger_entries FOR EACH STATEMENT EXECUTE FUNCTION prevent_billing_history_mutation()",
         "O",
         null
       ]
@@ -55258,6 +56469,24 @@
       "name": "review_runs.review_runs_policy_scope",
       "definition": [
         "CREATE TRIGGER review_runs_policy_scope BEFORE INSERT OR UPDATE OF policy_version_id, repository_id ON review_runs FOR EACH ROW EXECUTE FUNCTION enforce_review_run_policy_scope()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_unit_quotes.billing_history_append_only",
+      "definition": [
+        "CREATE TRIGGER billing_history_append_only BEFORE DELETE OR UPDATE ON review_unit_quotes FOR EACH ROW EXECUTE FUNCTION prevent_billing_history_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_unit_quotes.billing_history_no_truncate",
+      "definition": [
+        "CREATE TRIGGER billing_history_no_truncate BEFORE TRUNCATE ON review_unit_quotes FOR EACH STATEMENT EXECUTE FUNCTION prevent_billing_history_mutation()",
         "O",
         null
       ]

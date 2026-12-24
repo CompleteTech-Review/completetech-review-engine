@@ -62,6 +62,8 @@ const immutable = new Map<string, string>([
   ...[
     'review_execution_evidence',
     'review_run_change_areas',
+    'review_unit_quotes',
+    'credit_ledger_entries',
     'webhook_workflow_receipts',
     'provider_connection_versions',
     'model_registry_versions',
