@@ -2,49 +2,34 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { runPlannerCli } from '../src/command.js';
 import { issueFormPatch } from '../src/setup-form.js';
 
 const roots: string[] = [];
 const formPath = '.github/ISSUE_TEMPLATE/scope-a-project.yml';
 afterEach(async () => {
-  vi.restoreAllMocks();
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-async function runCli(
-  args: string[],
-): Promise<{ out: string; err: string; code: number | undefined }> {
-  const argv = process.argv;
-  const code = process.exitCode;
+async function runCli(args: string[]) {
   let out = '';
   let err = '';
-  process.argv = ['node', 'ctr-planner', ...args];
-  process.exitCode = undefined;
-  const stdout = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
-    out += String(chunk);
-    return true;
-  });
-  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
-    err += String(chunk);
-    return true;
-  });
-  try {
-    vi.resetModules();
-    await import('../src/cli.js');
-    // Allow the rejected main promise's error handler to run.
-    await new Promise<void>((done) => setImmediate(done));
-    return {
-      out,
-      err,
-      code: process.exitCode === undefined ? undefined : Number(process.exitCode),
-    };
-  } finally {
-    process.argv = argv;
-    process.exitCode = code;
-    stdout.mockRestore();
-    stderr.mockRestore();
-  }
+  const output = {
+    stdout: {
+      write: (chunk: string) => {
+        out += chunk;
+      },
+    },
+    stderr: {
+      write: (chunk: string) => {
+        err += chunk;
+      },
+    },
+    exitCode: undefined as number | undefined,
+  };
+  await runPlannerCli(args, output);
+  return { out, err, code: output.exitCode };
 }
 
 function git(root: string, args: string[], patch: string) {
