@@ -32,3 +32,36 @@ it('persists one updated mock review for repeated publishes of a run', async () 
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+it('uses one review record across repository casing changes on retry', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'review-casing-'));
+  try {
+    const run = async (repository: string) =>
+      composeConsolidatedReview(
+        await runMockReview({
+          tenantId: 'fixture-tenant',
+          repository,
+          pullRequestNumber: 7,
+          headSha: 'b'.repeat(40),
+          files: [],
+        }),
+      );
+    const original = await run('Fictional/Widgets');
+    const retry = await run('fictional/widgets');
+    expect(retry.summary.reviewKey).toBe(original.summary.reviewKey);
+    new MockReviewPublisher(directory).publish(original);
+    const latest = new MockReviewPublisher(directory).publish({
+      ...retry,
+      review: { ...retry.review, body: 'Retried with a different spelling' },
+    });
+    const reader = new MockReviewPublisher(directory);
+    expect(readdirSync(directory)).toHaveLength(1);
+    for (const name of [original.repository, retry.repository, 'FICTIONAL/widgets']) {
+      expect(reader.read(name, retry.pullRequestNumber, retry.summary.reviewKey)).toEqual(latest);
+    }
+    new MockReviewPublisher(directory).publish({ ...retry, repository: 'other/widgets' });
+    expect(readdirSync(directory)).toHaveLength(2);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

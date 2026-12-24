@@ -25,14 +25,8 @@ export class MockReviewPublisher {
       pullRequestNumber: payload.pullRequestNumber,
       review: payload.review,
     };
-    const identity = JSON.stringify([
-      record.repository,
-      record.pullRequestNumber,
-      record.reviewKey,
-    ]);
-    const filename = `${createHash('sha256').update(identity).digest('hex')}.json`;
     mkdirSync(this.directory, { recursive: true });
-    const path = join(this.directory, filename);
+    const path = this.recordPath(record.repository, record.pullRequestNumber, record.reviewKey);
     const temporary = `${path}.${process.pid}.tmp`;
     writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`, 'utf8');
     renameSync(temporary, path);
@@ -40,8 +34,14 @@ export class MockReviewPublisher {
   }
 
   read(repository: string, pullRequestNumber: number, reviewKey: string): MockPublishedReview {
-    const identity = JSON.stringify([repository, pullRequestNumber, reviewKey]);
+    const path = this.recordPath(repository, pullRequestNumber, reviewKey);
+    return JSON.parse(readFileSync(path, 'utf8')) as MockPublishedReview;
+  }
+
+  private recordPath(repository: string, pullRequestNumber: number, reviewKey: string): string {
+    // Match the repository normalization used by buildRunId.
+    const identity = JSON.stringify([repository.toLowerCase(), pullRequestNumber, reviewKey]);
     const filename = `${createHash('sha256').update(identity).digest('hex')}.json`;
-    return JSON.parse(readFileSync(join(this.directory, filename), 'utf8')) as MockPublishedReview;
+    return join(this.directory, filename);
   }
 }
