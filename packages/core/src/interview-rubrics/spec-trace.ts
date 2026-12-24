@@ -9,84 +9,82 @@ export default {
   ],
   questions: [
     {
-      prompt: 'Which rule applies to incomplete submissions, or where is your rule documented?',
-      whyItMatters: 'Clear rules help teams implement and check the intended outcomes.',
+      prompt: 'What should happen when a business rule fails?',
+      whyItMatters: 'A rule needs an explicit outcome for both valid inputs and exceptions.',
       options: [
         {
-          text: 'Reject submission until required fields are complete',
+          text: 'Stop the action and explain how to correct the problem',
           label: 'Recommended',
-          reason: 'Required fields can be checked before a request enters the workflow.',
+          reason: 'A clear failure prevents invalid changes and gives the caller a next step.',
         },
         {
-          text: 'Allow an incomplete request to be saved as a draft',
+          text: 'Route the exception to an authorized decision maker',
           label: 'Standard practice',
-          reason: 'Drafts fit workflows where users need to return later.',
+          reason: 'Some rules allow an owner to approve an exception.',
         },
         {
-          text: 'Accept incomplete requests for later review',
+          text: 'Continue and flag the exception for later review',
           label: 'Caution',
-          reason: 'Reviewers may lack information needed to process requests.',
+          reason: 'An invalid change may take effect before anyone reviews it.',
         },
         {
           text: 'Not sure',
           label: 'Standard practice',
-          reason: 'Ask a domain owner for the applicable rule and its exceptions.',
+          reason: 'Ask a domain owner for an example and the permitted exceptions.',
         },
       ],
     },
     {
-      prompt:
-        'Which result must a successful submission produce, or where are your criteria documented?',
+      prompt: 'What evidence should the acceptance criteria require?',
       whyItMatters:
-        'Observable criteria give reviewers a shared basis for deciding whether work is complete.',
+        'A measurable result lets reviewers check whether the work meets the intended goal.',
       options: [
         {
-          text: 'Save the request and show a confirmation',
+          text: 'Check observable outcomes for both success and failure',
           label: 'Recommended',
-          reason: 'A saved request and visible confirmation can both be verified.',
+          reason: 'Examples of both outcomes reveal missing error handling.',
         },
         {
-          text: 'Save the request and show its pending status',
+          text: 'Demonstrate the expected outcome for a representative case',
           label: 'Standard practice',
-          reason: 'A pending status fits workflows with a later review step.',
+          reason: 'A concrete example helps stakeholders agree on the result.',
         },
         {
-          text: 'Show a confirmation without checking the saved request',
+          text: 'Rely on an informal assessment of the result',
           label: 'Caution',
-          reason: 'A confirmation alone may not establish that the request was saved.',
+          reason: 'Different reviewers may apply different standards.',
         },
         {
           text: 'Not sure',
           label: 'Standard practice',
-          reason: 'Ask the approver for a measurable result and an example.',
+          reason: 'Ask the approver for an outcome they can verify.',
         },
       ],
     },
     {
-      prompt:
-        'Which request flow is essential for the first release, or where is your required flow documented?',
+      prompt: 'Which workflow paths must the first release support?',
       whyItMatters:
-        'A clear workflow boundary helps the team prioritize essential paths and transitions.',
+        'Release scope depends on which steps and recovery paths users need to reach their goal.',
       options: [
         {
-          text: 'Create and submit a request through confirmation',
+          text: 'Complete the main workflow and recover from common errors',
           label: 'Recommended',
-          reason: 'This covers a complete path from user intent to an outcome.',
+          reason: 'Users can reach the intended result even when a routine step fails.',
         },
         {
-          text: 'Save a draft and return later to submit it',
+          text: 'Complete the main workflow with manual help for exceptions',
           label: 'Standard practice',
-          reason: 'This fits users who cannot complete a request in one session.',
+          reason: 'A support team can handle uncommon cases during rollout.',
         },
         {
-          text: 'Provide request viewing without a submission path',
+          text: 'Deliver only one step of the workflow',
           label: 'Caution',
-          reason: 'Users may need another channel to make a request.',
+          reason: 'Users may need another tool to finish the task.',
         },
         {
           text: 'Not sure',
           label: 'Standard practice',
-          reason: 'Ask the product owner which user goal and steps are essential.',
+          reason: 'Ask the product owner to walk through the essential steps and exceptions.',
         },
       ],
     },

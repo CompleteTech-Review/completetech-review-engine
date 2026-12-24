@@ -20,6 +20,17 @@ const keys = (values: readonly string[]) => [...values].sort();
 const manifest = manifests.find((value) => (value as { key: string }).key === 'spec-trace')!;
 
 describe('specialist interview rubric inventory', () => {
+  it('offers SpecTrace decisions for workflows without a submission form', () => {
+    const round = renderInterviewRound(manifest, 1)!;
+    expect(round.body).not.toMatch(/\b(?:submi(?:t|ssion)|requests?|required fields)\b/i);
+    const prompts = round.questions.map((question) => question.prompt);
+    expect(prompts).toEqual([
+      expect.stringMatching(/business rule/i),
+      expect.stringMatching(/acceptance/i),
+      expect.stringMatching(/workflow/i),
+    ]);
+  });
+
   it('matches exactly thirty unique catalog entries, manifests, modules and registrations', () => {
     const catalog = AGENT_CATALOG.map((entry) => entry.key);
     const parsed = manifests.map((item) => AgentManifestV1Schema.parse(item));
