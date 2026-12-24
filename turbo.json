@@ -12,6 +12,12 @@
     },
     "build": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!test/*.test.ts", "!test/*.test.mjs", "!vitest.config.ts"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "@ctr/web#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "@ctr/core#build": {

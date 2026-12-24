@@ -10,9 +10,19 @@ are unchanged.
 
 The service jobs (`database-work` and `database-work-2`) run
 `vitest.service.config.ts` with `--maxWorkers=2 --shard=1/2` and
-`--maxWorkers=2 --shard=2/2`. The config excludes six suites that start their own
-PostgreSQL clusters. The required owned shards run all six against those fixtures.
-New test files enter both configurations by default.
+`--maxWorkers=2 --shard=2/2`. The service config excludes 43 suites that use
+their own disposable PostgreSQL clusters. The required owned shards run every
+suite, including these 43. New test files enter both configurations by default.
+Keep any suite that reads the service database in both, even if some of its
+tests also start their own clusters. Before adding an exclusion, confirm the
+same cases run on the owned shards and update the independently reviewed list
+in `scripts/database-shards.test.mjs` alongside the service config.
+
+All four database shards install the root tools and `@ctr/db` with its workspace
+dependencies. The root provides Vitest for shard discovery and dependency-cruiser
+for the boundary tests. These jobs keep the frozen lockfile and avoid archiving
+the dependency cache at shutdown.
+
 Each service job uses an independent PostgreSQL 16 service and a ten-minute deadline.
 Setup verifies or installs disposable fixture PostgreSQL binaries (skipping
 redundant `apt-get` when PostgreSQL 16, `btree_gist`, and `setpriv` are already
@@ -65,7 +75,7 @@ python3 -m unittest discover -s scripts/tests -p test_ruleset_scripts.py -v
 
 The Node regression uses Vitest 5.1.2 to resolve both configs and glob their test
 specifications. An independent recursive source scan verifies that the owned shards
-cover every test file and the service shards cover every file outside the six
+cover every test file and the service shards cover every file outside the
 reviewed exclusions. Removing or renaming an excluded suite fails the proof until
 its coverage is reconciled. It checks the PostgreSQL preflight on both configs
 and the presence of the `CTR_FIXTURE_TESTS`-gated suites in the shard union.

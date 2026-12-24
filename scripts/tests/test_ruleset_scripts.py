@@ -22,6 +22,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import check_required_checks  # noqa: E402
@@ -89,6 +91,12 @@ FAKE_GH = textwrap.dedent(
 
 def load_export(path: Path = EXPORT) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def dump_workflow(workflow: dict) -> str:
+    # Hundreds of mutations round-trip the entire workflow through the real guard.
+    dumper = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
+    return yaml.dump(workflow, Dumper=dumper, sort_keys=False)
 
 
 class RulesetScriptTestCase(unittest.TestCase):
@@ -535,15 +543,13 @@ class RequiredChecksTests(unittest.TestCase):
         return "    name: Workflow lint\n"
 
     def assert_verify_workflow_rejected(self, workflow: dict) -> None:
-        (self.workflows / "ci.yml").write_text(
-            check_required_checks.yaml.safe_dump(workflow, sort_keys=False), encoding="utf-8"
-        )
+        (self.workflows / "ci.yml").write_text(dump_workflow(workflow), encoding="utf-8")
         code, _, err = self.run_check()
         self.assertEqual(code, 1, err)
         self.assertIn("Lint, typecheck, test, build", err)
 
     def test_verify_aggregate_status_matrix(self) -> None:
-        workflow = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        workflow = yaml.safe_load((self.workflows / "ci.yml").read_text())
         step = workflow["jobs"]["verify"]["steps"][0]
         statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected", None)
         for core, ingress, latency in itertools.product(statuses, repeat=3):
@@ -651,7 +657,7 @@ class RequiredChecksTests(unittest.TestCase):
         path.write_text(original, encoding="utf-8")
 
     def test_verify_aggregate_rejects_each_missing_duplicate_or_masked_need(self) -> None:
-        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         aggregate = original["jobs"]["verify"]
         for need in aggregate["needs"]:
             for duplicate in (False, True):
@@ -667,7 +673,7 @@ class RequiredChecksTests(unittest.TestCase):
                 self.assert_verify_workflow_rejected(workflow)
 
     def test_verify_prerequisites_reject_command_env_and_setup_mutations(self) -> None:
-        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         for job_id in ("verify-core", "durable-ingress"):
             def change(edit):
                 workflow = copy.deepcopy(original)
@@ -800,7 +806,7 @@ class RequiredChecksTests(unittest.TestCase):
     def test_required_aggregate_context_rejects_job_id_rename_bypass(self) -> None:
         # Renaming ci.yml:verify or ci.yml:database (or moving the display name to another
         # workflow) must fail closed instead of bypassing the aggregate contract guard.
-        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         for job_id, bypass_id, expected_context in (
             ("verify", "verify-bypass", "Lint, typecheck, test, build"),
             ("database", "database-bypass", "Database migrations"),
@@ -813,10 +819,7 @@ class RequiredChecksTests(unittest.TestCase):
                     "runs-on": "ubuntu-24.04",
                     "steps": [{"run": "true"}],
                 }
-                (self.workflows / "ci.yml").write_text(
-                    check_required_checks.yaml.safe_dump(workflow, sort_keys=False),
-                    encoding="utf-8",
-                )
+                (self.workflows / "ci.yml").write_text(dump_workflow(workflow), encoding="utf-8")
                 code, _, err = self.run_check()
                 self.assertEqual(code, 1)
                 self.assertIn(f"must be produced by ci.yml:{job_id}, not ci.yml:{bypass_id}", err)
@@ -824,9 +827,7 @@ class RequiredChecksTests(unittest.TestCase):
         # Shadowing the context from a separate workflow while dropping ci.yml:verify also fails.
         workflow = copy.deepcopy(original)
         del workflow["jobs"]["verify"]
-        (self.workflows / "ci.yml").write_text(
-            check_required_checks.yaml.safe_dump(workflow, sort_keys=False), encoding="utf-8"
-        )
+        (self.workflows / "ci.yml").write_text(dump_workflow(workflow), encoding="utf-8")
         (self.workflows / "extra.yml").write_text(
             textwrap.dedent(
                 """\
@@ -863,7 +864,7 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertIn("required checks match the workflow job names.", out.getvalue())
 
     def test_database_aggregate_status_matrix(self) -> None:
-        workflow = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        workflow = yaml.safe_load((self.workflows / "ci.yml").read_text())
         step = workflow["jobs"]["database"]["steps"][0]
         statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected")
         variables = (
@@ -1007,14 +1008,13 @@ class RequiredChecksTests(unittest.TestCase):
 
     def assert_workflow_rejected(self, workflow: dict) -> None:
         # Exercise the real CLI entrypoint and compare against temporary workflow files.
-        (self.workflows / "ci.yml").write_text(
-            check_required_checks.yaml.safe_dump(workflow, sort_keys=False), encoding="utf-8")
+        (self.workflows / "ci.yml").write_text(dump_workflow(workflow), encoding="utf-8")
         code, _, err = self.run_check()
         self.assertEqual(code, 1, err)
         self.assertIn("Database migrations", err)
 
     def test_database_shards_reject_command_and_setup_mutations(self) -> None:
-        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         for job_id in ("database-work", "database-work-2"):
             def change(edit):
                 workflow = copy.deepcopy(original)
@@ -1085,7 +1085,7 @@ class RequiredChecksTests(unittest.TestCase):
                 self.assert_workflow_rejected(workflow)
 
     def test_database_aggregate_rejects_each_missing_duplicate_or_masked_need(self) -> None:
-        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         aggregate = original["jobs"]["database"]
         for need in aggregate["needs"]:
             for duplicate in (False, True):
@@ -1101,7 +1101,7 @@ class RequiredChecksTests(unittest.TestCase):
                 self.assert_workflow_rejected(workflow)
 
     def test_owned_database_shards_reject_command_and_setup_mutations(self) -> None:
-        original = check_required_checks.yaml.safe_load((self.workflows / "ci.yml").read_text())
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         for job_id in ("database-owned", "database-owned-2"):
             def change(edit):
                 workflow = copy.deepcopy(original)
@@ -1165,7 +1165,7 @@ class RequiredChecksTests(unittest.TestCase):
         original = path.read_text(encoding="utf-8")
         code, _, err = self.run_check()
         self.assertEqual(code, 0, err)
-        parsed = check_required_checks.yaml.safe_load(original)
+        parsed = yaml.safe_load(original)
         for job_id in ("database-owned", "database-owned-2"):
             mutations = [
                 ("if", "${{ always() }}"),
@@ -1199,10 +1199,7 @@ class RequiredChecksTests(unittest.TestCase):
                         del archive[field]
                     else:
                         archive[field] = value
-                    path.write_text(
-                        check_required_checks.yaml.safe_dump(workflow, sort_keys=False),
-                        encoding="utf-8",
-                    )
+                    path.write_text(dump_workflow(workflow), encoding="utf-8")
                     code, _, err = self.run_check()
                     self.assertEqual(code, 1, err)
                     self.assertIn("exact failure archive step", err)
