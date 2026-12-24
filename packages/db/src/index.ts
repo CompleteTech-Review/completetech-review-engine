@@ -246,3 +246,8 @@ export {
   type SharedContextEnvelopeBinding,
   type SharedContextArtifact,
 } from './shared-context-artifact-store.js';
+
+export {
+  openSubscriptionConnectorStore,
+  type SubscriptionConnectorStore,
+} from './subscription-connector-store.js';

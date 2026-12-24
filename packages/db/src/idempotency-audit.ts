@@ -16,6 +16,30 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'subscription_connector_configurations',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'connector_id'],
+    note: 'Retained identity with strictly increasing configuration revision.',
+  },
+  {
+    table: 'subscription_terms_reviews',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'connector_id'],
+    note: 'Retained current review with strictly increasing review revision.',
+  },
+  {
+    table: 'subscription_operator_authorizations',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'role_oid'],
+    note: 'Retained tenant and login identity advances a generation on each owner-provisioned authority change.',
+  },
+  {
+    table: 'subscription_connector_activations',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'Activation retries compare connector, revisions, authenticated login and authorization generation before replay.',
+  },
+  {
     table: 'shared_context_artifacts',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'review_run_id'],

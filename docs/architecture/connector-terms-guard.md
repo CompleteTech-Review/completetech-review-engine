@@ -2,57 +2,18 @@
 
 Refs #325 (`CTR-E06-F05-T01`), CTR-REQ-031 and CTR-REQ-047.
 
-`@ctr/review` exports `checkConnectorTermsForEnablement`, a source-level
-preflight for a future live connector-enable transaction. The current API has no
-connector-enable endpoint and the application has no persistent connector
-registry. This module does not enable a connector, authorize an actor, or assert
-that any provider permits subscription use. #325 remains open for integration.
+The trusted registry operator accepts `enable-subscription`, a tenant ID, and a JSON file containing only `connectorId` and `idempotencyKey`. It reads the administrator-provisioned subscription configuration and current terms review, then calls `@ctr/review`'s `checkConnectorTermsForEnablement`. The database checks the actual login's tenant authorization and atomically rechecks both record revisions, approval, scope and expiry before recording activation. The operator checks the effective state after the write before reporting success. Retrying the same key and unchanged evidence is idempotent. Changed evidence requires a new key. Errors do not disclose database details.
 
-## Input and trust boundary
+The subscription command requires a dedicated database login. The ordinary registry pool rejects the privileged functions it uses. The operator's database login and tenant argument are privileged operational inputs. Keep credentials and authority provisioning outside user access. The database owner controls configurations, review records and operator authorizations. No real provider terms approval or live subscription account is provisioned by this change. Creating and deciding reviews is separate work (#326).
 
-An authenticated, authorized server supplies `tenantId` and `connectorId`; request
-validation rejects additional fields. Provider identity, sourcing mode, terms
-version and configuration revision are loaded through `readConnector`. The caller
-cannot declare a subscription connector to be BYOK or supply its own approval.
+The guard accepts a matching approved review only during `[reviewedAt, expiresAt)`. Missing, malformed, revoked, rejected, expired, future-dated or mismatched records deny enablement. A decision is a preflight snapshot. The write rechecks the revisions and current time under database locks. Effective state must be checked afresh before any future subscription use. Changes in the configuration, review or operator authorization invalidate it. This change provides no subscription provider adapter or invocation path and does not change managed API activation.
 
-For subscription sourcing, `readTermsReview` must read the current authoritative
-record, including rejection and revocation, for the exact tenant, connector,
-provider, configuration revision and terms version. Its data source must be controlled by the terms-review
-process, not editable through ordinary connector configuration. A record includes
-its ID, revision, reviewer identity, decision, reviewed configuration revision, review time and expiry. There are no
-real approval records in this change. Creating records and deciding legal
-permission are separate work (#326).
+The operator authorization has a generation number. Any change advances it,
+including disabling and re-enabling the same login. Retained activations from
+an earlier generation remain ineffective. Enable the connector again with a
+fresh idempotency key after confirming the current review. An attempt that
+waits for another transaction on the same key rechecks expiry before it can
+succeed. Rollback requires a reviewed plan for the retained records. The down
+migration refuses to discard nonempty authority or activation tables.
 
-The guard permits a subscription only for an approved, matching record at a
-trusted clock instant in the half-open interval `[reviewedAt, expiresAt)`.
-Review timestamps accept whole seconds or one to three fractional-second digits,
-with UTC or numeric offsets. Higher precision is rejected before parsing because
-the trusted clock and comparisons use milliseconds; it is never truncated into
-an earlier approval or expiry boundary.
-Malformed and missing records, scope mismatches, revoked/rejected decisions,
-future approvals, expiry and store failures all deny enablement. Returned errors
-are fixed codes and never include store error messages. Managed, BYOK and
-self-hosted classifications do not need subscription evidence from this guard;
-their separate authorization and provider-policy requirements still apply.
-
-## Integration obligations
-
-An allowed result is an immutable preflight snapshot, not a durable permission.
-It carries configuration and review revisions and the checked instant. A future
-writer must check those revisions and current expiry atomically when enabling a
-connector; a stale preflight must be retried, never persisted as permission.
-Source records and clock must be trusted server dependencies. The tenant in the
-request must come from authenticated authorization context, not an arbitrary body.
-
-The live invocation path must also enforce current eligibility so revocation or
-expiry stops subsequent calls. This module reads afresh each time it is called,
-but no provider invocation or production enable path currently calls it. No
-end-to-end enforcement or deployment acceptance is claimed. Rollback is reverting
-the source-only change; no database or external state changes occur.
-
-## Contract provenance
-
-These fields and expiry/revision semantics are a new engineering contract derived
-from the recorded-review requirement. They are not quotations or recovered
-content from unavailable Product Spec v1.2 §§9/10/26. Tests use fabricated provider
-names and synthetic records to prove guard behavior only.
+Review timestamps accept whole seconds or one to three fractional-second digits with UTC or numeric offsets. Higher precision is rejected before parsing because the trusted clock and comparisons use milliseconds. These revision and expiry semantics are an engineering contract derived from the recorded-review requirement. The original Product Spec v1.2 remains unavailable. Tests use synthetic provider names and records only.

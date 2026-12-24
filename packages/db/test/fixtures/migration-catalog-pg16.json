@@ -235,6 +235,11 @@
       "version": "0057",
       "name": "0057_shared_context_artifacts.sql",
       "checksum": "ba659eb235fcff81f2e6f82dc9b0fd2aa7d57bc155c79c32498c4feac12e35c5"
+    },
+    {
+      "version": "0058",
+      "name": "0058_subscription_connector_authority.sql",
+      "checksum": "0668f35987535bf017551fc430e1b9a0bdac778de8953876a19d9d0450e5c176"
     }
   ],
   "catalog": [
@@ -647,6 +652,26 @@
       "kind": "array_type",
       "name": "_shared_context_artifacts",
       "definition": ["shared_context_artifacts", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_subscription_connector_activations",
+      "definition": ["subscription_connector_activations", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_subscription_connector_configurations",
+      "definition": ["subscription_connector_configurations", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_subscription_operator_authorizations",
+      "definition": ["subscription_operator_authorizations", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_subscription_terms_reviews",
+      "definition": ["subscription_terms_reviews", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -18703,6 +18728,673 @@
     },
     {
       "kind": "column",
+      "name": "subscription_connector_activations.authorization_generation",
+      "definition": [
+        8,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_activations.config_revision",
+      "definition": [
+        4,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_activations.connector_id",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_activations.idempotency_key",
+      "definition": [
+        2,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_activations.review_revision",
+      "definition": [
+        5,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_activations.role_name",
+      "definition": [
+        7,
+        "name",
+        true,
+        null,
+        "",
+        "",
+        "\"C\"",
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_activations.role_oid",
+      "definition": [
+        6,
+        "oid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_activations.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_configurations.connector_id",
+      "definition": [
+        2,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_configurations.provider",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_configurations.revision",
+      "definition": [
+        5,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_configurations.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_connector_configurations.terms_version",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_operator_authorizations.enabled",
+      "definition": [
+        4,
+        "boolean",
+        true,
+        "false",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_operator_authorizations.generation",
+      "definition": [
+        5,
+        "bigint",
+        true,
+        "1",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_operator_authorizations.role_name",
+      "definition": [
+        3,
+        "name",
+        true,
+        null,
+        "",
+        "",
+        "\"C\"",
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_operator_authorizations.role_oid",
+      "definition": [
+        2,
+        "oid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_operator_authorizations.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.connector_id",
+      "definition": [
+        2,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.connector_revision",
+      "definition": [
+        4,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.decision",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.expires_at",
+      "definition": [
+        10,
+        "timestamp(3) with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.id",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.provider",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.reviewed_at",
+      "definition": [
+        9,
+        "timestamp(3) with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.reviewed_by",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.revision",
+      "definition": [
+        11,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "subscription_terms_reviews.terms_version",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "subscriptions.billing_account_id",
       "definition": [
         3,
@@ -22973,6 +23665,26 @@
     {
       "kind": "composite_type",
       "name": "shared_context_artifacts",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "subscription_connector_activations",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "subscription_connector_configurations",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "subscription_operator_authorizations",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "subscription_terms_reviews",
       "definition": ["ctr", null, null]
     },
     {
@@ -29518,6 +30230,199 @@
     },
     {
       "kind": "constraint",
+      "name": "subscription_connector_activations.subscription_connector_activatio_authorization_generation_check",
+      "definition": ["CHECK (authorization_generation > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_connector_activations.subscription_connector_activations_idempotency_key_check",
+      "definition": [
+        "CHECK (length(idempotency_key) >= 1 AND length(idempotency_key) <= 256 AND btrim(idempotency_key) = idempotency_key)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_connector_activations.subscription_connector_activations_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, idempotency_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_connector_activations.subscription_connector_activations_tenant_id_connector_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, connector_id) REFERENCES subscription_connector_configurations(tenant_id, connector_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_connector_configurations.subscription_connector_configurations_connector_id_check",
+      "definition": [
+        "CHECK (length(connector_id) >= 1 AND length(connector_id) <= 256 AND btrim(connector_id) = connector_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_connector_configurations.subscription_connector_configurations_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, connector_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_connector_configurations.subscription_connector_configurations_provider_check",
+      "definition": [
+        "CHECK (length(provider) >= 1 AND length(provider) <= 256 AND btrim(provider) = provider)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_connector_configurations.subscription_connector_configurations_revision_check",
+      "definition": ["CHECK (revision > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_connector_configurations.subscription_connector_configurations_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_connector_configurations.subscription_connector_configurations_terms_version_check",
+      "definition": [
+        "CHECK (length(terms_version) >= 1 AND length(terms_version) <= 256 AND btrim(terms_version) = terms_version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_operator_authorizations.subscription_operator_authorizations_generation_check",
+      "definition": ["CHECK (generation > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_operator_authorizations.subscription_operator_authorizations_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, role_oid)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_operator_authorizations.subscription_operator_authorizations_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_check",
+      "definition": ["CHECK (expires_at > reviewed_at)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_connector_revision_check",
+      "definition": ["CHECK (connector_revision > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_decision_check",
+      "definition": [
+        "CHECK (decision = ANY (ARRAY['approved'::text, 'rejected'::text, 'revoked'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_id_check",
+      "definition": [
+        "CHECK (length(id) >= 1 AND length(id) <= 256 AND btrim(id) = id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, connector_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_provider_check",
+      "definition": [
+        "CHECK (length(provider) >= 1 AND length(provider) <= 256 AND btrim(provider) = provider)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_reviewed_by_check",
+      "definition": [
+        "CHECK (length(reviewed_by) >= 1 AND length(reviewed_by) <= 256 AND btrim(reviewed_by) = reviewed_by)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_revision_check",
+      "definition": ["CHECK (revision > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_tenant_id_connector_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, connector_id) REFERENCES subscription_connector_configurations(tenant_id, connector_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_terms_version_check",
+      "definition": [
+        "CHECK (length(terms_version) >= 1 AND length(terms_version) <= 256 AND btrim(terms_version) = terms_version)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "subscriptions.subscriptions_billing_account_id_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (billing_account_id, tenant_id) REFERENCES billing_accounts(id, tenant_id) ON DELETE CASCADE",
@@ -31495,6 +32400,56 @@
       "name": "spend_headroom(p_tenant_id uuid, p_reservation_id uuid)",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.spend_headroom(p_tenant_id uuid, p_reservation_id uuid)\n RETURNS TABLE(status text, reservation_remaining_micros bigint, run_remaining_micros bigint, daily_remaining_micros bigint, monthly_remaining_micros bigint)\n LANGUAGE plpgsql\n SET search_path TO '<fixture_schema>', 'public'\nAS $function$\nDECLARE\n  r record;\n  used bigint;\n  run_committed bigint := 0;\n  day_committed bigint;\n  month_committed bigint;\n  day_start timestamptz;\n  day_end timestamptz;\n  month_start timestamptz;\n  month_end timestamptz;\nBEGIN\n  SELECT res.status, res.account_id, res.review_run_id, res.reserved_cost_micros, res.cap_window_at,\n         a.daily_cost_cap_micros, a.monthly_cost_cap_micros, a.run_max_cost_micros\n    INTO r\n    FROM usage_reservations res\n    JOIN usage_ledger_accounts a ON a.id = res.account_id AND a.tenant_id = res.tenant_id\n   WHERE res.id = p_reservation_id AND res.tenant_id = p_tenant_id;\n  IF NOT FOUND THEN\n    RAISE EXCEPTION 'reservation % does not exist for tenant %', p_reservation_id, p_tenant_id\n      USING ERRCODE = '23503';\n  END IF;\n\n  day_start := date_trunc('day', r.cap_window_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';\n  day_end := (date_trunc('day', r.cap_window_at AT TIME ZONE 'UTC') + interval '1 day') AT TIME ZONE 'UTC';\n  month_start := date_trunc('month', r.cap_window_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';\n  month_end := (date_trunc('month', r.cap_window_at AT TIME ZONE 'UTC') + interval '1 month') AT TIME ZONE 'UTC';\n\n  SELECT COALESCE(SUM(e.cost_micros), 0)::bigint INTO used\n    FROM usage_events e\n   WHERE e.reservation_id = p_reservation_id AND e.tenant_id = p_tenant_id;\n\n  status := r.status;\n  IF r.status <> 'reserved' THEN\n    reservation_remaining_micros := 0;\n    run_remaining_micros := CASE WHEN r.run_max_cost_micros IS NULL THEN NULL ELSE 0 END;\n    daily_remaining_micros := CASE WHEN r.daily_cost_cap_micros IS NULL THEN NULL ELSE 0 END;\n    monthly_remaining_micros := CASE WHEN r.monthly_cost_cap_micros IS NULL THEN NULL ELSE 0 END;\n    RETURN NEXT;\n    RETURN;\n  END IF;\n\n  -- Other reservations count as in reserve_ledger_usage; this one counts at usage.\n  IF r.run_max_cost_micros IS NOT NULL AND r.review_run_id IS NOT NULL THEN\n    SELECT COALESCE(SUM(CASE WHEN o.status = 'reserved'\n                             THEN GREATEST(o.reserved_cost_micros, e.cost)\n                             ELSE e.cost END), 0)::bigint\n      INTO run_committed\n      FROM usage_reservations o\n      CROSS JOIN LATERAL (\n        SELECT COALESCE(SUM(ev.cost_micros), 0) AS cost\n          FROM usage_events ev\n         WHERE ev.tenant_id = o.tenant_id AND ev.reservation_id = o.id) e\n     WHERE o.tenant_id = p_tenant_id AND o.account_id = r.account_id\n       AND o.review_run_id = r.review_run_id AND o.id <> p_reservation_id;\n  END IF;\n  IF r.daily_cost_cap_micros IS NOT NULL OR r.monthly_cost_cap_micros IS NOT NULL THEN\n    SELECT COALESCE(SUM(c.cost) FILTER (WHERE o.cap_window_at >= day_start\n                                          AND o.cap_window_at < day_end), 0)::bigint,\n           COALESCE(SUM(c.cost), 0)::bigint\n      INTO day_committed, month_committed\n      FROM usage_reservations o\n      CROSS JOIN LATERAL (\n        SELECT CASE WHEN o.status = 'reserved'\n                    THEN GREATEST(o.reserved_cost_micros, COALESCE(SUM(ev.cost_micros), 0))\n                    ELSE COALESCE(SUM(ev.cost_micros), 0) END AS cost\n          FROM usage_events ev\n         WHERE ev.tenant_id = o.tenant_id AND ev.reservation_id = o.id) c\n     WHERE o.tenant_id = p_tenant_id AND o.account_id = r.account_id\n       AND o.cap_window_at >= month_start AND o.cap_window_at < month_end\n       AND o.id <> p_reservation_id;\n  END IF;\n\n  reservation_remaining_micros := GREATEST(r.reserved_cost_micros - used, 0);\n  IF r.run_max_cost_micros IS NOT NULL THEN\n    run_remaining_micros := GREATEST(r.run_max_cost_micros - used - run_committed, 0);\n  END IF;\n  IF r.daily_cost_cap_micros IS NOT NULL THEN\n    daily_remaining_micros := GREATEST(r.daily_cost_cap_micros - day_committed - used, 0);\n  END IF;\n  IF r.monthly_cost_cap_micros IS NOT NULL THEN\n    monthly_remaining_micros := GREATEST(r.monthly_cost_cap_micros - month_committed - used, 0);\n  END IF;\n  RETURN NEXT;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "subscription_authority_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_authority_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user)\n     AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolsuper) THEN\n    RAISE EXCEPTION 'subscription authority requires owner' USING ERRCODE='42501';\n  END IF;\n  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'subscription authority rows are retained'; END IF;\n  IF TG_OP='UPDATE' AND (NEW.tenant_id,NEW.connector_id) IS DISTINCT FROM (OLD.tenant_id,OLD.connector_id) THEN RAISE EXCEPTION 'subscription identity is retained'; END IF;\n  IF TG_OP='UPDATE' AND NEW.revision <= OLD.revision THEN RAISE EXCEPTION 'subscription revision must increase'; END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "subscription_authorization_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_authorization_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user)\n     AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolsuper) THEN\n    RAISE EXCEPTION 'subscription authority requires owner' USING ERRCODE='42501';\n  END IF;\n  IF TG_OP IN ('DELETE','TRUNCATE') THEN RAISE EXCEPTION 'subscription authorization identity is retained'; END IF;\n  IF TG_OP='INSERT' THEN\n    NEW.generation := 1;\n  ELSE\n    IF (NEW.tenant_id,NEW.role_oid) IS DISTINCT FROM (OLD.tenant_id,OLD.role_oid) THEN\n      RAISE EXCEPTION 'subscription authorization identity is retained';\n    END IF;\n    NEW.generation := OLD.generation + 1;\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "subscription_connector_effective(p_tenant uuid, p_connector text)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_connector_effective(p_tenant uuid, p_connector text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO '<fixture_schema>'\nAS $function$\nDECLARE instant timestamptz;\nBEGIN\n  PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);\n  instant := clock_timestamp();\n  IF tenant_context_id() IS DISTINCT FROM p_tenant THEN RETURN false; END IF;\n  RETURN EXISTS (SELECT 1 FROM subscription_connector_activations x\n    JOIN subscription_connector_configurations c ON (c.tenant_id,c.connector_id)=(x.tenant_id,x.connector_id) AND c.revision=x.config_revision\n    JOIN subscription_terms_reviews r ON (r.tenant_id,r.connector_id)=(c.tenant_id,c.connector_id) AND r.revision=x.review_revision AND r.connector_revision=c.revision AND r.provider=c.provider AND r.terms_version=c.terms_version\n    JOIN subscription_operator_authorizations a ON a.tenant_id=x.tenant_id AND a.role_oid=x.role_oid AND a.role_name=x.role_name AND a.enabled AND a.generation=x.authorization_generation\n    JOIN pg_catalog.pg_roles actor ON actor.oid=x.role_oid AND actor.rolname=x.role_name AND actor.rolcanlogin\n    WHERE x.tenant_id=p_tenant AND x.connector_id=p_connector AND actor.rolname=session_user AND r.decision='approved' AND r.reviewed_at<=instant AND r.expires_at>instant);\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "subscription_enable_connector(p_tenant uuid, p_connector text, p_config bigint, p_review bigint, p_key text)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_enable_connector(p_tenant uuid, p_connector text, p_config bigint, p_review bigint, p_key text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO '<fixture_schema>'\nAS $function$\nDECLARE c record; r record; a record; actor oid; existing record; instant timestamptz;\nBEGIN\n  -- The function's installed path contains only its owner-controlled schema.\n  -- Explicitly place pg_temp last before resolving any unqualified relation.\n  PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);\n  IF current_setting('transaction_isolation') <> 'read committed' OR tenant_context_id() IS DISTINCT FROM p_tenant THEN RAISE EXCEPTION 'invalid subscription transaction'; END IF;\n  SELECT oid INTO actor FROM pg_catalog.pg_roles WHERE rolname=session_user AND rolcanlogin;\n  SELECT * INTO c FROM subscription_connector_configurations WHERE tenant_id=p_tenant AND connector_id=p_connector FOR SHARE;\n  IF NOT FOUND OR c.revision IS DISTINCT FROM p_config THEN RAISE EXCEPTION 'stale subscription configuration'; END IF;\n  SELECT * INTO r FROM subscription_terms_reviews WHERE tenant_id=p_tenant AND connector_id=p_connector FOR SHARE;\n  IF NOT FOUND THEN RAISE EXCEPTION 'subscription review required'; END IF;\n  SELECT * INTO a FROM subscription_operator_authorizations WHERE tenant_id=p_tenant AND role_oid=actor AND role_name=session_user FOR SHARE;\n  IF NOT FOUND OR NOT a.enabled THEN RAISE EXCEPTION 'subscription operator unauthorized' USING ERRCODE='42501'; END IF;\n  instant := clock_timestamp();\n  IF r.revision IS DISTINCT FROM p_review OR r.connector_revision <> c.revision OR r.provider <> c.provider OR r.terms_version <> c.terms_version OR r.decision <> 'approved' OR r.reviewed_at > instant OR r.expires_at <= instant THEN RAISE EXCEPTION 'subscription review not current'; END IF;\n  INSERT INTO subscription_connector_activations(tenant_id,idempotency_key,connector_id,config_revision,review_revision,role_oid,role_name,authorization_generation)\n  VALUES(p_tenant,p_key,p_connector,p_config,p_review,actor,session_user,a.generation) ON CONFLICT DO NOTHING;\n  SELECT * INTO existing FROM subscription_connector_activations WHERE tenant_id=p_tenant AND idempotency_key=p_key;\n  IF existing.connector_id IS DISTINCT FROM p_connector OR existing.config_revision IS DISTINCT FROM p_config OR existing.review_revision IS DISTINCT FROM p_review OR existing.role_oid IS DISTINCT FROM actor OR existing.role_name IS DISTINCT FROM session_user OR existing.authorization_generation IS DISTINCT FROM a.generation THEN RAISE EXCEPTION 'subscription idempotency conflict'; END IF;\n  -- ON CONFLICT may wait for another transaction beyond the review's expiry.\n  instant := clock_timestamp();\n  IF r.reviewed_at > instant OR r.expires_at <= instant THEN RAISE EXCEPTION 'subscription review not current'; END IF;\n  RETURN true;\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "subscription_owner_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_owner_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user)\n     AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolsuper) THEN\n    RAISE EXCEPTION 'subscription authority requires owner' USING ERRCODE='42501';\n  END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -35880,6 +36835,66 @@
       "name": "shared_context_artifacts_pkey",
       "definition": [
         "CREATE UNIQUE INDEX shared_context_artifacts_pkey ON <fixture_schema>.shared_context_artifacts USING btree (tenant_id, review_run_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "subscription_connector_activations_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX subscription_connector_activations_pkey ON <fixture_schema>.subscription_connector_activations USING btree (tenant_id, idempotency_key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "subscription_connector_configurations_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX subscription_connector_configurations_pkey ON <fixture_schema>.subscription_connector_configurations USING btree (tenant_id, connector_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "subscription_operator_authorizations_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX subscription_operator_authorizations_pkey ON <fixture_schema>.subscription_operator_authorizations USING btree (tenant_id, role_oid)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "subscription_terms_reviews_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX subscription_terms_reviews_pkey ON <fixture_schema>.subscription_terms_reviews USING btree (tenant_id, connector_id)",
         true,
         true,
         true,
@@ -51641,6 +52656,190 @@
     },
     {
       "kind": "index_column",
+      "name": "subscription_connector_activations_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "subscription_connector_activations_pkey.2",
+      "definition": [
+        "idempotency_key",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "subscription_connector_configurations_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "subscription_connector_configurations_pkey.2",
+      "definition": [
+        "connector_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "subscription_operator_authorizations_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "subscription_operator_authorizations_pkey.2",
+      "definition": [
+        "role_oid",
+        "oid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "subscription_terms_reviews_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "subscription_terms_reviews_pkey.2",
+      "definition": [
+        "connector_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "subscriptions_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -57715,6 +58914,66 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"subscription_connector_activations\", \"subscription_connector_activations_tenant_id_connector_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_connector_activations\", \"subscription_connector_activations_tenant_id_connector_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_connector_configurations\", \"subscription_connector_activations_tenant_id_connector_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_connector_configurations\", \"subscription_connector_activations_tenant_id_connector_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_connector_configurations\", \"subscription_connector_configurations_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_connector_configurations\", \"subscription_connector_configurations_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_connector_configurations\", \"subscription_terms_reviews_tenant_id_connector_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_connector_configurations\", \"subscription_terms_reviews_tenant_id_connector_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_operator_authorizations\", \"subscription_operator_authorizations_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_operator_authorizations\", \"subscription_operator_authorizations_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_terms_reviews\", \"subscription_terms_reviews_tenant_id_connector_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"subscription_terms_reviews\", \"subscription_terms_reviews_tenant_id_connector_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"subscriptions\", \"entitlements_subscription_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -58472,6 +59731,26 @@
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"roles_tenant_id_fkey\", 9, \"\\\"RI_FKey_cascade_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"subscription_connector_configurations_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"subscription_connector_configurations_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"subscription_operator_authorizations_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"subscription_operator_authorizations_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -60953,6 +62232,102 @@
     },
     {
       "kind": "policy",
+      "name": "subscription_connector_activations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "subscription_connector_activations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "subscription_connector_configurations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "subscription_connector_configurations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "subscription_operator_authorizations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "subscription_operator_authorizations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "subscription_terms_reviews.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "subscription_terms_reviews.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "subscriptions.ctr_tenant_access",
       "definition": [
         "*",
@@ -62993,6 +64368,86 @@
     },
     {
       "kind": "relation",
+      "name": "subscription_connector_activations",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "subscription_connector_configurations",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "subscription_operator_authorizations",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "subscription_terms_reviews",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "subscriptions",
       "definition": [
         "r",
@@ -64901,6 +66356,78 @@
       "name": "shared_context_artifacts.review_lineage_prevent_truncate",
       "definition": [
         "CREATE TRIGGER review_lineage_prevent_truncate BEFORE TRUNCATE ON shared_context_artifacts FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_lineage_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "subscription_connector_activations.subscription_activation_guard",
+      "definition": [
+        "CREATE TRIGGER subscription_activation_guard BEFORE INSERT OR DELETE OR UPDATE ON subscription_connector_activations FOR EACH ROW EXECUTE FUNCTION subscription_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "subscription_connector_activations.subscription_activation_truncate",
+      "definition": [
+        "CREATE TRIGGER subscription_activation_truncate BEFORE TRUNCATE ON subscription_connector_activations FOR EACH STATEMENT EXECUTE FUNCTION subscription_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "subscription_connector_configurations.subscription_configuration_guard",
+      "definition": [
+        "CREATE TRIGGER subscription_configuration_guard BEFORE INSERT OR DELETE OR UPDATE ON subscription_connector_configurations FOR EACH ROW EXECUTE FUNCTION subscription_authority_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "subscription_connector_configurations.subscription_configuration_truncate",
+      "definition": [
+        "CREATE TRIGGER subscription_configuration_truncate BEFORE TRUNCATE ON subscription_connector_configurations FOR EACH STATEMENT EXECUTE FUNCTION subscription_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "subscription_operator_authorizations.subscription_authorization_guard",
+      "definition": [
+        "CREATE TRIGGER subscription_authorization_guard BEFORE INSERT OR DELETE OR UPDATE ON subscription_operator_authorizations FOR EACH ROW EXECUTE FUNCTION subscription_authorization_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "subscription_operator_authorizations.subscription_authorization_truncate",
+      "definition": [
+        "CREATE TRIGGER subscription_authorization_truncate BEFORE TRUNCATE ON subscription_operator_authorizations FOR EACH STATEMENT EXECUTE FUNCTION subscription_authorization_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "subscription_terms_reviews.subscription_review_guard",
+      "definition": [
+        "CREATE TRIGGER subscription_review_guard BEFORE INSERT OR DELETE OR UPDATE ON subscription_terms_reviews FOR EACH ROW EXECUTE FUNCTION subscription_authority_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "subscription_terms_reviews.subscription_review_truncate",
+      "definition": [
+        "CREATE TRIGGER subscription_review_truncate BEFORE TRUNCATE ON subscription_terms_reviews FOR EACH STATEMENT EXECUTE FUNCTION subscription_owner_guard()",
         "O",
         null
       ]

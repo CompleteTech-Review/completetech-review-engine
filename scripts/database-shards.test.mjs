@@ -105,6 +105,7 @@ const serviceExclusions = [
   'test/snapshot-migration-owner.test.ts',
   'test/spend-caps.pg.test.ts',
   'test/spend-caps.test.ts',
+  'test/subscription-connector-store.pg.test.ts',
   'test/tenant-rls.test.ts',
   'test/tenant-table-matrix.pg.test.ts',
   'test/trial-entitlement-scenario.test.ts',

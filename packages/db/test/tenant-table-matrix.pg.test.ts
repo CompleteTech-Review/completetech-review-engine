@@ -39,6 +39,10 @@ const operatorOnly = new Set([
   'installation_lifecycle_receipts',
   'provider_activation_reviews',
   'developer_review_credentials',
+  'subscription_connector_configurations',
+  'subscription_terms_reviews',
+  'subscription_operator_authorizations',
+  'subscription_connector_activations',
 ]);
 const immutable = new Map<string, string>([
   ...[

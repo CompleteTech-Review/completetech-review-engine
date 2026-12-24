@@ -1,6 +1,11 @@
 import { open } from 'node:fs/promises';
 import { constants } from 'node:fs';
-import { openTenantDatabase, createModelRegistryStore } from '@ctr/db';
+import {
+  openTenantDatabase,
+  createModelRegistryStore,
+  openSubscriptionConnectorStore,
+} from '@ctr/db';
+import { enableSubscriptionConnector } from './subscription-operator.js';
 import { runRegistryOperator } from './operator-command.js';
 import { createAnthropicRegistryRuntime } from './anthropic-runtime.js';
 
@@ -17,6 +22,7 @@ const terminate = () => {
 process.on('SIGINT', interrupt);
 process.on('SIGTERM', terminate);
 let database: ReturnType<typeof openTenantDatabase> | undefined;
+let subscriptionStore: ReturnType<typeof openSubscriptionConnectorStore> | undefined;
 try {
   const [command, tenantId, path, extra] = process.argv.slice(2);
   const connectionString = process.env['REGISTRY_DATABASE_URL'];
@@ -38,35 +44,47 @@ try {
   if (bytes > 65_536 || controller.signal.aborted) throw new Error('invalid operator input');
   const input: unknown = JSON.parse(content.subarray(0, bytes).toString('utf8'));
   const schema = process.env['REGISTRY_DATABASE_SCHEMA'];
-  database = openTenantDatabase({
-    connectionString,
-    ...(schema === undefined ? {} : { schema }),
-    maxConnections: 1,
-  });
-  const store = createModelRegistryStore(database);
-  let managedRuntime;
-  if (command === 'probe' || command === 'invoke') {
-    const mode = process.env['REGISTRY_PROVIDER_MODE'] ?? 'mock';
-    if (mode === 'anthropic')
-      managedRuntime = createAnthropicRegistryRuntime(store, {
-        contractVersion: process.env['REGISTRY_ANTHROPIC_CONTRACT_VERSION'] ?? '',
-        contractSha256: process.env['REGISTRY_ANTHROPIC_CONTRACT_SHA256'] ?? '',
-        credentialReference: process.env['REGISTRY_CREDENTIAL_REFERENCE'] ?? '',
-        credentialFile: process.env['REGISTRY_CREDENTIAL_FILE'] ?? '',
-      });
-    else if (mode !== 'mock') throw new Error('invalid provider mode');
+  let result: unknown;
+  if (command === 'enable-subscription') {
+    subscriptionStore = openSubscriptionConnectorStore({
+      connectionString,
+      ...(schema === undefined ? {} : { schema }),
+    });
+    result = await enableSubscriptionConnector(subscriptionStore, tenantId, input);
+    const completedStore = subscriptionStore;
+    subscriptionStore = undefined;
+    await completedStore.close();
+  } else {
+    database = openTenantDatabase({
+      connectionString,
+      ...(schema === undefined ? {} : { schema }),
+      maxConnections: 1,
+    });
+    const store = createModelRegistryStore(database);
+    let managedRuntime;
+    if (command === 'probe' || command === 'invoke') {
+      const mode = process.env['REGISTRY_PROVIDER_MODE'] ?? 'mock';
+      if (mode === 'anthropic')
+        managedRuntime = createAnthropicRegistryRuntime(store, {
+          contractVersion: process.env['REGISTRY_ANTHROPIC_CONTRACT_VERSION'] ?? '',
+          contractSha256: process.env['REGISTRY_ANTHROPIC_CONTRACT_SHA256'] ?? '',
+          credentialReference: process.env['REGISTRY_CREDENTIAL_REFERENCE'] ?? '',
+          credentialFile: process.env['REGISTRY_CREDENTIAL_FILE'] ?? '',
+        });
+      else if (mode !== 'mock') throw new Error('invalid provider mode');
+    }
+    result = await runRegistryOperator(
+      store,
+      command,
+      tenantId,
+      input,
+      controller.signal,
+      managedRuntime,
+    );
+    const completedDatabase = database;
+    database = undefined;
+    await completedDatabase.close();
   }
-  const result = await runRegistryOperator(
-    store,
-    command,
-    tenantId,
-    input,
-    controller.signal,
-    managedRuntime,
-  );
-  const completedDatabase = database;
-  database = undefined;
-  await completedDatabase.close();
   if (controller.signal.aborted) throw new Error('operator cancelled');
   process.stdout.write(`${JSON.stringify(result)}\n`);
 } catch {
@@ -75,6 +93,7 @@ try {
 } finally {
   try {
     await database?.close();
+    await subscriptionStore?.close();
   } catch {
     process.stderr.write('Registry operator cleanup failed.\n');
     process.exitCode = signalExit ?? 1;
