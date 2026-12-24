@@ -415,8 +415,8 @@ binaries fail configured fixture tests. The fixture provisions `btree_gist` in i
 cluster before migrations and never drops it separately.
 Set `CTR_FIXTURE_TESTS=1` to run all fixture suites locally without a caller database.
 `DB_TESTS_REQUIRED=1` enables the service database tests and their required fixtures.
-The owned verification jobs set both flags. The workflow handoff and ledger schema
-fixtures require `CTR_FIXTURE_TESTS=1` so the service shards avoid repeating them.
+The owned verification jobs set both flags. The workflow handoff, ledger schema and planner
+interview fixtures require `CTR_FIXTURE_TESTS=1` so the service shards avoid repeating them.
 
 To update the baseline intentionally, use PostgreSQL 16 binaries. After reviewing the
 migration and its inverse, generate a candidate explicitly, format it, inspect the diff

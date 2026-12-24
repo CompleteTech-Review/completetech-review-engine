@@ -455,6 +455,78 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     comment_id: 1,
     reference_id: id('planner-outbox'),
   });
+  add('planner_interviews', {
+    session_id: id('planner_sessions'),
+    repository_id: id('repositories'),
+    session_key: 'matrix-interview',
+    round_limit: 3,
+  });
+  add('planner_interview_engagements', {
+    interview_id: id('planner_interviews'),
+    specialist_id: 'synthetic-specialist',
+    reason: 'Synthetic engagement',
+  });
+  add('planner_interview_rounds', {
+    interview_id: id('planner_interviews'),
+    round_number: 1,
+    comment_id: 1,
+    bot_actor_id: 1,
+    body: 'Synthetic interview',
+    body_hash: hash('Synthetic interview'),
+  });
+  add('planner_interview_questions', {
+    interview_id: id('planner_interviews'),
+    round_id: id('planner_interview_rounds'),
+    question_number: 1,
+    position: 1,
+    specialist_id: 'synthetic-specialist',
+    prompt: 'Synthetic question?',
+  });
+  add(
+    'planner_interview_options',
+    {
+      question_id: id('planner_interview_questions'),
+      option_key: 'A',
+      option_text: 'Synthetic option',
+    },
+    false,
+  );
+  add(
+    'planner_interview_round_seals',
+    {
+      round_id: id('planner_interview_rounds'),
+      interview_id: id('planner_interviews'),
+    },
+    false,
+  );
+  add('planner_interview_observations', {
+    interview_id: id('planner_interviews'),
+    round_id: id('planner_interview_rounds'),
+    reference_id: id('planner-outbox'),
+    fence_id: ordinal,
+    event_updated_at: now,
+    actor_id: 1,
+    actor_login: 'synthetic',
+    permission: 'write',
+    permission_source: 'github_live',
+    permission_checked_at: now,
+    live_body_hash: digest,
+    outcome: 'accepted',
+  });
+  add('planner_interview_answers', {
+    interview_id: id('planner_interviews'),
+    round_id: id('planner_interview_rounds'),
+    question_id: id('planner_interview_questions'),
+    observation_id: id('planner_interview_observations'),
+    option_key: 'A',
+  });
+  add(
+    'planner_interview_completions',
+    {
+      interview_id: id('planner_interviews'),
+    },
+    false,
+  );
   add('planner_delivery_observations', {
     id: ordinal,
     reference_id: id('planner-outbox'),

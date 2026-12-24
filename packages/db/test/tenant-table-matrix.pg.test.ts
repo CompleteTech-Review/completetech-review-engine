@@ -58,6 +58,15 @@ const immutable = new Map<string, string>([
     'planner_dry_run_authorizations',
     'planner_ignored_deliveries',
     'planner_send_resolutions',
+    'planner_interviews',
+    'planner_interview_engagements',
+    'planner_interview_rounds',
+    'planner_interview_questions',
+    'planner_interview_options',
+    'planner_interview_round_seals',
+    'planner_interview_completions',
+    'planner_interview_observations',
+    'planner_interview_answers',
   ].map((name): [string, string] => [name, 'P0001']),
   ...[
     'review_execution_evidence',
@@ -85,6 +94,10 @@ const parentHidden: Record<string, string> = {
   usage_settlements: '23503',
   consensus_decisions: 'P0001',
   planner_send_resolutions: 'P0001',
+  planner_interview_rounds: 'P0001',
+  planner_interview_round_seals: 'P0001',
+  planner_interview_observations: 'P0001',
+  planner_interview_answers: 'P0001',
   eval_results: '23514',
 };
 // AFTER INSERT guards are reached only after the target's own WITH CHECK.
@@ -391,6 +404,79 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
         expect(await policyFlags(), `${table} rollback restores both RLS flags`).toEqual(
           originalPolicy,
         );
+      }
+    },
+    30_000,
+  );
+
+  it.each([
+    {
+      table: 'planner_interview_rounds',
+      parents: ['planner_interviews'],
+      message: 'invalid interview round number',
+    },
+    {
+      table: 'planner_interview_round_seals',
+      parents: [
+        'planner_interview_rounds',
+        'planner_interview_questions',
+        'planner_interview_options',
+      ],
+      message: 'interview round requires questions and options',
+    },
+    {
+      table: 'planner_interview_observations',
+      parents: ['planner_comment_fences', 'planner_interviews', 'planner_interview_rounds'],
+      message: 'interview observation fence mismatch',
+    },
+    {
+      table: 'planner_interview_answers',
+      parents: ['planner_interview_observations'],
+      message: 'accepted interview observation required',
+    },
+  ])(
+    '$table distinguishes parent RLS from its own insert policy',
+    async ({ table, parents, message }) => {
+      // Test each mode in a rolled-back transaction. Parent trigger reads can
+      // reject before the target's WITH CHECK, so selectively remove those parent
+      // policies and finally the target policy to prove the target is effective.
+      for (const mode of ['all-active', 'parents-disabled', 'target-disabled'] as const) {
+        await transaction(async (client) => {
+          if (mode !== 'all-active') {
+            for (const parent of parents)
+              await client.query(`ALTER TABLE ${quote(parent)} DISABLE ROW LEVEL SECURITY`);
+          }
+          if (mode === 'target-disabled')
+            await client.query(`ALTER TABLE ${quote(table)} DISABLE ROW LEVEL SECURITY`);
+          const owner = randomUUID();
+          const foreign = randomUUID();
+          const steps = matrixSteps(owner, 1);
+          const index = steps.findIndex((step) => step.table === table);
+          expect(index).toBeGreaterThan(0);
+          await seed(client, matrixSteps(foreign, 2)[0]!);
+          for (const step of steps.slice(0, index)) await seed(client, step);
+          const candidate = insertStep(steps[index]!);
+          expect(await probe(client, owner, candidate.text, candidate.values)).toEqual({
+            count: 1,
+            code: undefined,
+          });
+          const result = await probe(client, foreign, candidate.text, candidate.values, (error) => {
+            const failure = error as { code?: string; message?: string };
+            if (mode === 'all-active') expect(failure).toMatchObject({ code: 'P0001', message });
+            if (mode === 'parents-disabled')
+              expect(failure).toMatchObject({
+                code: '42501',
+                message: `new row violates row-level security policy for table "${table}"`,
+              });
+          });
+          expect(result).toEqual(
+            mode === 'all-active'
+              ? { count: null, code: 'P0001' }
+              : mode === 'parents-disabled'
+                ? { count: null, code: '42501' }
+                : { count: 1, code: undefined },
+          );
+        });
       }
     },
     30_000,
