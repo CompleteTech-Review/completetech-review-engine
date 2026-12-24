@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Install — CompleteTech Review',
-  description: 'Run CompleteTech Review locally or prepare for the hosted GitHub App.',
+  description: 'Run CompleteTech Review locally and compare the planned GitHub App permissions.',
 };
 
 export default function InstallPage() {
@@ -12,8 +12,8 @@ export default function InstallPage() {
       <p className="eyebrow">Install</p>
       <h1>Run CompleteTech Review.</h1>
       <p className="docs-lead">
-        The repository is installable today as a local development stack. The hosted GitHub App and
-        Marketplace listing are planned for a later milestone.
+        Run the local stack today or review the{' '}
+        <a href="#app-permissions">planned GitHub App permissions</a> before choosing repositories.
       </p>
 
       <section>
@@ -95,19 +95,41 @@ pnpm dev`}</code>
         </pre>
       </section>
 
-      <section>
-        <h2>Hosted GitHub App</h2>
+      <section id="app-permissions">
+        <h2>Planned GitHub App permissions</h2>
         <p>
-          <span className="badge">Planned</span> The hosted install flow will create or select a
-          tenant, install the review GitHub App on selected repositories, and open the dashboard. It
-          is not published yet; do not expect a Marketplace listing or a live webhook endpoint at
-          this milestone.
+          Hosted installation and the Marketplace listing are still in development. You will choose
+          which repositories each app can access. Installing Review will not install Tech Writer.
+        </p>
+        <ul className="docs-list">
+          <li>
+            <strong>Review</strong> will read repository metadata, code and pull requests to assess
+            changes. It will post review comments and update its checks. It cannot edit issues,
+            milestones or Projects, push code or merge pull requests.
+          </li>
+          <li>
+            <strong>Tech Writer</strong> is an optional planner. It will read issues and reply to
+            planning commands. Someone with repository write access must approve the exact draft
+            before the planner can create or update issues, labels, milestones and GitHub Project
+            items. It cannot change code, submit reviews or update checks.
+          </li>
+        </ul>
+        <p>
+          To add items to an organization’s Project, Tech Writer would need{' '}
+          <a href="https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/automating-projects-using-actions">
+            separate read and write access to organization Projects
+          </a>
+          . The exact permissions for both apps are still under review.
+        </p>
+        <p>
+          The <Link href="/docs/tech-writer">Tech Writer guide</Link> explains how to approve a
+          draft and verify what the planner wrote.
         </p>
       </section>
 
       <p>
-        Next: read the <Link href="/docs/configuration">configuration reference</Link> to understand
-        the policy that controls a review.
+        Read the <Link href="/docs/configuration">configuration reference</Link> to understand the
+        policy that controls a review.
       </p>
     </article>
   );
