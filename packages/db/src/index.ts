@@ -1,4 +1,5 @@
 export { assertLocalFixtureDatabase } from './fixtures/load-args.js';
+export { openReviewConfigStore } from './review-config-store.js';
 export { DEVELOPER_FIXTURE_TENANT_ID } from './fixtures/billing-scenarios.js';
 export {
   discoverMigrations,

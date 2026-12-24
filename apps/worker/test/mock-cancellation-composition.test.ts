@@ -28,7 +28,7 @@ class Client extends EventEmitter {
       id:'00000000-0000-4000-8000-000000000002', status:'admitted', decision:null,
       head_sha:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', repository:'fixture/repo',
       pull_request_number:1, repository_id:'00000000-0000-4000-8000-000000000003',
-      capture_installation_id:null, files:[{path:'safe.txt',content:'owned snapshot'}]
+      capture_installation_id:null, repository_config_snapshot_id:null, files:[{path:'safe.txt',content:'owned snapshot'}]
     }], rowCount:1, command:'SELECT', fields:[] };
     if (sql.startsWith('SELECT * FROM review_execution_evidence')) return {rows:[],rowCount:0,command:'SELECT',fields:[]};
     return {rows:[],rowCount:1,command:sql === 'COMMIT' ? 'COMMIT' : 'UPDATE',fields:[]};
