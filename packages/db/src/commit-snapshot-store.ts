@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { fixtureId } from './fixtures/billing-scenarios.js';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 import { lockSnapshotPullRequest } from './snapshot-lock.js';
 import { snapshotFor } from './review-execution-store.js';
@@ -356,7 +357,13 @@ async function resolve(queries: TenantQueries, request: SnapshotAdmissionRequest
  * only read GitHub with scoped credentials. Its 30-second lifetime is abortable.
  * Success leaves this function only after the checked factory confirms COMMIT.
  */
-export function openCommitSnapshotStore(database: TenantDatabase) {
+export function openCommitSnapshotStore(
+  database: TenantDatabase,
+  options: { readonly developerMock?: boolean } = {},
+) {
+  const developerMock = options.developerMock === true;
+  if (developerMock && fixtureId('tenant:developer') !== '4bceca2b-8246-84fa-be81-1d9a5f874e6e')
+    throw new SnapshotAdmissionError('unavailable');
   return Object.freeze({
     async admit(
       provided: SnapshotAdmissionRequest,
@@ -377,6 +384,11 @@ export function openCommitSnapshotStore(database: TenantDatabase) {
         typeof capture !== 'function'
       )
         return fail('invalid_input');
+      if (
+        developerMock &&
+        (request.app !== 'review' || request.tenantId !== fixtureId('tenant:developer'))
+      )
+        return fail('unavailable');
       if (request.signal?.aborted) return fail('unavailable');
       const controller = new AbortController();
       const abort = () => controller.abort();
@@ -401,6 +413,53 @@ export function openCommitSnapshotStore(database: TenantDatabase) {
                 request.pullNumber,
               );
               const { internalInstallationId, binding } = await resolve(queries, request);
+              const requireDeveloperGrant = async () => {
+                if (!developerMock) return;
+                // A reference credential may hold only the ledger capabilities needed
+                // to reserve, never the ability to mint balance or release the hold.
+                const permissions = await queries.query<{ safe: boolean }>(`SELECT
+                  NOT pg_catalog.has_table_privilege(current_user, 'usage_ledger_accounts', 'INSERT,UPDATE,DELETE')
+                  AND NOT pg_catalog.has_any_column_privilege(current_user, 'usage_ledger_accounts', 'INSERT')
+                  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute col
+                    WHERE col.attrelid='usage_ledger_accounts'::regclass AND col.attnum>0 AND NOT col.attisdropped
+                      AND col.attname<>'updated_at'
+                      AND pg_catalog.has_column_privilege(current_user, col.attrelid, col.attnum, 'UPDATE'))
+                  AND NOT pg_catalog.has_table_privilege(current_user, 'usage_reservations', 'UPDATE,DELETE')
+                  AND NOT pg_catalog.has_any_column_privilege(current_user, 'usage_reservations', 'UPDATE')
+                  AND NOT pg_catalog.has_table_privilege(current_user, 'usage_settlements', 'INSERT')
+                  AND NOT pg_catalog.has_any_column_privilege(current_user, 'usage_settlements', 'INSERT') AS safe`);
+                if (!permissions.rows[0]?.safe) return fail('unavailable');
+                // Trusted local reference scope only. Authority rows are operator-owned and
+                // locked for the transaction, so revocation serializes with admission.
+                const grant = await queries.query<{ ledger_id: string }>(
+                  `SELECT l.id AS ledger_id FROM developer_review_credentials d
+                   JOIN pg_catalog.pg_roles role ON role.oid=d.role_oid AND role.rolname=d.role_name
+                   JOIN entitlements e ON e.id=d.entitlement_id AND e.tenant_id=d.tenant_id
+                   JOIN billing_accounts a ON a.id=e.billing_account_id AND a.tenant_id=e.tenant_id
+                   JOIN billing_channels c ON c.billing_account_id=a.id AND c.tenant_id=a.tenant_id
+                   JOIN subscriptions s ON s.id=e.subscription_id AND s.tenant_id=e.tenant_id AND s.billing_account_id=a.id
+                   JOIN usage_ledger_accounts l ON l.tenant_id=a.tenant_id AND l.billing_account_id=a.id
+                   WHERE d.tenant_id=$1 AND role.rolname=session_user AND d.enabled
+                     AND d.valid_from<=clock_timestamp() AND d.valid_to>clock_timestamp()
+                     AND e.id=$2 AND e.key='ctr_developer_mock_review' AND e.source='override'
+                     AND e.value='{"limit":100}'::jsonb AND e.effective_from<=clock_timestamp()
+                     AND e.effective_to>clock_timestamp() AND a.status='active'
+                     AND c.channel='disabled' AND c.authoritative AND c.external_ref IS NULL
+                     AND c.effective_from<=clock_timestamp() AND c.effective_to IS NULL
+                     AND s.status='active' AND s.effective_from<=clock_timestamp()
+                     AND s.effective_to>clock_timestamp() AND s.current_period_start<=clock_timestamp()
+                     AND s.current_period_end>clock_timestamp()
+                     AND l.id=$3
+                   FOR SHARE OF d,e,a,c,s`,
+                  [
+                    request.tenantId,
+                    fixtureId('entitlement:developer:current:ctr_developer_mock_review'),
+                    fixtureId('ledger:developer'),
+                  ],
+                );
+                if (grant.rows.length !== 1) return fail('unavailable');
+              };
+              await requireDeveloperGrant();
               const raw = await Promise.race([
                 capture(binding, controller.signal),
                 new Promise<never>((_, reject) => {
@@ -410,6 +469,7 @@ export function openCommitSnapshotStore(database: TenantDatabase) {
               ]);
               if (controller.signal.aborted) return fail('unavailable');
               const checked = checkCapture(raw, binding, request);
+              await requireDeveloperGrant();
               const pr = await queries.query<{ id: string }>(
                 `INSERT INTO pull_requests(tenant_id,repository_id,github_pr_number,title,author_login,base_ref,head_ref,state)
                  VALUES ($1,$2,$3,$4,$5,$6,$7,'open')
@@ -502,6 +562,26 @@ export function openCommitSnapshotStore(database: TenantDatabase) {
               const runId = existing.rows[0]?.id;
               if (!runId || !UUID.test(runId) || existing.rows.length !== 1)
                 return fail('conflict');
+              if (developerMock) {
+                const accountId = fixtureId('ledger:developer');
+                const key = `developer-mock-review:${runId}`;
+                const prior = await queries.query(
+                  `SELECT id FROM usage_reservations WHERE tenant_id=$1 AND idempotency_key=$2`,
+                  [request.tenantId, key],
+                );
+                if (prior.rows.length === 0)
+                  await queries.query(
+                    `INSERT INTO usage_reservations(tenant_id,account_id,review_run_id,idempotency_key,requested_units,requested_cost_micros)
+                   VALUES($1,$2,$3,$4,1,0)`,
+                    [request.tenantId, accountId, runId, key],
+                  );
+                const held = await queries.query(
+                  `SELECT id FROM usage_reservations WHERE tenant_id=$1 AND account_id=$2 AND review_run_id=$3
+                   AND idempotency_key=$4 AND requested_units=1 AND requested_cost_micros=0 AND status='reserved'`,
+                  [request.tenantId, accountId, runId, key],
+                );
+                if (held.rows.length !== 1) return fail('conflict');
+              }
               if (controller.signal.aborted) return fail('unavailable');
               return Object.freeze({
                 tenantId: request.tenantId,

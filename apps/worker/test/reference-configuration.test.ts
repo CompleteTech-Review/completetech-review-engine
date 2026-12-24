@@ -19,9 +19,20 @@ describe('explicit local reference configuration', () => {
   it('binds separate checked credentials to one local database and two distinct queues', () => {
     const configured = readReferenceConfiguration(environment());
     expect(configured.tenantId).toBe('11111111-1111-4111-8111-111111111111');
+    expect(configured.developerMock).toBe(false);
     expect(configured.orchestratorQueue).toBe('ctr-reference-orchestrator-v1');
     expect(configured.agentQueue).toBe('ctr-reference-agents-v1');
     expect(Object.isFrozen(configured)).toBe(true);
+  });
+
+  it('enables developer fixture admission only via explicit server configuration', () => {
+    const env = environment();
+    env['CTR_QUEUE_DEVELOPER_GRANT_MODE'] = 'fixture-v3';
+    expect(readReferenceConfiguration(env).developerMock).toBe(true);
+    env['BILLING_MODE'] = 'stripe';
+    expect(() => readReferenceConfiguration(env)).toThrow(
+      'Invalid explicit local reference configuration',
+    );
   });
 
   it('accepts literal IPv6 loopback without a DNS or production endpoint fallback', () => {
@@ -37,6 +48,8 @@ describe('explicit local reference configuration', () => {
   it.each([
     ['CTR_QUEUE_REFERENCE_MODE', undefined],
     ['CTR_QUEUE_REFERENCE_MODE', 'production'],
+    ['CTR_QUEUE_DEVELOPER_GRANT_MODE', 'true'],
+    ['CTR_QUEUE_DEVELOPER_GRANT_MODE', ''],
     ['BILLING_MODE', undefined],
     ['BILLING_MODE', 'enabled'],
     ['CTR_SNAPSHOT_TENANT_ID', undefined],

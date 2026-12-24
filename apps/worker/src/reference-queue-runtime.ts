@@ -57,6 +57,7 @@ export async function openReferenceQueueRuntime(
         schema: config.schema,
       },
       database,
+      config.developerMock,
     );
     if (operation === 'consume') {
       localQueue = createLocalQueue({
