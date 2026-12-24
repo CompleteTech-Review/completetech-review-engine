@@ -797,6 +797,10 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       new URL('../migrations/0037_planner_comment_runtime.down.sql', import.meta.url),
       'utf8',
     );
+    const interviewDowngrade = await readFile(
+      new URL('../migrations/0053_planner_interview.down.sql', import.meta.url),
+      'utf8',
+    );
     try {
       const role = await client.query<{ privileged: boolean }>(
         'SELECT rolsuper OR rolbypassrls AS privileged FROM pg_roles WHERE rolname=current_user',
@@ -804,6 +808,8 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       expect(role.rows[0]?.privileged).toBe(false);
       await client.query('BEGIN');
       await client.query('SET LOCAL search_path TO "' + owned.schema + '",pg_catalog');
+      // Unapply the dependent empty interview schema before the older runtime.
+      await client.query(interviewDowngrade);
       await client.query(downgrade);
       expect(
         (

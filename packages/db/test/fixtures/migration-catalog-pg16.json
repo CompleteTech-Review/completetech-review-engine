@@ -210,6 +210,11 @@
       "version": "0052",
       "name": "0052_billing_quote_credit_ledger.sql",
       "checksum": "77eb70a775bf7bbfb6e553959bf3c7f57c4b95bd0fb566079d6b95c5c58c2626"
+    },
+    {
+      "version": "0053",
+      "name": "0053_planner_interview.sql",
+      "checksum": "c33438bc44a3e74a6232ab7c72b91bb5e10fc4c659785209a5918cf9f203d6a3"
     }
   ],
   "catalog": [
@@ -437,6 +442,51 @@
       "kind": "array_type",
       "name": "_planner_ignored_deliveries",
       "definition": ["planner_ignored_deliveries", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_interview_answers",
+      "definition": ["planner_interview_answers", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_interview_completions",
+      "definition": ["planner_interview_completions", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_interview_engagements",
+      "definition": ["planner_interview_engagements", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_interview_observations",
+      "definition": ["planner_interview_observations", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_interview_options",
+      "definition": ["planner_interview_options", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_interview_questions",
+      "definition": ["planner_interview_questions", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_interview_round_seals",
+      "definition": ["planner_interview_round_seals", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_interview_rounds",
+      "definition": ["planner_interview_rounds", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_interviews",
+      "definition": ["planner_interviews", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -10691,6 +10741,1501 @@
     },
     {
       "kind": "column",
+      "name": "planner_interview_answers.created_at",
+      "definition": [
+        8,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_answers.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_answers.interview_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_answers.observation_id",
+      "definition": [
+        6,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_answers.option_key",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_answers.question_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_answers.round_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_answers.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_completions.created_at",
+      "definition": [
+        3,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_completions.interview_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_completions.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_engagements.created_at",
+      "definition": [
+        6,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_engagements.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_engagements.interview_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_engagements.reason",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_engagements.specialist_id",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_engagements.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.actor_id",
+      "definition": [
+        8,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.actor_login",
+      "definition": [
+        9,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.created_at",
+      "definition": [
+        15,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.event_updated_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.fence_id",
+      "definition": [
+        6,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.interview_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.live_body_hash",
+      "definition": [
+        13,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.outcome",
+      "definition": [
+        14,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.permission",
+      "definition": [
+        10,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.permission_checked_at",
+      "definition": [
+        12,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.permission_source",
+      "definition": [
+        11,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.reference_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.round_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_observations.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_options.option_key",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_options.option_text",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_options.question_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_options.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_questions.created_at",
+      "definition": [
+        9,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_questions.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_questions.interview_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_questions.position",
+      "definition": [
+        6,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_questions.prompt",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_questions.question_number",
+      "definition": [
+        5,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_questions.round_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_questions.specialist_id",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_questions.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_round_seals.created_at",
+      "definition": [
+        4,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_round_seals.interview_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_round_seals.round_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_round_seals.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_rounds.body",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_rounds.body_hash",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_rounds.bot_actor_id",
+      "definition": [
+        6,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_rounds.comment_id",
+      "definition": [
+        5,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_rounds.created_at",
+      "definition": [
+        9,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_rounds.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_rounds.interview_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_rounds.round_number",
+      "definition": [
+        4,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interview_rounds.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interviews.created_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interviews.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interviews.repository_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interviews.round_limit",
+      "definition": [
+        6,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interviews.session_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interviews.session_key",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_interviews.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "planner_receipts.attempt_id",
       "definition": [
         4,
@@ -20162,6 +21707,51 @@
     },
     {
       "kind": "composite_type",
+      "name": "planner_interview_answers",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_interview_completions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_interview_engagements",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_interview_observations",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_interview_options",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_interview_questions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_interview_round_seals",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_interview_rounds",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_interviews",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "planner_receipts",
       "definition": ["ctr", null, null]
     },
@@ -23933,6 +25523,502 @@
     },
     {
       "kind": "constraint",
+      "name": "planner_interview_answers.planner_interview_answers_observation_id_tenant_id_intervi_fkey",
+      "definition": [
+        "FOREIGN KEY (observation_id, tenant_id, interview_id, round_id) REFERENCES planner_interview_observations(id, tenant_id, interview_id, round_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_answers.planner_interview_answers_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_answers.planner_interview_answers_question_id_tenant_id_interview__fkey",
+      "definition": [
+        "FOREIGN KEY (question_id, tenant_id, interview_id, round_id) REFERENCES planner_interview_questions(id, tenant_id, interview_id, round_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_answers.planner_interview_answers_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_answers.planner_interview_answers_tenant_id_observation_id_question_key",
+      "definition": ["UNIQUE (tenant_id, observation_id, question_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_answers.planner_interview_answers_tenant_id_question_id_option_key_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, question_id, option_key) REFERENCES planner_interview_options(tenant_id, question_id, option_key)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_completions.planner_interview_completions_interview_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (interview_id, tenant_id) REFERENCES planner_interviews(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_completions.planner_interview_completions_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, interview_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_completions.planner_interview_completions_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_engagements.planner_interview_engagements_interview_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (interview_id, tenant_id) REFERENCES planner_interviews(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_engagements.planner_interview_engagements_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_engagements.planner_interview_engagements_reason_check",
+      "definition": [
+        "CHECK (octet_length(reason) >= 1 AND octet_length(reason) <= 4000 AND reason ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_engagements.planner_interview_engagements_specialist_id_check",
+      "definition": [
+        "CHECK (octet_length(specialist_id) >= 1 AND octet_length(specialist_id) <= 200 AND specialist_id ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_engagements.planner_interview_engagements_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_engagements.planner_interview_engagements_tenant_id_interview_id_specia_key",
+      "definition": ["UNIQUE (tenant_id, interview_id, specialist_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observation_fence_id_tenant_id_reference_fkey",
+      "definition": [
+        "FOREIGN KEY (fence_id, tenant_id, reference_id) REFERENCES planner_comment_fences(id, tenant_id, reference_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observation_id_tenant_id_interview_id_rou_key",
+      "definition": ["UNIQUE (id, tenant_id, interview_id, round_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observation_round_id_tenant_id_interview_fkey",
+      "definition": [
+        "FOREIGN KEY (round_id, tenant_id, interview_id) REFERENCES planner_interview_round_seals(round_id, tenant_id, interview_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observations_actor_id_check",
+      "definition": ["CHECK (actor_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observations_actor_login_check",
+      "definition": [
+        "CHECK (actor_login ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observations_check",
+      "definition": [
+        "CHECK (outcome <> 'accepted'::text OR permission_source = 'github_live'::text AND (permission = ANY (ARRAY['admin'::text, 'maintain'::text, 'write'::text])) AND live_body_hash IS NOT NULL AND event_updated_at IS NOT NULL)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observations_live_body_hash_check",
+      "definition": ["CHECK (live_body_hash ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observations_outcome_check",
+      "definition": [
+        "CHECK (outcome = ANY (ARRAY['accepted'::text, 'denied'::text, 'unavailable'::text, 'invalid'::text, 'stale'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observations_permission_check",
+      "definition": [
+        "CHECK (permission = ANY (ARRAY['admin'::text, 'maintain'::text, 'write'::text, 'triage'::text, 'read'::text, 'none'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observations_permission_source_check",
+      "definition": [
+        "CHECK (permission_source = ANY (ARRAY['github_live'::text, 'unresolved'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observations_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observations_tenant_id_fence_id_key",
+      "definition": ["UNIQUE (tenant_id, fence_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_observations.planner_interview_observations_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_options.planner_interview_options_option_key_check",
+      "definition": ["CHECK (option_key ~ '^[A-Z]$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_options.planner_interview_options_option_text_check",
+      "definition": [
+        "CHECK (octet_length(option_text) >= 1 AND octet_length(option_text) <= 1000 AND option_text ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_options.planner_interview_options_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, question_id, option_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_options.planner_interview_options_question_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (question_id, tenant_id) REFERENCES planner_interview_questions(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_options.planner_interview_options_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_id_tenant_id_interview_id_round_key",
+      "definition": ["UNIQUE (id, tenant_id, interview_id, round_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_id_tenant_id_key",
+      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_position_check",
+      "definition": ["CHECK (\"position\" >= 1 AND \"position\" <= 3)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_prompt_check",
+      "definition": [
+        "CHECK (octet_length(prompt) >= 1 AND octet_length(prompt) <= 4000 AND prompt ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_question_number_check",
+      "definition": [
+        "CHECK (question_number >= 1 AND question_number <= 999)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_round_id_tenant_id_interview_i_fkey",
+      "definition": [
+        "FOREIGN KEY (round_id, tenant_id, interview_id) REFERENCES planner_interview_rounds(id, tenant_id, interview_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_tenant_id_interview_id_question_key",
+      "definition": ["UNIQUE (tenant_id, interview_id, question_number)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_tenant_id_interview_id_special_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, interview_id, specialist_id) REFERENCES planner_interview_engagements(tenant_id, interview_id, specialist_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_questions.planner_interview_questions_tenant_id_round_id_position_key",
+      "definition": ["UNIQUE (tenant_id, round_id, \"position\")", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_round_seals.planner_interview_round_seals_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, round_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_round_seals.planner_interview_round_seals_round_id_tenant_id_interview__key",
+      "definition": ["UNIQUE (round_id, tenant_id, interview_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_round_seals.planner_interview_round_seals_round_id_tenant_id_interview_fkey",
+      "definition": [
+        "FOREIGN KEY (round_id, tenant_id, interview_id) REFERENCES planner_interview_rounds(id, tenant_id, interview_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_round_seals.planner_interview_round_seals_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_body_check",
+      "definition": [
+        "CHECK (octet_length(body) >= 1 AND octet_length(body) <= 65536)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_bot_actor_id_check",
+      "definition": ["CHECK (bot_actor_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_check",
+      "definition": [
+        "CHECK (body_hash ~ '^[0-9a-f]{64}$'::text AND body_hash = encode(sha256(convert_to(body, 'UTF8'::name)), 'hex'::text))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_comment_id_check",
+      "definition": ["CHECK (comment_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_id_tenant_id_interview_id_key",
+      "definition": ["UNIQUE (id, tenant_id, interview_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_id_tenant_id_key",
+      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_interview_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (interview_id, tenant_id) REFERENCES planner_interviews(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_round_number_check",
+      "definition": ["CHECK (round_number >= 1 AND round_number <= 100)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_tenant_id_comment_id_key",
+      "definition": ["UNIQUE (tenant_id, comment_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interview_rounds.planner_interview_rounds_tenant_id_interview_id_round_numbe_key",
+      "definition": ["UNIQUE (tenant_id, interview_id, round_number)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interviews.planner_interviews_id_tenant_id_key",
+      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interviews.planner_interviews_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interviews.planner_interviews_round_limit_check",
+      "definition": ["CHECK (round_limit >= 1 AND round_limit <= 100)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interviews.planner_interviews_session_id_tenant_id_repository_id_fkey",
+      "definition": [
+        "FOREIGN KEY (session_id, tenant_id, repository_id) REFERENCES planner_sessions(id, tenant_id, repository_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interviews.planner_interviews_session_key_check",
+      "definition": [
+        "CHECK (octet_length(session_key) >= 1 AND octet_length(session_key) <= 200 AND session_key ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interviews.planner_interviews_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interviews.planner_interviews_tenant_id_repository_id_session_key_key",
+      "definition": ["UNIQUE (tenant_id, repository_id, session_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_interviews.planner_interviews_tenant_id_session_id_key",
+      "definition": ["UNIQUE (tenant_id, session_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "planner_receipts.planner_receipts_attempt_id_session_id_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (attempt_id, session_id, tenant_id) REFERENCES planner_attempts(id, session_id, tenant_id)",
@@ -24159,6 +26245,11 @@
         true,
         null
       ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_sessions.planner_sessions_interview_scope_key",
+      "definition": ["UNIQUE (id, tenant_id, repository_id)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -27862,6 +29953,16 @@
     },
     {
       "kind": "function",
+      "name": "validate_planner_interview_record()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_planner_interview_record()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE interview uuid; round uuid; existing boolean; round_count integer; lim integer; fence_ok boolean;\nBEGIN\n  -- Advisory-lock waiters need a new snapshot for each subsequent read. A\n  -- repeatable-read or serializable snapshot may predate the sealed/completed\n  -- record even after its writer releases the lock.\n  IF current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'planner interview mutations require read committed isolation' USING ERRCODE='25001';\n  END IF;\n  IF TG_TABLE_NAME = 'planner_interview_rounds' THEN\n    PERFORM pg_advisory_xact_lock(hashtextextended('planner-interview:' || NEW.tenant_id::text || ':' || NEW.interview_id::text, 0));\n    EXECUTE format('SELECT round_limit FROM %I.planner_interviews WHERE tenant_id=$1 AND id=$2',TG_TABLE_SCHEMA)\n      INTO lim USING NEW.tenant_id,NEW.interview_id;\n    EXECUTE format('SELECT count(*) FROM %I.planner_interview_rounds WHERE tenant_id=$1 AND interview_id=$2',TG_TABLE_SCHEMA)\n      INTO round_count USING NEW.tenant_id,NEW.interview_id;\n    IF lim IS NULL OR NEW.round_number <> round_count+1 OR NEW.round_number > lim THEN\n      RAISE EXCEPTION 'invalid interview round number';\n    END IF;\n    interview := NEW.interview_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_engagements' OR TG_TABLE_NAME = 'planner_interview_completions' THEN\n    interview := NEW.interview_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_questions' OR TG_TABLE_NAME = 'planner_interview_round_seals' THEN\n    round := NEW.round_id;\n    interview := NEW.interview_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_options' THEN\n    EXECUTE format('SELECT round_id,interview_id FROM %I.planner_interview_questions WHERE tenant_id=$1 AND id=$2',TG_TABLE_SCHEMA)\n      INTO round,interview USING NEW.tenant_id,NEW.question_id;\n  ELSIF TG_TABLE_NAME = 'planner_interview_answers' THEN\n    interview := NEW.interview_id;\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_interview_observations WHERE tenant_id=$1 AND id=$2 AND interview_id=$3 AND round_id=$4 AND outcome=''accepted'')',TG_TABLE_SCHEMA)\n      INTO existing USING NEW.tenant_id,NEW.observation_id,NEW.interview_id,NEW.round_id;\n    IF NOT existing THEN RAISE EXCEPTION 'accepted interview observation required'; END IF;\n  ELSIF TG_TABLE_NAME = 'planner_interview_observations' THEN\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %1$I.planner_comment_fences f JOIN %1$I.planner_interviews i ON i.tenant_id=f.tenant_id AND i.session_id=f.session_id JOIN %1$I.planner_interview_rounds r ON r.tenant_id=i.tenant_id AND r.interview_id=i.id AND r.comment_id=f.comment_id WHERE f.tenant_id=$1 AND f.id=$2 AND f.reference_id=$3 AND i.id=$4 AND r.id=$5)',TG_TABLE_SCHEMA)\n      INTO fence_ok USING NEW.tenant_id,NEW.fence_id,NEW.reference_id,NEW.interview_id,NEW.round_id;\n    IF NOT fence_ok THEN RAISE EXCEPTION 'interview observation fence mismatch'; END IF;\n    IF NEW.outcome = 'accepted' THEN interview := NEW.interview_id; END IF;\n  END IF;\n  IF interview IS NOT NULL THEN\n    PERFORM pg_advisory_xact_lock(hashtextextended('planner-interview:' || NEW.tenant_id::text || ':' || interview::text, 0));\n  END IF;\n  IF round IS NOT NULL THEN\n    EXECUTE format('SELECT id FROM %I.planner_interview_rounds WHERE tenant_id=$1 AND id=$2',TG_TABLE_SCHEMA)\n      INTO round USING NEW.tenant_id,round;\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_interview_round_seals WHERE tenant_id=$1 AND round_id=$2)',TG_TABLE_SCHEMA)\n      INTO existing USING NEW.tenant_id,round;\n    IF existing THEN RAISE EXCEPTION 'interview round is sealed'; END IF;\n    IF TG_TABLE_NAME = 'planner_interview_round_seals' THEN\n      EXECUTE format('SELECT count(*) FROM %I.planner_interview_questions WHERE tenant_id=$1 AND round_id=$2',TG_TABLE_SCHEMA)\n        INTO round_count USING NEW.tenant_id,round;\n      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %1$I.planner_interview_questions q WHERE q.tenant_id=$1 AND q.round_id=$2 AND NOT EXISTS (SELECT 1 FROM %1$I.planner_interview_options o WHERE o.tenant_id=q.tenant_id AND o.question_id=q.id))',TG_TABLE_SCHEMA)\n        INTO existing USING NEW.tenant_id,round;\n      IF round_count < 1 OR round_count > 3 OR existing THEN RAISE EXCEPTION 'interview round requires questions and options'; END IF;\n    END IF;\n  END IF;\n  IF interview IS NOT NULL THEN\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_interview_completions WHERE tenant_id=$1 AND interview_id=$2)',TG_TABLE_SCHEMA)\n      INTO existing USING NEW.tenant_id,interview;\n    IF existing THEN RAISE EXCEPTION 'interview is complete'; END IF;\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "validate_planner_send_resolution()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_planner_send_resolution()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE valid boolean;\nBEGIN\n  EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_receipts WHERE tenant_id=$1 AND id=$2 AND state=''sending'' AND lease_epoch=$3 AND lease_owner=$4 AND lease_until>clock_timestamp() FOR SHARE)',TG_TABLE_SCHEMA)\n    INTO STRICT valid USING NEW.tenant_id,NEW.receipt_id,NEW.lease_epoch,NEW.lease_owner;\n  IF NOT valid OR NEW.retry_not_before < clock_timestamp() - interval '1 second'\n    OR NEW.retry_not_before > clock_timestamp() + interval '7 days'\n    OR (NEW.reason='rate_limited' AND NEW.retry_not_before < clock_timestamp() + interval '59 seconds')\n  THEN RAISE EXCEPTION 'invalid planner send resolution'; END IF;\n  RETURN NEW;\nEND $function$\n",
@@ -30417,6 +32518,396 @@
     },
     {
       "kind": "index",
+      "name": "planner_interview_answers_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_answers_pkey ON <fixture_schema>.planner_interview_answers USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_answers_tenant_id_observation_id_question_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_answers_tenant_id_observation_id_question_key ON <fixture_schema>.planner_interview_answers USING btree (tenant_id, observation_id, question_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_completions_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_completions_pkey ON <fixture_schema>.planner_interview_completions USING btree (tenant_id, interview_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_engagements_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_engagements_pkey ON <fixture_schema>.planner_interview_engagements USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_engagements_tenant_id_interview_id_specia_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_engagements_tenant_id_interview_id_specia_key ON <fixture_schema>.planner_interview_engagements USING btree (tenant_id, interview_id, specialist_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_observation_id_tenant_id_interview_id_rou_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_observation_id_tenant_id_interview_id_rou_key ON <fixture_schema>.planner_interview_observations USING btree (id, tenant_id, interview_id, round_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_observations_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_observations_pkey ON <fixture_schema>.planner_interview_observations USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_observations_tenant_id_fence_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_observations_tenant_id_fence_id_key ON <fixture_schema>.planner_interview_observations USING btree (tenant_id, fence_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_observations_terminal_reference",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_observations_terminal_reference ON <fixture_schema>.planner_interview_observations USING btree (tenant_id, reference_id) WHERE (outcome <> 'unavailable'::text)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_options_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_options_pkey ON <fixture_schema>.planner_interview_options USING btree (tenant_id, question_id, option_key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_questions_id_tenant_id_interview_id_round_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_questions_id_tenant_id_interview_id_round_key ON <fixture_schema>.planner_interview_questions USING btree (id, tenant_id, interview_id, round_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_questions_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_questions_id_tenant_id_key ON <fixture_schema>.planner_interview_questions USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_questions_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_questions_pkey ON <fixture_schema>.planner_interview_questions USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_questions_tenant_id_interview_id_question_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_questions_tenant_id_interview_id_question_key ON <fixture_schema>.planner_interview_questions USING btree (tenant_id, interview_id, question_number)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_questions_tenant_id_round_id_position_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_questions_tenant_id_round_id_position_key ON <fixture_schema>.planner_interview_questions USING btree (tenant_id, round_id, \"position\")",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_round_seals_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_round_seals_pkey ON <fixture_schema>.planner_interview_round_seals USING btree (tenant_id, round_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_round_seals_round_id_tenant_id_interview__key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_round_seals_round_id_tenant_id_interview__key ON <fixture_schema>.planner_interview_round_seals USING btree (round_id, tenant_id, interview_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_rounds_id_tenant_id_interview_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_rounds_id_tenant_id_interview_id_key ON <fixture_schema>.planner_interview_rounds USING btree (id, tenant_id, interview_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_rounds_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_rounds_id_tenant_id_key ON <fixture_schema>.planner_interview_rounds USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_rounds_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_rounds_pkey ON <fixture_schema>.planner_interview_rounds USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_rounds_tenant_id_comment_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_rounds_tenant_id_comment_id_key ON <fixture_schema>.planner_interview_rounds USING btree (tenant_id, comment_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interview_rounds_tenant_id_interview_id_round_numbe_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interview_rounds_tenant_id_interview_id_round_numbe_key ON <fixture_schema>.planner_interview_rounds USING btree (tenant_id, interview_id, round_number)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interviews_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interviews_id_tenant_id_key ON <fixture_schema>.planner_interviews USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interviews_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interviews_pkey ON <fixture_schema>.planner_interviews USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interviews_tenant_id_repository_id_session_key_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interviews_tenant_id_repository_id_session_key_key ON <fixture_schema>.planner_interviews USING btree (tenant_id, repository_id, session_key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_interviews_tenant_id_session_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interviews_tenant_id_session_id_key ON <fixture_schema>.planner_interviews USING btree (tenant_id, session_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "planner_receipts_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX planner_receipts_id_tenant_id_key ON <fixture_schema>.planner_receipts USING btree (id, tenant_id)",
@@ -30480,6 +32971,21 @@
       "name": "planner_sessions_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX planner_sessions_id_tenant_id_key ON <fixture_schema>.planner_sessions USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_sessions_interview_scope_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_sessions_interview_scope_key ON <fixture_schema>.planner_sessions USING btree (id, tenant_id, repository_id)",
         true,
         true,
         true,
@@ -40880,6 +43386,1363 @@
     },
     {
       "kind": "index_column",
+      "name": "planner_interview_answers_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_answers_tenant_id_observation_id_question_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_answers_tenant_id_observation_id_question_key.2",
+      "definition": [
+        "observation_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_answers_tenant_id_observation_id_question_key.3",
+      "definition": [
+        "question_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_completions_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_completions_pkey.2",
+      "definition": [
+        "interview_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_engagements_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_engagements_tenant_id_interview_id_specia_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_engagements_tenant_id_interview_id_specia_key.2",
+      "definition": [
+        "interview_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_engagements_tenant_id_interview_id_specia_key.3",
+      "definition": [
+        "specialist_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_observation_id_tenant_id_interview_id_rou_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_observation_id_tenant_id_interview_id_rou_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_observation_id_tenant_id_interview_id_rou_key.3",
+      "definition": [
+        "interview_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_observation_id_tenant_id_interview_id_rou_key.4",
+      "definition": [
+        "round_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_observations_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_observations_tenant_id_fence_id_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_observations_tenant_id_fence_id_key.2",
+      "definition": [
+        "fence_id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_observations_terminal_reference.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_observations_terminal_reference.2",
+      "definition": [
+        "reference_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_options_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_options_pkey.2",
+      "definition": [
+        "question_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_options_pkey.3",
+      "definition": [
+        "option_key",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_id_tenant_id_interview_id_round_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_id_tenant_id_interview_id_round_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_id_tenant_id_interview_id_round_key.3",
+      "definition": [
+        "interview_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_id_tenant_id_interview_id_round_key.4",
+      "definition": [
+        "round_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_id_tenant_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_tenant_id_interview_id_question_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_tenant_id_interview_id_question_key.2",
+      "definition": [
+        "interview_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_tenant_id_interview_id_question_key.3",
+      "definition": [
+        "question_number",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_tenant_id_round_id_position_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_tenant_id_round_id_position_key.2",
+      "definition": [
+        "round_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_questions_tenant_id_round_id_position_key.3",
+      "definition": [
+        "position",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_round_seals_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_round_seals_pkey.2",
+      "definition": [
+        "round_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_round_seals_round_id_tenant_id_interview__key.1",
+      "definition": [
+        "round_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_round_seals_round_id_tenant_id_interview__key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_round_seals_round_id_tenant_id_interview__key.3",
+      "definition": [
+        "interview_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_id_tenant_id_interview_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_id_tenant_id_interview_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_id_tenant_id_interview_id_key.3",
+      "definition": [
+        "interview_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_id_tenant_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_tenant_id_comment_id_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_tenant_id_comment_id_key.2",
+      "definition": [
+        "comment_id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_tenant_id_interview_id_round_numbe_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_tenant_id_interview_id_round_numbe_key.2",
+      "definition": [
+        "interview_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interview_rounds_tenant_id_interview_id_round_numbe_key.3",
+      "definition": [
+        "round_number",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interviews_id_tenant_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interviews_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interviews_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interviews_tenant_id_repository_id_session_key_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interviews_tenant_id_repository_id_session_key_key.2",
+      "definition": [
+        "repository_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interviews_tenant_id_repository_id_session_key_key.3",
+      "definition": [
+        "session_key",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interviews_tenant_id_session_id_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interviews_tenant_id_session_id_key.2",
+      "definition": [
+        "session_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "planner_receipts_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -41090,6 +44953,75 @@
       "name": "planner_sessions_id_tenant_id_key.2",
       "definition": [
         "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_sessions_interview_scope_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_sessions_interview_scope_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_sessions_interview_scope_key.3",
+      "definition": [
+        "repository_id",
         "uuid",
         false,
         "",
@@ -49483,6 +53415,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"planner_comment_fences\", \"planner_interview_observation_fence_id_tenant_id_reference_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_comment_fences\", \"planner_interview_observation_fence_id_tenant_id_reference_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"planner_delivery_observations\", \"planner_delivery_observations_attempt_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -49623,6 +53565,336 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"planner_interview_answers\", \"planner_interview_answers_observation_id_tenant_id_intervi_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_answers\", \"planner_interview_answers_observation_id_tenant_id_intervi_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_answers\", \"planner_interview_answers_question_id_tenant_id_interview__fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_answers\", \"planner_interview_answers_question_id_tenant_id_interview__fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_answers\", \"planner_interview_answers_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_answers\", \"planner_interview_answers_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_answers\", \"planner_interview_answers_tenant_id_question_id_option_key_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_answers\", \"planner_interview_answers_tenant_id_question_id_option_key_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_completions\", \"planner_interview_completions_interview_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_completions\", \"planner_interview_completions_interview_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_completions\", \"planner_interview_completions_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_completions\", \"planner_interview_completions_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_engagements\", \"planner_interview_engagements_interview_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_engagements\", \"planner_interview_engagements_interview_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_engagements\", \"planner_interview_engagements_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_engagements\", \"planner_interview_engagements_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_engagements\", \"planner_interview_questions_tenant_id_interview_id_special_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_engagements\", \"planner_interview_questions_tenant_id_interview_id_special_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_observations\", \"planner_interview_answers_observation_id_tenant_id_intervi_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_observations\", \"planner_interview_answers_observation_id_tenant_id_intervi_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_observations\", \"planner_interview_observation_fence_id_tenant_id_reference_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_observations\", \"planner_interview_observation_fence_id_tenant_id_reference_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_observations\", \"planner_interview_observation_round_id_tenant_id_interview_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_observations\", \"planner_interview_observation_round_id_tenant_id_interview_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_observations\", \"planner_interview_observations_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_observations\", \"planner_interview_observations_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_options\", \"planner_interview_answers_tenant_id_question_id_option_key_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_options\", \"planner_interview_answers_tenant_id_question_id_option_key_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_options\", \"planner_interview_options_question_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_options\", \"planner_interview_options_question_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_options\", \"planner_interview_options_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_options\", \"planner_interview_options_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_questions\", \"planner_interview_answers_question_id_tenant_id_interview__fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_questions\", \"planner_interview_answers_question_id_tenant_id_interview__fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_questions\", \"planner_interview_options_question_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_questions\", \"planner_interview_options_question_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_questions\", \"planner_interview_questions_round_id_tenant_id_interview_i_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_questions\", \"planner_interview_questions_round_id_tenant_id_interview_i_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_questions\", \"planner_interview_questions_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_questions\", \"planner_interview_questions_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_questions\", \"planner_interview_questions_tenant_id_interview_id_special_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_questions\", \"planner_interview_questions_tenant_id_interview_id_special_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_round_seals\", \"planner_interview_observation_round_id_tenant_id_interview_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_round_seals\", \"planner_interview_observation_round_id_tenant_id_interview_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_round_seals\", \"planner_interview_round_seals_round_id_tenant_id_interview_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_round_seals\", \"planner_interview_round_seals_round_id_tenant_id_interview_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_round_seals\", \"planner_interview_round_seals_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_round_seals\", \"planner_interview_round_seals_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_rounds\", \"planner_interview_questions_round_id_tenant_id_interview_i_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_rounds\", \"planner_interview_questions_round_id_tenant_id_interview_i_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_rounds\", \"planner_interview_round_seals_round_id_tenant_id_interview_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_rounds\", \"planner_interview_round_seals_round_id_tenant_id_interview_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_rounds\", \"planner_interview_rounds_interview_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_rounds\", \"planner_interview_rounds_interview_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_rounds\", \"planner_interview_rounds_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interview_rounds\", \"planner_interview_rounds_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_interview_completions_interview_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_interview_completions_interview_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_interview_engagements_interview_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_interview_engagements_interview_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_interview_rounds_interview_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_interview_rounds_interview_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_interviews_session_id_tenant_id_repository_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_interviews_session_id_tenant_id_repository_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_interviews_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_interviews_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"planner_receipts\", \"planner_receipts_attempt_id_session_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -49729,6 +54001,16 @@
     {
       "kind": "internal_trigger",
       "name": "[\"planner_sessions\", \"planner_dry_run_authorizations_session_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_sessions\", \"planner_interviews_session_id_tenant_id_repository_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_sessions\", \"planner_interviews_session_id_tenant_id_repository_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
@@ -51039,6 +55321,96 @@
     {
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"planner_ignored_deliveries_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_answers_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_answers_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_completions_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_completions_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_engagements_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_engagements_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_observations_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_observations_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_options_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_options_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_questions_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_questions_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_round_seals_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_round_seals_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_rounds_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interview_rounds_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interviews_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_interviews_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
@@ -52845,6 +57217,222 @@
     },
     {
       "kind": "policy",
+      "name": "planner_interview_answers.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_answers.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_completions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_completions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_engagements.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_engagements.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_observations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_observations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_options.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_options.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_questions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_questions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_round_seals.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_round_seals.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_rounds.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interview_rounds.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interviews.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_interviews.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "planner_receipts.ctr_tenant_access",
       "definition": [
         "*",
@@ -54625,6 +59213,186 @@
     },
     {
       "kind": "relation",
+      "name": "planner_interview_answers",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_interview_completions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_interview_engagements",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_interview_observations",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_interview_options",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_interview_questions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_interview_round_seals",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_interview_rounds",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_interviews",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "planner_receipts",
       "definition": [
         "r",
@@ -56163,6 +60931,249 @@
       "name": "planner_ignored_deliveries.prevent_truncate",
       "definition": [
         "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_ignored_deliveries FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_answers.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_interview_answers FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_answers.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_interview_answers FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_answers.validate_interview_record",
+      "definition": [
+        "CREATE TRIGGER validate_interview_record BEFORE INSERT ON planner_interview_answers FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_completions.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_interview_completions FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_completions.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_interview_completions FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_completions.validate_interview_record",
+      "definition": [
+        "CREATE TRIGGER validate_interview_record BEFORE INSERT ON planner_interview_completions FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_engagements.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_interview_engagements FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_engagements.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_interview_engagements FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_engagements.validate_interview_record",
+      "definition": [
+        "CREATE TRIGGER validate_interview_record BEFORE INSERT ON planner_interview_engagements FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_observations.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_interview_observations FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_observations.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_interview_observations FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_observations.validate_interview_record",
+      "definition": [
+        "CREATE TRIGGER validate_interview_record BEFORE INSERT ON planner_interview_observations FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_options.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_interview_options FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_options.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_interview_options FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_options.validate_interview_record",
+      "definition": [
+        "CREATE TRIGGER validate_interview_record BEFORE INSERT ON planner_interview_options FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_questions.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_interview_questions FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_questions.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_interview_questions FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_questions.validate_interview_record",
+      "definition": [
+        "CREATE TRIGGER validate_interview_record BEFORE INSERT ON planner_interview_questions FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_round_seals.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_interview_round_seals FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_round_seals.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_interview_round_seals FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_round_seals.validate_interview_record",
+      "definition": [
+        "CREATE TRIGGER validate_interview_record BEFORE INSERT ON planner_interview_round_seals FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_rounds.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_interview_rounds FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_rounds.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_interview_rounds FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interview_rounds.validate_interview_record",
+      "definition": [
+        "CREATE TRIGGER validate_interview_record BEFORE INSERT ON planner_interview_rounds FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interviews.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_interviews FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interviews.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_interviews FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_interviews.validate_interview_record",
+      "definition": [
+        "CREATE TRIGGER validate_interview_record BEFORE INSERT ON planner_interviews FOR EACH ROW EXECUTE FUNCTION validate_planner_interview_record()",
         "O",
         null
       ]
