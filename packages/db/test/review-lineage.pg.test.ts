@@ -36,9 +36,21 @@ describe.runIf(enabled)('review lineage migration', () => {
       try {
         await client.query(`SET search_path TO "${f.schema}", public`);
         await client.query('BEGIN');
+        // The shared matrix also covers tables introduced after this migration.
+        const legacy = new Set(
+          (
+            await client.query<{ tablename: string }>(
+              'SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = $1',
+              [f.schema],
+            )
+          ).rows.map(({ tablename }) => tablename),
+        );
+        expect(legacy.has('model_invocations')).toBe(true);
+        expect(legacy.has('finding_votes')).toBe(true);
+        for (const table of newTables) expect(legacy.has(table)).toBe(false);
         for (const graph of graphs) {
           for (const step of graph) {
-            if (!newTables.has(step.table)) await client.query(insertStep(step));
+            if (legacy.has(step.table)) await client.query(insertStep(step));
             if (step.table === 'finding_votes') break;
           }
           await client.query(
@@ -231,6 +243,9 @@ describe.runIf(enabled)('review lineage migration', () => {
         } finally {
           owner.release();
         }
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
       } finally {
         client.release();
       }
