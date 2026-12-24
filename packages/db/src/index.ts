@@ -227,3 +227,9 @@ export {
   type NormalizedFindingObservation,
   type NormalizedFindingReceipt,
 } from './normalized-findings.js';
+
+export {
+  bindAgentManifestToRun,
+  AgentManifestBindingError,
+  type AgentManifestLoader,
+} from './agent-manifest-binding.js';

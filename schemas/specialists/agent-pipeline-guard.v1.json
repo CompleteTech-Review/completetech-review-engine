@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "pipeline-guard",
+  "name": "PipelineGuard",
+  "version": "0.1.0",
+  "scope": "Review GitHub Actions workflows, build definitions, deployment scripts and release automation.",
+  "disciplines": ["pipeline-guard"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["actionlint", "zizmor", "hadolint", "actions-run-history"],
+    "1": ["disposable-deployment-smoke-tests"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "pipeline-guard-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "pipeline-guard-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "unsafe-ci-pattern": "medium",
+    "broken-workflow": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "scale-architect",
+  "name": "ScaleArchitect",
+  "version": "0.1.0",
+  "scope": "Review horizontal scaling, queues, partitioning, caches and consistency models.",
+  "disciplines": ["scale-architect"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["hpa-manifest-validation", "queue-config-review", "cache-config-review"],
+    "1": ["k6-stress", "toxiproxy", "broker-diagnostics"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "scale-architect-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "scale-architect-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "capacity-bottleneck": "medium",
+    "consistency-risk": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

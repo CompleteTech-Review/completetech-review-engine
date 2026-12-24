@@ -17,6 +17,7 @@ export function validateInventory(
   directory: string,
   expectedNames: readonly string[],
   validators: Validators,
+  inspect?: (name: string, value: unknown) => void,
 ): string[] {
   const entries = readdirSync(directory, { withFileTypes: true })
     .filter((entry) => /^agent/i.test(entry.name))
@@ -47,6 +48,7 @@ export function validateInventory(
     if (!schema || !runtime.success) throw new Error(`${name}: invalid manifest`);
     if (!isDeepStrictEqual(runtime.data, value))
       throw new Error(`${name}: runtime changed manifest`);
+    inspect?.(entry.name, value);
   }
   return entries.map((entry) => entry.name);
 }

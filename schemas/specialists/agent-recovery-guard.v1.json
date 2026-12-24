@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "key": "recovery-guard",
+  "name": "RecoveryGuard",
+  "version": "0.1.0",
+  "scope": "Review backups, snapshots, restore procedures, DR automation and failover.",
+  "disciplines": ["recovery-guard"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": [
+      "restic-config-review",
+      "borg-config-review",
+      "pgbackrest-config-review",
+      "velero-config-review"
+    ],
+    "1": ["isolated-restore-drill", "rpo-rto-measurements"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "recovery-guard-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "recovery-guard-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "backup-recoverability": "medium",
+    "missing-recovery-procedure": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

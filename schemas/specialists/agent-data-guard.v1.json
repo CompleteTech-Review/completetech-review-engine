@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "data-guard",
+  "name": "DataGuard",
+  "version": "0.1.0",
+  "scope": "Review SQL, migrations, schema definitions, constraints, transactions and indexes.",
+  "disciplines": ["data-guard"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["sqlfluff", "migration-diff"],
+    "1": ["temporary-database-migration", "explain", "pgtap"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "data-guard-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "data-guard-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "unsafe-migration": "medium",
+    "missing-constraint": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": false,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

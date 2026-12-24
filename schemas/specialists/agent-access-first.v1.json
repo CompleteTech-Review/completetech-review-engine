@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "access-first",
+  "name": "AccessFirst",
+  "version": "0.1.0",
+  "scope": "Review HTML semantics, ARIA, keyboard navigation, focus management and contrast.",
+  "disciplines": ["access-first"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["static-semantics-aria-lint", "wcag-rule-mapping"],
+    "1": ["axe-core", "pa11y", "playwright-keyboard-focus"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "access-first-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "access-first-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "keyboard-access": "medium",
+    "semantic-accessibility": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

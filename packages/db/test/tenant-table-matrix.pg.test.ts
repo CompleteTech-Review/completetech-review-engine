@@ -19,6 +19,7 @@ const globalTables: Record<string, string> = {
   schema_migrations: 'Migration journal, owned by the migration runner.',
   plans: 'Global public/private plan catalog; tenant grants are forbidden.',
   agent_manifests: 'Global versioned agent catalog; tenant grants are forbidden.',
+  agent_manifest_retention: 'Global usage markers for catalog versions, with no tenant access.',
   security_audit_events: 'Unknown-tenant denials; separate append-only audit capability.',
   webhook_installation_routes:
     'Global installation routing identity; separate metadata capability.',

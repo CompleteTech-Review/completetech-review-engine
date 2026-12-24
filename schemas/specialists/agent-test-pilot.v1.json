@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "test-pilot",
+  "name": "TestPilot",
+  "version": "0.1.0",
+  "scope": "Review unit, integration, E2E, regression, property-based and mutation tests.",
+  "disciplines": ["test-pilot"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["changed-code-test-mapping", "check-run-results"],
+    "1": ["test-runs", "coverage", "hypothesis", "fast-check", "stryker"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "test-pilot-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "test-pilot-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "missing-test-scenario": "medium",
+    "weak-assertion": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "perf-lens",
+  "name": "PerfLens",
+  "version": "0.1.0",
+  "scope": "Review algorithms, rendering cost, memory, CPU, database access patterns and request latency.",
+  "disciplines": ["perf-lens"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["complexity-review", "data-access-pattern-review"],
+    "1": ["k6", "lighthouse-ci", "hyperfine", "criterion-rs", "jmh", "profiler"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "perf-lens-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "perf-lens-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "performance-regression": "medium",
+    "data-access-bottleneck": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

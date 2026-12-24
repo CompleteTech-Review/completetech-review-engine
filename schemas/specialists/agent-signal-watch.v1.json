@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "signal-watch",
+  "name": "SignalWatch",
+  "version": "0.1.0",
+  "scope": "Review logs, metrics, distributed traces, health endpoints and alert rules.",
+  "disciplines": ["signal-watch"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["promtool", "structured-log-schema-validation"],
+    "1": ["telemetry-integration-tests", "grafana-comparison", "prometheus-comparison"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "signal-watch-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "signal-watch-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "missing-telemetry": "medium",
+    "inadequate-alert": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}
