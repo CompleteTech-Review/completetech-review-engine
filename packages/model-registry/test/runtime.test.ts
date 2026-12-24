@@ -96,6 +96,8 @@ function harness(initial: RegistrySelection | undefined = selection(), timeoutMs
     revokeConnection: unused,
     setModelEnabled: unused,
     recordHealth: unused,
+    recordProbe: unused,
+    listProbes: unused,
   };
   const respond = vi.fn(() => ({
     outcome: 'success' as const,

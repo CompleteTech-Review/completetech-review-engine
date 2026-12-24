@@ -320,8 +320,8 @@ and it does not close #320.
   accepted before, is now rejected when a key is computed and when a fixture set is built.
 - **Still open for full #320 acceptance.** (1) Actual vendor acceptance and conformance
   for every enabled adapter, beyond owned protocol evidence. (2) A tool-call
-  representation and its contract. The current port has none. (3) A persisted model
-  registry (#327, #328) that records conformance results. (4) Live acceptance under
+  representation and its contract. The current port has none. (3) Evidence for the
+  complete conformance suite beyond the stored text and JSON profile. (4) Live acceptance under
   separate authorization. That depends on the decision in
   [ADR 0002](../adr/0002-managed-inference-providers.md) and on provider terms (#856).
 
@@ -336,8 +336,9 @@ and it does not close #320.
 - Owned supported-port cases now run against both the mock and actual Anthropic
   HTTP codec. `probeProviderCapabilities` performs explicit adapter invocations
   and reports the exact tested profile, unsupported tool calls and unexercised
-  live error/cache/terms/retention conditions. Its output is not by itself a
-  persisted registry record or live-vendor attestation. Live conformance remains
+  live error/cache/terms/retention conditions. The registry runtime stores
+  [bounded probe receipts](model-probe-receipts.md) with the model version and
+  health update. Transport provenance remains unattested. Live conformance remains
   open under `CTR-E06-F02-T01`.
 - The port and probe expose token usage, including cached input totals for
   Anthropic. Durable per-invocation costing/reconciliation remains

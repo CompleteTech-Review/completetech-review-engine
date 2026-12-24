@@ -139,3 +139,9 @@ stored record. An item key identifies one item in the manifest and one
 readback in its receipt. The manifest has one seal and the receipt has one
 completion. These keys govern storage only. A trusted writer must separately
 reconcile any ambiguous remote operation before attempting another write.
+
+Migration 0065 stores one receipt per tenant and probe invocation ID. The
+registry assigns a fresh ID to each invocation and retains it for the store
+operation. Reusing the ID rejects the transaction, including its health update.
+Inspect the stored result before treating a duplicate as an equivalent retry.
+Repeating the provider call is a new invocation.

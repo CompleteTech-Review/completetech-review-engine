@@ -298,6 +298,7 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
       'model_registry_versions',
       'model_registry_states',
       'provider_activation_reviews',
+      'model_probe_receipts',
     ]) {
       await fixture.admin.query(
         `GRANT SELECT,INSERT,UPDATE,DELETE ON "${schema}"."${table}" TO "${role}"`,
@@ -654,7 +655,12 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
       'provider_activation_reviews',
     ];
     // CASCADE reaches the 0042 and 0045 foreign-key dependents of registry versions.
-    const truncateGrantTables = [...tables, 'allowed_model_pool_members', 'model_use_grants'];
+    const truncateGrantTables = [
+      ...tables,
+      'allowed_model_pool_members',
+      'model_use_grants',
+      'model_probe_receipts',
+    ];
     for (const table of truncateGrantTables) {
       await fixture.admin.query(`GRANT TRUNCATE ON "${schema}"."${table}" TO "${role}"`);
     }
@@ -1173,5 +1179,189 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
       [cancelled.id],
     );
     expect(found.rows).toHaveLength(0);
+  });
+  it('retains out-of-order evidence while health stays monotonic and fail-closed', async () => {
+    const registered = await syntheticConnection();
+    const checkedAt = '2024-01-02T00:00:00.000Z';
+    const failed = {
+      ...registered.ref,
+      id: randomUUID(),
+      checkedAt,
+      outcome: 'failed' as const,
+      usage: null,
+    };
+    const passed = {
+      ...registered.ref,
+      id: randomUUID(),
+      checkedAt,
+      outcome: 'passed' as const,
+      usage: { inputTokens: 1, outputTokens: 1 },
+    };
+    await store.recordProbe(tenantA, failed);
+    await store.recordProbe(tenantA, passed);
+    const stale = { ...passed, id: randomUUID(), checkedAt: '2024-01-01T00:00:00.000Z' };
+    await store.recordProbe(tenantA, stale);
+    expect(
+      (await store.listProbes(tenantA, registered.ref)).map((receipt) => receipt.id).sort(),
+    ).toEqual([failed.id, passed.id, stale.id].sort());
+    const health = (await store.getSelection(tenantA, registered.ref))?.model.health;
+    expect(health).toEqual({
+      status: 'unhealthy',
+      checkedAt,
+      validUntil: '2024-01-02T00:05:00.000Z',
+    });
+
+    const newerDuplicate = { ...passed, id: failed.id, checkedAt: '2024-01-03T00:00:00.000Z' };
+    await expect(store.recordProbe(tenantA, newerDuplicate)).rejects.toMatchObject({
+      reason: 'conflict',
+    });
+    expect((await store.getSelection(tenantA, registered.ref))?.model.health).toEqual(health);
+
+    for (const [tenant, reference] of [
+      [tenantA, { ...registered.ref, modelId: randomUUID() }],
+      [tenantA, { ...registered.ref, modelVersion: 2 }],
+      [tenantB, registered.ref],
+    ] as const) {
+      await expect(
+        store.recordProbe(tenant, { ...passed, ...reference, id: randomUUID() }),
+      ).rejects.toMatchObject({ reason: 'conflict' });
+      expect(await store.listProbes(tenant, reference)).toEqual([]);
+    }
+    expect((await store.getSelection(tenantA, registered.ref))?.model.health).toEqual(health);
+  });
+
+  it('retains both receipts for concurrent equal-time observations with unhealthy health', async () => {
+    const registered = await syntheticConnection();
+    const base = { ...registered.ref, checkedAt: '2024-01-02T00:00:00.000Z' };
+    const passed = {
+      ...base,
+      id: randomUUID(),
+      outcome: 'passed' as const,
+      usage: { inputTokens: 1, outputTokens: 1 },
+    };
+    const failed = { ...base, id: randomUUID(), outcome: 'failed' as const, usage: null };
+    await Promise.all([store.recordProbe(tenantA, passed), store.recordProbe(tenantA, failed)]);
+    expect(
+      (await store.listProbes(tenantA, registered.ref)).map((receipt) => receipt.id).sort(),
+    ).toEqual([passed.id, failed.id].sort());
+    expect((await store.getSelection(tenantA, registered.ref))?.model.health.status).toBe(
+      'unhealthy',
+    );
+  });
+
+  it('atomically retains bounded probe receipts, isolates tenants and rejects mutation and unsafe rollback', async () => {
+    const registered = await syntheticConnection();
+    const checkedAt = new Date().toISOString();
+    const observation = {
+      ...registered.ref,
+      id: randomUUID(),
+      checkedAt,
+      outcome: 'passed' as const,
+      usage: { inputTokens: 12, outputTokens: 4 },
+    };
+    await fixture.admin.query(`REVOKE INSERT ON "${schema}".model_probe_receipts FROM "${role}"`);
+    try {
+      await expect(store.recordProbe(tenantA, observation)).rejects.toMatchObject({
+        reason: 'unavailable',
+      });
+      expect((await store.getSelection(tenantA, registered.ref))?.model.health.status).toBe(
+        'unknown',
+      );
+      expect(await store.listProbes(tenantA, registered.ref)).toEqual([]);
+    } finally {
+      await fixture.admin.query(`GRANT INSERT ON "${schema}".model_probe_receipts TO "${role}"`);
+    }
+    await store.recordProbe(tenantA, observation);
+    const receipts = await store.listProbes(tenantA, registered.ref);
+    expect(receipts).toEqual([
+      {
+        ...observation,
+        profile: 'ctr-provider-text-json/v1',
+        evidence: 'adapter-invocation',
+        transportProvenance: 'unattested',
+        checks: [
+          'invalid_request_rejection',
+          'pre_cancel_rejection',
+          'structured_invoke',
+          'stream_completion',
+        ],
+        unsupported: ['tool_calls'],
+        notExercised: ['live_error_conditions', 'cache_hit', 'terms_eligibility', 'retention'],
+      },
+    ]);
+    await expect(store.recordProbe(tenantA, observation)).rejects.toMatchObject({
+      reason: 'conflict',
+    });
+    await expect(
+      store.recordProbe(tenantA, { ...observation, outcome: 'failed', usage: null }),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    expect(await store.listProbes(tenantA, registered.ref)).toEqual(receipts);
+    expect(await store.listProbes(tenantB, registered.ref)).toEqual([]);
+    expect((await store.getSelection(tenantA, registered.ref))?.model.health.status).toBe(
+      'healthy',
+    );
+    await expect(
+      store.recordProbe(tenantA, {
+        ...registered.ref,
+        id: randomUUID(),
+        checkedAt,
+        outcome: 'failed',
+        usage: { inputTokens: 1, outputTokens: 1 },
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid_input' });
+    await expect(
+      direct(
+        directPool,
+        tenantA,
+        `INSERT INTO model_probe_receipts (tenant_id,id,model_id,model_version,checked_at,outcome,profile,evidence,transport_provenance,input_tokens,output_tokens) VALUES ($1,$2,$3,$4,'infinity','passed','ctr-provider-text-json/v1','adapter-invocation','unattested',1,1)`,
+        [tenantA, randomUUID(), registered.ref.modelId, registered.ref.modelVersion],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      fixture.admin.query(`DELETE FROM "${schema}".model_probe_receipts`),
+    ).rejects.toThrow();
+    await expect(
+      fixture.admin.query(`TRUNCATE "${schema}".model_probe_receipts`),
+    ).rejects.toThrow();
+    const down = await readFile(
+      new URL('../migrations/0065_model_probe_receipts.down.sql', import.meta.url),
+      'utf8',
+    );
+    const owner = await fixture.worker.connect();
+    try {
+      await owner.query('BEGIN');
+      await owner.query(
+        "SELECT set_config('search_path',$1,true),set_config('app.tenant_id',$2,true)",
+        [`"${schema}", public`, tenantB],
+      );
+      expect(
+        (await owner.query('SELECT count(*)::int AS n FROM model_probe_receipts')).rows[0].n,
+      ).toBe(0);
+      await expect(owner.query(down)).rejects.toMatchObject({ code: '23514' });
+      await owner.query('ROLLBACK');
+    } finally {
+      owner.release();
+    }
+    expect(await store.listProbes(tenantA, registered.ref)).toEqual(receipts);
+    const failure = {
+      ...registered.ref,
+      id: randomUUID(),
+      checkedAt: new Date(Date.parse(checkedAt) + 1).toISOString(),
+      outcome: 'failed' as const,
+      usage: null,
+    };
+    await store.recordProbe(tenantA, failure);
+    expect((await store.listProbes(tenantA, registered.ref))[0]).toEqual({
+      ...failure,
+      profile: 'ctr-provider-text-json/v1',
+      evidence: 'adapter-invocation',
+      transportProvenance: 'unattested',
+      checks: [],
+      unsupported: ['tool_calls'],
+      notExercised: ['live_error_conditions', 'cache_hit', 'terms_eligibility', 'retention'],
+    });
+    expect((await store.getSelection(tenantA, registered.ref))?.model.health.status).toBe(
+      'unhealthy',
+    );
   });
 });

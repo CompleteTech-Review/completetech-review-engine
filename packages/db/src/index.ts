@@ -160,6 +160,8 @@ export {
   type RegistryModelReference,
   type RegistryProviderId,
   type RegistrySelection,
+  type RegistryProbeInput,
+  type RegistryProbeReceipt,
   type RegistryStoreErrorReason,
   type RegistryVersionState,
 } from './model-registry.js';
