@@ -1,4 +1,5 @@
 import {
+  assertProvenance,
   normalizeSarif,
   NormalizationError,
   type NormalizedSarif,
@@ -24,8 +25,8 @@ export function normalizeCheckAnnotations(
   readonly countable: false;
   readonly evidence: NormalizedSarif;
 } {
+  assertProvenance(provenance);
   if (
-    !provenance ||
     !Number.isSafeInteger(provenance.appId) ||
     provenance.appId < 1 ||
     !Number.isSafeInteger(provenance.checkRunId) ||
@@ -39,7 +40,15 @@ export function normalizeCheckAnnotations(
     if (!value || typeof value !== 'object' || Array.isArray(value))
       throw new NormalizationError('invalid_sarif');
     const a = value as Record<string, unknown>;
+    const { start_line: startLine, end_line: endLine = startLine } = a;
+    // Keep arbitrary objects and coercions out of the bounded SARIF document.
     if (
+      typeof startLine !== 'number' ||
+      !Number.isSafeInteger(startLine) ||
+      startLine < 1 ||
+      typeof endLine !== 'number' ||
+      !Number.isSafeInteger(endLine) ||
+      endLine < startLine ||
       typeof a.path !== 'string' ||
       a.path.length > 4096 ||
       typeof a.message !== 'string' ||
@@ -71,7 +80,7 @@ export function normalizeCheckAnnotations(
         {
           physicalLocation: {
             artifactLocation: { uri: uri },
-            region: { startLine: a.start_line, endLine: a.end_line },
+            region: { startLine, endLine },
           },
         },
       ],
