@@ -453,3 +453,15 @@ cannot. This interface neither derives model-use permission from review access,
 identity or pool membership nor supplies production authorization. Synthetic tests
 are not a grant matrix. Trusted integration, a public API, production policy and
 independent review remain necessary for issue #330 acceptance.
+
+## Explicit fallback-list validation (Refs #329)
+
+`validateFallbackList` accepts an explicitly ordered list of exact model references
+and a caller-supplied snapshot of existing versions for the same tenant. It checks
+reference shape, exact membership and duplicate identities, and returns an immutable
+copy in caller order. An empty list is valid. The caller is responsible for supplying
+an accurate tenant-bound snapshot; this pure function does not query the registry or
+establish current existence, permissions, health, activation or suitability. Pool
+membership order is provenance and must not be used to infer fallback order. This
+validator does not select or invoke a model. Scheduled probes and actual selection
+remain open under #329.

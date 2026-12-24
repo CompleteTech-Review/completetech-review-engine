@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="248" viewBox="0 0 720 248" role="img" aria-labelledby="title desc">
+<title id="title">Figure 05: Taxonomy configuration</title>
+<desc id="desc">Relationships: Taxonomy definitions → Labels and issue types; Taxonomy definitions → Milestones and fields; Labels and issue types → GitHub readback; Milestones and fields → GitHub readback</desc>
+<rect x="1" y="1" width="718" height="246" fill="white" stroke="#777"/>
+<text x="20" y="30" font-family="sans-serif" font-size="18" font-weight="bold">Figure 05: Taxonomy configuration</text>
+<text x="20" y="65" font-family="sans-serif" font-size="14">Taxonomy definitions → Labels and issue types</text>
+<text x="20" y="107" font-family="sans-serif" font-size="14">Taxonomy definitions → Milestones and fields</text>
+<text x="20" y="149" font-family="sans-serif" font-size="14">Labels and issue types → GitHub readback</text>
+<text x="20" y="191" font-family="sans-serif" font-size="14">Milestones and fields → GitHub readback</text>
+</svg>
