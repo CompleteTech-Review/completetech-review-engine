@@ -104,6 +104,7 @@ beforeEach(() => {
       runId: request.runId,
       corpusDigest: begin.corpusDigest,
       configurationDigest: begin.configurationDigest,
+      configuration: begin.configuration,
       runtimeProvenance: begin.runtimeProvenance,
       baselineRunId: begin.baselineRunId ?? null,
       epoch: request.epoch,

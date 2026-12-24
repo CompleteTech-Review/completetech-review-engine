@@ -200,6 +200,11 @@
       "version": "0050",
       "name": "0050_evaluation_baseline_identity.sql",
       "checksum": "938d2be636562c44d17aede00e82e212ee50cec739d3e99b32bcf0c3654afc2f"
+    },
+    {
+      "version": "0051",
+      "name": "0051_evaluation_configuration_references.sql",
+      "checksum": "ae8e626e3ed40f8ead3400534d7b020074c635e1ab9d67404f13a2e8aeb3c9e0"
     }
   ],
   "catalog": [
@@ -21029,9 +21034,9 @@
     },
     {
       "kind": "constraint",
-      "name": "eval_runs.eval_runs_configuration_check1",
+      "name": "eval_runs.eval_runs_configuration_digest_check",
       "definition": [
-        "CHECK (((configuration ->> 'mode'::text) = 'mock-default-v1'::text AND (configuration ->> 'agent'::text) = 'mock-reviewer'::text AND (configuration ->> 'agentVersion'::text) = '1.0.0'::text AND (configuration ->> 'model'::text) = 'ctr-mock/heuristic-v1'::text AND (configuration ->> 'preset'::text) = 'default'::text) IS TRUE)",
+        "CHECK (configuration_digest ~ '^[0-9a-f]{64}$'::text)",
         false,
         false,
         true,
@@ -21040,9 +21045,9 @@
     },
     {
       "kind": "constraint",
-      "name": "eval_runs.eval_runs_configuration_digest_check",
+      "name": "eval_runs.eval_runs_configuration_reference_check",
       "definition": [
-        "CHECK (configuration_digest ~ '^[0-9a-f]{64}$'::text)",
+        "CHECK (((configuration ->> 'mode'::text) = 'mock-default-v1'::text AND (configuration ->> 'agent'::text) = 'mock-reviewer'::text AND (configuration ->> 'agentVersion'::text) = '1.0.0'::text AND (configuration ->> 'model'::text) = 'ctr-mock/heuristic-v1'::text AND (configuration ->> 'preset'::text) = 'default'::text AND (runtime_provenance ->> 'runnerVersion'::text) = 'ctr-eval/mock-default-v1'::text OR (configuration ->> 'mode'::text) = 'recorded-reference-v1'::text AND (runtime_provenance ->> 'runnerVersion'::text) = 'ctr-eval/recorded-reference-v1'::text AND configuration ?& ARRAY['mode'::text, 'agent'::text, 'agentVersion'::text, 'preset'::text, 'presetVersion'::text, 'model'::text, 'modelVersion'::text, 'perCaseTimeoutMs'::text, 'totalTimeoutMs'::text] AND (configuration - ARRAY['mode'::text, 'agent'::text, 'agentVersion'::text, 'preset'::text, 'presetVersion'::text, 'model'::text, 'modelVersion'::text, 'perCaseTimeoutMs'::text, 'totalTimeoutMs'::text]) = '{}'::jsonb AND jsonb_typeof(configuration -> 'agent'::text) = 'string'::text AND (configuration ->> 'agent'::text) ~ '^[A-Za-z0-9][A-Za-z0-9_./-]{0,127}$'::text AND jsonb_typeof(configuration -> 'agentVersion'::text) = 'string'::text AND (configuration ->> 'agentVersion'::text) ~ '^[A-Za-z0-9][A-Za-z0-9_./-]{0,127}$'::text AND jsonb_typeof(configuration -> 'preset'::text) = 'string'::text AND (configuration ->> 'preset'::text) ~ '^[A-Za-z0-9][A-Za-z0-9_./-]{0,127}$'::text AND jsonb_typeof(configuration -> 'presetVersion'::text) = 'string'::text AND (configuration ->> 'presetVersion'::text) ~ '^[A-Za-z0-9][A-Za-z0-9_./-]{0,127}$'::text AND jsonb_typeof(configuration -> 'model'::text) = 'string'::text AND (configuration ->> 'model'::text) ~ '^[A-Za-z0-9][A-Za-z0-9_./-]{0,127}$'::text AND jsonb_typeof(configuration -> 'modelVersion'::text) = 'string'::text AND (configuration ->> 'modelVersion'::text) ~ '^[A-Za-z0-9][A-Za-z0-9_./-]{0,127}$'::text AND jsonb_typeof(configuration -> 'perCaseTimeoutMs'::text) = 'number'::text AND ((configuration ->> 'perCaseTimeoutMs'::text)::numeric) >= 1::numeric AND ((configuration ->> 'perCaseTimeoutMs'::text)::numeric) <= 10000::numeric AND trunc((configuration ->> 'perCaseTimeoutMs'::text)::numeric) = ((configuration ->> 'perCaseTimeoutMs'::text)::numeric) AND jsonb_typeof(configuration -> 'totalTimeoutMs'::text) = 'number'::text AND ((configuration ->> 'totalTimeoutMs'::text)::numeric) >= 1::numeric AND ((configuration ->> 'totalTimeoutMs'::text)::numeric) <= 60000::numeric AND trunc((configuration ->> 'totalTimeoutMs'::text)::numeric) = ((configuration ->> 'totalTimeoutMs'::text)::numeric)) IS TRUE)",
         false,
         false,
         true,
@@ -21074,17 +21079,6 @@
       "name": "eval_runs.eval_runs_runtime_provenance_check",
       "definition": [
         "CHECK (jsonb_typeof(runtime_provenance) = 'object'::text)",
-        false,
-        false,
-        true,
-        null
-      ]
-    },
-    {
-      "kind": "constraint",
-      "name": "eval_runs.eval_runs_runtime_provenance_check1",
-      "definition": [
-        "CHECK (((runtime_provenance ->> 'runnerVersion'::text) = 'ctr-eval/mock-default-v1'::text) IS TRUE)",
         false,
         false,
         true,

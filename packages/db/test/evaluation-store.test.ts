@@ -147,7 +147,7 @@ describe('evaluation store plain metadata boundary', () => {
     await expect(
       store.begin({
         ...r,
-        configuration: { ...r.configuration, mode: 'live' as 'mock-default-v1' },
+        configuration: { ...r.configuration, mode: 'live' } as unknown as typeof r.configuration,
       }),
     ).rejects.toMatchObject({ reason: 'invalid_input' });
     await expect(store.begin({ ...r, configurationDigest: '1'.repeat(64) })).rejects.toMatchObject({
