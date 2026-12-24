@@ -1,0 +1,61 @@
+name: Tenant isolation nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tenant-isolation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  focused:
+    name: Focused tenant isolation checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TURBO_TELEMETRY_DISABLED: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
+      CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+      CTR_FIXTURE_TESTS: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install PostgreSQL fixture binaries
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
+      - name: Build test dependencies
+        run: pnpm exec turbo run build --filter=@ctr/api... --filter=@ctr/worker...
+      - name: Run focused checks
+        env:
+          REPORT_DIR: ${{ runner.temp }}/tenant-isolation
+        run: |
+          mkdir -p "$REPORT_DIR"
+          pnpm --filter @ctr/db exec vitest run test/tenant-table-matrix.pg.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$REPORT_DIR/sql.json"
+          pnpm --filter @ctr/github-app exec vitest run test/token-cache.test.ts test/installation-client.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$REPORT_DIR/cache.json"
+          pnpm --filter @ctr/worker exec vitest run test/task-routing.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$REPORT_DIR/queue.json"
+          pnpm --filter @ctr/api exec vitest run test/identity-service.test.ts test/identity-integration.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$REPORT_DIR/identity.json"
+          pnpm --filter @ctr/observability exec vitest run test/privacy.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$REPORT_DIR/privacy.json"
+          node scripts/check_tenant_isolation.mjs "$REPORT_DIR"
