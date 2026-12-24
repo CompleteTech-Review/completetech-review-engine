@@ -518,13 +518,8 @@ jobs:
           pnpm exec turbo run build --filter=@ctr/api... --filter=@ctr/worker^...
           --filter=@ctr/installations^... --filter=@ctr/model-registry^...
 
-      - name: Authorization HTTP and owned database contract
-        run: pnpm --filter @ctr/api exec vitest run test/authorization-integration.test.ts --maxWorkers=1
-        env:
-          CTR_FIXTURE_TESTS: '1'
-
-      - name: GitHub identity, sessions and audited HTTP contract
-        run: pnpm --filter @ctr/api exec vitest run test/identity-integration.test.ts --maxWorkers=1
+      - name: API authorization, identity and signed evidence admission
+        run: pnpm --filter @ctr/api exec vitest run test/authorization-integration.test.ts test/identity-integration.test.ts test/evidence-upload.pg.test.ts --maxWorkers=1
         env:
           CTR_FIXTURE_TESTS: '1'
 
