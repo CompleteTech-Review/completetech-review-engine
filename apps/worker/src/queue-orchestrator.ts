@@ -254,13 +254,12 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
         replayed,
       };
     } catch {
+      // An abort after issuing DeleteMessage cannot establish whether the
+      // receipt was consumed. Redelivery must use the committed disposition.
+      if (acknowledging) return { kind: 'unavailable', reason: 'acknowledgement_unknown' };
       return {
         kind: 'unavailable',
-        reason: active.aborted
-          ? 'cancelled'
-          : acknowledging
-            ? 'acknowledgement_unknown'
-            : 'handoff_failed',
+        reason: active.aborted ? 'cancelled' : 'handoff_failed',
       };
     } finally {
       clearTimeout(timer);

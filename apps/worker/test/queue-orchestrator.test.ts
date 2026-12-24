@@ -591,7 +591,6 @@ describe('cancellation and bounded queue work', () => {
     'markAttempted',
     'ensureStarted',
     'confirmStarted',
-    'delete',
   ] as const)(
     'stops after cancellation during %s and never reports a completed handoff',
     async (phase) => {
@@ -604,8 +603,104 @@ describe('cancellation and bounded queue work', () => {
         reason: 'cancelled',
       });
       expect(h.calls.at(-1)).toBe(phase);
-      if (phase !== 'delete') expect(h.queue.delete).not.toHaveBeenCalled();
+      expect(h.queue.delete).not.toHaveBeenCalled();
       expect(h.store.cancelBeforeStart).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['resolve', 'reject'] as const)(
+    'reports an unknown acknowledgement when review deletion %ss after cancellation and safely replays',
+    async (outcome) => {
+      const h = fixture();
+      const controller = new AbortController();
+      const entered = deferred<void>();
+      const finish = deferred<void>();
+      h.queue.delete.mockImplementationOnce(async () => {
+        entered.resolve();
+        await finish.promise;
+        if (outcome === 'reject') throw new Error('delete failed');
+      });
+      const consumer = createQueueOrchestrator(h.options);
+      const pending = consumer.pollOnce(controller.signal);
+      await entered.promise;
+      controller.abort();
+      finish.resolve();
+      expect(await pending).toEqual({ kind: 'unavailable', reason: 'acknowledgement_unknown' });
+      h.queue.receive.mockResolvedValueOnce({
+        deliveries: [{ ...h.message, receipt: 'retry-receipt' }],
+        rejected: [],
+      });
+      expect(await consumer.pollOnce()).toMatchObject({ kind: 'handed_off', replayed: true });
+      expect(h.admission.admit).toHaveBeenCalledOnce();
+      expect(h.store.prepare).toHaveBeenCalledOnce();
+      expect(h.queue.delete.mock.calls[1]?.[0]).toBe('retry-receipt');
+    },
+  );
+
+  it.each(['resolve', 'reject'] as const)(
+    'reports an unknown acknowledgement when deletion %ss at the fixed deadline',
+    async (outcome) => {
+      vi.useFakeTimers();
+      const h = fixture();
+      const entered = deferred<void>();
+      h.queue.delete.mockImplementationOnce(async (_, signal) => {
+        entered.resolve();
+        await new Promise<void>((resolve, reject) => {
+          signal?.addEventListener(
+            'abort',
+            () => {
+              if (outcome === 'reject') reject(new Error('delete aborted'));
+              else resolve();
+            },
+            { once: true },
+          );
+        });
+      });
+      const pending = createQueueOrchestrator({ ...h.options, timeoutMs: 100 }).pollOnce();
+      await entered.promise;
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await pending).toEqual({ kind: 'unavailable', reason: 'acknowledgement_unknown' });
+      expect(h.queue.delete).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
+  it.each(['planner', 'cancelled handoff'] as const)(
+    'reports an unknown acknowledgement on cancellation during %s deletion',
+    async (branch) => {
+      const h = fixture();
+      const controller = new AbortController();
+      const entered = deferred<void>();
+      const finish = deferred<void>();
+      h.queue.delete.mockImplementationOnce(async () => {
+        entered.resolve();
+        await finish.promise;
+      });
+      const planner = {
+        process: vi.fn(async () => ({
+          kind: 'ignored_delivery' as const,
+          ackable: true as const,
+          auditId: 'audit',
+          reason: 'bot' as const,
+          plannerWrites: false as const,
+        })),
+      };
+      if (branch === 'planner') {
+        h.store.resolve.mockResolvedValueOnce({ kind: 'unavailable', reason: 'unsupported_app' });
+      } else {
+        h.seed({ ...h.prepared, state: 'cancelled', cancelledAt: '2026-11-13T12:00:00.000Z' });
+      }
+      const pending = createQueueOrchestrator({ ...h.options, planner }).process(
+        h.message,
+        controller.signal,
+      );
+      await entered.promise;
+      controller.abort();
+      finish.resolve();
+      expect(await pending).toEqual({ kind: 'unavailable', reason: 'acknowledgement_unknown' });
+      expect(h.queue.delete).toHaveBeenCalledOnce();
+      expect(h.admission.admit).not.toHaveBeenCalled();
+      expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
     },
   );
 
