@@ -61,7 +61,8 @@ exercise two versions of the same model and connection in one tenant. They read
 each model by its exact version after both exist and check the connection version,
 alias, capabilities, context and output limits, prompt compatibility, enablement
 and health. The operator can update the state of one version independently.
-These checks cover the fields in this contract. Comparison with the original
+Both selections have no activation review. This scenario checks version
+selection and isolation of the listed fields. Comparison with the original
 section 9 remains open under #328 and #236.
 
 New connections and models are disabled. Model health starts as `unknown` with no
