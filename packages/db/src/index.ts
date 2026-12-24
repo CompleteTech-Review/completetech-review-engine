@@ -195,6 +195,7 @@ export {
 
 export {
   openAdmittedCaptureReader,
+  openReplayAdmittedCaptureReader,
   AdmittedCaptureReaderError,
   type AdmittedCaptureReader,
   type AdmittedCaptureRequest,
@@ -237,3 +238,11 @@ export {
 } from './agent-manifest-binding.js';
 
 export { registerSpecialists } from './register-specialists.js';
+
+export {
+  createSharedContextArtifactRepository,
+  SharedContextStoreError,
+  type SharedContextEnvelope,
+  type SharedContextEnvelopeBinding,
+  type SharedContextArtifact,
+} from './shared-context-artifact-store.js';

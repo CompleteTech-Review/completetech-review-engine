@@ -138,3 +138,12 @@ export {
 } from './check-output-bounds.js';
 
 export { MockReviewPublisher, type MockPublishedReview } from './mock-review-publisher.js';
+
+export {
+  consumeSharedPrContext,
+  type TrustedSharedContextReader,
+} from './shared-pr-context-consumer.js';
+export {
+  type SharedPrContextArtifactRepository,
+  type SharedPrContextRunBinding,
+} from './shared-pr-context-artifact.js';

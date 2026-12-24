@@ -87,6 +87,7 @@ export default mergeConfig(databaseConfig, {
       'test/review-lineage-pr.pg.test.ts',
       'test/review-lineage.pg.test.ts',
       'test/security-audit.test.ts',
+      'test/shared-context-artifact-store.pg.test.ts',
       'test/shared-migration-cluster.test.ts',
       'test/snapshot-base-ref.test.ts',
       'test/snapshot-immutability.test.ts',

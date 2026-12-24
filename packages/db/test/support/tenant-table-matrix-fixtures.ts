@@ -110,6 +110,19 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     head_sha: head,
     content_hash: digest,
   });
+  add(
+    'shared_context_artifacts',
+    {
+      review_run_id: id('review_runs'),
+      head_sha: head,
+      context_snapshot_id: id('context_snapshots'),
+      content_hash: digest,
+      byte_length: 1,
+      expires_at: '2099-01-01T00:00:00.000Z',
+      ciphertext: Buffer.from('synthetic'),
+    },
+    false,
+  );
   add('tool_executions', {
     review_run_id: id('review_runs'),
     head_sha: head,

@@ -168,6 +168,48 @@ describe('mock executor and persistence boundary (mocked store unit seam)', () =
     expect(seam.run).not.toHaveBeenCalled();
   });
 
+  it('executes with the committed context files after checking the execution snapshot', async () => {
+    const load = vi.fn(async () => ({
+      formatVersion: 1 as const,
+      encodedContext:
+        'ctr-shared-pr-context-v1\n' +
+        JSON.stringify({
+          headFiles: [
+            { filename: 'safe.txt', availability: 'head-only', content: 'plain input\n' },
+          ],
+        }),
+      contextHash: 'a'.repeat(64),
+      byteLength: 1,
+    }));
+    const reordered = { ...snapshot, files: [{ content: 'plain input\n', path: 'safe.txt' }] };
+    seam.run.mockImplementation(async (_request, operation) => receipt(await operation(reordered)));
+    const result = await createMockReviewExecutor(configuration(), database, { load }).execute(
+      await prepareReview(binding),
+    );
+    expect(result.status).toBe('completed');
+    expect(load).toHaveBeenCalledWith(tenantId, runId, headSha);
+  }, 15000);
+
+  it('rejects context files that do not match the independently checked snapshot', async () => {
+    const load = vi.fn(async () => ({
+      formatVersion: 1 as const,
+      encodedContext:
+        'ctr-shared-pr-context-v1\n' +
+        JSON.stringify({
+          headFiles: [{ filename: 'other.txt', availability: 'head-only', content: 'other' }],
+        }),
+      contextHash: 'a'.repeat(64),
+      byteLength: 1,
+    }));
+    seam.run.mockImplementation(async (_request, operation) => operation(snapshot));
+    await expect(
+      createMockReviewExecutor(configuration(), database, { load }).execute(
+        await prepareReview(binding),
+      ),
+    ).rejects.toThrow('shared context capture mismatch');
+    expect(load).toHaveBeenCalledWith(tenantId, runId, headSha);
+  });
+
   it('does not invoke a stage for a repository or PR binding mismatch', async () => {
     seam.run.mockImplementation(
       async (

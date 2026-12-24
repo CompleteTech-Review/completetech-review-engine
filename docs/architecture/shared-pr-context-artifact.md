@@ -21,8 +21,29 @@ committed artifact in place. The adapter must restrict access to the authorized
 tenant and run, store only the resolver's encoder output and preserve the original
 bytes. Source provenance and access authority remain the caller's responsibility.
 
-The in-memory test adapter demonstrates the contract with inert fixtures.
-Production acceptance for #343 still requires trusted readers and auxiliary
-producers, a durable adapter qualified for concurrent and interrupted runs, and
-an actual consumer that reuses the committed artifact. #789 and the existing
-human, security, legal, privacy and live acceptance gates remain open.
+The programmatic local mock entry point can be opted in and composed with an admitted-capture reader,
+`createLocalSharedContext`, an operator-supplied `KeyService` and an explicit
+expiry. The database repository stores the exact bytes in an authenticated
+`@ctr/evidence` envelope with tenant, run, head, artifact ID, digest and expiry
+as binding. Every use rechecks the admitted capture and its digest. The mock
+stage receives the committed context's head files only after they agree with the
+execution store's independently checked snapshot. No source enters workflow
+history or a provider call. The ordinary mock path remains available without
+this composition.
+
+The stored expiry is an access cutoff: at or after that time the repository
+refuses to return or recreate the artifact. It does not delete the ciphertext.
+The artifact and its context lineage are immutable, and their foreign keys pin
+the linked history. Retention and any future archive-before-purge process follow
+[ADR-0013](../adr/0013-history-table-retention-and-purge.md), including holds
+and cross-tier foreign-key closure. Expiry alone establishes neither purge
+eligibility nor authority to delete.
+
+The current local producer marks the TypeScript-family top-level symbol map
+`partial`: it examines at most 20 eligible head files, and unsupported or failed
+observations do not imply an empty file. Requirements and pre-stage evidence are
+`unknown`, with no items or source digest. Existing planner records do not bind
+requirements to this review run, and normalized evidence has no pre-stage
+completeness marker. These states do not meet the original full-content
+acceptance criterion; full #343 remains open along with #789 and the existing
+human, security, legal, privacy and live gates.

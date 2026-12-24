@@ -16,6 +16,12 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'shared_context_artifacts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One immutable encrypted artifact per tenant and run; serialized creation and verified reads preserve the first committed bytes.',
+  },
+  {
     table: 'context_snapshots',
     mechanism: 'natural_key',
     keyColumns: ['id', 'tenant_id'],

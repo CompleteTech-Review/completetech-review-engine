@@ -92,10 +92,32 @@ interface Row extends QueryResultRow {
   consistent: boolean;
 }
 /** Fixed, non-queuing read capability. Tenant is independently authorized by server composition. */
-export async function openAdmittedCaptureReader(options: {
+export function openAdmittedCaptureReader(options: {
   readonly connectionString: string;
   readonly schema: string;
 }): Promise<AdmittedCaptureReader> {
+  return openCaptureReader(options, false);
+}
+
+/**
+ * Trusted replay capability: terminal captures require a matching retained receipt
+ * and context. The caller must verify the complete execution receipt before using
+ * the replay result; this reader checks only its run/head/status/decision identity.
+ */
+export function openReplayAdmittedCaptureReader(options: {
+  readonly connectionString: string;
+  readonly schema: string;
+}): Promise<AdmittedCaptureReader> {
+  return openCaptureReader(options, true);
+}
+
+async function openCaptureReader(
+  options: {
+    readonly connectionString: string;
+    readonly schema: string;
+  },
+  allowReplay: boolean,
+): Promise<AdmittedCaptureReader> {
   let schema: string, connectionString: string;
   try {
     const config = plain(options, ['connectionString', 'schema']);
@@ -180,7 +202,18 @@ export async function openAdmittedCaptureReader(options: {
         JOIN "${schema}".repositories repo ON (repo.id,repo.tenant_id)=(r.repository_id,r.tenant_id)
         JOIN "${schema}".repository_installation_bindings b ON (b.tenant_id,b.repository_id,b.installation_id,b.app_namespace,b.github_app_id)=(s.tenant_id,s.repository_id,s.capture_installation_id,s.capture_app_namespace,s.capture_github_app_id)
         JOIN "${schema}".installations i ON (i.id,i.tenant_id,i.app_namespace,i.github_app_id)=(b.installation_id,b.tenant_id,b.app_namespace,b.github_app_id)
-        WHERE r.tenant_id=$1 AND r.id=$2 AND r.head_sha=$3 AND r.status IN ('admitted','queued') AND p.state='open'
+        WHERE r.tenant_id=$1 AND r.id=$2 AND r.head_sha=$3 AND
+          ${
+            allowReplay
+              ? `(r.status IN ('admitted','queued') OR EXISTS (
+            SELECT 1 FROM "${schema}".review_execution_evidence e
+            JOIN "${schema}".shared_context_artifacts a ON (a.tenant_id,a.review_run_id,a.head_sha)=(e.tenant_id,e.review_run_id,e.head_sha)
+            WHERE (e.tenant_id,e.review_run_id,e.head_sha)=(r.tenant_id,r.id,r.head_sha)
+              AND r.decision=e.decision
+              AND r.status=CASE e.execution_status WHEN 'timed_out' THEN 'failed' WHEN 'incomplete' THEN 'blocked' ELSE e.execution_status END
+          ))`
+              : "r.status IN ('admitted','queued')"
+          } AND p.state='open'
           AND NOT repo.archived AND i.suspended_at IS NULL AND s.capture_app_namespace='review'
           AND s.capture_document IS NOT NULL AND octet_length(repo.full_name)<=201 LIMIT 2`,
         [request.tenantId, request.runId, request.expectedHeadSha],

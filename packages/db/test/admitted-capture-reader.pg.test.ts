@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   openAdmittedCaptureReader,
+  openReplayAdmittedCaptureReader,
   type AdmittedCaptureReader,
 } from '../src/admitted-capture-reader.js';
 import { openCommitSnapshotStore } from '../src/commit-snapshot-store.js';
@@ -12,6 +13,7 @@ const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIX
 describe.skipIf(!enabled)('admitted capture reader with restricted PostgreSQL role', () => {
   let fixture: Awaited<ReturnType<typeof startSnapshotAdmissionFixture>>;
   let reader: AdmittedCaptureReader;
+  let replayReader: AdmittedCaptureReader;
   let tenantId: string, runId: string, snapshotId: string, document: string, hash: string;
   let seeded: Awaited<ReturnType<typeof fixture.seedBinding>>;
   const head = 'a'.repeat(40);
@@ -80,6 +82,8 @@ describe.skipIf(!enabled)('admitted capture reader with restricted PostgreSQL ro
       'repositories',
       'repository_installation_bindings',
       'installations',
+      'review_execution_evidence',
+      'shared_context_artifacts',
     ])
       await fixture.postgres.admin.query(
         `GRANT SELECT ON ${fixture.table(table)} TO capture_reader`,
@@ -89,15 +93,15 @@ describe.skipIf(!enabled)('admitted capture reader with restricted PostgreSQL ro
     url.password = password;
     url.searchParams.set('host', String(fixture.postgres.worker.options.host));
     url.searchParams.set('port', String(fixture.postgres.worker.options.port));
-    reader = await openAdmittedCaptureReader({
-      connectionString: url.toString(),
-      schema: fixture.schema,
-    });
+    const options = { connectionString: url.toString(), schema: fixture.schema };
+    reader = await openAdmittedCaptureReader(options);
+    replayReader = await openReplayAdmittedCaptureReader(options);
   });
   afterAll(async () => {
     await finalizeAdmittedReaderFixture(undefined, [
       async () => {
         await reader?.close();
+        await replayReader?.close();
       },
       async () => {
         await fixture?.close();
@@ -271,5 +275,52 @@ describe.skipIf(!enabled)('admitted capture reader with restricted PostgreSQL ro
     await expect(reader.read({ tenantId, runId, expectedHeadSha: head })).rejects.toMatchObject({
       reason: 'not_ready',
     });
+  });
+  it('permits explicit terminal replay only with matching retained receipt and context under current authority', async () => {
+    const request = { tenantId, runId, expectedHeadSha: head };
+    const admin = fixture.postgres.admin;
+    const expectNotReady = () =>
+      expect(replayReader.read(request)).rejects.toMatchObject({ reason: 'not_ready' });
+    await expectNotReady();
+    const id = randomUUID();
+    const digest = 'a'.repeat(64);
+    await admin.query(
+      `INSERT INTO ${fixture.table('context_snapshots')}(id,tenant_id,review_run_id,head_sha,content_hash) VALUES($1,$2,$3,$4,$5)`,
+      [id, tenantId, runId, head, digest],
+    );
+    await admin.query(
+      `INSERT INTO ${fixture.table('shared_context_artifacts')}(tenant_id,review_run_id,head_sha,context_snapshot_id,content_hash,byte_length,expires_at,ciphertext) VALUES($1,$2,$3,$4,$5,1,'2099-01-01',decode('01','hex'))`,
+      [tenantId, runId, head, id, digest],
+    );
+    await expectNotReady();
+    await admin.query(
+      `INSERT INTO ${fixture.table('review_execution_evidence')}(tenant_id,review_run_id,head_sha,input_digest,configuration_digest,evidence_digest,input_document,configuration,outcome,execution_status,decision) VALUES($1,$2,$3,$4,$4,$4,'{}','{}','{"status":"completed","decision":"non_blocking"}','completed','non_blocking')`,
+      [tenantId, runId, head, digest],
+    );
+    await expectNotReady(); // terminal decision does not yet match receipt
+    await admin.query(
+      `UPDATE ${fixture.table('review_runs')} SET decision='non_blocking' WHERE id=$1`,
+      [runId],
+    );
+    expect((await replayReader.read(request)).capture.contentHash).toBe(hash);
+    await expect(reader.read(request)).rejects.toMatchObject({ reason: 'not_ready' });
+    await expect(replayReader.read({ ...request, tenantId: randomUUID() })).rejects.toMatchObject({
+      reason: 'not_ready',
+    });
+    await expect(
+      replayReader.read({ ...request, expectedHeadSha: 'd'.repeat(40) }),
+    ).rejects.toMatchObject({ reason: 'not_ready' });
+    await admin.query(
+      `UPDATE ${fixture.table('installations')} SET suspended_at=now() WHERE id=$1`,
+      [seeded.installationId],
+    );
+    try {
+      await expectNotReady();
+    } finally {
+      await admin.query(
+        `UPDATE ${fixture.table('installations')} SET suspended_at=NULL WHERE id=$1`,
+        [seeded.installationId],
+      );
+    }
   });
 });

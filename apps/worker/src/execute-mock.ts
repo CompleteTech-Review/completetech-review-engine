@@ -1,6 +1,8 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openTenantDatabase } from '@ctr/db';
+import { openReplayAdmittedCaptureReader, openTenantDatabase } from '@ctr/db';
+import type { KeyService } from '@ctr/evidence';
+import { createLocalSharedContext } from './shared-context.js';
 import { prepareReview } from './activities.js';
 import { createMockReviewExecutor, readMockWorkerConfiguration } from './mock-execution.js';
 
@@ -9,6 +11,7 @@ export async function runPersistedMockReview(
   args: readonly string[],
   environment: NodeJS.ProcessEnv = process.env,
   signal?: AbortSignal,
+  sharedContext?: { readonly keys: KeyService; readonly expiresAt: string },
 ): Promise<void> {
   const configuration = readMockWorkerConfiguration(environment);
   if (!configuration || args.length !== 5) {
@@ -34,7 +37,17 @@ export async function runPersistedMockReview(
     schema: configuration.schema,
     transactionTimeoutMs: 30000,
   });
+  let reader: Awaited<ReturnType<typeof openReplayAdmittedCaptureReader>> | undefined;
   try {
+    if (sharedContext)
+      reader = await openReplayAdmittedCaptureReader({
+        connectionString: configuration.connectionString,
+        schema: configuration.schema,
+      });
+    const context =
+      reader && sharedContext
+        ? createLocalSharedContext(database, reader, sharedContext.keys, sharedContext.expiresAt)
+        : undefined;
     const prepared = await prepareReview({
       tenantId: configuration.tenantId,
       repository,
@@ -42,7 +55,7 @@ export async function runPersistedMockReview(
       headSha,
       persistedRunId: runId,
     });
-    const result = await createMockReviewExecutor(configuration, database).execute(
+    const result = await createMockReviewExecutor(configuration, database, context).execute(
       prepared,
       signal,
     );
@@ -50,7 +63,11 @@ export async function runPersistedMockReview(
     process.stdout.write(`${JSON.stringify(result)}\n`);
     if (result.status !== 'completed' || result.decision !== 'non_blocking') process.exitCode = 1;
   } finally {
-    await database.close();
+    try {
+      await reader?.close();
+    } finally {
+      await database.close();
+    }
   }
 }
 

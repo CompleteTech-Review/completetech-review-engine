@@ -6,6 +6,7 @@ import {
   type ReviewExecutionReceipt,
   type TenantDatabase,
 } from '@ctr/db';
+import type { createLocalSharedContext } from './shared-context.js';
 import { executeMockStage, type MockStageResult } from './mock-stage.js';
 import type { PreparedReview, ReviewWorkflowResult } from './types.js';
 import { reviewIdentity } from './activities.js';
@@ -114,6 +115,7 @@ export function projectMockReviewReceipt(
 export function createMockReviewExecutor(
   configuration: MockWorkerConfiguration,
   database: TenantDatabase,
+  sharedContext?: ReturnType<typeof createLocalSharedContext>,
 ): MockReviewExecutor {
   const store = openReviewExecutionStore(database);
   // Copy trusted startup values; mutable caller objects cannot retarget later requests.
@@ -133,6 +135,18 @@ export function createMockReviewExecutor(
       ) {
         throw new Error('Mock review trusted run binding rejected');
       }
+      const artifact = sharedContext
+        ? await sharedContext.load(tenantId, persisted.runId, headSha)
+        : undefined;
+      const contextFiles = artifact
+        ? (
+            JSON.parse(artifact.encodedContext.slice('ctr-shared-pr-context-v1\n'.length)) as {
+              headFiles: Array<{ filename: string; availability: string; content: string | null }>;
+            }
+          ).headFiles
+            .filter((file) => file.availability === 'head-only')
+            .map((file) => ({ path: file.filename, content: file.content }))
+        : undefined;
       const stopping = new AbortController();
       const executionSignal = signal ? AbortSignal.any([signal, stopping.signal]) : stopping.signal;
       let ownedStage: Promise<MockStageResult> | undefined;
@@ -155,13 +169,24 @@ export function createMockReviewExecutor(
             ) {
               throw new Error('Mock review trusted run binding rejected');
             }
+            if (
+              contextFiles &&
+              (contextFiles.length !== snapshot.files.length ||
+                contextFiles.some(
+                  (file, index) =>
+                    file.path !== snapshot.files[index]?.path ||
+                    file.content !== snapshot.files[index]?.content,
+                ))
+            ) {
+              throw new Error('Mock review shared context capture mismatch');
+            }
             ownedStage = executeMockStage(
               {
                 tenantId: snapshot.tenantId,
                 repository: snapshot.repository,
                 pullRequestNumber: snapshot.pullRequestNumber,
                 headSha: snapshot.headSha,
-                files: snapshot.files,
+                files: contextFiles ? (contextFiles as typeof snapshot.files) : snapshot.files,
               },
               execution.timeoutMs,
               executionSignal,

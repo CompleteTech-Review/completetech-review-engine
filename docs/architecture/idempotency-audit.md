@@ -19,6 +19,7 @@ history rather than mutating one row.
 
 | Table                            | Mechanism       | Key columns                                                  | Why a retry is safe                                                                                                  |
 | -------------------------------- | --------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `shared_context_artifacts`       | natural_key     | `tenant_id`, `review_run_id`                                 | Serialized first committed encrypted artifact; retries verify the retained bytes.                                    |
 | `context_snapshots`              | natural_key     | `id`, `tenant_id`                                            | Caller-assigned immutable identity; compare retained fields before accepting a retry.                                |
 | `tool_executions`                | natural_key     | `id`, `tenant_id`                                            | Caller-assigned immutable identity; compare retained fields before accepting a retry.                                |
 | `model_invocation_lineage`       | natural_key     | `tenant_id`, `model_invocation_id`                           | One immutable record per invocation; compare retained fields on retry.                                               |
@@ -112,3 +113,5 @@ Interview observations may retain multiple unavailable attempts for the same del
 reference on distinct fences. A partial unique index permits one terminal observation
 per tenant and reference; treating a conflict as an equivalent retry still requires
 payload comparison.
+
+The shared-context adapter holds a transaction-scoped advisory lock for each tenant/run while the encoder and authenticated envelope complete. It inserts a `context_snapshots` lineage row and encrypted artifact atomically; a failed transaction permits retry, and an uncertain commit must be resolved by reading again. The adapter requires a trusted authenticated envelope and key service, with tenant, run, head, lineage ID, plaintext digest and expiry bound as authenticated context. It caps plaintext at 4 MiB and envelope bytes at 6 MiB. Expired or unverifiable artifacts fail closed and are not replaced. The caller independently authorizes the tenant and rechecks the admitted capture before each use; storage isolation alone is not authorization. Existing retention and key provisioning gates remain in force.

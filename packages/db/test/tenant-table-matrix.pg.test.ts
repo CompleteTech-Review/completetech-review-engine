@@ -72,6 +72,7 @@ const immutable = new Map<string, string>([
   ].map((name): [string, string] => [name, 'P0001']),
   ...[
     'context_snapshots',
+    'shared_context_artifacts',
     'tool_executions',
     'model_invocation_lineage',
     'review_execution_evidence',
