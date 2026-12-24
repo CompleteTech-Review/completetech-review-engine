@@ -108,7 +108,7 @@ jobs:
             wait "$pull_pid" 2>/dev/null || true
           }
           trap cleanup_pull EXIT
-          pnpm install --frozen-lockfile
+          pnpm install --frozen-lockfile --filter @ctr/api... --filter @ctr/queue...
           pnpm --filter @ctr/api^... build
           wait "$pull_pid"
           trap - EXIT
@@ -563,7 +563,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --filter @ctr/planner... --filter @ctr/worker...
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |

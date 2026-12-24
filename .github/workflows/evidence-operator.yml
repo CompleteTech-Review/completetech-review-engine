@@ -80,7 +80,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --filter completetech-review --filter @ctr/db... --filter @ctr/evidence...
 
       - name: Install owned PostgreSQL fixture binaries
         run: |

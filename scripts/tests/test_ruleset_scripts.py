@@ -819,6 +819,8 @@ class RequiredChecksTests(unittest.TestCase):
         # Container lifecycle and gating env mutations must fail closed.
         for mutation, edit in (
             ("unexpected services", lambda j: j.update(services={})),
+            ("unfiltered ingress install", lambda j: j["steps"][3].update(
+                run=j["steps"][3]["run"].replace(" --filter @ctr/api... --filter @ctr/queue...", ""))),
             ("wrong localstack image", lambda j: j["steps"][3].update(run=j["steps"][3]["run"].replace("4.2.0", "latest"))),
             ("public localstack port", lambda j: j["steps"][4].update(run=j["steps"][4]["run"].replace("127.0.0.1:4566:4566", "4566:4566"))),
             ("missing cleanup", lambda j: j["steps"].pop()),

@@ -97,7 +97,7 @@ jobs:
             wait "$localstack_pid" || true
           }
           trap wait_for_localstack EXIT
-          pnpm install --frozen-lockfile
+          pnpm install --frozen-lockfile --filter completetech-review --filter @ctr/worker... --filter @ctr/api...
           pnpm exec turbo run build --filter=@ctr/worker... --filter=@ctr/api... --force --concurrency=2
           wait "$localstack_pid"
           trap - EXIT
