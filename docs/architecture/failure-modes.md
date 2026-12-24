@@ -92,10 +92,10 @@ separately. Payload and summary retain requested/effective modes, workflow state
 completion and check conclusion; explanatory wording discloses applied fail-open
 or required-work refusal. A dry-run payload has no GitHub writes.
 
-Default publication emits COMMENT. The ideal events above are policy outputs;
-`state_driven` is an explicit preview/test opt-in in this path.
-[ADR 0003](../adr/0003-approve-capability.md) remains **Proposed**, with #249 pending;
-this document does not authorize live APPROVE/REQUEST_CHANGES or settle governance.
+The v1 consolidated composer and local artifact writers permit COMMENT only. The
+ideal events above are hypothetical policy outputs. `state_driven` is available only
+in the in-memory preview. [ADR 0003](../adr/0003-approve-capability.md) is accepted
+and prohibits v1 APPROVE capability. This does not establish a live review writer.
 
 | Contract covered                            | Existing test file and cases                                                                                                                                                                                                                                                     |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

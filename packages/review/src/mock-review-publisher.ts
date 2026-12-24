@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DryRunPayload } from './publisher.js';
-import { parsePublicationOutputs } from './publication-schema.js';
+import { parsePersistablePublicationOutputs } from './publication-schema.js';
 
 /** A local-only review record used to exercise retry behavior without GitHub writes. */
 export interface MockPublishedReview {
@@ -20,7 +20,7 @@ export class MockReviewPublisher {
   constructor(private readonly directory: string) {}
 
   publish(payload: DryRunPayload): MockPublishedReview {
-    const output = parsePublicationOutputs(JSON.parse(JSON.stringify(payload)));
+    const output = parsePersistablePublicationOutputs(JSON.parse(JSON.stringify(payload)));
     const record: MockPublishedReview = {
       reviewKey: output.summary.reviewKey,
       repository: output.repository,
