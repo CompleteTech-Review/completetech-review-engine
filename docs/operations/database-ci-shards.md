@@ -11,16 +11,19 @@ are unchanged.
 The service jobs (`database-work` and `database-work-2`) run
 `vitest.service.config.ts` with `--maxWorkers=2 --shard=1/2` and
 `--maxWorkers=2 --shard=2/2`. The required owned shards run the full database
-suite. The service config excludes 89 files covered there. In addition to
+suite. The service config excludes 90 files covered there. In addition to
 44 isolated suites, 37 unit and diagnostic suites exercise pure
 functions, mocks or synthetic subprocesses without using the service, and
-eight suites enable their tests only in the owned fixture environment.
+eight suites enable their tests only in the owned fixture environment, and the
+idempotency audit runs in a separate service step.
 The shard proof checks the presence of each exclusion in the full owned
-partition and checks that the ten shared suites remain in both configurations.
+partition and checks that the nine shared suites remain in both configurations.
 New files enter both configurations by default.
-Keep any suite that reads the service database in both, even if some of its
-tests also start their own clusters. Before adding an exclusion, confirm the
-same cases run on the owned shards and update the independently reviewed list
+Keep any other suite that reads the service database in both, even if some of its
+tests also start their own clusters. The audit exclusion relies on the unconditional
+standalone service step using the same database environment; the workflow guard pins
+that step and the shard proof pins its package script chain. Before adding an
+exclusion, confirm the same cases run on the owned shards and update the independently reviewed list
 in `scripts/database-shards.test.mjs` alongside the service config.
 
 All four database shards install the root tools and `@ctr/db` with its workspace
@@ -54,7 +57,8 @@ collect the reported
 Vitest milliseconds for each relative test path across recent matching runs,
 omit skipped files without timings and take each median. Keep the separate
 idempotency audit out of the sample. The initial sample includes 129 observations
-over 43 files. Weights for suites removed from the service jobs are omitted.
+over 43 files. Weights for suites removed from the service jobs, including the
+separately run idempotency audit, are omitted.
 New and untimed files receive the original median file weight of 23 ms.
 
 The billing fixture tests now run in three files so the two longest groups

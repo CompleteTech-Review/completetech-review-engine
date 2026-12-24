@@ -6,7 +6,6 @@
   "test/billing-fixtures-safety.test.ts": 10639,
   "test/billing-fixtures.test.ts": 4560,
   "test/database-verification.test.ts": 5753,
-  "test/idempotency-audit.test.ts": 2226,
   "test/migrations.test.ts": 5857,
   "test/review-telemetry-dashboard.test.ts": 6076
 }
