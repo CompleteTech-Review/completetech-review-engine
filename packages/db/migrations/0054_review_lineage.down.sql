@@ -20,4 +20,5 @@ DROP FUNCTION prevent_review_lineage_mutation();
 DROP FUNCTION require_prior_context_parent();
 DROP FUNCTION capture_context_run_identity();
 ALTER TABLE review_runs DROP CONSTRAINT review_runs_lineage_identity_key;
+ALTER TABLE pull_requests DROP CONSTRAINT pull_requests_lineage_identity_key;
 ALTER TABLE evidence_artifacts DROP CONSTRAINT evidence_artifacts_lineage_key;

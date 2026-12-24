@@ -27,9 +27,14 @@ This is a bounded schema contract, not an import of the unavailable original
 specification or evidence of an end-to-end review; #236 remains open.
 
 A retained context also binds the run's repository, pull request and commit snapshot.
-The insert copies those identities from the visible run, or checks caller-supplied
-identities as assertions. A composite foreign key prevents later reassignment,
-including concurrent reassignment, while status and decision remain mutable.
+The insert copies those identities and the GitHub PR number from the visible run,
+PR and commit snapshot, or checks caller-supplied identities as assertions. Composite
+foreign keys prevent later reassignment or PR renumbering, including concurrent
+changes, while run status and PR metadata remain mutable. When a verified commit
+capture exists, its immutable `pullNumber` must match the PR number at attachment.
+A legacy unverified capture supplies no such independent proof: without a caller
+assertion the record pins the number visible at attachment and cannot detect an
+earlier change. This is not a fresh GitHub lookup or proof of live provider state.
 
 Invocation insertion already emits an append-only usage event and accepts only
 terminal `completed` or `failed` statuses. Migration 0054 therefore rejects changes

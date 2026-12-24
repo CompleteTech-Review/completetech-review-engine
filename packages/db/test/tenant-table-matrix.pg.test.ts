@@ -417,7 +417,7 @@ describe.skipIf(!enabled)('every migrated tenant table: populated CRUD isolation
   it.each([
     {
       table: 'context_snapshots',
-      parents: ['review_runs'],
+      parents: ['review_runs', 'pull_requests', 'commit_snapshots'],
       message: 'context run identity unavailable or changed',
     },
     {

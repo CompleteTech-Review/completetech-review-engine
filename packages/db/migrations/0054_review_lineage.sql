@@ -2,6 +2,8 @@
 -- callers opt in by writing the immutable provenance record after invocation.
 -- Retained contexts freeze the complete run identity, while status and decision
 -- remain mutable. The composite FK serializes identity changes with insertion.
+ALTER TABLE pull_requests ADD CONSTRAINT pull_requests_lineage_identity_key
+  UNIQUE (id, repository_id, tenant_id, github_pr_number);
 ALTER TABLE review_runs ADD CONSTRAINT review_runs_lineage_identity_key
   UNIQUE (id, tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha);
 CREATE TABLE context_snapshots (
@@ -12,6 +14,7 @@ CREATE TABLE context_snapshots (
   parent_id uuid,
   repository_id uuid NOT NULL,
   pull_request_id uuid NOT NULL,
+  pull_request_number integer NOT NULL CHECK (pull_request_number > 0),
   commit_snapshot_id uuid NOT NULL,
   content_hash text NOT NULL CHECK (content_hash ~ '^[0-9a-f]{64}$'),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -19,6 +22,8 @@ CREATE TABLE context_snapshots (
   UNIQUE (id, review_run_id, head_sha, tenant_id),
   FOREIGN KEY (review_run_id, tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha)
     REFERENCES review_runs(id, tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha) ON DELETE RESTRICT,
+  FOREIGN KEY (pull_request_id, repository_id, tenant_id, pull_request_number)
+    REFERENCES pull_requests(id, repository_id, tenant_id, github_pr_number) ON DELETE RESTRICT,
   FOREIGN KEY (parent_id, review_run_id, head_sha, tenant_id)
     REFERENCES context_snapshots(id, review_run_id, head_sha, tenant_id) ON DELETE RESTRICT,
   CHECK (parent_id IS NULL OR parent_id <> id)
@@ -29,15 +34,22 @@ CREATE FUNCTION capture_context_run_identity() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE r record;
 BEGIN
-  EXECUTE format('SELECT repository_id, pull_request_id, commit_snapshot_id FROM %I.review_runs WHERE id=$1 AND tenant_id=$2 AND head_sha=$3', TG_TABLE_SCHEMA)
+  EXECUTE format('SELECT r.repository_id, r.pull_request_id, r.commit_snapshot_id, p.github_pr_number, s.capture_document
+    FROM %1$I.review_runs r
+    JOIN %1$I.pull_requests p ON (p.id,p.repository_id,p.tenant_id)=(r.pull_request_id,r.repository_id,r.tenant_id)
+    JOIN %1$I.commit_snapshots s ON (s.id,s.head_sha,s.pull_request_id,s.repository_id,s.tenant_id)=(r.commit_snapshot_id,r.head_sha,r.pull_request_id,r.repository_id,r.tenant_id)
+    WHERE r.id=$1 AND r.tenant_id=$2 AND r.head_sha=$3', TG_TABLE_SCHEMA)
     INTO r USING NEW.review_run_id, NEW.tenant_id, NEW.head_sha;
   IF r.repository_id IS NULL OR (NEW.repository_id IS NOT NULL AND NEW.repository_id <> r.repository_id)
     OR (NEW.pull_request_id IS NOT NULL AND NEW.pull_request_id <> r.pull_request_id)
-    OR (NEW.commit_snapshot_id IS NOT NULL AND NEW.commit_snapshot_id <> r.commit_snapshot_id) THEN
+    OR (NEW.commit_snapshot_id IS NOT NULL AND NEW.commit_snapshot_id <> r.commit_snapshot_id)
+    OR (NEW.pull_request_number IS NOT NULL AND NEW.pull_request_number <> r.github_pr_number)
+    OR (r.capture_document IS NOT NULL AND (r.capture_document::jsonb)->'pullNumber' IS DISTINCT FROM to_jsonb(r.github_pr_number)) THEN
     RAISE EXCEPTION 'context run identity unavailable or changed' USING ERRCODE = '23514';
   END IF;
   NEW.repository_id := r.repository_id;
   NEW.pull_request_id := r.pull_request_id;
+  NEW.pull_request_number := r.github_pr_number;
   NEW.commit_snapshot_id := r.commit_snapshot_id;
   RETURN NEW;
 END $$;

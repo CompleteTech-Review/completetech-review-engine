@@ -219,7 +219,7 @@
     {
       "version": "0054",
       "name": "0054_review_lineage.sql",
-      "checksum": "7a73c5107cf5cd89dfb8ef10dd212ad2ed948b3346a231abdb2f262b77c70011"
+      "checksum": "e3cb108baca0240d024a692f913ef3e0e9430188ccbb187b98e876e7c27c0545"
     }
   ],
   "catalog": [
@@ -2736,7 +2736,7 @@
       "kind": "column",
       "name": "context_snapshots.commit_snapshot_id",
       "definition": [
-        8,
+        9,
         "uuid",
         true,
         null,
@@ -2759,7 +2759,7 @@
       "kind": "column",
       "name": "context_snapshots.content_hash",
       "definition": [
-        9,
+        10,
         "text",
         true,
         null,
@@ -2782,7 +2782,7 @@
       "kind": "column",
       "name": "context_snapshots.created_at",
       "definition": [
-        10,
+        11,
         "timestamp with time zone",
         true,
         "now()",
@@ -2876,6 +2876,29 @@
       "definition": [
         7,
         "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "context_snapshots.pull_request_number",
+      "definition": [
+        8,
+        "integer",
         true,
         null,
         "",
@@ -23239,6 +23262,22 @@
     },
     {
       "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_pull_request_id_repository_id_tenant_id__fkey",
+      "definition": [
+        "FOREIGN KEY (pull_request_id, repository_id, tenant_id, pull_request_number) REFERENCES pull_requests(id, repository_id, tenant_id, github_pr_number) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "context_snapshots.context_snapshots_pull_request_number_check",
+      "definition": ["CHECK (pull_request_number > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "context_snapshots.context_snapshots_review_run_id_tenant_id_repository_id_pu_fkey",
       "definition": [
         "FOREIGN KEY (review_run_id, tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha) REFERENCES review_runs(id, tenant_id, repository_id, pull_request_id, commit_snapshot_id, head_sha) ON DELETE RESTRICT",
@@ -27469,6 +27508,17 @@
     },
     {
       "kind": "constraint",
+      "name": "pull_requests.pull_requests_lineage_identity_key",
+      "definition": [
+        "UNIQUE (id, repository_id, tenant_id, github_pr_number)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "pull_requests.pull_requests_pkey",
       "definition": ["PRIMARY KEY (id)", false, false, true, null]
     },
@@ -30134,7 +30184,7 @@
       "kind": "function",
       "name": "capture_context_run_identity()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.capture_context_run_identity()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE r record;\nBEGIN\n  EXECUTE format('SELECT repository_id, pull_request_id, commit_snapshot_id FROM %I.review_runs WHERE id=$1 AND tenant_id=$2 AND head_sha=$3', TG_TABLE_SCHEMA)\n    INTO r USING NEW.review_run_id, NEW.tenant_id, NEW.head_sha;\n  IF r.repository_id IS NULL OR (NEW.repository_id IS NOT NULL AND NEW.repository_id <> r.repository_id)\n    OR (NEW.pull_request_id IS NOT NULL AND NEW.pull_request_id <> r.pull_request_id)\n    OR (NEW.commit_snapshot_id IS NOT NULL AND NEW.commit_snapshot_id <> r.commit_snapshot_id) THEN\n    RAISE EXCEPTION 'context run identity unavailable or changed' USING ERRCODE = '23514';\n  END IF;\n  NEW.repository_id := r.repository_id;\n  NEW.pull_request_id := r.pull_request_id;\n  NEW.commit_snapshot_id := r.commit_snapshot_id;\n  RETURN NEW;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.capture_context_run_identity()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE r record;\nBEGIN\n  EXECUTE format('SELECT r.repository_id, r.pull_request_id, r.commit_snapshot_id, p.github_pr_number, s.capture_document\n    FROM %1$I.review_runs r\n    JOIN %1$I.pull_requests p ON (p.id,p.repository_id,p.tenant_id)=(r.pull_request_id,r.repository_id,r.tenant_id)\n    JOIN %1$I.commit_snapshots s ON (s.id,s.head_sha,s.pull_request_id,s.repository_id,s.tenant_id)=(r.commit_snapshot_id,r.head_sha,r.pull_request_id,r.repository_id,r.tenant_id)\n    WHERE r.id=$1 AND r.tenant_id=$2 AND r.head_sha=$3', TG_TABLE_SCHEMA)\n    INTO r USING NEW.review_run_id, NEW.tenant_id, NEW.head_sha;\n  IF r.repository_id IS NULL OR (NEW.repository_id IS NOT NULL AND NEW.repository_id <> r.repository_id)\n    OR (NEW.pull_request_id IS NOT NULL AND NEW.pull_request_id <> r.pull_request_id)\n    OR (NEW.commit_snapshot_id IS NOT NULL AND NEW.commit_snapshot_id <> r.commit_snapshot_id)\n    OR (NEW.pull_request_number IS NOT NULL AND NEW.pull_request_number <> r.github_pr_number)\n    OR (r.capture_document IS NOT NULL AND (r.capture_document::jsonb)->'pullNumber' IS DISTINCT FROM to_jsonb(r.github_pr_number)) THEN\n    RAISE EXCEPTION 'context run identity unavailable or changed' USING ERRCODE = '23514';\n  END IF;\n  NEW.repository_id := r.repository_id;\n  NEW.pull_request_id := r.pull_request_id;\n  NEW.pull_request_number := r.github_pr_number;\n  NEW.commit_snapshot_id := r.commit_snapshot_id;\n  RETURN NEW;\nEND $function$\n",
         "ctr",
         null,
         null
@@ -34235,6 +34285,21 @@
       "name": "pull_requests_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX pull_requests_id_tenant_id_key ON <fixture_schema>.pull_requests USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "pull_requests_lineage_identity_key",
+      "definition": [
+        "CREATE UNIQUE INDEX pull_requests_lineage_identity_key ON <fixture_schema>.pull_requests USING btree (id, repository_id, tenant_id, github_pr_number)",
         true,
         true,
         true,
@@ -47338,6 +47403,98 @@
     },
     {
       "kind": "index_column",
+      "name": "pull_requests_lineage_identity_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "pull_requests_lineage_identity_key.2",
+      "definition": [
+        "repository_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "pull_requests_lineage_identity_key.3",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "pull_requests_lineage_identity_key.4",
+      "definition": [
+        "github_pr_number",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "pull_requests_pkey.1",
       "definition": [
         "id",
@@ -53908,6 +54065,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"context_snapshots_pull_request_id_repository_id_tenant_id__fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"context_snapshots\", \"context_snapshots_pull_request_id_repository_id_tenant_id__fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"context_snapshots\", \"context_snapshots_review_run_id_tenant_id_repository_id_pu_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -55875,6 +56042,16 @@
       "kind": "internal_trigger",
       "name": "[\"pull_requests\", \"commit_snapshots_pull_request_id_repository_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_cascade_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"pull_requests\", \"context_snapshots_pull_request_id_repository_id_tenant_id__fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"pull_requests\", \"context_snapshots_pull_request_id_repository_id_tenant_id__fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
