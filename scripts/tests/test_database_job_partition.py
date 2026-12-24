@@ -103,6 +103,7 @@ class DatabasePartitionTests(unittest.TestCase):
         positions = [migration.index(command) for command in migration_commands]
         self.assertEqual(positions, sorted(positions))
         commands = ['test/authorization-integration.test.ts', 'test/identity-integration.test.ts',
+                    'test/evidence-upload.pg.test.ts',
                     'test/persisted-mock.integration.test.ts', 'test/snapshot-admission.integration.test.ts',
                     'test/mock-ledger.test.mjs', 'test/observed-mock.pg.test.mjs',
                     '@ctr/installations test:integration', 'test/operator-integration.test.ts']
