@@ -119,6 +119,18 @@ confirmed owned-cluster disposal.
 - Unsharded local `pnpm --filter @ctr/db verify:owned` (without `--shard`) remains
   unchanged and runs all seven phases with the complete unsharded suite.
 
+### Disposable PostgreSQL lock capacity
+
+Each supervised test server starts with `max_locks_per_transaction=256`.
+The four concurrent migration inverse cases use isolated databases but share
+the server's object lock table. Reversing a long migration prefix can hold
+many locks until commit. The [PostgreSQL 16 lock settings](https://www.postgresql.org/docs/16/runtime-config-locks.html#GUC-MAX-LOCKS-PER-TRANSACTION)
+describe how this startup value sizes the shared table.
+
+This uses additional shared memory per disposable server. The service containers
+and deployed databases keep their existing settings. The disposable cleanup
+test checks the running server's value without starting another cluster.
+
 ### Owned shard timing
 
 The owned suite has a separate [duration table](../../packages/db/owned-durations.json).

@@ -113,6 +113,10 @@ try {
       'timezone=UTC',
       '-c',
       'datestyle=ISO,MDY',
+      // Four concurrent migration rollbacks can hold catalog and relation
+      // locks across many schemas at once. Size only the disposable server.
+      '-c',
+      'max_locks_per_transaction=256',
       // Disposable cluster, removed after use: durability only costs fsync latency.
       '-c',
       'fsync=off',

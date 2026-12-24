@@ -330,13 +330,16 @@ describe.skipIf(!fixtureTestsEnabled)('disposable migration isolation', () => {
   it('settles close after a query and complete owned cleanup', async () => {
     const cluster = await startDisposablePostgres();
     const root = dirname(String(cluster.worker.options.host));
-    await cluster.worker.query('SELECT 1');
+    const limits = await cluster.worker.query<{ locks: number }>(
+      "SELECT current_setting('max_locks_per_transaction')::integer AS locks",
+    );
     const closing = cluster.close();
     expect(cluster.close()).toBe(closing);
     await closing;
     expect(cluster.close()).toBe(closing);
     await expect(cluster.supervisorExited).resolves.toEqual({ code: 0, signal: null });
     expect(existsSync(root)).toBe(false);
+    expect(limits.rows[0]?.locks).toBeGreaterThanOrEqual(256);
     const phases = cluster.cleanupPhases().map(({ phase }) => phase);
     expect(phases).toEqual(
       expect.arrayContaining([
