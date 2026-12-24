@@ -50,7 +50,12 @@ try {
       connectionString,
       ...(schema === undefined ? {} : { schema }),
     });
-    result = await enableSubscriptionConnector(subscriptionStore, tenantId, input);
+    result = await enableSubscriptionConnector(
+      subscriptionStore,
+      tenantId,
+      input,
+      controller.signal,
+    );
     const completedStore = subscriptionStore;
     subscriptionStore = undefined;
     await completedStore.close();

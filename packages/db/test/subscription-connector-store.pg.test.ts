@@ -87,6 +87,12 @@ describe.runIf(enabled)('subscription connector authority', () => {
       );
       expect(await store.readEffective(tenantId, 'c')).toBe(false);
       await expect(store.enable(tenantId, 'c', '1', '1', 'key')).rejects.toThrow();
+      await expect(
+        admin.query('TRUNCATE ' + f.table('subscription_terms_reviews')),
+      ).rejects.toThrow('retained');
+      await expect(
+        admin.query('TRUNCATE ' + f.table('subscription_connector_configurations') + ' CASCADE'),
+      ).rejects.toThrow('retained');
       await admin.query(
         `UPDATE ${f.table('subscription_terms_reviews')} SET decision='approved', revision=3 WHERE tenant_id=$1`,
         [tenantId],
@@ -103,6 +109,52 @@ describe.runIf(enabled)('subscription connector authority', () => {
         `UPDATE ${f.table('subscription_terms_reviews')} SET reviewed_at=clock_timestamp()-interval '1 hour', expires_at=clock_timestamp()+interval '1 hour', revision=5 WHERE tenant_id=$1`,
         [tenantId],
       );
+      // Wait until the activation is actually blocked, then cancel before COMMIT.
+      const blocker = await admin.connect();
+      const controller = new AbortController();
+      try {
+        await blocker.query('BEGIN');
+        await blocker.query(
+          'SELECT 1 FROM ' +
+            f.table('subscription_terms_reviews') +
+            ' WHERE tenant_id=$1 FOR UPDATE',
+          [tenantId],
+        );
+        const pending = store.enable(tenantId, 'c', '1', '5', 'cancelled', controller.signal).then(
+          () => 'committed',
+          () => 'aborted',
+        );
+        let waiting = false;
+        for (let i = 0; i < 40; i++) {
+          await blocker.query('SELECT pg_stat_clear_snapshot()');
+          const status = await blocker.query<{ waiting: boolean }>(
+            "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid)) AND query LIKE '%subscription_enable_connector%') AS waiting",
+          );
+          if (status.rows[0]?.waiting) {
+            waiting = true;
+            break;
+          }
+          await blocker.query('SELECT pg_sleep(0.05)');
+        }
+        expect(waiting).toBe(true);
+        controller.abort();
+        await blocker.query('ROLLBACK');
+        expect(await pending).toBe('aborted');
+      } finally {
+        controller.abort();
+        await blocker.query('ROLLBACK').catch(() => {});
+        blocker.release();
+      }
+      expect(
+        (
+          await admin.query(
+            'SELECT 1 FROM ' +
+              f.table('subscription_connector_activations') +
+              " WHERE tenant_id=$1 AND idempotency_key='cancelled'",
+            [tenantId],
+          )
+        ).rowCount,
+      ).toBe(0);
       // A committed revocation holding the row lock wins over a queued activation.
       const locker = await admin.connect();
       try {

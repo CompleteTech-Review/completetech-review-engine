@@ -16,4 +16,11 @@ waits for another transaction on the same key rechecks expiry before it can
 succeed. Rollback requires a reviewed plan for the retained records. The down
 migration refuses to discard nonempty authority or activation tables.
 
+The operator propagates cancellation through preflight and database operations.
+Cancellation before the activation transaction starts committing prevents the
+write. Once commit is in flight, a lost acknowledgement or an interrupted
+readback can leave an activation in place. Reconcile by retrying with the
+same key and unchanged evidence. The database rejects truncation of retained
+authority records, including by the owner, to prevent reuse of old revisions.
+
 Review timestamps accept whole seconds or one to three fractional-second digits with UTC or numeric offsets. Higher precision is rejected before parsing because the trusted clock and comparisons use milliseconds. These revision and expiry semantics are an engineering contract derived from the recorded-review requirement. The original Product Spec v1.2 remains unavailable. Tests use synthetic provider names and records only.

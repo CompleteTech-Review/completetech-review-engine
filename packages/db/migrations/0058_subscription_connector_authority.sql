@@ -73,6 +73,7 @@ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolsuper) THEN
     RAISE EXCEPTION 'subscription authority requires owner' USING ERRCODE='42501';
   END IF;
+  IF TG_OP='TRUNCATE' THEN RAISE EXCEPTION 'subscription authority rows are retained'; END IF;
   IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
 END $$;
 -- The authorization identity is retained permanently. Every authority change
@@ -97,7 +98,7 @@ BEGIN
 END $$;
 CREATE TRIGGER subscription_authorization_guard BEFORE INSERT OR UPDATE OR DELETE ON subscription_operator_authorizations FOR EACH ROW EXECUTE FUNCTION subscription_authorization_guard();
 CREATE TRIGGER subscription_activation_guard BEFORE INSERT OR UPDATE OR DELETE ON subscription_connector_activations FOR EACH ROW EXECUTE FUNCTION subscription_owner_guard();
--- TRUNCATE bypasses row triggers and must also be owner-restricted.
+-- TRUNCATE bypasses row triggers. Retain every identity, including for the owner.
 CREATE TRIGGER subscription_configuration_truncate BEFORE TRUNCATE ON subscription_connector_configurations FOR EACH STATEMENT EXECUTE FUNCTION subscription_owner_guard();
 CREATE TRIGGER subscription_review_truncate BEFORE TRUNCATE ON subscription_terms_reviews FOR EACH STATEMENT EXECUTE FUNCTION subscription_owner_guard();
 CREATE TRIGGER subscription_authorization_truncate BEFORE TRUNCATE ON subscription_operator_authorizations FOR EACH STATEMENT EXECUTE FUNCTION subscription_authorization_guard();

@@ -37,14 +37,40 @@ function store(): SubscriptionOperatorStore {
 describe('subscription operator', () => {
   it('passes the guard revisions to the atomic writer and verifies readback', async () => {
     const db = store();
+    const { signal } = new AbortController();
     await expect(
-      enableSubscriptionConnector(db, 'tenant', {
-        connectorId: 'connector',
-        idempotencyKey: 'retry-1',
-      }),
+      enableSubscriptionConnector(
+        db,
+        'tenant',
+        {
+          connectorId: 'connector',
+          idempotencyKey: 'retry-1',
+        },
+        signal,
+      ),
     ).resolves.toEqual({ enabled: true });
-    expect(db.enable).toHaveBeenCalledWith('tenant', 'connector', '1', '1', 'retry-1');
-    expect(db.readEffective).toHaveBeenCalledWith('tenant', 'connector');
+    expect(db.readConnector).toHaveBeenCalledWith('tenant', 'connector', signal);
+    expect(db.readTermsReview).toHaveBeenCalledWith('tenant', 'connector', signal);
+    expect(db.enable).toHaveBeenCalledWith('tenant', 'connector', '1', '1', 'retry-1', signal);
+    expect(db.readEffective).toHaveBeenCalledWith('tenant', 'connector', signal);
+  });
+  it('stops before activation when cancelled during review', async () => {
+    const db = store();
+    const controller = new AbortController();
+    db.readTermsReview = vi.fn(async () => {
+      controller.abort();
+      return review;
+    });
+    await expect(
+      enableSubscriptionConnector(
+        db,
+        'tenant',
+        { connectorId: 'connector', idempotencyKey: 'cancel' },
+        controller.signal,
+      ),
+    ).rejects.toThrow();
+    expect(db.enable).not.toHaveBeenCalled();
+    expect(db.readEffective).not.toHaveBeenCalled();
   });
   it('fails without writing when review is missing or inputs claim evidence', async () => {
     const db = store();

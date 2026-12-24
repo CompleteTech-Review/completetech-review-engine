@@ -239,7 +239,7 @@
     {
       "version": "0058",
       "name": "0058_subscription_connector_authority.sql",
-      "checksum": "0668f35987535bf017551fc430e1b9a0bdac778de8953876a19d9d0450e5c176"
+      "checksum": "a0afff3764c2b779419928615a219cecafac10f17c4369ee6e4527f8eec65bce"
     }
   ],
   "catalog": [
@@ -32449,7 +32449,7 @@
       "kind": "function",
       "name": "subscription_owner_guard()",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_owner_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user)\n     AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolsuper) THEN\n    RAISE EXCEPTION 'subscription authority requires owner' USING ERRCODE='42501';\n  END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_owner_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user)\n     AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolsuper) THEN\n    RAISE EXCEPTION 'subscription authority requires owner' USING ERRCODE='42501';\n  END IF;\n  IF TG_OP='TRUNCATE' THEN RAISE EXCEPTION 'subscription authority rows are retained'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
         "ctr",
         null,
         null
