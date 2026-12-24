@@ -181,6 +181,41 @@ describe.skipIf(!configuredEndpoint)(
       return Buffer.from(await result.Body.transformToByteArray());
     }
 
+    async function assertScopedImmutableDownload(
+      authorized: EvidenceArtifactBinding,
+      capability: string,
+      downloaded: Buffer,
+      ciphertext: Buffer,
+    ): Promise<void> {
+      expect(ciphertext.includes(downloaded)).toBe(false);
+      expect(await metadata.find(authorized)).toMatchObject({
+        ...authorized,
+        status: 'ready',
+        cipherDigest: hash(ciphertext),
+        plaintextDigest: hash(downloaded),
+      });
+      expect(
+        await adapters.objects.putIfAbsent(
+          artifactObjectKey(authorized),
+          Buffer.from('replacement'),
+        ),
+      ).toBe('exists');
+      expect(hash(await stored(authorized))).toBe(hash(ciphertext));
+      const wrongTenant = { ...authorized, tenantId: fixture.tenants[1].tenantId };
+      const wrongHead = { ...authorized, headSha: 'b'.repeat(40) };
+      for (const wrong of [wrongTenant, wrongHead]) {
+        expect(await metadata.find(wrong)).toBeUndefined();
+        handler = createEvidenceDownloadHandler(runtime, wrong, downloadOrigin);
+        const denied = await httpDownload(capability);
+        expect(denied.status).toBe(403);
+        expect(denied.bytes.byteLength).toBe(0);
+      }
+      handler = createEvidenceDownloadHandler(runtime, authorized, downloadOrigin);
+      const response = await httpDownload(capability);
+      expect(response.status).toBe(200);
+      expect(response.bytes.equals(downloaded)).toBe(true);
+    }
+
     beforeAll(async () => {
       let stage = 'database';
       try {
@@ -456,22 +491,23 @@ describe.skipIf(!configuredEndpoint)(
         severity: 'medium',
       });
       expect((await stat(`${capability}.json`)).mode & 0o777).toBe(0o600);
-      handler = createEvidenceDownloadHandler(runtime, authorized, downloadOrigin);
-      const response = await httpDownload(await readFile(capability, 'utf8'));
-      expect(response.status).toBe(200);
-      expect(response.bytes.equals(downloaded)).toBe(true);
       const ciphertext = await stored(authorized);
       expect(ciphertext.includes(source)).toBe(false);
       expect(ciphertext.includes(Buffer.from('SYNTHETIC_EVIDENCE_CANARY_NEVER_LOG'))).toBe(false);
-      const row = await metadata.find(authorized);
-      expect(row?.status).toBe('ready');
-      expect(row?.cipherDigest).toBe(hash(ciphertext));
-      expect(
-        await adapters.objects.putIfAbsent(
-          artifactObjectKey(authorized),
-          Buffer.from('replacement'),
-        ),
-      ).toBe('exists');
+      await assertScopedImmutableDownload(
+        authorized,
+        await readFile(capability, 'utf8'),
+        downloaded,
+        ciphertext,
+      );
+      expect(await runEvidenceCommand(['ingest', config, input])).toEqual({
+        artifactId: authorized.artifactId,
+        status: 'ready',
+      });
+      await writeFile(input, Buffer.concat([source, Buffer.from('\n')]), { mode: 0o600 });
+      await expect(runEvidenceCommand(['ingest', config, input])).rejects.toMatchObject({
+        reason: 'conflict',
+      });
       expect(hash(await stored(authorized))).toBe(hash(ciphertext));
     }, 30_000);
 
@@ -627,24 +663,45 @@ describe.skipIf(!configuredEndpoint)(
         expect(JSON.parse(downloaded.toString())).toMatchObject({
           schemaVersion: 1,
           sourceDigest: hash(report),
+          tier: tool.tier,
+          tool: { name: tool.toolName, version: tool.toolVersion },
+          evidenceLevel: origin ? 'model_inferred' : 'test_reproduced',
           ...expected,
         });
         const ciphertext = await stored(authorized);
         expect(ciphertext.includes(report)).toBe(false);
-        expect(ciphertext.includes(downloaded)).toBe(false);
-        expect(await metadata.find(authorized)).toMatchObject({
-          ...authorized,
+        await assertScopedImmutableDownload(
+          authorized,
+          await readFile(capability, 'utf8'),
+          downloaded,
+          ciphertext,
+        );
+        expect(await runEvidenceCommand(args)).toEqual({
+          artifactId: authorized.artifactId,
           status: 'ready',
-          cipherDigest: hash(ciphertext),
-          plaintextDigest: hash(downloaded),
         });
-        expect(await metadata.find({ ...authorized, headSha: 'b'.repeat(40) })).toBeUndefined();
-        expect(
-          await metadata.find({ ...authorized, tenantId: fixture.tenants[1].tenantId }),
-        ).toBeUndefined();
+        expect(hash(await stored(authorized))).toBe(hash(ciphertext));
+        // A valid report with different source bytes must not replace the reservation.
+        await writeFile(input, Buffer.concat([report, Buffer.from('\n')]), { mode: 0o600 });
+        await expect(runEvidenceCommand(args)).rejects.toMatchObject({ reason: 'conflict' });
+        expect(hash(await stored(authorized))).toBe(hash(ciphertext));
       },
       30_000,
     );
+
+    it('rejects unadmitted tenant/run and head bindings before creating an object', async () => {
+      const authorized = binding();
+      const wrongTenant = { ...authorized, tenantId: fixture.tenants[1].tenantId };
+      const wrongHead = { ...authorized, headSha: 'b'.repeat(40) };
+      for (const wrong of [wrongTenant, wrongHead]) {
+        await expect(runtime.ingest(ingest(wrong))).rejects.toMatchObject({
+          reason: 'unavailable',
+        });
+        expect(await metadata.find(wrong)).toBeUndefined();
+        expect(await adapters.objects.read(artifactObjectKey(wrong))).toBeUndefined();
+      }
+      expect((await runtime.ingest(ingest(authorized))).status).toBe('ready');
+    }, 30_000);
 
     it('denies signed capabilities under another trusted tenant or immutable head profile', async () => {
       const authorized = binding();
