@@ -23,7 +23,7 @@ const configuration: MockExecutionConfiguration = {
 // Synthetic contract DTOs test the database boundary, not pipeline correctness.
 function completed(
   snapshot: ReviewExecutionSnapshot,
-  decision: 'blocking' | 'non_blocking' = 'non_blocking',
+  decision: ReviewExecutionOutcome['decision'] = 'non_blocking',
 ): ReviewExecutionOutcome {
   const runId = createHash('sha256')
     .update(
@@ -59,7 +59,12 @@ function completed(
       summary: {
         headSha: snapshot.headSha,
         decisionOutcome: decision,
-        checkConclusion: decision === 'blocking' ? 'failure' : 'success',
+        checkConclusion:
+          decision === 'incomplete'
+            ? 'action_required'
+            : decision === 'blocking'
+              ? 'failure'
+              : 'success',
       },
     },
   };
@@ -160,6 +165,68 @@ describe.skipIf(!enabled)(
         input_document: { tenantId: run.tenantId, headSha: run.expectedHeadSha },
       });
       expect(Object.isFrozen(operation.mock.calls[0]?.[0].files)).toBe(true);
+    });
+
+    it.each(['admitted', 'queued'])('refuses premature decisions on %s runs', async (status) => {
+      const run = await fixture.seed();
+      await fixture.postgres.admin.query(
+        `UPDATE ${fixture.table('review_runs')} SET status=$1,decision='non_blocking' WHERE id=$2`,
+        [status, run.runId],
+      );
+      const before = await persistedRun(run.runId);
+      const operation = vi.fn(async (snapshot: ReviewExecutionSnapshot) => completed(snapshot));
+      await expectGuardFailure(() => store.run({ ...run, configuration }, operation), 'conflict');
+      expect(operation).not.toHaveBeenCalled();
+      expect(await persistedRun(run.runId)).toEqual(before);
+    });
+
+    it('preserves a completed but inconclusive evaluation from the queue on replay', async () => {
+      const run = await fixture.seed();
+      await fixture.postgres.admin.query(
+        `UPDATE ${fixture.table('review_runs')} SET status='queued' WHERE id=$1`,
+        [run.runId],
+      );
+      const operation = vi.fn(async (snapshot: ReviewExecutionSnapshot) =>
+        completed(snapshot, 'incomplete'),
+      );
+      const first = await store.run({ ...run, configuration }, operation);
+      expect(await persistedRun(run.runId)).toMatchObject({
+        status: 'completed',
+        decision: 'incomplete',
+      });
+      expect(await store.run({ ...run, configuration }, operation)).toEqual({
+        ...first,
+        replayed: true,
+      });
+      expect(operation).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['running', 'failed', 'completed'])(
+      'cannot restart %s runs without a receipt',
+      async (status) => {
+        const run = await fixture.seed();
+        await fixture.postgres.admin.query(
+          `UPDATE ${fixture.table('review_runs')} SET status=$1 WHERE id=$2`,
+          [status, run.runId],
+        );
+        const operation = vi.fn(async (snapshot: ReviewExecutionSnapshot) => completed(snapshot));
+        await expectGuardFailure(() => store.run({ ...run, configuration }, operation), 'conflict');
+        expect(operation).not.toHaveBeenCalled();
+        expect(await persistedRun(run.runId)).toMatchObject({ status, outcome: null });
+      },
+    );
+
+    it('rejects a completed evaluation with a contradictory execution reason', async () => {
+      const run = await fixture.seed();
+      await expectGuardFailure(
+        () =>
+          store.run({ ...run, configuration }, async (snapshot) => ({
+            ...completed(snapshot),
+            reason: 'execution_timed_out',
+          })),
+        'invalid_outcome',
+      );
+      await expectUnstarted(run.runId);
     });
 
     it('records execution and receipt timestamps after delayed work', async () => {
@@ -319,14 +386,21 @@ describe.skipIf(!enabled)(
       'persists %s execution with inconclusive decision',
       async (status, storedStatus, reason) => {
         const run = await fixture.seed();
-        const receipt = await store.run({ ...run, configuration }, async () => ({
+        const operation = vi.fn(async (): Promise<ReviewExecutionOutcome> => ({
           status,
           decision: 'incomplete',
           result: null,
           publication: null,
           reason,
         }));
+        const receipt = await store.run({ ...run, configuration }, operation);
         expect(receipt.outcome.status).toBe(status);
+        expect(receipt.outcome.reason).toBe(reason);
+        expect(await store.run({ ...run, configuration }, operation)).toEqual({
+          ...receipt,
+          replayed: true,
+        });
+        expect(operation).toHaveBeenCalledTimes(1);
         const result = await fixture.postgres.admin.query(
           `SELECT status,decision FROM ${fixture.table('review_runs')} WHERE id=$1`,
           [run.runId],
@@ -334,6 +408,26 @@ describe.skipIf(!enabled)(
         expect(result.rows).toEqual([{ status: storedStatus, decision: 'incomplete' }]);
       },
     );
+
+    it.each([
+      ['failed', 'incomplete'],
+      ['completed', 'blocking'],
+    ])('rejects a replay if the run row diverges to %s/%s', async (status, decision) => {
+      const run = await fixture.seed();
+      const operation = vi.fn(async (snapshot: ReviewExecutionSnapshot) => completed(snapshot));
+      const first = await store.run({ ...run, configuration }, operation);
+      await fixture.postgres.admin.query(
+        `UPDATE ${fixture.table('review_runs')} SET status=$1,decision=$2 WHERE id=$3`,
+        [status, decision, run.runId],
+      );
+      await expectGuardFailure(() => store.run({ ...run, configuration }, operation), 'conflict');
+      expect(operation).toHaveBeenCalledTimes(1);
+      expect(await persistedRun(run.runId)).toMatchObject({
+        status,
+        decision,
+        evidence_digest: first.evidenceDigest,
+      });
+    });
 
     it('rolls back run state and evidence together when the callback or receipt write fails', async () => {
       const first = await fixture.seed();

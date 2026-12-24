@@ -1,5 +1,6 @@
 import { DEVELOPER_FIXTURE_TENANT_ID, fixtureId } from './fixtures/billing-scenarios.js';
 import { createHash } from 'node:crypto';
+import { transitionReviewRun, type ReviewRunLifecycle } from '@ctr/core';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 import { lockSnapshotPullRequest } from './snapshot-lock.js';
 import {
@@ -194,6 +195,28 @@ function checkOutcome(value: unknown, snapshot: ReviewExecutionSnapshot): Review
       throw new ReviewExecutionStoreError('invalid_outcome');
   }
   return value as ReviewExecutionOutcome;
+}
+
+const running = { status: 'running', decision: null, reason: null } as const;
+
+// The receipt keeps the exact execution reason. The run row alone cannot
+// distinguish a timeout from another failure.
+function terminalLifecycle(outcome: ReviewExecutionOutcome): ReviewRunLifecycle {
+  const status =
+    outcome.status === 'timed_out'
+      ? 'failed'
+      : outcome.status === 'incomplete'
+        ? 'blocked'
+        : outcome.status;
+  try {
+    return transitionReviewRun(running, {
+      status,
+      decision: outcome.decision,
+      reason: outcome.reason ?? null,
+    });
+  } catch {
+    throw new ReviewExecutionStoreError('invalid_outcome');
+  }
 }
 
 interface RunRow {
@@ -520,20 +543,13 @@ export function openReviewExecutionStore(
                 digest(json(receipt.configuration, 1024)) !== configurationDigest
               )
                 throw new ReviewExecutionStoreError('conflict');
-              const expectedStatus =
-                receipt.execution_status === 'timed_out'
-                  ? 'failed'
-                  : receipt.execution_status === 'incomplete'
-                    ? 'blocked'
-                    : receipt.execution_status;
-              if (
-                row.status !== expectedStatus ||
-                row.decision !== receipt.decision ||
-                digest(json(receipt.outcome, 8_388_608)) !== receipt.evidence_digest
-              )
+              if (digest(json(receipt.outcome, 8_388_608)) !== receipt.evidence_digest)
                 throw new ReviewExecutionStoreError('conflict');
               const storedOutcome = checkOutcome(receipt.outcome, snapshot);
+              const terminal = terminalLifecycle(storedOutcome);
               if (
+                row.status !== terminal.status ||
+                row.decision !== terminal.decision ||
                 storedOutcome.status !== receipt.execution_status ||
                 storedOutcome.decision !== receipt.decision
               )
@@ -558,8 +574,17 @@ export function openReviewExecutionStore(
                 replayed: true,
               });
             }
-            if (!['admitted', 'queued'].includes(row.status))
+            // A receipt-free run is claimable only before execution. The core
+            // transition table also accepts exact replay, which cannot start work.
+            if (row.status !== 'admitted' && row.status !== 'queued')
               throw new ReviewExecutionStoreError('conflict');
+            const initial = { status: row.status, decision: row.decision, reason: null };
+            let startedRun: ReviewRunLifecycle;
+            try {
+              startedRun = transitionReviewRun(initial, running);
+            } catch {
+              throw new ReviewExecutionStoreError('conflict');
+            }
             if (observed && !preflight) {
               preflight = await observed.bind(queries, {
                 tenantId: request.tenantId,
@@ -567,10 +592,12 @@ export function openReviewExecutionStore(
               });
               return null;
             }
-            await queries.query(
-              'UPDATE review_runs SET status=$1,started_at=clock_timestamp() WHERE id=$2 AND tenant_id=$3',
-              ['running', request.runId, request.tenantId],
+            const claimed = await queries.query(
+              `UPDATE review_runs SET status=$1,started_at=clock_timestamp()
+               WHERE id=$2 AND tenant_id=$3 AND status=$4 AND decision IS NULL`,
+              [startedRun.status, request.runId, request.tenantId, row.status],
             );
+            if (claimed.rowCount !== 1) throw new ReviewExecutionStoreError('conflict');
             const binding = preflight;
             if (binding) {
               const started = await queries.query(
@@ -649,6 +676,7 @@ async function persist(
   evidenceDigest: string,
   outcome: ReviewExecutionOutcome,
 ): Promise<void> {
+  const terminal = terminalLifecycle(outcome);
   await queries.query(
     `INSERT INTO review_execution_evidence(tenant_id,review_run_id,head_sha,input_digest,configuration_digest,
       evidence_digest,input_document,configuration,outcome,execution_status,decision,created_at)
@@ -668,18 +696,9 @@ async function persist(
     ],
   );
   const updated = await queries.query(
-    'UPDATE review_runs SET status=$1,decision=$2,completed_at=clock_timestamp() WHERE id=$3 AND tenant_id=$4 AND status=$5',
-    [
-      outcome.status === 'timed_out'
-        ? 'failed'
-        : outcome.status === 'incomplete'
-          ? 'blocked'
-          : outcome.status,
-      outcome.decision,
-      request.runId,
-      request.tenantId,
-      'running',
-    ],
+    `UPDATE review_runs SET status=$1,decision=$2,completed_at=clock_timestamp()
+     WHERE id=$3 AND tenant_id=$4 AND status=$5 AND decision IS NULL`,
+    [terminal.status, terminal.decision, request.runId, request.tenantId, running.status],
   );
   if (updated.rowCount !== 1) throw new ReviewExecutionStoreError('conflict');
 }

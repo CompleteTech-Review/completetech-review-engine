@@ -154,6 +154,7 @@ export {
   type FeedbackSource,
 } from './feedback-signals.js';
 export { ReviewRunStateSchema, type ReviewRunState, isTerminalReviewState } from './review-run.js';
+export { transitionReviewRun, type ReviewRunLifecycle } from './review-run-lifecycle.js';
 export { compareCodepoints } from './ordering.js';
 export {
   DEFAULT_BLOCKING_POLICY,

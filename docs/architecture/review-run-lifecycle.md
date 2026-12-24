@@ -1,4 +1,4 @@
-# Pure review run lifecycle
+# Review run lifecycle
 
 The [replacement engineering contract](../spec/replacement-contract-v1.md) requires review
 execution to preserve required work and end nonpassing when it cannot complete.
@@ -33,8 +33,29 @@ timed-out execution use `failure`. Cancelled and blocked execution use
 `action_required`. All four use `COMMENT` and retain the requested failure mode
 alongside the effective `fail_closed` mode.
 
-This is an internal core module. A future runtime caller must bind the values to the
-same run, verify completed evaluation evidence or authoritative noncompletion,
-and serialize writes. The function returns a frozen value and creates no execution
-receipt. Transport reconciliation, durable terminal races, retry and cancellation
-producers, and runtime consumers remain follow-up work under #342.
+## Persisted mock execution
+
+The [execution store](../../packages/db/src/review-execution-store.ts) applies
+`transitionReviewRun` under the tenant's run lock. It starts only an admitted or
+queued run with a null decision. The running state, evidence receipt and terminal
+update share a single transaction. A rejected transition or a failed write rolls
+back the transaction. A run already marked running or terminal without a receipt
+cannot be claimed again by this executor.
+
+Replay validates the input, configuration and evidence digests and checks the
+stored outcome against the same transition rules used for the original write.
+The receipt distinguishes a timeout from other failures. A disagreement between
+the receipt and the run's status or decision stops replay before invoking the
+worker. The store never replaces a committed outcome with a later transport result.
+
+The [reference activity](../../apps/worker/src/reference-activities.ts) returns
+an incomplete execution receipt with the fixed reason `execution_incomplete` and
+an inconclusive decision. A replay returns the same outcome without another review.
+The unconfigured worker response lacks a persisted receipt and cannot establish
+this outcome. A completed evaluation with an incomplete decision retains its
+completed status.
+
+An abort that rolls back the transaction leaves no committed review outcome.
+Recording an authoritative service timeout or final cancellation after rollback,
+reconciling Temporal state across restarts and handling competing transport events
+remain open under #342.
