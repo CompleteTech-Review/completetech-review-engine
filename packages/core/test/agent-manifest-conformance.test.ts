@@ -17,6 +17,7 @@ const validators: Validators = {
   schema: (value) => Boolean(validate(value)),
   runtime: (value) => AgentManifestV1Schema.safeParse(value),
 };
+const exampleNames = ['agent-dedicated.v1.json', 'agent-fusible.v1.json'];
 const example = JSON.parse(readFileSync(join(examplesPath, 'agent-dedicated.v1.json'), 'utf8'));
 
 function withInventory(run: (directory: string) => void): void {
@@ -33,7 +34,7 @@ function put(directory: string, name: string, value: unknown): void {
 
 describe('illustrative V1 manifest inventory', () => {
   it('discovers and validates every direct illustrative example with the published schema and parser', () => {
-    const names = validateInventory(examplesPath, validators);
+    const names = validateInventory(examplesPath, exampleNames, validators);
     expect(names).toContain('agent-dedicated.v1.json');
     expect(names).toContain('agent-fusible.v1.json');
   });
@@ -41,18 +42,22 @@ describe('illustrative V1 manifest inventory', () => {
     withInventory((dir) => {
       for (const name of ['agent-z.v1.json', 'agent-a.v1.json', 'agent-new.v1.json'])
         put(dir, name, example);
-      expect(validateInventory(dir, validators)).toEqual([
-        'agent-a.v1.json',
-        'agent-new.v1.json',
-        'agent-z.v1.json',
-      ]);
+      expect(
+        validateInventory(
+          dir,
+          ['agent-a.v1.json', 'agent-new.v1.json', 'agent-z.v1.json'],
+          validators,
+        ),
+      ).toEqual(['agent-a.v1.json', 'agent-new.v1.json', 'agent-z.v1.json']);
     });
   });
   it('rejects empty inventories and unexpected agent-like names', () => {
     withInventory((dir) => {
-      expect(() => validateInventory(dir, validators)).toThrow('agent inventory: empty');
+      expect(() => validateInventory(dir, ['agent-required.v1.json'], validators)).toThrow(
+        'missing [agent-required.v1.json]',
+      );
       put(dir, 'agent-invalid.v2.json', example);
-      expect(() => validateInventory(dir, validators)).toThrow(
+      expect(() => validateInventory(dir, ['agent-invalid.v2.json'], validators)).toThrow(
         'agent-invalid.v2.json: unexpected agent inventory entry',
       );
     });
@@ -65,20 +70,39 @@ describe('illustrative V1 manifest inventory', () => {
   ])('rejects an unexpected agent-like filename %j', (name) => {
     withInventory((dir) => {
       put(dir, name, example);
-      expect(() => validateInventory(dir, validators)).toThrow('unexpected agent inventory entry');
+      expect(() => validateInventory(dir, [name], validators)).toThrow(
+        'unexpected agent inventory entry',
+      );
+    });
+  });
+  it('rejects a missing expected example and an unlisted agent manifest', () => {
+    withInventory((dir) => {
+      put(dir, 'agent-dedicated.v1.json', example);
+      put(dir, 'agent-extra.v1.json', example);
+      expect(() => validateInventory(dir, exampleNames, validators)).toThrow(
+        'agent inventory mismatch: missing [agent-fusible.v1.json]; unexpected [agent-extra.v1.json]',
+      );
+    });
+  });
+  it('rejects an empty or duplicate expected inventory', () => {
+    withInventory((dir) => {
+      expect(() => validateInventory(dir, [], validators)).toThrow('invalid expected inventory');
+      expect(() =>
+        validateInventory(dir, ['agent-a.v1.json', 'agent-a.v1.json'], validators),
+      ).toThrow('invalid expected inventory');
     });
   });
   it('rejects agent-named directories and symlinks', () => {
     withInventory((dir) => {
       mkdirSync(join(dir, 'agent-dir.v1.json'));
-      expect(() => validateInventory(dir, validators)).toThrow(
+      expect(() => validateInventory(dir, ['agent-dir.v1.json'], validators)).toThrow(
         'agent-dir.v1.json: unexpected agent inventory entry',
       );
     });
     withInventory((dir) => {
       put(dir, 'target.json', example);
       symlinkSync('target.json', join(dir, 'agent-link.v1.json'));
-      expect(() => validateInventory(dir, validators)).toThrow(
+      expect(() => validateInventory(dir, ['agent-link.v1.json'], validators)).toThrow(
         'agent-link.v1.json: unexpected agent inventory entry',
       );
     });
@@ -86,7 +110,7 @@ describe('illustrative V1 manifest inventory', () => {
   it('reports malformed JSON by filename', () => {
     withInventory((dir) => {
       writeFileSync(join(dir, 'agent-bad.v1.json'), '{');
-      expect(() => validateInventory(dir, validators)).toThrow(
+      expect(() => validateInventory(dir, ['agent-bad.v1.json'], validators)).toThrow(
         'agent-bad.v1.json: invalid JSON or unreadable file',
       );
     });
@@ -101,7 +125,7 @@ describe('illustrative V1 manifest inventory', () => {
   ])('rejects invalid %s fields', (_name, value) => {
     withInventory((dir) => {
       put(dir, 'agent-invalid.v1.json', value);
-      expect(() => validateInventory(dir, validators)).toThrow(
+      expect(() => validateInventory(dir, ['agent-invalid.v1.json'], validators)).toThrow(
         'agent-invalid.v1.json: invalid manifest',
       );
     });
@@ -109,11 +133,14 @@ describe('illustrative V1 manifest inventory', () => {
   it('rejects schema/parser disagreement and a changed runtime result', () => {
     withInventory((dir) => {
       put(dir, 'agent-example.v1.json', example);
-      expect(() => validateInventory(dir, { ...validators, schema: () => false })).toThrow(
-        'schema/runtime disagreement',
-      );
       expect(() =>
-        validateInventory(dir, { ...validators, runtime: () => ({ success: true, data: {} }) }),
+        validateInventory(dir, ['agent-example.v1.json'], { ...validators, schema: () => false }),
+      ).toThrow('schema/runtime disagreement');
+      expect(() =>
+        validateInventory(dir, ['agent-example.v1.json'], {
+          ...validators,
+          runtime: () => ({ success: true, data: {} }),
+        }),
       ).toThrow('runtime changed manifest');
     });
   });
