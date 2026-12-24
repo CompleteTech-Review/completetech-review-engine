@@ -251,20 +251,32 @@ describe.runIf(enabled)('subscription connector authority', () => {
       // The conflicting transaction holds the idempotency key until the review
       // expires. The queued enable must check the DB clock after that wait.
       await admin.query(
-        `UPDATE ${f.table('subscription_terms_reviews')} SET revision=8, reviewed_at=clock_timestamp()-interval '1 minute', expires_at=clock_timestamp()+interval '4 seconds' WHERE tenant_id=$1`,
+        `UPDATE ${f.table('subscription_terms_reviews')} SET revision=8, reviewed_at=clock_timestamp()-interval '1 minute', expires_at=clock_timestamp()+interval '2 seconds' WHERE tenant_id=$1`,
         [tenantId],
       );
       const conflict = await admin.connect();
+      // Use the actual restricted login, with a generous deadline, so that an
+      // unrelated driver/statement timeout can never satisfy this assertion.
+      const waitingPool = new Pool({ connectionString: f.serviceConnectionString });
+      const writer = await waitingPool.connect();
       try {
+        await writer.query('BEGIN');
+        await writer.query("SET LOCAL statement_timeout='15s'");
+        await writer.query("SET LOCAL lock_timeout='12s'");
+        await writer.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
         await conflict.query('BEGIN');
         await conflict.query(
           `INSERT INTO ${f.table('subscription_connector_activations')} (tenant_id,idempotency_key,connector_id,config_revision,review_revision,role_oid,role_name,authorization_generation) SELECT $1,'blocked','c',1,8,oid,rolname,3 FROM pg_roles WHERE rolname='snapshot_admission_service'`,
           [tenantId],
         );
-        const pending = store.enable(tenantId, 'c', '1', '8', 'blocked').then(
-          () => 'allowed',
-          () => 'denied',
-        );
+        const pending = writer
+          .query(`SELECT "${f.schema}".subscription_enable_connector($1,'c',1,8,'blocked')`, [
+            tenantId,
+          ])
+          .then(
+            () => null,
+            (error: unknown) => error,
+          );
         let waiting = false;
         for (let i = 0; i < 30; i++) {
           const status = await admin.query<{ waiting: boolean }>(
@@ -277,12 +289,18 @@ describe.runIf(enabled)('subscription connector authority', () => {
           await admin.query('SELECT pg_sleep(0.05)');
         }
         expect(waiting).toBe(true);
-        await admin.query('SELECT pg_sleep(4.1)');
+        await admin.query('SELECT pg_sleep(2.1)');
         await conflict.query('COMMIT');
-        expect(await pending).toBe('denied');
+        expect(await pending).toMatchObject({
+          code: 'P0001',
+          message: 'subscription review not current',
+        });
       } finally {
         await conflict.query('ROLLBACK').catch(() => {});
         conflict.release();
+        await writer.query('ROLLBACK').catch(() => {});
+        writer.release();
+        await waitingPool.end();
       }
       expect(await store.readEffective(tenantId, 'c')).toBe(false);
       const down = await readFile(
