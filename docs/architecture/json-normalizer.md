@@ -21,20 +21,28 @@ The caller must explicitly supply `origin`. `caller_claimed` and `model_inferred
 both produce `source: model`, `evidenceLevel: model_inferred`. Only `executed`
 produces the existing source-to-level assignments: ESLint `static_tool` /
 `static_tool`, Vitest `test` / `test_reproduced`. Origin, source, level, tool
-identity and tier inside report bytes cannot grant authority. The origin is a
-trusted caller attestation, not a cryptographic proof or an upload parameter.
-A runtime must never set `executed` merely because parsing succeeded or an
-uploader/model claimed execution. The exact same bytes remain advisory when
-supplied with either unverified origin. No finding or blocking decision is made.
+identity and tier inside report bytes cannot grant authority. A trusted caller
+sets the origin. Never let an untrusted uploader choose `executed` or infer
+execution from successful parsing. The same bytes remain advisory with either
+unverified origin. Normalization makes no finding or blocking decision.
 
-Like existing normalizers, output is an immutable normalized payload suitable
-for a future EvidenceArtifact ingestion path, not an EvidenceArtifact receipt.
-Before ingestion, a trusted execution boundary must bind the actual execution,
-report bytes, changed ranges, tenant, repository and immutable head. The current
-`EvidenceRuntime.ingest` accepts SARIF only; this change does not modify it, wire
-JSON into the encrypted store, or prove runtime/head/tenant binding. Parent #72's
-integrated store outcome remains open. A reported test location identifies the
-test definition, not a failure stack frame or a demonstrated production defect.
+`normalizeToolJson` returns an immutable payload. To store a report through
+`EvidenceRuntime.ingest`, supply `binding`, `expiresAt`, `provenance` and
+`report`. Set `report.kind` to `tool-json` and include the bytes, changed files
+and options for format and origin. The runtime normalizes the bytes before
+encryption. The caller must authorize the tenant, review run and head in
+`binding` and verify the provenance.
+
+The
+[encrypted evidence operator](../operations/encrypted-evidence.md#commands-and-signed-downloads)
+reads the binding, expiry and provenance from a trusted profile. For
+`eslint-json` and `vitest-json`, the operator also supplies the changed-line
+file and the origin as command-line arguments.
+
+In both paths, verify that the report and changed ranges belong to the reviewed
+repository and commit. A reported test location identifies the test definition.
+It does not locate a failure in production code. Live producer authorization
+and deployment of the store remain open under #72.
 
 ## Supported schemas
 
