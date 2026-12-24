@@ -157,6 +157,28 @@ describe('public static accessibility', () => {
     );
   });
 
+  it('explains the two planned apps separately on the install page', async () => {
+    const elements = exposedElements(await renderPage(<InstallPage />));
+    const permissions = elements.find(
+      (element) => element.tag === 'section' && element.attributes.get('id') === 'app-permissions',
+    );
+    expect(permissions).toBeDefined();
+    const within = elements.filter(
+      (element) => permissions && element.ancestors.includes(permissions),
+    );
+    expect(textOf(within.find((element) => element.tag === 'h2'))).toMatch(/planned/i);
+    const items = within.filter((element) => element.tag === 'li').map(textOf);
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatch(/Review.*read.*pull requests.*checks/i);
+    expect(items[0]).toContain('cannot edit issues, milestones or Projects');
+    expect(items[1]).toMatch(/Tech Writer.*optional.*write access.*exact draft/i);
+    expect(items[1]).toContain('cannot change code, submit reviews or update checks');
+    expect(textOf(permissions)).toMatch(/separate read and write access to organization Projects/);
+    expect(textOf(permissions)).toContain('permissions for both apps are still under review');
+    const link = within.find((element) => element.attributes.get('href') === '/docs/tech-writer');
+    expect(textOf(link)).toContain('Tech Writer');
+  });
+
   it('renders scaffold statuses as named terms paired with textual descriptions', async () => {
     const exposed = exposedElements(await renderPage(<HomePage />));
     const statuses = exposed.flatMap((term, index) => {
