@@ -30,6 +30,11 @@ from pathlib import Path
 
 import yaml
 
+try:
+    from yaml import CSafeLoader as SafeLoader
+except ImportError:  # PyYAML built without LibYAML
+    from yaml import SafeLoader
+
 from database_shards import OWNED_DATABASE_FAILURE_ARCHIVES, database_shard_problems
 from verify_gate import VERIFY_CONTEXT, verify_aggregate_problems
 
@@ -47,7 +52,7 @@ class CheckError(Exception):
     """Raised for any input this script cannot prove correct."""
 
 
-class _UniqueKeySafeLoader(yaml.SafeLoader):
+class _UniqueKeySafeLoader(SafeLoader):
     """Reject duplicate mapping keys rather than letting YAML silently overwrite them."""
 
 

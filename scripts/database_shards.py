@@ -42,7 +42,10 @@ COMMON_BOOTSTRAP = [
         "uses": "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
         "with": {"node-version-file": ".node-version", "package-manager-cache": False},
     },
-    {"name": "Install dependencies", "run": "pnpm install --frozen-lockfile"},
+    {
+        "name": "Install dependencies",
+        "run": "pnpm install --frozen-lockfile --filter completetech-review --filter @ctr/db...",
+    },
 ]
 SETUP = COMMON_BOOTSTRAP + [
     {

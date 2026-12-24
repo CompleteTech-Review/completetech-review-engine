@@ -114,6 +114,12 @@ flags and test/owned-worker deadlines are unchanged. These are scheduling limits
 not guarantees of CPU or memory capacity or diagnoses of historical failures. The
 normal Turbo failure policy still stops the run on failure.
 
+TypeScript builds ignore top-level test cases and Vitest configuration when
+computing their cache keys. Changes to shared helpers under `test/support` still
+invalidate dependent tasks in packages that share fixtures, including `@ctr/db`
+and `@ctr/queue`. The Next.js build keeps its full set of inputs. Lint, typecheck
+and test tasks still see test edits.
+
 `pnpm test` also checks that Turbo forwards the database test inputs in strict
 environment mode. Set `DB_TESTS_REQUIRED=1` to require the database suites; a missing
 `DATABASE_URL` then fails instead of skipping them. `CTR_FIXTURE_TESTS=1` enables

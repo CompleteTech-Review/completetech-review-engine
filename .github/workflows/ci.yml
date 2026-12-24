@@ -325,8 +325,9 @@ jobs:
           # Avoid optional post-job cache archiving within the database job deadline.
           package-manager-cache: false
 
+      # The root provides Vitest discovery and dependency-cruiser for the boundary test.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: &database-install pnpm install --frozen-lockfile --filter completetech-review --filter @ctr/db...
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
@@ -428,7 +429,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: *database-install
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
@@ -484,7 +485,10 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: >-
+          pnpm install --frozen-lockfile --filter completetech-review
+          --filter @ctr/api... --filter @ctr/worker...
+          --filter @ctr/installations... --filter @ctr/model-registry...
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
@@ -495,7 +499,10 @@ jobs:
           echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
 
       - name: Build operator integration dependencies
-        run: pnpm exec turbo run build --filter=@ctr/api... --filter=@ctr/worker... --filter=@ctr/installations... --filter=@ctr/model-registry...
+        # Only the API entrypoint test runs the built app. The other suites load source.
+        run: >-
+          pnpm exec turbo run build --filter=@ctr/api... --filter=@ctr/worker^...
+          --filter=@ctr/installations^... --filter=@ctr/model-registry^...
 
       - name: Authorization HTTP and owned database contract
         run: pnpm --filter @ctr/api exec vitest run test/authorization-integration.test.ts --maxWorkers=1
@@ -557,7 +564,7 @@ jobs:
           fi
 
       - name: Build planner integration dependencies
-        run: pnpm --filter @ctr/planner... -r build
+        run: pnpm --filter @ctr/planner^... -r build
 
       - name: Planner comment HTTP and owned database contract
         env:
@@ -592,7 +599,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: *database-install
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |
@@ -645,7 +652,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: *database-install
 
       - name: Install disposable fixture PostgreSQL binaries
         run: |

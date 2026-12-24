@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -11,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -125,20 +126,28 @@ function childMessage(message, result) {
   return `${message}\n${childDiagnostics(result)}`;
 }
 
-test('core build cache excludes only files outside the TypeScript build', () => {
+test('build cache exclusions stay outside compiler inputs and preserve shared fixtures', () => {
   const { tasks } = JSON.parse(readFileSync(join(root, 'turbo.json'), 'utf8'));
-  const compiler = JSON.parse(
-    readFileSync(join(root, 'packages/core/tsconfig.build.json'), 'utf8'),
-  );
-  const coreBuild = tasks['@ctr/core#build'];
+  const manifests = globSync(['apps/*/package.json', 'packages/*/package.json'], { cwd: root });
+  assert.ok(manifests.length > 0);
+  for (const manifest of manifests) {
+    const { name, scripts } = JSON.parse(readFileSync(join(root, manifest), 'utf8'));
+    const build = tasks[`${name}#build`] ?? tasks.build;
+    assert.deepEqual(build.dependsOn, tasks.build.dependsOn, name);
+    assert.deepEqual(build.outputs, tasks.build.outputs, name);
+    if (scripts.build !== 'tsc -p tsconfig.build.json') {
+      assert.deepEqual(build.inputs, ['$TURBO_DEFAULT$'], name);
+      continue;
+    }
 
-  assert.deepEqual(coreBuild.dependsOn, tasks.build.dependsOn);
-  assert.deepEqual(coreBuild.outputs, tasks.build.outputs);
-  assert.ok(coreBuild.inputs.includes('$TURBO_DEFAULT$'));
-  assert.ok(coreBuild.inputs.includes('!test/**'));
-  for (const input of coreBuild.inputs.filter((pattern) => pattern.startsWith('!'))) {
-    const path = input.slice(1).replace(/\/\*\*$/, '');
-    assert.ok(compiler.exclude.includes(path), `the compiler must also exclude ${path}`);
+    // Other workspaces import helpers under test/support through the build dependency.
+    const cases = name === '@ctr/core' ? ['!test/**'] : ['!test/*.test.ts', '!test/*.test.mjs'];
+    assert.deepEqual(build.inputs, ['$TURBO_DEFAULT$', ...cases, '!vitest.config.ts'], name);
+    const compiler = JSON.parse(
+      readFileSync(join(root, dirname(manifest), 'tsconfig.build.json'), 'utf8'),
+    );
+    assert.ok(compiler.exclude.includes('test'), name);
+    assert.ok(compiler.exclude.includes('vitest.config.ts'), name);
   }
 });
 
