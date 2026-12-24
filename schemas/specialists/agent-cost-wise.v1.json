@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "cost-wise",
+  "name": "CostWise",
+  "version": "0.1.0",
+  "scope": "Review cloud resources, compute, storage, bandwidth, sizing and inference spend.",
+  "disciplines": ["cost-wise"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["infracost-platform-proxy", "model-token-cost-estimator"],
+    "1": ["opencost", "read-only-cloud-billing", "resource-profiler"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "cost-wise-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "cost-wise-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "cost-regression": "medium",
+    "unused-resource": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

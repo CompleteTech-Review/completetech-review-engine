@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "visual-guard",
+  "name": "VisualGuard",
+  "version": "0.1.0",
+  "scope": "Review components, styling, layouts, themes, typography, colors and spacing.",
+  "disciplines": ["visual-guard"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["stylelint", "design-token-check"],
+    "1": ["storybook-playwright-screenshots", "pixelmatch", "chromatic"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "visual-guard-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "visual-guard-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "layout-defect": "medium",
+    "design-token-violation": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

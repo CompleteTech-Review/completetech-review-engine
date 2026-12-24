@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "threat-sentinel",
+  "name": "ThreatSentinel",
+  "version": "0.1.0",
+  "scope": "Review untrusted inputs, data flows, injection surfaces, deserialization and secrets exposure.",
+  "disciplines": ["threat-sentinel"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["semgrep", "gitleaks", "threat-model-template"],
+    "1": ["codeql", "code-scanning-alerts", "owasp-zap"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "threat-sentinel-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "threat-sentinel-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "injection-surface": "medium",
+    "secret-exposure": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": false,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

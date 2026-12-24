@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "supply-shield",
+  "name": "SupplyShield",
+  "version": "0.1.0",
+  "scope": "Review manifests, lockfiles, transitive dependencies, container images, SBOMs and third-party actions.",
+  "disciplines": ["supply-shield"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["osv-scanner", "dependency-review-api", "trivy-filesystem", "syft"],
+    "1": ["cosign-verification", "built-image-scan"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "supply-shield-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "supply-shield-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "vulnerable-dependency": "medium",
+    "provenance-gap": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

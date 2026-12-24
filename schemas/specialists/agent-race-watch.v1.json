@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "race-watch",
+  "name": "RaceWatch",
+  "version": "0.1.0",
+  "scope": "Review threads, async tasks, worker pools, locks, jobs and event handlers.",
+  "disciplines": ["race-watch"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["shared-state-review", "locking-review"],
+    "1": ["go-race-detector", "thread-sanitizer", "loom", "jcstress"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "race-watch-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "race-watch-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "race-condition": "medium",
+    "unsafe-synchronization": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

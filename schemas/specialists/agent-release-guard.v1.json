@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "key": "release-guard",
+  "name": "ReleaseGuard",
+  "version": "0.1.0",
+  "scope": "Review public APIs, package exports, schema changes, versioning, migrations and rollout plans.",
+  "disciplines": ["release-guard"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": [
+      "oasdiff",
+      "buf-breaking",
+      "changesets-check",
+      "semantic-release-check",
+      "export-surface-diff"
+    ],
+    "1": ["cargo-semver-checks", "migration-compatibility-tests"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "release-guard-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "release-guard-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "breaking-change": "medium",
+    "versioning-error": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

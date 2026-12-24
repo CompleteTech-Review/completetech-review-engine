@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "key": "locale-guard",
+  "name": "LocaleGuard",
+  "version": "0.1.0",
+  "scope": "Review translation resources, locale handling, formats, Unicode and right-to-left layouts.",
+  "disciplines": ["locale-guard"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": [
+      "formatjs-validation",
+      "i18next-validation",
+      "icu-messageformat",
+      "cldr-data",
+      "hardcoded-string-detection"
+    ],
+    "1": ["playwright-pseudolocalization", "playwright-rtl-tests"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "locale-guard-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "locale-guard-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "missing-translation": "medium",
+    "broken-interpolation": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "key": "ship-ready",
+  "name": "ShipReady",
+  "version": "0.1.0",
+  "scope": "Compute readiness from policy results, required specialist coverage and unresolved blockers; narrative explains the computed decision and cannot change it.",
+  "disciplines": ["ship-ready"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["checks-api", "rulesets-api", "findings-database", "policy-engine"],
+    "1": ["artifact-provenance"],
+    "2": ["deployment-health-api"]
+  },
+  "rubricRef": {
+    "key": "ship-ready-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "ship-ready-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {},
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": false,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "readiness-policy-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["readiness-summary"]
+}

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "data-steward",
+  "name": "DataSteward",
+  "version": "0.1.0",
+  "scope": "Review ingestion, transformations, lineage, classification, retention and deletion.",
+  "disciplines": ["data-steward"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["data-classification-rules", "retention-deletion-review", "dbt-project-parser"],
+    "1": ["great-expectations", "pandera", "dbt-tests", "retention-harness"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "data-steward-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "data-steward-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "retention-gap": "medium",
+    "incomplete-deletion": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": true,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

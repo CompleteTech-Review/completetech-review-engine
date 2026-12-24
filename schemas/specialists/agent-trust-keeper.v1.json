@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "key": "trust-keeper",
+  "name": "TrustKeeper",
+  "version": "0.1.0",
+  "scope": "Review login flows, sessions, OAuth/OIDC, roles, tenant isolation and personal-data exposure.",
+  "disciplines": ["trust-keeper"],
+  "applicability": {
+    "paths": ["**/*"],
+    "languages": [],
+    "changeSignals": []
+  },
+  "evidenceByTier": {
+    "0": ["opa-rego", "asvs-mapping", "presidio-text"],
+    "1": ["oauth-oidc-harness", "cross-tenant-api-tests"],
+    "2": []
+  },
+  "rubricRef": {
+    "key": "trust-keeper-review-rubric",
+    "version": "0.1.0"
+  },
+  "interviewRubricRef": {
+    "key": "trust-keeper-interview-rubric",
+    "version": "0.1.0"
+  },
+  "severityMap": {
+    "authorization-bypass": "medium",
+    "tenant-isolation": "medium"
+  },
+  "budgetWeight": 1,
+  "budget": {
+    "maxTurns": 4,
+    "maxInputTokens": 100000,
+    "maxOutputTokens": 8000,
+    "timeoutMs": 120000
+  },
+  "fusion": {
+    "eligible": false,
+    "attribution": "per-agent"
+  },
+  "defaultPreset": {
+    "key": "specialist-review-preset",
+    "version": "0.1.0"
+  },
+  "workflowRef": {
+    "key": "specialist-review-workflow",
+    "version": "0.1.0"
+  },
+  "outputs": ["specialist-finding"]
+}

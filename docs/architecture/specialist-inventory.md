@@ -1,0 +1,116 @@
+# Replacement V1 specialist inventory
+
+Refs #790, #419 and #236; CTR-REQ-002, CTR-REQ-024 and CTR-REQ-043.
+
+This directory contains **30 versioned replacement V1 specialist declarations**,
+one for each canonical `AGENT_CATALOG` entry. They are input data for the #790
+conformance harness, not registry records or evidence of agent execution. The
+[replacement engineering contract](../spec/replacement-contract-v1.md) permits
+explicit engineering decisions from available requirements and issue acceptance;
+Product Spec §6 and §6A are unavailable. These files do not establish coverage
+of the original sections, policy approval, or completion of #236 or the
+individual specialist tasks. The [V1 field contract](agent-manifest-contract.md)
+explains the schema and its limits.
+
+## Derivation and engineering choices
+
+The identities and discipline keys come from `packages/core/src/agent-catalog.ts`.
+The scope text is derived from each specialist's review-rubric task, except
+ShipReady, whose deterministic policy role comes from #434 and #897. Evidence
+identifiers are normalized from each manifest task's baseline and enhanced
+acceptance criteria, and #605 for ShipReady. The linked issue acceptance is
+planning evidence, not the missing original table. A prior SupplyShield draft
+(`origin/dot/424-supplyshield-example`) was consulted as an illustrative source;
+its sample paths, placeholder references, budget and tier assumptions do not
+constitute approval. These entries use `0.1.0` as their initial engineering
+version and the V1 schema version is separately `1`.
+
+Applicability is deliberately conservative: `**/*` with no language or signal
+filter for every specialist. The V1 contract combines populated dimensions with
+AND, so speculative narrow filters could omit relevant cross-cutting changes.
+These declarations are candidate routing inputs, not an approved routing floor;
+matching semantics and mandatory routing remain separate runtime work. Empty tier
+2 arrays mean no declared preview/specialist-tool source, not that no enhanced
+evidence exists. The enhanced evidence named by each task is assigned tier 1 as
+customer-CI evidence; ShipReady's deployment health API is assigned tier 2 as a
+runtime source. The schema itself does not verify tier placement or identify an
+actual observation. A tool or evidence-source name does not grant permissions,
+pin a tool version, run a tool, or establish an evidence level.
+
+The per-specialist severity rule IDs are candidate finding categories derived
+from the named rubric scope and actionable outputs. Their uniform `medium` values
+are provisional engineering data, not approved severity or blocking policy. ShipReady
+uses an empty severity map because readiness is computed by policy rather than
+classified as a model finding; incomplete required work cannot become passing.
+`budgetWeight: 1` and the common 4-turn, 100,000 input-token, 8,000 output-token,
+120,000-ms ceilings are bounded initial values, not entitlements or policy
+approval; tighter tenant and runtime limits must prevail. Fusion is disabled for
+DataGuard, ThreatSentinel and TrustKeeper as the tasks require dedicated calls,
+and for deterministic ShipReady. The other entries declare eligibility only: the
+issues restrict fusion to low-risk changes when not mandatory, a condition V1's
+boolean cannot express. Consumers must enforce that separate restriction and
+preserve per-agent attribution. ShipReady's scope is deterministic; a narrative
+must explain the policy result and cannot override it.
+
+## Inventory and unresolved evidence-source identifiers
+
+Every identifier in the following table is a **planned, unresolved reference** in
+this inventory, including names of tools that may exist elsewhere. A registry or
+adapter must explicitly resolve and validate each one before use. The tier 0 and
+1 columns follow the task descriptions; identifiers are not invocation recipes.
+
+| #   | Specialist and manifest task                                                                                                                                       | Tier 0 declarations                                                                                         | Tier 1 declarations                                                                               | Tier 2 declarations     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------- |
+| 1   | [SpecTrace](../../schemas/specialists/agent-spec-trace.v1.json) ([#802](https://github.com/CompleteTech-Review/completetech-review-engine/issues/802))             | `linked-issues`, `project-fields`, `gherkin-files`, `requirement-trace`                                     | `business-invariant-test-results`                                                                 | —                       |
+| 2   | [ArchGuard](../../schemas/specialists/agent-arch-guard.v1.json) ([#479](https://github.com/CompleteTech-Review/completetech-review-engine/issues/479))             | `dependency-cruiser`, `madge`, `go-list`, `cargo-metadata`, `tree-sitter-import-graph`, `mermaid`           | `archunit`                                                                                        | —                       |
+| 3   | [CleanCode](../../schemas/specialists/agent-clean-code.v1.json) ([#483](https://github.com/CompleteTech-Review/completetech-review-engine/issues/483))             | `ruff`, `eslint-platform-config`, `radon`, `jscpd`                                                          | `clippy`, `golangci-lint`, `sonarqube-import`, `sonarcloud-import`                                | —                       |
+| 4   | [VisualGuard](../../schemas/specialists/agent-visual-guard.v1.json) ([#489](https://github.com/CompleteTech-Review/completetech-review-engine/issues/489))         | `stylelint`, `design-token-check`                                                                           | `storybook-playwright-screenshots`, `pixelmatch`, `chromatic`                                     | —                       |
+| 5   | [JourneyWise](../../schemas/specialists/agent-journey-wise.v1.json) ([#493](https://github.com/CompleteTech-Review/completetech-review-engine/issues/493))         | `flow-ui-state-review`, `analytics-event-schema`                                                            | `playwright-journey`, `screenshot`, `trace`                                                       | —                       |
+| 6   | [AccessFirst](../../schemas/specialists/agent-access-first.v1.json) ([#880](https://github.com/CompleteTech-Review/completetech-review-engine/issues/880))         | `static-semantics-aria-lint`, `wcag-rule-mapping`                                                           | `axe-core`, `pa11y`, `playwright-keyboard-focus`                                                  | —                       |
+| 7   | [FrontendForge](../../schemas/specialists/agent-frontend-forge.v1.json) ([#503](https://github.com/CompleteTech-Review/completetech-review-engine/issues/503))     | `eslint-framework-plugins`                                                                                  | `typescript-compiler`, `vitest-testing-library`, `jest-testing-library`, `framework-build`        | —                       |
+| 8   | [APIShield](../../schemas/specialists/agent-api-shield.v1.json) ([#507](https://github.com/CompleteTech-Review/completetech-review-engine/issues/507))             | `spectral`, `openapi-diff`                                                                                  | `schemathesis`, `pact`, `newman`                                                                  | —                       |
+| 9   | [DataGuard](../../schemas/specialists/agent-data-guard.v1.json) ([#513](https://github.com/CompleteTech-Review/completetech-review-engine/issues/513))             | `sqlfluff`, `migration-diff`                                                                                | `temporary-database-migration`, `explain`, `pgtap`                                                | —                       |
+| 10  | [ThreatSentinel](../../schemas/specialists/agent-threat-sentinel.v1.json) ([#420](https://github.com/CompleteTech-Review/completetech-review-engine/issues/420))   | `semgrep`, `gitleaks`, `threat-model-template`                                                              | `codeql`, `code-scanning-alerts`, `owasp-zap`                                                     | —                       |
+| 11  | [TrustKeeper](../../schemas/specialists/agent-trust-keeper.v1.json) ([#517](https://github.com/CompleteTech-Review/completetech-review-engine/issues/517))         | `opa-rego`, `asvs-mapping`, `presidio-text`                                                                 | `oauth-oidc-harness`, `cross-tenant-api-tests`                                                    | —                       |
+| 12  | [PerfLens](../../schemas/specialists/agent-perf-lens.v1.json) ([#813](https://github.com/CompleteTech-Review/completetech-review-engine/issues/813))               | `complexity-review`, `data-access-pattern-review`                                                           | `k6`, `lighthouse-ci`, `hyperfine`, `criterion-rs`, `jmh`, `profiler`                             | —                       |
+| 13  | [ScaleArchitect](../../schemas/specialists/agent-scale-architect.v1.json) ([#526](https://github.com/CompleteTech-Review/completetech-review-engine/issues/526))   | `hpa-manifest-validation`, `queue-config-review`, `cache-config-review`                                     | `k6-stress`, `toxiproxy`, `broker-diagnostics`                                                    | —                       |
+| 14  | [ResilienceGuard](../../schemas/specialists/agent-resilience-guard.v1.json) ([#530](https://github.com/CompleteTech-Review/completetech-review-engine/issues/530)) | `retry-policy-validator`, `error-taxonomy-validator`                                                        | `toxiproxy`, `chaos-mesh`, `litmus`, `fault-hook-tests`                                           | —                       |
+| 15  | [RaceWatch](../../schemas/specialists/agent-race-watch.v1.json) ([#536](https://github.com/CompleteTech-Review/completetech-review-engine/issues/536))             | `shared-state-review`, `locking-review`                                                                     | `go-race-detector`, `thread-sanitizer`, `loom`, `jcstress`                                        | —                       |
+| 16  | [TestPilot](../../schemas/specialists/agent-test-pilot.v1.json) ([#430](https://github.com/CompleteTech-Review/completetech-review-engine/issues/430))             | `changed-code-test-mapping`, `check-run-results`                                                            | `test-runs`, `coverage`, `hypothesis`, `fast-check`, `stryker`                                    | —                       |
+| 17  | [PlatformScout](../../schemas/specialists/agent-platform-scout.v1.json) ([#540](https://github.com/CompleteTech-Review/completetech-review-engine/issues/540))     | `browserslist`, `caniuse-lite`                                                                              | `playwright-browser-projects`, `actions-matrix-builds`, `emulators`, `browserstack`, `sauce-labs` | —                       |
+| 18  | [PipelineGuard](../../schemas/specialists/agent-pipeline-guard.v1.json) ([#876](https://github.com/CompleteTech-Review/completetech-review-engine/issues/876))     | `actionlint`, `zizmor`, `hadolint`, `actions-run-history`                                                   | `disposable-deployment-smoke-tests`                                                               | —                       |
+| 19  | [InfraSentry](../../schemas/specialists/agent-infra-sentry.v1.json) ([#817](https://github.com/CompleteTech-Review/completetech-review-engine/issues/817))         | `tflint`, `checkov`, `trivy-config`, `kubeconform`, `helm-lint`, `helm-template`, `conftest`                | `terraform-validate`, `terraform-plan`, `opentofu-validate`, `opentofu-plan`                      | —                       |
+| 20  | [SignalWatch](../../schemas/specialists/agent-signal-watch.v1.json) ([#550](https://github.com/CompleteTech-Review/completetech-review-engine/issues/550))         | `promtool`, `structured-log-schema-validation`                                                              | `telemetry-integration-tests`, `grafana-comparison`, `prometheus-comparison`                      | —                       |
+| 21  | [SupplyShield](../../schemas/specialists/agent-supply-shield.v1.json) ([#424](https://github.com/CompleteTech-Review/completetech-review-engine/issues/424))       | `osv-scanner`, `dependency-review-api`, `trivy-filesystem`, `syft`                                          | `cosign-verification`, `built-image-scan`                                                         | —                       |
+| 22  | [DataSteward](../../schemas/specialists/agent-data-steward.v1.json) ([#554](https://github.com/CompleteTech-Review/completetech-review-engine/issues/554))         | `data-classification-rules`, `retention-deletion-review`, `dbt-project-parser`                              | `great-expectations`, `pandera`, `dbt-tests`, `retention-harness`                                 | —                       |
+| 23  | [DocSmith](../../schemas/specialists/agent-doc-smith.v1.json) ([#560](https://github.com/CompleteTech-Review/completetech-review-engine/issues/560))               | `vale`, `markdownlint`, `internal-link-check`                                                               | `external-link-check`, `typedoc-build`, `sphinx-build`, `example-tests`                           | —                       |
+| 24  | [LocaleGuard](../../schemas/specialists/agent-locale-guard.v1.json) ([#564](https://github.com/CompleteTech-Review/completetech-review-engine/issues/564))         | `formatjs-validation`, `i18next-validation`, `icu-messageformat`, `cldr-data`, `hardcoded-string-detection` | `playwright-pseudolocalization`, `playwright-rtl-tests`                                           | —                       |
+| 25  | [PolicyAudit](../../schemas/specialists/agent-policy-audit.v1.json) ([#883](https://github.com/CompleteTech-Review/completetech-review-engine/issues/883))         | `scancode`, `reuse`, `spdx-normalization`, `opa-control-mapping`                                            | `ci-sbom-report`, `ci-license-report`                                                             | —                       |
+| 26  | [ModelGuard](../../schemas/specialists/agent-model-guard.v1.json) ([#574](https://github.com/CompleteTech-Review/completetech-review-engine/issues/574))           | `prompt-template-diff`, `output-schema-check`, `token-cost-estimate`                                        | `promptfoo`, `deepeval`, `garak`                                                                  | —                       |
+| 27  | [CostWise](../../schemas/specialists/agent-cost-wise.v1.json) ([#578](https://github.com/CompleteTech-Review/completetech-review-engine/issues/578))               | `infracost-platform-proxy`, `model-token-cost-estimator`                                                    | `opencost`, `read-only-cloud-billing`, `resource-profiler`                                        | —                       |
+| 28  | [ReleaseGuard](../../schemas/specialists/agent-release-guard.v1.json) ([#584](https://github.com/CompleteTech-Review/completetech-review-engine/issues/584))       | `oasdiff`, `buf-breaking`, `changesets-check`, `semantic-release-check`, `export-surface-diff`              | `cargo-semver-checks`, `migration-compatibility-tests`                                            | —                       |
+| 29  | [RecoveryGuard](../../schemas/specialists/agent-recovery-guard.v1.json) ([#588](https://github.com/CompleteTech-Review/completetech-review-engine/issues/588))     | `restic-config-review`, `borg-config-review`, `pgbackrest-config-review`, `velero-config-review`            | `isolated-restore-drill`, `rpo-rto-measurements`                                                  | —                       |
+| 30  | [ShipReady](../../schemas/specialists/agent-ship-ready.v1.json) ([#434](https://github.com/CompleteTech-Review/completetech-review-engine/issues/434))             | `checks-api`, `rulesets-api`, `findings-database`, `policy-engine`                                          | `artifact-provenance`                                                                             | `deployment-health-api` |
+
+## Unresolved executable references and separate prerequisites
+
+All review rubric and interview rubric references are unresolved. For each key
+`K` in the inventory, they are `K-review-rubric@0.1.0` and
+`K-interview-rubric@0.1.0`. The shared `specialist-review-preset@0.1.0`,
+`specialist-review-workflow@0.1.0`, ShipReady's
+`readiness-policy-workflow@0.1.0`, and output identifiers `specialist-finding` and
+`readiness-summary` are also unresolved. Their presence is a declaration of
+intended dependencies, not an installed rubric, interview question bank, model
+preset, workflow, output contract, or proof of support. These names must be
+resolved to compatible versioned definitions or activation rejected; no fallback
+is authorized here.
+
+Separate work must implement registry loading and immutable version pinning,
+resolve tools and artifacts, approve and enforce tenant/model/tool permissions,
+isolate repository-controlled execution, enforce budgets and fusion restrictions,
+normalize findings and evidence, and bind any CI or runtime evidence to the
+reviewed head. Missing evidence must remain missing; model-inferred findings do
+not block by default. Per-agent seeded defect and clean cases, measured precision
+and recall, and approved evaluation floors are still required. Passing schema and
+inventory checks supplies no evidence of those runtime, security, evaluation or
+policy outcomes. ShipReady cannot make incomplete required work pass.
