@@ -1,24 +1,31 @@
 -- Subscription authority is provisioned only by the table owner. This migration
 -- creates neither a connector nor a grant. Revisions are monotonic and retained.
+-- Match the trimmed, nonempty JavaScript identifiers used by the terms guard.
+-- Count supplementary characters twice to bound UTF-16 code units.
+CREATE FUNCTION subscription_identifier_valid(v text) RETURNS boolean
+LANGUAGE sql IMMUTABLE STRICT SET search_path=pg_catalog AS $$
+  SELECT length(v) + regexp_count(v COLLATE "C", U&'[\+010000-\+10FFFF]') BETWEEN 1 AND 256
+    AND btrim(v,U&'\0009\000A\000B\000C\000D\0020\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF')=v;
+$$;
 CREATE TABLE subscription_connector_configurations (
   tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE RESTRICT,
-  connector_id text NOT NULL CHECK (length(connector_id) BETWEEN 1 AND 256 AND btrim(connector_id)=connector_id),
-  provider text NOT NULL CHECK (length(provider) BETWEEN 1 AND 256 AND btrim(provider)=provider),
-  terms_version text NOT NULL CHECK (length(terms_version) BETWEEN 1 AND 256 AND btrim(terms_version)=terms_version),
+  connector_id text NOT NULL CHECK (subscription_identifier_valid(connector_id)),
+  provider text NOT NULL CHECK (subscription_identifier_valid(provider)),
+  terms_version text NOT NULL CHECK (subscription_identifier_valid(terms_version)),
   revision bigint NOT NULL CHECK (revision > 0),
   PRIMARY KEY (tenant_id, connector_id)
 );
 CREATE TABLE subscription_terms_reviews (
   tenant_id uuid NOT NULL,
   connector_id text NOT NULL,
-  id text NOT NULL CHECK (length(id) BETWEEN 1 AND 256 AND btrim(id)=id),
+  id text NOT NULL CHECK (subscription_identifier_valid(id)),
   connector_revision bigint NOT NULL CHECK (connector_revision > 0),
-  provider text NOT NULL CHECK (length(provider) BETWEEN 1 AND 256 AND btrim(provider)=provider),
-  terms_version text NOT NULL CHECK (length(terms_version) BETWEEN 1 AND 256 AND btrim(terms_version)=terms_version),
+  provider text NOT NULL CHECK (subscription_identifier_valid(provider)),
+  terms_version text NOT NULL CHECK (subscription_identifier_valid(terms_version)),
   decision text NOT NULL CHECK (decision IN ('approved','rejected','revoked')),
-  reviewed_by text NOT NULL CHECK (length(reviewed_by) BETWEEN 1 AND 256 AND btrim(reviewed_by)=reviewed_by),
-  reviewed_at timestamptz(3) NOT NULL,
-  expires_at timestamptz(3) NOT NULL CHECK (expires_at > reviewed_at),
+  reviewed_by text NOT NULL CHECK (subscription_identifier_valid(reviewed_by)),
+  reviewed_at timestamptz(3) NOT NULL CHECK (reviewed_at >= timestamptz '0001-01-01 00:00:00Z' AND reviewed_at < timestamptz '10000-01-01 00:00:00Z'),
+  expires_at timestamptz(3) NOT NULL CHECK (expires_at >= timestamptz '0001-01-01 00:00:00Z' AND expires_at < timestamptz '10000-01-01 00:00:00Z') CHECK (expires_at > reviewed_at),
   revision bigint NOT NULL CHECK (revision > 0),
   PRIMARY KEY (tenant_id, connector_id),
   FOREIGN KEY (tenant_id,connector_id) REFERENCES subscription_connector_configurations(tenant_id,connector_id) ON DELETE RESTRICT
@@ -33,7 +40,7 @@ CREATE TABLE subscription_operator_authorizations (
 );
 CREATE TABLE subscription_connector_activations (
   tenant_id uuid NOT NULL,
-  idempotency_key text NOT NULL CHECK (length(idempotency_key) BETWEEN 1 AND 256 AND btrim(idempotency_key)=idempotency_key),
+  idempotency_key text NOT NULL CHECK (idempotency_key COLLATE "C" ~ '^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,255}$'),
   connector_id text NOT NULL,
   config_revision bigint NOT NULL,
   review_revision bigint NOT NULL,
@@ -104,6 +111,28 @@ CREATE TRIGGER subscription_review_truncate BEFORE TRUNCATE ON subscription_term
 CREATE TRIGGER subscription_authorization_truncate BEFORE TRUNCATE ON subscription_operator_authorizations FOR EACH STATEMENT EXECUTE FUNCTION subscription_authorization_guard();
 CREATE TRIGGER subscription_activation_truncate BEFORE TRUNCATE ON subscription_connector_activations FOR EACH STATEMENT EXECUTE FUNCTION subscription_owner_guard();
 
+CREATE FUNCTION subscription_read_configuration(p_tenant uuid,p_connector text) RETURNS SETOF subscription_connector_configurations
+LANGUAGE plpgsql SECURITY DEFINER AS $$
+BEGIN
+  PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);
+  IF current_setting('transaction_isolation') <> 'read committed' OR tenant_context_id() IS DISTINCT FROM p_tenant THEN RETURN; END IF;
+  PERFORM 1 FROM subscription_operator_authorizations a
+    JOIN pg_catalog.pg_roles actor ON actor.oid=a.role_oid AND actor.rolname=a.role_name
+    WHERE a.tenant_id=p_tenant AND actor.rolname=session_user AND actor.rolcanlogin AND a.enabled FOR SHARE OF a;
+  IF NOT FOUND THEN RETURN; END IF;
+  RETURN QUERY SELECT * FROM subscription_connector_configurations WHERE tenant_id=p_tenant AND connector_id=p_connector;
+END $$;
+CREATE FUNCTION subscription_read_review(p_tenant uuid,p_connector text) RETURNS SETOF subscription_terms_reviews
+LANGUAGE plpgsql SECURITY DEFINER AS $$
+BEGIN
+  PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);
+  IF current_setting('transaction_isolation') <> 'read committed' OR tenant_context_id() IS DISTINCT FROM p_tenant THEN RETURN; END IF;
+  PERFORM 1 FROM subscription_operator_authorizations a
+    JOIN pg_catalog.pg_roles actor ON actor.oid=a.role_oid AND actor.rolname=a.role_name
+    WHERE a.tenant_id=p_tenant AND actor.rolname=session_user AND actor.rolcanlogin AND a.enabled FOR SHARE OF a;
+  IF NOT FOUND THEN RETURN; END IF;
+  RETURN QUERY SELECT * FROM subscription_terms_reviews WHERE tenant_id=p_tenant AND connector_id=p_connector;
+END $$;
 CREATE FUNCTION subscription_enable_connector(p_tenant uuid,p_connector text,p_config bigint,p_review bigint,p_key text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER AS $$
 DECLARE c record; r record; a record; actor oid; existing record; instant timestamptz;
@@ -113,12 +142,12 @@ BEGIN
   PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);
   IF current_setting('transaction_isolation') <> 'read committed' OR tenant_context_id() IS DISTINCT FROM p_tenant THEN RAISE EXCEPTION 'invalid subscription transaction'; END IF;
   SELECT oid INTO actor FROM pg_catalog.pg_roles WHERE rolname=session_user AND rolcanlogin;
+  SELECT * INTO a FROM subscription_operator_authorizations WHERE tenant_id=p_tenant AND role_oid=actor AND role_name=session_user FOR SHARE;
+  IF NOT FOUND OR NOT a.enabled THEN RAISE EXCEPTION 'subscription operator unauthorized' USING ERRCODE='42501'; END IF;
   SELECT * INTO c FROM subscription_connector_configurations WHERE tenant_id=p_tenant AND connector_id=p_connector FOR SHARE;
   IF NOT FOUND OR c.revision IS DISTINCT FROM p_config THEN RAISE EXCEPTION 'stale subscription configuration'; END IF;
   SELECT * INTO r FROM subscription_terms_reviews WHERE tenant_id=p_tenant AND connector_id=p_connector FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'subscription review required'; END IF;
-  SELECT * INTO a FROM subscription_operator_authorizations WHERE tenant_id=p_tenant AND role_oid=actor AND role_name=session_user FOR SHARE;
-  IF NOT FOUND OR NOT a.enabled THEN RAISE EXCEPTION 'subscription operator unauthorized' USING ERRCODE='42501'; END IF;
   instant := clock_timestamp();
   IF r.revision IS DISTINCT FROM p_review OR r.connector_revision <> c.revision OR r.provider <> c.provider OR r.terms_version <> c.terms_version OR r.decision <> 'approved' OR r.reviewed_at > instant OR r.expires_at <= instant THEN RAISE EXCEPTION 'subscription review not current'; END IF;
   INSERT INTO subscription_connector_activations(tenant_id,idempotency_key,connector_id,config_revision,review_revision,role_oid,role_name,authorization_generation)
@@ -147,8 +176,12 @@ END $$;
 -- Pin the owner-controlled schema at installation; each function explicitly adds pg_catalog
 -- first and pg_temp last before resolving any unqualified object.
 DO $$ BEGIN
+  EXECUTE format('ALTER FUNCTION subscription_read_configuration(uuid,text) SET search_path = %I',current_schema());
+  EXECUTE format('ALTER FUNCTION subscription_read_review(uuid,text) SET search_path = %I',current_schema());
   EXECUTE format('ALTER FUNCTION subscription_enable_connector(uuid,text,bigint,bigint,text) SET search_path = %I',current_schema());
   EXECUTE format('ALTER FUNCTION subscription_connector_effective(uuid,text) SET search_path = %I',current_schema());
 END $$;
 REVOKE ALL ON FUNCTION subscription_enable_connector(uuid,text,bigint,bigint,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION subscription_connector_effective(uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION subscription_read_configuration(uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION subscription_read_review(uuid,text) FROM PUBLIC;

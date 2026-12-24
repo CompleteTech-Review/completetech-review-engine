@@ -78,6 +78,11 @@ async function assertTenantRoleForCapability(
       AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname = $1)
       AND NOT pg_catalog.has_schema_privilege(current_user, $1, 'CREATE')
       AND EXISTS (SELECT 1 FROM protected WHERE relname = 'tenants')
+      AND NOT EXISTS (SELECT 1 FROM protected c
+        WHERE $2::boolean AND c.relname IN ('subscription_connector_configurations', 'subscription_terms_reviews',
+          'subscription_operator_authorizations', 'subscription_connector_activations')
+          AND (pg_catalog.has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            OR pg_catalog.has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')))
       AND NOT EXISTS (SELECT 1 FROM protected c WHERE c.relowner = r.oid
         OR NOT c.relrowsecurity OR NOT c.relforcerowsecurity
         OR pg_catalog.has_table_privilege(current_user, c.oid, 'TRUNCATE,TRIGGER')
@@ -98,6 +103,8 @@ async function assertTenantRoleForCapability(
         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
           AND p.prosecdef AND pg_catalog.has_function_privilege(current_user, p.oid, 'EXECUTE')
           AND NOT COALESCE(($2::boolean AND n.nspname = $1 AND p.oid IN (
+            pg_catalog.to_regprocedure(pg_catalog.format('%I.subscription_read_configuration(uuid,text)', $1)),
+            pg_catalog.to_regprocedure(pg_catalog.format('%I.subscription_read_review(uuid,text)', $1)),
             pg_catalog.to_regprocedure(pg_catalog.format('%I.subscription_enable_connector(uuid,text,bigint,bigint,text)', $1)),
             pg_catalog.to_regprocedure(pg_catalog.format('%I.subscription_connector_effective(uuid,text)', $1)))), false))
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace

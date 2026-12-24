@@ -239,7 +239,7 @@
     {
       "version": "0058",
       "name": "0058_subscription_connector_authority.sql",
-      "checksum": "a0afff3764c2b779419928615a219cecafac10f17c4369ee6e4527f8eec65bce"
+      "checksum": "30a5622846ec17f73e5f4ea426b5f1fcd05bc1a3ce8c6177d1be200661434a48"
     }
   ],
   "catalog": [
@@ -30237,7 +30237,7 @@
       "kind": "constraint",
       "name": "subscription_connector_activations.subscription_connector_activations_idempotency_key_check",
       "definition": [
-        "CHECK (length(idempotency_key) >= 1 AND length(idempotency_key) <= 256 AND btrim(idempotency_key) = idempotency_key)",
+        "CHECK ((idempotency_key COLLATE \"C\") ~ '^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,255}$'::text)",
         false,
         false,
         true,
@@ -30264,7 +30264,7 @@
       "kind": "constraint",
       "name": "subscription_connector_configurations.subscription_connector_configurations_connector_id_check",
       "definition": [
-        "CHECK (length(connector_id) >= 1 AND length(connector_id) <= 256 AND btrim(connector_id) = connector_id)",
+        "CHECK (subscription_identifier_valid(connector_id))",
         false,
         false,
         true,
@@ -30279,13 +30279,7 @@
     {
       "kind": "constraint",
       "name": "subscription_connector_configurations.subscription_connector_configurations_provider_check",
-      "definition": [
-        "CHECK (length(provider) >= 1 AND length(provider) <= 256 AND btrim(provider) = provider)",
-        false,
-        false,
-        true,
-        null
-      ]
+      "definition": ["CHECK (subscription_identifier_valid(provider))", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -30307,7 +30301,7 @@
       "kind": "constraint",
       "name": "subscription_connector_configurations.subscription_connector_configurations_terms_version_check",
       "definition": [
-        "CHECK (length(terms_version) >= 1 AND length(terms_version) <= 256 AND btrim(terms_version) = terms_version)",
+        "CHECK (subscription_identifier_valid(terms_version))",
         false,
         false,
         true,
@@ -30358,14 +30352,19 @@
     },
     {
       "kind": "constraint",
-      "name": "subscription_terms_reviews.subscription_terms_reviews_id_check",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_expires_at_check",
       "definition": [
-        "CHECK (length(id) >= 1 AND length(id) <= 256 AND btrim(id) = id)",
+        "CHECK (expires_at >= '0001-01-01 00:00:00+00'::timestamp with time zone AND expires_at < '10000-01-01 00:00:00+00'::timestamp with time zone)",
         false,
         false,
         true,
         null
       ]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_id_check",
+      "definition": ["CHECK (subscription_identifier_valid(id))", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -30375,8 +30374,13 @@
     {
       "kind": "constraint",
       "name": "subscription_terms_reviews.subscription_terms_reviews_provider_check",
+      "definition": ["CHECK (subscription_identifier_valid(provider))", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "subscription_terms_reviews.subscription_terms_reviews_reviewed_at_check",
       "definition": [
-        "CHECK (length(provider) >= 1 AND length(provider) <= 256 AND btrim(provider) = provider)",
+        "CHECK (reviewed_at >= '0001-01-01 00:00:00+00'::timestamp with time zone AND reviewed_at < '10000-01-01 00:00:00+00'::timestamp with time zone)",
         false,
         false,
         true,
@@ -30386,13 +30390,7 @@
     {
       "kind": "constraint",
       "name": "subscription_terms_reviews.subscription_terms_reviews_reviewed_by_check",
-      "definition": [
-        "CHECK (length(reviewed_by) >= 1 AND length(reviewed_by) <= 256 AND btrim(reviewed_by) = reviewed_by)",
-        false,
-        false,
-        true,
-        null
-      ]
+      "definition": ["CHECK (subscription_identifier_valid(reviewed_by))", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -30414,7 +30412,7 @@
       "kind": "constraint",
       "name": "subscription_terms_reviews.subscription_terms_reviews_terms_version_check",
       "definition": [
-        "CHECK (length(terms_version) >= 1 AND length(terms_version) <= 256 AND btrim(terms_version) = terms_version)",
+        "CHECK (subscription_identifier_valid(terms_version))",
         false,
         false,
         true,
@@ -32439,9 +32437,19 @@
       "kind": "function",
       "name": "subscription_enable_connector(p_tenant uuid, p_connector text, p_config bigint, p_review bigint, p_key text)",
       "definition": [
-        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_enable_connector(p_tenant uuid, p_connector text, p_config bigint, p_review bigint, p_key text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO '<fixture_schema>'\nAS $function$\nDECLARE c record; r record; a record; actor oid; existing record; instant timestamptz;\nBEGIN\n  -- The function's installed path contains only its owner-controlled schema.\n  -- Explicitly place pg_temp last before resolving any unqualified relation.\n  PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);\n  IF current_setting('transaction_isolation') <> 'read committed' OR tenant_context_id() IS DISTINCT FROM p_tenant THEN RAISE EXCEPTION 'invalid subscription transaction'; END IF;\n  SELECT oid INTO actor FROM pg_catalog.pg_roles WHERE rolname=session_user AND rolcanlogin;\n  SELECT * INTO c FROM subscription_connector_configurations WHERE tenant_id=p_tenant AND connector_id=p_connector FOR SHARE;\n  IF NOT FOUND OR c.revision IS DISTINCT FROM p_config THEN RAISE EXCEPTION 'stale subscription configuration'; END IF;\n  SELECT * INTO r FROM subscription_terms_reviews WHERE tenant_id=p_tenant AND connector_id=p_connector FOR SHARE;\n  IF NOT FOUND THEN RAISE EXCEPTION 'subscription review required'; END IF;\n  SELECT * INTO a FROM subscription_operator_authorizations WHERE tenant_id=p_tenant AND role_oid=actor AND role_name=session_user FOR SHARE;\n  IF NOT FOUND OR NOT a.enabled THEN RAISE EXCEPTION 'subscription operator unauthorized' USING ERRCODE='42501'; END IF;\n  instant := clock_timestamp();\n  IF r.revision IS DISTINCT FROM p_review OR r.connector_revision <> c.revision OR r.provider <> c.provider OR r.terms_version <> c.terms_version OR r.decision <> 'approved' OR r.reviewed_at > instant OR r.expires_at <= instant THEN RAISE EXCEPTION 'subscription review not current'; END IF;\n  INSERT INTO subscription_connector_activations(tenant_id,idempotency_key,connector_id,config_revision,review_revision,role_oid,role_name,authorization_generation)\n  VALUES(p_tenant,p_key,p_connector,p_config,p_review,actor,session_user,a.generation) ON CONFLICT DO NOTHING;\n  SELECT * INTO existing FROM subscription_connector_activations WHERE tenant_id=p_tenant AND idempotency_key=p_key;\n  IF existing.connector_id IS DISTINCT FROM p_connector OR existing.config_revision IS DISTINCT FROM p_config OR existing.review_revision IS DISTINCT FROM p_review OR existing.role_oid IS DISTINCT FROM actor OR existing.role_name IS DISTINCT FROM session_user OR existing.authorization_generation IS DISTINCT FROM a.generation THEN RAISE EXCEPTION 'subscription idempotency conflict'; END IF;\n  -- ON CONFLICT may wait for another transaction beyond the review's expiry.\n  instant := clock_timestamp();\n  IF r.reviewed_at > instant OR r.expires_at <= instant THEN RAISE EXCEPTION 'subscription review not current'; END IF;\n  RETURN true;\nEND $function$\n",
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_enable_connector(p_tenant uuid, p_connector text, p_config bigint, p_review bigint, p_key text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO '<fixture_schema>'\nAS $function$\nDECLARE c record; r record; a record; actor oid; existing record; instant timestamptz;\nBEGIN\n  -- The function's installed path contains only its owner-controlled schema.\n  -- Explicitly place pg_temp last before resolving any unqualified relation.\n  PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);\n  IF current_setting('transaction_isolation') <> 'read committed' OR tenant_context_id() IS DISTINCT FROM p_tenant THEN RAISE EXCEPTION 'invalid subscription transaction'; END IF;\n  SELECT oid INTO actor FROM pg_catalog.pg_roles WHERE rolname=session_user AND rolcanlogin;\n  SELECT * INTO a FROM subscription_operator_authorizations WHERE tenant_id=p_tenant AND role_oid=actor AND role_name=session_user FOR SHARE;\n  IF NOT FOUND OR NOT a.enabled THEN RAISE EXCEPTION 'subscription operator unauthorized' USING ERRCODE='42501'; END IF;\n  SELECT * INTO c FROM subscription_connector_configurations WHERE tenant_id=p_tenant AND connector_id=p_connector FOR SHARE;\n  IF NOT FOUND OR c.revision IS DISTINCT FROM p_config THEN RAISE EXCEPTION 'stale subscription configuration'; END IF;\n  SELECT * INTO r FROM subscription_terms_reviews WHERE tenant_id=p_tenant AND connector_id=p_connector FOR SHARE;\n  IF NOT FOUND THEN RAISE EXCEPTION 'subscription review required'; END IF;\n  instant := clock_timestamp();\n  IF r.revision IS DISTINCT FROM p_review OR r.connector_revision <> c.revision OR r.provider <> c.provider OR r.terms_version <> c.terms_version OR r.decision <> 'approved' OR r.reviewed_at > instant OR r.expires_at <= instant THEN RAISE EXCEPTION 'subscription review not current'; END IF;\n  INSERT INTO subscription_connector_activations(tenant_id,idempotency_key,connector_id,config_revision,review_revision,role_oid,role_name,authorization_generation)\n  VALUES(p_tenant,p_key,p_connector,p_config,p_review,actor,session_user,a.generation) ON CONFLICT DO NOTHING;\n  SELECT * INTO existing FROM subscription_connector_activations WHERE tenant_id=p_tenant AND idempotency_key=p_key;\n  IF existing.connector_id IS DISTINCT FROM p_connector OR existing.config_revision IS DISTINCT FROM p_config OR existing.review_revision IS DISTINCT FROM p_review OR existing.role_oid IS DISTINCT FROM actor OR existing.role_name IS DISTINCT FROM session_user OR existing.authorization_generation IS DISTINCT FROM a.generation THEN RAISE EXCEPTION 'subscription idempotency conflict'; END IF;\n  -- ON CONFLICT may wait for another transaction beyond the review's expiry.\n  instant := clock_timestamp();\n  IF r.reviewed_at > instant OR r.expires_at <= instant THEN RAISE EXCEPTION 'subscription review not current'; END IF;\n  RETURN true;\nEND $function$\n",
         "ctr",
         ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "subscription_identifier_valid(v text)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_identifier_valid(v text)\n RETURNS boolean\n LANGUAGE sql\n IMMUTABLE STRICT\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT length(v) + regexp_count(v COLLATE \"C\", U&'[\\+010000-\\+10FFFF]') BETWEEN 1 AND 256\n    AND btrim(v,U&'\\0009\\000A\\000B\\000C\\000D\\0020\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000\\FEFF')=v;\n$function$\n",
+        "ctr",
+        null,
         null
       ]
     },
@@ -32452,6 +32460,26 @@
         "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_owner_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user)\n     AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolsuper) THEN\n    RAISE EXCEPTION 'subscription authority requires owner' USING ERRCODE='42501';\n  END IF;\n  IF TG_OP='TRUNCATE' THEN RAISE EXCEPTION 'subscription authority rows are retained'; END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$\n",
         "ctr",
         null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "subscription_read_configuration(p_tenant uuid, p_connector text)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_read_configuration(p_tenant uuid, p_connector text)\n RETURNS SETOF <fixture_schema>.subscription_connector_configurations\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO '<fixture_schema>'\nAS $function$\nBEGIN\n  PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);\n  IF current_setting('transaction_isolation') <> 'read committed' OR tenant_context_id() IS DISTINCT FROM p_tenant THEN RETURN; END IF;\n  PERFORM 1 FROM subscription_operator_authorizations a\n    JOIN pg_catalog.pg_roles actor ON actor.oid=a.role_oid AND actor.rolname=a.role_name\n    WHERE a.tenant_id=p_tenant AND actor.rolname=session_user AND actor.rolcanlogin AND a.enabled FOR SHARE OF a;\n  IF NOT FOUND THEN RETURN; END IF;\n  RETURN QUERY SELECT * FROM subscription_connector_configurations WHERE tenant_id=p_tenant AND connector_id=p_connector;\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "subscription_read_review(p_tenant uuid, p_connector text)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.subscription_read_review(p_tenant uuid, p_connector text)\n RETURNS SETOF <fixture_schema>.subscription_terms_reviews\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO '<fixture_schema>'\nAS $function$\nBEGIN\n  PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);\n  IF current_setting('transaction_isolation') <> 'read committed' OR tenant_context_id() IS DISTINCT FROM p_tenant THEN RETURN; END IF;\n  PERFORM 1 FROM subscription_operator_authorizations a\n    JOIN pg_catalog.pg_roles actor ON actor.oid=a.role_oid AND actor.rolname=a.role_name\n    WHERE a.tenant_id=p_tenant AND actor.rolname=session_user AND actor.rolcanlogin AND a.enabled FOR SHARE OF a;\n  IF NOT FOUND THEN RETURN; END IF;\n  RETURN QUERY SELECT * FROM subscription_terms_reviews WHERE tenant_id=p_tenant AND connector_id=p_connector;\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
         null
       ]
     },

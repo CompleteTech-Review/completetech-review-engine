@@ -9,8 +9,11 @@ DO $$ BEGIN
   END IF;
 END $$;
 DROP FUNCTION subscription_connector_effective(uuid,text);
+DROP FUNCTION subscription_read_configuration(uuid,text);
+DROP FUNCTION subscription_read_review(uuid,text);
 DROP FUNCTION subscription_enable_connector(uuid,text,bigint,bigint,text);
 DROP TABLE subscription_connector_activations, subscription_operator_authorizations, subscription_terms_reviews, subscription_connector_configurations;
 DROP FUNCTION subscription_authority_guard();
 DROP FUNCTION subscription_authorization_guard();
 DROP FUNCTION subscription_owner_guard();
+DROP FUNCTION subscription_identifier_valid(text);

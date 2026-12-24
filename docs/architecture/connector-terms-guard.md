@@ -6,6 +6,14 @@ The trusted registry operator accepts `enable-subscription`, a tenant ID, and a 
 
 The subscription command requires a dedicated database login. The ordinary registry pool rejects the privileged functions it uses. The operator's database login and tenant argument are privileged operational inputs. Keep credentials and authority provisioning outside user access. The database owner controls configurations, review records and operator authorizations. No real provider terms approval or live subscription account is provisioned by this change. Creating and deciding reviews is separate work (#326).
 
+Grant the operator schema usage and execution of `subscription_read_configuration`,
+`subscription_read_review`, `subscription_enable_connector` and
+`subscription_connector_effective`. Do not grant access to the four underlying
+tables. The two readers lock and check the login's authorization before returning
+any configuration or reviewer details. The writer checks authority before looking
+up the connector. The database enforces trimmed identifiers with the same
+256 UTF-16 code unit limit as the operator guard and rejects nonfinite dates.
+
 The guard accepts a matching approved review only during `[reviewedAt, expiresAt)`. Missing, malformed, revoked, rejected, expired, future-dated or mismatched records deny enablement. A decision is a preflight snapshot. The write rechecks the revisions and current time under database locks. Effective state must be checked afresh before any future subscription use. Changes in the configuration, review or operator authorization invalidate it. This change provides no subscription provider adapter or invocation path and does not change managed API activation.
 
 The operator authorization has a generation number. Any change advances it,

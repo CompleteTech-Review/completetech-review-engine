@@ -18,7 +18,7 @@ export function openSubscriptionConnectorStore(options: TenantDatabaseOptions) {
             terms_version: string;
             revision: string;
           }>(
-            'SELECT tenant_id::text, connector_id, provider, terms_version, revision::text FROM subscription_connector_configurations WHERE tenant_id=$1 AND connector_id=$2',
+            'SELECT tenant_id::text, connector_id, provider, terms_version, revision::text FROM subscription_read_configuration($1::uuid,$2::text)',
             [tenantId, connectorId],
           );
           const row = result.rows[0];
@@ -53,7 +53,7 @@ export function openSubscriptionConnectorStore(options: TenantDatabaseOptions) {
             expires_at: Date;
             revision: string;
           }>(
-            'SELECT tenant_id::text,connector_id,id,connector_revision::text,provider,terms_version,decision,reviewed_by,reviewed_at,expires_at,revision::text FROM subscription_terms_reviews WHERE tenant_id=$1 AND connector_id=$2',
+            'SELECT tenant_id::text,connector_id,id,connector_revision::text,provider,terms_version,decision,reviewed_by,reviewed_at,expires_at,revision::text FROM subscription_read_review($1::uuid,$2::text)',
             [tenantId, connectorId],
           );
           const row = result.rows[0];

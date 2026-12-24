@@ -17,9 +17,9 @@ describe.runIf(enabled)('subscription connector authority', () => {
       const { tenantId } = await f.seedBinding();
       const other = (await f.seedBinding()).tenantId;
       const admin = f.postgres.admin;
-      for (const name of ['subscription_connector_configurations', 'subscription_terms_reviews'])
-        await admin.query(`GRANT SELECT ON ${f.table(name)} TO snapshot_admission_service`);
       for (const fn of [
+        'subscription_read_configuration(uuid,text)',
+        'subscription_read_review(uuid,text)',
         'subscription_enable_connector(uuid,text,bigint,bigint,text)',
         'subscription_connector_effective(uuid,text)',
       ])
@@ -40,7 +40,34 @@ describe.runIf(enabled)('subscription connector authority', () => {
       );
       expect((await store.readConnector(tenantId, 'c'))?.sourcing).toBe('subscription');
       expect((await store.readTermsReview(tenantId, 'c'))?.decision).toBe('approved');
+      // The second tenant has real records but no authorization for this login.
+      await admin.query(
+        `INSERT INTO ${f.table('subscription_connector_configurations')} VALUES ($1,'c','other','terms',1)`,
+        [other],
+      );
+      await admin.query(
+        `INSERT INTO ${f.table('subscription_terms_reviews')} VALUES ($1,'c','private',1,'other','terms','approved','reviewer',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',1)`,
+        [other],
+      );
       expect(await store.readConnector(other, 'c')).toBeNull();
+      expect(await store.readTermsReview(other, 'c')).toBeNull();
+      await expect(store.enable(other, 'c', '1', '1', 'other')).rejects.toThrow();
+      await admin.query(
+        `GRANT SELECT ON ${f.table('subscription_terms_reviews')} TO snapshot_admission_service`,
+      );
+      await expect(store.readTermsReview(tenantId, 'c')).rejects.toThrow();
+      await admin.query(
+        `REVOKE SELECT ON ${f.table('subscription_terms_reviews')} FROM snapshot_admission_service`,
+      );
+      for (const malformed of ['\t', 'reviewer\u00a0', '\ufeffreviewer', '😀'.repeat(129)]) {
+        await expect(
+          admin.query(
+            `UPDATE ${f.table('subscription_terms_reviews')} SET reviewed_by=$1,revision=2 WHERE tenant_id=$2`,
+            [malformed, tenantId],
+          ),
+        ).rejects.toThrow('check constraint');
+      }
+      await expect(store.enable(tenantId, 'c', '1', '1', '\t')).rejects.toThrow();
       expect(await store.readEffective(tenantId, 'c')).toBe(false);
       await expect(store.enable(tenantId, 'c', '2', '1', 'key')).rejects.toThrow();
       expect(await store.enable(tenantId, 'c', '1', '1', 'key')).toBe(true);
@@ -67,7 +94,7 @@ describe.runIf(enabled)('subscription connector authority', () => {
           await client.query('BEGIN');
           await client.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
           await client.query(
-            `CREATE TEMP TABLE subscription_terms_reviews (LIKE ${f.table('subscription_terms_reviews')})`,
+            'CREATE TEMP TABLE subscription_terms_reviews (not_a_real_review text)',
           );
           const result = await client.query<{ allowed: boolean }>(
             `SELECT "${f.schema}".subscription_enable_connector($1,'c',1,1,'shadow-test') AS allowed`,
@@ -80,6 +107,9 @@ describe.runIf(enabled)('subscription connector authority', () => {
         }
       } finally {
         await direct.end();
+        await admin.query(
+          `REVOKE INSERT ON ${f.table('subscription_connector_activations')} FROM snapshot_admission_service`,
+        );
       }
       await admin.query(
         `UPDATE ${f.table('subscription_terms_reviews')} SET decision='revoked', revision=2 WHERE tenant_id=$1`,

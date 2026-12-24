@@ -178,11 +178,8 @@ try {
   await fixture.admin.query(
     `GRANT SELECT ON "${fixture.schema}".provider_activation_reviews TO "${role}"`,
   );
-  for (const table of ['subscription_connector_configurations', 'subscription_terms_reviews']) {
-    await fixture.admin.query(`GRANT SELECT ON "${fixture.schema}"."${table}" TO "${role}"`);
-  }
   await fixture.admin.query(
-    `GRANT EXECUTE ON FUNCTION "${fixture.schema}".subscription_enable_connector(uuid,text,bigint,bigint,text), "${fixture.schema}".subscription_connector_effective(uuid,text) TO "${role}"`,
+    `GRANT EXECUTE ON FUNCTION "${fixture.schema}".subscription_read_configuration(uuid,text), "${fixture.schema}".subscription_read_review(uuid,text), "${fixture.schema}".subscription_enable_connector(uuid,text,bigint,bigint,text), "${fixture.schema}".subscription_connector_effective(uuid,text) TO "${role}"`,
   );
   const url = new URL('postgresql://localhost/postgres');
   url.username = role;
@@ -245,7 +242,7 @@ try {
   // The normal registry pool rejects all security-definer privileges; the
   // subscription operator uses its own dedicated login in deployment.
   await fixture.admin.query(
-    `REVOKE EXECUTE ON FUNCTION "${fixture.schema}".subscription_enable_connector(uuid,text,bigint,bigint,text), "${fixture.schema}".subscription_connector_effective(uuid,text) FROM "${role}"`,
+    `REVOKE EXECUTE ON FUNCTION "${fixture.schema}".subscription_read_configuration(uuid,text), "${fixture.schema}".subscription_read_review(uuid,text), "${fixture.schema}".subscription_enable_connector(uuid,text,bigint,bigint,text), "${fixture.schema}".subscription_connector_effective(uuid,text) FROM "${role}"`,
   );
   const registeredConnection = await success('connection', connection);
   assert.equal(registeredConnection.enabled, false);
