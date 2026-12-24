@@ -55,9 +55,10 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-verify-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'turbo.json', 'tsconfig.base.json', 'eslint.config.mjs') }}-${{ github.sha }}
+          key: turbo-verify-v2-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'tsconfig.base.json', 'eslint.config.mjs') }}-${{ hashFiles('turbo.json') }}-${{ github.sha }}
           restore-keys: |
-            turbo-verify-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'turbo.json', 'tsconfig.base.json', 'eslint.config.mjs') }}-
+            turbo-verify-v2-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'tsconfig.base.json', 'eslint.config.mjs') }}-${{ hashFiles('turbo.json') }}-
+            turbo-verify-v2-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'tsconfig.base.json', 'eslint.config.mjs') }}-
 
       - name: Check formatting
         run: pnpm format:check

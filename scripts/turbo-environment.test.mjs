@@ -307,6 +307,67 @@ for (const { label, packageName, relativeDirectory, inputs } of [
   });
 }
 
+test('a task configuration change misses its warm cache and preserves unrelated tasks', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-config-'));
+  try {
+    const workspace = join(directory, 'workspace');
+    mkdirSync(workspace);
+    const packageManager = JSON.parse(
+      readFileSync(join(root, 'package.json'), 'utf8'),
+    ).packageManager;
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ name: 'config-regression', private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
+    copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
+    writeFileSync(join(workspace, 'new-input.txt'), 'task input');
+    for (const name of ['db', 'queue']) {
+      const target = join(workspace, 'packages', name);
+      mkdirSync(target, { recursive: true });
+      writeFileSync(
+        join(target, 'package.json'),
+        JSON.stringify({ name: `@ctr/${name}`, scripts: { test: 'node probe.mjs' } }),
+      );
+      writeFileSync(
+        join(target, 'probe.mjs'),
+        `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(join(directory, `${name}.log`))}, 'run\\n');\n`,
+      );
+    }
+    const gitInit = spawnSync('git', ['init', '--quiet'], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(
+      gitInit.status,
+      0,
+      childMessage('fixture git initialization must succeed', gitInit),
+    );
+    const gitAdd = spawnSync('git', ['add', '.'], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(gitAdd.status, 0, childMessage('fixture files must be tracked', gitAdd));
+
+    function run(name, expected) {
+      const result = runTurbo(workspace, {}, [], `@ctr/${name}`);
+      assert.equal(result.status, 0, childMessage(`${name} task must complete`, result));
+      assert.match(result.stdout, expected, childMessage(`${name} cache status`, result));
+    }
+    run('db', /cache miss/);
+    run('queue', /cache miss/);
+    run('db', /cache hit/);
+    run('queue', /cache hit/);
+
+    const configurationPath = join(workspace, 'turbo.json');
+    const config = JSON.parse(readFileSync(configurationPath, 'utf8'));
+    config.tasks['@ctr/db#test'].inputs.push('$TURBO_ROOT$/new-input.txt');
+    writeFileSync(configurationPath, JSON.stringify(config));
+    run('db', /cache miss/);
+    run('queue', /cache hit/);
+    assert.equal(readFileSync(join(directory, 'db.log'), 'utf8'), 'run\nrun\n');
+    assert.equal(readFileSync(join(directory, 'queue.log'), 'utf8'), 'run\n');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('API test recreates an external diagnostic artifact on identical Turbo runs', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-artifact-'));
   try {

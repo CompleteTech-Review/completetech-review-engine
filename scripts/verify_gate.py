@@ -60,13 +60,18 @@ TURBO_CACHE_STEP = {
     "with": {
         "path": ".turbo/cache",
         "key": (
-            "turbo-verify-${{ runner.os }}-"
-            "${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'turbo.json', "
-            "'tsconfig.base.json', 'eslint.config.mjs') }}-${{ github.sha }}"
+            "turbo-verify-v2-${{ runner.os }}-"
+            "${{ hashFiles('.node-version', 'pnpm-lock.yaml', "
+            "'tsconfig.base.json', 'eslint.config.mjs') }}-"
+            "${{ hashFiles('turbo.json') }}-${{ github.sha }}"
         ),
         "restore-keys": (
-            "turbo-verify-${{ runner.os }}-"
-            "${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'turbo.json', "
+            "turbo-verify-v2-${{ runner.os }}-"
+            "${{ hashFiles('.node-version', 'pnpm-lock.yaml', "
+            "'tsconfig.base.json', 'eslint.config.mjs') }}-"
+            "${{ hashFiles('turbo.json') }}-\n"
+            "turbo-verify-v2-${{ runner.os }}-"
+            "${{ hashFiles('.node-version', 'pnpm-lock.yaml', "
             "'tsconfig.base.json', 'eslint.config.mjs') }}-\n"
         ),
     },

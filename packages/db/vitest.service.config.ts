@@ -3,7 +3,8 @@ import databaseConfig from './vitest.config.js';
 import { ServiceSequencer } from './service-sequencer.js';
 
 // Exclude reviewed unit and isolated fixture suites covered by the required owned shards.
-// Keep service and mixed suites here. New files run in both modes by default.
+// The idempotency audit also runs as an explicit service job step.
+// Keep other service and mixed suites here. New files run in both modes by default.
 export default mergeConfig(databaseConfig, {
   test: {
     sequence: { sequencer: ServiceSequencer },
@@ -48,6 +49,7 @@ export default mergeConfig(databaseConfig, {
       'test/fixture-watchdog-failure.test.ts',
       'test/fixture-watchdog-initialization.test.ts',
       'test/fixture-watchdog-lifecycle.test.ts',
+      'test/idempotency-audit.test.ts',
       'test/identity-migration-rollback.test.ts',
       'test/identity-session-store.test.ts',
       'test/ingress-observer.test.ts',

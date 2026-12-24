@@ -60,6 +60,7 @@ const serviceExclusions = [
   'test/fixture-watchdog-failure.test.ts',
   'test/fixture-watchdog-initialization.test.ts',
   'test/fixture-watchdog-lifecycle.test.ts',
+  'test/idempotency-audit.test.ts',
   'test/identity-migration-rollback.test.ts',
   'test/identity-session-store.test.ts',
   'test/ingress-observer.test.ts',
@@ -271,7 +272,6 @@ async function verifyPartition({ BaseSequencer, createVitest }, configFile, sour
       join(database, 'test/billing-fixtures.test.ts'),
       join(database, 'test/billing-fixtures-runtime.test.ts'),
       join(database, 'test/billing-fixtures-safety.test.ts'),
-      join(database, 'test/idempotency-audit.test.ts'),
       join(database, 'test/migrations.test.ts'),
       join(database, 'test/review-telemetry-dashboard.test.ts'),
     ]) {
@@ -324,6 +324,19 @@ function child(args, options = {}) {
 if (process.argv.includes('--discover')) {
   await discover();
 } else {
+  test('standalone audit retains the exact package script chain', async () => {
+    const rootPackage = JSON.parse(await readFile(join(repository, 'package.json'), 'utf8'));
+    const dbPackage = JSON.parse(await readFile(join(database, 'package.json'), 'utf8'));
+    assert.equal(
+      rootPackage.scripts['idempotency:audit'],
+      'pnpm --filter @ctr/db audit:idempotency',
+    );
+    assert.equal(
+      dbPackage.scripts['audit:idempotency'],
+      'vitest run test/idempotency-audit.test.ts',
+    );
+  });
+
   test('owned and service configs each discover their complete complementary partitions', () => {
     const result = child([script, '--discover']);
     assert.equal(result.status, 0, result.stdout + result.stderr);
