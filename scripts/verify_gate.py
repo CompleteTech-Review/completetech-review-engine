@@ -96,14 +96,6 @@ VERIFY_CORE_JOB = {
     ],
 }
 
-INGRESS_LOCALSTACK_SERVICE = {
-    "localstack": {
-        "image": "localstack/localstack:4.2.0",
-        "env": {"SERVICES": "sqs"},
-        "ports": ["4566:4566"],
-    }
-}
-
 # Failure checkpoint validation explicitly authorizes upload of validated regular files
 # only. Neither auxiliary step can turn a failed joined-ingress step into success.
 INGRESS_FAILURE_VALIDATE = {
@@ -137,27 +129,33 @@ DURABLE_INGRESS_JOB = {
     "runs-on": "ubuntu-24.04",
     "timeout-minutes": 20,
     "env": {**OWNED_ENV, "INGRESS_PROFILE": "direct"},
-    "services": INGRESS_LOCALSTACK_SERVICE,
     "steps": [
-        *COMMON_SETUP,
-        {
-            "name": "Build ingress integration dependencies",
-            "run": "pnpm --filter @ctr/api^... build",
-        },
-        {
-            "name": "Wait for LocalStack",
-            "run": (
-                "for attempt in {1..60}; do\n"
-                "  if curl --fail --silent http://127.0.0.1:4566/_localstack/health | "
-                'grep -Eq \'"sqs"[[:space:]]*:[[:space:]]*"(available|running)"\'; then\n'
-                "    exit 0\n"
-                "  fi\n"
+        *COMMON_SETUP[:3],
+        {'name': 'Install dependencies and pull LocalStack',
+         'run': 'timeout 120s docker pull localstack/localstack:4.2.0 &\n'
+                'pull_pid=$!\n'
+                'cleanup_pull() {\n'
+                '  kill "$pull_pid" 2>/dev/null || true\n'
+                '  wait "$pull_pid" 2>/dev/null || true\n'
+                '}\n'
+                'trap cleanup_pull EXIT\n'
+                'pnpm install --frozen-lockfile\n'
+                'pnpm --filter @ctr/api^... build\n'
+                'wait "$pull_pid"\n'
+                'trap - EXIT\n'},
+        {'name': 'Start and wait for LocalStack',
+         'run': 'docker run -d --name '
+                '"ctr-ingress-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${INGRESS_PROFILE}" -p '
+                '127.0.0.1:4566:4566 -e SERVICES=sqs localstack/localstack:4.2.0\n'
+                'for attempt in {1..60}; do\n'
+                '  if curl --fail --silent --max-time 2 http://127.0.0.1:4566/_localstack/health | grep '
+                '-Eq \'"sqs"[[:space:]]*:[[:space:]]*"(available|running)"\'; then\n'
+                '    exit 0\n'
+                '  fi\n'
                 '  echo "Waiting for LocalStack ($attempt/60)"\n'
-                "  sleep 1\n"
-                "done\n"
-                "exit 1\n"
-            ),
-        },
+                '  sleep 1\n'
+                'done\n'
+                'exit 1\n'},
         {
             "name": "Local SQS contract",
             "if": "${{ env.INGRESS_PROFILE == 'direct' }}",
@@ -188,6 +186,17 @@ DURABLE_INGRESS_JOB = {
         },
         INGRESS_FAILURE_VALIDATE,
         INGRESS_FAILURE_ARCHIVE,
+        {
+            "name": "Remove LocalStack",
+            "if": "${{ always() }}",
+            "run": (
+                'name="ctr-ingress-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${INGRESS_PROFILE}"\n'
+                'container_id="$(docker ps -aq --filter "name=^/${name}$")"\n'
+                'if [ -n "$container_id" ]; then\n'
+                '  docker rm -f "$container_id"\n'
+                'fi\n'
+            ),
+        },
     ],
 }
 
@@ -266,11 +275,11 @@ def verify_aggregate_problems(
             problems.append(f"verify prerequisite {need!r} has no steps")
             continue
         if need in ("durable-ingress", "durable-ingress-latency"):
-            if len(steps) < 2 or not _exact(steps[-2], INGRESS_FAILURE_VALIDATE):
+            if len(steps) < 3 or not _exact(steps[-3], INGRESS_FAILURE_VALIDATE):
                 problems.append(
                     f"{need} prerequisite is missing its exact failure checkpoint validation step"
                 )
-            if not _exact(steps[-1], INGRESS_FAILURE_ARCHIVE):
+            if not _exact(steps[-2], INGRESS_FAILURE_ARCHIVE):
                 problems.append(
                     f"{need} prerequisite is missing its exact failure checkpoint archive step"
                 )

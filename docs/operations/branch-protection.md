@@ -36,8 +36,11 @@ jobs. `verify-core` runs the workspace checks. The existing `OPA policy examples
 job (`policy-examples`) validates the webhook queue Terraform module before
 running the OPA examples. `durable-ingress` runs the SQS
 contract, recovery tests and direct load profile. `durable-ingress-latency` runs
-the finite-send-latency profile. Each ingress job owns its LocalStack 4.2.0 service
-and PostgreSQL 16 fixtures and validates its failure checkpoints before upload.
+the finite-send-latency profile. Each ingress job pulls LocalStack 4.2.0 while
+installing and building its dependencies. Both operations must succeed before
+the job starts its SQS-only container on the loopback interface and checks
+readiness. The job owns its PostgreSQL 16 fixtures, validates failure
+checkpoints before upload and removes its container even on failure.
 The aggregate uses `always()` and rejects every failed, cancelled or skipped
 prerequisite, following
 [ADR-0014](../adr/0014-parallel-durable-ingress-verification.md).
