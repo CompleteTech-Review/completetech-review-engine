@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ChangedAreaClassificationSchema } from './routing-areas.js';
 import { ROUTING_FLOOR_TABLE_V1 } from './routing-floor-table.js';
+import { parseReviewCommand } from './review-command.js';
 import {
   buildRoutingDecision,
   DEFAULT_SECURITY_REVIEWER_AGENT,
@@ -9,6 +10,31 @@ import {
 } from './routing.js';
 
 const AgentKeySchema = z.string().min(1);
+// These facts must be supplied by the trusted admission boundary, never by PR
+// content. IDs are GitHub.com user IDs, not GitHub Enterprise Server IDs.
+const ReviewScopeSchema = z.strictObject({
+  repositoryId: z.string().regex(/^[1-9][0-9]*$/),
+  pullNumber: z.int().positive(),
+  headSha: z.string().regex(/^[0-9a-f]{40}$/),
+});
+const DependencyBotContextSchema = z.strictObject({
+  author: z.strictObject({
+    host: z.string(),
+    id: z.string(),
+    login: z.string(),
+    type: z.string(),
+  }),
+  scope: ReviewScopeSchema,
+  request: z
+    .strictObject({
+      command: z.string(),
+      actorId: z.string().regex(/^[1-9][0-9]*$/),
+      permission: z.enum(['admin', 'maintain', 'write', 'triage', 'read', 'none']),
+      scope: ReviewScopeSchema,
+    })
+    .optional(),
+});
+
 const RoutingFloorInputSchema = z.strictObject({
   classification: ChangedAreaClassificationSchema,
   context: RoutingContextSchema.omit({ changedPaths: true }),
@@ -17,14 +43,36 @@ const RoutingFloorInputSchema = z.strictObject({
     mandatoryAgents: z.array(AgentKeySchema),
     securityReviewerAgent: AgentKeySchema.default(DEFAULT_SECURITY_REVIEWER_AGENT),
   }),
+  dependencyBot: DependencyBotContextSchema.optional(),
 });
 
 export type RoutingFloorInput = z.input<typeof RoutingFloorInputSchema>;
 
-/** Union the v1 table, condition verdicts and effective policy requirements. */
+function useDependencyBotFloor(context: z.infer<typeof DependencyBotContextSchema>): boolean {
+  const { author, request, scope } = context;
+  const recognized =
+    author.host === 'github.com' &&
+    author.type === 'Bot' &&
+    ((author.id === '49699333' && author.login === 'dependabot[bot]') ||
+      (author.id === '29139614' && author.login === 'renovate[bot]'));
+  const fullRequested =
+    request !== undefined &&
+    request.scope.repositoryId === scope.repositoryId &&
+    request.scope.pullNumber === scope.pullNumber &&
+    request.scope.headSha === scope.headSha &&
+    ['admin', 'maintain', 'write'].includes(request.permission) &&
+    parseReviewCommand(request.command).kind === 'full';
+  return recognized && !fullRequested;
+}
+
+/** Union the selected floor, condition verdicts and effective policy requirements. */
 export function evaluateRoutingFloor(input: RoutingFloorInput) {
-  const { classification, context, conditions, policy } = RoutingFloorInputSchema.parse(input);
-  const tableAgents = classification.areas.flatMap(({ area }) => ROUTING_FLOOR_TABLE_V1.rows[area]);
+  const { classification, context, conditions, policy, dependencyBot } =
+    RoutingFloorInputSchema.parse(input);
+  const tableAgents =
+    dependencyBot && useDependencyBotFloor(dependencyBot)
+      ? ['release-guard', 'supply-shield']
+      : classification.areas.flatMap(({ area }) => ROUTING_FLOOR_TABLE_V1.rows[area]);
   const conditionDecision = buildRoutingDecision(
     conditions,
     { ...context, changedPaths: classification.files.map(({ path }) => path) },
