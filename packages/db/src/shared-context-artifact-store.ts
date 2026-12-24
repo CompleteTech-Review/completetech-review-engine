@@ -41,6 +41,9 @@ interface StoredRow {
   expires_at: Date;
   ciphertext: Buffer;
 }
+function assertUnexpired(cutoff: number): void {
+  if (!Number.isFinite(cutoff) || Date.now() >= cutoff) throw new SharedContextStoreError();
+}
 function validate(
   value: SharedContextArtifact,
   tenantId: string,
@@ -108,7 +111,7 @@ export function createSharedContextArtifactRepository(
       const { tenantId, runId } = key;
       let callbackFailure: unknown;
       try {
-        return await database.transaction(tenantId, async (q) => {
+        const result = await database.transaction(tenantId, async (q) => {
           // Advisory lock is transaction-scoped, including the absent-key path.
           await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
             `ctr-shared-context:${tenantId}:${runId}`,
@@ -124,10 +127,11 @@ export function createSharedContextArtifactRepository(
               !Buffer.isBuffer(row.ciphertext) ||
               row.ciphertext.length < 1 ||
               row.ciphertext.length > MAX_CIPHERTEXT ||
-              !(row.expires_at instanceof Date) ||
-              row.expires_at.getTime() <= Date.now()
+              !(row.expires_at instanceof Date)
             )
               throw new SharedContextStoreError();
+            const cutoff = row.expires_at.getTime();
+            assertUnexpired(cutoff);
             const binding = {
               tenantId,
               reviewRunId: runId,
@@ -137,6 +141,7 @@ export function createSharedContextArtifactRepository(
               expiresAt: row.expires_at.toISOString(),
             };
             const opened = await codec.open(row.ciphertext, binding);
+            assertUnexpired(cutoff);
             if (
               !(opened instanceof Uint8Array) ||
               opened.byteLength < 1 ||
@@ -152,8 +157,10 @@ export function createSharedContextArtifactRepository(
             });
             if (validate(artifact, tenantId, runId).head !== row.head_sha)
               throw new SharedContextStoreError();
-            return artifact;
+            return { artifact, cutoff };
           }
+          const cutoff = Date.parse(expiresAt);
+          assertUnexpired(cutoff);
           let artifact: SharedContextArtifact;
           try {
             artifact = await create();
@@ -162,7 +169,7 @@ export function createSharedContextArtifactRepository(
             throw error;
           }
           const checked = validate(artifact, tenantId, runId);
-          if (Date.parse(expiresAt) <= Date.now()) throw new SharedContextStoreError();
+          assertUnexpired(cutoff);
           // Exact capture/run provenance is rechecked inside the transaction.
           const run = await q.query<{ id: string }>(
             `SELECT r.id::text FROM review_runs r
@@ -186,10 +193,12 @@ export function createSharedContextArtifactRepository(
             plaintextDigest: artifact.contextHash,
             expiresAt,
           };
+          assertUnexpired(cutoff);
           const ciphertext = await codec.seal(
             Buffer.from(artifact.encodedContext, 'utf8'),
             binding,
           );
+          assertUnexpired(cutoff);
           if (
             !(ciphertext instanceof Uint8Array) ||
             ciphertext.byteLength < 1 ||
@@ -200,6 +209,7 @@ export function createSharedContextArtifactRepository(
             `INSERT INTO context_snapshots(id,tenant_id,review_run_id,head_sha,content_hash) VALUES($1,$2,$3,$4,$5)`,
             [id, tenantId, runId, checked.head, artifact.contextHash],
           );
+          assertUnexpired(cutoff);
           await q.query(
             `INSERT INTO shared_context_artifacts(tenant_id,review_run_id,head_sha,context_snapshot_id,content_hash,byte_length,expires_at,ciphertext) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
             [
@@ -213,8 +223,12 @@ export function createSharedContextArtifactRepository(
               Buffer.from(ciphertext),
             ],
           );
-          return Object.freeze({ ...artifact });
+          assertUnexpired(cutoff);
+          return { artifact: Object.freeze({ ...artifact }), cutoff };
         });
+        // Waiting for COMMIT can also cross the stored access deadline.
+        assertUnexpired(result.cutoff);
+        return result.artifact;
       } catch {
         if (callbackFailure !== undefined) throw callbackFailure;
         throw new SharedContextStoreError();

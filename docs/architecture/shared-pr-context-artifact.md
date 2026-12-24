@@ -31,8 +31,11 @@ execution store's independently checked snapshot. No source enters workflow
 history or a provider call. The ordinary mock path remains available without
 this composition.
 
-The stored expiry is an access cutoff: at or after that time the repository
-refuses to return or recreate the artifact. It does not delete the ciphertext.
+The repository refuses to return or recreate the artifact at or after its
+stored expiry. It checks the deadline after sealing and opening and again
+after the database transaction returns. A commit that crosses the deadline
+may retain ciphertext, but the caller receives no plaintext. A later
+configuration cannot extend an existing artifact's lifetime.
 The artifact and its context lineage are immutable, and their foreign keys pin
 the linked history. Retention and any future archive-before-purge process follow
 [ADR-0013](../adr/0013-history-table-retention-and-purge.md), including holds

@@ -112,6 +112,34 @@ describe.runIf(enabled)('encrypted shared context repository', () => {
           throw failure;
         }),
       ).rejects.toBe(failure);
+      const expiresAt = Date.parse('2099-01-01T00:00:00.000Z');
+      const sealClock = vi.spyOn(Date, 'now').mockReturnValue(expiresAt - 1);
+      try {
+        const delayedSeal = createSharedContextArtifactRepository(
+          f.database,
+          {
+            open: codec.open,
+            async seal(plaintext, binding) {
+              const result = await codec.seal(plaintext, binding);
+              sealClock.mockReturnValue(expiresAt);
+              return result;
+            },
+          },
+          new Date(expiresAt).toISOString(),
+        );
+        await expect(delayedSeal.getOrCreate(runKey, async () => artifact)).rejects.toThrow(
+          'Shared context store unavailable',
+        );
+        for (const table of ['context_snapshots', 'shared_context_artifacts']) {
+          const stored = await f.postgres.admin.query(
+            `SELECT 1 FROM ${f.table(table)} WHERE review_run_id=$1`,
+            [admitted.runId],
+          );
+          expect(stored.rowCount).toBe(0);
+        }
+      } finally {
+        sealClock.mockRestore();
+      }
       const create = vi.fn(async () => artifact);
       expect(
         await Promise.all([repo.getOrCreate(runKey, create), repo.getOrCreate(runKey, create)]),
@@ -153,12 +181,43 @@ describe.runIf(enabled)('encrypted shared context repository', () => {
       );
       // Expiry denies reads at the exact cutoff, without recreating or removing
       // the retained ciphertext. Restore the clock even if an assertion fails.
-      const expiresAt = Date.parse('2099-01-01T00:00:00.000Z');
       const clock = vi.spyOn(Date, 'now');
       const recreate = vi.fn(async () => artifact);
       try {
         clock.mockReturnValue(expiresAt - 1);
         await expect(repo.getOrCreate(runKey, recreate)).resolves.toEqual(artifact);
+        const delayedOpen = createSharedContextArtifactRepository(
+          f.database,
+          {
+            seal: codec.seal,
+            async open(ciphertext, binding) {
+              const result = await codec.open(ciphertext, binding);
+              clock.mockReturnValue(expiresAt);
+              return result;
+            },
+          },
+          // A later configured cutoff cannot extend the stored artifact lifetime.
+          new Date(expiresAt + 1000).toISOString(),
+        );
+        await expect(delayedOpen.getOrCreate(runKey, recreate)).rejects.toThrow(
+          'Shared context store unavailable',
+        );
+        clock.mockReturnValue(expiresAt - 1);
+        const delayedCommit = createSharedContextArtifactRepository(
+          {
+            ...f.database,
+            async transaction(tenantId, operation) {
+              const result = await f.database.transaction(tenantId, operation);
+              clock.mockReturnValue(expiresAt);
+              return result;
+            },
+          },
+          codec,
+          new Date(expiresAt + 1000).toISOString(),
+        );
+        await expect(delayedCommit.getOrCreate(runKey, recreate)).rejects.toThrow(
+          'Shared context store unavailable',
+        );
         clock.mockReturnValue(expiresAt);
         await expect(repo.getOrCreate(runKey, recreate)).rejects.toThrow(
           'Shared context store unavailable',
